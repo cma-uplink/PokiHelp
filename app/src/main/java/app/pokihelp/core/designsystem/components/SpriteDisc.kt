@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ fun SpriteDisc(
     spriteId: String?,
     primaryType: String,
     size: Dp,
+    modifier: Modifier = Modifier,
     shiny: Boolean = false,
     contentDescription: String?,
 ) {
@@ -46,14 +48,14 @@ fun SpriteDisc(
     if (spriteId == null) {
         val dash = MaterialTheme.colorScheme.outline
         Box(
-            Modifier.size(size).then(a11y).drawBehind {
-                drawCircle(dash, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
+            modifier.size(size).then(a11y).drawBehind {
+                drawCircle(dash, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
             },
             contentAlignment = Alignment.Center,
         ) { Silhouette(size, dash) }
         return
     }
-    Box(Modifier.size(size).then(a11y).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).then(a11y).clip(CircleShape).background(c.tint), contentAlignment = Alignment.Center) {
         SubcomposeAsyncImage(
             model = Sprites.home(spriteId, shiny),
             contentDescription = null,
@@ -75,6 +77,6 @@ private fun Silhouette(size: Dp, color: androidx.compose.ui.graphics.Color) {
 }
 
 @Preview(showBackground = true) @Composable private fun SpriteLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom") }
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom") } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SpriteDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { SpriteDisc(null, "grass", 96.dp, contentDescription = "Not cached") }
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SpriteDisc(null, "grass", 96.dp, contentDescription = "Not cached") } }

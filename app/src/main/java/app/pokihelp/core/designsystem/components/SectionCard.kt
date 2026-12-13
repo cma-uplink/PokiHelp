@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -31,8 +34,11 @@ fun SectionCard(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null || trailing != null) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (title != null) Arrangement.SpaceBetween else Arrangement.End,
+                ) {
+                    if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     trailing?.invoke()
                 }
             }
@@ -42,6 +48,6 @@ fun SectionCard(
 }
 
 @Preview(showBackground = true) @Composable private fun CardLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { SectionCard("Usage") { Text("Body") } }
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SectionCard("Usage") { Text("Body") } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun CardDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { SectionCard("Usage") { Text("Body") } }
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SectionCard("Usage") { Text("Body") } } }

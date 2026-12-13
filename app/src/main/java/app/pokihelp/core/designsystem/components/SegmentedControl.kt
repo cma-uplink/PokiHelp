@@ -8,9 +8,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -23,8 +25,10 @@ fun SegmentedControl(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    selectedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+    selectedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier) {
         options.forEachIndexed { i, label ->
             SegmentedButton(
                 selected = i == selected,
@@ -32,8 +36,8 @@ fun SegmentedControl(
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
                 modifier = Modifier.heightIn(min = 48.dp),
                 colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    activeContainerColor = selectedContainerColor,
+                    activeContentColor = selectedContentColor,
                 ),
                 icon = {
                     SegmentedButtonDefaults.Icon(active = i == selected, activeContent = {
@@ -47,6 +51,6 @@ fun SegmentedControl(
 }
 
 @Preview(showBackground = true) @Composable private fun SegLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { SegmentedControl(listOf("Singles", "Doubles"), 0, {}) }
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 0, {}, Modifier.fillMaxWidth()) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SegDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { SegmentedControl(listOf("Singles", "Doubles"), 1, {}) }
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 1, {}, Modifier.fillMaxWidth()) } }

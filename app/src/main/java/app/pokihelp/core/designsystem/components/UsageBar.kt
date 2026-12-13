@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.NumberStyle
@@ -22,7 +24,7 @@ fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(formatPercent(percent), style = NumberStyle.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize))
+            Text(formatPercent(percent), style = NumberStyle.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold))
         }
         LinearProgressIndicator(
             progress = { (percent / 100.0).toFloat().coerceIn(0f, 1f) },
@@ -36,6 +38,6 @@ fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier) {
 }
 
 @Preview(showBackground = true) @Composable private fun UsageLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { UsageBar("Rillaboom", 63.8) }
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { UsageBar("Rillaboom", 63.8) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun UsageDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { UsageBar("Rillaboom", 63.8) }
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { UsageBar("Rillaboom", 63.8) } }
