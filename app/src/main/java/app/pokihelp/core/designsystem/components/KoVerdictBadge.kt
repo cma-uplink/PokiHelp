@@ -55,6 +55,6 @@ private fun BadgeSamples() = FlowRow(Modifier.padding(8.dp), horizontalArrangeme
 }
 
 @Preview(showBackground = true) @Composable private fun BadgeLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { BadgeSamples() } }
+    PokiHelpTheme(darkTheme = false) { Surface { BadgeSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun BadgeDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { BadgeSamples() } }
+    PokiHelpTheme(darkTheme = true) { Surface { BadgeSamples() } }

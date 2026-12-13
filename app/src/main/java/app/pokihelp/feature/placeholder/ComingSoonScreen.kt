@@ -46,6 +46,6 @@ fun ComingSoonScreen(icon: Int, title: String, body: String, modifier: Modifier 
 }
 
 @Preview(showBackground = true) @Composable private fun SoonLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends and top teammates.") } }
+    PokiHelpTheme(darkTheme = false) { Surface { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends and top teammates.") } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SoonDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build and analyze teams.") } }
+    PokiHelpTheme(darkTheme = true) { Surface { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build and analyze teams.") } }

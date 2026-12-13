@@ -35,6 +35,6 @@ fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modi
 }
 
 @Preview(showBackground = true) @Composable private fun RegLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { RegulationScreen("Reg M-D", Rules(50, 32, 66)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { RegulationScreen("Reg M-D", Rules(50, 32, 66)) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun RegDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { RegulationScreen("Reg M-D", Rules(50, 32, 66)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { RegulationScreen("Reg M-D", Rules(50, 32, 66)) } }

@@ -79,10 +79,10 @@ private fun Silhouette(size: Dp, color: Color) {
 }
 
 @Preview(showBackground = true) @Composable private fun SpriteLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom") } }
+    PokiHelpTheme(darkTheme = false) { Surface { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom") } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SpriteDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SpriteDisc(null, "grass", 96.dp, contentDescription = "Not cached") } }
+    PokiHelpTheme(darkTheme = true) { Surface { SpriteDisc(null, "grass", 96.dp, contentDescription = "Not cached") } }
 @Preview(showBackground = true, backgroundColor = 0xFFE8F5E0) @Composable private fun SpriteCustomLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom", containerColor = Color.White.copy(alpha = 0.6f)) }
+    PokiHelpTheme(darkTheme = false) { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom", containerColor = Color.White.copy(alpha = 0.6f)) }
 @Preview(showBackground = true, backgroundColor = 0xFF1F2A1A) @Composable private fun SpriteCustomDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom", containerColor = Color.White.copy(alpha = 0.15f)) }
+    PokiHelpTheme(darkTheme = true) { SpriteDisc("rillaboom", "grass", 96.dp, contentDescription = "Rillaboom", containerColor = Color.White.copy(alpha = 0.15f)) }

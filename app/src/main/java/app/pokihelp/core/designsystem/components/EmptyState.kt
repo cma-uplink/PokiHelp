@@ -34,6 +34,6 @@ fun EmptyState(icon: Int, title: String, body: String, modifier: Modifier = Modi
 }
 
 @Preview(showBackground = true) @Composable private fun EmptyLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { EmptyState(R.drawable.ic_wifi_off, "You're offline", "Reconnect to load data.") } }
+    PokiHelpTheme(darkTheme = false) { Surface { EmptyState(R.drawable.ic_wifi_off, "You're offline", "Reconnect to load data.") } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun EmptyDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { EmptyState(R.drawable.ic_search, "No results", "Try another name.") } }
+    PokiHelpTheme(darkTheme = true) { Surface { EmptyState(R.drawable.ic_search, "No results", "Try another name.") } }

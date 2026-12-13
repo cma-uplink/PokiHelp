@@ -43,6 +43,6 @@ private fun BarSamples() = Column(Modifier.padding(16.dp), verticalArrangement =
 }
 
 @Preview(showBackground = true) @Composable private fun StatBarLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { BarSamples() } }
+    PokiHelpTheme(darkTheme = false) { Surface { BarSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun StatBarDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { BarSamples() } }
+    PokiHelpTheme(darkTheme = true) { Surface { BarSamples() } }

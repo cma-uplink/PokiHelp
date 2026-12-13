@@ -118,7 +118,6 @@ private val tabs = listOf(
 fun PokiHelpAppUi(container: AppContainer) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    val dynamic by prefs.dynamicColor.collectAsStateWithLifecycle(true)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -160,7 +159,7 @@ fun PokiHelpAppUi(container: AppContainer) {
     }
 
     CompositionLocalProvider(LocalAppContainer provides container) {
-        PokiHelpTheme(darkTheme = dark, dynamicColor = dynamic) {
+        PokiHelpTheme(darkTheme = dark) {
             val tab = tabs.firstOrNull { it.route == route }
             Scaffold(
                 topBar = {
@@ -299,8 +298,8 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun TopBarDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, {}, {}, {}) } }
 @Preview(showBackground = true, widthDp = 360) @Composable private fun TopBarNarrow() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }

@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,7 +22,7 @@ import app.pokihelp.core.domain.ALL_TYPES
 
 @Composable
 private fun Swatch(name: String, bg: Color, fg: Color) {
-    Box(Modifier.size(width = 104.dp, height = 40.dp).background(bg, RoundedCornerShape(8.dp)).padding(4.dp)) {
+    Box(Modifier.size(width = 104.dp, height = 40.dp).background(bg, RectangleShape).padding(4.dp)) {
         Text(name, color = fg, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -39,6 +39,18 @@ private fun ColorRoles(c: ColorScheme) = FlowRow(horizontalArrangement = Arrange
     Swatch("container", c.surfaceContainer, c.onSurface)
     Swatch("containerHigh", c.surfaceContainerHighest, c.onSurface)
     Swatch("inverse", c.inverseSurface, c.inverseOnSurface)
+    Swatch("secondary", c.secondary, c.onSecondary)
+    Swatch("errorCont", c.errorContainer, c.onErrorContainer)
+    Swatch("outline", c.outline, c.surface)
+    Swatch("outlineVar", c.outlineVariant, c.onSurface)
+    val x = MaterialTheme.pokiColors
+    Swatch("success", x.success, x.onSuccess)
+    Swatch("successCont", x.successContainer, x.onSuccessContainer)
+    Swatch("warning", x.warning, x.onWarning)
+    Swatch("warningCont", x.warningContainer, x.onWarningContainer)
+    Swatch("cardShadow", x.cardShadow, c.onSurface)
+    Swatch("bevelHi", x.bevelHi, c.onSurface)
+    Swatch("bevelLo", x.bevelLo, c.onSurface)
 }
 
 @Composable
@@ -52,10 +64,16 @@ private fun DesignSystemSheet() = Surface {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ALL_TYPES.forEach { t -> Swatch(t, types[t].tint, types[t].onTint) }
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ALL_TYPES.forEach { t -> Swatch(t, types[t].rim, Color.White) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ALL_TYPES.forEach { t -> Swatch(t, types[t].accent, types[t].tint) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Swatch("Physical", MoveCategoryColors.Physical, Color.White)
-            Swatch("Special", MoveCategoryColors.Special, Color.White)
-            Swatch("Status", MoveCategoryColors.Status, Color.White)
+            Swatch("Physical", MoveCategoryColors.Physical, MoveCategoryColors.OnTile)
+            Swatch("Special", MoveCategoryColors.Special, MoveCategoryColors.OnTile)
+            Swatch("Status", MoveCategoryColors.Status, MoveCategoryColors.OnTile)
         }
         val t = MaterialTheme.typography
         Text("Display S 36", style = t.displaySmall)
@@ -72,7 +90,7 @@ private fun DesignSystemSheet() = Surface {
 }
 
 @Preview(name = "Light", showBackground = true, heightDp = 900)
-@Composable private fun DesignSystemLight() = PokiHelpTheme(darkTheme = false, dynamicColor = false) { DesignSystemSheet() }
+@Composable private fun DesignSystemLight() = PokiHelpTheme(darkTheme = false) { DesignSystemSheet() }
 
 @Preview(name = "Dark", showBackground = true, heightDp = 900)
-@Composable private fun DesignSystemDark() = PokiHelpTheme(darkTheme = true, dynamicColor = false) { DesignSystemSheet() }
+@Composable private fun DesignSystemDark() = PokiHelpTheme(darkTheme = true) { DesignSystemSheet() }

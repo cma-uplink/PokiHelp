@@ -254,7 +254,7 @@ private fun previewState(answer: Double? = null, update: UpdateState = UpdateSta
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)
 
 @Composable
-private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkTheme = dark, dynamicColor = false) {
+private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkTheme = dark) {
     Surface { HomeContent(state, {}, {}, {}, {}, {}, {}, {}, {}, remember { FocusRequester() }) }
 }
 

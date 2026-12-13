@@ -41,6 +41,6 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.sh
 }
 
 @Preview(showBackground = true) @Composable private fun SkeletonLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { Row { SkeletonBlock(Modifier.width(120.dp).height(16.dp)) } } }
+    PokiHelpTheme(darkTheme = false) { Surface { Row { SkeletonBlock(Modifier.width(120.dp).height(16.dp)) } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SkeletonDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SkeletonBlock(Modifier.fillMaxWidth().height(48.dp)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { SkeletonBlock(Modifier.fillMaxWidth().height(48.dp)) } }

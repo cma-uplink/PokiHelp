@@ -348,17 +348,17 @@ internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, ho
 private val previewActions = object : DetailActions {}
 
 @Preview(showBackground = true, heightDp = 900) @Composable private fun MovesLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
 @Preview(showBackground = true, heightDp = 900, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
 @Preview(showBackground = true) @Composable private fun MovesUpcomingLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesUpcomingDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
-@Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false, dynamicColor = false) {
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
+@Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false) {
     Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
-@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true, dynamicColor = false) {
+@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true) {
     Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 
@@ -367,10 +367,10 @@ private val previewRoughSkin get() = previewDetailData.abilitiesById.getValue("r
 private val previewChomp get() = previewDetailData.speciesById.getValue("garchomp")
 
 @Preview(showBackground = true, heightDp = 800) @Composable private fun MoveSheetLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 800, backgroundColor = 0xFF1B1B1F) @Composable private fun MoveSheetDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 600) @Composable private fun AbilitySheetLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
 @Preview(showBackground = true, heightDp = 600, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitySheetDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }

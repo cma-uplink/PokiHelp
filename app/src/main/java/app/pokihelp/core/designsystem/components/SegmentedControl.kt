@@ -53,6 +53,6 @@ fun SegmentedControl(
 }
 
 @Preview(showBackground = true) @Composable private fun SegLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 0, {}, Modifier.fillMaxWidth()) } }
+    PokiHelpTheme(darkTheme = false) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 0, {}, Modifier.fillMaxWidth()) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SegDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 1, {}, Modifier.fillMaxWidth()) } }
+    PokiHelpTheme(darkTheme = true) { Surface { SegmentedControl(listOf("Singles", "Doubles"), 1, {}, Modifier.fillMaxWidth()) } }
