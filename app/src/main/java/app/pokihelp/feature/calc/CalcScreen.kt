@@ -57,7 +57,7 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (Strin
     state?.let { CalcContent(it, vm, onMessage, modifier, onSpeedTiers = onSpeedTiers) }
 }
 
-private val TOOLS = listOf("Damage", "SP Optimizer", "Speed tiers", "Threat matrix", "Benchmarks")
+private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matrix", "Benchmarks")
 
 @Composable
 internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
@@ -65,7 +65,7 @@ internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}
         TOOLS.forEachIndexed { i, name ->
             FilterChip(
                 selected = i == 0,
-                onClick = { if (name == "Speed tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
+                onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
                 label = { Text(name) },
                 leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
             )

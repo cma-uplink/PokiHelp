@@ -183,7 +183,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.SPEED -> "Speed tiers"; else -> "Regulation" }) { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.SPEED -> "Stat tiers"; else -> "Regulation" }) { nav.popBackStack() }
                 },
                 bottomBar = {
                     if (tab != null) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })

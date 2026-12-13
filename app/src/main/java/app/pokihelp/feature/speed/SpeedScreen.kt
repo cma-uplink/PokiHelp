@@ -1,5 +1,7 @@
 package app.pokihelp.feature.speed
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -72,34 +77,50 @@ fun SpeedScreen(data: GameData, modifier: Modifier = Modifier) {
 
 private val STAGES = listOf(-1, 0, 1, 2)
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false) {
     var picker by rememberSaveable { mutableStateOf(pickerOpen) }
     val i = state.inputs
+    val spe = i.kind == StatKind.SPE
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Text(
-                "Speed at level 50. Columns: 0 SP, 32 SP, and 32 SP with a +Spe nature (32+). Neutral = no Speed nature.",
-                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
+            }
+        }
+        item {
+            SegmentedControl(
+                listOf("Highest first", "Lowest first"), if (i.lowestFirst) 1 else 0, { actions.onLowestFirst(it == 1) }, Modifier.fillMaxWidth(),
             )
         }
-        item { PixelSearchBar(i.query, actions::onQuery, "Search PokÃ©mon") }
+        item {
+            Text(legend(i.kind), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item { PixelSearchBar(i.query, actions::onQuery, "Search Pokémon") }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ALL_TYPES.forEach { t -> PixelFilterChip(t, t in i.types, { actions.onToggleType(t) }) }
             }
         }
-        item {
-            PixelFilterChip("Trick Room (slowest first)", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+        if (spe) item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelFilterChip("Tailwind (x2, all)", i.tailwind, { actions.onTailwind(!i.tailwind) })
+                PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+            }
         }
-        item { ComparePanel(state, actions, onPick = { picker = true }) }
+        stickyHeader {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ComparePanel(state, actions, onPick = { picker = true })
+                ColumnHeader(state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList())
+            }
+        }
         if (state.entries.isEmpty()) item {
-            EmptyState(R.drawable.ic_search, "No PokÃ©mon match", "Try a different name or clear a type filter.")
+            EmptyState(R.drawable.ic_search, "No Pokémon match", "Try a different name or clear a type filter.")
         }
         items(state.entries, key = { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" }) { e ->
             when (e) {
-                is SpeedEntry.Tier -> TierRow(e)
+                is SpeedEntry.Tier -> TierRow(e, i.trickRoom && spe)
                 is SpeedEntry.Pinned -> PinnedLine(e)
             }
         }
@@ -107,38 +128,50 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     if (picker) PickerSheet(state.roster, { actions.onPin(it); picker = false }, { picker = false })
 }
 
+private fun legend(k: StatKind) = when (k) {
+    StatKind.BST -> "Base stat total (sum of the six base stats)."
+    StatKind.HP -> "Level-50 HP at 0 SP and 32 SP. HP has no nature."
+    else -> "Level-50 ${k.label} at 0 SP, 32 SP, and Max (32 SP with a +10% nature)."
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComparePanel(state: SpeedUiState, actions: SpeedActions, onPick: () -> Unit) {
     val pin = state.inputs.pin
     val sp = state.pinned
+    val kind = state.inputs.kind
     if (pin == null || sp == null) {
-        PixelButton("Compare a PokÃ©mon", onPick, Modifier.fillMaxWidth())
+        PixelButton("Compare a Pokémon", onPick, Modifier.fillMaxWidth())
         return
     }
     val m = pin.mods
+    var adjust by rememberSaveable { mutableStateOf(false) }
     PixelCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 PixelText(sp.name, Modifier.semantics { heading() }, maxLines = 2)
-                Text("Speed ${state.pinnedBase} base, ${state.pinnedSpeed} with modifiers", style = MaterialTheme.pokiType.table14)
+                Text("${kind.label} ${state.pinnedBase}" + if (state.pinnedValue != state.pinnedBase) ", ${state.pinnedValue} with modifiers" else "", style = MaterialTheme.pokiType.table14)
             }
         }
-        SpSlider("SP", pin.sp, actions::onPinSp)
-        SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())
-        Text("Stage", style = MaterialTheme.pokiType.body)
-        SegmentedControl(
-            STAGES.map { if (it > 0) "+$it" else "$it" }, STAGES.indexOf(m.stage).coerceAtLeast(0),
-            { actions.onPinMods(m.copy(stage = STAGES[it])) }, Modifier.fillMaxWidth(),
-            contentDescriptions = STAGES.map { if (it == -1) "Minus 1 stage, Icy Wind" else "Stage $it" },
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PixelFilterChip("Tailwind", m.tailwind, { actions.onPinMods(m.copy(tailwind = !m.tailwind)) })
-            PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) })
-            PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) })
+        if (adjust) {
+        if (kind != StatKind.BST) SpSlider("SP", pin.sp, actions::onPinSp)
+        if (kind.hasNature) SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())
+        if (kind == StatKind.SPE) {
+            Text("Stage", style = MaterialTheme.pokiType.body)
+            SegmentedControl(
+                STAGES.map { if (it > 0) "+$it" else "$it" }, STAGES.indexOf(m.stage).coerceAtLeast(0),
+                { actions.onPinMods(m.copy(stage = STAGES[it])) }, Modifier.fillMaxWidth(),
+                contentDescriptions = STAGES.map { if (it == -1) "Minus 1 stage, Icy Wind" else "Stage $it" },
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) })
+                PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) })
+            }
+        }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PixelButton(if (adjust) "Done" else "Adjust", { adjust = !adjust }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
             PixelButton("Change", onPick, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
             PixelButton("Clear", { actions.onPin(null) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
         }
@@ -148,18 +181,32 @@ private fun ComparePanel(state: SpeedUiState, actions: SpeedActions, onPick: () 
 private val NUM_W = 44.dp
 
 @Composable
-private fun Num(v: Int, bold: Boolean = false) =
-    Text(v.toString(), Modifier.width(NUM_W), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End, maxLines = 1,
-        fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null)
+private fun Num(v: Int, bold: Boolean = false, small: Int? = null) = Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
+    Text(v.toString(), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End, maxLines = 1, fontWeight = if (bold) FontWeight.Bold else null)
+    // Unmodified value, shown small when Tailwind doubles the list.
+    if (small != null) Text(small.toString(), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+}
 
-private fun orderText(o: Order) = when (o) { Order.FIRST -> "You move first"; Order.LAST -> "You move after"; Order.TIE -> "Speed tie" }
+private fun orderText(o: Order, kind: StatKind, trickRoom: Boolean) = when {
+    o == Order.TIE -> "Tie"
+    kind == StatKind.SPE -> if (o == Order.FIRST) "You move first" else "You move after"
+    else -> if (o == Order.FIRST) "You have more" else "You have less"
+}
 
 @Composable
-private fun TierRow(e: SpeedEntry.Tier) {
+private fun ColumnHeader(labels: List<String>) = Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Spacer(Modifier.weight(1f))
+    labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End, maxLines = 1) }
+}
+
+@Composable
+private fun TierRow(e: SpeedEntry.Tier, trickRoom: Boolean) {
     val r = e.row
     val s = r.species
-    val verdict = e.vsPinned?.let(::orderText)
-    val spoken = "${s.name}. Speed ${r.zero} at 0 SP, ${r.neutral32} at 32 SP, ${r.max} at 32 SP with a plus nature." + (verdict?.let { " $it." } ?: "")
+    val verdict = e.vsPinned?.let { if (it == Order.TIE) "Ties ${e.tie ?: ""}".trim() else orderText(it, r.kind, trickRoom) }
+    val vals = r.shownValues
+    val spoken = "${s.name}. ${r.kind.label} " + vals.joinToString(", ") + "." + (verdict?.let { " $it." } ?: "")
+    val showRaw = r.shown != r.raw
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -170,7 +217,8 @@ private fun TierRow(e: SpeedEntry.Tier) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             if (verdict != null) Text(verdict, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Num(r.zero); Num(r.neutral32); Num(r.max, bold = true)
+        val raws = r.rawValues
+        vals.forEachIndexed { idx, v -> Num(v, bold = idx == vals.lastIndex, small = if (showRaw) raws[idx] else null) }
     }
 }
 
@@ -178,7 +226,7 @@ private fun TierRow(e: SpeedEntry.Tier) {
 private fun PinnedLine(e: SpeedEntry.Pinned) {
     PixelSurface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer, shadow = 4.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp).semantics(mergeDescendants = true) { contentDescription = "Your PokÃ©mon ${e.species.name}, speed ${e.speed}" },
+            Modifier.fillMaxWidth().padding(12.dp).semantics(mergeDescendants = true) { contentDescription = "Your Pokémon ${e.species.name}, ${e.kind.label} ${e.value}" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SpriteSlot(e.species.spriteId, e.species.types.first(), 48.dp, contentDescription = null)
@@ -186,7 +234,7 @@ private fun PinnedLine(e: SpeedEntry.Pinned) {
                 PixelText("YOU", maxLines = 1)
                 Text(e.species.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1)
             }
-            Text(e.speed.toString(), style = MaterialTheme.pokiType.table14, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(e.value.toString(), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Bold)
         }
     }
 }
