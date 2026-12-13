@@ -43,8 +43,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
 
 /**
- * The one raised pixel element every control is made of: hard shadow, fill, 2dp stepped border, bevel.
- * Clickable when [onClick] is set: no ripple; the press translates by the shadow offset (Step 1 pixelSurface).
+ * The one raised pixel element every control is made of: a stepped slab side (depth from [shadow]: 0 flat, up to 2dp Low, more High),
+ * fill, top highlight and 2dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
+ * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab.
  */
 @Composable
 fun PixelSurface(
@@ -94,7 +95,7 @@ fun PixelSurface(
     }
 }
 
-/** c6 card on cardShadow 4dp (handoff elevation). Selected item cards get a 2dp primary border. */
+/** c6 card on a High slab (4dp). Selected item cards get a 2dp primary border. */
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
@@ -104,9 +105,9 @@ fun PixelCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     PixelSurface(
-        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = color,
+        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = color, contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        shadow = 4.dp, shadowColor = MaterialTheme.pokiColors.cardShadow, onClick = onClick,
+        shadow = 4.dp, onClick = onClick,
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }

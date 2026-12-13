@@ -34,7 +34,7 @@ import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
-/** 56dp field on surfaceContainerLowest, c4, 2dp border and 2dp shadow, 2× search icon, Inter 16 text. */
+/** 56dp field on surfaceContainerLowest, c4, 2dp border and 2dp slab depth, 2× search icon, Inter 16 text. */
 @Composable
 fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme

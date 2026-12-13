@@ -63,4 +63,24 @@ class SlabTest {
             assertEquals(Color(0xFFFFE38A), e.accentHi); assertEquals(Color(0xFFC99418), e.accentStep1); assertEquals(Color(0xFF8A5E00), e.accentStep2)
         }
     }
+
+    @Test fun cardFillMapsToSpecCardRampInLightAndDark() {
+        for ((p, c) in listOf(PokiLightExtended to PokiLightColors, PokiDarkExtended to PokiDarkColors)) {
+            assertEquals(SlabRamp(p.slabHi, p.slabStep1, p.slabStep2, c.outline), slabRampFor(p.slabFill, p, c))
+        }
+    }
+
+    @Test fun goldMapsToAccentRamp() {
+        for ((p, c) in listOf(PokiLightExtended to PokiLightColors, PokiDarkExtended to PokiDarkColors)) {
+            val accent = SlabRamp(p.accentHi, p.accentStep1, p.accentStep2, c.outline)
+            assertEquals(accent, slabRampFor(c.primaryContainer, p, c))
+            assertEquals(accent, slabRampFor(c.primary, p, c))
+        }
+    }
+
+    @Test fun otherColoursGetTheDerivedRamp() {
+        val p = PokiLightExtended; val c = PokiLightColors
+        val fill = Color(0xFF123456)
+        assertEquals(derivedSlabRamp(fill, c.outline, p.bevelHi), slabRampFor(fill, p, c))
+    }
 }

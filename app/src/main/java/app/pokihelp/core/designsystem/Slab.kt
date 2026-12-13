@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -48,14 +49,12 @@ fun derivedSlabRamp(fill: Color, outline: Color, hi: Color): SlabRamp =
 
 /** Spec ramp for the card fill and the gold accent, a derived ramp for anything else. */
 @Composable
-fun slabRampFor(fill: Color): SlabRamp {
-    val p = MaterialTheme.pokiColors
-    val c = MaterialTheme.colorScheme
-    return when (fill) {
-        p.slabFill -> SlabRamp(p.slabHi, p.slabStep1, p.slabStep2, c.outline)
-        c.primaryContainer, c.primary -> SlabRamp(p.accentHi, p.accentStep1, p.accentStep2, c.outline)
-        else -> derivedSlabRamp(fill, c.outline, p.bevelHi)
-    }
+fun slabRampFor(fill: Color): SlabRamp = slabRampFor(fill, MaterialTheme.pokiColors, MaterialTheme.colorScheme)
+
+internal fun slabRampFor(fill: Color, p: PokiExtendedColors, c: ColorScheme): SlabRamp = when (fill) {
+    p.slabFill -> SlabRamp(p.slabHi, p.slabStep1, p.slabStep2, c.outline)
+    c.primaryContainer, c.primary -> SlabRamp(p.accentHi, p.accentStep1, p.accentStep2, c.outline)
+    else -> derivedSlabRamp(fill, c.outline, p.bevelHi)
 }
 
 /** Existing hard-shadow sizes map onto slab levels: 0dp flat, up to 2dp Low, more High. */
