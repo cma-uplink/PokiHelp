@@ -4,8 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import app.pokihelp.core.designsystem.PokiMotion
@@ -52,7 +50,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                 selected = on, onClick = { onSelect(i) }, modifier = Modifier.height(48.dp),
                 selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
             ) {
-                Box(Modifier.height(48.dp).width(IntrinsicSize.Max)) {
+                Box(Modifier.height(48.dp)) {
                     PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(wipe).height(4.dp).background(c.primaryContainer, RectangleShape))
                 }
