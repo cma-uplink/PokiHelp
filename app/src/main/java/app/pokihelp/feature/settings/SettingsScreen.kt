@@ -45,6 +45,7 @@ private val themeLabels = listOf("System", "Light", "Dark")
 fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     SettingsContent(
@@ -55,7 +56,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         onTheme = vm::setTheme, onFormat = vm::setFormat,
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
         onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
-        modifier = modifier,
+        modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
     )
 }
 
@@ -65,7 +66,7 @@ fun SettingsContent(
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
     onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
     onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, reducedMotion: Boolean = false, onReducedMotion: (Boolean) -> Unit = {},
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
         section("Appearance")
@@ -80,6 +81,9 @@ fun SettingsContent(
                 Text("Default format", style = MaterialTheme.typography.bodyLarge)
                 SegmentedControl(listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.fillMaxWidth())
             }
+        }
+        item {
+            SwitchRow("Reduce motion", "Off: animations on. On: no bobbing, count-up or slides", reducedMotion, onReducedMotion)
         }
         item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
 

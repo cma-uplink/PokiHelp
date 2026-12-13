@@ -1,0 +1,44 @@
+package app.pokihelp.core.designsystem
+
+import androidx.compose.animation.core.Easing
+import kotlin.math.ceil
+
+/** Motion values from the 14-bit handoff. Everything moves in whole steps; reduced motion swaps in a short cross-fade. */
+object PokiMotion {
+    /** Snaps to n discrete levels (1/n .. 1) so movement lands on whole steps. */
+    fun stepEasing(n: Int): Easing = Easing { f ->
+        if (f <= 0f) 0f else if (f >= 1f) 1f else ceil(f * n) / n
+    }
+
+    const val pressInMs = 60
+    const val pressSteps = 2
+    const val releaseMs = 80
+
+    const val bobDp = 2
+    const val bobFrameMs = 600
+    const val bobLoopMs = 1200
+
+    const val countUpTickMs = 30
+    const val countUpTotalMs = 450
+    const val badgeStampFrom = 1.2f
+    const val badgeStampTo = 1f
+    const val badgeStampSteps = 2
+
+    const val sharedElementMs = 200
+    const val sharedElementSteps = 4
+
+    const val backScaleFrom = 1f
+    const val backScaleTo = 0.92f
+    const val backScaleStep = 0.02f
+
+    const val barBlockMs = 30
+
+    const val sheetSteps = 4
+    const val sheetStepDp = 16
+    const val sheetMs = 160
+
+    const val tabWipeFrames = 3
+    const val tabWipeFrameMs = 40
+
+    const val reducedCrossfadeMs = 100
+}

@@ -3,6 +3,7 @@ package app.pokihelp.core.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,16 +19,21 @@ val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "
 class Preferences(private val store: DataStore<Prefs>) {
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
+    private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
+
+    val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }
 
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
+
+    suspend fun setReducedMotion(v: Boolean) { store.edit { it[reducedMotionKey] = v } }
 
     suspend fun setFavorite(id: String, on: Boolean) {
         store.edit { p ->
