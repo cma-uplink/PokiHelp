@@ -30,8 +30,8 @@ class PixelCornerShape(
         val s = stepPx(density)
         val rw = w - 2 * inset
         val rh = h - 2 * inset
-        // Shrink stairs if the box is too small, keeping whole-pixel steps.
-        val n = minOf(steps, floor(minOf(rw, rh) / 2f / s).toInt()).coerceAtLeast(0)
+        // Shrink stairs if the box is too small, keeping whole-pixel steps. n comes from the outer box so insets keep the same stairs.
+        val n = minOf(steps, floor(minOf(w, h) / 2f / s).toInt()).coerceAtLeast(0)
         val tl = listOf(Offset(0f, n * s)) + (1..n).flatMap { i -> listOf(Offset(i * s, (n - i + 1) * s), Offset(i * s, (n - i) * s)) }
         val top = corners != PixelCorners.Bottom
         val bottom = corners != PixelCorners.Top
@@ -64,7 +64,3 @@ object PixelShapes {
     val c8Top = PixelCornerShape(4.dp, 2, PixelCorners.Top)
     val c8Bottom = PixelCornerShape(4.dp, 2, PixelCorners.Bottom)
 }
-
-/** Whole-number scale for pixel art: k = max(1, floor(targetDp * density / artPx)). */
-fun pixelScale(targetDp: Float, density: Float, artPx: Int): Int =
-    max(1, floor(targetDp * density / artPx).toInt())

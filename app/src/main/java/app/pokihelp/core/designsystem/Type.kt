@@ -25,7 +25,7 @@ object PokiFonts {
         Font(R.font.silkscreen_bold, FontWeight.Bold),
     )
     val DepartureMono = FontFamily(Font(R.font.departure_mono, FontWeight.Normal))
-    val JetBrainsMono = FontFamily(listOf(400, 500, 700).map { variable(R.font.jetbrains_mono, it) })
+    val JetBrainsMono = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.jetbrains_mono, it) })
     val Inter = FontFamily(listOf(400, 600, 700).map { variable(R.font.inter, it) })
 }
 
@@ -77,7 +77,7 @@ val PokiM3Typography: Typography by lazy { PokiTypography.Default.let { p ->
     Typography(
         displayLarge = p.pixel48, displayMedium = p.pixel32Bold, displaySmall = p.pixel32Bold,
         headlineLarge = p.pixel32Bold, headlineMedium = p.pixel24Bold, headlineSmall = p.pixel24,
-        titleLarge = p.pixel24Bold, titleMedium = p.pixel16, titleSmall = p.pixel16,
+        titleLarge = p.pixel24Bold, titleMedium = p.cardTitle, titleSmall = p.pixel16,
         bodyLarge = p.bodyLarge, bodyMedium = p.body, bodySmall = p.caption,
         labelLarge = p.pixel16, labelMedium = p.pixel16, labelSmall = p.pixel16,
     )

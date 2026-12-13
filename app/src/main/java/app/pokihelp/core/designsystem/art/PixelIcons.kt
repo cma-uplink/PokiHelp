@@ -52,7 +52,7 @@ object PixelIcons {
             ".#..........", "..#.........", "...#........", "....#.......")
     }
     val starFilled by lazy {
-        i("star_filled", "......#......", "......#......", ".....###.....", ".....###.....", "#############",
+        i("star-filled", "......#......", "......#......", ".....###.....", ".....###.....", "#############",
             ".###########.", "..#########..", "...#######...", "...#######...", "..####.####..", "..###...###..", ".##.......##.")
     }
     val star by lazy {
@@ -97,10 +97,10 @@ object PixelIcons {
             "..###....", ".###.....", "###......")
     }
     val chevronDown by lazy {
-        i("chevron_down", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")
+        i("chevron-down", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")
     }
     val chevronRight by lazy {
-        i("chevron_right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
+        i("chevron-right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
     }
     val plus by lazy { i("plus", shape(11, 11) { x, y -> x == 5 || y == 5 }) }
     val minus by lazy { i("minus", "###########", "###########") }
@@ -137,7 +137,7 @@ object PixelIcons {
         }
         val outline = outlineShape(14, 10, ::cloud)
         val slash = shape(14, 10) { x, y -> x == (1 + y * 1.3).roundToInt() }
-        i("cloud_off", List(10) { y -> String(CharArray(14) { x -> if (outline[y][x] == '#' || slash[y][x] == '#') '#' else '.' }) })
+        i("cloud-off", List(10) { y -> String(CharArray(14) { x -> if (outline[y][x] == '#' || slash[y][x] == '#') '#' else '.' }) })
     }
     val copy by lazy {
         i("copy", shape(12, 13) { x, y ->

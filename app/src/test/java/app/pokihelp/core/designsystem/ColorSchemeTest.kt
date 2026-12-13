@@ -21,6 +21,14 @@ class ColorSchemeTest {
         assertEquals(Color(0xFF04051A), PokiDarkColors.outline)
     }
 
+    @Test fun unnamedRolesFollowHandoffSurfaces() {
+        for (c in listOf(PokiLightColors, PokiDarkColors)) {
+            assertEquals(c.surfaceContainerHighest, c.surfaceVariant)
+            assertEquals(c.onSurface, c.onBackground)
+            assertEquals(c.surface, c.surfaceTint)
+        }
+    }
+
     @Test fun alphaColorsAreConvertedFromRrggbbaa() {
         assertEquals(Color(0x8CFFFFFF), PokiLightExtended.bevelHi)
         assertEquals(Color(0x1F000000), PokiLightExtended.bevelLo)

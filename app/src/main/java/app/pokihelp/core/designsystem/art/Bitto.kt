@@ -54,9 +54,9 @@ object Bitto {
 
     val idle: ImageVector by lazy { make("idle") {} }
 
-    /** Second bob frame: everything 1px up. */
+    /** Second bob frame: everything 2px up. */
     val idleBob: ImageVector by lazy {
-        PixelArt.grid("bitto_idle_bob", base().rows().let { it.drop(1) + ".".repeat(24) }, palette)
+        PixelArt.grid("bitto_idle_bob", base().rows().let { it.drop(2) + List(2) { ".".repeat(24) } }, palette)
     }
 
     val idleBlink: ImageVector by lazy {

@@ -44,17 +44,24 @@ class PixelShapeTest {
         assertEquals(1f, PixelCornerShape(0.1.dp, 1).points(10f, 10f, 1f)[1].x, 0f)
     }
 
-    @Test fun pixelScaleFloorsAndNeverZero() {
-        assertEquals(5, pixelScale(32f, 2.625f, 16))
-        assertEquals(1, pixelScale(4f, 1f, 16))
-        assertEquals(1, pixelScale(0f, 3f, 16))
-        assertEquals(4, pixelScale(64f, 1f, 16))
-    }
 
     @Test fun stepEasingReturnsOnlyNDiscreteValues() {
         val e: Easing = PokiMotion.stepEasing(4)
         val vals = (1..1000).map { e.transform(it / 1000f) }.toSet()
         assertEquals(setOf(0.25f, 0.5f, 0.75f, 1f), vals)
         assertEquals(0f, e.transform(0f), 0f)
+    }
+
+    @Test fun insetRingKeepsOuterStairCount() {
+        // 12x12 at 1x with 4px steps: outer fits 1 stair; the inset ring must keep it (not shrink to 0 stairs).
+        val shape = PixelCornerShape(4.dp, 2)
+        assertEquals(shape.points(12f, 12f, 1f).size, shape.points(12f, 12f, 1f, inset = 2f).size)
+    }
+
+    @Test fun snapPxIsWholeAndAtLeastOne() {
+        assertEquals(5f, 2.dp.snapPx(2.625f), 0f)
+        assertEquals(11f, 4.dp.snapPx(2.625f), 0f)
+        assertEquals(1f, 0.1.dp.snapPx(1f), 0f)
+        assertEquals(0f, 0.dp.snapPx(3f), 0f)
     }
 }

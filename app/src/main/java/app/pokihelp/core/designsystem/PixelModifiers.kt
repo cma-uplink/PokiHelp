@@ -11,15 +11,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** Dp to whole physical pixels (>= 1, 0 stays 0), the same snapping as [PixelCornerShape.stepPx]. */
+internal fun Dp.snapPx(density: Float): Float =
+    if (value <= 0f) 0f else max(1, (value * density).roundToInt()).toFloat()
 
 private fun DrawScope.ring(shape: PixelCornerShape, outerInset: Float, innerInset: Float): Path =
     Path().apply {
@@ -29,23 +36,30 @@ private fun DrawScope.ring(shape: PixelCornerShape, outerInset: Float, innerInse
     }
 
 private fun DrawScope.drawBorder(shape: PixelCornerShape, width: Dp, color: Color) =
-    drawPath(ring(shape, 0f, width.toPx()), color)
+    drawPath(ring(shape, 0f, width.snapPx(density)), color)
 
 private fun DrawScope.drawShadow(shape: PixelCornerShape, offset: Dp, color: Color) {
     if (offset.value <= 0f) return
-    val o = offset.toPx()
+    val o = offset.snapPx(density)
     translate(o, o) { drawPath(shape.path(size, density), color) }
 }
 
 private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, inset: Dp, thickness: Dp) {
-    val a = inset.toPx()
-    val b = a + thickness.toPx()
+    val a = inset.snapPx(density)
+    val b = a + thickness.snapPx(density)
+    val d = (b + shape.steps * shape.stepPx(density)).coerceAtMost(minOf(size.width, size.height) / 2f)
+    val w = size.width
+    val h = size.height
     val band = ring(shape, a, b)
-    // Lo first, hi on top: hi wins the top-right and bottom-left corner cells.
-    clipRect(0f, size.height - b, size.width, size.height) { drawPath(band, lo) }
-    clipRect(size.width - b, 0f, size.width, size.height) { drawPath(band, lo) }
-    clipRect(0f, 0f, size.width, b) { drawPath(band, hi) }
-    clipRect(0f, 0f, b, size.height) { drawPath(band, hi) }
+    // The whole band in lo, then hi over the top/left edges. The corner squares (side d, which covers the stair cells)
+    // are split on their diagonal: top-left all hi, bottom-right all lo, top-right and bottom-left half each.
+    drawPath(band, lo)
+    val hiRegion = Path().apply {
+        addRect(Rect(0f, 0f, w - d, b)); addRect(Rect(0f, 0f, b, h - d)); addRect(Rect(0f, 0f, d, d))
+        moveTo(w - d, 0f); lineTo(w, 0f); lineTo(w - d, d); close()
+        moveTo(0f, h - d); lineTo(d, h - d); lineTo(0f, h); close()
+    }
+    clipPath(hiRegion) { drawPath(band, hi) }
 }
 
 /** 2dp border that follows the stepped outline exactly (a filled ring, no stroke joins). */
@@ -78,7 +92,7 @@ fun Modifier.pixelSurface(
     pressProgress: Float = if (pressed) 1f else 0f,
 ): Modifier = this
     .graphicsLayer {
-        val t = shadowOffset.toPx() * pressProgress
+        val t = (shadowOffset.snapPx(density) * pressProgress).roundToInt().toFloat()
         translationX = t
         translationY = t
         alpha = if (enabled) 1f else 0.45f
@@ -93,11 +107,12 @@ fun Modifier.pixelSurface(
         drawBorder(shape, 2.dp, borderColor)
     }
 
-/** Convenience: border from the Material roles; shadow (cardShadow at 4dp+, else shadow) and bevel from [pokiColors] unless given. */
+/** Convenience: border from the Material roles; shadow ([pokiColors] shadow unless [shadowColor] is given; cards pass cardShadow) and bevel from [pokiColors]. */
 @Composable
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
     fill: Color = MaterialTheme.colorScheme.surface,
+    shadowColor: Color = Color.Unspecified,
     shadowOffset: Dp = 4.dp,
     bevel: Boolean = false,
     bevelHi: Color = Color.Unspecified,
@@ -107,7 +122,7 @@ fun Modifier.pixelSurface(
 ): Modifier {
     val p = MaterialTheme.pokiColors
     return pixelSurface(
-        shape, fill, MaterialTheme.colorScheme.outline, if (shadowOffset >= 4.dp) p.cardShadow else p.shadow,
+        shape, fill, MaterialTheme.colorScheme.outline, shadowColor.takeOrElse { p.shadow },
         shadowOffset, bevel, bevelHi.takeOrElse { p.bevelHi }, bevelLo.takeOrElse { p.bevelLo },
         enabled = enabled, pressProgress = pressProgress,
     )

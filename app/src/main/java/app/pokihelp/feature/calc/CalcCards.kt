@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -248,7 +250,7 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
             }
             Icon(painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Stat.entries.forEach { stat -> SpSlider("${stat.short} SP", sp[stat], { onSp(stat, it) }) }
             }

@@ -45,6 +45,13 @@ class PixelArtTest {
     @Test fun integerScale() {
         assertEquals(5, PixelArt.integerScale(16, 32f, 2.625f))
         assertEquals(1, PixelArt.integerScale(16, 8f, 1f))
+        assertEquals(1, PixelArt.integerScale(16, 0f, 3f))
+        assertEquals(4, PixelArt.integerScale(16, 64f, 1f))
         assertEquals(2, PixelArt.integerScale(16, 32f, 1f))
+    }
+
+    @Test fun iconNamesMatchArtList() {
+        assertEquals("star-filled", PixelIcons.starFilled.name)
+        assertEquals("cloud-off", PixelIcons.cloudOff.name)
     }
 }

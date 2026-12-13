@@ -73,6 +73,7 @@ import app.pokihelp.R
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.ProvideReducedMotion
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.feature.calc.CalcScreen
@@ -119,6 +120,7 @@ fun PokiHelpAppUi(container: AppContainer) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -160,6 +162,7 @@ fun PokiHelpAppUi(container: AppContainer) {
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         PokiHelpTheme(darkTheme = dark) {
+          ProvideReducedMotion(reducedMotionPref) {
             val tab = tabs.firstOrNull { it.route == route }
             Scaffold(
                 topBar = {
@@ -247,6 +250,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                     }
                 }
             }
+          }
         }
     }
 }

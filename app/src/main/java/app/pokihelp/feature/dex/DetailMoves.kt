@@ -115,7 +115,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
             FilterChip(
                 selected = c in state.inputs.categories, onClick = { actions.onMoveCategory(c) },
                 label = { Text(c) },
-                leadingIcon = { Icon(painterResource(categoryIcon(c)), null, Modifier.size(18.dp), tint = categoryColor(c)) },
+                leadingIcon = { Icon(painterResource(categoryIcon(c)), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
             )
         }
     }
@@ -161,19 +161,19 @@ private fun NumCell(text: String, spoken: String, bold: Boolean = false) = Text(
 
 @Composable
 private fun CategoryDisc(category: String) {
-    Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(categoryIcon(category)), category, Modifier.size(22.dp), tint = categoryColor(category))
+    Box(Modifier.size(40.dp).background(categoryColor(category), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(painterResource(categoryIcon(category)), category, Modifier.size(22.dp), tint = MoveCategoryColors.OnTile)
     }
 }
 
 @Composable
 private fun CategoryChip(category: String) {
-    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = MaterialTheme.shapes.extraSmall, color = categoryColor(category), contentColor = MoveCategoryColors.OnTile) {
         Row(
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(categoryIcon(category)), null, Modifier.size(16.dp), tint = categoryColor(category))
+            Icon(painterResource(categoryIcon(category)), null, Modifier.size(16.dp), tint = MoveCategoryColors.OnTile)
             Text(category, style = MaterialTheme.typography.labelLarge)
         }
     }

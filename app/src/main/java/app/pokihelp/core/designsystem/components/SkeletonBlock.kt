@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import android.provider.Settings
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,21 +14,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.rememberReducedMotion
 
-/** Size it with [modifier]. Static when the system animator scale is 0 (reduced motion). */
+/** Size it with [modifier]. Static under reduced motion. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.small) {
-    val resolver = LocalContext.current.contentResolver
-    val animate = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
-    val alpha = if (animate) {
+    val alpha = if (!rememberReducedMotion()) {
         rememberInfiniteTransition(label = "skeleton").animateFloat(
             initialValue = 0.5f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha",

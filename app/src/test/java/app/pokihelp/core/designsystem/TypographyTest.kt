@@ -52,4 +52,9 @@ class TypographyTest {
         assertEquals(12f, poki.caption.fontSize.value); assertEquals(16f, poki.caption.lineHeight.value)
         assertEquals("tnum", poki.table14.fontFeatureSettings)
     }
+
+    @Test fun titleMediumIsInterCardTitleAndTitleSmallStaysPixel() {
+        assertEquals(poki.cardTitle, PokiM3Typography.titleMedium)
+        assertEquals(poki.pixel16, PokiM3Typography.titleSmall)
+    }
 }

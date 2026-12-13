@@ -207,7 +207,8 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         modifier = Modifier.heightIn(min = 44.dp).width(60.dp).semantics {
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
-                        shape = MaterialTheme.shapes.small, color = container, contentColor = MaterialTheme.colorScheme.onSurface,
+                        shape = MaterialTheme.shapes.small, color = container,
+                        contentColor = if (correct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

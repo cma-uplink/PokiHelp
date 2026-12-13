@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +54,7 @@ internal fun FieldPanel(
             }
             Icon(painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceChips("Weather", Weather.entries, field.weather) { onField(field.copy(weather = it)) }
                 ChoiceChips("Terrain", Terrain.entries, field.terrain) { onField(field.copy(terrain = it)) }

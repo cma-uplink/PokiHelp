@@ -1,6 +1,5 @@
 package app.pokihelp.feature.calc
 
-import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -41,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +56,9 @@ import app.pokihelp.R
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.DamageResult
@@ -65,8 +66,7 @@ import app.pokihelp.core.domain.damage.DamageResult
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
 private fun countUp(target: Double): Double {
-    val resolver = LocalContext.current.contentResolver
-    val reduced = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val reduced = rememberReducedMotion()
     if (LocalInspectionMode.current || reduced) return target
     val anim = remember { Animatable(0f) }
     LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.countUpMs, easing = Motion.emphasizedDecelerate)) }
@@ -115,7 +115,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 Text("All 16 damage rolls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Icon(painterResource(if (showRolls) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
             }
-            AnimatedVisibility(showRolls) { RollsGrid(r.rolls) }
+            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
         }
     }
 }

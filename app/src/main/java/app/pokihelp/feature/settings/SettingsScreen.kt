@@ -66,7 +66,8 @@ fun SettingsContent(
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
     onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
     onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
-    modifier: Modifier = Modifier, reducedMotion: Boolean = false, onReducedMotion: (Boolean) -> Unit = {},
+    reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
         section("Appearance")
@@ -226,6 +227,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
         SettingsContent(
             ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
             {}, {}, {}, {}, {}, {}, {},
+            reducedMotion = false, onReducedMotion = {},
         )
     }
 }
