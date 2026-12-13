@@ -46,7 +46,12 @@ import app.pokihelp.R
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.MetaSnapshot
-import app.pokihelp.core.data.sample.SampleTeam
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.TeamCard
+import androidx.compose.foundation.layout.height
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
@@ -232,33 +237,17 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
 }
 
 @Composable
-fun TeamsRow(team: SampleTeam?, speciesById: Map<String, Species>, onClick: () -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)) {
-        if (team != null) item {
-            Card(onClick, Modifier.width(260.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(team.name, style = MaterialTheme.typography.titleMedium)
-                        Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                            Text("Sample", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        team.members.forEach { id ->
-                            val sp = speciesById[id]
-                            SpriteDisc(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = sp?.name)
-                        }
-                    }
-                }
+fun TeamsCard(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> Unit, modifier: Modifier = Modifier) {
+    when (teams) {
+        HomeTeams.Loading -> SkeletonBlock(modifier.fillMaxWidth().height(96.dp))
+        HomeTeams.Error -> EmptyState(R.drawable.ic_warning, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", modifier)
+        is HomeTeams.Loaded -> if (teams.teams.isEmpty()) {
+            EmptyState(R.drawable.ic_groups, "No teams yet", "Build a team to see it here.", modifier) {
+                PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
             }
-        }
-        item {
-            Card(onClick, Modifier.width(140.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("New team", style = MaterialTheme.typography.labelLarge)
-                }
-            }
+        } else Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            teams.teams.forEach { t -> TeamCard(t.name, null, t.members, onClick = { onOpenTeam(t.id) }) }
+            PixelButton("All teams", onOpenTeams, style = PixelButtonStyle.Secondary)
         }
     }
 }

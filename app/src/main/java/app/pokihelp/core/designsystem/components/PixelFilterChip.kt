@@ -1,0 +1,49 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.PixelIcons
+
+/** 40dp c2 chip, 2dp slab depth (Low); selected = gold with a check icon (state is never color alone). */
+@Composable
+fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false) {
+    val c = MaterialTheme.colorScheme
+    PixelSurface(
+        modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
+        color = if (selected) c.primaryContainer else c.surfaceContainerLowest,
+        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = 40.dp,
+        toggleState = androidx.compose.ui.state.ToggleableState(selected),
+    ) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selected) PixelIcon(PixelIcons.check, null)
+            PixelText(label)
+        }
+    }
+}
+
+@Composable
+internal fun PixelFilterChipSamples() = FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    PixelFilterChip("Mega", true, {})
+    PixelFilterChip("Upcoming", false, {})
+    PixelFilterChip("Pressed", false, {}, pressed = true)
+    PixelFilterChip("Disabled", false, {}, enabled = false)
+}
+
+@Preview(showBackground = true) @Composable private fun ChipsLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelFilterChipSamples() } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun ChipsDark() = PokiHelpTheme(darkTheme = true) { Surface { PixelFilterChipSamples() } }

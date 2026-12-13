@@ -100,3 +100,16 @@ object Bitto {
 
     val all: List<ImageVector> by lazy { listOf(idle, happy, thinking, sleeping, error, celebrating) }
 }
+
+/** Mascot poses, each mapped to its [Bitto] vector. */
+enum class BittoPose { Idle, Happy, Thinking, Sleeping, Error, Celebrating }
+
+val BittoPose.art: ImageVector
+    get() = when (this) {
+        BittoPose.Idle -> Bitto.idle
+        BittoPose.Happy -> Bitto.happy
+        BittoPose.Thinking -> Bitto.thinking
+        BittoPose.Sleeping -> Bitto.sleeping
+        BittoPose.Error -> Bitto.error
+        BittoPose.Celebrating -> Bitto.celebrating
+    }

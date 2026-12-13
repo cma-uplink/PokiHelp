@@ -45,6 +45,24 @@ private fun DrawScope.drawShadow(shape: PixelCornerShape, offset: Dp, color: Col
     translate(o, o) { drawPath(shape.path(size, density), color) }
 }
 
+/** The stepped side (spec §2.1): copies of the shape behind the surface, offsets snapped to whole pixels. */
+private fun DrawScope.drawSlab(shape: PixelCornerShape, depth: SlabDepth, ramp: SlabRamp, pressProgress: Float) {
+    for (l in slabLayers(depth, pressProgress)) {
+        val color = when (l.role) { SlabRole.Step1 -> ramp.step1; SlabRole.Step2 -> ramp.step2; SlabRole.Outline -> ramp.outline }
+        translate((l.dx * density).roundToInt().toFloat(), (l.dy * density).roundToInt().toFloat()) {
+            drawPath(shape.path(size, density), color)
+        }
+    }
+}
+
+/** 3dp highlight band along the top, just inside the 2dp border. */
+private fun DrawScope.drawTopHighlight(shape: PixelCornerShape, color: Color) {
+    val b = 2.dp.snapPx(density)
+    clipPath(shape.path(size, density, b)) {
+        drawRect(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, b + 3.dp.snapPx(density)))
+    }
+}
+
 private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, inset: Dp, thickness: Dp) {
     val a = inset.snapPx(density)
     val b = a + thickness.snapPx(density)
@@ -79,6 +97,7 @@ fun Modifier.pixelBevel(hi: Color, lo: Color, shape: PixelCornerShape, inset: Dp
 /**
  * Raised pixel surface: shadow, fill, bevel, border. [pressProgress] (0..1, from [rememberPixelPressed]) slides the
  * surface onto its shadow; [pressed] is the plain on/off form. Disabled: no shadow, no bevel, 45% opacity.
+ * With [depth] and [ramp], the side is a stepped slab (spec §2.1) instead of the hard shadow and bevel.
  */
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
@@ -92,22 +111,34 @@ fun Modifier.pixelSurface(
     pressed: Boolean = false,
     enabled: Boolean = true,
     pressProgress: Float = if (pressed) 1f else 0f,
-): Modifier = this
-    .graphicsLayer {
-        val t = (shadowOffset.snapPx(density) * pressProgress).roundToInt().toFloat()
-        translationX = t
-        translationY = t
-        alpha = if (enabled) 1f else 0.45f
-    }
-    .drawBehind {
-        if (enabled) drawShadow(shape, shadowOffset * (1f - pressProgress), shadowColor)
-        drawPath(shape.path(size, density), fill)
-        if (bevel && enabled) {
-            val down = pressProgress >= 0.5f
-            drawBevel(shape, if (down) bevelLo else bevelHi, if (down) bevelHi else bevelLo, 2.dp, 2.dp)
+    depth: SlabDepth = SlabDepth.None,
+    ramp: SlabRamp? = null,
+): Modifier {
+    val slab = depth != SlabDepth.None && ramp != null
+    return this
+        .graphicsLayer {
+            if (slab) {
+                val (tx, ty) = slabTravel(depth)
+                translationX = (tx * density * pressProgress).roundToInt().toFloat()
+                translationY = (ty * density * pressProgress).roundToInt().toFloat()
+            } else {
+                val t = (shadowOffset.snapPx(density) * pressProgress).roundToInt().toFloat()
+                translationX = t
+                translationY = t
+            }
+            alpha = if (enabled) 1f else 0.45f
         }
-        drawBorder(shape, 2.dp, borderColor)
-    }
+        .drawBehind {
+            if (enabled) { if (slab) drawSlab(shape, depth, ramp!!, pressProgress) else drawShadow(shape, shadowOffset * (1f - pressProgress), shadowColor) }
+            drawPath(shape.path(size, density), fill)
+            if (slab && enabled) drawTopHighlight(shape, if (pressProgress >= 0.5f) ramp!!.step1 else ramp!!.hi)
+            else if (bevel && enabled) {
+                val down = pressProgress >= 0.5f
+                drawBevel(shape, if (down) bevelLo else bevelHi, if (down) bevelHi else bevelLo, 2.dp, 2.dp)
+            }
+            drawBorder(shape, 2.dp, borderColor)
+        }
+}
 
 /** Convenience: border from the Material roles; shadow ([pokiColors] shadow unless [shadowColor] is given; cards pass cardShadow) and bevel from [pokiColors]. */
 @Composable
@@ -121,12 +152,14 @@ fun Modifier.pixelSurface(
     bevelLo: Color = Color.Unspecified,
     pressProgress: Float = 0f,
     enabled: Boolean = true,
+    depth: SlabDepth = SlabDepth.None,
 ): Modifier {
     val p = MaterialTheme.pokiColors
     return pixelSurface(
         shape, fill, MaterialTheme.colorScheme.outline, shadowColor.takeOrElse { p.shadow },
         shadowOffset, bevel, bevelHi.takeOrElse { p.bevelHi }, bevelLo.takeOrElse { p.bevelLo },
         enabled = enabled, pressProgress = pressProgress,
+        depth = depth, ramp = if (depth == SlabDepth.None) null else slabRampFor(fill),
     )
 }
 

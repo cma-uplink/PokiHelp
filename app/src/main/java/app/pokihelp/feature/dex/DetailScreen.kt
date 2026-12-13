@@ -54,6 +54,7 @@ import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteDisc
+import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
@@ -184,7 +185,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             Box {
                 SpriteDisc(
                     s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                    shiny = state.inputs.shiny,
+                    shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                     containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                     contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
                 )
@@ -215,13 +216,13 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
 @Composable
 private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     listOf("Normal", "Shiny"), if (state.inputs.shiny) 1 else 0, { actions.onShiny(it == 1) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
 private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable

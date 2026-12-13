@@ -41,7 +41,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, onMessage: (String) -> Unit, modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val vm: CalcViewModel = viewModel(
         key = "calc-${data.dataVersion}",
@@ -54,18 +54,22 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (Strin
         vm.state.first { it != null }
         attackerRequests.collect { vm.onSpecies(CalcSide.ATTACKER, it) }
     }
-    state?.let { CalcContent(it, vm, onMessage, modifier) }
+    LaunchedEffect(vm, attackerSets) {
+        vm.state.first { it != null }
+        attackerSets.collect { vm.onAttackerSide(it) }
+    }
+    state?.let { CalcContent(it, vm, onMessage, modifier, onSpeedTiers = onSpeedTiers) }
 }
 
-private val TOOLS = listOf("Damage", "SP Optimizer", "Speed tiers", "Threat matrix", "Benchmarks")
+private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matrix", "Benchmarks")
 
 @Composable
-internal fun ToolsRow(onMessage: (String) -> Unit) {
+internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TOOLS.forEachIndexed { i, name ->
             FilterChip(
                 selected = i == 0,
-                onClick = { if (i > 0) onMessage("$name is coming soon") },
+                onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
                 label = { Text(name) },
                 leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
             )
@@ -76,14 +80,14 @@ internal fun ToolsRow(onMessage: (String) -> Unit) {
 private enum class Picker { ATTACKER, DEFENDER, MOVE }
 
 @Composable
-fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false) {
+fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false, onSpeedTiers: () -> Unit = {}) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val card = Modifier.padding(horizontal = 16.dp)
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        ToolsRow(onMessage)
+        ToolsRow(onMessage, onSpeedTiers)
         ResultCard(state, card)
         ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
         Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
