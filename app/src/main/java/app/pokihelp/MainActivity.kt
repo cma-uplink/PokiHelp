@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,7 +33,7 @@ class MainActivity : ComponentActivity() {
                     val data by repo.data.collectAsStateWithLifecycle()
                     var update by remember { mutableStateOf("checking…") }
                     LaunchedEffect(Unit) { update = repo.checkForUpdate(force = true).name }
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("PokiHelp", style = MaterialTheme.typography.headlineMedium)
                         data?.let { d ->
                             Text("${d.species.count { !it.isUpcoming }} legal Pokémon, ${d.species.count { it.isUpcoming }} upcoming")

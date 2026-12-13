@@ -1,8 +1,11 @@
 package app.pokihelp.core.data
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -39,7 +42,19 @@ class DataRepository(
         return chosen
     }
 
-    suspend fun checkForUpdate(force: Boolean = false): UpdateResult {
+    /** Never throws (other than cancellation): any I/O or fetcher error yields FAILED and leaves current data untouched. */
+    suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(Dispatchers.IO) {
+        try {
+            doCheck(force)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            runCatching { File(dir, "champions.json.tmp").delete() }
+            UpdateResult.FAILED
+        }
+    }
+
+    private suspend fun doCheck(force: Boolean): UpdateResult {
         val last = lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
         if (!force && now() - last < CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
         dir.mkdirs()

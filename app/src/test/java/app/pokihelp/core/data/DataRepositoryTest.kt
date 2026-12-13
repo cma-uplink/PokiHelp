@@ -85,4 +85,26 @@ class DataRepositoryTest {
         File(dir, "champions.json").writeText(json(50))
         assertEquals(100L, repo().load().dataVersion)
     }
+
+    @Test fun fetcherExceptionFailsAndKeepsCurrent() = runTest {
+        val r = DataRepository(
+            bundled = { bundledV1 }, dir = dir,
+            fetcher = { throw RuntimeException("boom") }, url = "https://example.test/champions.json",
+            now = { clock }, minLegal = 1,
+        )
+        r.load()
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        assertEquals(100L, r.data.value!!.dataVersion)
+    }
+
+    @Test fun writeFailureFailsAndKeepsExistingDownloadedFile() = runTest {
+        File(dir, "champions.json").writeText(json(150))
+        val r = repo(); r.load()
+        assertEquals(150L, r.data.value!!.dataVersion)
+        File(dir, "champions.json.tmp").mkdir()   // makes writing the temp file throw
+        served = json(200)
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        assertEquals(150L, r.data.value!!.dataVersion)
+        assertEquals(150L, repo().load().dataVersion)
+    }
 }
