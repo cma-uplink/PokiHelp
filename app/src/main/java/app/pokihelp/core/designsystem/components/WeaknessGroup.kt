@@ -32,7 +32,8 @@ fun weaknessLabel(multiplier: Double): Pair<String, String> = when (multiplier) 
     2.0 -> "×2" to "Weak"
     0.5 -> "×½" to "Resists"
     0.25 -> "×¼" to "Resists"
-    else -> "×0" to "Immune"
+    0.0 -> "×0" to "Immune"
+    else -> throw IllegalArgumentException("Unsupported multiplier $multiplier")
 }
 
 /** One handoff WeaknessGroup row. An empty [types] list reads "None". */

@@ -106,7 +106,7 @@ private fun statName(s: Stat) = when (s) {
 private fun StatLine(row: StatRow, accent: Color) {
     val raised = row.value > row.zeroSp
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else "") },
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(row.stat.short, Modifier.width(36.dp), style = MaterialTheme.typography.bodyMedium)

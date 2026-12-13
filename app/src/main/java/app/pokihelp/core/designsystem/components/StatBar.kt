@@ -23,6 +23,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
  */
 @Composable
 fun StatBar(base: Int, value: Int, modifier: Modifier = Modifier, max: Int = 255, color: Color = MaterialTheme.colorScheme.primary) {
+    require(max > 0)
     val track = MaterialTheme.colorScheme.surfaceVariant
     val gain = MaterialTheme.colorScheme.tertiary
     Canvas(modifier.fillMaxWidth().height(8.dp)) {

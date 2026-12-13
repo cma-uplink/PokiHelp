@@ -236,7 +236,9 @@ fun PokiHelpAppUi(container: AppContainer) {
                                             it, id,
                                             onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
                                             // Pop first so the Home tab afterwards shows Home, not this detail.
-                                            onOpenInCalc = { sid -> calcRequests.trySend(sid); nav.popBackStack(); goTop(Routes.CALC) },
+                                            onOpenInCalc = { sid -> // a second tap during the exit fade must not pop the restored Calc
+                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { calcRequests.trySend(sid); nav.popBackStack(); goTop(Routes.CALC) }
+                                            },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                         )
                                     } ?: LoadingSkeleton()

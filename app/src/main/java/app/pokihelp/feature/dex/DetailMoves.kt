@@ -322,7 +322,7 @@ internal fun MoveSheetBody(move: Move, notes: List<String>, learners: List<Speci
 @Composable
 internal fun AbilitySheet(abilityId: String, data: GameData, species: Species, onDismiss: () -> Unit) {
     val ability = data.abilitiesById[abilityId]
-    val holders = remember(abilityId, data) { abilityHolders(data, abilityId) }
+    val holders = remember(abilityId, data) { abilityHolders(data, abilityId).sortedByDescending { it.first.id == species.id } } // stable: the opening species first
     val hiddenFor = if (abilitySlot(species, abilityId) == AbilitySlot.HIDDEN) displayName(species) else null
     ModalBottomSheet(onDismissRequest = onDismiss) {
         AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), hiddenFor, holders)
