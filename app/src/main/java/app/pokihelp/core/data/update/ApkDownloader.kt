@@ -1,12 +1,14 @@
 package app.pokihelp.core.data.update
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
 
 fun sha256Hex(file: File): String {
     val md = MessageDigest.getInstance("SHA-256")
@@ -32,6 +34,7 @@ class ApkDownloader(private val http: OkHttpClient, private val dir: File) {
                     var done = 0L
                     while (true) {
                         val n = input.read(buf); if (n < 0) break
+                        coroutineContext.ensureActive()
                         out.write(buf, 0, n); done += n
                         if (total > 0) onProgress((done.toFloat() / total).coerceIn(0f, 1f))
                     }

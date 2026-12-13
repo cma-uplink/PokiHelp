@@ -24,8 +24,9 @@ class InstallResultReceiver : BroadcastReceiver() {
                     }
                     val appContext = context.applicationContext
                     updates.awaitConfirmation { appContext.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    // Works in the foreground; when backgrounded the UI offers "Finish installing".
-                    updates.confirmInstall()
+                    // A background startActivity is silently blocked, so only launch in the foreground;
+                    // otherwise MainActivity.onResume (or the "Finish installing" button) confirms later.
+                    if ((appContext as PokiHelpApp).isInForeground) updates.confirmInstall()
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit // the process is replaced by the new version
                 PackageInstaller.STATUS_FAILURE_ABORTED -> updates.installFailed("Install cancelled")

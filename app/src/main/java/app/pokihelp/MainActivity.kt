@@ -20,9 +20,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.update.UpdateState
 
 /** Temporary status screen proving the data layer on device; replaced by the real UI in Part 2. */
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // A confirm prompt that arrived while backgrounded could not open; open it now.
+        val updates = (application as PokiHelpApp).container.updates
+        if (updates.state.value is UpdateState.AwaitingConfirmation) updates.confirmInstall()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = (application as PokiHelpApp).container.repository

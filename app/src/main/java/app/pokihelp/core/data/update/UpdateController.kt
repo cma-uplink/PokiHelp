@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -60,7 +61,10 @@ class UpdateController(
         _state.value = UpdateState.Downloading(release, 0f)
         job = scope.launch {
             val apk = try {
-                download(release) { p -> _state.value = UpdateState.Downloading(release, p) }
+                download(release) { p ->
+                    // Ignore late progress after dismiss/cancel.
+                    _state.update { if (it is UpdateState.Downloading && it.release == release) UpdateState.Downloading(release, p) else it }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -104,7 +108,7 @@ class UpdateController(
         val release = when (val s = _state.value) {
             is UpdateState.Installing -> s.release
             is UpdateState.AwaitingConfirmation -> s.release
-            else -> null
+            else -> return // late broadcast after dismiss: no stale error
         }
         pendingAction = null
         _state.value = UpdateState.Failed(release, message)

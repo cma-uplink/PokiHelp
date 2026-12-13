@@ -133,4 +133,33 @@ class UpdateControllerTest {
         assertFalse(installed)
         assertEquals(UpdateState.Idle, c.state.value)
     }
+
+    @Test fun lateProgressAfterDismissIsIgnored() = runTest {
+        var report: (Float) -> Unit = {}
+        val gate = CompletableDeferred<Unit>()
+        val c = controller(download = { _, p -> report = p; gate.await(); apk })
+        c.check(); advanceUntilIdle(); c.startUpdate(); advanceUntilIdle()
+        c.dismiss()
+        report(0.7f)
+        assertEquals(UpdateState.Idle, c.state.value)
+    }
+
+    @Test fun installFailedFromIdleStaysIdle() = runTest {
+        val c = controller()
+        c.installFailed("late")
+        assertEquals(UpdateState.Idle, c.state.value)
+    }
+
+    @Test fun awaitConfirmationWaitsForConfirm() = runTest {
+        var ran = false
+        val c = controller()
+        installing(c)
+        c.awaitConfirmation { ran = true }
+        advanceUntilIdle()
+        assertEquals(UpdateState.AwaitingConfirmation(release), c.state.value)
+        assertFalse(ran)
+        c.confirmInstall()
+        assertTrue(ran)
+        assertEquals(UpdateState.Installing(release), c.state.value)
+    }
 }
