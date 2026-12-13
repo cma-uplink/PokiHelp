@@ -8,6 +8,9 @@ const MAX_SP_PER_STAT = 32;
 
 export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const mod = dex.mod("champions");
+  // Descriptions live in Showdown's text tables, not on the data objects; the mod's own text wins.
+  const text = mod.loadTextData();
+  const descOf = (table: string, id: string): string => text[table]?.[id]?.shortDesc || text[table]?.[id]?.desc || "";
 
   const types: string[] = mod.types.all()
     .filter((t: any) => !t.isNonstandard && t.name !== "Stellar")
@@ -26,7 +29,7 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
     .map((m: any) => ({
       id: m.id, name: m.name, type: m.type, category: m.category,
       power: m.basePower, accuracy: m.accuracy === true ? null : m.accuracy,
-      pp: m.pp, priority: m.priority, target: m.target, desc: m.shortDesc || m.desc || "",
+      pp: m.pp, priority: m.priority, target: m.target, desc: descOf("Moves", m.id),
     }));
   const legalMoves = new Set(moves.map((m) => m.id));
 
@@ -66,11 +69,11 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const neededItems = new Set(upcoming.map((s) => s.megaItem).filter(Boolean) as string[]);
   const abilities: Ability[] = mod.abilities.all()
     .filter((a: any) => (!a.isNonstandard || neededAbilities.has(a.id)) && a.id !== "noability")
-    .map((a: any) => ({ id: a.id, name: a.name, desc: a.shortDesc || a.desc || "" }));
+    .map((a: any) => ({ id: a.id, name: a.name, desc: descOf("Abilities", a.id) }));
 
   const items: Item[] = mod.items.all()
     .filter((i: any) => !i.isNonstandard || neededItems.has(i.id))
-    .map((i: any) => ({ id: i.id, name: i.name, desc: i.shortDesc || i.desc || "" }));
+    .map((i: any) => ({ id: i.id, name: i.name, desc: descOf("Items", i.id) }));
 
   const format = dex.formats.all()
     .filter((f: any) => f.mod === "champions" && f.gameType === "doubles" && /VGC/i.test(f.name) && /Reg/i.test(f.name))

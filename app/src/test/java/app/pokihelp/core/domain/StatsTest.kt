@@ -40,4 +40,11 @@ class StatsTest {
         assertEquals("Hardy", Nature.HARDY.label)
         assertEquals(64, spTotal(Stats(0, 32, 0, 0, 0, 32)))
     }
+
+    @Test fun plusAndMinusGivenDirectly() {
+        val sp = Stats(0, 32, 0, 0, 0, 0)
+        assertEquals(200, statsAt50(garchomp, sp, Stat.ATK, null).atk) // floor(182 * 1.1)
+        assertEquals(135, statsAt50(garchomp, Stats.ZERO, null, Stat.ATK).atk) // floor(150 * 0.9)
+        assertEquals(statsAt50(garchomp, sp, Nature.ADAMANT), statsAt50(garchomp, sp, Stat.ATK, Stat.SPA))
+    }
 }

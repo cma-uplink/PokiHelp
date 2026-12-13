@@ -1,0 +1,10 @@
+[
+  {
+    "speciesId": "garchomp",
+    "regulation": "Reg M-D",
+    "ladderUsage": 18.7,
+    "brought": 54.6,
+    "winRate": 48.8,
+    "build": {"item": "lifeorb", "ability": "roughskin", "moves": ["dragonclaw", "rockslide", "stompingtantrum", "protect"]}
+  }
+]

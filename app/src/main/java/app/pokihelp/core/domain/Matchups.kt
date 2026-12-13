@@ -2,7 +2,8 @@ package app.pokihelp.core.domain
 
 typealias TypeChart = Map<String, Map<String, Double>>
 
-private val GROUP_ORDER = listOf(4.0, 2.0, 0.5, 0.25, 0.0)
+/** Weakness groups in display order: ×4, ×2, ×½, ×¼, ×0. */
+val GROUP_ORDER = listOf(4.0, 2.0, 0.5, 0.25, 0.0)
 
 fun multiplier(chart: TypeChart, attacking: String, defending: List<String>): Double =
     defending.fold(1.0) { acc, def -> acc * (chart[attacking]?.get(def) ?: 1.0) }

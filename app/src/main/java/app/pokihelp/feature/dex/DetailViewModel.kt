@@ -1,0 +1,77 @@
+package app.pokihelp.feature.dex
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.sample.PokemonSample
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.calc.attackerRoster
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.calc.withSp
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Everything the detail screen can ask for. Default bodies let previews pass `object : DetailActions {}`. */
+interface DetailActions {
+    fun onForm(id: String) {}
+    fun onShiny(on: Boolean) {}
+    fun onTab(tab: DetailTab) {}
+    fun onSpStat(stat: Stat) {}
+    fun onSp(value: Int) {}
+    fun onNatureMod(mod: Int) {}
+    fun onMoveType(type: String?) {}
+    fun onMoveCategory(category: String) {}
+    fun onFavorite() {}
+}
+
+class DetailViewModel(
+    private val data: GameData,
+    speciesId: String,
+    private val samples: List<PokemonSample>,
+    favorites: Flow<Set<String>>,
+    private val setFavorite: suspend (String, Boolean) -> Unit,
+) : ViewModel(), DetailActions {
+    // "Open in calc" works only for species the calc's own attacker picker accepts.
+    private val calcAttackers = attackerRoster(data, calcRoster(data)).mapTo(HashSet()) { it.id }
+    private var favoriteIds: Set<String> = emptySet()
+    private val _state = MutableStateFlow(build(DetailInputs(speciesId)))
+    val state: StateFlow<DetailUiState> = _state.asStateFlow()
+
+    init {
+        favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
+    }
+
+    private fun build(inputs: DetailInputs) = buildDetail(inputs, data, samples, favoriteIds, calcAttackers)
+    private fun edit(change: (DetailInputs) -> DetailInputs) = _state.update { build(change(it.inputs)) }
+
+    override fun onForm(id: String) {
+        if (_state.value.group.any { it.id == id }) edit { it.copy(speciesId = id) }
+    }
+
+    override fun onShiny(on: Boolean) = edit { it.copy(shiny = on) }
+    override fun onTab(tab: DetailTab) = edit { it.copy(tab = tab) }
+    override fun onSpStat(stat: Stat) = edit { it.copy(spStat = stat) }
+    override fun onSp(value: Int) =
+        edit { it.copy(sp = withSp(it.sp, it.spStat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
+
+    override fun onNatureMod(mod: Int) = edit {
+        val (plus, minus) = withNatureMod(it.plus, it.minus, it.spStat, mod)
+        it.copy(plus = plus, minus = minus)
+    }
+
+    override fun onMoveType(type: String?) = edit { it.copy(moveType = type) }
+    override fun onMoveCategory(category: String) = edit {
+        it.copy(categories = if (category in it.categories) it.categories - category else it.categories + category)
+    }
+
+    override fun onFavorite() {
+        val s = _state.value
+        viewModelScope.launch { setFavorite(s.rootId, !s.favorite) }
+    }
+}

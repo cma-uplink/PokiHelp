@@ -22,13 +22,17 @@ enum class Nature(val plus: Stat?, val minus: Stat?) {
 fun spTotal(sp: Stats): Int = sp.total
 
 /** Champions level-50 stats (Showdown champions/scripts.ts): IVs fixed, SP replaces EVs. */
-fun statsAt50(base: Stats, sp: Stats = Stats.ZERO, nature: Nature = Nature.HARDY, maxSpPerStat: Int = 32): Stats {
+fun statsAt50(base: Stats, sp: Stats = Stats.ZERO, nature: Nature = Nature.HARDY, maxSpPerStat: Int = 32): Stats =
+    statsAt50(base, sp, nature.plus, nature.minus, maxSpPerStat)
+
+/** Same formula with the +10% and −10% stats given directly; the detail SP preview can set one without the other. */
+fun statsAt50(base: Stats, sp: Stats, plus: Stat?, minus: Stat?, maxSpPerStat: Int = 32): Stats {
     Stat.entries.forEach { require(sp[it] in 0..maxSpPerStat) { "SP for $it out of range: ${sp[it]}" } }
     fun other(stat: Stat): Int {
         val raw = base[stat] + sp[stat] + 20
         return when (stat) {
-            nature.plus -> raw * 110 / 100
-            nature.minus -> raw * 90 / 100
+            plus -> raw * 110 / 100
+            minus -> raw * 90 / 100
             else -> raw
         }
     }

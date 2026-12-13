@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +70,7 @@ fun HomeScreen(
     searchRequests: Flow<Unit>,
     onOpenRegulation: () -> Unit,
     onMessage: (String) -> Unit,
+    onOpenPokemon: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
@@ -93,6 +95,7 @@ fun HomeScreen(
     HomeContent(
         state, vm::onQuery, vm::onMetaSource, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
         onOpenRegulation, onMessage, focus, modifier,
+        onOpenPokemon = onOpenPokemon,
     )
 }
 
@@ -109,6 +112,7 @@ fun HomeContent(
     onMessage: (String) -> Unit,
     focus: FocusRequester,
     modifier: Modifier = Modifier,
+    onOpenPokemon: (String) -> Unit = {},
 ) {
     if (state.loading) {
         Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -128,7 +132,7 @@ fun HomeContent(
             val r = state.results
             if (r != null && r.isEmpty) item {
                 EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
-            } else if (r != null) searchGroups(r, h) { onMessage("Details arrive with the Dex") }
+            } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
             return@LazyColumn
         }
         item { RegulationCard(state.regulation, state.rules, onOpenRegulation, h) }
@@ -168,13 +172,13 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
     )
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onTap: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onTap: () -> Unit) {
     if (r.species.isNotEmpty()) item {
         SectionCard("Pokémon · ${r.species.size}", h) {
             r.species.forEach { s ->
-                ResultRow(onTap) {
-                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
-                    Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                ResultRow({ onOpenPokemon(s.id) }) {
+                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
+                    Text(s.name, Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true), style = MaterialTheme.typography.bodyLarge)
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
             }

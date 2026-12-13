@@ -1,9 +1,24 @@
 package app.pokihelp.ui
 
 import android.app.Activity
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import app.pokihelp.core.designsystem.Motion
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.lifecycle.Lifecycle
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import app.pokihelp.feature.dex.DetailScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +96,8 @@ object Routes {
     const val META = "meta"
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
+    const val POKEMON = "pokemon/{id}"
+    fun pokemon(id: String) = "pokemon/$id"
 }
 
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
@@ -96,6 +113,7 @@ private val tabs = listOf(
     Tab(Routes.META, "Meta", R.drawable.ic_insights, "Meta"),
 )
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun PokiHelpAppUi(container: AppContainer) {
     val prefs = container.preferences
@@ -130,6 +148,8 @@ fun PokiHelpAppUi(container: AppContainer) {
     val scope = rememberCoroutineScope()
     // Buffered so a tap made before Home is composed still focuses its search field once.
     val searchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
+    // Detail's "Open in calc" hands the species to the Calc tab, which may not be composed yet.
+    val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -150,7 +170,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
                 },
                 bottomBar = {
                     if (tab != null) NavigationBar {
@@ -162,29 +182,70 @@ fun PokiHelpAppUi(container: AppContainer) {
                         }
                     }
                 },
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { SnackbarHost(snackbar, if (route == Routes.POKEMON) Modifier.navigationBarsPadding() else Modifier) },
+                // The detail hero runs under the status bar and pads itself.
+                contentWindowInsets = if (route == Routes.POKEMON) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
             ) { pad ->
-                NavHost(
-                    nav, startDestination = Routes.HOME, modifier = Modifier.padding(pad),
-                    enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
-                ) {
-                    composable(Routes.HOME) {
-                        data?.let {
-                            HomeScreen(
-                                it, remember(searchRequests) { searchRequests.receiveAsFlow() },
-                                onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
-                                onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                            )
-                        } ?: LoadingSkeleton()
+                SharedTransitionLayout(Modifier.padding(pad)) {
+                    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                        NavHost(
+                            nav, startDestination = Routes.HOME,
+                            enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
+                        ) {
+                            composable(Routes.HOME) { entry ->
+                                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                                    data?.let {
+                                        HomeScreen(
+                                            it, remember(searchRequests) { searchRequests.receiveAsFlow() },
+                                            onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
+                                            onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                            onOpenPokemon = { id -> // a double tap must not push two details
+                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
+                                            },
+                                        )
+                                    } ?: LoadingSkeleton()
+                                }
+                            }
+                            composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
+                            composable(Routes.CALC) {
+                                data?.let {
+                                    CalcScreen(
+                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() },
+                                        onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                    )
+                                } ?: LoadingSkeleton()
+                            }
+                            composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
+                            composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
+                            composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
+                            composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
+                            composable(
+                                Routes.POKEMON,
+                                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                                enterTransition = { fadeIn(tween(Motion.standardMs, easing = Motion.standard)) },
+                                // Navigation seeks this with the back gesture, so it is also the predictive-back preview.
+                                popExitTransition = {
+                                    fadeOut(tween(Motion.standardMs, easing = Motion.standard)) +
+                                        scaleOut(tween(Motion.standardMs, easing = Motion.standard), targetScale = 0.9f)
+                                },
+                            ) { entry ->
+                                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                                    val id = entry.arguments?.getString("id").orEmpty()
+                                    data?.let {
+                                        DetailScreen(
+                                            it, id,
+                                            onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
+                                            // Pop first so the Home tab afterwards shows Home, not this detail.
+                                            onOpenInCalc = { sid -> // a second tap during the exit fade must not pop the restored Calc
+                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { calcRequests.trySend(sid); nav.popBackStack(); goTop(Routes.CALC) }
+                                            },
+                                            onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                        )
+                                    } ?: LoadingSkeleton()
+                                }
+                            }
+                        }
                     }
-                    composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
-                    composable(Routes.CALC) {
-                        data?.let { CalcScreen(it, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
-                    }
-                    composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
-                    composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
-                    composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
-                    composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
                 }
             }
         }

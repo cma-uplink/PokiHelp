@@ -198,4 +198,15 @@ class CalcViewModelTest {
             assertEquals(66, sp.total)
         }
     }
+
+    @Test fun detailPresetsTheAttacker() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent() // the saved format must load first, or onSpecies is ignored
+        assertNotEquals("garchompmega", vm.state.value!!.inputs.attacker.speciesId)
+        vm.onSpecies(CalcSide.ATTACKER, "garchompmega")
+        assertEquals("garchompmega", vm.state.value!!.inputs.attacker.speciesId)
+        assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
+        vm.onSpecies(CalcSide.ATTACKER, "zeraoramega") // upcoming: detail dims its calc button for this reason
+        assertEquals("garchompmega", vm.state.value!!.inputs.attacker.speciesId)
+    }
 }

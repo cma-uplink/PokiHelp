@@ -23,4 +23,9 @@ class IconsTest {
         for (n in listOf("warning", "schedule", "shield", "swap_vert", "expand_more", "expand_less", "remove", "auto_awesome"))
             assertTrue("missing ic_$n.xml", File("src/main/res/drawable/ic_$n.xml").exists())
     }
+
+    @Test fun detailIconsExist() {
+        for (n in listOf("star", "star_fill1", "compare_arrows", "visibility_off", "flare", "radio_button_checked", "contrast"))
+            assertTrue("missing ic_$n.xml", File("src/main/res/drawable/ic_$n.xml").exists())
+    }
 }

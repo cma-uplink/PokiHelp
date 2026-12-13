@@ -1,0 +1,41 @@
+package app.pokihelp.feature.dex
+
+import app.pokihelp.RealData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MoveTextTest {
+    private val data = RealData.data
+    private fun move(id: String) = data.movesById.getValue(id)
+    private val garchomp = data.speciesById.getValue("garchomp")
+
+    @Test fun numbers() {
+        assertEquals("100", powerText(move("earthquake")))
+        assertEquals("—", powerText(move("protect")))
+        assertEquals("—", accuracyText(move("protect")))
+        assertEquals("95", accuracyText(move("rockslide")))
+        assertEquals("+4", priorityText(4))
+        assertEquals("0", priorityText(0))
+        assertEquals("-3", priorityText(-3))
+    }
+
+    @Test fun everyTargetInTheDataHasALabel() {
+        assertEquals("All adjacent", targetLabel("allAdjacent"))
+        assertEquals("One adjacent Pokémon", targetLabel("normal"))
+        assertEquals("User", targetLabel("self"))
+        assertEquals("mystery", targetLabel("mystery"))
+        data.moves.map { it.target }.distinct().forEach { assertNotEquals("no label for $it", it, targetLabel(it)) }
+    }
+
+    @Test fun notes() {
+        assertTrue(spreadNote("allAdjacent")!!.contains("its ally too"))
+        assertTrue(spreadNote("allAdjacentFoes")!!.contains("both foes"))
+        assertNull(spreadNote("normal"))
+        assertEquals("The Damage Calc doesn't support this move yet.", calcSupportNote(data, garchomp, move("scaleshot")))
+        assertNull(calcSupportNote(data, garchomp, move("earthquake")))
+        assertNull(calcSupportNote(data, garchomp, move("protect"))) // status moves never reach the calc
+    }
+}
