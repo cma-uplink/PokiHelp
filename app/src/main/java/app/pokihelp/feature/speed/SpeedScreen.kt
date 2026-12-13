@@ -87,9 +87,9 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     var adjust by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
     val spe = i.kind == StatKind.SPE
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
             }
         }
@@ -120,7 +120,8 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
             }
         }
         stickyHeader {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Opaque screen background, with the gap above/below inside it, so rows never show through.
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PinSummary(state, onAdjust = { adjust = true }, onPick = { picker = true })
                 ColumnHeader(state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList())
             }
@@ -213,7 +214,7 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
     }
 }
 
-private val NUM_W = 52.dp
+private val NUM_W = 48.dp
 
 @Composable
 private fun Num(v: Int, bold: Boolean = false, small: Int? = null) = Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
@@ -240,6 +241,7 @@ private fun verdictIcon(o: Order, kind: StatKind) = when {
     else -> if (o == Order.FIRST) PixelIcons.plus else PixelIcons.minus
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TierRow(e: SpeedEntry.Tier) {
     val r = e.row
@@ -255,7 +257,7 @@ private fun TierRow(e: SpeedEntry.Tier) {
         SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             if (verdict != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(verdictIcon(e.vsPinned!!, r.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(verdict, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
