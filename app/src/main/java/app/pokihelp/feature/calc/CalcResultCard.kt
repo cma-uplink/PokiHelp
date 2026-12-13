@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -39,13 +40,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +64,9 @@ import app.pokihelp.core.domain.damage.DamageResult
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
 private fun countUp(target: Double): Double {
-    if (LocalInspectionMode.current) return target
+    val resolver = LocalContext.current.contentResolver
+    val reduced = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    if (LocalInspectionMode.current || reduced) return target
     val anim = remember { Animatable(0f) }
     LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.countUpMs, easing = Motion.emphasizedDecelerate)) }
     // Once settled, show the exact Double so the text matches the screen-reader label.
@@ -84,7 +90,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 Text(
                     headline(state.attacker.species.name, state.move.name, state.defender.species.name),
                     Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
                 KoVerdictBadge(state.verdict.text, state.verdict.kind)
             }
@@ -101,6 +107,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             Text(state.sentence, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             TextButton(
                 onClick = { showRolls = !showRolls },
+                modifier = Modifier.semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                 contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.textButtonColors(contentColor = c.onPrimaryContainer),
             ) {
@@ -150,8 +157,8 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
 private fun RollsGrid(rolls: List<Int>) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         rolls.chunked(8).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                row.forEach { Text(it.toString(), style = NumberStyle.copy(fontSize = 14.sp)) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                row.forEach { Text(it.toString(), Modifier.weight(1f), style = NumberStyle.copy(fontSize = 14.sp), textAlign = TextAlign.Center) }
             }
         }
     }
