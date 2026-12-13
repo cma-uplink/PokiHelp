@@ -4,8 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import app.pokihelp.core.designsystem.PokiMotion
@@ -25,10 +23,13 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import kotlin.math.round
 
 /**
  * M3 tab row restyled: Silkscreen 16 labels, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule.
@@ -52,9 +53,12 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                 selected = on, onClick = { onSelect(i) }, modifier = Modifier.height(48.dp),
                 selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
             ) {
-                Box(Modifier.height(48.dp).width(IntrinsicSize.Max)) {
+                // Underline is drawn, not a child: a fillMaxWidth child collapses in the scrollable row (unbounded width).
+                Box(Modifier.height(48.dp).drawBehind {
+                    val h = round(4.dp.toPx())
+                    drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
+                }) {
                     PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(wipe).height(4.dp).background(c.primaryContainer, RectangleShape))
                 }
             }
         }
