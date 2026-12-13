@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiType
 
 /** inverseSurface bar: icon + text + optional action (Silkscreen, inversePrimary). */
@@ -39,7 +41,7 @@ fun PixelSnackbar(message: String, modifier: Modifier = Modifier, icon: ImageVec
     val c = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 56.dp).pixelSurface(
-            shape = PixelShapes.c4, fill = c.inverseSurface, shadowOffset = 2.dp,
+            shape = PixelShapes.c4, fill = c.inverseSurface, shadowOffset = 2.dp, depth = depthForShadow(2.dp),
         ).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

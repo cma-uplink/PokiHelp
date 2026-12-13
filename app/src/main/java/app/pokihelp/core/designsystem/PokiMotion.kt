@@ -40,5 +40,9 @@ object PokiMotion {
     const val tabWipeFrames = 3
     const val tabWipeFrameMs = 40
 
+    const val navHopMs = 180
+    const val navHopSteps = 3
+    const val navLiftDp = 6
+
     const val reducedCrossfadeMs = 100
 }

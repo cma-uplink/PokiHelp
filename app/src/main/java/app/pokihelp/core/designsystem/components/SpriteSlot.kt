@@ -1,6 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,10 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.SlabRamp
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
@@ -66,7 +69,12 @@ fun SpriteSlot(
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
-            .clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4).background(containerColor ?: t.tint),
+            .pixelSurface(
+                shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: t.tint,
+                borderColor = MaterialTheme.colorScheme.outline, shadowColor = MaterialTheme.pokiColors.shadow, shadowOffset = 2.dp,
+                bevel = false, bevelHi = MaterialTheme.pokiColors.bevelHi, bevelLo = MaterialTheme.pokiColors.bevelLo,
+                depth = SlabDepth.Low, ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, t.rim, MaterialTheme.colorScheme.outline),
+            ).clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4),
         contentAlignment = Alignment.BottomCenter,
     ) {
         val silhouette: @Composable () -> Unit = {

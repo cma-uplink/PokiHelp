@@ -32,7 +32,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import kotlin.math.roundToInt
@@ -62,6 +64,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
                 Box(Modifier.size(20.dp, 36.dp).pixelSurface(
                     shape = PixelShapes.c2, fill = c.surfaceContainerLowest, borderColor = c.outline, shadowColor = ext.shadow,
                     shadowOffset = 2.dp, bevel = true, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+                    depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerLowest),
                 ))
             },
             track = { state ->
@@ -72,6 +75,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
         Box(Modifier.widthIn(min = 48.dp).height(44.dp).pixelSurface(
             shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 0.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
             Text(value.toString(), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.pokiType.number22, color = c.inverseOnSurface, textAlign = TextAlign.Center)
         }

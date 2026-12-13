@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -23,17 +26,29 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
 
-/** M3 TopAppBar restyled: background, no elevation, Silkscreen Bold 24 title (upper-case on screen). */
+/** Index of the first (largest) style whose width fits [availablePx]; the last one when none fit. */
+fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
+    widthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) widthsPx.lastIndex else it }
+
+/** M3 TopAppBar restyled: background, no elevation, Silkscreen Bold title (24sp, stepping down to 16sp; upper-case on screen). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, navigationIcon: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
-            if (title != null) Text(
-                title.uppercase(), Modifier.semantics { heading(); contentDescription = title },
-                style = MaterialTheme.pokiType.pixel24Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            if (title != null) {
+                val measurer = rememberTextMeasurer()
+                val upper = title.uppercase()
+                val styles = listOf(MaterialTheme.pokiType.pixel24Bold, MaterialTheme.pokiType.pixel16.copy(fontWeight = FontWeight.Bold))
+                BoxWithConstraints {
+                    val widths = styles.map { measurer.measure(upper, it).size.width }
+                    Text(
+                        upper, Modifier.semantics { heading(); contentDescription = title },
+                        style = styles[pickTitleStyleIndex(constraints.maxWidth, widths)], maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
         modifier = modifier,
         navigationIcon = { navigationIcon?.invoke() },

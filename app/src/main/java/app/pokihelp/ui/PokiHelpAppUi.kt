@@ -73,6 +73,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.Bitto
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.PokiNavAccents
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
@@ -128,7 +130,11 @@ private val tabs = listOf(
     Tab(Routes.META, "Meta", PixelIcons.meta, "Meta"),
 )
 
-private val navItems = tabs.map { PixelNavItem(it.label, it.icon) }
+private val navItems = listOf(
+    PixelNavItem("Home", VoxelIcons.home, PokiNavAccents.home), PixelNavItem("Dex", VoxelIcons.dex, PokiNavAccents.dex),
+    PixelNavItem("Calc", VoxelIcons.calc, PokiNavAccents.calc), PixelNavItem("Teams", VoxelIcons.teams, PokiNavAccents.teams),
+    PixelNavItem("Meta", VoxelIcons.meta, PokiNavAccents.meta),
+)
 
 /** Top bar format toggle: label to spoken name, in BattleFormat.entries order. */
 internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
