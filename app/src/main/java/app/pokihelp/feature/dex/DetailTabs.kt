@@ -1,0 +1,231 @@
+package app.pokihelp.feature.dex
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.pokihelp.R
+import app.pokihelp.core.data.Move
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.components.UsageBar
+import app.pokihelp.core.designsystem.components.WeaknessGroup
+import app.pokihelp.core.designsystem.components.formatPercent
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.Stat
+import java.util.Locale
+
+/** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
+@Composable
+internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
+    var info by rememberSaveable { mutableStateOf(false) }
+    val selected = state.stats.first { it.stat == state.inputs.spStat }
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        state.stats.forEach { StatLine(it, accent) }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Base stat total", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text("${state.bst}", style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold))
+        }
+        SectionCard(
+            "Stat Points (SP)", Modifier.padding(top = 8.dp),
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ info = !info }) {
+                        Icon(painterResource(R.drawable.ic_info), if (info) "Hide what SP means" else "What are Stat Points?")
+                    }
+                    Text(spHeader(selected), style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                }
+            },
+        ) {
+            if (info) Text(spInfo(state.maxSpPerStat, state.maxSpTotal), style = MaterialTheme.typography.bodyMedium)
+            StatPicker(state.inputs.spStat, actions::onSpStat)
+            SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, max = state.maxSpPerStat)
+            if (state.inputs.spStat == Stat.HP) {
+                Text("Natures never change HP.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                SegmentedControl(
+                    listOf("−10%", "Neutral", "+10%"), natureMod(state.inputs.plus, state.inputs.minus, state.inputs.spStat) + 1,
+                    { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(), showCheck = false,
+                )
+            }
+            Text(spCaption(state.spLeft, state.maxSpTotal, state.nature), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StatLine(row: StatRow, accent: Color) {
+    val raised = row.value > row.zeroSp
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${row.stat.short} ${row.value}, base ${row.base}" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(row.stat.short, Modifier.width(36.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "${row.value}", Modifier.width(40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
+        )
+        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
+        Text("${row.base}", Modifier.width(36.dp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+    }
+}
+
+/** Six equal boxes as in the mock; a SegmentedControl ellipsizes "SpA" on 360dp phones. */
+@Composable
+private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Stat.entries.forEach { s ->
+            val on = s == selected
+            Surface(
+                selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = MaterialTheme.shapes.small,
+                color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(s.short, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else null)
+                }
+            }
+        }
+    }
+}
+
+/** Usage tab: handoff §5 sample for base Garchomp only; empty states everywhere else. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun UsageTab(usage: UsageView?, name: String) {
+    if (usage == null) {
+        EmptyState(
+            R.drawable.ic_insights, "No usage stats for $name yet",
+            "Live ladder and tournament numbers arrive with Meta. The design's sample covers base Garchomp only.",
+        )
+        return
+    }
+    var source by rememberSaveable { mutableIntStateOf(0) }
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Surface(
+            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(usageHeadline(usage.ladderUsage), style = MaterialTheme.typography.titleMedium)
+                Text("When brought, it wins ${formatPercent(usage.winRate)} of its games.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        SampleNote()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(usage.regulation.uppercase(Locale.ROOT), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.width(232.dp), showCheck = false)
+        }
+        if (source == 1) {
+            EmptyState(R.drawable.ic_trophy, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
+        } else {
+            UsageBar("Usage", usage.ladderUsage)
+            UsageBar("Brought to battle when on a team", usage.brought)
+            UsageBar("Win rate when brought", usage.winRate)
+            SectionCard(null) {
+                Text("MOST COMMON BUILD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("${usage.item} · ${usage.ability}", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    usage.moves.forEach { BuildMove(it) }
+                }
+                Text("The common SP spread isn't in the sample data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        SectionCard("Usage trend") {
+            EmptyState(R.drawable.ic_insights, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
+        }
+        SectionCard("Common teammates") {
+            EmptyState(R.drawable.ic_groups, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
+        }
+    }
+}
+
+@Composable
+private fun SampleNote() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Sample numbers from the design handoff, not live data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun BuildMove(move: Move) {
+    val dot = LocalPokiTypeColors.current[move.type].chip // decorative; the name carries the meaning
+    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Row(
+            Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Text(move.name, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** No counter data exists for any species (handoff §5 gives none), so this is always an empty state. */
+@Composable
+internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
+    EmptyState(
+        R.drawable.ic_shield, "Counters arrive with Meta data",
+        "PokiHelp will rank the Pokémon that beat $name once live usage data is in. Until then, Matchups shows its type weaknesses.",
+        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp)) { Text("See matchups") } },
+    )
+}
+
+/** Spec 6.2: type-only matchups, with a note that abilities aren't applied. */
+@Composable
+internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Damage taken by $name", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        groups.forEach { (m, types) -> WeaknessGroup(m, types) }
+        val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
+        Text(
+            "Neutral (×1) from the other $neutral types. Types only: abilities such as Levitate aren't applied.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

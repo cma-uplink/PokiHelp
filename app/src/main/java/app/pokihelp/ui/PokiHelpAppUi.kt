@@ -4,6 +4,12 @@ import android.app.Activity
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import app.pokihelp.feature.dex.DetailScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +87,8 @@ object Routes {
     const val META = "meta"
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
+    const val POKEMON = "pokemon/{id}"
+    fun pokemon(id: String) = "pokemon/$id"
 }
 
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
@@ -150,7 +158,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
                 },
                 bottomBar = {
                     if (tab != null) NavigationBar {
@@ -163,6 +171,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbar) },
+                // The detail hero runs under the status bar and pads itself.
+                contentWindowInsets = if (route == Routes.POKEMON) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
             ) { pad ->
                 NavHost(
                     nav, startDestination = Routes.HOME, modifier = Modifier.padding(pad),
@@ -174,6 +184,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                 it, remember(searchRequests) { searchRequests.receiveAsFlow() },
                                 onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                                 onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                onOpenPokemon = { id -> nav.navigate(Routes.pokemon(id)) },
                             )
                         } ?: LoadingSkeleton()
                     }
@@ -185,6 +196,17 @@ fun PokiHelpAppUi(container: AppContainer) {
                     composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
                     composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
                     composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
+                    composable(Routes.POKEMON, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                        val id = entry.arguments?.getString("id").orEmpty()
+                        data?.let {
+                            DetailScreen(
+                                it, id,
+                                onBack = dropUnlessResumed { nav.popBackStack() }, // a double tap must not pop Home too
+                                onOpenInCalc = { goTop(Routes.CALC) },
+                                onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                            )
+                        } ?: LoadingSkeleton()
+                    }
                 }
             }
         }

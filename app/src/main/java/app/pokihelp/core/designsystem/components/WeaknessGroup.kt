@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
         0.25 -> grass.onTint to grass.tint
         else -> c.inverseSurface to c.inverseOnSurface
     }
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = c.surfaceContainer) {
+    Surface(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier.widthIn(min = 52.dp).heightIn(min = 32.dp).background(bg, MaterialTheme.shapes.small).padding(horizontal = 8.dp),
