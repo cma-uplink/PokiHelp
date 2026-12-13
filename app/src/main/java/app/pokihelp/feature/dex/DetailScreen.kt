@@ -216,13 +216,13 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
 @Composable
 private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     listOf("Normal", "Shiny"), if (state.inputs.shiny) 1 else 0, { actions.onShiny(it == 1) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
 private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
