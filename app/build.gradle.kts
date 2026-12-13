@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "app.pokihelp"
+    // API 37.1 is required by Compose BOM 2026.12.00 and Coil 3.7.0; CI installs the platform in app.yml.
     compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
