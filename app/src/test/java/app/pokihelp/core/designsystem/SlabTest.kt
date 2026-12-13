@@ -1,0 +1,66 @@
+package app.pokihelp.core.designsystem
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SlabTest {
+    @Test fun highAtRestHasFourLayersBackToFront() {
+        assertEquals(
+            listOf(
+                SlabLayer(4f, 8f, SlabRole.Outline), SlabLayer(4f, 6f, SlabRole.Step2),
+                SlabLayer(2f, 4f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1),
+            ),
+            slabLayers(SlabDepth.High, 0f),
+        )
+    }
+
+    @Test fun lowAtRestHasTwoLayers() {
+        assertEquals(listOf(SlabLayer(2f, 4f, SlabRole.Outline), SlabLayer(0f, 2f, SlabRole.Step1)), slabLayers(SlabDepth.Low, 0f))
+    }
+
+    @Test fun fullyPressedLeavesOneTwoDpOutlineLine() {
+        assertEquals(listOf(SlabLayer(0f, 2f, SlabRole.Outline)), slabLayers(SlabDepth.High, 1f))
+        assertEquals(listOf(SlabLayer(0f, 2f, SlabRole.Outline)), slabLayers(SlabDepth.Low, 1f))
+    }
+
+    @Test fun halfPressedKeepsOnlyLayersStillBelowTheSurface() {
+        // High travel is (4, 6); at p = 0.5 the surface has moved (2, 3).
+        assertEquals(
+            listOf(SlabLayer(2f, 5f, SlabRole.Outline), SlabLayer(2f, 3f, SlabRole.Step2), SlabLayer(0f, 1f, SlabRole.Step1)),
+            slabLayers(SlabDepth.High, 0.5f),
+        )
+    }
+
+    @Test fun noneHasNoLayersAndNoTravel() {
+        assertEquals(emptyList<SlabLayer>(), slabLayers(SlabDepth.None, 0f))
+        assertEquals(0f to 0f, slabTravel(SlabDepth.None))
+    }
+
+    @Test fun travelMatchesSpec() {
+        assertEquals(4f to 6f, slabTravel(SlabDepth.High))
+        assertEquals(2f to 2f, slabTravel(SlabDepth.Low))
+    }
+
+    @Test fun derivedRampDarkensTowardsOutline() {
+        val r = derivedSlabRamp(Color.White, Color.Black, Color.Red)
+        assertEquals(Color.Red, r.hi)
+        assertEquals(Color.Black, r.outline)
+        assertTrue(r.step1.red < 1f && r.step2.red < r.step1.red)
+    }
+
+    @Test fun slabTokensMatchSpec() {
+        with(PokiLightExtended) {
+            assertEquals(Color(0xFFFFF9EC), slabFill); assertEquals(Color(0xFFFFFFFF), slabHi)
+            assertEquals(Color(0xFFD8C49C), slabStep1); assertEquals(Color(0xFFB8A585), slabStep2)
+        }
+        with(PokiDarkExtended) {
+            assertEquals(Color(0xFF262A58), slabFill); assertEquals(Color(0xFF363C78), slabHi)
+            assertEquals(Color(0xFF15183A), slabStep1); assertEquals(Color(0xFF0B0D26), slabStep2)
+        }
+        for (e in listOf(PokiLightExtended, PokiDarkExtended)) {
+            assertEquals(Color(0xFFFFE38A), e.accentHi); assertEquals(Color(0xFFC99418), e.accentStep1); assertEquals(Color(0xFF8A5E00), e.accentStep2)
+        }
+    }
+}

@@ -41,6 +41,7 @@ import app.pokihelp.core.designsystem.MoveCategoryColors
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.hardShadow
 import app.pokihelp.core.designsystem.pixelBevel
@@ -265,6 +266,7 @@ private fun Art() {
 
 @Composable
 private fun Controls() {
+    H("Slab depth"); SlabSamples()
     H("Buttons"); PixelButtonSamples()
     H("Filter chips"); PixelFilterChipSamples()
     H("Segmented"); SegmentedSamples()
@@ -274,6 +276,25 @@ private fun Controls() {
     H("Cards")
     SectionCard("Section card") { Label("Body text inside a section card.") }
     PixelCardSamples()
+}
+
+@Composable
+private fun SlabSamples() {
+    val s = MaterialTheme.colorScheme
+    val card = MaterialTheme.pokiColors.slabFill
+    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, progress: Float = 0f) =
+        Box(
+            Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressProgress = progress),
+            contentAlignment = Alignment.Center,
+        ) { Text(label, style = MaterialTheme.pokiType.pixel16, color = s.onSurface) }
+    Row { Slab("None", card, SlabDepth.None); Slab("Low", card, SlabDepth.Low); Slab("High", card, SlabDepth.High) }
+    Spacer(Modifier.height(12.dp))
+    Row { Slab("Gold Low", s.primaryContainer, SlabDepth.Low); Slab("Gold High", s.primaryContainer, SlabDepth.High) }
+    Spacer(Modifier.height(12.dp))
+    val src = remember { MutableInteractionSource() }
+    val p = rememberPixelPressed(src)
+    Slab("Press me", card, SlabDepth.High, Modifier.clickable(src, indication = null) {}, p)
+    Spacer(Modifier.height(12.dp))
 }
 
 @Composable

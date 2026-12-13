@@ -59,6 +59,8 @@ val PokiLightExtended = PokiExtendedColors(
     cardShadow = Color(0xFFC7B28A),
     bevelHi = Color(0x8CFFFFFF),
     bevelLo = Color(0x1F000000),
+    slabFill = Color(0xFFFFF9EC), slabHi = Color(0xFFFFFFFF), slabStep1 = Color(0xFFD8C49C), slabStep2 = Color(0xFFB8A585),
+    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
 )
 
 val PokiDarkColors = darkColorScheme(
@@ -111,6 +113,8 @@ val PokiDarkExtended = PokiExtendedColors(
     cardShadow = Color(0xFF04051A),
     bevelHi = Color(0x24FFFFFF),
     bevelLo = Color(0x59000000),
+    slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF0B0D26),
+    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
 )
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
@@ -119,6 +123,8 @@ data class PokiExtendedColors(
     val success: Color, val onSuccess: Color, val successContainer: Color, val onSuccessContainer: Color,
     val warning: Color, val onWarning: Color, val warningContainer: Color, val onWarningContainer: Color,
     val shadow: Color, val cardShadow: Color, val bevelHi: Color, val bevelLo: Color,
+    val slabFill: Color, val slabHi: Color, val slabStep1: Color, val slabStep2: Color,
+    val accentHi: Color, val accentStep1: Color, val accentStep2: Color,
 )
 
 val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
