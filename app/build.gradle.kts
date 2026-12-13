@@ -4,6 +4,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Bump this to publish an in-app update; the release tag must be "v" + this value.
+val appVersionName = "0.2.0"
+val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
+    require(b in 0..99 && c in 0..99) { "minor and patch must be 0..99" }
+    a * 10000 + b * 100 + c
+}
+
 android {
     namespace = "app.pokihelp"
     // API 37.1 is required by Compose BOM 2026.12.00 and Coil 3.7.0; CI installs the platform in app.yml.
@@ -13,18 +20,38 @@ android {
         applicationId = "app.pokihelp"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
             "String", "DATA_URL",
             "\"https://raw.githubusercontent.com/cma-uplink/PokiHelp/main/data/champions.json\""
         )
+        buildConfigField(
+            "String", "RELEASES_URL",
+            "\"https://api.github.com/repos/cma-uplink/PokiHelp/releases/latest\""
+        )
+    }
+    val keystorePath: String? = System.getenv("SIGNING_KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null) create("release") {
+            storeFile = file(keystorePath)
+            storeType = "pkcs12"
+            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+        }
     }
     buildTypes {
+        debug {
+            buildConfigField("boolean", "UPDATER_ENABLED", "false")
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            buildConfigField("boolean", "UPDATER_ENABLED", "true")
+            // Unsigned when no key is provided (CI test builds); the release workflow always provides one.
+            if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {
