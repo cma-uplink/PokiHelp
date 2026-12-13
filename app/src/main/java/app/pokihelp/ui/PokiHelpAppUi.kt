@@ -82,6 +82,9 @@ import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.feature.calc.CalcScreen
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
@@ -164,6 +167,8 @@ fun PokiHelpAppUi(container: AppContainer) {
     val searchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     // Detail's "Open in calc" hands the species to the Calc tab, which may not be composed yet.
     val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
+    // Teams' "Open in calc" hands over the whole set the same way.
+    val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -212,6 +217,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                                             onOpenPokemon = { id -> // a double tap must not push two details
                                                 if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
                                             },
+                                            onOpenTeam = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id)) },
+                                            onOpenTeams = { goTop(Routes.TEAMS) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -220,7 +227,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             composable(Routes.CALC) {
                                 data?.let {
                                     CalcScreen(
-                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() },
+                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() },
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                     )
                                 } ?: LoadingSkeleton()
@@ -237,8 +244,10 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     TeamEditorScreen(
                                         it, entry.arguments?.getString("id").orEmpty(),
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                        // Same hand-off as the detail screen: the species only; the build stays in the team.
-                                        onOpenInCalc = { sid -> calcRequests.trySend(sid); goTop(Routes.CALC) },
+                                        onOpenInCalc = { slot ->
+                                            slotToCalcSide(it, slot)?.let { side -> calcSets.trySend(side) }
+                                            goTop(Routes.CALC)
+                                        },
                                     )
                                 } ?: LoadingSkeleton()
                             }

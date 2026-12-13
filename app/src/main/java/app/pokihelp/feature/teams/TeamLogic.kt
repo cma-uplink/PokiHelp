@@ -9,6 +9,11 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.feature.calc.CALC_ITEMS
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.attackerRoster
+import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.calc.calcRoster
 
@@ -45,3 +50,19 @@ fun copyName(name: String, existing: List<String>): String =
     generateSequence(1) { it + 1 }.map { if (it == 1) "$name copy" else "$name copy $it" }.first { it !in existing }
 
 fun duplicateTeam(team: Team, newId: String, existing: List<String>): Team = team.copy(id = newId, name = copyName(team.name, existing))
+
+/**
+ * A team slot as the calc's attacker: species, nature, SP (clamped to the rules), item, first supported move and Intimidate.
+ * Not representable, so left out: the ability (only Intimidate matters), the item when it is not one of CALC_ITEMS,
+ * moves 2-4 and unsupported moves, and level (the calc is always L50). Null when the species can't attack in the calc.
+ */
+fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
+    val species = slot.speciesId?.let(data.speciesById::get)?.takeIf { it in attackerRoster(data, calcRoster(data)) } ?: return null
+    val supported = moveOptions(data, species).filter { it.supported }.map { it.move.id }.toSet()
+    return Side(
+        speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
+        item = slot.item?.takeIf { it in CALC_ITEMS },
+        moveId = slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
+        intimidate = slot.ability == "intimidate",
+    )
+}

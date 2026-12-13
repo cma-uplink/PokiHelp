@@ -41,7 +41,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val vm: CalcViewModel = viewModel(
         key = "calc-${data.dataVersion}",
@@ -53,6 +53,10 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (Strin
     LaunchedEffect(vm, attackerRequests) {
         vm.state.first { it != null }
         attackerRequests.collect { vm.onSpecies(CalcSide.ATTACKER, it) }
+    }
+    LaunchedEffect(vm, attackerSets) {
+        vm.state.first { it != null }
+        attackerSets.collect { vm.onAttackerSide(it) }
     }
     state?.let { CalcContent(it, vm, onMessage, modifier) }
 }

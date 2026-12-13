@@ -63,6 +63,11 @@ class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : Vi
         editSide(side) { withSpecies(it, species, data) }
     }
 
+    /** A whole build from Teams; ignored unless the species can attack in the calc. */
+    fun onAttackerSide(side: Side) {
+        if (data.speciesById[side.speciesId] in attackers) editSide(CalcSide.ATTACKER) { side }
+    }
+
     override fun onMove(id: String) {
         if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
         editSide(CalcSide.ATTACKER) { it.copy(moveId = id) }

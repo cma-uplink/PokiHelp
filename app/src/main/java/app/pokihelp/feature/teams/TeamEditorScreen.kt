@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -64,7 +65,7 @@ fun TeamEditorScreen(
     data: GameData,
     teamId: String,
     onMessage: (String) -> Unit,
-    onOpenInCalc: (String) -> Unit,
+    onOpenInCalc: (TeamSlot) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
@@ -106,7 +107,7 @@ fun TeamEditorContent(
     state: TeamEditorUiState,
     actions: TeamEditorActions,
     onExport: () -> Unit,
-    onOpenInCalc: (String) -> Unit,
+    onOpenInCalc: (TeamSlot) -> Unit,
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
     saveFailed: Boolean = false,
@@ -134,7 +135,7 @@ fun TeamEditorContent(
             } else {
                 SlotEditor(state, selected, actions, pad,
                     onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
-                    onOpenInCalc = { onOpenInCalc(slot.species.id) })
+                    onOpenInCalc = { onOpenInCalc(slot.slot) })
             }
         } else {
             Overview(state, pad)

@@ -17,6 +17,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -26,9 +32,9 @@ class HomeViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(): HomeViewModel {
+    private fun vm(teams: Flow<TeamsState> = emptyFlow()): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, { _, _ -> error("unused") }, {}, TestScope(dispatcher), dispatcher)
-        return HomeViewModel(RealData.data, SampleRepository { File("src/main/assets/sample/$it").readText() }, updates, epochDay = 20000)
+        return HomeViewModel(RealData.data, SampleRepository { File("src/main/assets/sample/$it").readText() }, updates, teams, epochDay = 20000)
     }
 
     @Test fun emptyQueryClearsResultsAtOnce() = runTest(dispatcher) {
@@ -49,5 +55,27 @@ class HomeViewModelTest {
         vm.onQuizAnswer(2.0)
         vm.onQuizAnswer(0.5)
         assertEquals(2.0, vm.state.value.quizAnswer!!, 0.0)
+    }
+
+    @Test fun teamsLoadedShowsTheFirstThreeWithNames() = runTest(dispatcher) {
+        val teams = (1..5).map { Team("t$it", "Team $it", List(6) { i -> TeamSlot(if (i == 0) "garchomp" else null) }) }
+        val vm = vm(flowOf(TeamsState(teams)))
+        assertEquals(HomeTeams.Loading, vm.state.value.teams)
+        dispatcher.scheduler.runCurrent()
+        val loaded = vm.state.value.teams as HomeTeams.Loaded
+        assertEquals(listOf("Team 1", "Team 2", "Team 3"), loaded.teams.map { it.name })
+        assertEquals("Garchomp", loaded.teams[0].members[0].name)
+    }
+
+    @Test fun teamsEmptyIsLoadedWithNothing() = runTest(dispatcher) {
+        val vm = vm(flowOf(TeamsState(emptyList())))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(HomeTeams.Loaded(emptyList()), vm.state.value.teams)
+    }
+
+    @Test fun teamsStoreErrorIsErrorNotSampleData() = runTest(dispatcher) {
+        val vm = vm(flowOf(TeamsState(emptyList(), error = true)))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(HomeTeams.Error, vm.state.value.teams)
     }
 }

@@ -7,7 +7,9 @@ import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.data.sample.SampleRepository
-import app.pokihelp.core.data.sample.SampleTeam
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.feature.teams.TeamListItem
+import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.domain.QuizQuestion
@@ -17,6 +19,7 @@ import app.pokihelp.core.domain.search
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,15 @@ import java.time.LocalDate
 
 enum class MetaSource { TOURNAMENT, LADDER }
 
+/** The "My teams" card: [Loading] until the store answers; [Error] when it can't be read (never sample data). */
+sealed interface HomeTeams {
+    data object Loading : HomeTeams
+    data class Loaded(val teams: List<TeamListItem>) : HomeTeams
+    data object Error : HomeTeams
+}
+
+const val HOME_TEAMS_SHOWN = 3
+
 data class HomeUiState(
     val loading: Boolean = true,
     val query: String = "",
@@ -40,7 +52,7 @@ data class HomeUiState(
     val metaSource: MetaSource = MetaSource.TOURNAMENT,
     val quiz: QuizQuestion? = null,
     val quizAnswer: Double? = null,
-    val sampleTeam: SampleTeam? = null,
+    val teams: HomeTeams = HomeTeams.Loading,
     val update: UpdateState = UpdateState.Idle,
     /** Lets the cards show names, types and sprites for sample ids. */
     val speciesById: Map<String, Species> = emptyMap(),
@@ -51,6 +63,7 @@ class HomeViewModel(
     private val data: GameData,
     sample: SampleRepository,
     private val updates: UpdateController,
+    teams: Flow<TeamsState>,
     epochDay: Long = LocalDate.now().toEpochDay(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(
@@ -58,7 +71,6 @@ class HomeViewModel(
             loading = false, regulation = data.regulation, rules = data.rules,
             meta = runCatching { sample.meta() }.getOrNull(),
             quiz = dailyQuiz(data, epochDay),
-            sampleTeam = runCatching { sample.team() }.getOrNull(),
             update = updates.state.value,
             speciesById = data.speciesById,
         ),
@@ -67,6 +79,10 @@ class HomeViewModel(
     private val queries = MutableStateFlow("")
 
     init {
+        teams.onEach { t ->
+            val next = if (t.error) HomeTeams.Error else HomeTeams.Loaded(teamListItems(t.teams.take(HOME_TEAMS_SHOWN), data))
+            _state.update { it.copy(teams = next) }
+        }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
         queries.debounce(150)
             .mapLatest { q -> if (q.isBlank()) null else withContext(Dispatchers.Default) { search(q, data) } }
