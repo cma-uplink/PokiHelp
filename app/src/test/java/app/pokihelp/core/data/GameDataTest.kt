@@ -21,8 +21,12 @@ class GameDataTest {
     @Test fun battleOnlyFormsAreFlagged() {
         assertTrue(d.speciesById.getValue("aegislashblade").isBattleOnly)
         assertTrue(d.speciesById.getValue("mimikyubusted").isBattleOnly)
+        assertTrue(d.speciesById.getValue("palafinhero").isBattleOnly)
+        assertTrue(d.speciesById.getValue("castformsunny").isBattleOnly)
         assertTrue(!d.speciesById.getValue("garchomp").isBattleOnly)
         assertTrue(!d.speciesById.getValue("aegislash").isBattleOnly)
+        assertTrue(!d.speciesById.getValue("garchompmega").isBattleOnly)
+        assertEquals(7, d.species.count { it.isBattleOnly })
     }
 
     @Test fun parsesGarchomp() {

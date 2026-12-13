@@ -68,7 +68,8 @@ data class Species(
 ) {
     val isMega: Boolean get() = forme?.contains("Mega") == true
     val isUpcoming: Boolean get() = status == "upcoming"
-    val isBattleOnly: Boolean get() = battleOnly != null
+    /** Forms that exist only mid-battle (Aegislash-Blade, Mimikyu-Busted...); Megas are excluded because they're chosen via a Mega Stone. */
+    val isBattleOnly: Boolean get() = battleOnly != null && !isMega
 }
 
 @Serializable
