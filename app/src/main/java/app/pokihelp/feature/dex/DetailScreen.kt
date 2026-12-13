@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -182,7 +183,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Box {
                 SpriteDisc(
-                    s.spriteId, s.types.first(), 120.dp,
+                    s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                     shiny = state.inputs.shiny,
                     containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                     contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
@@ -191,7 +192,10 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
-                Text(state.name, style = MaterialTheme.typography.headlineMedium, color = c.onTint, maxLines = 2)
+                Text(
+                    state.name, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true),
+                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, maxLines = 2,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }
                 StatusBadge(s.isUpcoming)
             }

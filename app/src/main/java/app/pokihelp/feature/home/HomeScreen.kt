@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -176,8 +177,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
         SectionCard("Pokémon · ${r.species.size}", h) {
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
-                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
-                    Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
+                    Text(s.name, Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true), style = MaterialTheme.typography.bodyLarge)
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
             }

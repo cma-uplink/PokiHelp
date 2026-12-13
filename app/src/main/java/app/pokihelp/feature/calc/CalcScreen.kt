@@ -18,6 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,13 +41,19 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun CalcScreen(data: GameData, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CalcScreen(data: GameData, attackerRequests: Flow<String>, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val vm: CalcViewModel = viewModel(
         key = "calc-${data.dataVersion}",
         factory = viewModelFactory { initializer { CalcViewModel(data, container.preferences.format) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    // "Open in calc" from the detail screen. The VM ignores species until its saved format has loaded,
+    // so wait for the first state; the calc's own roster rules still apply.
+    LaunchedEffect(vm, attackerRequests) {
+        vm.state.first { it != null }
+        attackerRequests.collect { vm.onSpecies(CalcSide.ATTACKER, it) }
+    }
     state?.let { CalcContent(it, vm, onMessage, modifier) }
 }
 
