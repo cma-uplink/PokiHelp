@@ -18,6 +18,13 @@ class GameDataTest {
         assertTrue(d.dataVersion > 0)
     }
 
+    @Test fun battleOnlyFormsAreFlagged() {
+        assertTrue(d.speciesById.getValue("aegislashblade").isBattleOnly)
+        assertTrue(d.speciesById.getValue("mimikyubusted").isBattleOnly)
+        assertTrue(!d.speciesById.getValue("garchomp").isBattleOnly)
+        assertTrue(!d.speciesById.getValue("aegislash").isBattleOnly)
+    }
+
     @Test fun parsesGarchomp() {
         val g = d.speciesById.getValue("garchomp")
         assertEquals(listOf("Dragon", "Ground"), g.types)

@@ -8,6 +8,7 @@ export interface Species {
   baseSpecies: string;
   forme: string | null;
   megaItem: string | null;
+  battleOnly?: string | null;
   status: "legal" | "upcoming";
   learnset: string[];
   spriteId: string;

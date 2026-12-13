@@ -64,9 +64,11 @@ data class Species(
     val status: String,
     val learnset: List<String>,
     val spriteId: String,
+    val battleOnly: String? = null,
 ) {
     val isMega: Boolean get() = forme?.contains("Mega") == true
     val isUpcoming: Boolean get() = status == "upcoming"
+    val isBattleOnly: Boolean get() = battleOnly != null
 }
 
 @Serializable

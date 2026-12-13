@@ -44,6 +44,7 @@
           "baseSpecies": { "type": "string" },
           "forme": { "type": ["string", "null"] },
           "megaItem": { "type": ["string", "null"] },
+          "battleOnly": { "type": ["string", "null"] },
           "status": { "enum": ["legal", "upcoming"] },
           "learnset": { "type": "array", "items": { "type": "string" } },
           "spriteId": { "type": "string", "minLength": 1 }

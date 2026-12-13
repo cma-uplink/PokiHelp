@@ -128,6 +128,8 @@ The pipeline uses Showdown's own `Dex` loader (`Dex.mod('champions')`) rather th
 }
 ```
 
+Species may also carry an optional `battleOnly` (string): the base forme name Showdown reports for battle-only formes (Aegislash-Blade, Mimikyu-Busted, ...); absent or null otherwise.
+
 Notes:
 - `status` is `"legal"` or `"upcoming"`.
 - `abilities` values are ability IDs, in Showdown's slot order (slot 0, slot 1, hidden).

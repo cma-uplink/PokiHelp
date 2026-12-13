@@ -67,3 +67,12 @@ test("legal count out of range is reported", () => {
 test("missing required upcoming species is reported", () => {
   assert.ok(validate(sample(), { ...opts, requiredUpcoming: ["darkraimega"] }).includes("missing upcoming species darkraimega"));
 });
+
+test("battleOnly string passes and non-string fails", () => {
+  const ok = sample();
+  ok.species[0].battleOnly = "Garchomp";
+  assert.deepEqual(validate(ok, opts), []);
+  const bad = sample() as any;
+  bad.species[0].battleOnly = 5;
+  assert.ok(validate(bad, opts).some((p) => p.includes("battleOnly")));
+});
