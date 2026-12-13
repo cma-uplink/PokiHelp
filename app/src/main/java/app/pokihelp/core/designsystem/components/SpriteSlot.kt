@@ -1,0 +1,76 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.PedestalSize
+import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.SpriteSlotArt
+import app.pokihelp.core.domain.Sprites
+import coil3.compose.SubcomposeAsyncImage
+
+/** Type-tinted tile + pedestal + sprite, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot). */
+@Composable
+fun SpriteSlot(
+    spriteId: String?,
+    primaryType: String,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    shiny: Boolean = false,
+    contentDescription: String?,
+    containerColor: Color? = null,
+) {
+    val t = LocalPokiTypeColors.current[primaryType]
+    val pedestalSize = when { size < 64.dp -> PedestalSize.Small; size < 112.dp -> PedestalSize.Medium; else -> PedestalSize.Large }
+    val highlight = MaterialTheme.colorScheme.surfaceContainerLowest
+    val pedestal = remember(pedestalSize, t, highlight) { SpriteSlotArt.pedestal(pedestalSize, t.accent, t.rim, highlight) }
+    Box(
+        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+            .clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4).background(containerColor ?: t.tint),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        PixelImage(pedestal, pedestalSize.width, size * 0.8f, null, Modifier.padding(bottom = size * 0.06f))
+        val silhouette: @Composable () -> Unit = {
+            PixelImage(SpriteSlotArt.silhouette, 24, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
+        }
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f), contentAlignment = Alignment.Center) {
+            if (spriteId == null) silhouette()
+            // shortcut: the sprite source is Showdown HOME renders (smooth, not pixel art), so Coil's default filtering and
+            // ContentScale.Fit stay; switch to FilterQuality.None + integer scaling once the user picks a pixel sprite source.
+            else SubcomposeAsyncImage(
+                model = Sprites.home(spriteId, shiny), contentDescription = null, modifier = Modifier.size(size * 0.8f),
+                contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SpriteSlotSamples() = Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+    SpriteSlot(null, "dragon", 56.dp, contentDescription = "Garchomp")
+    SpriteSlot(null, "fire", 96.dp, contentDescription = "Incineroar")
+    SpriteSlot(null, "dragon", 144.dp, contentDescription = "Garchomp")
+}
+
+@Preview(showBackground = true) @Composable private fun SlotLight() = PokiHelpTheme(darkTheme = false) { Surface { SpriteSlotSamples() } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SlotDark() = PokiHelpTheme(darkTheme = true) { Surface { SpriteSlotSamples() } }
