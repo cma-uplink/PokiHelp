@@ -17,7 +17,7 @@ export function ensureShowdown(sha: string): any {
     if (!existsSync(join(CACHE, ".git"))) { run("git init -q"); run(`git remote add origin ${REPO}`); }
     run(`git fetch -q --depth 1 origin ${sha}`);
     run("git checkout -q --force FETCH_HEAD");
-    run("npm ci --no-audit --no-fund");
+    run("npm ci --ignore-scripts --no-audit --no-fund");
     run("node build");
     writeFileSync(stamp, sha);
   }

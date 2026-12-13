@@ -48,6 +48,17 @@ class MatchupsTest {
         assertTrue(groups.any { it.first == 0.25 && "Bug" in it.second })
     }
 
+    @Test fun sameTypeTwiceIsNotSquared() {
+        val groups = dualTypeDefense(chart, "Fire", "Fire")
+        assertTrue(groups.any { it.first == 2.0 && "Water" in it.second })
+        assertTrue(groups.none { it.first == 4.0 })
+    }
+
+    @Test fun fullTypeChartCounts() {
+        val counts = ALL_TYPES.flatMap { a -> ALL_TYPES.map { d -> multiplier(chart, a, listOf(d)) } }.groupingBy { it }.eachCount()
+        assertEquals(mapOf(2.0 to 51, 0.5 to 61, 0.0 to 8, 1.0 to 204), counts)
+    }
+
     @Test fun coverageFindsHoles() {
         val r = coverage(chart, listOf("Ice", "Ground"))
         assertEquals(2.0, r.best.getValue("Dragon"), 0.0)

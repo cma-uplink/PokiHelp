@@ -76,6 +76,13 @@ class DataRepositoryTest {
         assertEquals(3, fetchCount)
     }
 
+    @Test fun futureLastCheckDoesNotSkip() = runTest {
+        File(dir, "last_check.txt").writeText((clock + 10 * DataRepository.CHECK_INTERVAL_MS).toString())
+        val r = repo(); r.load()
+        served = json(100)
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate())
+    }
+
     @Test fun corruptDownloadedFileFallsBackToBundled() {
         File(dir, "champions.json").writeText("garbage")
         assertEquals(100L, repo().load().dataVersion)

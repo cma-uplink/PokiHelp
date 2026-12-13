@@ -200,7 +200,7 @@ Favorites (Pokémon, moves, abilities, items) are stored in DataStore as ID sets
 
 ## 7. Visual design
 
-- Source of truth: the screens and component sheet the user produces in Claude Design from `docs/claude-design-prompt.md`. Exports are saved under `docs/design/`.
+- Source of truth: the screens and component sheet the user produces in Claude Design from `docs/claude-design-prompt.md`. Exports are saved under `design/`.
 - The Compose theme (`ui/theme/`) implements the tokens from the component sheet: color scheme, the 18 type colors, typography, spacing, shapes and motion.
 - Shared components live in `ui/components/`: TypeChip, StatBar, SpSlider, PokemonRow, PokemonGridCell, MoveRow, WeaknessGroup, SectionCard, EmptyState, SkeletonRow and SpriteImage (with placeholder).
 - If the Claude Design output is not ready when implementation starts, data-pipeline and domain work proceeds first. UI work waits for the designs, rather than inventing a look that is thrown away.

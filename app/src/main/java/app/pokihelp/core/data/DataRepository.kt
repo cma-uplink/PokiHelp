@@ -56,7 +56,7 @@ class DataRepository(
 
     private suspend fun doCheck(force: Boolean): UpdateResult {
         val last = lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
-        if (!force && now() - last < CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
+        if (!force && now() - last in 0 until CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
         dir.mkdirs()
         lastCheckFile.writeText(now().toString())
 

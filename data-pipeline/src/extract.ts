@@ -30,18 +30,9 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
     }));
   const legalMoves = new Set(moves.map((m) => m.id));
 
-  const learnsetOf = (s: any): string[] => {
-    const out = new Set<string>();
-    const addFrom = (id: string | undefined) => {
-      const ls = id ? mod.data.Learnsets[id]?.learnset : undefined;
-      if (ls) for (const m of Object.keys(ls)) out.add(m);
-      return Boolean(ls);
-    };
-    // Forms without their own learnset (Megas, battle-only forms) use the base form's.
-    addFrom(s.id) || addFrom(s.changesFrom && toID(s.changesFrom)) || addFrom(toID(s.baseSpecies));
-    for (let p = s.prevo; p; p = mod.species.get(p).prevo) addFrom(toID(p));
-    return [...out].filter((m) => legalMoves.has(m)).sort();
-  };
+  // Showdown's own resolver: Champions learnsets do not inherit from pre-evolutions.
+  const learnsetOf = (s: any): string[] =>
+    [...mod.species.getMovePool(s.id)].filter((m: string) => legalMoves.has(m)).sort();
 
   const toSpecies = (s: any, status: "legal" | "upcoming"): Species => ({
     id: s.id, num: s.num, name: s.name, types: [...s.types],

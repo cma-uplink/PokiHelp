@@ -17,7 +17,7 @@ fun weaknessGroups(matchups: Map<String, Double>): List<Pair<Double, List<String
     }
 
 fun dualTypeDefense(chart: TypeChart, type1: String, type2: String?): List<Pair<Double, List<String>>> =
-    weaknessGroups(defensiveMatchups(chart, listOfNotNull(type1, type2)))
+    weaknessGroups(defensiveMatchups(chart, listOfNotNull(type1, type2).distinct()))
 
 data class CoverageResult(val best: Map<String, Double>, val notVeryEffective: List<String>)
 

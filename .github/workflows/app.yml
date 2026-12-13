@@ -2,6 +2,8 @@ name: App CI
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   pipeline-tests:
     runs-on: ubuntu-latest

@@ -29,6 +29,11 @@ class GameDataTest {
         assertTrue(!g.isMega && !g.isUpcoming)
     }
 
+    @Test fun learnsetsDoNotInheritFromPreEvolutions() {
+        assertTrue("dynamicpunch" !in d.speciesById.getValue("charizard").learnset)
+        assertEquals(d.speciesById.getValue("garchompmega").learnset, d.speciesById.getValue("garchomp").learnset)
+    }
+
     @Test fun megasAndUpcomingAreFlagged() {
         assertTrue(d.species.any { it.isMega })
         assertTrue(d.speciesById.getValue("darkraimega").isUpcoming)
