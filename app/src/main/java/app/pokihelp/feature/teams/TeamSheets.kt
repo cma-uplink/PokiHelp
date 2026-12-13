@@ -104,7 +104,7 @@ internal fun ItemSheet(items: List<Item>, hasItem: Boolean, onPick: (String?) ->
 @Composable
 internal fun NatureSheet(onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
     PickSheet("Choose nature", Nature.entries, { it.name }, { it.displayName }, onDismiss) { n ->
-        TextRow(n.displayName, n.plus?.let { "+10% ${it.short}, −10% ${n.minus!!.short}" } ?: "No stat change") { onPick(n) }
+        TextRow(n.displayName, n.plus?.let { p -> n.minus?.let { m -> "+10% ${p.short}, −10% ${m.short}" } } ?: "No stat change") { onPick(n) }
     }
 
 @Composable
@@ -130,7 +130,12 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
         modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Team name" }
             .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
-        decorationBox = { inner -> Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) { inner() } },
+        decorationBox = { inner ->
+            Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (value.isBlank()) Text("Untitled team", style = MaterialTheme.pokiType.cardTitle, color = c.onSurfaceVariant)
+                inner()
+            }
+        },
     )
 }
 

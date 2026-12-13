@@ -7,7 +7,9 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.calc.calcRoster
 
 /** Species a team can hold: the calc roster without Megas. A Mega comes from its base form holding the stone, as in the game. */
@@ -28,8 +30,12 @@ fun slotWithMove(slot: TeamSlot, index: Int, moveId: String?): TeamSlot =
 /** Level-50 stats, or null for an empty slot or a species missing from the data. */
 fun slotStats(data: GameData, slot: TeamSlot): Stats? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
-    return statsAt50(species.baseStats, slot.sp, slot.nature, data.rules.maxSpPerStat)
+    return statsAt50(species.baseStats, legalSp(data, slot.sp), slot.nature, data.rules.maxSpPerStat)
 }
+
+/** [sp] clamped to the current rules; data updates can lower the limits under a saved team. */
+fun legalSp(data: GameData, sp: Stats): Stats =
+    Stat.entries.fold(Stats.ZERO) { acc, st -> withSp(acc, st, sp[st], data.rules.maxSpPerStat, data.rules.maxSpTotal) }
 
 /** "Team 1", "Team 2"... the first unused. */
 fun newTeamName(existing: List<String>): String = generateSequence(1) { it + 1 }.map { "Team $it" }.first { it !in existing }

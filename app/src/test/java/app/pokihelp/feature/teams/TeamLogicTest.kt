@@ -94,4 +94,11 @@ class TeamLogicTest {
         assertFalse(ice.weakSpot)
         assertEquals("most dangerous first", true, cov.zipWithNext().all { (a, b) -> a.weak - a.resist - a.immune >= b.weak - b.resist - b.immune })
     }
+
+    @Test fun spOverLaterLoweredLimitsIsClampedAndFlagged() {
+        val tighter = data.copy(rules = data.rules.copy(maxSpPerStat = 16))
+        val slot = chomp // 32 Atk / 32 Spe, now over 16
+        assertEquals(slotStats(tighter, slot.copy(sp = Stats(2, 16, 0, 0, 0, 16))), slotStats(tighter, slot)) // no crash
+        assertTrue(validateTeam(team(slot), tighter).any { "more Stat Points" in it.text })
+    }
 }

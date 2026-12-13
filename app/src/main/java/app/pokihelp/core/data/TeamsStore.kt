@@ -7,9 +7,13 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.domain.Nature
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import java.io.IOException
 import androidx.datastore.preferences.core.Preferences as Prefs
 
 const val TEAM_SIZE = 6
@@ -31,21 +35,46 @@ data class Team(val id: String, val name: String, val slots: List<TeamSlot> = Li
 
 val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "teams")
 
-/** Saved teams as one JSON list in DataStore (spec: no Room). */
+/**
+ * What the store holds right now. [unreadable] teams (written by another app version, say) are kept on disk untouched.
+ * [error]: the store itself couldn't be read; nothing is shown and nothing is written until it can.
+ */
+data class TeamsState(val teams: List<Team>, val unreadable: Int = 0, val error: Boolean = false)
+
+/** Saved teams as one JSON array in DataStore (spec: no Room). Each team decodes on its own, so one bad entry hides only itself. */
 class TeamsStore(private val store: DataStore<Prefs>) {
     private val key = stringPreferencesKey("teams_json")
-    private val serializer = ListSerializer(Team.serializer())
+    // Own Json: defaults are written so a later change of a default never changes what a saved team means.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    /** Saved teams in list order. JSON this build can't read shows as no teams and is left untouched (see [update]). */
-    val teams: Flow<List<Team>> = store.data.map { decode(it[key]) ?: emptyList() }
+    private class Decoded(val teams: List<Team>, val raw: List<JsonElement>)
 
-    suspend fun update(change: (List<Team>) -> List<Team>) {
-        store.edit { p ->
-            val now = decode(p[key]) ?: return@edit // never overwrite saved teams we failed to read
-            p[key] = GameJson.encodeToString(serializer, change(now))
+    val teams: Flow<TeamsState> = store.data
+        .map { p -> decode(p[key])?.let { TeamsState(it.teams, it.raw.size) } ?: TeamsState(emptyList(), error = true) }
+        // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
+        .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
+
+    /** Applies [change] to the readable teams and saves; unreadable entries are written back as they were. False when nothing was saved. */
+    suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
+        var saved = false
+        try {
+            store.edit { p ->
+                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+                val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
+                p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
+                saved = true
+            }
+        } catch (e: IOException) {
+            return false
         }
+        return saved
     }
 
-    private fun decode(raw: String?): List<Team>? =
-        if (raw == null) emptyList() else runCatching { GameJson.decodeFromString(serializer, raw) }.getOrNull()
+    /** Null when the stored text isn't a JSON array at all. */
+    private fun decode(raw: String?): Decoded? {
+        if (raw == null) return Decoded(emptyList(), emptyList())
+        val array = runCatching { json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return null
+        val (ok, bad) = array.map { it to runCatching { json.decodeFromJsonElement(Team.serializer(), it) }.getOrNull() }.partition { it.second != null }
+        return Decoded(ok.map { it.second!! }, bad.map { it.first })
+    }
 }

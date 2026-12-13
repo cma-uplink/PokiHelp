@@ -42,12 +42,20 @@ fun parseShowdownTeam(text: String, data: GameData): ImportResult {
     }
     endBlock()
     val lookup = Lookup(data)
-    val slots = blocks.mapNotNull { parseSet(it, data, lookup, notes) }
-    if (slots.size > TEAM_SIZE) notes += "Only the first $TEAM_SIZE Pokémon were imported."
-    return ImportResult(name, slots.take(TEAM_SIZE), notes)
+    val slots = mutableListOf<TeamSlot>()
+    for ((i, b) in blocks.withIndex()) {
+        // Stop at six, so sets that are dropped anyway add no notes.
+        if (slots.size == TEAM_SIZE) { notes += "Only the first $TEAM_SIZE Pokémon were imported (${blocks.size - i} more skipped)."; break }
+        parseSet(b, data, lookup, notes)?.let { slots += it }
+    }
+    return ImportResult(name, slots, notes)
 }
 
-/** Showdown text for the filled slots, in Showdown's own export layout (SP written as "EVs:", as Champions formats expect). */
+/**
+ * Showdown text for the filled slots, in Showdown's own export layout (SP written as "EVs:", as Champions formats expect).
+ * No "=== name ===" header (Showdown's single-team import box doesn't expect one), so a re-import gets a new name;
+ * empty move slots are skipped, so moves move up on a round trip.
+ */
 fun formatShowdownTeam(team: Team, data: GameData): String = team.slots.mapNotNull { slot ->
     val species = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
     buildString {
@@ -87,9 +95,10 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
         val base = species.battleOnly?.let { lookup.species[normalizeForSearch(it)] }
         val stone = species.megaItem?.let(data.itemsById::get)
         if (base != null) {
-            notes += "${species.name} was imported as ${base.name}${stone?.let { " holding ${it.name}" } ?: ""}."
-            species = base
             if (item == null) item = stone
+            val how = if (stone == null) "" else if (item == stone) " holding ${stone.name}" else "; give it ${stone.name} to Mega Evolve"
+            notes += "${species.name} was imported as ${base.name}$how."
+            species = base
         }
     }
     var slot = TeamSlot(speciesId = species.id, ability = species.abilities.slot0, item = item?.id)
@@ -134,8 +143,9 @@ private fun parseSp(text: String, data: GameData, note: (String) -> Unit): Stats
         words[0].toIntOrNull()?.let { stat to it.coerceAtLeast(0) }
     }
     val maxPer = data.rules.maxSpPerStat
-    val evs = values.any { it.second > maxPer } || values.sumOf { it.second } > data.rules.maxSpTotal
+    val evs = values.any { it.second > maxPer } // only EV spreads go over 32 in one stat; an SP spread over 66 total is clamped
     val sp = values.fold(Stats.ZERO) { sp, (stat, v) -> withSp(sp, stat, if (evs) (v + 4) / 8 else v, maxPer, data.rules.maxSpTotal) }
     if (evs) note("EVs over Champions' Stat Point limits ($maxPer per stat, ${data.rules.maxSpTotal} total) were converted to ${sp.total} SP.")
+    else if (sp.total < values.sumOf { it.second }) note("Stat Points over the ${data.rules.maxSpTotal} total were reduced to ${sp.total}.")
     return sp
 }

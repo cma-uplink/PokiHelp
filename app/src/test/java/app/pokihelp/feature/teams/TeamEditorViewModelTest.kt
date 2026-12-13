@@ -1,6 +1,9 @@
 package app.pokihelp.feature.teams
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pokihelp.FlakyStore
+import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -19,7 +22,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TeamEditorViewModelTest {
@@ -28,17 +30,16 @@ class TeamEditorViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined) // real dispatching: DataStore resumes on its own threads
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun store() = TeamsStore(PreferenceDataStoreFactory.create {
-        File.createTempFile("teams", ".preferences_pb").also { it.delete(); it.deleteOnExit() }
-    })
+    private suspend fun screen(vm: TeamEditorViewModel) = withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } }
+    private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
 
-    private suspend fun ready(vm: TeamEditorViewModel) =
-        (withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } } as TeamEditorScreenState.Ready).ui
+    private fun vm(store: TeamsStore, id: String = "a") =
+        TeamEditorViewModel(data, store, id, CoroutineScope(Dispatchers.Default), retryDelayMs = { 10L })
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
-        val store = store()
+        val store = TeamsStore(MemoryPrefsStore())
         store.update { listOf(Team("a", "A")) }
-        val vm = TeamEditorViewModel(data, store, "a", CoroutineScope(Dispatchers.Default))
+        val vm = vm(store)
         ready(vm)
         vm.onSpecies(0, "garchompmega") // Megas come from the stone, not the picker
         assertNull(ready(vm).team.slots[0].speciesId)
@@ -51,12 +52,35 @@ class TeamEditorViewModelTest {
         val slot = ready(vm).team.slots[0]
         assertEquals(Stats(2, 32, 0, 0, 0, 32), slot.sp)
         assertEquals(listOf("earthquake", null, null, null), slot.moves)
-        val saved = withTimeout(5_000) { store.teams.first { it.single().slots[0] == slot } }
-        assertEquals(slot, saved.single().slots[0])
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[0] == slot } }
+        assertEquals(slot, saved.teams.single().slots[0])
+    }
+
+    @Test fun failedSaveIsShownAndRetriedUntilTheLatestEditIsSaved() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        flaky.failWrites.set(Int.MAX_VALUE) // disk full
+        vm.onSpecies(0, "garchomp")
+        withTimeout(5_000) { vm.saveFailed.first { it } }
+        vm.onRename("Rain  ") // a newer edit while the old one is failing; trailing spaces are trimmed on save
+        flaky.failWrites.set(0) // space freed
+        withTimeout(5_000) { vm.saveFailed.first { !it } }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().name == "Rain" } }.teams.single()
+        assertEquals("garchomp", saved.slots[0].speciesId)
+        assertEquals("Rain  ", ready(vm).team.name) // the field keeps what was typed
     }
 
     @Test fun missingTeamSaysSo() = runBlocking {
-        val vm = TeamEditorViewModel(data, store(), "gone", CoroutineScope(Dispatchers.Default))
-        assertEquals(TeamEditorScreenState.Missing, withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } })
+        assertEquals(TeamEditorScreenState.Missing, screen(vm(TeamsStore(MemoryPrefsStore()), "gone")))
+    }
+
+    @Test fun unreadableStoreSaysSo() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[stringPreferencesKey("teams_json")] = "{not json" }
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(ds))))
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(FlakyStore(failReads = true)))))
     }
 }

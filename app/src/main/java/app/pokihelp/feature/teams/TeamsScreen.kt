@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.SnackbarDuration
@@ -15,6 +16,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,41 +64,53 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         key = "teams-${data.dataVersion}",
         factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams) } },
     )
-    val teams by vm.teams.collectAsStateWithLifecycle()
+    val state by vm.teams.collectAsStateWithLifecycle()
+    val imported by vm.imported.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
-    var imported by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
-    val list = teams ?: return
+    LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
+    fun showUndo(message: String, removed: RemovedTeam) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) {
+                vm.restore(removed) { showUndo("Couldn't restore ${removed.team.name.ifBlank { "the team" }}", removed) }
+            }
+        }
+    }
+    val s = state ?: return
+    if (s.error) {
+        EmptyState(
+            BittoPose.Error, "Teams couldn't be read",
+            "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
+        )
+        return
+    }
+    val list = s.teams
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
+        unreadable = s.unreadable,
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
                 val clip = clipboard.getClipEntry()?.clipData
                 val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                val result = vm.import(text) { id, notes -> if (notes.isEmpty()) onOpenTeam(id) else imported = id to notes }
-                if (result == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
+                if (vm.import(text, onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
             }
         },
         onOpen = onOpenTeam,
         onRename = { renaming = it },
         onDuplicate = vm::duplicate,
-        onDelete = { id ->
-            vm.delete(id)?.let { removed ->
-                scope.launch {
-                    val r = snackbar.showSnackbar("Deleted ${removed.team.name.ifBlank { "team" }}", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                    if (r == SnackbarResult.ActionPerformed) vm.restore(removed)
-                }
-            }
-        },
+        onDelete = { id -> vm.delete(id) { showUndo("Deleted ${it.team.name.ifBlank { "team" }}", it) } },
         modifier = modifier,
     )
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
-    imported?.let { (id, notes) -> ImportNotesSheet(notes, { imported = null; onOpenTeam(id) }, { imported = null }) }
+    imported?.let { i -> ImportNotesSheet(i.notes, { vm.dismissImported(); onOpenTeam(i.id) }, vm::dismissImported) }
 }
 
 /** Copies [text] as plain text; shared by the editor's export. */
@@ -104,6 +120,7 @@ internal suspend fun copyText(clipboard: androidx.compose.ui.platform.Clipboard,
 @Composable
 fun TeamsContent(
     items: List<TeamListItem>,
+    unreadable: Int,
     onNew: () -> Unit,
     onImport: () -> Unit,
     onOpen: (String) -> Unit,
@@ -118,8 +135,13 @@ fun TeamsContent(
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }
     }
+    // Icon + words: some saved teams were written by another app version; they stay on disk untouched.
+    val unreadableNote: @Composable () -> Unit = {
+        if (unreadable > 0) NoteRow("$unreadable saved ${if (unreadable == 1) "team" else "teams"} couldn't be read. They are kept and not changed.")
+    }
     if (items.isEmpty()) {
-        Column(modifier.fillMaxSize()) {
+        Column(modifier.fillMaxSize().padding(16.dp)) {
+            unreadableNote()
             EmptyState(BittoPose.Idle, "No teams yet", "Build a team of six, or paste one from Showdown, and see its weak spots.", action = actions)
         }
         return
@@ -127,14 +149,16 @@ fun TeamsContent(
     LazyColumn(
         modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (unreadable > 0) item { unreadableNote() }
         item { actions() }
         items(items, key = { it.id }) { t ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PixelButton("Rename", { onRename(t.id) }, style = PixelButtonStyle.Secondary)
-                    PixelButton("Duplicate", { onDuplicate(t.id) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
-                    PixelButton("Delete", { onDelete(t.id) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                    // TalkBack hears which team each button acts on.
+                    PixelButton("Rename", { onRename(t.id) }, Modifier.semantics { contentDescription = "Rename ${t.name}" }, style = PixelButtonStyle.Secondary)
+                    PixelButton("Duplicate", { onDuplicate(t.id) }, Modifier.semantics { contentDescription = "Duplicate ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
+                    PixelButton("Delete", { onDelete(t.id) }, Modifier.semantics { contentDescription = "Delete ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
                 }
             }
         }
@@ -143,7 +167,7 @@ fun TeamsContent(
 
 @Composable
 private fun TeamsPreview(dark: Boolean, empty: Boolean) = PokiHelpTheme(darkTheme = dark) {
-    Surface { TeamsContent(if (empty) emptyList() else teamListItems(previewTeams, previewTeamData), {}, {}, {}, {}, {}, {}) }
+    Surface { TeamsContent(if (empty) emptyList() else teamListItems(previewTeams, previewTeamData), if (empty) 0 else 1, {}, {}, {}, {}, {}, {}) }
 }
 
 @Preview(showBackground = true, heightDp = 720) @Composable private fun TeamsLight() = TeamsPreview(dark = false, empty = false)

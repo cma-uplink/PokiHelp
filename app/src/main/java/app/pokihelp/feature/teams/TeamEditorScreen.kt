@@ -73,11 +73,15 @@ fun TeamEditorScreen(
         factory = viewModelFactory { initializer { TeamEditorViewModel(data, container.teams, teamId, container.appScope) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     when (val s = state) {
         TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(16.dp).aspectRatio(1f))
         TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
+        TeamEditorScreenState.Unreadable -> EmptyState(
+            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, then try again.", modifier,
+        )
         is TeamEditorScreenState.Ready -> TeamEditorContent(
             s.ui, vm,
             onExport = {
@@ -88,6 +92,7 @@ fun TeamEditorScreen(
             },
             onOpenInCalc = onOpenInCalc,
             modifier = modifier,
+            saveFailed = saveFailed,
         )
     }
 }
@@ -104,6 +109,7 @@ fun TeamEditorContent(
     onOpenInCalc: (String) -> Unit,
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
+    saveFailed: Boolean = false,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -112,6 +118,8 @@ fun TeamEditorContent(
     val slot = state.slots[selected]
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
+            if (saveFailed) NoteRow("Couldn't save. Retrying… Your changes are kept on this screen.")
             TeamNameField(state.team.name, actions::onRename)
             PixelButton("Copy as Showdown text", onExport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }
@@ -289,7 +297,7 @@ private fun DefenseRow(cov: TypeCoverage) {
 
 @Composable
 private fun EditorPreview(dark: Boolean, tab: Int) = PokiHelpTheme(darkTheme = dark) {
-    Surface { TeamEditorContent(previewEditorState, object : TeamEditorActions {}, {}, {}, initialTab = tab) }
+    Surface { TeamEditorContent(previewEditorState, object : TeamEditorActions {}, {}, {}, initialTab = tab, saveFailed = tab == 0 && dark) }
 }
 
 @Preview(showBackground = true, heightDp = 1900) @Composable private fun EditorLight() = EditorPreview(dark = false, tab = 0)

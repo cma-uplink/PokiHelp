@@ -122,4 +122,29 @@ class ShowdownTextTest {
         )
         assertEquals(slots, parseShowdownTeam(text, data).slots)
     }
+
+    @Test fun spSpreadOverOnlyTheTotalStaysSp() {
+        val r = parseShowdownTeam("Garchomp\nEVs: 32 HP / 32 Atk / 32 Spe\n- Earthquake", data)
+        assertEquals(Stats(32, 32, 0, 0, 0, 2), r.slots[0].sp)
+        assertEquals(1, r.notes.size)
+    }
+
+    @Test fun megaWithAnotherItemSaysToGiveTheStone() {
+        val r = parseShowdownTeam("Garchomp-Mega @ Life Orb\n- Earthquake", data)
+        assertEquals("lifeorb", r.slots[0].item)
+        assertTrue(r.notes.single(), "give it Garchompite" in r.notes.single())
+    }
+
+    @Test fun droppedSetsAddNoNotes() {
+        val text = (1..6).joinToString("\n\n") { "Garchomp\n- Earthquake" } + "\n\nGarchomp @ Mystery Rock"
+        assertEquals(listOf("Only the first 6 Pokémon were imported (1 more skipped)."), parseShowdownTeam(text, data).notes)
+    }
+
+    @Test fun crlfNicknameWithoutGenderAndBlankSeparators() {
+        val r = parseShowdownTeam("Chompy (Garchomp)\r\nAbility: Rough Skin\r\n- Earthquake\r\n   \r\nIncineroar\r\n- Fake Out", data)
+        assertEquals(listOf("garchomp", "incineroar"), r.slots.map { it.speciesId })
+        assertNull(r.slots[0].item)
+        assertEquals("roughskin", r.slots[0].ability)
+        assertTrue(r.notes.isEmpty())
+    }
 }
