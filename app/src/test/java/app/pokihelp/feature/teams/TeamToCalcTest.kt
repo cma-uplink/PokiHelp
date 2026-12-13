@@ -24,6 +24,10 @@ class TeamToCalcTest {
         assertEquals(Stats(185, 200, 115, 90, 105, 154), calc)
     }
 
+    @Test fun intimidateIsNeverSentToTheAttacker() {
+        assertEquals(false, slotToCalcSide(data, chomp.copy(ability = "intimidate"))!!.intimidate)
+    }
+
     @Test fun spIsClampedToTheRules() {
         val side = slotToCalcSide(data, chomp.copy(sp = Stats(40, 40, 40, 0, 0, 0)))!!
         assertEquals(Stats(32, 32, 2, 0, 0, 0), side.sp) // 32 per stat, 66 total

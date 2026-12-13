@@ -52,8 +52,8 @@ fun copyName(name: String, existing: List<String>): String =
 fun duplicateTeam(team: Team, newId: String, existing: List<String>): Team = team.copy(id = newId, name = copyName(team.name, existing))
 
 /**
- * A team slot as the calc's attacker: species, nature, SP (clamped to the rules), item, first supported move and Intimidate.
- * Not representable, so left out: the ability (only Intimidate matters), the item when it is not one of CALC_ITEMS,
+ * A team slot as the calc's attacker: species, nature, SP (clamped to the rules), item and first supported move.
+ * Not representable, so left out: the ability (Intimidate included: the calc keeps it on the defender card, so a hidden flag on the attacker would only bite after a Swap), the item when it is not one of CALC_ITEMS,
  * moves 2-4 and unsupported moves, and level (the calc is always L50). Null when the species can't attack in the calc.
  */
 fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
@@ -63,6 +63,5 @@ fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
         speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
         item = slot.item?.takeIf { it in CALC_ITEMS },
         moveId = slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
-        intimidate = slot.ability == "intimidate",
     )
 }

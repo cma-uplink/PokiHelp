@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
@@ -82,7 +83,7 @@ class HomeViewModel(
         teams.onEach { t ->
             val next = if (t.error) HomeTeams.Error else HomeTeams.Loaded(teamListItems(t.teams.take(HOME_TEAMS_SHOWN), data))
             _state.update { it.copy(teams = next) }
-        }.launchIn(viewModelScope)
+        }.catch { _state.update { it.copy(teams = HomeTeams.Error) } }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
         queries.debounce(150)
             .mapLatest { q -> if (q.isBlank()) null else withContext(Dispatchers.Default) { search(q, data) } }

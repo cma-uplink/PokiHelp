@@ -245,8 +245,11 @@ fun PokiHelpAppUi(container: AppContainer) {
                                         it, entry.arguments?.getString("id").orEmpty(),
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                         onOpenInCalc = { slot ->
-                                            slotToCalcSide(it, slot)?.let { side -> calcSets.trySend(side) }
-                                            goTop(Routes.CALC)
+                                            val side = slotToCalcSide(it, slot)
+                                            if (side == null) {
+                                                val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
+                                                scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
+                                            } else { calcSets.trySend(side); goTop(Routes.CALC) }
                                         },
                                     )
                                 } ?: LoadingSkeleton()

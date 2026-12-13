@@ -73,6 +73,12 @@ class HomeViewModelTest {
         assertEquals(HomeTeams.Loaded(emptyList()), vm.state.value.teams)
     }
 
+    @Test fun teamsFlowThrowingIsErrorNotACrash() = runTest(dispatcher) {
+        val vm = vm(kotlinx.coroutines.flow.flow { throw IllegalStateException("boom") })
+        dispatcher.scheduler.runCurrent()
+        assertEquals(HomeTeams.Error, vm.state.value.teams)
+    }
+
     @Test fun teamsStoreErrorIsErrorNotSampleData() = runTest(dispatcher) {
         val vm = vm(flowOf(TeamsState(emptyList(), error = true)))
         dispatcher.scheduler.runCurrent()
