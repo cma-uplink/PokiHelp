@@ -47,7 +47,6 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.data.sample.SampleRepository
-import app.pokihelp.core.data.sample.SampleTeam
 import app.pokihelp.core.data.sample.UsageEntry
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
@@ -71,6 +70,8 @@ fun HomeScreen(
     onOpenRegulation: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenPokemon: (String) -> Unit,
+    onOpenTeam: (String) -> Unit,
+    onOpenTeams: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
@@ -79,7 +80,7 @@ fun HomeScreen(
         key = "home-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                HomeViewModel(data, SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }, container.updates)
+                HomeViewModel(data, SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }, container.updates, container.teams.teams)
             }
         },
     )
@@ -95,7 +96,7 @@ fun HomeScreen(
     HomeContent(
         state, vm::onQuery, vm::onMetaSource, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
         onOpenRegulation, onMessage, focus, modifier,
-        onOpenPokemon = onOpenPokemon,
+        onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
     )
 }
 
@@ -113,6 +114,8 @@ fun HomeContent(
     focus: FocusRequester,
     modifier: Modifier = Modifier,
     onOpenPokemon: (String) -> Unit = {},
+    onOpenTeam: (String) -> Unit = {},
+    onOpenTeams: () -> Unit = {},
 ) {
     if (state.loading) {
         Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -139,7 +142,7 @@ fun HomeContent(
         state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById, h) } }
         state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
         item { SectionHeader("My teams", h) }
-        item { TeamsRow(state.sampleTeam, state.speciesById) { onMessage("Team builder arrives soon") } }
+        item { TeamsCard(state.teams, onOpenTeam, onOpenTeams, h) }
         item { SectionHeader("Learn", h) }
         item { Box(h) { LearnGrid { onMessage("Guides arrive soon") } } }
         item { SectionHeader("Latest tournament", h) }
@@ -247,7 +250,6 @@ private fun previewState(answer: Double? = null, update: UpdateState = UpdateSta
         "Water is 2× against Ground, and 1× against Dragon, so 2× total.",
     ),
     quizAnswer = answer,
-    sampleTeam = SampleTeam("Rain Balance", listOf("garchomp", "incineroar", "rillaboom", "sneasler", "pelipper", "greninja")),
     update = update, speciesById = previewSpecies,
 )
 

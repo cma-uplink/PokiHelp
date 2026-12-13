@@ -2,6 +2,10 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcDamage
@@ -32,6 +36,19 @@ class CalcViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES))
+
+    @Test fun teamSetHandoffShowsTheEditorStatsAndAppliesOnce() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+        vm.onAttackerSide(slotToCalcSide(data, slot)!!)
+        runCurrent()
+        assertEquals(Stats(185, 200, 115, 90, 105, 154), vm.state.value!!.attacker.stats)
+        assertFalse(vm.state.value!!.inputs.attacker.intimidate)
+        val applied = vm.state.value
+        runCurrent() // a later collection of the state does not re-apply it
+        assertEquals(applied, vm.state.value)
+    }
 
     @Test fun opensOnTheHandoffExample() = runTest(dispatcher) {
         val vm = vm()
