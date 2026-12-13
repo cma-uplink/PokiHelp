@@ -1,0 +1,45 @@
+package app.pokihelp.core.data
+
+import app.pokihelp.RealData
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.Stat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GameDataTest {
+    private val d = RealData.data
+
+    @Test fun parsesHeader() {
+        assertEquals(1, d.schemaVersion)
+        assertEquals(50, d.rules.level)
+        assertEquals(32, d.rules.maxSpPerStat)
+        assertTrue(d.dataVersion > 0)
+    }
+
+    @Test fun parsesGarchomp() {
+        val g = d.speciesById.getValue("garchomp")
+        assertEquals(listOf("Dragon", "Ground"), g.types)
+        assertEquals(600, g.baseStats.total)
+        assertEquals(102, g.baseStats[Stat.SPE])
+        assertEquals("sandveil", g.abilities.slot0)
+        assertEquals("roughskin", g.abilities.hidden)
+        assertTrue(g.learnset.contains("earthquake"))
+        assertTrue(!g.isMega && !g.isUpcoming)
+    }
+
+    @Test fun megasAndUpcomingAreFlagged() {
+        assertTrue(d.species.any { it.isMega })
+        assertTrue(d.speciesById.getValue("darkraimega").isUpcoming)
+    }
+
+    @Test fun cannotMissMovesHaveNullAccuracy() {
+        assertNull(d.movesById.getValue("aerialace").accuracy)
+        assertEquals(100, d.movesById.getValue("earthquake").accuracy)
+    }
+
+    @Test fun typeChartCoversAllTypes() {
+        assertEquals(ALL_TYPES.toSet(), d.typeChart.keys)
+    }
+}

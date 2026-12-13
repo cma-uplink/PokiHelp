@@ -1,0 +1,87 @@
+package app.pokihelp.core.data
+
+import app.pokihelp.core.domain.Stat
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlinx.serialization.json.Json
+
+val GameJson = Json { ignoreUnknownKeys = true }
+
+fun parseGameData(text: String): GameData = GameJson.decodeFromString(GameData.serializer(), text)
+
+@Serializable
+data class GameData(
+    val schemaVersion: Int,
+    val dataVersion: Long,
+    val generatedAt: String,
+    val showdownCommit: String,
+    val regulation: String,
+    val rules: Rules,
+    val species: List<Species>,
+    val moves: List<Move>,
+    val abilities: List<Ability>,
+    val items: List<Item>,
+    val typeChart: Map<String, Map<String, Double>>,
+) {
+    @Transient val speciesById: Map<String, Species> = species.associateBy { it.id }
+    @Transient val movesById: Map<String, Move> = moves.associateBy { it.id }
+    @Transient val abilitiesById: Map<String, Ability> = abilities.associateBy { it.id }
+    @Transient val itemsById: Map<String, Item> = items.associateBy { it.id }
+}
+
+@Serializable
+data class Rules(val level: Int, val maxSpPerStat: Int, val maxSpTotal: Int)
+
+@Serializable
+data class Stats(val hp: Int, val atk: Int, val def: Int, val spa: Int, val spd: Int, val spe: Int) {
+    val total: Int get() = hp + atk + def + spa + spd + spe
+    operator fun get(stat: Stat): Int = when (stat) {
+        Stat.HP -> hp; Stat.ATK -> atk; Stat.DEF -> def
+        Stat.SPA -> spa; Stat.SPD -> spd; Stat.SPE -> spe
+    }
+    companion object { val ZERO = Stats(0, 0, 0, 0, 0, 0) }
+}
+
+@Serializable
+data class Abilities(
+    @SerialName("0") val slot0: String,
+    @SerialName("1") val slot1: String? = null,
+    @SerialName("H") val hidden: String? = null,
+)
+
+@Serializable
+data class Species(
+    val id: String,
+    val num: Int,
+    val name: String,
+    val types: List<String>,
+    val baseStats: Stats,
+    val abilities: Abilities,
+    val baseSpecies: String,
+    val forme: String? = null,
+    val megaItem: String? = null,
+    val status: String,
+    val learnset: List<String>,
+    val spriteId: String,
+) {
+    val isMega: Boolean get() = forme?.startsWith("Mega") == true
+    val isUpcoming: Boolean get() = status == "upcoming"
+}
+
+@Serializable
+data class Move(
+    val id: String,
+    val name: String,
+    val type: String,
+    val category: String,
+    val power: Int,
+    val accuracy: Int? = null,
+    val pp: Int,
+    val priority: Int,
+    val target: String,
+    val desc: String,
+)
+
+@Serializable data class Ability(val id: String, val name: String, val desc: String)
+@Serializable data class Item(val id: String, val name: String, val desc: String)
