@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
@@ -46,24 +48,27 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.round
 
+private val NAV_HEIGHT = 100.dp
+
 class PixelNavItem(val label: String, val icon: ImageVector, val accent: Color)
 
 /** Voxel bottom bar (spec §2.3): wood (light) / royal indigo (dark) with gold trim; voxel icons on pedestals; active tab lifts. */
 @Composable
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
+    val inset = WindowInsets.navigationBars.getBottom(LocalDensity.current) // split the colours over the content area only
     Column(
         modifier.fillMaxWidth().drawBehind {
             val b = round(2.dp.toPx())
             drawRect(n.navBottom)
-            drawRect(n.navTop, Offset.Zero, Size(size.width, (88.dp.toPx() / 2f)))
+            drawRect(n.navTop, Offset.Zero, Size(size.width, ((size.height - inset) / 2f)))
             drawRect(n.navBorder, Offset.Zero, Size(size.width, b))
             drawRect(n.navTrim, Offset(0f, b), Size(size.width, b))
             drawRect(n.navTrimDark, Offset(0f, 2 * b), Size(size.width, b))
         }.windowInsetsPadding(WindowInsets.navigationBars),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(88.dp).padding(top = 6.dp, bottom = 8.dp).selectableGroup(),
+            Modifier.fillMaxWidth().height(NAV_HEIGHT).padding(top = 8.dp, bottom = 6.dp).selectableGroup(),
             horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.Bottom,
         ) {
             items.forEachIndexed { i, item -> NavKey(item, i == selected, { onSelect(i) }, Modifier.weight(1f)) }
@@ -75,9 +80,8 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
 private fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val n = MaterialTheme.pokiColors
     val reduced = rememberReducedMotion()
-    val spec = if (reduced) snap() else tween<androidx.compose.ui.unit.Dp>(PokiMotion.navHopMs, easing = PokiMotion.stepEasing(PokiMotion.navHopSteps))
+    val spec = if (reduced) snap() else tween<Dp>(PokiMotion.navHopMs, easing = PokiMotion.stepEasing(PokiMotion.navHopSteps))
     val lift by animateDpAsState(if (on) PokiMotion.navLiftDp.dp else 0.dp, spec, label = "navLift")
-    val iconSize = if (on) 48.dp else 24.dp
     val top = if (on) item.accent else n.navPedestal
     val pedestal = remember(top) {
         SpriteSlotArt.pedestal(
@@ -89,9 +93,10 @@ private fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifie
         modifier.heightIn(min = 48.dp).selectable(selected = on, onClick = onClick, role = Role.Tab),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(56.dp, 54.dp).alpha(if (on) 1f else 0.75f), contentAlignment = Alignment.BottomCenter) {
-            PixelImage(pedestal, PedestalSize.Medium.width, 40.dp, null, Modifier.padding(bottom = 0.dp))
-            PixelImage(item.icon, 24, iconSize, null, Modifier.padding(bottom = 6.dp).offset(y = -lift))
+        // 48dp icon (2x of 24px art) sits on a 40x8dp pedestal (1x) that stays visible below it; the lift has its own 6dp of headroom.
+        Box(Modifier.size(64.dp, 48.dp + 8.dp + PokiMotion.navLiftDp.dp).alpha(if (on) 1f else 0.75f), contentAlignment = Alignment.BottomCenter) {
+            PixelImage(pedestal, PedestalSize.Medium.width, 40.dp, null, Modifier.offset(y = 16.dp)) // art is 8dp tall, centred in its 40dp square: drop it to the box floor
+            PixelImage(item.icon, 24, 48.dp, null, Modifier.padding(bottom = 8.dp).offset(y = -lift))
         }
         PixelText(item.label, color = if (on) n.navLabelActive else n.navLabel)
     }
