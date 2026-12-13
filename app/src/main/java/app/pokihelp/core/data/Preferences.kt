@@ -20,11 +20,14 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val dynamicKey = booleanPreferencesKey("dynamic_color")
+    private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
     val dynamicColor: Flow<Boolean> = store.data.map { it[dynamicKey] ?: true }
+
+    val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }
@@ -32,6 +35,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
     suspend fun setDynamicColor(v: Boolean) { store.edit { it[dynamicKey] = v } }
+
+    suspend fun setReducedMotion(v: Boolean) { store.edit { it[reducedMotionKey] = v } }
 
     suspend fun setFavorite(id: String, on: Boolean) {
         store.edit { p ->

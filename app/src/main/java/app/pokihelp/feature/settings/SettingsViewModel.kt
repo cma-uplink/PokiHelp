@@ -29,6 +29,7 @@ class SettingsViewModel(
 
     fun setTheme(v: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(v) } }
     fun setDynamicColor(v: Boolean) { viewModelScope.launch { prefs.setDynamicColor(v) } }
+    fun setReducedMotion(v: Boolean) { viewModelScope.launch { prefs.setReducedMotion(v) } }
     fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
 
     /** Forced check from the Settings button; the outcome goes out on [messages]. */
