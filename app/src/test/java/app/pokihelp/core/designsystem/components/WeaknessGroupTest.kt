@@ -1,0 +1,14 @@
+package app.pokihelp.core.designsystem.components
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WeaknessGroupTest {
+    @Test fun labelsPairASymbolWithAWord() {
+        assertEquals("×4" to "Weak", weaknessLabel(4.0))
+        assertEquals("×2" to "Weak", weaknessLabel(2.0))
+        assertEquals("×½" to "Resists", weaknessLabel(0.5))
+        assertEquals("×¼" to "Resists", weaknessLabel(0.25))
+        assertEquals("×0" to "Immune", weaknessLabel(0.0))
+    }
+}
