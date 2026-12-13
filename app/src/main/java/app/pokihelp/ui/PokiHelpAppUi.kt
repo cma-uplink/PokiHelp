@@ -5,6 +5,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.lifecycle.Lifecycle
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavType
@@ -170,7 +172,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         }
                     }
                 },
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { SnackbarHost(snackbar, if (route == Routes.POKEMON) Modifier.navigationBarsPadding() else Modifier) },
                 // The detail hero runs under the status bar and pads itself.
                 contentWindowInsets = if (route == Routes.POKEMON) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
             ) { pad ->
@@ -178,13 +180,15 @@ fun PokiHelpAppUi(container: AppContainer) {
                     nav, startDestination = Routes.HOME, modifier = Modifier.padding(pad),
                     enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
                 ) {
-                    composable(Routes.HOME) {
+                    composable(Routes.HOME) { entry ->
                         data?.let {
                             HomeScreen(
                                 it, remember(searchRequests) { searchRequests.receiveAsFlow() },
                                 onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                                 onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                onOpenPokemon = { id -> nav.navigate(Routes.pokemon(id)) },
+                                onOpenPokemon = { id -> // a double tap must not push two details
+                                    if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
+                                },
                             )
                         } ?: LoadingSkeleton()
                     }

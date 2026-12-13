@@ -140,7 +140,11 @@ fun DetailContent(
 private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
     PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 8.dp) {
         DetailTab.entries.forEach { t ->
-            Tab(selected = t == selected, onClick = { onSelect(t) }, text = { Text(t.label, maxLines = 1) })
+            Tab(
+                selected = t == selected, onClick = { onSelect(t) }, text = { Text(t.label, maxLines = 1) },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

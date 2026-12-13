@@ -97,11 +97,16 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
     }
 }
 
+private fun statName(s: Stat) = when (s) {
+    Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"
+    Stat.SPA -> "Special Attack"; Stat.SPD -> "Special Defense"; Stat.SPE -> "Speed"
+}
+
 @Composable
 private fun StatLine(row: StatRow, accent: Color) {
     val raised = row.value > row.zeroSp
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${row.stat.short} ${row.value}, base ${row.base}" },
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else "") },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(row.stat.short, Modifier.width(36.dp), style = MaterialTheme.typography.bodyMedium)
