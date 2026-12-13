@@ -1,0 +1,41 @@
+name: Refresh data
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Re-pin Showdown to latest master first"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "0 6 * * 1"
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: data-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Re-pin Showdown
+        if: github.event_name == 'schedule' || inputs.bump
+        run: git ls-remote https://github.com/smogon/pokemon-showdown.git refs/heads/master | cut -f1 > showdown-version.txt
+      - run: npm run build-data
+      - name: Commit if changed
+        run: |
+          cd ..
+          if [ -n "$(git status --porcelain data app/src/main/assets data-pipeline/showdown-version.txt)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data app/src/main/assets data-pipeline/showdown-version.txt
+            git commit -m "Refresh Champions data"
+            git push
+          else
+            echo "No data changes."
+          fi
