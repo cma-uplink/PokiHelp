@@ -62,8 +62,10 @@ internal fun FieldPanel(
                     ToggleChip("Light Screen", field.lightScreen) { onField(field.copy(lightScreen = it)) }
                     ToggleChip("Aurora Veil", field.auroraVeil) { onField(field.copy(auroraVeil = it)) }
                 }
-                SwitchRow("Helping Hand", "Ally raises this move's power by 50%", field.helpingHand) { onField(field.copy(helpingHand = it)) }
-                SwitchRow("Friend Guard", "Defender's ally cuts the damage by 25%", field.friendGuard) { onField(field.copy(friendGuard = it)) }
+                if (field.doubles) {
+                    SwitchRow("Helping Hand", "Ally raises this move's power by 50%", field.helpingHand) { onField(field.copy(helpingHand = it)) }
+                    SwitchRow("Friend Guard", "Defender's ally cuts the damage by 25%", field.friendGuard) { onField(field.copy(friendGuard = it)) }
+                }
                 SwitchRow("Critical hit", null, field.crit) { onField(field.copy(crit = it)) }
                 SwitchRow("Tailwind", "Speed only; doesn't change damage", tailwind, onTailwind)
             }

@@ -85,7 +85,7 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${o.move.category} · ${moveLine(o.move)}",
+                            "${o.move.category} · ${moveLine(o.move, o.supported)}",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

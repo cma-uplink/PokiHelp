@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -85,7 +87,7 @@ internal fun AttackerCard(
         MenuField("Item", state.attacker.itemName, state.items.map { it.name }, enabled = !state.attacker.species.isMega) {
             actions.onItem(CalcSide.ATTACKER, state.items[it].id)
         }
-        BurnChip(side.burned) { actions.onBurned(CalcSide.ATTACKER, it) }
+        if (physical) BurnChip(side.burned) { actions.onBurned(CalcSide.ATTACKER, it) }
     }
 }
 
@@ -137,7 +139,7 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onCha
 
 @Composable
 private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text, Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
@@ -162,7 +164,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(spSummary(side.sp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(statLine, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold))
         }
     }
@@ -188,11 +190,16 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
 
 @Composable
 private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
+    val shown = if (value > 0) "+$value" else "$value"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        // Label and value read as one: "Attack boost, +1".
+        Text(
+            label, Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = shown },
+            style = MaterialTheme.typography.bodyLarge,
+        )
         OutlinedIconButton(onClick = { onDelta(-1) }, Modifier.size(48.dp), enabled = value > -6) { Icon(painterResource(R.drawable.ic_remove), "Lower $label") }
         Text(
-            if (value > 0) "+$value" else "$value", Modifier.widthIn(min = 40.dp),
+            shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {},
             textAlign = TextAlign.Center, style = NumberStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
         )
         OutlinedIconButton(onClick = { onDelta(1) }, Modifier.size(48.dp), enabled = value < 6) { Icon(painterResource(R.drawable.ic_add), "Raise $label") }

@@ -36,22 +36,29 @@ class CalcViewModelTest {
     @Test fun opensOnTheHandoffExample() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        val s = vm.state.value
+        val s = vm.state.value!!
         assertEquals(94, s.result.min)
         assertEquals(112, s.result.max)
         assertEquals("7.8% chance to 2HKO", s.verdict.text)
         assertTrue(s.inputs.field.doubles)
     }
 
+    @Test fun singlesUserNeverSeesDoublesFirst() = runTest(dispatcher) {
+        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES))
+        assertNull(vm.state.value)
+        runCurrent()
+        assertFalse(vm.state.value!!.inputs.field.doubles)
+    }
+
     @Test fun formatDrivesSpreadAndReflect() = runTest(dispatcher) {
         val format = MutableStateFlow(BattleFormat.DOUBLES)
         val vm = CalcViewModel(data, format)
         runCurrent()
-        vm.onField(vm.state.value.inputs.field.copy(reflect = true))
-        val doublesRolls = vm.state.value.result.rolls
+        vm.onField(vm.state.value!!.inputs.field.copy(reflect = true))
+        val doublesRolls = vm.state.value!!.result.rolls
         format.value = BattleFormat.SINGLES
         runCurrent()
-        val s = vm.state.value
+        val s = vm.state.value!!
         assertFalse(s.inputs.field.doubles)
         assertTrue(s.inputs.field.reflect)
         val eq = data.movesById.getValue("earthquake")
@@ -67,54 +74,59 @@ class CalcViewModelTest {
         val vm = vm()
         runCurrent()
         vm.onField(Field(doubles = false, crit = true))
-        assertTrue(vm.state.value.inputs.field.doubles)
-        assertTrue(vm.state.value.inputs.field.crit)
+        assertTrue(vm.state.value!!.inputs.field.doubles)
+        assertTrue(vm.state.value!!.inputs.field.crit)
     }
 
     @Test fun boostClampsToPlusMinusSix() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         repeat(8) { vm.onBoost(1) }
-        assertEquals(6, vm.state.value.inputs.attacker.boost)
+        assertEquals(6, vm.state.value!!.inputs.attacker.boost)
         repeat(20) { vm.onBoost(-1) }
-        assertEquals(-6, vm.state.value.inputs.attacker.boost)
+        assertEquals(-6, vm.state.value!!.inputs.attacker.boost)
     }
 
     @Test fun unsupportedMovesAreIgnored() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSpecies(CalcSide.ATTACKER, "incineroar")
         vm.onMove("lowkick")
-        assertNotEquals("lowkick", vm.state.value.inputs.attacker.moveId)
+        assertNotEquals("lowkick", vm.state.value!!.inputs.attacker.moveId)
         vm.onMove("flareblitz")
-        assertEquals("flareblitz", vm.state.value.inputs.attacker.moveId)
+        assertEquals("flareblitz", vm.state.value!!.inputs.attacker.moveId)
         vm.onMove("thunderbolt") // not in Incineroar's learnset
-        assertEquals("flareblitz", vm.state.value.inputs.attacker.moveId)
+        assertEquals("flareblitz", vm.state.value!!.inputs.attacker.moveId)
     }
 
     @Test fun speciesChangeSetsIntimidateFromAbilities() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSpecies(CalcSide.DEFENDER, "garchomp")
-        assertFalse(vm.state.value.inputs.defender.intimidate)
+        assertFalse(vm.state.value!!.inputs.defender.intimidate)
         vm.onSpecies(CalcSide.DEFENDER, "incineroar")
-        assertTrue(vm.state.value.inputs.defender.intimidate)
+        assertTrue(vm.state.value!!.inputs.defender.intimidate)
         vm.onIntimidate(false)
-        assertFalse(vm.state.value.inputs.defender.intimidate)
+        assertFalse(vm.state.value!!.inputs.defender.intimidate)
     }
 
     @Test fun dittoCanDefendButNotAttack() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSpecies(CalcSide.ATTACKER, "ditto")
-        assertEquals("garchomp", vm.state.value.inputs.attacker.speciesId)
+        assertEquals("garchomp", vm.state.value!!.inputs.attacker.speciesId)
         vm.onSpecies(CalcSide.DEFENDER, "ditto")
-        assertEquals("ditto", vm.state.value.inputs.defender.speciesId)
-        assertFalse(vm.state.value.canSwap)
+        assertEquals("ditto", vm.state.value!!.inputs.defender.speciesId)
+        assertFalse(vm.state.value!!.canSwap)
         vm.onSwap()
-        assertEquals("garchomp", vm.state.value.inputs.attacker.speciesId)
+        assertEquals("garchomp", vm.state.value!!.inputs.attacker.speciesId)
     }
 
     @Test fun swapExchangesSides() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSwap()
-        val s = vm.state.value
+        val s = vm.state.value!!
         assertEquals("incineroar", s.inputs.attacker.speciesId)
         assertEquals("garchomp", s.inputs.defender.speciesId)
         assertFalse(s.inputs.defender.intimidate) // Garchomp has no Intimidate
@@ -122,59 +134,65 @@ class CalcViewModelTest {
 
     @Test fun itemsAreLimitedAndMegasKeepTheirStone() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onItem(CalcSide.ATTACKER, "leftovers")
-        assertEquals("lifeorb", vm.state.value.inputs.attacker.item)
+        assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
         vm.onItem(CalcSide.ATTACKER, "choiceband")
-        assertEquals("choiceband", vm.state.value.inputs.attacker.item)
+        assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
         vm.onSpecies(CalcSide.ATTACKER, "garchompmega")
         vm.onItem(CalcSide.ATTACKER, "lifeorb")
-        assertEquals("garchompite", vm.state.value.inputs.attacker.item)
-        assertTrue(vm.state.value.itemStrip.isEmpty())
+        assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
+        assertTrue(vm.state.value!!.itemStrip.isEmpty())
         vm.onSpecies(CalcSide.ATTACKER, "garchomp")
-        assertNull(vm.state.value.inputs.attacker.item)
+        assertNull(vm.state.value!!.inputs.attacker.item)
     }
 
     @Test fun spEditsRespectTheBudget() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSp(CalcSide.ATTACKER, Stat.DEF, 10) // 2/32/0/0/0/32 already spends 66
-        assertEquals(0, vm.state.value.inputs.attacker.sp.def)
+        assertEquals(0, vm.state.value!!.inputs.attacker.sp.def)
         vm.onSp(CalcSide.DEFENDER, Stat.HP, 0)
-        assertEquals(202 - 32, vm.state.value.defender.stats.hp)
+        assertEquals(202 - 32, vm.state.value!!.defender.stats.hp)
     }
 
     @Test fun raisingSpaAfterTheDefaultSpreadClampsToZero() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSp(CalcSide.ATTACKER, Stat.SPA, 20) // budget is spent: 2+32+32 = 66
-        assertEquals(0, vm.state.value.inputs.attacker.sp.spa)
-        assertEquals(66, vm.state.value.inputs.attacker.sp.total)
+        assertEquals(0, vm.state.value!!.inputs.attacker.sp.spa)
+        assertEquals(66, vm.state.value!!.inputs.attacker.sp.total)
     }
 
     @Test fun loweringSpeFreesRoomForSpa() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onSp(CalcSide.ATTACKER, Stat.SPE, 22) // frees 10
         vm.onSp(CalcSide.ATTACKER, Stat.SPA, 20) // wants 20, only 10 free
-        val sp = vm.state.value.inputs.attacker.sp
+        val sp = vm.state.value!!.inputs.attacker.sp
         assertEquals(10, sp.spa)
         assertEquals(66, sp.total)
         vm.onSp(CalcSide.DEFENDER, Stat.SPE, 99) // per-stat cap 32, defender has 2 spare
-        assertEquals(2, vm.state.value.inputs.defender.sp.spe)
+        assertEquals(2, vm.state.value!!.inputs.defender.sp.spe)
     }
 
     @Test fun defenderBurnIsIgnored() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         vm.onBurned(CalcSide.DEFENDER, true)
-        assertFalse(vm.state.value.inputs.defender.burned)
+        assertFalse(vm.state.value!!.inputs.defender.burned)
         vm.onBurned(CalcSide.ATTACKER, true)
-        assertTrue(vm.state.value.inputs.attacker.burned)
+        assertTrue(vm.state.value!!.inputs.attacker.burned)
     }
 
     @Test fun allSixStatsStayWithinCapsOnBothSides() = runTest(dispatcher) {
         val vm = vm()
+        runCurrent()
         for (side in CalcSide.entries) {
             Stat.entries.forEach { vm.onSp(side, it, 0) }
             Stat.entries.forEach { vm.onSp(side, it, 99) } // HP, Atk, Def, SpA, SpD, Spe in order
         }
-        for (side in listOf(vm.state.value.inputs.attacker, vm.state.value.inputs.defender)) {
+        for (side in listOf(vm.state.value!!.inputs.attacker, vm.state.value!!.inputs.defender)) {
             val sp = side.sp
             assertEquals(listOf(32, 32, 2, 0, 0, 0), listOf(sp.hp, sp.atk, sp.def, sp.spa, sp.spd, sp.spe))
             assertEquals(66, sp.total)

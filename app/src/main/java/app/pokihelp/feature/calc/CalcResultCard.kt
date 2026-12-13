@@ -86,7 +86,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     headline(state.attacker.species.name, state.move.name, state.defender.species.name),

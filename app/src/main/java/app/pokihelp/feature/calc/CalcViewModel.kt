@@ -35,17 +35,24 @@ interface CalcActions {
 class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : ViewModel(), CalcActions {
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
-    private val _state = MutableStateFlow(build(defaultInputs(data)))
-    val state: StateFlow<CalcUiState> = _state.asStateFlow()
+    private val _state = MutableStateFlow<CalcUiState?>(null)
+
+    /** Null until the saved format is read, so a Singles user never sees a Doubles result first. */
+    val state: StateFlow<CalcUiState?> = _state.asStateFlow()
 
     init {
-        // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength.
-        format.onEach { f -> edit { it.copy(field = it.field.copy(doubles = f == BattleFormat.DOUBLES)) } }
-            .launchIn(viewModelScope)
+        // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
+        format.onEach { f ->
+            val doubles = f == BattleFormat.DOUBLES
+            _state.update { s ->
+                val i = s?.inputs ?: defaultInputs(data)
+                build(i.copy(field = i.field.copy(doubles = doubles)))
+            }
+        }.launchIn(viewModelScope)
     }
 
     private fun build(inputs: CalcInputs) = buildState(inputs, data, roster, attackers)
-    private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { build(change(it.inputs)) }
+    private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
     private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
         if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
     }
@@ -57,7 +64,7 @@ class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : Vi
     }
 
     override fun onMove(id: String) {
-        if (_state.value.moves.none { it.move.id == id && it.supported }) return
+        if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
         editSide(CalcSide.ATTACKER) { it.copy(moveId = id) }
     }
 

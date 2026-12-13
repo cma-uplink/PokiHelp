@@ -76,11 +76,20 @@ fun calcRoster(data: GameData): List<Species> =
 
 fun attackerRoster(data: GameData, roster: List<Species>): List<Species> = roster.filter { defaultMoveId(data, it) != null }
 
-/** Damaging moves the species learns. basePower-0 moves (Low Kick, Heavy Slam, Seismic Toss...) are listed but unsupported. */
+/** Moves with special damage rules the engine models as one plain hit; listed but unsupported. champions.json has no multihit marker, so ids are listed by hand. */
+private val FORMULA_MOVES = setOf(
+    "scaleshot", "bulletseed", "rockblast", "iciclespear", "dualwingbeat", "tripleaxel", "doublehit", "dragondarts",
+    "populationbomb", "watershuriken", "pinmissile", "bonerush", "twinbeam", // multi-hit
+    "bodypress", "foulplay", "psyshock", "psystrike", "secretsword", // other stat
+    "facade",
+    "weatherball", "expandingforce", "risingvoltage", "terrainpulse", // weather and terrain
+)
+
+/** Damaging moves the species learns. basePower-0 and [FORMULA_MOVES] are listed but unsupported. */
 fun moveOptions(data: GameData, species: Species): List<MoveOption> =
     species.learnset.mapNotNull(data.movesById::get)
         .filter { it.category != "Status" }
-        .map { MoveOption(it, supported = it.power > 0) }
+        .map { MoveOption(it, supported = it.power > 0 && it.id !in FORMULA_MOVES) }
         .sortedWith(compareBy({ !it.supported }, { it.move.name }))
 
 /** Strongest supported STAB move, else the strongest supported move; null when there is none (Ditto). */
@@ -175,14 +184,17 @@ fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, s
 }
 
 /** Handoff §4 acceptance example: Adamant Garchomp (Life Orb) Earthquake into Intimidate Impish Incineroar (Sitrus). */
-fun defaultInputs(data: GameData): CalcInputs = CalcInputs(
-    attacker = Side("garchomp", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "lifeorb", "earthquake"),
-    defender = Side(
-        "incineroar", Nature.IMPISH, Stats(32, 0, 32, 0, 0, 0), "sitrusberry",
-        moveId = defaultMoveId(data, data.speciesById.getValue("incineroar")),
-        intimidate = true,
-    ),
-)
+fun defaultInputs(data: GameData): CalcInputs {
+    // Data can change over the air: if an example id is gone, fall back to the first roster entries.
+    val roster = calcRoster(data)
+    val attacker = data.speciesById["garchomp"]?.takeIf { defaultMoveId(data, it) != null } ?: attackerRoster(data, roster).first()
+    val defender = data.speciesById["incineroar"] ?: roster.first()
+    val moveId = "earthquake".takeIf { it in data.movesById && it in attacker.learnset } ?: defaultMoveId(data, attacker)
+    return CalcInputs(
+        attacker = Side(attacker.id, Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "lifeorb", moveId),
+        defender = withSpecies(Side(defender.id, Nature.IMPISH, Stats(32, 0, 32, 0, 0, 0), "sitrusberry", null), defender, data).copy(item = "sitrusberry"),
+    )
+}
 
 fun swapSides(inputs: CalcInputs): CalcInputs =
     if (inputs.defender.moveId == null) inputs else inputs.copy(attacker = inputs.defender, defender = inputs.attacker)
@@ -202,10 +214,11 @@ fun buildState(
     val aSpecies = data.speciesById.getValue(a.speciesId)
     val dSpecies = data.speciesById.getValue(d.speciesId)
     val move = data.movesById.getValue(requireNotNull(a.moveId) { "the attacker always has a move" })
+    val field = if (inputs.field.doubles) inputs.field else inputs.field.copy(helpingHand = false, friendGuard = false) // no ally in Singles
     val defender = defenderBattler(data, d)
     val sitrus = d.item == "sitrusberry"
     fun run(item: String?): Pair<DamageResult, KoResult?> {
-        val r = calcDamage(attackerBattler(data, a.copy(item = item), move, d.intimidate), defender, move, inputs.field, data.typeChart)
+        val r = calcDamage(attackerBattler(data, a.copy(item = item), move, d.intimidate), defender, move, field, data.typeChart)
         return r to koChance(r.rolls, r.defenderHp, MAX_HITS, sitrus)
     }
     val (result, ko) = run(a.item)

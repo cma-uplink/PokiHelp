@@ -10,6 +10,8 @@ import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.calcDamage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -171,4 +173,34 @@ class CalcLogicTest {
         assertEquals("Incineroar survives five hits.", koSentence("Incineroar", "Earthquake", null, false, false))
         assertEquals("Incineroar is immune to Earthquake.", koSentence("Incineroar", "Earthquake", null, true, false))
     }
+
+    @Test fun alliesDoNothingInSingles() {
+        val i = defaultInputs(data)
+        val plain = buildState(i.copy(field = Field(doubles = false)), data).result
+        val ally = buildState(i.copy(field = Field(doubles = false, helpingHand = true, friendGuard = true)), data).result
+        assertEquals(plain, ally)
+        assertTrue(buildState(i.copy(field = Field(doubles = true, helpingHand = true)), data).result.max > buildState(i, data).result.max)
+        assertEquals("Singles", fieldSummary(Field(doubles = false, helpingHand = true, friendGuard = true), false))
+    }
+
+    @Test fun formulaMovesAreUnsupported() {
+        val umbreon = species("umbreon")
+        assertEquals(false, moveOptions(data, umbreon).first { it.move.id == "foulplay" }.supported)
+        assertNotEquals("foulplay", defaultMoveId(data, umbreon))
+        assertEquals("Not supported yet", moveLine(data.movesById.getValue("foulplay"), supported = false))
+        for (id in listOf("bulletseed", "bodypress", "facade", "weatherball", "terrainpulse"))
+            assertFalse(id, moveOptions(data, data.species.first { id in it.learnset }).first { it.move.id == id }.supported)
+    }
+
+    @Test fun defaultsSurviveMissingOtaIds() {
+        val gone = setOf("garchomp", "incineroar")
+        val slim = data.copy(species = data.species.filter { it.id !in gone }, moves = data.moves.filter { it.id != "earthquake" })
+        val i = defaultInputs(slim)
+        assertNotNull(i.attacker.moveId)
+        assertTrue(i.attacker.speciesId !in gone)
+        buildState(i, slim) // builds without throwing
+        assertEquals(spokenFor(), spSpoken(Stats(2, 32, 0, 0, 0, 32)))
+    }
+
+    private fun spokenFor() = "HP 2, Atk 32, Def 0, SpA 0, SpD 0, Spe 32"
 }

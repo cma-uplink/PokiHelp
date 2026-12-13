@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -44,7 +45,7 @@ fun CalcScreen(data: GameData, onMessage: (String) -> Unit, modifier: Modifier =
         factory = viewModelFactory { initializer { CalcViewModel(data, container.preferences.format) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
-    CalcContent(state, vm, onMessage, modifier)
+    state?.let { CalcContent(it, vm, onMessage, modifier) }
 }
 
 private val TOOLS = listOf("Damage", "SP Optimizer", "Speed tiers", "Threat matrix", "Benchmarks")
@@ -55,7 +56,7 @@ internal fun ToolsRow(onMessage: (String) -> Unit) {
         TOOLS.forEachIndexed { i, name ->
             FilterChip(
                 selected = i == 0,
-                onClick = { if (i > 0) onMessage("$name arrives soon") },
+                onClick = { if (i > 0) onMessage("$name is coming soon") },
                 label = { Text(name) },
                 leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
             )
@@ -67,7 +68,7 @@ private enum class Picker { ATTACKER, DEFENDER, MOVE }
 
 @Composable
 fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false) {
-    var picker by remember { mutableStateOf<Picker?>(null) }
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     val card = Modifier.padding(horizontal = 16.dp)
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
@@ -84,11 +85,11 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
         FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
         Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Placeholders until combo calcs and saved benchmarks exist.
-            OutlinedButton(onClick = { onMessage("Combo calcs arrive soon") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Combo") }
-            Button(onClick = { onMessage("Saved benchmarks arrive with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save benchmark") }
+            OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Combo") }
+            Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save benchmark") }
         }
         Text(
-            "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied.",
+            "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",
             card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

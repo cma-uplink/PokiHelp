@@ -16,12 +16,14 @@ fun filterRoster(roster: List<Species>, query: String): List<Species> {
     return if (q.isEmpty()) roster else rankByName(roster, q, roster.size) { it.name }
 }
 
-/** "100 BP · spread"; basePower-0 moves read "Not supported yet". */
-fun moveLine(move: Move): String =
-    if (move.power <= 0) "Not supported yet"
+/** "100 BP · spread"; unsupported moves (basePower 0, special formulas) read "Not supported yet". */
+fun moveLine(move: Move, supported: Boolean = move.power > 0): String =
+    if (!supported) "Not supported yet"
     else "${move.power} BP" + if (move.target in SPREAD_TARGETS) " · spread" else ""
 
 fun spSummary(sp: Stats): String = "${sp.hp}/${sp.atk}/${sp.def}/${sp.spa}/${sp.spd}/${sp.spe}"
+
+fun spSpoken(sp: Stats): String = "HP ${sp.hp}, Atk ${sp.atk}, Def ${sp.def}, SpA ${sp.spa}, SpD ${sp.spd}, Spe ${sp.spe}"
 
 fun enumLabel(e: Enum<*>): String = e.name.lowercase().replaceFirstChar { it.uppercase() }
 
@@ -33,8 +35,8 @@ fun fieldSummary(field: Field, tailwind: Boolean): String = buildList {
     if (field.reflect) add("Reflect")
     if (field.lightScreen) add("Light Screen")
     if (field.auroraVeil) add("Aurora Veil")
-    if (field.helpingHand) add("Helping Hand")
-    if (field.friendGuard) add("Friend Guard")
+    if (field.doubles && field.helpingHand) add("Helping Hand")
+    if (field.doubles && field.friendGuard) add("Friend Guard")
     if (field.crit) add("Crit")
     if (tailwind) add("Tailwind")
 }.joinToString(" · ")
