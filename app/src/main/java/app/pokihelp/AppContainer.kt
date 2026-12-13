@@ -3,6 +3,15 @@ package app.pokihelp
 import android.content.Context
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.OkHttpFetcher
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.settingsDataStore
+import app.pokihelp.core.data.update.ApkDownloader
+import app.pokihelp.core.data.update.ApkInstaller
+import app.pokihelp.core.data.update.AppUpdateChecker
+import app.pokihelp.core.data.update.UpdateController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -19,5 +28,22 @@ class AppContainer(context: Context) {
         dir = File(context.filesDir, "data"),
         fetcher = OkHttpFetcher(http),
         url = BuildConfig.DATA_URL,
+    )
+
+    val preferences = Preferences(context.settingsDataStore)
+
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val updateChecker = AppUpdateChecker(
+        fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
+        currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
+    )
+    private val downloader = ApkDownloader(http, File(context.cacheDir, "updates"))
+    private val installer = ApkInstaller(context)
+    val updates = UpdateController(
+        enabled = BuildConfig.UPDATER_ENABLED,
+        checkForUpdate = updateChecker::check,
+        download = downloader::download,
+        install = installer::install,
+        scope = appScope,
     )
 }

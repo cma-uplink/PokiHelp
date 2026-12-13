@@ -1,0 +1,75 @@
+package app.pokihelp.core.domain.damage
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class KoChanceTest {
+    private val rolls = listOf(39, 39, 40, 40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46)
+
+    @Test fun guaranteedOhko() {
+        val ko = koChance(rolls, 30)
+        assertEquals(KoResult(1, 1.0), ko)
+        assertEquals("Guaranteed OHKO", verdict(ko))
+    }
+
+    @Test fun fractionalOhko() {
+        // 14 of 16 rolls reach 40 HP
+        val ko = koChance(rolls, 40)!!
+        assertEquals(1, ko.hits)
+        assertEquals(14.0 / 16, ko.chance, 0.0)
+        assertEquals("87.5% chance to OHKO", verdict(ko))
+    }
+
+    @Test fun guaranteedTwoHko() {
+        // 39 + 39 = 78 >= 78
+        val ko = koChance(rolls, 78)
+        assertEquals(KoResult(2, 1.0), ko)
+        assertEquals("Guaranteed 2HKO", verdict(ko))
+    }
+
+    @Test fun fractionalTwoHko() {
+        // 91 HP: count ordered roll pairs summing to >= 91
+        val ko = koChance(rolls, 91)!!
+        assertEquals(2, ko.hits)
+        val hits = rolls.sumOf { a -> rolls.count { b -> a + b >= 91 } }
+        assertEquals(hits / 256.0, ko.chance, 1e-12)
+    }
+
+    @Test fun notAKoWithinMaxHits() {
+        assertNull(koChance(List(16) { 0 }, 100))
+        assertNull(koChance(List(16) { 10 }, 100)) // needs 10 hits
+        assertEquals(KoResult(10, 1.0), koChance(List(16) { 10 }, 100, maxHits = 10))
+        assertEquals("Not a KO within 4 hits", verdict(null))
+        assertEquals("Not a KO within 6 hits", verdict(null, 6))
+    }
+
+    @Test fun sitrusTurnsTwoHkoIntoThreeHko() {
+        val sixty = List(16) { 60 }
+        assertEquals(KoResult(2, 1.0), koChance(sixty, 100))
+        // hit 1: 100 -> 40 (<= 50) heals 25 -> 65; hit 2: 65 -> 5; hit 3 KOs
+        val ko = koChance(sixty, 100, sitrus = true)
+        assertEquals(KoResult(3, 1.0), ko)
+        assertEquals("Guaranteed 3HKO", verdict(ko))
+    }
+
+    @Test fun sitrusHealsOnlyOnce() {
+        // 100 -> 70 -> 40 heal 25 -> 65 -> 35 (no second heal) -> 5 -> KO on hit 5.
+        // Healing every time would never KO.
+        assertEquals(KoResult(5, 1.0), koChance(List(16) { 30 }, 100, maxHits = 5, sitrus = true))
+    }
+
+    @Test fun sitrusDoesNotSaveFromOhko() {
+        assertEquals(KoResult(1, 1.0), koChance(List(16) { 100 }, 100, sitrus = true))
+    }
+
+    @Test fun verdictRoundsToOneDecimal() {
+        assertEquals("54.7% chance to 2HKO", verdict(KoResult(2, 0.5468)))
+        assertEquals("7.8% chance to 2HKO", verdict(KoResult(2, 0.078125)))
+    }
+
+    @Test fun verdictNeverPrintsHundredOrZero() {
+        assertEquals("99.9% chance to 4HKO", verdict(KoResult(4, 65535.0 / 65536)))
+        assertEquals("0.1% chance to 4HKO", verdict(KoResult(4, 1.0 / 65536)))
+    }
+}

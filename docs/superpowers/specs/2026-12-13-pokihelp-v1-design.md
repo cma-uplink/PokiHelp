@@ -128,6 +128,8 @@ The pipeline uses Showdown's own `Dex` loader (`Dex.mod('champions')`) rather th
 }
 ```
 
+Species may also carry an optional `battleOnly` (string): the base forme name Showdown reports for battle-only formes (Aegislash-Blade, Mimikyu-Busted, ...); absent or null otherwise.
+
 Notes:
 - `status` is `"legal"` or `"upcoming"`.
 - `abilities` values are ability IDs, in Showdown's slot order (slot 0, slot 1, hidden).
@@ -255,3 +257,27 @@ Damage calc, SP optimizers, speed tools, usage and meta data, tournaments, team 
 - **Limitless API terms** (v3 dependency). Not yet reviewed. Must be checked before the v3 spec.
 - **Total SP cap.** Expected to be 66. Read from Showdown during the pipeline (section 3) and verified by a pipeline test against Showdown's validator.
 - **Local build tooling.** Claude needs a JDK and the Android SDK to build locally. GitHub Actions builds work regardless. Installed tooling is checked in the implementation plan.
+
+## 13. Amendments for Part 2 (2026-12-13)
+
+These amendments override earlier sections where they conflict.
+
+### 13.1 Design source and build order
+- The binding visual source is the Claude Design handoff in `design/HANDOFF.md` plus the reference PNGs in `design/` (`design/README.md` says which pass wins per screen). It replaces sections 6.3, 6.4 and 7 where they differ.
+- Build order follows the handoff: design system and app shell, then Home, then Damage Calc, then SP Optimizer, then Team analysis, then Pokémon detail, Dex, Type tools, Upcoming, Settings, onboarding and states. The user sees each screen before the next one starts.
+- The app opens on Home (not Dex). The Doubles/Singles toggle ships with the shell and is stored in DataStore.
+- Packages follow the handoff: `core/designsystem`, `core/data`, `core/domain`, `feature/<name>`. No Hilt: `AppContainer` wires dependencies by hand and ViewModels are built with `viewModelFactory`. Room arrives only with saved teams.
+- No new library dependencies. Roboto Flex and Roboto Mono ship as bundled font files under `res/font` (SIL OFL 1.1, license text kept in `licenses/`). Material Symbols Rounded icons ship as vector drawables (Apache 2.0).
+- Sample data the handoff provides (usage numbers, sample team) lives in `core/data/sample/*.json` and loads through repositories. The handoff's placeholders (regulation end date, latest tournament) are shown as clearly marked empty states.
+
+### 13.2 One APK, in-app updates
+- **Content over the air:** game data already updates without a reinstall (section 6.1). Future content (meta stats, tournaments, notices) uses the same pattern: a JSON file in this repo, validated, swapped atomically.
+- **App code updates:**
+  - A GitHub Release is published when the version is bumped. The workflow `.github/workflows/release.yml` triggers on a pushed tag `v<major>.<minor>.<patch>`, checks the tag equals `versionName`, builds a release APK signed with the permanent key from repository secrets (`SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`), and attaches `PokiHelp-<version>.apk` to the release. The release notes are the changelog.
+  - `versionCode = major*10000 + minor*100 + patch`.
+  - The app checks `https://api.github.com/repos/cma-uplink/PokiHelp/releases/latest` at launch, at most once every 6 hours, plus a manual check in Settings. If the release's version is newer than the installed one, Home shows an "Update available" card with the version and changelog.
+  - When the user taps Update, the app downloads the APK to cache. If the release asset has a `sha256:` digest, the app verifies it. It then installs through `PackageInstaller` with `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on Android 12+. The manifest declares `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. The first time, Android asks the user once to allow installs from PokiHelp. Later updates are one tap, and can need no tap at all once PokiHelp is the installer of record. Android itself rejects APKs signed with a different key.
+  - Failures (offline, download error, bad digest, install refused) never crash. They show an error state with Retry on the update card.
+  - The updater runs only in `release` builds (`BuildConfig.UPDATER_ENABLED`). Debug builds are signed with a throwaway key and cannot update a release install.
+  - A future Play Store build must leave the updater out entirely. Google Play policy forbids self-updating apps, and Play delivers the updates there.
+- **Signing key:** the keystore is kept outside the repo and in GitHub secrets. The user keeps a backup. If it is lost, existing installs cannot be updated and must be reinstalled.

@@ -1,0 +1,53 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Android platform 37.1
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Check tag matches versionName
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          V=$(sed -n 's/^val appVersionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
+          if [ "$TAG" != "v$V" ]; then echo "Tag $TAG does not match versionName $V"; exit 1; fi
+          grep -q "^## $V\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $V' section"; exit 1; }
+      - name: Decode signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
+      - name: Test and build signed release
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.p12" ./gradlew testDebugUnitTest assembleRelease
+      - name: Verify signing certificate
+        run: |
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -qi "SHA-256 digest: dc2c07f38bf566c2c0bda5b03117bf54579952876311c8dd9b60f3ff071a1869" certs.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          V="${TAG#v}"
+          cp app/build/outputs/apk/release/app-release.apk "PokiHelp-$V.apk"
+          awk -v v="$V" '/^## /{p=($2==v); next} p' CHANGELOG.md > notes.md
+          gh release create "$TAG" "PokiHelp-$V.apk" --repo "$REPO" --title "PokiHelp $V" --notes-file notes.md
+          rm -f "$RUNNER_TEMP/release.p12"

@@ -1,6 +1,8 @@
 package app.pokihelp.core.data
 
 import app.pokihelp.TestData
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -113,5 +115,18 @@ class DataRepositoryTest {
         assertEquals(UpdateResult.FAILED, r.checkForUpdate())
         assertEquals(150L, r.data.value!!.dataVersion)
         assertEquals(150L, repo().load().dataVersion)
+    }
+
+    @Test fun concurrentChecksDoNotCollide() = runTest {
+        val gate = java.util.concurrent.CountDownLatch(2)
+        val r = DataRepository(
+            bundled = { bundledV1 }, dir = dir,
+            // Both callers meet here if the repository lets them overlap; with a lock the wait just times out.
+            fetcher = { gate.countDown(); gate.await(300, java.util.concurrent.TimeUnit.MILLISECONDS); json(200) },
+            url = "https://example.test/champions.json", now = { clock }, minLegal = 1,
+        )
+        r.load()
+        val results = listOf(async { r.checkForUpdate(force = true) }, async { r.checkForUpdate(force = true) }).awaitAll()
+        assertEquals(listOf(UpdateResult.UPDATED, UpdateResult.UP_TO_DATE), results.sortedBy { it.ordinal })
     }
 }

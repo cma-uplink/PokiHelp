@@ -44,6 +44,8 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
     },
     baseSpecies: toID(s.baseSpecies), forme: s.forme || null,
     megaItem: s.requiredItem && s.isMega ? toID(s.requiredItem) : null,
+    // Showdown gives a base-forme name (or a list of them); keep the first.
+    battleOnly: s.battleOnly ? [s.battleOnly].flat()[0] : null,
     status, learnset: learnsetOf(s), spriteId: s.spriteid,
   });
 
