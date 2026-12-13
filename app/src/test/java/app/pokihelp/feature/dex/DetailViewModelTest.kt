@@ -1,0 +1,136 @@
+package app.pokihelp.feature.dex
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.domain.Stat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DetailViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val data = RealData.data
+    private val samples = SampleRepository { File("src/main/assets/sample/$it").readText() }.pokemon()
+    private val favorites = MutableStateFlow<Set<String>>(emptySet())
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun vm(id: String = "garchomp") = DetailViewModel(data, id, samples, favorites) { sid, on ->
+        favorites.value = if (on) favorites.value + sid else favorites.value - sid
+    }
+
+    private fun atk(vm: DetailViewModel) = vm.state.value.stats.first { it.stat == Stat.ATK }
+
+    @Test fun opensOnZeroSpNeutralStats() {
+        val s = vm().state.value
+        assertEquals(listOf(183, 150, 115, 100, 105, 122), s.stats.map { it.value })
+        assertEquals(600, s.bst)
+        assertEquals(DetailTab.STATS, s.inputs.tab)
+        assertEquals(Stat.ATK, s.inputs.spStat)
+        assertEquals(66, s.spLeft)
+        assertFalse(s.inputs.shiny)
+    }
+
+    @Test fun spAndNatureMatchTheStatsMock() {
+        val vm = vm()
+        vm.onSp(32)
+        vm.onNatureMod(1)
+        assertEquals(StatRow(Stat.ATK, 200, 150, 130), atk(vm))
+        assertEquals(34, vm.state.value.spLeft)
+        assertNull(vm.state.value.nature) // only +10% is set
+        vm.onSpStat(Stat.SPA)
+        vm.onNatureMod(-1)
+        assertEquals("Adamant", vm.state.value.nature?.displayName)
+    }
+
+    @Test fun megaKeepsTheSpPreview() {
+        val vm = vm()
+        vm.onSp(32)
+        vm.onNatureMod(1)
+        vm.onForm("garchompmega")
+        assertEquals("Mega Garchomp", vm.state.value.name)
+        assertEquals(244, atk(vm).value)
+        assertEquals(700, vm.state.value.bst)
+        vm.onForm("charizard") // not in Garchomp's group
+        assertEquals("garchompmega", vm.state.value.species.id)
+    }
+
+    @Test fun spRespectsTheBudget() {
+        val vm = vm()
+        vm.onSpStat(Stat.HP); vm.onSp(32)
+        vm.onSpStat(Stat.ATK); vm.onSp(32)
+        vm.onSpStat(Stat.DEF); vm.onSp(10)
+        assertEquals(2, vm.state.value.inputs.sp.def)
+        assertEquals(0, vm.state.value.spLeft)
+        vm.onSp(40)
+        assertEquals(2, vm.state.value.inputs.sp.def)
+    }
+
+    @Test fun hpIgnoresNaturePicks() {
+        val vm = vm()
+        vm.onSpStat(Stat.HP)
+        vm.onNatureMod(1)
+        assertNull(vm.state.value.inputs.plus)
+    }
+
+    @Test fun favoriteTogglesThroughTheStore() = runTest(dispatcher) {
+        val vm = vm("garchompmega")
+        runCurrent()
+        vm.onFavorite()
+        runCurrent()
+        assertEquals(setOf("garchomp"), favorites.value)
+        assertTrue(vm.state.value.favorite)
+        vm.onFavorite()
+        runCurrent()
+        assertFalse(vm.state.value.favorite)
+    }
+
+    @Test fun moveFilters() {
+        val vm = vm()
+        vm.onTab(DetailTab.MOVES)
+        vm.onMoveType("Dragon")
+        vm.onMoveCategory("Physical")
+        val shown = vm.state.value.shownMoves
+        assertTrue(shown.isNotEmpty() && shown.all { it.type == "Dragon" && it.category == "Physical" })
+        vm.onMoveCategory("Physical") // toggles off
+        assertTrue(vm.state.value.shownMoves.any { it.id == "dracometeor" })
+        vm.onMoveType(null)
+        assertEquals(vm.state.value.moves, vm.state.value.shownMoves)
+    }
+
+    @Test fun openInCalcFollowsTheCalcRoster() {
+        assertTrue(vm("garchomp").state.value.canOpenInCalc)
+        assertTrue(vm("garchompmega").state.value.canOpenInCalc)
+        assertFalse(vm("zeraoramega").state.value.canOpenInCalc) // upcoming
+        assertFalse(vm("aegislashblade").state.value.canOpenInCalc) // battle-only
+        assertFalse(vm("ditto").state.value.canOpenInCalc) // no damaging move
+    }
+
+    @Test fun usageSampleOnlyForBaseGarchomp() {
+        assertEquals(18.7, vm("garchomp").state.value.usage!!.ladderUsage, 0.0)
+        assertNull(vm("garchompmega").state.value.usage)
+        assertNull(vm("incineroar").state.value.usage)
+    }
+
+    @Test fun upcomingMegaWithoutMoves() {
+        val s = vm("zygardemega").state.value
+        assertTrue(s.species.isUpcoming)
+        assertTrue(s.moves.isEmpty())
+        assertEquals(listOf("zygardemega"), s.group.map { it.id })
+    }
+}
