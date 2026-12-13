@@ -78,6 +78,6 @@ private fun GroupSamples() = Column(Modifier.padding(16.dp), verticalArrangement
 }
 
 @Preview(showBackground = true) @Composable private fun WeaknessLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { GroupSamples() } }
+    PokiHelpTheme(darkTheme = false) { Surface { GroupSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun WeaknessDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { GroupSamples() } }
+    PokiHelpTheme(darkTheme = true) { Surface { GroupSamples() } }

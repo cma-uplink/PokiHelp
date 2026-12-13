@@ -53,6 +53,6 @@ private fun SliderSamples() = Column(Modifier.padding(16.dp)) {
 }
 
 @Preview(showBackground = true) @Composable private fun SpSliderLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SliderSamples() } }
+    PokiHelpTheme(darkTheme = false) { Surface { SliderSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun SpSliderDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SliderSamples() } }
+    PokiHelpTheme(darkTheme = true) { Surface { SliderSamples() } }

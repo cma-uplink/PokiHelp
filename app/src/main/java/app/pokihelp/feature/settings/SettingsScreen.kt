@@ -1,6 +1,5 @@
 package app.pokihelp.feature.settings
 
-import android.os.Build
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,16 +44,15 @@ private val themeLabels = listOf("System", "Light", "Dark")
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
-    val dynamic by vm.prefs.dynamicColor.collectAsStateWithLifecycle(true)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     SettingsContent(
-        theme = theme, dynamicColor = dynamic, format = format,
+        theme = theme, format = format,
         dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
         checkingData = checking, update = update, updaterEnabled = BuildConfig.UPDATER_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
-        onTheme = vm::setTheme, onDynamicColor = vm::setDynamicColor, onFormat = vm::setFormat,
+        onTheme = vm::setTheme, onFormat = vm::setFormat,
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
         onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
         modifier = modifier,
@@ -63,9 +61,9 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
 
 @Composable
 fun SettingsContent(
-    theme: ThemeMode, dynamicColor: Boolean, format: BattleFormat, dataText: String, checkingData: Boolean,
+    theme: ThemeMode, format: BattleFormat, dataText: String, checkingData: Boolean,
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
-    onTheme: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onFormat: (BattleFormat) -> Unit,
+    onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
     onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,9 +74,6 @@ fun SettingsContent(
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
                 SegmentedControl(themeLabels, theme.ordinal, { onTheme(ThemeMode.entries[it]) }, Modifier.fillMaxWidth())
             }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) item {
-            SwitchRow("Dynamic color", "Colors from your wallpaper (Android 12+)", dynamicColor, onDynamicColor)
         }
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,11 +217,11 @@ private fun ActionLine(text: String, action: String, onClick: () -> Unit) = Row(
 private val previewRelease = AppRelease("0.3.0", 300, "", "", 0, null)
 
 @Composable
-private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(darkTheme = dark, dynamicColor = false) {
+private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         SettingsContent(
-            ThemeMode.SYSTEM, true, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
-            {}, {}, {}, {}, {}, {}, {}, {},
+            ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
+            {}, {}, {}, {}, {}, {}, {},
         )
     }
 }

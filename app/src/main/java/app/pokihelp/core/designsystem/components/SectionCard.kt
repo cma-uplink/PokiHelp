@@ -48,6 +48,6 @@ fun SectionCard(
 }
 
 @Preview(showBackground = true) @Composable private fun CardLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { SectionCard("Usage") { Text("Body") } } }
+    PokiHelpTheme(darkTheme = false) { Surface { SectionCard("Usage") { Text("Body") } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun CardDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { SectionCard("Usage") { Text("Body") } } }
+    PokiHelpTheme(darkTheme = true) { Surface { SectionCard("Usage") { Text("Body") } } }

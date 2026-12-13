@@ -39,6 +39,6 @@ fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier, colo
 }
 
 @Preview(showBackground = true) @Composable private fun UsageLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { UsageBar("Rillaboom", 63.8) } }
+    PokiHelpTheme(darkTheme = false) { Surface { UsageBar("Rillaboom", 63.8) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun UsageDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { UsageBar("Rillaboom", 63.8) } }
+    PokiHelpTheme(darkTheme = true) { Surface { UsageBar("Rillaboom", 63.8) } }

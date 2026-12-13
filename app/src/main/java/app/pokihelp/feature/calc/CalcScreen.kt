@@ -111,10 +111,10 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
 }
 
 @Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
 @Preview(showBackground = true, heightDp = 2800, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
 @Preview(showBackground = true, heightDp = 3000) @Composable private fun CalcFieldOpenLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
 @Preview(showBackground = true, heightDp = 3000, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcFieldOpenDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }

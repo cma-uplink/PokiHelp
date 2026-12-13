@@ -36,6 +36,6 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
 }
 
 @Preview(showBackground = true) @Composable private fun TypeChipLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { TypeChip("fire") } }
+    PokiHelpTheme(darkTheme = false) { Surface { TypeChip("fire") } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun TypeChipDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { TypeChip("water", size = ChipSize.Sm) } }
+    PokiHelpTheme(darkTheme = true) { Surface { TypeChip("water", size = ChipSize.Sm) } }

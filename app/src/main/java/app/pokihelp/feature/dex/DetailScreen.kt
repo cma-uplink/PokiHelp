@@ -238,7 +238,7 @@ private fun StatusBadge(upcoming: Boolean) {
 }
 
 @Composable
-private fun PreviewDetail(dark: Boolean, state: DetailUiState) = PokiHelpTheme(darkTheme = dark, dynamicColor = false) {
+private fun PreviewDetail(dark: Boolean, state: DetailUiState) = PokiHelpTheme(darkTheme = dark) {
     Surface { DetailContent(state, previewDetailData, object : DetailActions {}, {}, {}, {}) }
 }
 
@@ -260,6 +260,6 @@ private val atk32 = Stats(0, 32, 0, 0, 0, 0)
     PreviewDetail(true, previewDetailState(DetailTab.STATS, "garchompmega", shiny = true, sp = atk32, plus = Stat.ATK))
 
 @Preview(showBackground = true, heightDp = 400) @Composable private fun NotFoundLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { NotFound({}) } }
 @Preview(showBackground = true, heightDp = 400, backgroundColor = 0xFF1B1B1F) @Composable private fun NotFoundDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { NotFound({}) } }

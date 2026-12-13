@@ -1,0 +1,57 @@
+package app.pokihelp.core.designsystem
+
+import androidx.compose.ui.graphics.Color
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.domain.ALL_TYPES
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ColorSchemeTest {
+    @Test fun lightSchemeMatchesHandoff() {
+        assertEquals(Color(0xFFFFC83D), PokiLightColors.primaryContainer)
+        assertEquals(Color(0xFFF6ECD6), PokiLightColors.surface)
+        assertEquals(Color(0xFF8F4400), PokiLightColors.primary)
+        assertEquals(Color(0xFF2A1F35), PokiLightColors.outline)
+    }
+
+    @Test fun darkSchemeMatchesHandoff() {
+        assertEquals(Color(0xFF121430), PokiDarkColors.surface)
+        assertEquals(Color(0xFFFFC83D), PokiDarkColors.primary)
+        assertEquals(Color(0xFF04051A), PokiDarkColors.outline)
+    }
+
+    @Test fun alphaColorsAreConvertedFromRrggbbaa() {
+        assertEquals(Color(0x8CFFFFFF), PokiLightExtended.bevelHi)
+        assertEquals(Color(0x1F000000), PokiLightExtended.bevelLo)
+        assertEquals(Color(0x24FFFFFF), PokiDarkExtended.bevelHi)
+        assertEquals(Color(0x59000000), PokiDarkExtended.bevelLo)
+        assertEquals(Color(0xFF1C6E31), PokiLightExtended.success)
+        assertEquals(Color(0xFFFFD447), PokiDarkExtended.warning)
+    }
+
+    @Test fun everyTypeHasARim() {
+        for (dark in listOf(false, true)) {
+            val c = pokiTypeColors(dark)
+            for (t in ALL_TYPES) assertEquals("$t alpha", 1f, c[t].rim.alpha, 0f)
+            assertEquals(Color(0xFF931819), c["fire"].rim)
+            assertEquals(Color(0xFF343E92), c["dragon"].rim)
+        }
+        assertEquals(Color(0xFFF9CFC5), pokiTypeColors(false)["fire"].tint)
+        assertEquals(Color(0xFF591A2D), pokiTypeColors(true)["fire"].tint)
+    }
+
+    @Test fun moveCategoryColors() {
+        assertEquals(Color(0xFFFF6A3D), MoveCategoryColors.Physical)
+        assertEquals(Color(0xFF4C8DFF), MoveCategoryColors.Special)
+        assertEquals(Color(0xFFB0ABC2), MoveCategoryColors.Status)
+        assertEquals(Color(0xFF1C1428), MoveCategoryColors.OnTile)
+        assertEquals(Color(0xFF4CC764), HpBarColors.HpLeft)
+    }
+
+    @Test fun preferencesHasNoDynamicColor() {
+        val names = Preferences::class.java.declaredMethods.map { it.name.lowercase() } +
+            Preferences::class.java.declaredFields.map { it.name.lowercase() }
+        assertTrue(names.none { "dynamic" in it })
+    }
+}
