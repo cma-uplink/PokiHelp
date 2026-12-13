@@ -92,14 +92,19 @@ fun moveOptions(data: GameData, species: Species): List<MoveOption> =
         .map { MoveOption(it, supported = it.power > 0 && it.id !in FORMULA_MOVES) }
         .sortedWith(compareBy({ !it.supported }, { it.move.name }))
 
-/** Strongest supported STAB move, else the strongest supported move; null when there is none (Ditto). */
-fun defaultMoveId(data: GameData, species: Species): String? =
-    moveOptions(data, species).filter { it.supported }.map { it.move }
-        .sortedWith(compareBy({ it.type !in species.types }, { -it.power }, { it.name }))
+/** Strongest supported STAB move, preferring the category of the species' higher base attack stat (no preference on a tie); else the strongest supported move. Null when there is none (Ditto). */
+fun defaultMoveId(data: GameData, species: Species): String? {
+    val b = species.baseStats
+    val preferred = if (b.atk > b.spa) "Physical" else if (b.spa > b.atk) "Special" else null
+    return moveOptions(data, species).filter { it.supported }.map { it.move }
+        .sortedWith(compareBy({ it.type !in species.types }, { preferred != null && it.category != preferred }, { -it.power }, { it.name }))
         .firstOrNull()?.id
+}
 
 fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     speciesId = species.id,
+    nature = Nature.HARDY, // the old build was tuned for the old species
+    sp = Stats.ZERO,
     moveId = defaultMoveId(data, species),
     item = when {
         species.isMega -> species.megaItem
@@ -192,7 +197,7 @@ fun defaultInputs(data: GameData): CalcInputs {
     val moveId = "earthquake".takeIf { it in data.movesById && it in attacker.learnset } ?: defaultMoveId(data, attacker)
     return CalcInputs(
         attacker = Side(attacker.id, Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "lifeorb", moveId),
-        defender = withSpecies(Side(defender.id, Nature.IMPISH, Stats(32, 0, 32, 0, 0, 0), "sitrusberry", null), defender, data).copy(item = "sitrusberry"),
+        defender = withSpecies(Side(defender.id, Nature.IMPISH, Stats(32, 0, 32, 0, 0, 0), "sitrusberry", null), defender, data).copy(nature = Nature.IMPISH, sp = Stats(32, 0, 32, 0, 0, 0), item = "sitrusberry"), // withSpecies resets build; the starting setup keeps it
     )
 }
 

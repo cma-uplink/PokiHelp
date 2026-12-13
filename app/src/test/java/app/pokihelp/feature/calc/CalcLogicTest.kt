@@ -101,9 +101,11 @@ class CalcLogicTest {
         assertEquals(opts.sortedBy { !it.supported }, opts)
     }
 
-    @Test fun defaultMoveIsTheStrongestStab() {
-        assertEquals("dracometeor", defaultMoveId(data, species("garchomp")))
-        assertEquals("blastburn", defaultMoveId(data, species("incineroar")))
+    @Test fun defaultMoveIsTheStrongestStabOfTheBetterAttackingCategory() {
+        assertEquals("outrage", defaultMoveId(data, species("garchomp"))) // Atk 130 > SpA 80: physical, not Draco Meteor
+        assertEquals("outrage", defaultMoveId(data, species("garchompmega")))
+        assertEquals("flareblitz", defaultMoveId(data, species("incineroar"))) // Atk 115 > SpA 80: not Blast Burn
+        assertEquals("sludgewave", defaultMoveId(data, species("gengar"))) // SpA 130 > Atk 65: special
         assertNull(defaultMoveId(data, species("ditto")))
     }
 
@@ -111,12 +113,21 @@ class CalcLogicTest {
         val i = defaultInputs(data)
         val mega = withSpecies(i.attacker, species("garchompmega"), data)
         assertEquals("garchompite", mega.item)
-        assertEquals("dracometeor", mega.moveId)
+        assertEquals("outrage", mega.moveId)
         assertTrue(buildState(i.copy(attacker = mega), data).itemStrip.isEmpty())
         assertNull(withSpecies(mega, species("garchomp"), data).item) // the stone does not carry over
         assertEquals("lifeorb", withSpecies(i.attacker, species("rillaboom"), data).item)
         assertTrue(withSpecies(i.attacker, species("incineroar"), data).intimidate)
         assertFalse(withSpecies(i.defender, species("garchomp"), data).intimidate)
+    }
+
+    @Test fun pickingSpeciesResetsNatureAndSpButKeepsItem() {
+        val i = defaultInputs(data) // Adamant 2/32/0/0/0/32, Life Orb
+        val out = withSpecies(i.attacker, species("rillaboom"), data)
+        assertEquals(Nature.HARDY, out.nature)
+        assertEquals(Stats.ZERO, out.sp)
+        assertEquals("lifeorb", out.item)
+        assertTrue(withSpecies(i.attacker, species("incineroar"), data).intimidate)
     }
 
     @Test fun itemStripReusesTheEngine() {
