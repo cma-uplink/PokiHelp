@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -28,9 +29,12 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
         VerdictKind.OHKO -> Triple(c.error, c.onError, R.drawable.ic_warning)
         VerdictKind.GUARANTEED -> Triple(c.primary, c.onPrimary, R.drawable.ic_check)
         VerdictKind.CHANCE -> Triple(c.tertiary, c.onTertiary, R.drawable.ic_schedule)
-        VerdictKind.SURVIVES -> Triple(c.surfaceContainerHighest, c.onSurface, R.drawable.ic_shield)
+        VerdictKind.SURVIVES -> Triple(c.surface, c.onSurface, R.drawable.ic_shield)
     }
-    Surface(modifier, shape = CircleShape, color = bg, contentColor = fg) {
+    Surface(
+        modifier, shape = CircleShape, color = bg, contentColor = fg,
+        border = if (kind == VerdictKind.SURVIVES) BorderStroke(1.dp, c.outline) else null, // neutral badge needs an edge on tinted cards
+    ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

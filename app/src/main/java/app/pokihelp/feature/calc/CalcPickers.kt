@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -81,7 +81,7 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                         .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.width(80.dp)) { TypeChip(o.move.type, size = ChipSize.Sm) } // fixed width keeps the names aligned
+                    Box(Modifier.widthIn(min = 80.dp)) { TypeChip(o.move.type, size = ChipSize.Sm) } // fixed width keeps the names aligned
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(

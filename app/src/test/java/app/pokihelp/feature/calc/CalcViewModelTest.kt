@@ -170,10 +170,14 @@ class CalcViewModelTest {
 
     @Test fun allSixStatsStayWithinCapsOnBothSides() = runTest(dispatcher) {
         val vm = vm()
-        for (side in CalcSide.entries) for (stat in Stat.entries) vm.onSp(side, stat, 99)
+        for (side in CalcSide.entries) {
+            Stat.entries.forEach { vm.onSp(side, it, 0) }
+            Stat.entries.forEach { vm.onSp(side, it, 99) } // HP, Atk, Def, SpA, SpD, Spe in order
+        }
         for (side in listOf(vm.state.value.inputs.attacker, vm.state.value.inputs.defender)) {
-            Stat.entries.forEach { assertTrue(side.sp[it] <= 32) }
-            assertTrue(side.sp.total <= 66)
+            val sp = side.sp
+            assertEquals(listOf(32, 32, 2, 0, 0, 0), listOf(sp.hp, sp.atk, sp.def, sp.spa, sp.spd, sp.spe))
+            assertEquals(66, sp.total)
         }
     }
 }

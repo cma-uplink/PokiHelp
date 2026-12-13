@@ -202,6 +202,7 @@ private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
 @Composable
 private fun MenuField(label: String, value: String, options: List<String>, enabled: Boolean = true, onSelect: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    Column {
     Box {
         Surface(
             onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
@@ -209,13 +210,18 @@ private fun MenuField(label: String, value: String, options: List<String>, enabl
         ) {
             Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
                 if (enabled) Icon(painterResource(R.drawable.ic_expand_more), null)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onSelect(i) }) }
         }
+    }
+    if (!enabled) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

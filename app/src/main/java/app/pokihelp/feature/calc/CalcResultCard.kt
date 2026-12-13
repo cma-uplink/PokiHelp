@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -181,13 +182,16 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                 val on = o.id == selected
                 OutlinedCard(
                     onClick = { onSelect(o.id) },
-                    modifier = Modifier.width(120.dp).semantics { this.selected = on },
+                    modifier = Modifier.widthIn(min = 120.dp).semantics { this.selected = on },
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(formatRange(o.minPercent, o.maxPercent), style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                        Text(
+                            formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
+                            style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                        )
                         Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                     }
                 }
