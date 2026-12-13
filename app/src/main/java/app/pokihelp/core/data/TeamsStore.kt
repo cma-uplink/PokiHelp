@@ -1,0 +1,83 @@
+package app.pokihelp.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.pokihelp.core.domain.Nature
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import java.io.IOException
+import androidx.datastore.preferences.core.Preferences as Prefs
+
+const val TEAM_SIZE = 6
+const val MOVES_PER_SLOT = 4
+
+/** One team member. Ids point into [GameData]; a null species is an empty slot. [moves] always has [MOVES_PER_SLOT] entries. */
+@Serializable
+data class TeamSlot(
+    val speciesId: String? = null,
+    val ability: String? = null,
+    val item: String? = null,
+    val nature: Nature = Nature.HARDY,
+    val sp: Stats = Stats.ZERO,
+    val moves: List<String?> = List(MOVES_PER_SLOT) { null },
+)
+
+@Serializable
+data class Team(val id: String, val name: String, val slots: List<TeamSlot> = List(TEAM_SIZE) { TeamSlot() })
+
+val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "teams")
+
+/**
+ * What the store holds right now. [unreadable] teams (written by another app version, say) are kept on disk untouched.
+ * [error]: the store itself couldn't be read; nothing is shown and nothing is written until it can.
+ */
+data class TeamsState(val teams: List<Team>, val unreadable: Int = 0, val error: Boolean = false)
+
+/** Saved teams as one JSON array in DataStore (spec: no Room). Each team decodes on its own, so one bad entry hides only itself. */
+class TeamsStore(private val store: DataStore<Prefs>) {
+    private val key = stringPreferencesKey("teams_json")
+    // Own Json: defaults are written so a later change of a default never changes what a saved team means.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private class Decoded(val teams: List<Team>, val raw: List<JsonElement>)
+
+    val teams: Flow<TeamsState> = store.data
+        .map { p -> decode(p[key])?.let { TeamsState(it.teams, it.raw.size) } ?: TeamsState(emptyList(), error = true) }
+        // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
+        .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
+
+    /**
+     * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
+     * readable ones (their order among themselves is kept, their place in the list is not). False when nothing was saved.
+     */
+    suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
+        var saved = false
+        try {
+            store.edit { p ->
+                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+                val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
+                p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
+                saved = true
+            }
+        } catch (e: IOException) {
+            return false
+        }
+        return saved
+    }
+
+    /** Null when the stored text isn't a JSON array at all. */
+    private fun decode(raw: String?): Decoded? {
+        if (raw == null) return Decoded(emptyList(), emptyList())
+        val array = runCatching { json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return null
+        val (ok, bad) = array.map { it to runCatching { json.decodeFromJsonElement(Team.serializer(), it) }.getOrNull() }.partition { it.second != null }
+        return Decoded(ok.map { it.second!! }, bad.map { it.first })
+    }
+}

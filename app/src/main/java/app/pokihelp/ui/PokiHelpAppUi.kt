@@ -87,6 +87,8 @@ import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
 import app.pokihelp.feature.settings.SettingsScreen
 import app.pokihelp.feature.settings.SettingsViewModel
+import app.pokihelp.feature.teams.TeamEditorScreen
+import app.pokihelp.feature.teams.TeamsScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -103,6 +105,8 @@ object Routes {
     const val REGULATION = "regulation"
     const val POKEMON = "pokemon/{id}"
     fun pokemon(id: String) = "pokemon/$id"
+    const val TEAM = "team/{id}"
+    fun team(id: String) = "team/$id"
 }
 
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
@@ -181,7 +185,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else if (route != Routes.POKEMON) SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.TEAM -> "Team"; else -> "Regulation" }) { nav.popBackStack() }
                 },
                 bottomBar = {
                     if (tab != null) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
@@ -221,7 +225,23 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     )
                                 } ?: LoadingSkeleton()
                             }
-                            composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
+                            composable(Routes.TEAMS) { entry ->
+                                data?.let {
+                                    TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
+                                        if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
+                                    })
+                                } ?: LoadingSkeleton()
+                            }
+                            composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                                data?.let {
+                                    TeamEditorScreen(
+                                        it, entry.arguments?.getString("id").orEmpty(),
+                                        onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                        // Same hand-off as the detail screen: the species only; the build stays in the team.
+                                        onOpenInCalc = { sid -> calcRequests.trySend(sid); goTop(Routes.CALC) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            }
                             composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
                             composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
                             composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
