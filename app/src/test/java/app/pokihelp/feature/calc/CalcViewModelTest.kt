@@ -159,4 +159,21 @@ class CalcViewModelTest {
         vm.onSp(CalcSide.DEFENDER, Stat.SPE, 99) // per-stat cap 32, defender has 2 spare
         assertEquals(2, vm.state.value.inputs.defender.sp.spe)
     }
+
+    @Test fun defenderBurnIsIgnored() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onBurned(CalcSide.DEFENDER, true)
+        assertFalse(vm.state.value.inputs.defender.burned)
+        vm.onBurned(CalcSide.ATTACKER, true)
+        assertTrue(vm.state.value.inputs.attacker.burned)
+    }
+
+    @Test fun allSixStatsStayWithinCapsOnBothSides() = runTest(dispatcher) {
+        val vm = vm()
+        for (side in CalcSide.entries) for (stat in Stat.entries) vm.onSp(side, stat, 99)
+        for (side in listOf(vm.state.value.inputs.attacker, vm.state.value.inputs.defender)) {
+            Stat.entries.forEach { assertTrue(side.sp[it] <= 32) }
+            assertTrue(side.sp.total <= 66)
+        }
+    }
 }

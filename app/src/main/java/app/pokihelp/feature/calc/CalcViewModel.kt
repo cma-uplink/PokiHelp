@@ -71,7 +71,10 @@ class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : Vi
         editSide(side) { s -> if (data.speciesById[s.speciesId]?.isMega == true) s else s.copy(item = id) }
     }
 
-    override fun onBurned(side: CalcSide, burned: Boolean) = editSide(side) { it.copy(burned = burned) }
+    // A burn only changes damage when its owner attacks, so the defender's burn is ignored.
+    override fun onBurned(side: CalcSide, burned: Boolean) {
+        if (side == CalcSide.ATTACKER) editSide(side) { it.copy(burned = burned) }
+    }
     override fun onIntimidate(on: Boolean) = editSide(CalcSide.DEFENDER) { it.copy(intimidate = on) }
     override fun onField(field: Field) = edit { it.copy(field = field.copy(doubles = it.field.doubles)) }
     override fun onTailwind(on: Boolean) = edit { it.copy(tailwind = on) }
