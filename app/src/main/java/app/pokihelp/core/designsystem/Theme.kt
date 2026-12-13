@@ -16,7 +16,7 @@ fun PokiHelpTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) PokiDarkColors else PokiLightColors,
-            typography = PokiTypography, shapes = PokiShapes, content = content,
+            typography = PokiM3Typography, shapes = PokiShapes, content = content,
         )
     }
 }

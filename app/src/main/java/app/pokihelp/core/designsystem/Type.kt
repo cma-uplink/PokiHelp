@@ -72,7 +72,8 @@ val LocalPokiTypography = staticCompositionLocalOf { PokiTypography.Default }
 val MaterialTheme.pokiType: PokiTypography @Composable get() = LocalPokiTypography.current
 
 /** The M3 scale remapped to the pixel fonts; Theme.kt passes this to MaterialTheme. */
-val PokiM3Typography = PokiTypography.Default.let { p ->
+// lazy: PokiTypography.Default and this file's helpers initialise each other; eager init NPEs.
+val PokiM3Typography: Typography by lazy { PokiTypography.Default.let { p ->
     Typography(
         displayLarge = p.pixel48, displayMedium = p.pixel32Bold, displaySmall = p.pixel32Bold,
         headlineLarge = p.pixel32Bold, headlineMedium = p.pixel24Bold, headlineSmall = p.pixel24,
@@ -80,7 +81,7 @@ val PokiM3Typography = PokiTypography.Default.let { p ->
         bodyLarge = p.bodyLarge, bodyMedium = p.body, bodySmall = p.caption,
         labelLarge = p.pixel16, labelMedium = p.pixel16, labelSmall = p.pixel16,
     )
-}
+} }
 
 /** JetBrains Mono, tabular, for every stat and number; merged into existing styles for the font only. */
 val NumberStyle = TextStyle(fontFamily = PokiFonts.JetBrainsMono, fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None)
