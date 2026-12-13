@@ -31,6 +31,14 @@ class TypeColorsTest {
         }
     }
 
+    /** DetailScreen's segmented controls select with chip/onChip, in light and dark, for every type. */
+    @Test fun detailSegmentedSelectedPairMeetsAA() {
+        for ((dark, colors) in both) for (t in ALL_TYPES) {
+            val r = contrast(colors[t].chip, colors[t].onChip)
+            assertTrue("$t segmented dark=$dark ratio=$r", r >= 4.5)
+        }
+    }
+
     @Test fun lookupIsCaseInsensitive() {
         for ((_, colors) in both) assertEquals(colors["fire"], colors["Fire"])
     }
