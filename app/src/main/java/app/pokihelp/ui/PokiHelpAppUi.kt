@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import app.pokihelp.feature.dex.DetailScreen
+import app.pokihelp.feature.dex.DexScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -216,7 +217,15 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     } ?: LoadingSkeleton()
                                 }
                             }
-                            composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
+                            composable(Routes.DEX) { entry ->
+                                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                                    data?.let {
+                                        DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
+                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
+                                        })
+                                    } ?: LoadingSkeleton()
+                                }
+                            }
                             composable(Routes.CALC) {
                                 data?.let {
                                     CalcScreen(
