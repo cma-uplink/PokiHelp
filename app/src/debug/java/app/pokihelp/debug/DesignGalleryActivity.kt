@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,25 +54,35 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
+import app.pokihelp.core.designsystem.components.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
-/** Debug-only: `--ez dark true|false --ei page 0..2` (0 Tokens, 1 Chrome, 2 Art). */
+/** Debug-only: `--ez dark true|false --ei page 0..7` (0 Tokens, 1 Chrome, 2 Art, 3 Controls, 4 Data, 5 Containers, 6 Sheet, 7 Calc+Trend); `--ez sheet true` opens the sheet on launch. */
 class DesignGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val dark = intent.getBooleanExtra("dark", false)
-        val page = intent.getIntExtra("page", 0).coerceIn(0, 2)
+        val openOnLaunch = intent.getBooleanExtra("sheet", false)
+        val page = intent.getIntExtra("page", 0).coerceIn(0, 7).let { if (openOnLaunch) 6 else it }
         setContent {
-            PokiHelpTheme(darkTheme = dark) {
+            // Real screens get content color from Scaffold/Surface; the gallery has neither.
+            PokiHelpTheme(darkTheme = dark) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                 Column(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                         .safeDrawingPadding().verticalScroll(rememberScrollState())
                         .padding(Spacing.screen),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    when (page) { 0 -> Tokens(); 1 -> Chrome(); else -> Art() }
+                    when (page) {
+                        0 -> Tokens(); 1 -> Chrome(); 2 -> Art(); 3 -> Controls(); 4 -> Data(); 5 -> Containers()
+                        6 -> SheetPage(openOnLaunch)
+                        else -> CalcTrend()
+                    }
                 }
-            }
+            } }
         }
     }
 }
@@ -245,6 +257,67 @@ private fun Art() {
         PixelImage(SpriteSlotArt.silhouette, 24, 72.dp, "silhouette", tint = ink.copy(alpha = 0.45f))
         PedestalSize.entries.forEach {
             PixelImage(SpriteSlotArt.pedestal(it, Color(0xFF4C8DFF), Color(0xFF2F5FB8), bg), it.width, (it.width * 2).dp, it.name)
+        }
+    }
+}
+
+@Composable private fun Sample() = Label("Sample data")
+
+@Composable
+private fun Controls() {
+    H("Buttons"); PixelButtonSamples()
+    H("Filter chips"); PixelFilterChipSamples()
+    H("Segmented"); SegmentedSamples()
+    H("Tabs"); PixelTabRowSamples()
+    H("Search"); PixelSearchBarSamples()
+    H("Type chips"); TypeChipSamples()
+    H("Cards")
+    SectionCard("Section card") { Label("Body text inside a section card.") }
+    PixelCardSamples()
+}
+
+@Composable
+private fun Data() {
+    Sample()
+    H("Stat bars"); StatBarSamples()
+    H("Usage bars"); UsageBarSamples()
+    H("SP slider"); SpSliderSamples()
+    H("Weaknesses"); WeaknessSamples()
+    H("KO verdicts"); BadgeSamples()
+    H("Threat matrix"); ThreatCellSamples()
+}
+
+@Composable
+private fun CalcTrend() {
+    Sample()
+    H("Calc result"); CalcResultSamples()
+    H("Trend chart"); TrendChartSamples()
+}
+
+@Composable
+private fun Containers() {
+    Sample()
+    H("Sprite slots"); SpriteSlotSamples()
+    H("Pokemon rows"); PokemonRowSamples()
+    H("Move rows"); MoveRowSamples()
+    H("Dashed divider"); DashedDivider(Modifier.fillMaxWidth())
+    H("Team card"); TeamCardSamples()
+    H("Skeleton"); SkeletonSamples()
+    H("Empty state"); EmptyStateSamples()
+    H("Snackbar"); SnackbarSamples()
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetPage(openOnLaunch: Boolean) {
+    var open by remember { mutableStateOf(openOnLaunch) }
+    H("Bottom sheet")
+    PixelButton("Open sheet", onClick = { open = true })
+    BottomSheetSamples()
+    if (open) PixelBottomSheet(onDismissRequest = { open = false }) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("ROUGH SKIN", style = MaterialTheme.pokiType.pixel24Bold)
+            Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
         }
     }
 }
