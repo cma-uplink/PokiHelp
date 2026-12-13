@@ -1,0 +1,97 @@
+package app.pokihelp.feature.teams
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TeamLogicTest {
+    private val data = RealData.data
+    private val chomp = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "protect", null, null))
+    private val roar = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL, Stats(32, 0, 32, 0, 2, 0), listOf("fakeout", "flareblitz", null, null))
+    private fun team(vararg s: TeamSlot) = Team("t", "T", s.toList() + List(6 - s.size) { TeamSlot() })
+
+    @Test fun rosterDropsMegasAndBattleOnlyForms() {
+        val roster = teamRoster(data)
+        assertTrue(roster.none { it.isMega || it.isBattleOnly || it.status != "legal" })
+        assertTrue(roster.any { it.id == "garchomp" })
+    }
+
+    @Test fun slotStatsUseTheChampionsFormula() {
+        // Handoff §5: Garchomp at 0 SP is 183/150/115/100/105/122; Adamant 32 Atk adds +32 then x1.1, -10% SpA.
+        assertEquals(Stats(183, 150, 115, 100, 105, 122), slotStats(data, TeamSlot("garchomp")))
+        assertEquals(Stats(185, 200, 115, 90, 105, 154), slotStats(data, chomp))
+        assertNull(slotStats(data, TeamSlot()))
+    }
+
+    @Test fun newSpeciesResetsTheBuildButKeepsTheItem() {
+        val s = slotWithSpecies(chomp, data.speciesById.getValue("incineroar"))
+        assertEquals(TeamSlot("incineroar", "blaze", "lifeorb"), s)
+    }
+
+    @Test fun movesStayFourLong() {
+        assertEquals(listOf("earthquake", "protect", "rockslide", null), slotWithMove(chomp, 2, "rockslide").moves)
+        assertEquals(listOf(null, "protect", null, null), slotWithMove(chomp, 0, null).moves)
+    }
+
+    @Test fun namesAreUnique() {
+        assertEquals("Team 2", newTeamName(listOf("Team 1", "Rain")))
+        assertEquals("Rain copy", copyName("Rain", listOf("Rain")))
+        assertEquals("Rain copy 2", copyName("Rain", listOf("Rain", "Rain copy")))
+    }
+
+    @Test fun validTeamOfSixHasNoWarnings() {
+        val six = listOf("garchomp", "incineroar", "rotomwash", "gardevoir", "kingambit", "pelipper")
+            .filter { it in data.speciesById }
+            .mapIndexed { i, id ->
+                val sp = data.speciesById.getValue(id)
+                TeamSlot(id, sp.abilities.slot0, data.items[i].id, moves = listOf(sp.learnset.first(), null, null, null))
+            }
+        assertEquals(6, six.size)
+        assertEquals(emptyList<TeamWarning>(), validateTeam(Team("t", "T", six), data))
+    }
+
+    @Test fun warnsAboutEmptySlotsIllegalPicksAndClauses() {
+        val w = validateTeam(
+            team(
+                chomp.copy(moves = listOf("earthquake", "fakeout", "earthquake", null)),
+                chomp.copy(item = "lifeorb", ability = "intimidate"),
+                TeamSlot("garchompmega", moves = listOf("earthquake", null, null, null)),
+                TeamSlot("nosuchmon"),
+                roar.copy(moves = List(4) { null }),
+            ),
+            data,
+        ).map { it.text }
+        assertTrue(w.contains("Slot 6 is empty."))
+        assertTrue(w.contains("Garchomp can't learn Fake Out."))
+        assertTrue(w.contains("Garchomp has Earthquake twice."))
+        assertTrue(w.contains("Garchomp can't have Intimidate."))
+        assertTrue(w.contains("Garchomp-Mega is not legal in ${data.regulation}."))
+        assertTrue(w.contains("Slot 4: this Pokémon is not in the game data."))
+        assertTrue(w.contains("Incineroar has no moves."))
+        assertTrue(w.any { it.startsWith("Species Clause: Garchomp and Garchomp and Garchomp-Mega") })
+        assertTrue(w.contains("Item Clause: more than one Pokémon holds Life Orb."))
+    }
+
+    @Test fun teamDefenseCountsWeakResistAndImmune() {
+        val chart = data.typeChart
+        val cov = teamDefense(chart, listOf(listOf("Dragon", "Ground"), listOf("Fire", "Dark"), listOf("Electric", "Water")))
+        val ice = cov.first { it.type == "Ice" }
+        assertEquals(1, ice.weak) // Garchomp x4; Incineroar and Rotom-Wash resist
+        assertEquals(2, ice.resist)
+        val electric = cov.first { it.type == "Electric" }
+        assertEquals(1, electric.immune)
+        assertEquals(18, cov.size)
+        val ground = teamDefense(chart, listOf(listOf("Fire", "Dark"), listOf("Electric", "Water"), listOf("Dragon", "Ground")))
+            .first { it.type == "Ground" }
+        assertTrue(ground.weakSpot) // Incineroar and Rotom-Wash weak, nobody resists
+        assertFalse(ice.weakSpot)
+        assertEquals("most dangerous first", true, cov.zipWithNext().all { (a, b) -> a.weak - a.resist - a.immune >= b.weak - b.resist - b.immune })
+    }
+}

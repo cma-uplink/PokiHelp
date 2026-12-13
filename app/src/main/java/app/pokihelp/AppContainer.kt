@@ -4,7 +4,9 @@ import android.content.Context
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.settingsDataStore
+import app.pokihelp.core.data.teamsDataStore
 import app.pokihelp.core.data.update.ApkDownloader
 import app.pokihelp.core.data.update.ApkInstaller
 import app.pokihelp.core.data.update.AppUpdateChecker
@@ -31,6 +33,7 @@ class AppContainer(context: Context) {
     )
 
     val preferences = Preferences(context.settingsDataStore)
+    val teams = TeamsStore(context.teamsDataStore)
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val updateChecker = AppUpdateChecker(
