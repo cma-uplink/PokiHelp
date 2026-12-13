@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,6 +17,17 @@ class GameDataTest {
         assertEquals(50, d.rules.level)
         assertEquals(32, d.rules.maxSpPerStat)
         assertTrue(d.dataVersion > 0)
+    }
+
+    @Test fun battleOnlyFormsAreFlagged() {
+        assertTrue(d.speciesById.getValue("aegislashblade").isBattleOnly)
+        assertTrue(d.speciesById.getValue("mimikyubusted").isBattleOnly)
+        assertTrue(d.speciesById.getValue("palafinhero").isBattleOnly)
+        assertTrue(d.speciesById.getValue("castformsunny").isBattleOnly)
+        assertFalse(d.speciesById.getValue("garchomp").isBattleOnly)
+        assertFalse(d.speciesById.getValue("aegislash").isBattleOnly)
+        assertFalse(d.speciesById.getValue("garchompmega").isBattleOnly)
+        assertEquals(7, d.species.count { it.isBattleOnly })
     }
 
     @Test fun parsesGarchomp() {
