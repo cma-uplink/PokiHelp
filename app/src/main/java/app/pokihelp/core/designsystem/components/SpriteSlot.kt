@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -63,16 +64,17 @@ fun SpriteSlot(
             .clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4).background(containerColor ?: t.tint),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        PixelImage(pedestal, pedestalSize.width, size * 0.8f, null, Modifier.padding(bottom = size * 0.06f))
+        // PixelImage centres the w x 8 art in a square; push it down so it is a flat shadow at the tile's foot, under the sprite's feet.
+        PixelImage(pedestal, pedestalSize.width, size * 0.8f, null, Modifier.offset(y = size * 0.4f * (1f - 8f / pedestalSize.width) - size * 0.04f))
         val silhouette: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, 24, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
         }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).clip(RectangleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null) { silhouette(); return@Box }
             val smooth: @Composable () -> Unit = {
                 SubcomposeAsyncImage(
                     model = Sprites.home(spriteId, shiny), contentDescription = null, modifier = Modifier.size(size * 0.8f),
-                    contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
+                    contentScale = ContentScale.Fit, alignment = Alignment.BottomCenter, loading = { silhouette() }, error = { silhouette() },
                 )
             }
             val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
@@ -87,7 +89,7 @@ fun SpriteSlot(
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 AsyncImage(
                     model = url, contentDescription = null, modifier = Modifier.requiredSize(drawDp),
-                    contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None,
+                    contentScale = ContentScale.FillBounds, alignment = Alignment.BottomCenter, filterQuality = FilterQuality.None,
                     onState = {
                         if (it is AsyncImagePainter.State.Success) loaded = true
                         if (it is AsyncImagePainter.State.Error) {
