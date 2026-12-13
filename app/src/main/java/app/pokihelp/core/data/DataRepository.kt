@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
@@ -27,6 +29,7 @@ class DataRepository(
 ) {
     private val file = File(dir, "champions.json")
     private val lastCheckFile = File(dir, "last_check.txt")
+    private val checkLock = Mutex() // launch check and the Settings button must not interleave file writes
     private val _data = MutableStateFlow<GameData?>(null)
     val data: StateFlow<GameData?> = _data.asStateFlow()
 
@@ -45,7 +48,7 @@ class DataRepository(
     /** Never throws (other than cancellation): any I/O or fetcher error yields FAILED and leaves current data untouched. */
     suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(Dispatchers.IO) {
         try {
-            doCheck(force)
+            checkLock.withLock { doCheck(force) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

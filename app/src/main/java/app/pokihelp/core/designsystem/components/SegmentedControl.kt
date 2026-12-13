@@ -27,6 +27,7 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     selectedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     selectedContentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
+    showCheck: Boolean = true,
 ) {
     SingleChoiceSegmentedButtonRow(modifier) {
         options.forEachIndexed { i, label ->
@@ -39,11 +40,11 @@ fun SegmentedControl(
                     activeContainerColor = selectedContainerColor,
                     activeContentColor = selectedContentColor,
                 ),
-                icon = {
+                icon = if (!showCheck) ({}) else ({
                     SegmentedButtonDefaults.Icon(active = i == selected, activeContent = {
                         Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SegmentedButtonDefaults.IconSize))
                     })
-                },
+                }),
                 label = { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) },
             )
         }

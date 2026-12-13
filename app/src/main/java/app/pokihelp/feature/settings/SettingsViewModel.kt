@@ -1,0 +1,43 @@
+package app.pokihelp.feature.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.DataRepository
+import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.ThemeMode
+import app.pokihelp.core.data.UpdateResult
+import app.pokihelp.core.data.update.UpdateController
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(
+    private val repo: DataRepository,
+    val prefs: Preferences,
+    val updates: UpdateController,
+) : ViewModel() {
+    private val _checking = MutableStateFlow(false)
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+
+    fun setTheme(v: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(v) } }
+    fun setDynamicColor(v: Boolean) { viewModelScope.launch { prefs.setDynamicColor(v) } }
+    fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
+
+    /** Forced check from the Settings button; reports the outcome through [show]. */
+    fun checkData(show: (String) -> Unit) {
+        if (_checking.value) return
+        _checking.value = true
+        viewModelScope.launch {
+            val r = repo.checkForUpdate(force = true)
+            _checking.value = false
+            show(when (r) {
+                UpdateResult.UPDATED -> "Data updated"
+                UpdateResult.UP_TO_DATE -> "Already up to date"
+                UpdateResult.SKIPPED_RECENT -> "Checked recently"
+                UpdateResult.FAILED -> "Couldn't check — try again later"
+            })
+        }
+    }
+}
