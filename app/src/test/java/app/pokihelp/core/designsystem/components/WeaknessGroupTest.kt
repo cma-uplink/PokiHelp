@@ -15,4 +15,8 @@ class WeaknessGroupTest {
     @Test fun unsupportedMultiplierThrows() {
         assertThrows(IllegalArgumentException::class.java) { weaknessLabel(1.0) }
     }
+
+    @Test fun pillsUseTheMockText() {
+        assertEquals(listOf("4×", "2×", "½", "¼", "0"), listOf(4.0, 2.0, 0.5, 0.25, 0.0).map { pillText(it) })
+    }
 }

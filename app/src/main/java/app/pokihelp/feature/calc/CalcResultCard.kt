@@ -62,6 +62,7 @@ import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.DamageResult
+import app.pokihelp.core.domain.damage.badgeText
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
@@ -93,7 +94,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
-                KoVerdictBadge(state.verdict.text, state.verdict.kind)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
             }
             Text(
                 formatRange(min, max),

@@ -80,4 +80,13 @@ class KoChanceTest {
         assertEquals(VerdictKind.CHANCE, verdictKind(KoResult(1, 0.5)))
         assertEquals(VerdictKind.CHANCE, verdictKind(KoResult(2, 20.0 / 256)))
     }
+
+    @Test fun badgeTextFollowsThe14BitRules() {
+        assertEquals("OHKO", badgeText(KoResult(1, 1.0)))
+        assertEquals("2HKO", badgeText(KoResult(2, 1.0)))
+        assertEquals("7.8% 2HKO", badgeText(KoResult(2, 0.078125)))
+        assertEquals("87.5% OHKO", badgeText(KoResult(1, 0.875)))
+        assertEquals("Safe", badgeText(null))
+        assertEquals("99.9% 4HKO", badgeText(KoResult(4, 65535.0 / 65536)))
+    }
 }
