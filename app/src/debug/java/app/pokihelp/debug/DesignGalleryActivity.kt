@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +68,8 @@ class DesignGalleryActivity : ComponentActivity() {
         val openOnLaunch = intent.getBooleanExtra("sheet", false)
         val page = intent.getIntExtra("page", 0).coerceIn(0, 7).let { if (openOnLaunch) 6 else it }
         setContent {
-            PokiHelpTheme(darkTheme = dark) {
+            // Real screens get content color from Scaffold/Surface; the gallery has neither.
+            PokiHelpTheme(darkTheme = dark) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
                 Column(
                     Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
                         .safeDrawingPadding().verticalScroll(rememberScrollState())
@@ -79,7 +82,7 @@ class DesignGalleryActivity : ComponentActivity() {
                         else -> CalcTrend()
                     }
                 }
-            }
+            } }
         }
     }
 }
