@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +63,10 @@ import app.pokihelp.feature.settings.SettingsScreen
 import app.pokihelp.feature.settings.SettingsViewModel
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.statusBarsPadding
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalConfiguration
 
 object Routes {
     const val HOME = "home"
@@ -107,6 +112,8 @@ fun PokiHelpAppUi(container: AppContainer) {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Buffered so a tap made before Home is composed still focuses its search field once.
+    val searchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -123,7 +130,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                 topBar = {
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
-                        onSearch = { goTop(Routes.HOME) },
+                        onSearch = { searchRequests.trySend(Unit); goTop(Routes.HOME) },
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
@@ -145,7 +152,15 @@ fun PokiHelpAppUi(container: AppContainer) {
                     nav, startDestination = Routes.HOME, modifier = Modifier.padding(pad),
                     enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
                 ) {
-                    composable(Routes.HOME) { data?.let { HomeScreen(it, format) } ?: LoadingSkeleton() }
+                    composable(Routes.HOME) {
+                        data?.let {
+                            HomeScreen(
+                                it, searchRequests.receiveAsFlow(),
+                                onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
+                                onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                            )
+                        } ?: LoadingSkeleton()
+                    }
                     composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
                     composable(Routes.CALC) { ComingSoonScreen(R.drawable.ic_calculate, "Damage calc arrives next", "Damage ranges and speed benchmarks for your sets.") }
                     composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
@@ -176,12 +191,14 @@ private fun MainTopBar(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // The bottom nav already names the tab; on narrow phones the title would only ellipsize.
+        if (LocalConfiguration.current.screenWidthDp >= 400) Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        else Spacer(Modifier.weight(1f))
         IconButton(onSearch) { Icon(painterResource(R.drawable.ic_search), "Search") }
         SegmentedControl(listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(152.dp), showCheck = false)
         if (regulation != null) Surface(
             onClick = onRegulation,
-            modifier = Modifier.padding(horizontal = 2.dp).heightIn(min = 48.dp)
+            modifier = Modifier.padding(horizontal = 2.dp).widthIn(min = 48.dp).heightIn(min = 48.dp)
                 .semantics { onClick(label = "Open regulation") { onRegulation(); true } },
             shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -206,3 +223,5 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
     PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun TopBarDark() =
     PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, {}, {}, {}) } }
+@Preview(showBackground = true, widthDp = 360) @Composable private fun TopBarNarrow() =
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
