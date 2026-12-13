@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import kotlin.math.round
 
 /**
  * M3 tab row restyled: Silkscreen 16 labels, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule.
@@ -54,8 +55,8 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
             ) {
                 // Underline is drawn, not a child: a fillMaxWidth child collapses in the scrollable row (unbounded width).
                 Box(Modifier.height(48.dp).drawBehind {
-                    val h = 4.dp.toPx()
-                    drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(size.width * wipe, h))
+                    val h = round(4.dp.toPx())
+                    drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
                 }) {
                     PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
                 }
