@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -92,21 +93,25 @@ fun Modifier.pixelSurface(
         drawBorder(shape, 2.dp, borderColor)
     }
 
-/** Convenience: border and shadow from the Material roles; bevel colors still come from the caller (Agent B's extended colors). */
+/** Convenience: border from the Material roles; shadow (cardShadow at 4dp+, else shadow) and bevel from [pokiColors] unless given. */
 @Composable
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
     fill: Color = MaterialTheme.colorScheme.surface,
     shadowOffset: Dp = 4.dp,
     bevel: Boolean = false,
-    bevelHi: Color = Color.White.copy(alpha = 0.35f),
-    bevelLo: Color = Color.Black.copy(alpha = 0.2f),
+    bevelHi: Color = Color.Unspecified,
+    bevelLo: Color = Color.Unspecified,
     pressProgress: Float = 0f,
     enabled: Boolean = true,
-): Modifier = pixelSurface(
-    shape, fill, MaterialTheme.colorScheme.outline, MaterialTheme.colorScheme.scrim.copy(alpha = 0.35f),
-    shadowOffset, bevel, bevelHi, bevelLo, enabled = enabled, pressProgress = pressProgress,
-)
+): Modifier {
+    val p = MaterialTheme.pokiColors
+    return pixelSurface(
+        shape, fill, MaterialTheme.colorScheme.outline, if (shadowOffset >= 4.dp) p.cardShadow else p.shadow,
+        shadowOffset, bevel, bevelHi.takeOrElse { p.bevelHi }, bevelLo.takeOrElse { p.bevelLo },
+        enabled = enabled, pressProgress = pressProgress,
+    )
+}
 
 /**
  * Press progress 0..1 for [pixelSurface]: snaps in over 60ms in 2 steps, releases over 80ms; instant under reduced motion.
