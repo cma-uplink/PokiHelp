@@ -59,7 +59,8 @@ private fun chain(mods: List<Int>): Int = mods.fold(4096) { c, m -> (c * m + 204
 
 private fun cap(type: String) = type.lowercase().replaceFirstChar { it.uppercase() }
 
-private val SPREAD_TARGETS = setOf("allAdjacent", "allAdjacentFoes")
+/** Move targets that hit more than one Pokémon (spread moves). */
+val SPREAD_TARGETS = setOf("allAdjacent", "allAdjacentFoes")
 
 /**
  * Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage).

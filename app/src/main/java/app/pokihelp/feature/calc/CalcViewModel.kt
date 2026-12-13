@@ -1,0 +1,89 @@
+package app.pokihelp.feature.calc
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Field
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+
+enum class CalcSide { ATTACKER, DEFENDER }
+
+/** Everything the calc screen can ask for. Default bodies let previews pass `object : CalcActions {}`. */
+interface CalcActions {
+    fun onSpecies(side: CalcSide, id: String) {}
+    fun onMove(id: String) {}
+    fun onBoost(delta: Int) {}
+    fun onNature(side: CalcSide, nature: Nature) {}
+    fun onSp(side: CalcSide, stat: Stat, value: Int) {}
+    fun onItem(side: CalcSide, id: String?) {}
+    fun onBurned(side: CalcSide, burned: Boolean) {}
+    fun onIntimidate(on: Boolean) {}
+    fun onField(field: Field) {}
+    fun onTailwind(on: Boolean) {}
+    fun onSwap() {}
+}
+
+class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : ViewModel(), CalcActions {
+    private val roster = calcRoster(data)
+    private val attackers = attackerRoster(data, roster)
+    private val _state = MutableStateFlow<CalcUiState?>(null)
+
+    /** Null until the saved format is read, so a Singles user never sees a Doubles result first. */
+    val state: StateFlow<CalcUiState?> = _state.asStateFlow()
+
+    init {
+        // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
+        format.onEach { f ->
+            val doubles = f == BattleFormat.DOUBLES
+            _state.update { s ->
+                val i = s?.inputs ?: defaultInputs(data)
+                build(i.copy(field = i.field.copy(doubles = doubles)))
+            }
+        }.launchIn(viewModelScope)
+    }
+
+    private fun build(inputs: CalcInputs) = buildState(inputs, data, roster, attackers)
+    private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
+    private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
+        if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
+    }
+
+    override fun onSpecies(side: CalcSide, id: String) {
+        val species = data.speciesById[id] ?: return
+        if (side == CalcSide.ATTACKER && species !in attackers) return
+        editSide(side) { withSpecies(it, species, data) }
+    }
+
+    override fun onMove(id: String) {
+        if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
+        editSide(CalcSide.ATTACKER) { it.copy(moveId = id) }
+    }
+
+    override fun onBoost(delta: Int) = editSide(CalcSide.ATTACKER) { it.copy(boost = (it.boost + delta).coerceIn(-6, 6)) }
+    override fun onNature(side: CalcSide, nature: Nature) = editSide(side) { it.copy(nature = nature) }
+    override fun onSp(side: CalcSide, stat: Stat, value: Int) =
+        editSide(side) { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
+
+    override fun onItem(side: CalcSide, id: String?) {
+        if (id !in CALC_ITEMS) return
+        editSide(side) { s -> if (data.speciesById[s.speciesId]?.isMega == true) s else s.copy(item = id) }
+    }
+
+    // A burn only changes damage when its owner attacks, so the defender's burn is ignored.
+    override fun onBurned(side: CalcSide, burned: Boolean) {
+        if (side == CalcSide.ATTACKER) editSide(side) { it.copy(burned = burned) }
+    }
+    override fun onIntimidate(on: Boolean) = editSide(CalcSide.DEFENDER) { it.copy(intimidate = on) }
+    override fun onField(field: Field) = edit { it.copy(field = field.copy(doubles = it.field.doubles)) }
+    override fun onTailwind(on: Boolean) = edit { it.copy(tailwind = on) }
+    override fun onSwap() = edit(::swapSides)
+}

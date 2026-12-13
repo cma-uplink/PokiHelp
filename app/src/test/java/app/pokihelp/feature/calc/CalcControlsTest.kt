@@ -1,0 +1,45 @@
+package app.pokihelp.feature.calc
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CalcControlsTest {
+    private val data = RealData.data
+    private val roster = calcRoster(data)
+
+    @Test fun rosterFilterRanksPrefixFirstAndKeepsMegas() {
+        val ids = filterRoster(roster, "garch").map { it.id }
+        assertEquals("garchomp", ids.first())
+        assertTrue("garchompmega" in ids)
+        assertEquals(roster, filterRoster(roster, "  "))
+        assertFalse(filterRoster(roster, "aegislash").any { it.id == "aegislashblade" })
+        assertEquals("mrmime", filterRoster(roster, "mr mime").first().id) // punctuation-insensitive: "Mr. Mime"
+    }
+
+    @Test fun moveLines() {
+        assertEquals("100 BP · spread", moveLine(data.movesById.getValue("earthquake")))
+        assertEquals("120 BP", moveLine(data.movesById.getValue("flareblitz")))
+        assertEquals("Not supported yet", moveLine(data.movesById.getValue("lowkick")))
+    }
+
+    @Test fun spSummaryListsAllSix() {
+        assertEquals("2/32/0/0/0/32", spSummary(Stats(2, 32, 0, 0, 0, 32)))
+    }
+
+    @Test fun fieldSummaryNamesWhatIsOn() {
+        assertEquals("Doubles", fieldSummary(Field(), false))
+        assertEquals(
+            "Singles · Sun · Grassy Terrain · Reflect · Crit · Tailwind",
+            fieldSummary(Field(doubles = false, weather = Weather.SUN, terrain = Terrain.GRASSY, reflect = true, crit = true), true),
+        )
+        assertEquals("None", enumLabel(Weather.NONE))
+        assertEquals("Snow", enumLabel(Weather.SNOW))
+    }
+}

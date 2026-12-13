@@ -1,0 +1,201 @@
+package app.pokihelp.feature.calc
+
+import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.pokihelp.R
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.Motion
+import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.formatPercent
+import app.pokihelp.core.domain.damage.DamageResult
+
+/** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
+@Composable
+private fun countUp(target: Double): Double {
+    val resolver = LocalContext.current.contentResolver
+    val reduced = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    if (LocalInspectionMode.current || reduced) return target
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.countUpMs, easing = Motion.emphasizedDecelerate)) }
+    // Once settled, show the exact Double so the text matches the screen-reader label.
+    return if (anim.value == target.toFloat()) target else anim.value.toDouble()
+}
+
+@Composable
+internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val r = state.result
+    var showRolls by rememberSaveable { mutableStateOf(false) }
+    val min = countUp(r.minPercent)
+    val max = countUp(r.maxPercent)
+    Card(
+        modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
+    ) {
+        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    headline(state.attacker.species.name, state.move.name, state.defender.species.name),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                )
+                KoVerdictBadge(state.verdict.text, state.verdict.kind)
+            }
+            Text(
+                formatRange(min, max),
+                Modifier.semantics { contentDescription = "${formatRange(r.minPercent, r.maxPercent)} of HP" },
+                style = NumberStyle.copy(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                "${r.min}–${r.max} of ${r.defenderHp} HP · 16 rolls",
+                style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer.copy(alpha = 0.8f),
+            )
+            HpRollBar(r, state.sitrus)
+            Text(state.sentence, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            TextButton(
+                onClick = { showRolls = !showRolls },
+                modifier = Modifier.semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.textButtonColors(contentColor = c.onPrimaryContainer),
+            ) {
+                Text("All 16 damage rolls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Icon(painterResource(if (showRolls) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+            }
+            AnimatedVisibility(showRolls) { RollsGrid(r.rolls) }
+        }
+    }
+}
+
+/** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
+@Composable
+private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
+    val seg = hpSegments(r.min, r.max, r.defenderHp)
+    val types = LocalPokiTypeColors.current
+    val safe = types["grass"].accent
+    val hatch = types["electric"].chip
+    val stripe = Color.Black.copy(alpha = 0.25f)
+    val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
+    val tick = MaterialTheme.colorScheme.onPrimaryContainer
+    val desc = "HP left after the hit: ${formatPercent(seg.safe * 100)} to ${formatPercent(seg.rollEnd * 100)}"
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).semantics { contentDescription = desc }) {
+            val x0 = size.width * seg.safe.toFloat()
+            val x1 = size.width * seg.rollEnd.toFloat()
+            drawRect(track)
+            drawRect(safe, size = Size(x0, size.height))
+            clipRect(left = x0, right = x1) {
+                drawRect(hatch, topLeft = Offset(x0, 0f), size = Size(x1 - x0, size.height))
+                var x = x0 - size.height
+                while (x < x1) {
+                    drawLine(stripe, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 2.dp.toPx())
+                    x += 6.dp.toPx()
+                }
+            }
+            if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("HP left after hit", style = MaterialTheme.typography.labelMedium)
+            if (sitrus) Text("Sitrus at 50%", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun RollsGrid(rolls: List<Int>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rolls.chunked(8).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                row.forEach { Text(it.toString(), Modifier.weight(1f), style = NumberStyle.copy(fontSize = 14.sp), textAlign = TextAlign.Center) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (String?) -> Unit) {
+    if (options.isEmpty()) return // a Mega holds its stone
+    val c = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "SAME HIT, DIFFERENT ITEM", Modifier.padding(horizontal = 16.dp).semantics { heading() },
+            style = MaterialTheme.typography.labelMedium,
+        )
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { o ->
+                val on = o.id == selected
+                OutlinedCard(
+                    onClick = { onSelect(o.id) },
+                    modifier = Modifier.widthIn(min = 120.dp).semantics { this.selected = on },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
+                            style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}

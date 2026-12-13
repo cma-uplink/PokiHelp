@@ -72,4 +72,12 @@ class KoChanceTest {
         assertEquals("99.9% chance to 4HKO", verdict(KoResult(4, 65535.0 / 65536)))
         assertEquals("0.1% chance to 4HKO", verdict(KoResult(4, 1.0 / 65536)))
     }
+
+    @Test fun verdictKinds() {
+        assertEquals(VerdictKind.SURVIVES, verdictKind(null))
+        assertEquals(VerdictKind.OHKO, verdictKind(KoResult(1, 1.0)))
+        assertEquals(VerdictKind.GUARANTEED, verdictKind(KoResult(2, 1.0)))
+        assertEquals(VerdictKind.CHANCE, verdictKind(KoResult(1, 0.5)))
+        assertEquals(VerdictKind.CHANCE, verdictKind(KoResult(2, 20.0 / 256)))
+    }
 }

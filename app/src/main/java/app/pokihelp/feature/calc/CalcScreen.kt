@@ -1,0 +1,111 @@
+package app.pokihelp.feature.calc
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.R
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.ui.LocalAppContainer
+
+@Composable
+fun CalcScreen(data: GameData, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    val vm: CalcViewModel = viewModel(
+        key = "calc-${data.dataVersion}",
+        factory = viewModelFactory { initializer { CalcViewModel(data, container.preferences.format) } },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    state?.let { CalcContent(it, vm, onMessage, modifier) }
+}
+
+private val TOOLS = listOf("Damage", "SP Optimizer", "Speed tiers", "Threat matrix", "Benchmarks")
+
+@Composable
+internal fun ToolsRow(onMessage: (String) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TOOLS.forEachIndexed { i, name ->
+            FilterChip(
+                selected = i == 0,
+                onClick = { if (i > 0) onMessage("$name is coming soon") },
+                label = { Text(name) },
+                leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
+            )
+        }
+    }
+}
+
+private enum class Picker { ATTACKER, DEFENDER, MOVE }
+
+@Composable
+fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false) {
+    var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+    val card = Modifier.padding(horizontal = 16.dp)
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ToolsRow(onMessage)
+        ResultCard(state, card)
+        ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
+        Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
+            SwapButton(state.canSwap, actions::onSwap)
+            DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
+        }
+        FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
+        Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Placeholders until combo calcs and saved benchmarks exist.
+            OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Combo") }
+            Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save benchmark") }
+        }
+        Text(
+            "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",
+            card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    when (picker) {
+        Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
+        Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
+        Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null })
+        null -> {}
+    }
+}
+
+@Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcLight() =
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+@Preview(showBackground = true, heightDp = 2800, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcDark() =
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+@Preview(showBackground = true, heightDp = 3000) @Composable private fun CalcFieldOpenLight() =
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+@Preview(showBackground = true, heightDp = 3000, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcFieldOpenDark() =
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
