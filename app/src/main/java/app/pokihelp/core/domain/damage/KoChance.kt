@@ -40,3 +40,13 @@ fun verdict(ko: KoResult?, maxHits: Int = 4): String {
     // Clamp so a near-certain result never reads "100.0%" and a tiny one never reads "0.0%".
     else String.format(Locale.ROOT, "%.1f%% chance to %s", (ko.chance * 100).coerceIn(0.1, 99.9), n)
 }
+
+/** Badge style for a verdict: Guaranteed OHKO, Guaranteed nHKO, a % chance, or no KO. */
+enum class VerdictKind { OHKO, GUARANTEED, CHANCE, SURVIVES }
+
+fun verdictKind(ko: KoResult?): VerdictKind = when {
+    ko == null -> VerdictKind.SURVIVES
+    ko.chance < 1.0 -> VerdictKind.CHANCE
+    ko.hits == 1 -> VerdictKind.OHKO
+    else -> VerdictKind.GUARANTEED
+}
