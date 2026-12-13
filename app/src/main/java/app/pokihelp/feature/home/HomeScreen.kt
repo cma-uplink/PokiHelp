@@ -131,7 +131,7 @@ fun HomeContent(
             } else if (r != null) searchGroups(r, h) { onMessage("Details arrive with the Dex") }
             return@LazyColumn
         }
-        item { RegulationCard(state.regulation, onOpenRegulation, h) }
+        item { RegulationCard(state.regulation, state.rules, onOpenRegulation, h) }
         state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById, h) } }
         state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
         item { SectionHeader("My teams", h) }

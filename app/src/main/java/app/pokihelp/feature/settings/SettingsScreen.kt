@@ -1,6 +1,7 @@
 package app.pokihelp.feature.settings
 
 import android.os.Build
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,11 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,7 +56,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onDynamicColor = vm::setDynamicColor, onFormat = vm::setFormat,
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
-        onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall,
+        onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
         modifier = modifier,
     )
 }
@@ -63,7 +66,7 @@ fun SettingsContent(
     theme: ThemeMode, dynamicColor: Boolean, format: BattleFormat, dataText: String, checkingData: Boolean,
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
     onTheme: (ThemeMode) -> Unit, onDynamicColor: (Boolean) -> Unit, onFormat: (BattleFormat) -> Unit,
-    onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit,
+    onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -99,7 +102,7 @@ fun SettingsContent(
         item { HorizontalDivider(Modifier.padding(vertical = 16.dp)) }
 
         section("About")
-        item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall) }
+        item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
         item { HorizontalDivider(Modifier.padding(vertical = 16.dp)) }
 
         section("Notifications & backup")
@@ -141,12 +144,16 @@ private fun LazyListScope.section(title: String) = item {
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked, onChange)
+        Switch(checked, onCheckedChange = null)
     }
 }
 
@@ -167,7 +174,7 @@ private fun DisabledRow(title: String, subtitle: String) {
 @Composable
 private fun AppUpdateRow(
     versionName: String, updaterEnabled: Boolean, state: UpdateState,
-    onCheck: () -> Unit, onUpdate: () -> Unit, onConfirm: () -> Unit,
+    onCheck: () -> Unit, onUpdate: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("App version", style = MaterialTheme.typography.bodyLarge)
@@ -191,6 +198,9 @@ private fun AppUpdateRow(
             is UpdateState.AwaitingConfirmation -> ActionLine("Ready to install", "Finish installing", onConfirm)
             is UpdateState.Failed -> ActionLine(state.message, "Retry", onUpdate)
         }
+        if (state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation) {
+            TextButton(onDismiss) { Text("Cancel") }
+        }
     }
 }
 
@@ -213,7 +223,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
     Surface {
         SettingsContent(
             ThemeMode.SYSTEM, true, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
-            {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }

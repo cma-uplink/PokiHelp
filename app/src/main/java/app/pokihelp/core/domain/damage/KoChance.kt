@@ -33,8 +33,8 @@ fun koChance(rolls: List<Int>, hp: Int, maxHits: Int = 4, sitrus: Boolean = fals
     return null
 }
 
-fun verdict(ko: KoResult?): String {
-    if (ko == null) return "Not a KO within 4 hits"
+fun verdict(ko: KoResult?, maxHits: Int = 4): String {
+    if (ko == null) return "Not a KO within $maxHits hits"
     val n = if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"
     return if (ko.chance >= 1.0) "Guaranteed $n"
     // Clamp so a near-certain result never reads "100.0%" and a tiny one never reads "0.0%".

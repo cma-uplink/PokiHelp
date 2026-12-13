@@ -41,6 +41,7 @@ class KoChanceTest {
         assertNull(koChance(List(16) { 10 }, 100)) // needs 10 hits
         assertEquals(KoResult(10, 1.0), koChance(List(16) { 10 }, 100, maxHits = 10))
         assertEquals("Not a KO within 4 hits", verdict(null))
+        assertEquals("Not a KO within 6 hits", verdict(null, 6))
     }
 
     @Test fun sitrusTurnsTwoHkoIntoThreeHko() {

@@ -42,15 +42,15 @@
 - Never invent game data. Data comes from `GameData`, from computations on it, or from `core/data/sample/*.json` (handoff values only). Placeholders (regulation end date, latest tournament) are clearly marked empty states.
 - Disclaimer text, exact: "Not affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company."
 - Signing key fingerprint (SHA-256), public: `DC:2C:07:F3:8B:F5:66:C2:C0:BD:A5:B0:31:17:BF:54:57:99:52:87:63:11:C8:DD:9B:60:F3:FF:07:1A:18:69`.
-- The local keystore is in `C:/Claude Projects/PokiHelp-signing/`:
-  - `pokihelp-release.p12`, alias `pokihelp`.
-  - The password is on the `Store password:` line of `KEY-INFO.txt`.
+- The local keystore is kept outside the repo; the owner keeps a backup:
+  - Keystore `pokihelp-release.p12`, alias `pokihelp`.
+  - The owner holds the password locally.
   - Never print the password, commit it, or copy the keystore into the repo.
 - Releases repo: `cma-uplink/PokiHelp`. The latest-release API URL is `https://api.github.com/repos/cma-uplink/PokiHelp/releases/latest`.
 - Version: `versionCode = major*10000 + minor*100 + patch`. This plan ships `0.2.0`, which is versionCode 200.
 - Local environment:
-  - Always set `JAVA_HOME=C:/Java/jdk-17`. The `java` on PATH is 1.8.
-  - Android SDK: `C:/Android/Sdk`.
+  - Always set `JAVA_HOME` to a JDK 17. The `java` on PATH is 1.8.
+  - Android SDK: the local install.
   - Emulator: use the existing AVD `cma_16` only. Never create, modify, wipe or delete AVDs.
   - You may install and uninstall `app.pokihelp` on the emulator.
 - Commits:
@@ -201,13 +201,13 @@ jobs:
 
 `apksigner` prints the digest as lowercase hex with no colons. This is the global-constraint fingerprint with the colons removed. Confirm the exact output format on the local run in Step 7, and adjust the pattern if `apksigner` prints it differently.
 
-- [ ] **Step 6: Verify the YAML parses.** Run `node -e "require('yaml').parse(require('fs').readFileSync('.github/workflows/release.yml','utf8'))"`. The `yaml` package is in `<scratchpad-dir>/node_modules`, so set `NODE_PATH` to that folder.
+- [ ] **Step 6: Verify the YAML parses.** Run `node -e "require('yaml').parse(require('fs').readFileSync('.github/workflows/release.yml','utf8'))"`. Install the `yaml` package in a scratch folder and set `NODE_PATH` to it.
 
 - [ ] **Step 7: Build a signed release locally and check it.**
-  - Read the password from `KEY-INFO.txt` into a shell variable without echoing it.
-  - Export `SIGNING_KEYSTORE_PATH="C:/Claude Projects/PokiHelp-signing/pokihelp-release.p12"`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD` and `SIGNING_KEY_ALIAS=pokihelp`.
+  - Read the password from the owner's local store into a shell variable without echoing it.
+  - Export `SIGNING_KEYSTORE_PATH` (path to the local keystore), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_PASSWORD` and `SIGNING_KEY_ALIAS=pokihelp`.
   - Run `./gradlew assembleRelease`.
-  - Run `apksigner verify --print-certs` from `C:/Android/Sdk/build-tools/<latest>`. The SHA-256 must match the fingerprint.
+  - Run `apksigner verify --print-certs` from the SDK's `build-tools/<latest>`. The SHA-256 must match the fingerprint.
   - Boot `cma_16`.
   - Run `adb uninstall app.pokihelp`. A debug install has a different key, so this uninstall is expected.
   - Install the release APK, launch it, and confirm it doesn't crash: the status screen shows the data counts. This proves R8 didn't break serialization.

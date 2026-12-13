@@ -3,6 +3,7 @@ package app.pokihelp.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.data.sample.SampleRepository
@@ -34,6 +35,7 @@ data class HomeUiState(
     val query: String = "",
     val results: SearchResults? = null,
     val regulation: String = "",
+    val rules: Rules = Rules(50, 32, 66),
     val meta: MetaSnapshot? = null,
     val metaSource: MetaSource = MetaSource.TOURNAMENT,
     val quiz: QuizQuestion? = null,
@@ -53,7 +55,7 @@ class HomeViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         HomeUiState(
-            loading = false, regulation = data.regulation,
+            loading = false, regulation = data.regulation, rules = data.rules,
             meta = runCatching { sample.meta() }.getOrNull(),
             quiz = dailyQuiz(data, epochDay),
             sampleTeam = runCatching { sample.team() }.getOrNull(),

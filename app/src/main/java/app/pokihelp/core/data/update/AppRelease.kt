@@ -3,9 +3,17 @@ package app.pokihelp.core.data.update
 import app.pokihelp.core.data.GameJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Only APKs from this repo's own releases are ever downloaded (trust boundary). */
 const val RELEASE_DOWNLOAD_PREFIX = "https://github.com/cma-uplink/PokiHelp/releases/download/"
+
+/** Parsed, not prefix-matched, so `..` and `%2e%2e` path tricks cannot escape the repo's releases. */
+fun isTrustedReleaseUrl(url: String): Boolean {
+    val u = url.toHttpUrlOrNull() ?: return false
+    return u.scheme == "https" && u.host == "github.com" &&
+        u.pathSegments.take(4) == listOf("cma-uplink", "PokiHelp", "releases", "download")
+}
 
 data class AppRelease(
     val versionName: String,
@@ -45,7 +53,7 @@ fun parseRelease(json: String): AppRelease? {
     val r = runCatching { GameJson.decodeFromString<GhRelease>(json) }.getOrNull() ?: return null
     if (r.draft || r.prerelease) return null
     val code = versionCodeOf(r.tag) ?: return null
-    val apk = r.assets.firstOrNull { it.name.endsWith(".apk") && it.url.startsWith(RELEASE_DOWNLOAD_PREFIX) }
+    val apk = r.assets.firstOrNull { it.name.endsWith(".apk") && isTrustedReleaseUrl(it.url) }
         ?: return null
     return AppRelease(
         versionName = r.tag.trim().removePrefix("v"),

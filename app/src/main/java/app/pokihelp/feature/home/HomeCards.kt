@@ -43,6 +43,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.R
+import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.data.sample.SampleTeam
@@ -110,7 +111,7 @@ fun UpdateCard(
 }
 
 @Composable
-fun RegulationCard(regulation: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RegulationCard(regulation: String, rules: Rules, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val short = regulation.removePrefix("Reg ")
     Card(
         onClick, modifier.fillMaxWidth(),
@@ -123,7 +124,7 @@ fun RegulationCard(regulation: String, onClick: () -> Unit, modifier: Modifier =
             Column(Modifier.weight(1f)) {
                 Text("ACTIVE REGULATION", style = MaterialTheme.typography.labelMedium)
                 Text("Regulation $short", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Champions · Level 50 · 66 SP", style = MaterialTheme.typography.bodyMedium)
+                Text("Champions · Level ${rules.level} · ${rules.maxSpTotal} SP", style = MaterialTheme.typography.bodyMedium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(painterResource(R.drawable.ic_info), null, Modifier.size(16.dp))
                     Text("End date not announced yet", style = MaterialTheme.typography.bodyMedium)

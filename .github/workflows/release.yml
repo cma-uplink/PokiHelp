@@ -34,7 +34,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.p12" ./gradlew testReleaseUnitTest assembleRelease
+        run: SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/release.p12" ./gradlew testDebugUnitTest assembleRelease
       - name: Verify signing certificate
         run: |
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"

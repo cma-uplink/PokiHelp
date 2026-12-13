@@ -1,5 +1,7 @@
 package app.pokihelp.feature.regulation
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,15 +21,15 @@ import app.pokihelp.core.designsystem.components.SectionCard
 
 @Composable
 fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(regulation, style = MaterialTheme.typography.headlineSmall)
         SectionCard("Schedule") {
             EmptyState(R.drawable.ic_info, "End date not announced yet", "We will show it here once it is published.")
         }
         SectionCard("Rules") {
             Text("Level ${rules.level}", style = MaterialTheme.typography.bodyLarge)
-            Text("${rules.maxSpPerStat} per stat", style = MaterialTheme.typography.bodyLarge)
-            Text("${rules.maxSpTotal} total", style = MaterialTheme.typography.bodyLarge)
+            Text("${rules.maxSpPerStat} SP per stat", style = MaterialTheme.typography.bodyLarge)
+            Text("${rules.maxSpTotal} SP total", style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

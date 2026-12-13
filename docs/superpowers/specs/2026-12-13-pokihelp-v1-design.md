@@ -280,4 +280,4 @@ These amendments override earlier sections where they conflict.
   - Failures (offline, download error, bad digest, install refused) never crash. They show an error state with Retry on the update card.
   - The updater runs only in `release` builds (`BuildConfig.UPDATER_ENABLED`). Debug builds are signed with a throwaway key and cannot update a release install.
   - A future Play Store build must leave the updater out entirely. Google Play policy forbids self-updating apps, and Play delivers the updates there.
-- **Signing key:** the keystore lives outside the repo (`C:\Claude Projects\PokiHelp-signing\`) and in GitHub secrets. The user keeps a backup. If it is lost, existing installs cannot be updated and must be reinstalled.
+- **Signing key:** the keystore is kept outside the repo and in GitHub secrets. The user keeps a backup. If it is lost, existing installs cannot be updated and must be reinstalled.

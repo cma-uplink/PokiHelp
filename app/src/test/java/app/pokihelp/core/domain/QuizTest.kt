@@ -38,7 +38,7 @@ class QuizTest {
     @Test fun defenderIsLegalNonMega() {
         (0L until 200L).forEach {
             val d = dailyQuiz(data, it).defender
-            assertFalse(d.isUpcoming); assertFalse(d.isMega)
+            assertFalse(d.isUpcoming); assertFalse(d.isMega); assertFalse(d.isBattleOnly)
         }
     }
 

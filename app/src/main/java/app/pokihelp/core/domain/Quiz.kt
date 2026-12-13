@@ -20,7 +20,7 @@ fun multiplierText(m: Double): String = when (m) {
 
 fun dailyQuiz(data: GameData, epochDay: Long): QuizQuestion {
     val rnd = Random(epochDay)
-    val pool = data.species.filter { !it.isUpcoming && !it.isMega }.sortedBy { it.id }
+    val pool = data.species.filter { !it.isUpcoming && !it.isMega && !it.isBattleOnly }.sortedBy { it.id }
     val defender = pool[rnd.nextInt(pool.size)]
     val matchups = defensiveMatchups(data.typeChart, defender.types)
     val wantInteresting = rnd.nextInt(3) != 0
