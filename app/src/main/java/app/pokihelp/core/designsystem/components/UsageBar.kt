@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -20,16 +21,16 @@ import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.PokiHelpTheme
 
 @Composable
-fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier) {
+fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Text(formatPercent(percent), style = NumberStyle.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontWeight = FontWeight.SemiBold))
         }
         LinearProgressIndicator(
             progress = { (percent / 100.0).toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(8.dp).clip(MaterialTheme.shapes.extraSmall),
-            color = MaterialTheme.colorScheme.primary,
+            color = color,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             gapSize = 0.dp,
             drawStopIndicator = {},

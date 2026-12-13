@@ -29,5 +29,6 @@ val PokiTypography = Typography(
     labelMedium = TextStyle(fontWeight = FontWeight(600), fontSize = 12.sp, lineHeight = 16.sp),
 )
 
-/** Tabular mono for stats and numbers. */
-val NumberStyle = TextStyle(fontFamily = MonoFamily, fontFeatureSettings = "tnum")
+/** Tabular figures for stats and numbers. */
+// Roboto Mono gave the "." a full cell ("63 . 8%"); Flex with tabular figures keeps digits aligned and the point tight.
+val NumberStyle = TextStyle(fontFamily = FlexFamily, fontFeatureSettings = "tnum")

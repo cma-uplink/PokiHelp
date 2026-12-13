@@ -155,7 +155,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                     composable(Routes.HOME) {
                         data?.let {
                             HomeScreen(
-                                it, searchRequests.receiveAsFlow(),
+                                it, remember(searchRequests) { searchRequests.receiveAsFlow() },
                                 onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                                 onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                             )

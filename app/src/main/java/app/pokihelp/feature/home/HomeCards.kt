@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +48,7 @@ import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.data.sample.SampleTeam
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -54,7 +56,7 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.domain.QuizQuestion
 
-private fun UpdateState.shownRelease(): AppRelease? = when (this) {
+internal fun UpdateState.shownRelease(): AppRelease? = when (this) {
     is UpdateState.Available -> release
     is UpdateState.Downloading -> release
     is UpdateState.Installing -> release
@@ -77,7 +79,7 @@ fun UpdateCard(
         else -> "PokiHelp ${release.versionName} is available"
     }
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
-        Column(Modifier.padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_system_update), null, Modifier.size(24.dp))
                 Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
@@ -114,7 +116,7 @@ fun RegulationCard(regulation: String, onClick: () -> Unit, modifier: Modifier =
         onClick, modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
                 Text(short, color = MaterialTheme.colorScheme.onTertiary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
@@ -137,25 +139,24 @@ fun MetaCard(
     meta: MetaSnapshot, source: MetaSource, onSource: (MetaSource) -> Unit,
     speciesById: Map<String, Species>, modifier: Modifier = Modifier,
 ) {
-    SectionCard(
-        "Meta snapshot", modifier,
-        trailing = {
-            Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
-                Text("Sample data", Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+    SectionCard(null, modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Meta snapshot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                Text("Sample data", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-    ) {
-        SegmentedControl(
-            listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
-            Modifier.fillMaxWidth(),
-        )
+            SegmentedControl(
+                listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
+                Modifier.width(200.dp), showCheck = false,
+            )
+        }
         val rows = if (source == MetaSource.TOURNAMENT) meta.tournament else meta.ladder
         rows.take(3).forEachIndexed { i, e ->
             val sp = speciesById[e.speciesId] ?: return@forEachIndexed
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("${i + 1}", Modifier.width(16.dp), style = MaterialTheme.typography.labelLarge)
-                SpriteDisc(sp.spriteId, sp.types.first(), 48.dp, contentDescription = null)
-                UsageBar(sp.name, e.percent, Modifier.weight(1f))
+                SpriteDisc(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+                UsageBar(sp.name, e.percent, Modifier.weight(1f), LocalPokiTypeColors.current[sp.types.first()].accent)
             }
         }
         Text(
@@ -171,7 +172,7 @@ private fun optionLabel(m: Double) = "×" + when (m) { 0.25 -> "¼"; 0.5 -> "½"
 @Composable
 fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, modifier: Modifier = Modifier) {
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Daily quiz", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -202,14 +203,16 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     }
                     Surface(
                         onClick = { onAnswer(o) }, enabled = answer == null,
-                        modifier = Modifier.heightIn(min = 48.dp).width(72.dp),
+                        modifier = Modifier.heightIn(min = 44.dp).width(60.dp).semantics {
+                            if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
+                        },
                         shape = MaterialTheme.shapes.small, color = container, contentColor = MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             if (correct) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp))
                             if (wrong) Icon(painterResource(R.drawable.ic_cancel), null, Modifier.size(16.dp))
-                            Text(optionLabel(o), Modifier.padding(start = if (correct || wrong) 4.dp else 0.dp), style = MaterialTheme.typography.titleMedium)
+                            Text(optionLabel(o), Modifier.padding(start = if (correct || wrong) 2.dp else 0.dp), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -228,10 +231,10 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
 
 @Composable
 fun TeamsRow(team: SampleTeam?, speciesById: Map<String, Species>, onClick: () -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)) {
         if (team != null) item {
             Card(onClick, Modifier.width(260.dp), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(team.name, style = MaterialTheme.typography.titleMedium)
                         Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
@@ -281,7 +284,7 @@ fun LearnGrid(onTap: () -> Unit) {
 @Composable
 private fun LearnTileCard(t: LearnTile, onTap: () -> Unit, modifier: Modifier) {
     Card(onTap, modifier, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(t.icon), null, tint = MaterialTheme.colorScheme.primary)
             Text(t.title, style = MaterialTheme.typography.titleSmall)
         }

@@ -2,6 +2,7 @@ package app.pokihelp.feature.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,7 +86,7 @@ fun HomeScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(searchRequests) {
         searchRequests.collect {
-            runCatching { focus.requestFocus() }
+            focus.requestFocus()
             keyboard?.show()
         }
     }
@@ -118,31 +119,34 @@ fun HomeContent(
         return
     }
     val searching = state.query.isNotBlank()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate) }
-        item { SearchBar(state.query, onQuery, focus) }
+    val h = Modifier.padding(horizontal = 16.dp)
+    Column(modifier.fillMaxSize()) {
+    Box(h.padding(top = 4.dp, bottom = 8.dp)) { SearchBar(state.query, onQuery, focus) }
+    LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
         if (searching) {
             val r = state.results
             if (r != null && r.isEmpty) item {
-                EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.")
-            } else if (r != null) searchGroups(r) { onMessage("Details arrive with the Dex") }
+                EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
+            } else if (r != null) searchGroups(r, h) { onMessage("Details arrive with the Dex") }
             return@LazyColumn
         }
-        item { RegulationCard(state.regulation, onOpenRegulation) }
-        state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById) } }
-        state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer) } }
-        item { SectionHeader("My teams") }
+        item { RegulationCard(state.regulation, onOpenRegulation, h) }
+        state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById, h) } }
+        state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
+        item { SectionHeader("My teams", h) }
         item { TeamsRow(state.sampleTeam, state.speciesById) { onMessage("Team builder arrives soon") } }
-        item { SectionHeader("Learn") }
-        item { LearnGrid { onMessage("Guides arrive soon") } }
-        item { SectionHeader("Latest tournament") }
-        item { TournamentCard() }
+        item { SectionHeader("Learn", h) }
+        item { Box(h) { LearnGrid { onMessage("Guides arrive soon") } } }
+        item { SectionHeader("Latest tournament", h) }
+        item { Box(h) { TournamentCard() } }
+    }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+private fun SectionHeader(text: String, modifier: Modifier) =
+    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
@@ -164,9 +168,9 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
     )
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, onTap: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onTap: () -> Unit) {
     if (r.species.isNotEmpty()) item {
-        SectionCard("Pokémon · ${r.species.size}") {
+        SectionCard("Pokémon · ${r.species.size}", h) {
             r.species.forEach { s ->
                 ResultRow(onTap) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
@@ -177,7 +181,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
         }
     }
     if (r.moves.isNotEmpty()) item {
-        SectionCard("Moves · ${r.moves.size}") {
+        SectionCard("Moves · ${r.moves.size}", h) {
             r.moves.forEach { m ->
                 ResultRow(onTap) {
                     TypeChip(m.type, size = ChipSize.Sm)
@@ -188,12 +192,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
         }
     }
     if (r.abilities.isNotEmpty()) item {
-        SectionCard("Abilities · ${r.abilities.size}") {
+        SectionCard("Abilities · ${r.abilities.size}", h) {
             r.abilities.forEach { a -> NamedDescRow(a.name, a.desc, onTap) }
         }
     }
     if (r.items.isNotEmpty()) item {
-        SectionCard("Items · ${r.items.size}") {
+        SectionCard("Items · ${r.items.size}", h) {
             r.items.forEach { i -> NamedDescRow(i.name, i.desc, onTap) }
         }
     }
