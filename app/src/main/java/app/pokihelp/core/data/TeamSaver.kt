@@ -52,6 +52,9 @@ class TeamSaver(
         }
     }
 
+    /** A rename from the list also renames the pending copy, so an older unsaved copy can't put the old name back. */
+    fun rename(id: String, name: String) = _pending.update { p -> p[id]?.let { p + (id to it.copy(name = name)) } ?: p }
+
     fun save(team: Team) {
         _pending.update { it + (team.id to team) }
         wake.trySend(Unit)

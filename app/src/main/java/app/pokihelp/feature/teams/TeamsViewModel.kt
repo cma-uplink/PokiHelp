@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.TeamsStore
@@ -29,7 +30,7 @@ data class ImportedTeam(val id: String, val notes: List<String>)
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
-class TeamsViewModel(private val data: GameData, private val store: TeamsStore) : ViewModel() {
+class TeamsViewModel(private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver) : ViewModel() {
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -72,6 +73,7 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore) 
 
     fun rename(id: String, name: String) {
         val n = name.trim().ifEmpty { return }
+        saver.rename(id, n)
         write { list -> list.map { if (it.id == id) it.copy(name = n) else it } }
     }
 
@@ -85,7 +87,8 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore) 
         var removed: RemovedTeam? = null
         write(onSaved = { removed?.let(onDeleted) }) { list ->
             val i = list.indexOfFirst { it.id == id }
-            if (i < 0) list else { removed = RemovedTeam(list[i], i); list.filterIndexed { j, _ -> j != i } }
+            // Undo brings back the newest copy, including edits still waiting to be saved.
+            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id] ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
         }
     }
 

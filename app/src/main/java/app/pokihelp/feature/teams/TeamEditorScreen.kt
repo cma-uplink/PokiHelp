@@ -119,7 +119,7 @@ fun TeamEditorContent(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
-            if (saveFailed) NoteRow("Couldn't save. Retrying… Your changes are kept on this screen.")
+            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
             PixelButton("Copy as Showdown text", onExport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }

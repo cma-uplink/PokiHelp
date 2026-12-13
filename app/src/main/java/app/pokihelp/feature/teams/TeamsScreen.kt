@@ -62,7 +62,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     val container = LocalAppContainer.current
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams) } },
+        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver) } },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
     val imported by vm.imported.collectAsStateWithLifecycle()

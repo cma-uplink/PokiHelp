@@ -2,7 +2,10 @@ package app.pokihelp.feature.teams
 
 import app.pokihelp.FlakyStore
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +29,7 @@ class TeamsViewModelTest {
     @Test fun failedWritesSayCouldntSaveAndDoNotNavigate() = runBlocking {
         val flaky = FlakyStore(failWrites = 2)
         val store = TeamsStore(flaky)
-        val vm = TeamsViewModel(RealData.data, store)
+        val vm = TeamsViewModel(RealData.data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)))
         var opened = false
         vm.create { opened = true }
         assertEquals(SAVE_FAILED_MESSAGE, withTimeout(5_000) { vm.messages.first() })
@@ -43,7 +46,7 @@ class TeamsViewModelTest {
     @Test fun undoAfterAFailedRestoreCanBeRetried() = runBlocking {
         val flaky = FlakyStore()
         val store = TeamsStore(flaky)
-        val vm = TeamsViewModel(RealData.data, store)
+        val vm = TeamsViewModel(RealData.data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)))
         val created = CompletableDeferred<String>()
         vm.create { created.complete(it) }
         val removed = CompletableDeferred<RemovedTeam>()
@@ -56,5 +59,38 @@ class TeamsViewModelTest {
         assertTrue(store.teams.first().teams.isEmpty())
         vm.restore(r) {}
         assertEquals(listOf(r.team), withTimeout(5_000) { store.teams.first { it.teams.isNotEmpty() } }.teams)
+    }
+
+    /** Saves fail, so the editor's copy (old name, new species) stays pending in the saver. */
+    private suspend fun pendingSetup(): Triple<FlakyStore, TeamsStore, TeamSaver> {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "Old")) }
+        // A slow retry, so the list action below lands before the saver writes its older copy.
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 500L }
+        flaky.failWrites.set(Int.MAX_VALUE)
+        val stored = store.teams.first().teams.single()
+        saver.save(stored.copy(slots = stored.slots.mapIndexed { i, s -> if (i == 0) s.copy(speciesId = "garchomp") else s }))
+        withTimeout(5_000) { saver.failing.first { "a" in it } }
+        return Triple(flaky, store, saver)
+    }
+
+    @Test fun listRenameIsNotUndoneByAnOlderPendingEditorCopy() = runBlocking {
+        val (flaky, store, saver) = pendingSetup()
+        flaky.failWrites.set(0) // disk recovers; the rename lands before the saver's next retry
+        TeamsViewModel(RealData.data, store, saver).rename("a", "New")
+        withTimeout(5_000) { saver.pending.first { it.isEmpty() } }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[0].speciesId != null } }.teams.single()
+        assertEquals("New", saved.name) // the rename stays
+        assertEquals("garchomp", saved.slots[0].speciesId) // and so does the editor's edit
+    }
+
+    @Test fun undoAfterDeleteBringsBackTheUnsavedEdits() = runBlocking {
+        val (flaky, store, saver) = pendingSetup()
+        flaky.failWrites.set(0)
+        val vm = TeamsViewModel(RealData.data, store, saver)
+        val removed = CompletableDeferred<RemovedTeam>()
+        vm.delete("a") { removed.complete(it) }
+        assertEquals("garchomp", withTimeout(5_000) { removed.await() }.team.slots[0].speciesId)
     }
 }
