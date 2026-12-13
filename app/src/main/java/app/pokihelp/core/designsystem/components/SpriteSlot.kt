@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.RectangleShape
@@ -31,6 +34,9 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.domain.Sprites
+import coil3.compose.AsyncImage
+import coil3.network.HttpException
+import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 
 /** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
@@ -69,14 +75,27 @@ fun SpriteSlot(
                     contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
                 )
             }
-            if (style == SpriteStyle.Smooth) smooth() else {
-                val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
-                val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * Sprites.integerScale(Sprites.GEN5_PX, boxPx)).toDp() }
+            val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
+            val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
+            val url = Sprites.gen5(spriteId, shiny)
+            var useHome by remember(url) { mutableStateOf(Sprites.isGen5Missing(url)) }
+            var loaded by remember(url) { mutableStateOf(false) }
+            // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render.
+            if (style == SpriteStyle.Smooth || scale == 0 || useHome) smooth() else {
+                if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
+                val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * scale).toDp() }
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
-                SubcomposeAsyncImage(
-                    model = Sprites.gen5(spriteId, shiny), contentDescription = null, modifier = Modifier.requiredSize(drawDp),
+                AsyncImage(
+                    model = url, contentDescription = null, modifier = Modifier.requiredSize(drawDp),
                     contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None,
-                    loading = { silhouette() }, error = { smooth() }, // no gen5 art (e.g. new Champions forms) -> HOME render
+                    onState = {
+                        if (it is AsyncImagePainter.State.Success) loaded = true
+                        if (it is AsyncImagePainter.State.Error) {
+                            // Only a 404 means "no gen5 art"; offline/transient errors still fall back but aren't remembered.
+                            if ((it.result.throwable as? HttpException)?.response?.code == 404) Sprites.markGen5Missing(url)
+                            useHome = true
+                        }
+                    },
                 )
             }
         }

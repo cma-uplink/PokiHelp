@@ -22,4 +22,18 @@ class SpritesTest {
         assertEquals(2, Sprites.integerScale(96, 192))
         assertEquals(4, Sprites.integerScale(96, 400))
     }
+
+    @Test fun pixelScale() {
+        assertEquals(0, Sprites.pixelScale(96, 71))
+        assertEquals(1, Sprites.pixelScale(96, 72))
+        assertEquals(2, Sprites.pixelScale(96, 200))
+    }
+
+    @Test fun missingGen5Set() {
+        val u = Sprites.gen5("mega-z-test", shiny = false)
+        assertEquals(false, Sprites.isGen5Missing(u))
+        Sprites.markGen5Missing(u)
+        assertEquals(true, Sprites.isGen5Missing(u))
+        assertEquals(false, Sprites.isGen5Missing(Sprites.gen5("mega-z-test", shiny = true)))
+    }
 }
