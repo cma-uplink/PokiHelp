@@ -75,7 +75,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
         Box(Modifier.widthIn(min = 48.dp).height(44.dp).pixelSurface(
             shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 0.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(0.dp), ramp = slabRampFor(c.inverseSurface),
+            depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
             Text(value.toString(), Modifier.padding(horizontal = 8.dp), style = MaterialTheme.pokiType.number22, color = c.inverseOnSurface, textAlign = TextAlign.Center)
         }
