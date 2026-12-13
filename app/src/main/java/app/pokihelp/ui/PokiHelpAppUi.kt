@@ -60,6 +60,7 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.feature.calc.CalcScreen
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
@@ -177,7 +178,9 @@ fun PokiHelpAppUi(container: AppContainer) {
                         } ?: LoadingSkeleton()
                     }
                     composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
-                    composable(Routes.CALC) { ComingSoonScreen(R.drawable.ic_calculate, "Damage calc arrives next", "Damage ranges and speed benchmarks for your sets.") }
+                    composable(Routes.CALC) {
+                        data?.let { CalcScreen(it, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
+                    }
                     composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
                     composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
                     composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
