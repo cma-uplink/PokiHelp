@@ -4,15 +4,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -27,9 +41,15 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.domain.Sprites
+import coil3.compose.AsyncImage
+import coil3.network.HttpException
+import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 
-/** Type-tinted tile + pedestal + sprite, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot). */
+/** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
+enum class SpriteStyle { Pixel, Smooth }
+
+/** Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot). */
 @Composable
 fun SpriteSlot(
     spriteId: String?,
@@ -39,29 +59,73 @@ fun SpriteSlot(
     shiny: Boolean = false,
     contentDescription: String?,
     containerColor: Color? = null,
+    style: SpriteStyle = SpriteStyle.Pixel,
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
-    val pedestalSize = when { size < 64.dp -> PedestalSize.Small; size < 112.dp -> PedestalSize.Medium; else -> PedestalSize.Large }
-    val highlight = MaterialTheme.colorScheme.surfaceContainerLowest
-    val pedestal = remember(pedestalSize, t, highlight) { SpriteSlotArt.pedestal(pedestalSize, t.accent, t.rim, highlight) }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     Box(
         modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
             .clip(if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4).background(containerColor ?: t.tint),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        PixelImage(pedestal, pedestalSize.width, size * 0.8f, null, Modifier.padding(bottom = size * 0.06f))
         val silhouette: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, 24, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
         }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f), contentAlignment = Alignment.Center) {
-            if (spriteId == null) silhouette()
-            // shortcut: the sprite source is Showdown HOME renders (smooth, not pixel art), so Coil's default filtering and
-            // ContentScale.Fit stay; switch to FilterQuality.None + integer scaling once the user picks a pixel sprite source.
-            else SubcomposeAsyncImage(
-                model = Sprites.home(spriteId, shiny), contentDescription = null, modifier = Modifier.size(size * 0.8f),
-                contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
-            )
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
+            if (spriteId == null) { silhouette(); return@Box }
+            val smooth: @Composable () -> Unit = {
+                SpriteLayers(
+                    Sprites.home(spriteId, shiny), Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
+                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, onLoaded = {}, onError = {}, loadingContent = { silhouette() },
+                )
+            }
+            val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
+            val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
+            val url = Sprites.gen5(spriteId, shiny)
+            var useHome by remember(url) { mutableStateOf(Sprites.isGen5Missing(url)) }
+            var loaded by remember(url) { mutableStateOf(false) }
+            // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render.
+            if (style == SpriteStyle.Smooth || scale == 0 || useHome) smooth() else {
+                if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
+                val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * scale).toDp() }
+                // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
+                SpriteLayers(
+                    url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
+                    dxPx = (2 * scale).toFloat(), onLoaded = { loaded = true }, loadingContent = {},
+                    onError = {
+                        // Only a 404 means "no gen5 art"; offline/transient errors still fall back but aren't remembered.
+                        if ((it.result.throwable as? HttpException)?.response?.code == 404) Sprites.markGen5Missing(url)
+                        useHome = true
+                    },
+                )
+            }
         }
+    }
+}
+
+/** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */
+@Composable
+private fun SpriteLayers(
+    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float,
+    onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
+) {
+    var loaded by remember(model) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        if (loaded) AsyncImage(
+            model = model, contentDescription = null,
+            modifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx; transformOrigin = TransformOrigin(0.5f, 1f) },
+            contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+            colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
+        ) else loadingContent()
+        AsyncImage(
+            model = model, contentDescription = null, modifier = modifier, contentScale = contentScale,
+            alignment = Alignment.BottomCenter, filterQuality = filterQuality,
+            onState = {
+                if (it is AsyncImagePainter.State.Success) { loaded = true; onLoaded() }
+                if (it is AsyncImagePainter.State.Error) onError(it)
+            },
+        )
     }
 }
 

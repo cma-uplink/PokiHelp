@@ -54,6 +54,7 @@ import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteDisc
+import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
@@ -184,7 +185,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             Box {
                 SpriteDisc(
                     s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                    shiny = state.inputs.shiny,
+                    shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                     containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                     contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
                 )
