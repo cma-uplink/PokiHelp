@@ -11,8 +11,8 @@ data class KoResult(val hits: Int, val chance: Double)
  * HP <= floor(hp/2). Returns the smallest hit count with a chance above 0, or null.
  */
 fun koChance(rolls: List<Int>, hp: Int, maxHits: Int = 4, sitrus: Boolean = false): KoResult? {
-    require(rolls.isNotEmpty())
-    require(maxHits in 1..15) { "maxHits must be 1..15 so sequence counts fit in a Long" }
+    require(rolls.size == 16) { "expected 16 rolls, got ${rolls.size}" }
+    require(maxHits in 1..15) { "maxHits must be 1..15 so 16^maxHits fits in a Long" }
     // (remaining HP, berry still held) -> number of roll sequences that reach it
     var states = mapOf((hp to sitrus) to 1L)
     var total = 1L
@@ -37,5 +37,6 @@ fun verdict(ko: KoResult?): String {
     if (ko == null) return "Not a KO within 4 hits"
     val n = if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"
     return if (ko.chance >= 1.0) "Guaranteed $n"
-    else String.format(Locale.ROOT, "%.1f%% chance to %s", ko.chance * 100, n)
+    // Clamp so a near-certain result never reads "100.0%" and a tiny one never reads "0.0%".
+    else String.format(Locale.ROOT, "%.1f%% chance to %s", (ko.chance * 100).coerceIn(0.1, 99.9), n)
 }

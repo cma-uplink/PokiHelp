@@ -66,4 +66,9 @@ class KoChanceTest {
         assertEquals("54.7% chance to 2HKO", verdict(KoResult(2, 0.5468)))
         assertEquals("7.8% chance to 2HKO", verdict(KoResult(2, 0.078125)))
     }
+
+    @Test fun verdictNeverPrintsHundredOrZero() {
+        assertEquals("99.9% chance to 4HKO", verdict(KoResult(4, 65535.0 / 65536)))
+        assertEquals("0.1% chance to 4HKO", verdict(KoResult(4, 1.0 / 65536)))
+    }
 }

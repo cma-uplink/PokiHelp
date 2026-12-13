@@ -61,7 +61,10 @@ private fun cap(type: String) = type.lowercase().replaceFirstChar { it.uppercase
 
 private val SPREAD_TARGETS = setOf("allAdjacent", "allAdjacentFoes")
 
-/** Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage). */
+/**
+ * Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage).
+ * Moves with basePower 0 (Low Kick, Heavy Slam and other weight-based moves) are not supported yet and return 0 damage.
+ */
 fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart): DamageResult {
     val hp = defender.stats.hp
     val type = cap(move.type)
@@ -116,10 +119,11 @@ fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, c
 
     val screen = !field.crit && (field.auroraVeil || if (physical) field.reflect else field.lightScreen)
     val finalMod = chain(buildList {
+        // Showdown / smogon-calc order: screen, Friend Guard, then Expert Belt or Life Orb
         if (screen) add(if (field.doubles) 2732 else 2048)
-        if (attacker.item == "lifeorb") add(5324)
-        if (attacker.item == "expertbelt" && effectiveness > 1) add(4915)
         if (field.friendGuard) add(3072)
+        if (attacker.item == "expertbelt" && effectiveness > 1) add(4915)
+        if (attacker.item == "lifeorb") add(5324)
     })
     val stab = type in attackerTypes
 
@@ -127,7 +131,7 @@ fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, c
         var x = base * r / 100
         if (stab) x = modify(x, 6144)
         x = (x * effectiveness).toInt() // powers of two: same as Showdown's repeated *2 or floor(/2)
-        if (physical && attacker.burned) x = modify(x, 2048)
+        if (physical && attacker.burned && move.id != "facade") x = modify(x, 2048)
         x = modify(x, finalMod)
         maxOf(1, x)
     }
