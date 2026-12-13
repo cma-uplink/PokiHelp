@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SlabDepth
+import app.pokihelp.core.designsystem.SlabRamp
+import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -51,6 +55,8 @@ fun PixelSurface(
     border: Color = MaterialTheme.colorScheme.outline,
     shadow: Dp = 0.dp,
     shadowColor: Color = MaterialTheme.pokiColors.shadow,
+    depth: SlabDepth = depthForShadow(shadow),
+    ramp: SlabRamp? = null,
     bevel: Boolean = false,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
@@ -69,6 +75,7 @@ fun PixelSurface(
         Modifier.pixelSurface(
             shape = shape, fill = color, borderColor = border, shadowColor = shadowColor, shadowOffset = shadow,
             bevel = bevel, enabled = enabled, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo, pressProgress = press,
+            depth = depth, ramp = ramp ?: slabRampFor(color),
         )
     }
     val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
@@ -91,7 +98,7 @@ fun PixelSurface(
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color: Color = MaterialTheme.pokiColors.slabFill,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,

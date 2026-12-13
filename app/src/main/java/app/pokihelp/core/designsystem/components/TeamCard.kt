@@ -22,7 +22,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
@@ -38,8 +41,8 @@ fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Mod
     val press = rememberPixelPressed(interaction)
     Column(
         modifier.fillMaxWidth().pixelSurface(
-            shape = PixelShapes.c6, fill = c.surfaceContainerLow, shadowColor = MaterialTheme.pokiColors.cardShadow,
-            pressProgress = if (onClick != null) press else 0f,
+            shape = PixelShapes.c6, fill = MaterialTheme.pokiColors.slabFill, shadowColor = MaterialTheme.pokiColors.cardShadow,
+            depth = SlabDepth.High, pressProgress = if (onClick != null) press else 0f,
         ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
             .padding(14.dp),

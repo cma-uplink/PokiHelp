@@ -282,14 +282,14 @@ private fun Controls() {
 private fun SlabSamples() {
     val s = MaterialTheme.colorScheme
     val card = MaterialTheme.pokiColors.slabFill
-    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, progress: Float = 0f) =
+    @Composable fun Slab(label: String, fill: Color, depth: SlabDepth, mod: Modifier = Modifier, progress: Float = 0f, ink: Color = s.onSurface) =
         Box(
             Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressProgress = progress),
             contentAlignment = Alignment.Center,
-        ) { Text(label, style = MaterialTheme.pokiType.pixel16, color = s.onSurface) }
+        ) { Text(label, style = MaterialTheme.pokiType.pixel16, color = ink) }
     Row { Slab("None", card, SlabDepth.None); Slab("Low", card, SlabDepth.Low); Slab("High", card, SlabDepth.High) }
     Spacer(Modifier.height(12.dp))
-    Row { Slab("Gold Low", s.primaryContainer, SlabDepth.Low); Slab("Gold High", s.primaryContainer, SlabDepth.High) }
+    Row { Slab("Gold Low", s.primaryContainer, SlabDepth.Low, ink = s.onPrimaryContainer); Slab("Gold High", s.primaryContainer, SlabDepth.High, ink = s.onPrimaryContainer) }
     Spacer(Modifier.height(12.dp))
     val src = remember { MutableInteractionSource() }
     val p = rememberPixelPressed(src)

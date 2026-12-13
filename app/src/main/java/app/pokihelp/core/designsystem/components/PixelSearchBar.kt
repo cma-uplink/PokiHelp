@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
@@ -43,6 +45,7 @@ fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: 
         modifier.fillMaxWidth().height(56.dp).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerLowest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerLowest),
         ).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

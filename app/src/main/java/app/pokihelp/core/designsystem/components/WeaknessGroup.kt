@@ -20,7 +20,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
@@ -60,14 +62,16 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
     }
     Row(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.pixelSurface(
-            shape = PixelShapes.c6, fill = c.surfaceContainerLow, borderColor = c.outline, shadowColor = ext.cardShadow,
+            shape = PixelShapes.c6, fill = ext.slabFill, borderColor = c.outline, shadowColor = ext.cardShadow,
             shadowOffset = 4.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(4.dp), ramp = slabRampFor(ext.slabFill),
         ).padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(56.dp, 40.dp).pixelSurface(
             shape = PixelShapes.c4, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ), contentAlignment = Alignment.Center) {
             Text(pillText(multiplier), style = MaterialTheme.pokiType.number22, color = fg)
         }

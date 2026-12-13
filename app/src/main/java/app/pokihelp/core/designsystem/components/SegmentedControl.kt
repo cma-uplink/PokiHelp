@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 
 /** 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
@@ -47,6 +49,7 @@ fun SegmentedControl(
         modifier.height(52.dp).selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerHighest),
         ).padding(2.dp),
     ) {
         options.forEachIndexed { i, label ->

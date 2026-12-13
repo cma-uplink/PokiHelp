@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.KoResult
@@ -78,6 +80,7 @@ fun CalcResultCard(
         modifier.fillMaxWidth().pixelSurface(
             shape = PixelShapes.c6, fill = c.primaryContainer, borderColor = c.outline, shadowColor = ext.cardShadow,
             shadowOffset = 4.dp, bevel = true, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(4.dp), ramp = slabRampFor(c.primaryContainer),
         ).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

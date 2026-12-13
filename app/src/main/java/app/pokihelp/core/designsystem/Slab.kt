@@ -57,3 +57,10 @@ fun slabRampFor(fill: Color): SlabRamp {
         else -> derivedSlabRamp(fill, c.outline, p.bevelHi)
     }
 }
+
+/** Existing hard-shadow sizes map onto slab levels: 0dp flat, up to 2dp Low, more High. */
+fun depthForShadow(shadow: androidx.compose.ui.unit.Dp): SlabDepth = when {
+    shadow.value <= 0f -> SlabDepth.None
+    shadow.value <= 2f -> SlabDepth.Low
+    else -> SlabDepth.High
+}
