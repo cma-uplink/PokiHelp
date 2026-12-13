@@ -13,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -27,15 +29,15 @@ fun PokemonListRow(
 ) {
     val t = MaterialTheme.pokiType
     Row(
-        modifier.fillMaxWidth().heightIn(min = 72.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        modifier.fillMaxWidth().heightIn(min = 72.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SpriteSlot(spriteId, types.first(), 56.dp, spriteModifier, contentDescription = null)
+        SpriteSlot(spriteId, types.firstOrNull() ?: "normal", 56.dp, spriteModifier, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 Text(number.toString(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(name, style = t.cardTitle, maxLines = 1)
+                Text(name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
         }

@@ -27,13 +27,12 @@ import app.pokihelp.R
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.art.Bitto
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.art
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
-
-/** Bitto poses available to [EmptyState]. */
-enum class BittoPose { Idle, Happy, Thinking, Sleeping, Error, Celebrating }
 
 /** Existing callers (Material symbol icon). Screens move to the Bitto version in Steps 4-7. */
 @Composable
@@ -50,14 +49,7 @@ private fun BittoArt(pose: BittoPose) {
     var up by remember { mutableStateOf(false) }
     val bob = pose == BittoPose.Idle && !rememberReducedMotion()
     if (bob) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.bobFrameMs.toLong()); up = !up } }
-    val art = when (pose) {
-        BittoPose.Idle -> if (bob && up) Bitto.idleBob else Bitto.idle
-        BittoPose.Happy -> Bitto.happy
-        BittoPose.Thinking -> Bitto.thinking
-        BittoPose.Sleeping -> Bitto.sleeping
-        BittoPose.Error -> Bitto.error
-        BittoPose.Celebrating -> Bitto.celebrating
-    }
+    val art = if (bob && up) Bitto.idleBob else pose.art
     PixelImage(art, artPx = 24, targetDp = 72.dp, contentDescription = null)
 }
 

@@ -1,6 +1,11 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,11 +17,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
@@ -37,7 +45,23 @@ fun PixelSnackbar(message: String, modifier: Modifier = Modifier, icon: ImageVec
     ) {
         Icon(icon, null, Modifier.size(16.dp), tint = c.inverseOnSurface)
         Text(message, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.pokiType.body, color = c.inverseOnSurface)
-        if (actionLabel != null) TextButton(onAction) { Text(actionLabel.uppercase(), style = MaterialTheme.pokiType.pixel16, color = c.inversePrimary) }
+        if (actionLabel != null) SnackbarAction(actionLabel, onAction)
+    }
+}
+
+/** Square-cornered 48dp action: no pill ripple; pressed state underlines the label. inversePrimary on inverseSurface is >= 6:1 in both themes. */
+@Composable
+private fun SnackbarAction(label: String, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Box(
+        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clickable(source, null, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label.uppercase(), style = MaterialTheme.pokiType.pixel16, color = MaterialTheme.colorScheme.inversePrimary,
+            textDecoration = if (pressed) TextDecoration.Underline else TextDecoration.None,
+        )
     }
 }
 

@@ -19,6 +19,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
@@ -38,20 +40,28 @@ fun PixelBottomSheet(
     val c = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.pixelBorder(color = c.outline, shape = PixelShapes.c8Top),
+        modifier = modifier,
         sheetState = sheetState,
         shape = PixelShapes.c8Top,
-        containerColor = c.surfaceContainerLow,
+        // The pixel chrome (fill, stepped border, handle) is drawn inside the content so it moves with the sheet.
+        containerColor = Color.Transparent,
         contentColor = c.onSurface,
         tonalElevation = 0.dp,
         scrimColor = c.scrim.copy(alpha = 0.55f),
-        dragHandle = { SheetHandle() },
-        content = content,
-    )
+        dragHandle = null,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SheetHandle()
+            content()
+        }
+    }
 }
 
 @Composable
-private fun SheetHandle() = Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun SheetHandle() = Row(Modifier.padding(vertical = 12.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
     repeat(3) { Box(Modifier.size(8.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant)) }
 }
 

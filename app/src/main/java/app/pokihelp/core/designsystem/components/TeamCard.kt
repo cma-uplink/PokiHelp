@@ -1,6 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +12,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,6 +25,8 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberPixelPressed
+import kotlin.math.floor
 
 data class TeamMember(val spriteId: String?, val primaryType: String, val name: String)
 
@@ -28,10 +34,13 @@ data class TeamMember(val spriteId: String?, val primaryType: String, val name: 
 @Composable
 fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val press = rememberPixelPressed(interaction)
     Column(
         modifier.fillMaxWidth().pixelSurface(
             shape = PixelShapes.c6, fill = c.surfaceContainerLow, shadowColor = MaterialTheme.pokiColors.cardShadow,
-        ).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            pressProgress = if (onClick != null) press else 0f,
+        ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -40,8 +49,12 @@ fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Mod
             Text(name, style = MaterialTheme.pokiType.cardTitle)
             if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.number22)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            members.take(6).forEach { SpriteSlot(it.spriteId, it.primaryType, 48.dp, Modifier.weight(1f, fill = false), contentDescription = null) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Square slots: whole dp, at most 48, so six always fit (card interior is about 300dp on a 360dp phone).
+            val slot = floor((maxWidth.value - 5 * 6) / 6).dp.coerceAtMost(48.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                members.take(6).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
+            }
         }
     }
 }
