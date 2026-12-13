@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +33,9 @@ import app.pokihelp.core.designsystem.art.SpriteSlotArt
 import app.pokihelp.core.domain.Sprites
 import coil3.compose.SubcomposeAsyncImage
 
+/** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
+enum class SpriteStyle { Pixel, Smooth }
+
 /** Type-tinted tile + pedestal + sprite, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot). */
 @Composable
 fun SpriteSlot(
@@ -39,6 +46,7 @@ fun SpriteSlot(
     shiny: Boolean = false,
     contentDescription: String?,
     containerColor: Color? = null,
+    style: SpriteStyle = SpriteStyle.Pixel,
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
     val pedestalSize = when { size < 64.dp -> PedestalSize.Small; size < 112.dp -> PedestalSize.Medium; else -> PedestalSize.Large }
@@ -53,14 +61,24 @@ fun SpriteSlot(
         val silhouette: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, 24, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
         }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f), contentAlignment = Alignment.Center) {
-            if (spriteId == null) silhouette()
-            // shortcut: the sprite source is Showdown HOME renders (smooth, not pixel art), so Coil's default filtering and
-            // ContentScale.Fit stay; switch to FilterQuality.None + integer scaling once the user picks a pixel sprite source.
-            else SubcomposeAsyncImage(
-                model = Sprites.home(spriteId, shiny), contentDescription = null, modifier = Modifier.size(size * 0.8f),
-                contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
-            )
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).clip(RectangleShape), contentAlignment = Alignment.Center) {
+            if (spriteId == null) { silhouette(); return@Box }
+            val smooth: @Composable () -> Unit = {
+                SubcomposeAsyncImage(
+                    model = Sprites.home(spriteId, shiny), contentDescription = null, modifier = Modifier.size(size * 0.8f),
+                    contentScale = ContentScale.Fit, loading = { silhouette() }, error = { silhouette() },
+                )
+            }
+            if (style == SpriteStyle.Smooth) smooth() else {
+                val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
+                val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * Sprites.integerScale(Sprites.GEN5_PX, boxPx)).toDp() }
+                // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
+                SubcomposeAsyncImage(
+                    model = Sprites.gen5(spriteId, shiny), contentDescription = null, modifier = Modifier.requiredSize(drawDp),
+                    contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None,
+                    loading = { silhouette() }, error = { smooth() }, // no gen5 art (e.g. new Champions forms) -> HOME render
+                )
+            }
         }
     }
 }
