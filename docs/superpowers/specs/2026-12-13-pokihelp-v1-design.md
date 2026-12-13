@@ -131,7 +131,7 @@ The pipeline uses Showdown's own `Dex` loader (`Dex.mod('champions')`) rather th
 Notes:
 - `status` is `"legal"` or `"upcoming"`.
 - `abilities` values are ability IDs, in Showdown's slot order (slot 0, slot 1, hidden).
-- `accuracy` is a number, or `true` for moves that cannot miss.
+- `accuracy` is a number, or `null` for moves that cannot miss.
 - `typeChart` lists only non-neutral multipliers (0, 0.5, 2). A missing entry means 1.
 - `dataVersion` increases monotonically (date-based integer, with a suffix digit if published twice in one day).
 - `items` includes only items that are legal in Champions.

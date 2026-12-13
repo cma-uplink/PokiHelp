@@ -6,3 +6,4 @@ local.properties
 *.iml
 .idea/
 node_modules/
+data-pipeline/.cache/
