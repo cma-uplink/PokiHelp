@@ -61,6 +61,8 @@ val PokiLightExtended = PokiExtendedColors(
     bevelLo = Color(0x1F000000),
     slabFill = Color(0xFFFFF9EC), slabHi = Color(0xFFFFFFFF), slabStep1 = Color(0xFFD8C49C), slabStep2 = Color(0xFFB8A585),
     accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
+    navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
 )
 
 val PokiDarkColors = darkColorScheme(
@@ -115,6 +117,8 @@ val PokiDarkExtended = PokiExtendedColors(
     bevelLo = Color(0x59000000),
     slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF0B0D26),
     accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
+    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
 )
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
@@ -125,6 +129,8 @@ data class PokiExtendedColors(
     val shadow: Color, val cardShadow: Color, val bevelHi: Color, val bevelLo: Color,
     val slabFill: Color, val slabHi: Color, val slabStep1: Color, val slabStep2: Color,
     val accentHi: Color, val accentStep1: Color, val accentStep2: Color,
+    val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
+    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
 )
 
 val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
@@ -138,4 +144,13 @@ object HpBarColors {
     val RollA = Color(0xFFFFD447)
     val RollB = Color(0xFFB88A00)
     val Ink = Color(0xFF1C1428)
+}
+
+/** Each bottom-bar tab's own colour: the active pedestal (spec §2.3). Same in both themes. */
+object PokiNavAccents {
+    val home = Color(0xFFFF5A5F)
+    val dex = Color(0xFF4C8DFF)
+    val calc = Color(0xFFFFC83D)
+    val teams = Color(0xFF4CC764)
+    val meta = Color(0xFFB07CFF)
 }
