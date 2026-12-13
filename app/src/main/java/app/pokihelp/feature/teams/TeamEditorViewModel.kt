@@ -10,19 +10,19 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.withSp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
 data class SlotView(
     val slot: TeamSlot,
@@ -96,59 +96,33 @@ interface TeamEditorActions {
 }
 
 /**
- * Edits one team in memory so sliders and typing stay instant. Changes go to the store through a conflated queue with
- * one writer on [saveScope] (the app scope): writes stay in order, a slider drag costs a few writes, and leaving the
- * screen still saves the last edit (the queue is closed, then drained). A failed save is retried with backoff, newest
- * edit first, until it succeeds; [saveFailed] is true meanwhile so the screen can say so.
+ * Edits one team in memory so sliders and typing stay instant, and hands every change to the app-wide [TeamSaver],
+ * which writes the newest copy, retries failures and keeps unsaved edits for the next editor that opens this team.
  */
 class TeamEditorViewModel(
     private val data: GameData,
     private val store: TeamsStore,
+    private val saver: TeamSaver,
     private val teamId: String,
-    private val saveScope: CoroutineScope,
-    private val retryDelayMs: (attempt: Int) -> Long = { minOf(5_000L, 500L shl it) },
 ) : ViewModel(), TeamEditorActions {
     private val roster = teamRoster(data)
     private val rosterIds = roster.mapTo(HashSet()) { it.id }
     private val _state = MutableStateFlow<TeamEditorScreenState>(TeamEditorScreenState.Loading)
     val state: StateFlow<TeamEditorScreenState> = _state.asStateFlow()
     private val items = data.items.sortedBy { it.name }
-    private val saves = Channel<Team>(Channel.CONFLATED)
-    private val _saveFailed = MutableStateFlow(false)
-    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+    val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 
     init {
-        saveScope.launch {
-            for (first in saves) {
-                var team = first
-                var attempt = 0
-                while (!save(team)) {
-                    _saveFailed.value = true
-                    delay(retryDelayMs(attempt++))
-                    saves.tryReceive().getOrNull()?.let { team = it } // a newer edit replaces the one that failed
-                }
-                _saveFailed.value = false
-            }
-        }
         viewModelScope.launch {
             val s = store.teams.first()
-            val team = s.teams.firstOrNull { it.id == teamId }
+            // An unsaved copy from an earlier editor wins over the stored one, unless the team was deleted.
+            val team = s.teams.firstOrNull { it.id == teamId }?.let { saver.pending.value[teamId] ?: it }
             _state.value = when {
                 team != null -> TeamEditorScreenState.Ready(build(team))
                 s.error -> TeamEditorScreenState.Unreadable
                 else -> TeamEditorScreenState.Missing
             }
         }
-    }
-
-    /** Never throws (but cancellation), so one bad write can't end the save loop. The name is trimmed only here, so typing a space still works. */
-    private suspend fun save(team: Team): Boolean = try {
-        val stored = team.copy(name = team.name.trim())
-        store.update { list -> list.map { if (it.id == stored.id) stored else it } }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        false
     }
 
     private fun build(team: Team) = buildEditorState(team, data, roster, rosterIds, items)
@@ -158,10 +132,8 @@ class TeamEditorViewModel(
         val next = change(now)
         if (next == now) return
         _state.value = TeamEditorScreenState.Ready(build(next))
-        saves.trySend(next)
+        saver.save(next.copy(name = next.name.trim())) // trimmed only in storage, so typing a space still works
     }
-
-    override fun onCleared() { saves.close() }
 
     private fun editSlot(i: Int, change: (TeamSlot) -> TeamSlot) =
         edit { t -> if (i !in t.slots.indices) t else t.copy(slots = t.slots.mapIndexed { j, s -> if (j == i) change(s) else s }) }

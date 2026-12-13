@@ -4,6 +4,7 @@ import android.content.Context
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.settingsDataStore
 import app.pokihelp.core.data.teamsDataStore
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
     val teams = TeamsStore(context.teamsDataStore)
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val teamSaver = TeamSaver(teams, appScope)
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),

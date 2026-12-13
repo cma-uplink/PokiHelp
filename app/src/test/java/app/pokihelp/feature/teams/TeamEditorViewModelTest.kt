@@ -7,6 +7,7 @@ import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Stat
 import kotlinx.coroutines.CoroutineScope
@@ -33,8 +34,8 @@ class TeamEditorViewModelTest {
     private suspend fun screen(vm: TeamEditorViewModel) = withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } }
     private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
 
-    private fun vm(store: TeamsStore, id: String = "a") =
-        TeamEditorViewModel(data, store, id, CoroutineScope(Dispatchers.Default), retryDelayMs = { 10L })
+    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }) =
+        TeamEditorViewModel(data, store, saver, id)
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
@@ -82,5 +83,29 @@ class TeamEditorViewModelTest {
         ds.edit { it[stringPreferencesKey("teams_json")] = "{not json" }
         assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(ds))))
         assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(FlakyStore(failReads = true)))))
+    }
+
+    @Test fun reopeningDuringFailingSavesShowsTheUnsavedCopyAndTheNewestEditWins() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "A")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val first = vm(store, saver = saver)
+        ready(first)
+        flaky.failWrites.set(Int.MAX_VALUE) // disk full
+        first.onSpecies(0, "garchomp") // v1, not saved
+        withTimeout(5_000) { first.saveFailed.first { it } }
+        // The user leaves (first is abandoned) and opens the team again: the unsaved v1 is there, not the stored v0.
+        val second = vm(store, saver = saver)
+        assertEquals("garchomp", ready(second).team.slots[0].speciesId)
+        assertEquals(true, second.saveFailed.value)
+        second.onSpecies(1, "incineroar") // v2, built on v1
+        flaky.failWrites.set(0) // space freed
+        withTimeout(5_000) { second.saveFailed.first { !it } }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[1].speciesId != null } }.teams.single()
+        assertEquals(listOf("garchomp", "incineroar"), saved.slots.take(2).map { it.speciesId })
+        kotlinx.coroutines.delay(100) // no stale retry may land afterwards
+        assertEquals(saved, store.teams.first().teams.single())
+        assertEquals(emptyMap<String, Team>(), saver.pending.value)
     }
 }

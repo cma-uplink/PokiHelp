@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 
 /** A deleted team and where it was, so Undo puts it back in place. */
 data class RemovedTeam(val team: Team, val index: Int)
@@ -44,10 +45,18 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore) 
 
     private fun newId() = UUID.randomUUID().toString()
 
-    /** The one place list writes happen: [onSaved] runs only after a successful save, otherwise the user hears about it. */
-    private fun write(onFailed: () -> Unit = {}, onSaved: () -> Unit = {}, change: (List<Team>) -> List<Team>) {
+    /**
+     * The one place list writes happen: [onSaved] runs only after a successful save, otherwise the user hears about it.
+     * Any failure but cancellation counts as "not saved"; [always] runs either way.
+     */
+    private fun write(onFailed: () -> Unit = {}, onSaved: () -> Unit = {}, always: () -> Unit = {}, change: (List<Team>) -> List<Team>) {
         viewModelScope.launch {
-            if (store.update(change)) onSaved() else { onFailed(); _messages.trySend(SAVE_FAILED_MESSAGE) }
+            try {
+                val ok = try { store.update(change) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                if (ok) onSaved() else { onFailed(); _messages.trySend(SAVE_FAILED_MESSAGE) }
+            } finally {
+                always()
+            }
         }
     }
 
@@ -56,7 +65,7 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore) 
         if (creating) return
         creating = true
         val id = newId()
-        write(onFailed = { creating = false }, onSaved = { creating = false; onCreated(id) }) {
+        write(onSaved = { onCreated(id) }, always = { creating = false }) {
             listOf(Team(id, newTeamName(it.map(Team::name)))) + it
         }
     }

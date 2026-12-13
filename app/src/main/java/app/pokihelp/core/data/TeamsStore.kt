@@ -54,7 +54,10 @@ class TeamsStore(private val store: DataStore<Prefs>) {
         // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
 
-    /** Applies [change] to the readable teams and saves; unreadable entries are written back as they were. False when nothing was saved. */
+    /**
+     * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
+     * readable ones (their order among themselves is kept, their place in the list is not). False when nothing was saved.
+     */
     suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
         var saved = false
         try {

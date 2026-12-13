@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.tempPrefsFile
 import app.pokihelp.tempPrefsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -56,5 +57,20 @@ class TeamsStoreTest {
         val store = TeamsStore(FlakyStore(failWrites = 1))
         assertFalse(store.update { it + Team("a", "A") })
         assertTrue(store.update { it + Team("a", "A") })
+    }
+
+    // File-backed: the real CorruptionException path, and a refused write leaving the bytes on disk alone.
+    @Test fun corruptFileReadsAsErrorState() = runBlocking {
+        val file = tempPrefsFile().apply { writeBytes(byteArrayOf(0x7f, 0x13, 0x00, 0x42, 0x10)) }
+        assertTrue(TeamsStore(tempPrefsStore(file)).teams.first().error)
+    }
+
+    @Test fun refusedWriteLeavesFileBytesUnchanged() = runBlocking {
+        val file = tempPrefsFile()
+        val ds = tempPrefsStore(file)
+        ds.edit { it[key] = "{not json" }
+        val before = file.readBytes()
+        assertFalse(TeamsStore(ds).update { it + Team("b", "New") })
+        assertTrue(before.contentEquals(file.readBytes()))
     }
 }

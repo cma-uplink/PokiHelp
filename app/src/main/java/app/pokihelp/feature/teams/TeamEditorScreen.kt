@@ -70,7 +70,7 @@ fun TeamEditorScreen(
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
         key = "team-$teamId-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamEditorViewModel(data, container.teams, teamId, container.appScope) } },
+        factory = viewModelFactory { initializer { TeamEditorViewModel(data, container.teams, container.teamSaver, teamId) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
@@ -80,7 +80,7 @@ fun TeamEditorScreen(
         TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(16.dp).aspectRatio(1f))
         TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
         TeamEditorScreenState.Unreadable -> EmptyState(
-            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, then try again.", modifier,
+            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
         )
         is TeamEditorScreenState.Ready -> TeamEditorContent(
             s.ui, vm,

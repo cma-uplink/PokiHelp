@@ -13,10 +13,11 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A real file-backed Preferences DataStore in a temp file. */
-fun tempPrefsStore(): DataStore<Preferences> = PreferenceDataStoreFactory.create {
-    File.createTempFile("prefs", ".preferences_pb").also { it.delete(); it.deleteOnExit() }
-}
+/** A new, not yet existing temp file for a Preferences DataStore. */
+fun tempPrefsFile(): File = File.createTempFile("prefs", ".preferences_pb").also { it.delete(); it.deleteOnExit() }
+
+/** A real file-backed Preferences DataStore at [file]. */
+fun tempPrefsStore(file: File = tempPrefsFile()): DataStore<Preferences> = PreferenceDataStoreFactory.create { file }
 
 /** In-memory Preferences DataStore: no file system, so no Windows rename races in view model tests. */
 class MemoryPrefsStore : DataStore<Preferences> {
