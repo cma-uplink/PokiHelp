@@ -17,36 +17,62 @@ data class DexFilters(
     val tab: DexTab = DexTab.POKEMON,
     val query: String = "",
     val sort: DexSort = DexSort.NUMBER,
-    val types: Set<String> = emptySet(),
+    val pokemonTypes: List<String> = emptyList(), // oldest first, at most 2; a Pokémon must have all of them
+    val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
-)
+) {
+    /** True when something the current tab shows is narrowing the list. */
+    val active: Boolean get() = query.isNotBlank() || when (tab) {
+        DexTab.POKEMON -> pokemonTypes.isNotEmpty()
+        DexTab.MOVES -> moveTypes.isNotEmpty() || categories.isNotEmpty()
+        else -> false
+    }
+}
+
+const val MAX_POKEMON_TYPES = 2
+
+/** Selecting a third type drops the oldest one. */
+fun List<String>.toggleType(t: String): List<String> = if (t in this) this - t else (this + t).takeLast(MAX_POKEMON_TYPES)
+
+/** Only the current tab's list is filled; the others stay empty. */
+data class DexRows(
+    val species: List<Species> = emptyList(),
+    val moves: List<Move> = emptyList(),
+    val abilities: List<Ability> = emptyList(),
+    val items: List<Item> = emptyList(),
+) {
+    val isEmpty: Boolean get() = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
+}
+
+fun dexRows(data: GameData, f: DexFilters): DexRows = when (f.tab) {
+    DexTab.POKEMON -> DexRows(species = legalSpecies(data, f))
+    DexTab.MOVES -> DexRows(moves = filterMoves(data.moves, f))
+    DexTab.ABILITIES -> DexRows(abilities = filterAbilities(data.abilities, f.query))
+    DexTab.ITEMS -> DexRows(items = filterItems(data.items, f.query))
+}
 
 /** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). */
 fun legalSpecies(data: GameData, f: DexFilters): List<Species> =
-    dexList(data, DexFilter(f.query, f.types), f.sort).filter { it.status == "legal" && !it.isBattleOnly }
+    dexList(data, DexFilter(f.query, f.pokemonTypes.toSet()), f.sort).filter { it.status == "legal" && !it.isBattleOnly }
 
-fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> {
-    val q = normalizeForSearch(f.query)
-    return moves.filter {
-        (q.isEmpty() || normalizeForSearch(it.name).contains(q)) &&
-            (f.types.isEmpty() || it.type in f.types) && (f.categories.isEmpty() || it.category in f.categories)
-    }.sortedBy { normalizeForSearch(it.name) }
-}
-
-fun filterAbilities(abilities: List<Ability>, query: String): List<Ability> {
+/** Normalizes each name once, then filters and sorts by it. */
+private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<T> {
     val q = normalizeForSearch(query)
-    return abilities.filter { q.isEmpty() || normalizeForSearch(it.name).contains(q) }.sortedBy { normalizeForSearch(it.name) }
+    return list.map { normalizeForSearch(name(it)) to it }.filter { q.isEmpty() || it.first.contains(q) }.sortedBy { it.first }.map { it.second }
 }
 
-fun filterItems(items: List<Item>, query: String): List<Item> {
-    val q = normalizeForSearch(query)
-    return items.filter { q.isEmpty() || normalizeForSearch(it.name).contains(q) }.sortedBy { normalizeForSearch(it.name) }
-}
+fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> =
+    byName(moves.filter { (f.moveTypes.isEmpty() || it.type in f.moveTypes) && (f.categories.isEmpty() || it.category in f.categories) }, f.query) { it.name }
 
-fun legalLearners(data: GameData, moveId: String): List<Species> = moveLearners(data, moveId).filter { it.status == "legal" }
+fun filterAbilities(abilities: List<Ability>, query: String): List<Ability> = byName(abilities, query) { it.name }
+
+fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, query) { it.name }
+
+fun legalLearners(data: GameData, moveId: String): List<Species> =
+    moveLearners(data, moveId).filter { it.status == "legal" }.sortedBy { it.num }
 
 fun legalHolders(data: GameData, abilityId: String): List<Species> =
-    abilityHolders(data, abilityId).map { it.first }.filter { it.status == "legal" }
+    abilityHolders(data, abilityId).map { it.first }.filter { it.status == "legal" }.sortedBy { it.num }
 
 /** First sentence-ish line for list rows; the sheet shows the full text. */
 fun shortDesc(desc: String): String = desc.lineSequence().firstOrNull().orEmpty().trim()

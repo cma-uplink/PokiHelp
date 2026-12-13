@@ -11,13 +11,16 @@ class DexViewModel : ViewModel() {
     private val _filters = MutableStateFlow(DexFilters())
     val filters: StateFlow<DexFilters> = _filters.asStateFlow()
 
-    // Each tab searches different things, so switching clears the query (the type filters stay).
+    // Each tab searches different things, so switching clears the query.
     fun onTab(t: DexTab) = _filters.update { it.copy(tab = t, query = "") }
     fun onQuery(q: String) = _filters.update { it.copy(query = q) }
     fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
-    fun onType(t: String) = _filters.update { it.copy(types = it.types.toggle(t)) }
+    // Each tab keeps its own type filter, so nothing invisible carries over.
+    fun onType(t: String) = _filters.update {
+        if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = it.pokemonTypes.toggleType(t)) else it.copy(moveTypes = it.moveTypes.toggle(t))
+    }
     fun onCategory(c: String) = _filters.update { it.copy(categories = it.categories.toggle(c)) }
-    fun clearFilters() = _filters.update { it.copy(types = emptySet(), categories = emptySet()) }
+    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet()) }
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
 }

@@ -213,7 +213,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     } ?: LoadingSkeleton()
                                 }
                             }
-composable(Routes.DEX) { entry ->
+                            composable(Routes.DEX) { entry ->
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details

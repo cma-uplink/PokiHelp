@@ -23,7 +23,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -85,11 +89,8 @@ fun DexContent(
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
-    val species = remember(data, f.query, f.types, f.sort) { if (f.tab == DexTab.POKEMON) legalSpecies(data, f) else emptyList() }
-    val moves = remember(data, f.query, f.types, f.categories) { if (f.tab == DexTab.MOVES) filterMoves(data.moves, f) else emptyList() }
-    val abilities = remember(data, f.query) { if (f.tab == DexTab.ABILITIES) filterAbilities(data.abilities, f.query) else emptyList() }
-    val items = remember(data, f.query) { if (f.tab == DexTab.ITEMS) filterItems(data.items, f.query) else emptyList() }
-    val filtered = f.types.isNotEmpty() || f.categories.isNotEmpty() || f.query.isNotBlank()
+    val rows = remember(data, f) { dexRows(data, f) }
+    val (species, moves, abilities, items) = rows
 
     Column(modifier.fillMaxSize()) {
         PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
@@ -98,13 +99,15 @@ fun DexContent(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, ROW_PAD,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
-        if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(ALL_TYPES, f.types, onType, "type")
+        if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type")
+        if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
+            ROW_PAD.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+        ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
         if (f.tab == DexTab.MOVES) ChipRow(CATEGORIES, f.categories, onCategory, "category")
 
-        val empty = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
-        if (empty) EmptyState(
+        if (rows.isEmpty) EmptyState(
             BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
-            action = if (filtered) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
+            action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
         ) else LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             items(species, key = { it.id }) { s ->
                 PokemonListRow(
@@ -124,10 +127,10 @@ fun DexContent(
     }
 
     data.movesById[moveId]?.let { m ->
-        DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id)) { moveId = null; onOpenPokemon(it) } }
+        DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpenPokemon) }
     }
     data.abilitiesById[abilityId]?.let { a ->
-        DexSheet(onDismiss = { abilityId = null }) { AbilitySheet(a, legalHolders(data, a.id)) { abilityId = null; onOpenPokemon(it) } }
+        DexSheet(onDismiss = { abilityId = null }) { AbilitySheet(a, legalHolders(data, a.id), onOpenPokemon) }
     }
 }
 
@@ -156,46 +159,41 @@ private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?) {
 private fun DexSheet(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), content = content)
 
+/** One scrolling list: header, then the Pokémon, so a long description or a big font never hides the learners. */
 @Composable
-private fun SheetTitle(text: String) =
-    Text(text.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
-
-@Composable
-private fun Learners(title: String, list: List<Species>, onOpen: (String) -> Unit) {
-    Text(title, ROW_PAD.padding(top = 16.dp), style = MaterialTheme.pokiType.cardTitle)
-    if (list.isEmpty()) Text("No legal Pokémon.", ROW_PAD.padding(vertical = 8.dp), style = MaterialTheme.pokiType.body)
-    else LazyColumn(Modifier.heightIn(max = 360.dp), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+private fun SheetList(title: String, listTitle: String, list: List<Species>, onOpen: (String) -> Unit, header: @Composable () -> Unit) =
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+        item(key = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
+                header()
+                Text(listTitle, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+                if (list.isEmpty()) Text("No legal Pokémon.", style = MaterialTheme.pokiType.body)
+            }
+        }
         items(list, key = { it.id }) { s ->
             PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpen(s.id) })
             DashedDivider()
         }
     }
-}
 
 @Composable
-internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) = Column(Modifier.padding(bottom = 16.dp)) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetTitle(m.name)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) =
+    SheetList(m.name, "Learned by ${learners.size}", learners, onOpen) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             TypeChip(m.type, size = ChipSize.Md); MoveCategoryTile(m.category)
             Text(
                 "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",
+                Modifier.semantics { contentDescription = "Power ${if (m.power > 0) m.power else "none"}, accuracy ${m.accuracy ?: "never misses"}, ${m.pp} PP" },
                 style = MaterialTheme.pokiType.table14,
             )
         }
         Text(m.desc.ifBlank { "No additional effect." }, style = MaterialTheme.pokiType.body)
     }
-    Learners("Learned by ${learners.size}", learners, onOpen)
-}
 
 @Composable
-internal fun AbilitySheet(a: Ability, holders: List<Species>, onOpen: (String) -> Unit) = Column(Modifier.padding(bottom = 16.dp)) {
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetTitle(a.name)
-        Text(a.desc, style = MaterialTheme.pokiType.body)
-    }
-    Learners("Pokémon with this ability · ${holders.size}", holders, onOpen)
-}
+internal fun AbilitySheet(a: Ability, holders: List<Species>, onOpen: (String) -> Unit) =
+    SheetList(a.name, "Pokémon with this ability · ${holders.size}", holders, onOpen) { Text(a.desc, style = MaterialTheme.pokiType.body) }
 
 @Composable
 private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme = dark) {
@@ -203,7 +201,7 @@ private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme =
 }
 
 @Preview(showBackground = true) @Composable private fun DexPokemonLight() = PreviewDex(false, DexFilters())
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexMovesDark() = PreviewDex(true, DexFilters(tab = DexTab.MOVES, types = setOf("Ground")))
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexMovesDark() = PreviewDex(true, DexFilters(tab = DexTab.MOVES, moveTypes = setOf("Ground")))
 @Preview(showBackground = true) @Composable private fun DexAbilitiesLight() = PreviewDex(false, DexFilters(tab = DexTab.ABILITIES))
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexItemsDark() = PreviewDex(true, DexFilters(tab = DexTab.ITEMS, query = "zzz"))
 @Preview(showBackground = true) @Composable private fun MoveSheetLight() = PokiHelpTheme(darkTheme = false) {
