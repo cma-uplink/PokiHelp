@@ -1,0 +1,50 @@
+package app.pokihelp.core.designsystem.art
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class PixelArtTest {
+    @Test fun allIconsAre16x16WithPaths() {
+        assertEquals(37, PixelIcons.all.size)
+        PixelIcons.all.forEach { (name, v) ->
+            assertEquals(name, 16f, v.viewportWidth, 0f)
+            assertEquals(name, 16f, v.viewportHeight, 0f)
+            assertTrue(name, v.root.size >= 1)
+        }
+    }
+
+    @Test fun bittoPosesAre24x24() {
+        assertEquals(6, Bitto.all.size)
+        (Bitto.all + Bitto.idleBob + Bitto.idleBlink).forEach {
+            assertEquals(24f, it.viewportWidth, 0f)
+            assertEquals(24f, it.viewportHeight, 0f)
+            assertTrue(it.root.size >= 1)
+        }
+    }
+
+    @Test fun spriteSlotSizes() {
+        assertEquals(24f, SpriteSlotArt.silhouette.viewportWidth, 0f)
+        PedestalSize.entries.forEach {
+            val v = SpriteSlotArt.pedestal(it, Color.Red, Color.Blue, Color.White)
+            assertEquals(it.width.toFloat(), v.viewportWidth, 0f)
+            assertEquals(8f, v.viewportHeight, 0f)
+        }
+    }
+
+    @Test fun gridRejectsUnequalRows() {
+        try {
+            PixelArt.grid("bad", listOf("##", "#"), mapOf('#' to Color.Black))
+            fail("expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test fun integerScale() {
+        assertEquals(5, PixelArt.integerScale(16, 32f, 2.625f))
+        assertEquals(1, PixelArt.integerScale(16, 8f, 1f))
+        assertEquals(2, PixelArt.integerScale(16, 32f, 1f))
+    }
+}
