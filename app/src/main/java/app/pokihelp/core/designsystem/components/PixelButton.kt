@@ -26,7 +26,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 
 enum class PixelButtonStyle { Primary, Secondary }
 
-/** Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 4dp shadow, bevel, 48dp tall. */
+/** Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 4dp slab depth (High), 48dp tall. */
 @Composable
 fun PixelButton(
     text: String,
@@ -42,7 +42,7 @@ fun PixelButton(
     PixelSurface(
         modifier.heightIn(min = 48.dp), shape = PixelShapes.c4, color = fill,
         contentColor = if (style == PixelButtonStyle.Primary) c.onPrimaryContainer else c.onSurface,
-        shadow = 4.dp, bevel = true, onClick = onClick, enabled = enabled, pressed = pressed,
+        shadow = 4.dp, onClick = onClick, enabled = enabled, pressed = pressed,
     ) {
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 14.dp),
@@ -54,7 +54,7 @@ fun PixelButton(
     }
 }
 
-/** 44dp c4 tile inside a 48dp target, 2× (32dp) icon, 2dp shadow. Selected = gold. */
+/** 44dp c4 tile inside a 48dp target, 2× (32dp) icon, 2dp slab depth (Low). Selected = gold. */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,
@@ -71,7 +71,7 @@ fun PixelIconButton(
         modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, bevel = true, onClick = onClick, enabled = enabled, pressed = pressed,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
         tileHeight = 44.dp, tileWidth = 44.dp,
     ) {
         Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = 32.dp) }

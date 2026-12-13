@@ -50,8 +50,14 @@ object VoxelArt {
         return grid
     }
 
+    private val bottomGaps = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Empty pixel rows under the art of the icon built with [name], so callers can stand it on a surface. */
+    fun bottomGap(name: String): Int = bottomGaps[name] ?: 0
+
     fun icon(name: String, prisms: List<Prism>, size: Int, ink: Color): ImageVector {
         val g = rasterize(prisms, size, ink)
+        bottomGaps[name] = g.takeLastWhile { row -> row.all { it == null } }.size
         val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
         val palette = g.flatten().filterNotNull().distinct().mapIndexed { i, c -> chars[i] to c }.toMap()
         val byColor = palette.entries.associate { (k, v) -> v to k }

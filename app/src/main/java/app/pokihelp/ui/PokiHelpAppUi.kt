@@ -74,6 +74,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.PokiNavAccents
+import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
@@ -110,21 +111,17 @@ object Routes {
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
 val LocalAppContainer = compositionLocalOf<AppContainer> { error("AppContainer not provided") }
 
-private class Tab(val route: String, val label: String, val icon: ImageVector, val title: String)
+private class Tab(val route: String, val label: String, val voxelIcon: ImageVector, val accent: Color, val title: String)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Home", PixelIcons.home, "Home"),
-    Tab(Routes.DEX, "Dex", PixelIcons.dex, "Dex"),
-    Tab(Routes.CALC, "Calc", PixelIcons.calc, "Calc"),
-    Tab(Routes.TEAMS, "Teams", PixelIcons.teams, "Teams"),
-    Tab(Routes.META, "Meta", PixelIcons.meta, "Meta"),
+    Tab(Routes.HOME, "Home", VoxelIcons.home, PokiNavAccents.home, "Home"),
+    Tab(Routes.DEX, "Dex", VoxelIcons.dex, PokiNavAccents.dex, "Dex"),
+    Tab(Routes.CALC, "Calc", VoxelIcons.calc, PokiNavAccents.calc, "Calc"),
+    Tab(Routes.TEAMS, "Teams", VoxelIcons.teams, PokiNavAccents.teams, "Teams"),
+    Tab(Routes.META, "Meta", VoxelIcons.meta, PokiNavAccents.meta, "Meta"),
 )
 
-private val navItems = listOf(
-    PixelNavItem("Home", VoxelIcons.home, PokiNavAccents.home), PixelNavItem("Dex", VoxelIcons.dex, PokiNavAccents.dex),
-    PixelNavItem("Calc", VoxelIcons.calc, PokiNavAccents.calc), PixelNavItem("Teams", VoxelIcons.teams, PokiNavAccents.teams),
-    PixelNavItem("Meta", VoxelIcons.meta, PokiNavAccents.meta),
-)
+private val navItems = tabs.map { PixelNavItem(it.label, it.voxelIcon, it.accent) }
 
 /** Top bar format toggle: label to spoken name, in BattleFormat.entries order. */
 internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
@@ -295,14 +292,14 @@ private fun MainTopBar(
                 PixelSurface(
                     Modifier.heightIn(min = 44.dp).semantics { onClick(label = "Open regulation") { onRegulation(); true } },
                     shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
-                    shadow = 2.dp, bevel = true, onClick = onRegulation,
+                    shadow = 2.dp, onClick = onRegulation,
                 ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
             }
             Spacer(Modifier.width(10.dp))
             // Profile button: Bitto at 1×; it opens Settings as before.
             PixelSurface(
                 Modifier.size(44.dp).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
-                color = c.tertiaryContainer, shadow = 2.dp, bevel = true, onClick = onSettings,
+                color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
             ) { PixelImage(Bitto.idle, 24, 24.dp, null, Modifier.align(Alignment.Center)) }
             Spacer(Modifier.width(16.dp))
         },

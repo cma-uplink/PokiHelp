@@ -43,7 +43,7 @@ import app.pokihelp.core.designsystem.PokiNavAccents
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.VoxelArt
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.round
@@ -61,7 +61,7 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
         modifier.fillMaxWidth().drawBehind {
             val b = round(2.dp.toPx())
             drawRect(n.navBottom)
-            drawRect(n.navTop, Offset.Zero, Size(size.width, ((size.height - inset) / 2f)))
+            drawRect(n.navTop, Offset.Zero, Size(size.width, round((size.height - inset) / 2f)))
             drawRect(n.navBorder, Offset.Zero, Size(size.width, b))
             drawRect(n.navTrim, Offset(0f, b), Size(size.width, b))
             drawRect(n.navTrimDark, Offset(0f, 2 * b), Size(size.width, b))
@@ -90,29 +90,16 @@ private fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, modifie
         )
     }
     Column(
-        modifier.heightIn(min = 48.dp).selectable(selected = on, onClick = onClick, role = Role.Tab),
+        modifier.heightIn(min = 48.dp).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 48dp icon (2x of 24px art) sits on a 40x8dp pedestal (1x) that stays visible below it; the lift has its own 6dp of headroom.
+        // 48dp icon (2x of 24px art) stands on a 40x8dp pedestal (1x); the lift has its own 6dp of headroom.
         Box(Modifier.size(64.dp, 48.dp + 8.dp + PokiMotion.navLiftDp.dp).alpha(if (on) 1f else 0.75f), contentAlignment = Alignment.BottomCenter) {
             PixelImage(pedestal, PedestalSize.Medium.width, 40.dp, null, Modifier.offset(y = 16.dp)) // art is 8dp tall, centred in its 40dp square: drop it to the box floor
-            PixelImage(item.icon, 24, 48.dp, null, Modifier.padding(bottom = 8.dp).offset(y = -lift))
+            // The art has empty rows under it (2dp each at 2x): sink the icon by them so its bottom edge stands 2dp into the pedestal's top face.
+            val gap = (VoxelArt.bottomGap(item.icon.name) * 2).dp
+            PixelImage(item.icon, 24, 48.dp, null, Modifier.padding(bottom = 6.dp).offset(y = gap - lift))
         }
         PixelText(item.label, color = if (on) n.navLabelActive else n.navLabel)
     }
 }
-
-internal val previewNavItems = listOf(
-    PixelNavItem("Home", VoxelIcons.home, PokiNavAccents.home), PixelNavItem("Dex", VoxelIcons.dex, PokiNavAccents.dex),
-    PixelNavItem("Calc", VoxelIcons.calc, PokiNavAccents.calc), PixelNavItem("Teams", VoxelIcons.teams, PokiNavAccents.teams),
-    PixelNavItem("Meta", VoxelIcons.meta, PokiNavAccents.meta),
-)
-
-@Composable
-internal fun NavigationBarSamples() = Column {
-    PixelNavigationBar(previewNavItems, 0, {})
-    PixelNavigationBar(previewNavItems, 2, {})
-}
-
-@Preview(showBackground = true) @Composable private fun NavLight() = PokiHelpTheme(darkTheme = false) { Surface { NavigationBarSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun NavDark() = PokiHelpTheme(darkTheme = true) { Surface { NavigationBarSamples() } }
