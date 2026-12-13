@@ -1,0 +1,116 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelCornerShape
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberPixelPressed
+
+/**
+ * The one raised pixel element every control is made of: hard shadow, fill, 2dp stepped border, bevel.
+ * Clickable when [onClick] is set: no ripple; the press translates by the shadow offset (Step 1 pixelSurface).
+ */
+@Composable
+fun PixelSurface(
+    modifier: Modifier = Modifier,
+    shape: PixelCornerShape = PixelShapes.c6,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    contentColor: Color = contentColorFor(color),
+    border: Color = MaterialTheme.colorScheme.outline,
+    shadow: Dp = 0.dp,
+    shadowColor: Color = MaterialTheme.pokiColors.shadow,
+    bevel: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    pressed: Boolean = false,
+    role: Role? = Role.Button,
+    tileHeight: Dp = Dp.Unspecified,
+    tileWidth: Dp = Dp.Unspecified,
+    toggleState: androidx.compose.ui.state.ToggleableState? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val live = rememberPixelPressed(interaction)
+    val press = if (pressed) 1f else if (onClick != null) live else 0f
+    val ext = MaterialTheme.pokiColors
+    val surfaceMod = ext.let {
+        Modifier.pixelSurface(
+            shape = shape, fill = color, borderColor = border, shadowColor = shadowColor, shadowOffset = shadow,
+            bevel = bevel, enabled = enabled, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo, pressProgress = press,
+        )
+    }
+    val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
+    val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role, onClick = onClick ?: {})
+    val tiled = tileHeight != Dp.Unspecified
+    if (tiled) {
+        // The tile is the visual size; the 48dp minimum is outermost so the hit area reaches 48dp (clickable sits outside the tile).
+        val tile = Modifier.height(tileHeight).then(if (tileWidth != Dp.Unspecified) Modifier.width(tileWidth) else Modifier)
+        Box(
+            modifier.minimumInteractiveComponentSize().then(if (onClick != null) click else Modifier)
+                .then(if (toggleState != null) Modifier.semantics { this.toggleableState = toggleState } else Modifier),
+            contentAlignment = Alignment.Center,
+        ) { Box(tile.then(surfaceMod), content = inner) }
+    } else {
+        Box(modifier.then(if (onClick != null) Modifier.minimumInteractiveComponentSize().then(click) else Modifier).then(surfaceMod), content = inner)
+    }
+}
+
+/** c6 card on cardShadow 4dp (handoff elevation). Selected item cards get a 2dp primary border. */
+@Composable
+fun PixelCard(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    selected: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    PixelSurface(
+        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = color,
+        border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+        shadow = 4.dp, shadowColor = MaterialTheme.pokiColors.cardShadow, onClick = onClick,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable
+internal fun PixelCardSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    PixelCard { Text("Card · rest", style = MaterialTheme.pokiType.cardTitle) }
+    PixelCard(selected = true) { Text("Card · selected", style = MaterialTheme.pokiType.cardTitle) }
+    PixelCard(onClick = {}) { Text("Card · tap me", style = MaterialTheme.pokiType.cardTitle) }
+}
+
+@Preview(showBackground = true) @Composable private fun PixelCardLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelCardSamples() } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun PixelCardDark() = PokiHelpTheme(darkTheme = true) { Surface { PixelCardSamples() } }
