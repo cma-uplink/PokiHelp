@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,9 +24,9 @@ class GameDataTest {
         assertTrue(d.speciesById.getValue("mimikyubusted").isBattleOnly)
         assertTrue(d.speciesById.getValue("palafinhero").isBattleOnly)
         assertTrue(d.speciesById.getValue("castformsunny").isBattleOnly)
-        assertTrue(!d.speciesById.getValue("garchomp").isBattleOnly)
-        assertTrue(!d.speciesById.getValue("aegislash").isBattleOnly)
-        assertTrue(!d.speciesById.getValue("garchompmega").isBattleOnly)
+        assertFalse(d.speciesById.getValue("garchomp").isBattleOnly)
+        assertFalse(d.speciesById.getValue("aegislash").isBattleOnly)
+        assertFalse(d.speciesById.getValue("garchompmega").isBattleOnly)
         assertEquals(7, d.species.count { it.isBattleOnly })
     }
 
