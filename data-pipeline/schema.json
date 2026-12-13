@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["schemaVersion", "dataVersion", "generatedAt", "showdownCommit", "regulation", "rules", "species", "moves", "abilities", "items", "typeChart"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "dataVersion": { "type": "integer", "minimum": 1 },
+    "generatedAt": { "type": "string" },
+    "showdownCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "regulation": { "type": "string", "minLength": 1 },
+    "rules": {
+      "type": "object",
+      "required": ["level", "maxSpPerStat", "maxSpTotal"],
+      "properties": {
+        "level": { "const": 50 },
+        "maxSpPerStat": { "type": "integer", "minimum": 1 },
+        "maxSpTotal": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "species": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "num", "name", "types", "baseStats", "abilities", "baseSpecies", "forme", "megaItem", "status", "learnset", "spriteId"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9]+$" },
+          "num": { "type": "integer" },
+          "name": { "type": "string" },
+          "types": { "type": "array", "minItems": 1, "maxItems": 2, "items": { "type": "string" } },
+          "baseStats": {
+            "type": "object",
+            "required": ["hp", "atk", "def", "spa", "spd", "spe"],
+            "additionalProperties": { "type": "integer", "minimum": 1 }
+          },
+          "abilities": {
+            "type": "object",
+            "required": ["0", "1", "H"],
+            "properties": {
+              "0": { "type": "string" },
+              "1": { "type": ["string", "null"] },
+              "H": { "type": ["string", "null"] }
+            }
+          },
+          "baseSpecies": { "type": "string" },
+          "forme": { "type": ["string", "null"] },
+          "megaItem": { "type": ["string", "null"] },
+          "status": { "enum": ["legal", "upcoming"] },
+          "learnset": { "type": "array", "items": { "type": "string" } },
+          "spriteId": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "type", "category", "power", "accuracy", "pp", "priority", "target", "desc"],
+        "properties": {
+          "category": { "enum": ["Physical", "Special", "Status"] },
+          "power": { "type": "integer", "minimum": 0 },
+          "accuracy": { "type": ["integer", "null"] },
+          "pp": { "type": "integer", "minimum": 1 },
+          "priority": { "type": "integer" }
+        }
+      }
+    },
+    "abilities": { "type": "array", "items": { "type": "object", "required": ["id", "name", "desc"] } },
+    "items": { "type": "array", "items": { "type": "object", "required": ["id", "name", "desc"] } },
+    "typeChart": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "enum": [0, 0.5, 2] }
+      }
+    }
+  }
+}

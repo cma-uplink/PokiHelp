@@ -1,0 +1,117 @@
+package app.pokihelp.core.data
+
+import app.pokihelp.TestData
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class DataRepositoryTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private lateinit var dir: File
+    private var clock = 1_000_000_000L
+    private var served: String? = null
+    private var fetchCount = 0
+
+    private fun json(version: Long) = GameJson.encodeToString(GameData.serializer(), TestData.data().copy(dataVersion = version))
+    private val bundledV1 = json(100)
+
+    private fun repo() = DataRepository(
+        bundled = { bundledV1 }, dir = dir,
+        fetcher = { fetchCount++; served }, url = "https://example.test/champions.json",
+        now = { clock }, minLegal = 1,
+    )
+
+    @Before fun setUp() { dir = tmp.newFolder("data") }
+
+    @Test fun loadsBundledWhenNothingDownloaded() {
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
+    @Test fun newerUpdateIsAcceptedPersistedAndPublished() = runTest {
+        val r = repo(); r.load()
+        served = json(200)
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate())
+        assertEquals(200L, r.data.value!!.dataVersion)
+        assertEquals(200L, repo().load().dataVersion)   // survives restart
+    }
+
+    @Test fun olderOrSameVersionIsIgnored() = runTest {
+        val r = repo(); r.load()
+        served = json(100)
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate())
+        served = json(50)
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate(force = true))
+        assertEquals(100L, r.data.value!!.dataVersion)
+    }
+
+    @Test fun corruptOrInvalidUpdateFailsAndKeepsCurrent() = runTest {
+        val r = repo(); r.load()
+        served = "{not json"
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        served = GameJson.encodeToString(GameData.serializer(), TestData.data().copy(dataVersion = 300, schemaVersion = 9))
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate(force = true))
+        assertEquals(100L, r.data.value!!.dataVersion)
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
+    @Test fun networkFailureFails() = runTest {
+        val r = repo(); r.load()
+        served = null
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+    }
+
+    @Test fun throttlesToSixHoursUnlessForced() = runTest {
+        val r = repo(); r.load()
+        served = json(100)
+        r.checkForUpdate()
+        assertEquals(UpdateResult.SKIPPED_RECENT, r.checkForUpdate())
+        assertEquals(1, fetchCount)
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate(force = true))
+        clock += DataRepository.CHECK_INTERVAL_MS
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate())
+        assertEquals(3, fetchCount)
+    }
+
+    @Test fun futureLastCheckDoesNotSkip() = runTest {
+        File(dir, "last_check.txt").writeText((clock + 10 * DataRepository.CHECK_INTERVAL_MS).toString())
+        val r = repo(); r.load()
+        served = json(100)
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate())
+    }
+
+    @Test fun corruptDownloadedFileFallsBackToBundled() {
+        File(dir, "champions.json").writeText("garbage")
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
+    @Test fun bundledNewerThanDownloadedWins() {
+        File(dir, "champions.json").writeText(json(50))
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
+    @Test fun fetcherExceptionFailsAndKeepsCurrent() = runTest {
+        val r = DataRepository(
+            bundled = { bundledV1 }, dir = dir,
+            fetcher = { throw RuntimeException("boom") }, url = "https://example.test/champions.json",
+            now = { clock }, minLegal = 1,
+        )
+        r.load()
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        assertEquals(100L, r.data.value!!.dataVersion)
+    }
+
+    @Test fun writeFailureFailsAndKeepsExistingDownloadedFile() = runTest {
+        File(dir, "champions.json").writeText(json(150))
+        val r = repo(); r.load()
+        assertEquals(150L, r.data.value!!.dataVersion)
+        File(dir, "champions.json.tmp").mkdir()   // makes writing the temp file throw
+        served = json(200)
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate())
+        assertEquals(150L, r.data.value!!.dataVersion)
+        assertEquals(150L, repo().load().dataVersion)
+    }
+}
