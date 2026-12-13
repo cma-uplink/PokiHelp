@@ -1,6 +1,15 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,7 +21,6 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,27 +30,38 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 
-/** M3 tab row restyled: Silkscreen 16 labels, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule. */
+/**
+ * M3 tab row restyled: Silkscreen 16 labels, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule.
+ * The block wipes in over [PokiMotion.tabWipeFrames] hard frames (snaps under reduced motion); no sliding indicator.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, scrollable: Boolean = false) {
     val c = MaterialTheme.colorScheme
-    val indicator: @Composable TabIndicatorScope.() -> Unit = {
-        Box(Modifier.tabIndicatorOffset(selected, matchContentSize = true).height(4.dp).background(c.primaryContainer, RectangleShape))
-    }
+    val reduced = rememberReducedMotion()
     val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(2.dp).background(c.outlineVariant)) }
     val content: @Composable () -> Unit = {
         tabs.forEachIndexed { i, t ->
-            Tab(
-                selected = i == selected, onClick = { onSelect(i) }, modifier = Modifier.height(48.dp),
-                selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
-                text = { PixelText(t) },
+            val on = i == selected
+            val wipe by animateFloatAsState(
+                if (on) 1f else 0f,
+                if (reduced) snap() else tween(PokiMotion.tabWipeFrames * PokiMotion.tabWipeFrameMs, easing = PokiMotion.stepEasing(PokiMotion.tabWipeFrames)),
+                label = "tabWipe",
             )
+            Tab(
+                selected = on, onClick = { onSelect(i) }, modifier = Modifier.height(48.dp),
+                selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
+            ) {
+                Box(Modifier.height(48.dp).width(IntrinsicSize.Max)) {
+                    PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(wipe).height(4.dp).background(c.primaryContainer, RectangleShape))
+                }
+            }
         }
     }
     CompositionLocalProvider(LocalRippleConfiguration provides null) { // no rounded ripple on pixel chrome
-        if (scrollable) PrimaryScrollableTabRow(selected, modifier, containerColor = c.background, edgePadding = 16.dp, indicator = indicator, divider = divider, tabs = content)
-        else PrimaryTabRow(selected, modifier, containerColor = c.background, indicator = indicator, divider = divider, tabs = content)
+        if (scrollable) PrimaryScrollableTabRow(selected, modifier, containerColor = c.background, edgePadding = 16.dp, indicator = {}, divider = divider, tabs = content)
+        else PrimaryTabRow(selected, modifier, containerColor = c.background, indicator = {}, divider = divider, tabs = content)
     }
 }
 

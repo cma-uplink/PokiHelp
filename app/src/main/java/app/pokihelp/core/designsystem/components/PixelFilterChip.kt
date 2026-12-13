@@ -24,10 +24,11 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.height(40.dp).semantics { this.selected = selected }, shape = PixelShapes.c2,
+        modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
         color = if (selected) c.primaryContainer else c.surfaceContainerLowest,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, bevel = true, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox,
+        shadow = 2.dp, bevel = true, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = 40.dp,
+        toggleState = androidx.compose.ui.state.ToggleableState(selected),
     ) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)

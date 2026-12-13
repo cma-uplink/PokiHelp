@@ -68,10 +68,11 @@ fun PixelIconButton(
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.size(44.dp).semantics { this.contentDescription = contentDescription; this.selected = selected },
+        modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, bevel = true, onClick = onClick, enabled = enabled, pressed = pressed,
+        tileHeight = 44.dp, tileWidth = 44.dp,
     ) {
         Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = 32.dp) }
     }

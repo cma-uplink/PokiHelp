@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -51,22 +56,34 @@ fun PixelSurface(
     enabled: Boolean = true,
     pressed: Boolean = false,
     role: Role? = Role.Button,
+    tileHeight: Dp = Dp.Unspecified,
+    tileWidth: Dp = Dp.Unspecified,
+    toggleState: androidx.compose.ui.state.ToggleableState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val live = rememberPixelPressed(interaction)
     val press = if (pressed) 1f else if (onClick != null) live else 0f
     val ext = MaterialTheme.pokiColors
-    val click = if (onClick == null) Modifier else Modifier
-        .minimumInteractiveComponentSize()
-        .clickable(interaction, indication = null, enabled = enabled, role = role, onClick = onClick)
-    Box(
-        modifier.then(click).pixelSurface(
+    val surfaceMod = ext.let {
+        Modifier.pixelSurface(
             shape = shape, fill = color, borderColor = border, shadowColor = shadowColor, shadowOffset = shadow,
             bevel = bevel, enabled = enabled, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo, pressProgress = press,
-        ),
-    ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
+        )
+    }
+    val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
+    val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role, onClick = onClick ?: {})
+    val tiled = tileHeight != Dp.Unspecified
+    if (tiled) {
+        // The tile is the visual size; the 48dp minimum is outermost so the hit area reaches 48dp (clickable sits outside the tile).
+        val tile = Modifier.height(tileHeight).then(if (tileWidth != Dp.Unspecified) Modifier.width(tileWidth) else Modifier)
+        Box(
+            modifier.minimumInteractiveComponentSize().then(if (onClick != null) click else Modifier)
+                .then(if (toggleState != null) Modifier.semantics { this.toggleableState = toggleState } else Modifier),
+            contentAlignment = Alignment.Center,
+        ) { Box(tile.then(surfaceMod), content = inner) }
+    } else {
+        Box(modifier.then(if (onClick != null) Modifier.minimumInteractiveComponentSize().then(click) else Modifier).then(surfaceMod), content = inner)
     }
 }
 

@@ -19,8 +19,8 @@ import app.pokihelp.core.designsystem.pokiType
 
 /** Silkscreen label: upper-case on screen (as the mocks), the original string for TalkBack so short words aren't spelled out. */
 @Composable
-fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.pokiType.pixel16, color: Color = Color.Unspecified, maxLines: Int = 1) =
-    Text(text.uppercase(), modifier.semantics { contentDescription = text }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.pokiType.pixel16, color: Color = Color.Unspecified, maxLines: Int = 1, spokenText: String = text) =
+    Text(text.uppercase(), modifier.semantics { contentDescription = spokenText }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 /** Pixel icon on the 16x16 art grid: [size] must stay a whole multiple of 16dp (16 = 1x, 32 = 2x). */
 @Composable

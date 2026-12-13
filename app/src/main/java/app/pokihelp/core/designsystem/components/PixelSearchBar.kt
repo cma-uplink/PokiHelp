@@ -17,8 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -34,9 +37,10 @@ import app.pokihelp.core.designsystem.pokiType
 fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
+    val focus = remember { FocusRequester() }
     val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
     Row(
-        modifier.fillMaxWidth().height(56.dp).pixelSurface(
+        modifier.fillMaxWidth().height(56.dp).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerLowest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
         ).padding(horizontal = 12.dp),
@@ -46,7 +50,7 @@ fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: 
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(placeholder, style = text, color = c.onSurfaceVariant, maxLines = 1)
             BasicTextField(
-                query, onQueryChange, Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
+                query, onQueryChange, Modifier.fillMaxWidth().focusRequester(focus),
                 textStyle = text, singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )

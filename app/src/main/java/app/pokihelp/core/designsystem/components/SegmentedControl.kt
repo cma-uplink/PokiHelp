@@ -29,7 +29,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 
-/** 48dp tall. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
+/** 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -44,7 +44,7 @@ fun SegmentedControl(
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     Row(
-        modifier.height(48.dp).selectableGroup().pixelSurface(
+        modifier.height(52.dp).selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
         ).padding(2.dp),
@@ -61,7 +61,7 @@ fun SegmentedControl(
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
-                    PixelText(label, if (contentDescriptions != null) Modifier.semantics { contentDescription = contentDescriptions[i] } else Modifier, color = fg)
+                    PixelText(label, color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
             }
         }
