@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -51,14 +52,15 @@ private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, i
     val w = size.width
     val h = size.height
     val band = ring(shape, a, b)
-    // The whole band in lo, then hi over the top/left edges. The corner squares (side d, which covers the stair cells)
+    // Hi on the top/left edges, lo everywhere else. The corner squares (side d, which covers the stair cells)
     // are split on their diagonal: top-left all hi, bottom-right all lo, top-right and bottom-left half each.
-    drawPath(band, lo)
     val hiRegion = Path().apply {
         addRect(Rect(0f, 0f, w - d, b)); addRect(Rect(0f, 0f, b, h - d)); addRect(Rect(0f, 0f, d, d))
         moveTo(w - d, 0f); lineTo(w, 0f); lineTo(w - d, d); close()
         moveTo(0f, h - d); lineTo(d, h - d); lineTo(0f, h); close()
     }
+    // Disjoint regions: the translucent colors must never stack.
+    clipPath(hiRegion, ClipOp.Difference) { drawPath(band, lo) }
     clipPath(hiRegion) { drawPath(band, hi) }
 }
 
