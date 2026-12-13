@@ -9,20 +9,33 @@ import app.pokihelp.PokiHelpApp
 
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm = if (Build.VERSION.SDK_INT >= 33) {
-                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                } else {
-                    @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        val updates = (context.applicationContext as PokiHelpApp).container.updates
+        try {
+            when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    val confirm = if (Build.VERSION.SDK_INT >= 34) {
+                        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    } else {
+                        @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                    }
+                    if (confirm == null) {
+                        updates.installFailed("Install couldn't start — tap Retry")
+                        return
+                    }
+                    val appContext = context.applicationContext
+                    updates.awaitConfirmation { appContext.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    // Works in the foreground; when backgrounded the UI offers "Finish installing".
+                    updates.confirmInstall()
                 }
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                PackageInstaller.STATUS_SUCCESS -> Unit // the process is replaced by the new version
+                PackageInstaller.STATUS_FAILURE_ABORTED -> updates.installFailed("Install cancelled")
+                else -> {
+                    val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    updates.installFailed(if (detail.isNullOrBlank()) "Install failed" else "Install failed ($detail)")
+                }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // the process is replaced by the new version
-            else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install failed"
-                (context.applicationContext as PokiHelpApp).container.updates.installFailed(msg)
-            }
+        } catch (e: Exception) {
+            updates.installFailed("Install failed")
         }
     }
 }

@@ -19,7 +19,7 @@ fun sha256Hex(file: File): String {
 
 class ApkDownloader(private val http: OkHttpClient, private val dir: File) {
     suspend fun download(release: AppRelease, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
-        require(release.apkUrl.startsWith(RELEASE_DOWNLOAD_PREFIX))
+        require(release.apkUrl.startsWith(RELEASE_DOWNLOAD_PREFIX)) { "untrusted download URL" }
         dir.mkdirs()
         dir.listFiles()?.forEach { it.delete() } // only one pending update at a time
         val part = File(dir, "PokiHelp-${release.versionName}.apk.part")
@@ -38,8 +38,8 @@ class ApkDownloader(private val http: OkHttpClient, private val dir: File) {
                 }
             }
         }
-        if (release.apkSize > 0 && part.length() != release.apkSize) throw IOException("size mismatch")
+        if (release.apkSize > 0 && part.length() != release.apkSize) { part.delete(); throw IOException("size mismatch") }
         release.sha256?.let { if (sha256Hex(part) != it) { part.delete(); throw IOException("checksum mismatch") } }
-        File(dir, "PokiHelp-${release.versionName}.apk").also { part.renameTo(it) }
+        File(dir, "PokiHelp-${release.versionName}.apk").also { if (!part.renameTo(it)) throw IOException("couldn't save update") }
     }
 }
