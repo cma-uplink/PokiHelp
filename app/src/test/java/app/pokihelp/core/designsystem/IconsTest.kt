@@ -18,4 +18,9 @@ class IconsTest {
             else assertTrue("${f.name}: max $maxNum too big for $vp viewport", maxNum <= vp)
         }
     }
+
+    @Test fun calcIconsExist() {
+        for (n in listOf("warning", "schedule", "shield", "swap_vert", "expand_more", "expand_less", "remove", "auto_awesome"))
+            assertTrue("missing ic_$n.xml", File("src/main/res/drawable/ic_$n.xml").exists())
+    }
 }
