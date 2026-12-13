@@ -48,6 +48,11 @@ class SpeedLogicTest {
         assertEquals(112, e(169, SpeedMods(stage = -1)))
     }
 
+    @Test fun summaryNamesTheConfig() {
+        val pin = PinConfig("garchomp", 32, SpeedNature.PLUS, SpeedMods(scarf = true))
+        assertEquals("Garchomp · 32 SP · +10% · Scarf → 253", pinSummary("Garchomp", StatKind.SPE, pin, 253))
+    }
+
     @Test fun orderAndTies() {
         assertEquals(Order.FIRST, orderOf(170, 169, false))
         assertEquals(Order.LAST, orderOf(170, 169, true))
@@ -64,19 +69,19 @@ class SpeedLogicTest {
     @Test fun pinPlacementAndTieLabel() {
         val rows = listOf("garchomp", "incineroar").map { row(it, StatKind.SPE) }
         val g = sp("garchomp")
-        val tied = buildEntries(rows, false, false, g, StatKind.SPE, 169, 169)
+        val tied = buildEntries(rows, false, false, g, StatKind.SPE, 169)
         val t = tied.filterIsInstance<SpeedEntry.Tier>().first { it.row.species.id == "garchomp" }
         assertEquals(Order.TIE, t.vsPinned)
         assertEquals("Max 169", t.tie)
         assertEquals("garchomp", (tied[tied.indexOfFirst { it is SpeedEntry.Pinned } - 1] as SpeedEntry.Tier).row.species.id)
-        assertTrue(buildEntries(rows, false, false, g, StatKind.SPE, 999, 999).first() is SpeedEntry.Pinned)
+        assertTrue(buildEntries(rows, false, false, g, StatKind.SPE, 999).first() is SpeedEntry.Pinned)
     }
 
     @Test fun trickRoomPinPlacement() {
         val rows = listOf("garchomp", "incineroar").map { row(it, StatKind.SPE) } // 169 and 112
         val g = sp("garchomp")
         // Trick Room: list ascending; a 140 pinned sits between them and moves after the 112 one, before the 169 one.
-        val e = buildEntries(rows, true, true, g, StatKind.SPE, 140, 140)
+        val e = buildEntries(rows, true, true, g, StatKind.SPE, 140)
         assertEquals(listOf("incineroar", "pinned", "garchomp"), e.map { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" })
         assertEquals(Order.LAST, (e[0] as SpeedEntry.Tier).vsPinned)
         assertEquals(Order.FIRST, (e[2] as SpeedEntry.Tier).vsPinned)
@@ -88,6 +93,9 @@ class SpeedLogicTest {
         val st = buildSpeedState(data, inputs)
         assertEquals(169, st.pinnedBase)
         assertEquals(338, st.pinnedValue)
+        val tr = buildSpeedState(data, inputs.copy(tailwind = false, trickRoom = true, lowestFirst = false))
+        val keys = tr.entries.filterIsInstance<SpeedEntry.Tier>().map { it.row.key }
+        assertEquals(keys.sorted(), keys) // Trick Room forces slowest first
         val hp = buildSpeedState(data, inputs.copy(kind = StatKind.HP))
         assertEquals(215, hp.pinnedValue) // Tailwind ignored off Spe
     }

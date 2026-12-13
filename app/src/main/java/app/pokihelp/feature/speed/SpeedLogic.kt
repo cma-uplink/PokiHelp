@@ -117,16 +117,16 @@ fun tieLabel(pinned: Int, row: StatRow): String? =
 
 sealed interface SpeedEntry {
     data class Tier(val row: StatRow, val vsPinned: Order?, val tie: String? = null) : SpeedEntry
-    data class Pinned(val species: Species, val kind: StatKind, val value: Int, val unmodified: Int) : SpeedEntry
+    data class Pinned(val species: Species, val kind: StatKind, val value: Int) : SpeedEntry
 }
 
 /** Sorted rows with the pinned line before the first row that comes strictly after it in list order (ties stay above it). */
-fun buildEntries(rows: List<StatRow>, ascending: Boolean, reversed: Boolean, pinned: Species?, kind: StatKind, value: Int, unmodified: Int): List<SpeedEntry> {
+fun buildEntries(rows: List<StatRow>, ascending: Boolean, reversed: Boolean, pinned: Species?, kind: StatKind, value: Int): List<SpeedEntry> {
     val sorted = sortTiers(rows, ascending)
     if (pinned == null) return sorted.map { SpeedEntry.Tier(it, null) }
     val at = sorted.indexOfFirst { if (ascending) it.key > value else it.key < value }.let { if (it < 0) sorted.size else it }
     val tiers = sorted.map { SpeedEntry.Tier(it, orderVsRow(value, it, reversed), tieLabel(value, it)) }
-    return tiers.take(at) + SpeedEntry.Pinned(pinned, kind, value, unmodified) + tiers.drop(at)
+    return tiers.take(at) + SpeedEntry.Pinned(pinned, kind, value) + tiers.drop(at)
 }
 
 /** The pinned Pokemon's choices. Stage/Scarf/paralysis apply to it only (Spe); SP and nature apply to any stat that has them. */
@@ -153,7 +153,7 @@ fun buildSpeedState(data: GameData, inputs: SpeedInputs, roster: List<Species> =
     val base = if (pin != null && pinned != null) statValue(pinned.baseStats, kind, pin.sp, pin.nature) else 0
     val value = if (spe) effectiveSpeed(base, (pin?.mods ?: SpeedMods()).copy(tailwind = tailwind)) else base
     val rows = filterRows(roster.map { statRow(it, kind, tailwind) }, inputs.query, inputs.types)
-    // Under Trick Room the list is in turn order, so it flips.
-    val entries = buildEntries(rows, inputs.lowestFirst != trickRoom, trickRoom, pinned, kind, value, base)
+    // Trick Room forces turn order (slowest first), whatever the toggle says.
+    val entries = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, pinned, kind, value)
     return SpeedUiState(inputs, entries, roster, pinned, base, value)
 }
