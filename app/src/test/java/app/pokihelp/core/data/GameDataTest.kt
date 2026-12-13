@@ -32,6 +32,9 @@ class GameDataTest {
     @Test fun megasAndUpcomingAreFlagged() {
         assertTrue(d.species.any { it.isMega })
         assertTrue(d.speciesById.getValue("darkraimega").isUpcoming)
+        assertTrue(d.speciesById.getValue("meowsticfmega").isMega)
+        assertTrue(d.speciesById.getValue("tatsugiricurlymega").isMega)
+        assertEquals(d.species.count { it.megaItem != null }, d.species.count { it.isMega })
     }
 
     @Test fun cannotMissMovesHaveNullAccuracy() {

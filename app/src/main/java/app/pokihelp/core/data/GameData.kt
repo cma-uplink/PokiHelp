@@ -65,7 +65,7 @@ data class Species(
     val learnset: List<String>,
     val spriteId: String,
 ) {
-    val isMega: Boolean get() = forme?.startsWith("Mega") == true
+    val isMega: Boolean get() = forme?.contains("Mega") == true
     val isUpcoming: Boolean get() = status == "upcoming"
 }
 
