@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,12 +51,13 @@ fun PixelBottomSheet(
         tonalElevation = 0.dp,
         scrimColor = c.scrim.copy(alpha = 0.55f),
         dragHandle = null,
+        contentWindowInsets = { WindowInsets(0) },
     ) {
         Column(
-            Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
+                .navigationBarsPadding(),
         ) {
-            SheetHandle()
+            Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
             content()
         }
     }
