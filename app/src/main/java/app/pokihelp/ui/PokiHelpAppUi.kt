@@ -2,7 +2,6 @@ package app.pokihelp.ui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -33,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -95,7 +97,7 @@ fun PokiHelpAppUi(container: AppContainer) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository) } })
+    val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
         factory = viewModelFactory { initializer { SettingsViewModel(container.repository, prefs, container.updates) } },
     )
@@ -105,9 +107,8 @@ fun PokiHelpAppUi(container: AppContainer) {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val show: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
-    LaunchedEffect(container) { container.updates.check(force = false) }
+    LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
     fun goTop(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -115,7 +116,7 @@ fun PokiHelpAppUi(container: AppContainer) {
         restoreState = true
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalAppContainer provides container) {
+    CompositionLocalProvider(LocalAppContainer provides container) {
         PokiHelpTheme(darkTheme = dark, dynamicColor = dynamic) {
             val tab = tabs.firstOrNull { it.route == route }
             Scaffold(
@@ -129,7 +130,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                     ) else SubTopBar(if (route == Routes.SETTINGS) "Settings" else "Regulation") { nav.popBackStack() }
                 },
                 bottomBar = {
-                    if (tab != null) NavigationBar(tonalElevation = 2.dp) {
+                    if (tab != null) NavigationBar {
                         tabs.forEach { t ->
                             NavigationBarItem(
                                 selected = t.route == route, onClick = { goTop(t.route) },
@@ -140,19 +141,17 @@ fun PokiHelpAppUi(container: AppContainer) {
                 },
                 snackbarHost = { SnackbarHost(snackbar) },
             ) { pad ->
-                if (data == null && route != Routes.SETTINGS) {
-                    LoadingSkeleton(Modifier.padding(pad))
-                } else NavHost(
+                NavHost(
                     nav, startDestination = Routes.HOME, modifier = Modifier.padding(pad),
                     enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
                 ) {
-                    composable(Routes.HOME) { HomeScreen(data!!, format) }
+                    composable(Routes.HOME) { data?.let { HomeScreen(it, format) } ?: LoadingSkeleton() }
                     composable(Routes.DEX) { ComingSoonScreen(R.drawable.ic_catalog, "Dex arrives soon", "Browse every legal Pokémon, moves and abilities.") }
                     composable(Routes.CALC) { ComingSoonScreen(R.drawable.ic_calculate, "Damage calc arrives next", "Damage ranges and speed benchmarks for your sets.") }
                     composable(Routes.TEAMS) { ComingSoonScreen(R.drawable.ic_groups, "Teams arrive soon", "Build a team and see its weak spots.") }
                     composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
-                    composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data, show) }
-                    composable(Routes.REGULATION) { RegulationScreen(data!!) }
+                    composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
+                    composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
                 }
             }
         }
@@ -160,7 +159,7 @@ fun PokiHelpAppUi(container: AppContainer) {
 }
 
 @Composable
-private fun LoadingSkeleton(modifier: Modifier) {
+private fun LoadingSkeleton(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
         SkeletonBlock(Modifier.fillMaxWidth().height(220.dp))
@@ -177,15 +176,17 @@ private fun MainTopBar(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         IconButton(onSearch) { Icon(painterResource(R.drawable.ic_search), "Search") }
-        SegmentedControl(listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(156.dp), showCheck = false)
+        SegmentedControl(listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(152.dp), showCheck = false)
         if (regulation != null) Surface(
-            Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).clickable(onClick = onRegulation),
-            shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.tertiaryContainer,
+            onClick = onRegulation,
+            modifier = Modifier.padding(horizontal = 2.dp).heightIn(min = 48.dp)
+                .semantics { onClick(label = "Open regulation") { onRegulation(); true } },
+            shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ) {
-            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(regulation, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             }
         }
@@ -200,3 +201,8 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
         Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
     }
 }
+
+@Preview(showBackground = true) @Composable private fun TopBarLight() =
+    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MainTopBar("PokiHelp", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun TopBarDark() =
+    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, {}, {}, {}) } }

@@ -8,7 +8,10 @@ import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.update.UpdateController
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -18,6 +21,9 @@ class SettingsViewModel(
     val prefs: Preferences,
     val updates: UpdateController,
 ) : ViewModel() {
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    /** One-shot snackbar messages. */
+    val messages: Flow<String> = _messages.receiveAsFlow()
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
@@ -25,14 +31,14 @@ class SettingsViewModel(
     fun setDynamicColor(v: Boolean) { viewModelScope.launch { prefs.setDynamicColor(v) } }
     fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
 
-    /** Forced check from the Settings button; reports the outcome through [show]. */
-    fun checkData(show: (String) -> Unit) {
+    /** Forced check from the Settings button; the outcome goes out on [messages]. */
+    fun checkData() {
         if (_checking.value) return
         _checking.value = true
         viewModelScope.launch {
             val r = repo.checkForUpdate(force = true)
             _checking.value = false
-            show(when (r) {
+            _messages.send(when (r) {
                 UpdateResult.UPDATED -> "Data updated"
                 UpdateResult.UP_TO_DATE -> "Already up to date"
                 UpdateResult.SKIPPED_RECENT -> "Checked recently"

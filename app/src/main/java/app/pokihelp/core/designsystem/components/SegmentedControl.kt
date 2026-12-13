@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.R
@@ -45,7 +46,7 @@ fun SegmentedControl(
                         Icon(painterResource(R.drawable.ic_check), null, Modifier.size(SegmentedButtonDefaults.IconSize))
                     })
                 }),
-                label = { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) },
+                label = { Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (i == selected) FontWeight.Bold else null, maxLines = 1) },
             )
         }
     }
