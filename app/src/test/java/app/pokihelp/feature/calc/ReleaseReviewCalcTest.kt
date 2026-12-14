@@ -43,6 +43,14 @@ class ReleaseReviewCalcTest {
         assertEquals("lifeorb", memberSide(data, chomp, species("garchomp")).item)
     }
 
+    // Re-review N1: a Mega cannot Fling its own Mega Stone; another item still has its Fling power.
+    @Test fun megaCannotFlingItsOwnStone() {
+        val mega = data.species.first { it.isMega && it.megaItem != null && it.status == "legal" }
+        assertEquals(0, defenderBattler(data, threatSide(data, mega)).flingPower)
+        val other = data.items.first { (it.fling ?: 0) > 0 && it.id != mega.megaItem && data.species.none { s -> s.megaItem == it.id } }
+        assertEquals(other.fling, defenderBattler(data, threatSide(data, mega).copy(item = other.id)).flingPower)
+    }
+
     // 5. The HP bar starts from the target's current HP.
     @Test fun hpBarUsesCurrentHp() {
         val r = MoveDamage(listOf(DamageResult(List(16) { 40 + it / 2 }, 100, 1.0)), startHp = 50)

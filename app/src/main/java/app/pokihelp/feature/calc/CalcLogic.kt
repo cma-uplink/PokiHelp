@@ -267,7 +267,8 @@ private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
         types = species.types, stats = stats, item = side.item, status = side.effectiveStatus,
         grounded = "Flying" !in species.types, ability = abilityOf(side, species), hpPercent = side.hpPercent.coerceIn(1, 100),
         weightKg = species.weightkg, itemRemovable = !isOwnMegaStone(data, side.item, species), speciesId = species.id,
-        flingPower = side.item?.let { data.itemsById[it]?.fling } ?: 0, speed = speed ?: stats.spe,
+        // A Mega Stone held by its own species cannot be Flung (Showdown: Fling fails).
+        flingPower = side.item?.takeUnless { isOwnMegaStone(data, it, species) }?.let { data.itemsById[it]?.fling } ?: 0, speed = speed ?: stats.spe,
     )
 }
 
