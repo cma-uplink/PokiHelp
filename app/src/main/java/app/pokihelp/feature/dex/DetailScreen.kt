@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
+import app.pokihelp.core.designsystem.components.NamePlacement
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.nameWords
+import app.pokihelp.core.designsystem.components.pickNamePlacement
 import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.foundation.layout.union
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -49,6 +52,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.R
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.sample.SampleRepository
@@ -159,6 +172,7 @@ internal fun detailSideInsets(): WindowInsets = WindowInsets.safeDrawing.only(Wi
 private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
     PixelTabRow(DetailTab.entries.map { it.label }, selected.ordinal, { onSelect(DetailTab.entries[it]) }, scrollable = true)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
     val s = state.species
@@ -189,37 +203,55 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                 )
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box {
-                SpriteDisc(
-                    s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                    shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
-                    containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
-                    contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
-                )
-                if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+        val measurer = rememberTextMeasurer()
+        val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+            val sidePx = with(LocalDensity.current) { (16 + 120 + 16 + 16).dp.toPx() } // padding, sprite, gap, padding
+            val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
+            val below = placement.below
+            val style = styles[placement.styleIndex]
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box {
+                    SpriteDisc(
+                        s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                        shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
+                        containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
+                        contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
+                    )
+                    if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
+                    if (!below) HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
-                Text(
-                    breakAfterHyphen(state.name), Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
-                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, textAlign = androidx.compose.ui.text.style.TextAlign.Start, // wraps fully, never clipped
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }
-                StatusBadge(s.isUpcoming)
+                if (below) HeroName(state.name, style, Modifier.padding(horizontal = 16.dp).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
             }
         }
-        if (state.group.size <= 2) {
+        // Types and status sit below the sprite row at every width, so chips wrap whole and never ellipsize.
+        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            s.types.forEach { TypeChip(it) }
+            StatusBadge(s.isUpcoming)
+        }
+        if (state.group.size <= 2 && LocalWidthClass.current != WidthClass.Compact) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShinyControl(state, actions, c, Modifier.weight(1f))
                 if (state.group.size == 2) FormControl(state, actions, c, Modifier.weight(1f))
             }
-        } else { // three or four forms (Charizard, Tatsugiri) need the full width
-            ShinyControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
-            FormControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+        } else { // Compact phones (and three or four forms) stack the controls, each at full width
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShinyControl(state, actions, c, Modifier.fillMaxWidth())
+                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.fillMaxWidth())
+            }
         }
     } }
 }
+
+@Composable
+private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
+    Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
 @Composable
 private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
