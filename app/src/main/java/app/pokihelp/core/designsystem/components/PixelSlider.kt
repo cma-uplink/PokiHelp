@@ -88,6 +88,6 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
         val y = round((size.height - thumbH) / 2f)
         drawRect(c.outline, Offset(x, y), Size(thumbW, thumbH))
-        drawRect(c.surfaceContainerLowest, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
+        drawRect(c.onSurface, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
     }
 }

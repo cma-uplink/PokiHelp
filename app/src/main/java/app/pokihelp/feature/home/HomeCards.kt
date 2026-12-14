@@ -376,6 +376,7 @@ private val HOME_TEAM_CARD_WIDTH = 260.dp
 @Composable
 fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> Unit, pad: Dp) {
     val h = Modifier.padding(horizontal = pad)
+    val newFirst = LocalNarrowWindow.current
     when (teams) {
         HomeTeams.Loading -> SkeletonBlock(h.fillMaxWidth().height(96.dp))
         HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
@@ -387,10 +388,12 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
             contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // On narrow windows one 260dp card plus the tile cannot both show, so New leads and the card peeks as the scroll hint.
+            if (newFirst) item(key = "new-team") { NewTeamTile(onOpenTeams) }
             items(teams.teams, key = { it.id }) { t ->
                 TeamCard(t.name, null, t.members, Modifier.width(HOME_TEAM_CARD_WIDTH), onClick = { onOpenTeam(t.id) })
             }
-            item(key = "new-team") { NewTeamTile(onOpenTeams) }
+            if (!newFirst) item(key = "new-team") { NewTeamTile(onOpenTeams) }
         }
     }
 }
