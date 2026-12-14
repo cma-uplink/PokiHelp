@@ -18,23 +18,19 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.BuildConfig
-import app.pokihelp.R
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.ThemeMode
@@ -46,6 +42,9 @@ import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelSwitch
 
 private val themeLabels = listOf("System", "Light", "Dark")
 
@@ -78,7 +77,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
-        section("Appearance")
+        section("Appearance", VoxelIcons.theme)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
@@ -96,29 +95,29 @@ fun SettingsContent(
         }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Data")
+        section("Data", VoxelIcons.data)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = onCheckData, enabled = !checkingData, shape = PixelShapes.c4) {
-                    Icon(painterResource(R.drawable.ic_refresh), null, Modifier.size(18.dp))
+                    PixelIcon(PixelIcons.refresh, null)
                     Text(if (checkingData) "Checking…" else "Check for data update", Modifier.padding(start = 8.dp))
                 }
             }
         }
-        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("About")
+        section("About", VoxelIcons.app)
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
-        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Notifications & backup")
+        section("Notifications & backup", VoxelIcons.backup)
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
-        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Credits & licenses")
+        section("Credits & licenses", VoxelIcons.credits)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Pokémon Showdown data (MIT)")
@@ -146,8 +145,8 @@ fun SettingsContent(
     }
 }
 
-private fun LazyListScope.section(title: String) = item {
-    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md))
+private fun LazyListScope.section(title: String, icon: ImageVector) = item {
+    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md), icon = icon)
 }
 
 @Composable
@@ -161,7 +160,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked, onCheckedChange = null)
+        PixelSwitch(checked, null)
     }
 }
 
@@ -199,13 +198,13 @@ private fun AppUpdateRow(
         }
         val busy = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation
         FilledTonalButton(onClick = onCheck, enabled = !busy, shape = PixelShapes.c4) {
-            Icon(painterResource(R.drawable.ic_system_update), null, Modifier.size(18.dp))
+            PixelIcon(PixelIcons.download, null)
             Text("Check for app update", Modifier.padding(start = 8.dp))
         }
         when (state) {
             UpdateState.Idle -> Unit
             UpdateState.Checking -> Text("Checking…")
-            UpdateState.UpToDate -> StatusLine(R.drawable.ic_check, "Up to date")
+            UpdateState.UpToDate -> StatusLine(PixelIcons.check, "Up to date")
             is UpdateState.Available -> ActionLine("Version ${state.release.versionName} available", "Update", onUpdate)
             is UpdateState.Downloading -> Text("Downloading ${(state.progress * 100).toInt()}%")
             is UpdateState.Installing -> Text("Installing…")
@@ -219,8 +218,8 @@ private fun AppUpdateRow(
 }
 
 @Composable
-private fun StatusLine(icon: Int, text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-    Icon(painterResource(icon), null, Modifier.size(18.dp))
+private fun StatusLine(icon: ImageVector, text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    PixelIcon(icon, null)
     Text(text)
 }
 

@@ -33,6 +33,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
+import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Type chart sub-screen. The selection survives rotation; the lists are Serializable, so they save to the Bundle. */
 @Composable
@@ -56,16 +57,16 @@ fun TypeChartContent(
 ) {
     val picker: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            SectionHeader(if (attackingMode) "Attacking type" else "Defending types")
+            SectionHeader(if (attackingMode) "Attacking type" else "Defending types", icon = VoxelIcons.types)
             // PixelFilterChip: 48dp target, check icon + gold when picked, so the state is never color alone.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ALL_TYPES.forEach { t -> PixelFilterChip(t, if (attackingMode) t == attacking else t in defending, { onPick(t) }) }
             }
         }
     }
     val results: @Composable (Modifier) -> Unit = { m ->
         Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SectionHeader(if (attackingMode) "Damage dealt" else "Damage taken")
+            SectionHeader(if (attackingMode) "Damage dealt" else "Damage taken", icon = VoxelIcons.shield)
             val none = if (attackingMode) attacking == null else defending.isEmpty()
             if (none) {
                 Text(

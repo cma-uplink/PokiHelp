@@ -63,7 +63,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.pokihelp.AppContainer
-import app.pokihelp.R
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -238,7 +237,16 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.TEAM -> "Team"; Routes.SPEED -> "Stat tiers"; Routes.TYPE_CHART -> "Type chart"; else -> "Regulation" }) { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) {
+                        val (subTitle, subIcon) = when (route) {
+                            Routes.SETTINGS -> "Settings" to VoxelIcons.settings
+                            Routes.TEAM -> "Team" to VoxelIcons.teams
+                            Routes.SPEED -> "Stat tiers" to VoxelIcons.tiers
+                            Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
+                            else -> "Regulation" to VoxelIcons.regulation
+                        }
+                        SubTopBar(subTitle, subIcon) { nav.popBackStack() }
+                    }
                 },
                 bottomBar = {
                     if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
@@ -315,7 +323,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     )
                                 } ?: LoadingSkeleton()
                             }
-                            composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
+                            composable(Routes.META) { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
                             composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
                             composable(Routes.SPEED) { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() }
                             composable(Routes.TYPE_CHART) { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() }
@@ -435,8 +443,8 @@ private fun MainTopBar(
 }
 
 @Composable
-private fun SubTopBar(title: String, onBack: () -> Unit) {
-    PixelTopAppBar(title, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = 12.dp)) })
+private fun SubTopBar(title: String, icon: ImageVector, onBack: () -> Unit) {
+    PixelTopAppBar(title, titleIcon = icon, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = 12.dp)) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

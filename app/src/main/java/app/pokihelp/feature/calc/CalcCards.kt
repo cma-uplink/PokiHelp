@@ -16,14 +16,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.NumberStyle
@@ -63,6 +56,13 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
 
 @Composable
 internal fun AttackerCard(
@@ -114,13 +114,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
 @Composable
 internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        FilledTonalIconButton(
-            onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp), shape = PixelShapes.c4,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ),
-        ) { Icon(painterResource(R.drawable.ic_swap_vert), "Swap attacker and defender") }
+        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled, container = MaterialTheme.colorScheme.tertiaryContainer)
     }
 }
 
@@ -134,7 +128,7 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onCha
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null)
+        PixelSwitch(checked, null)
     }
 }
 
@@ -160,14 +154,14 @@ private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
 private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: () -> Unit) {
     // FlowRow: the stat column drops below when narrow, so the name never squeezes to a sliver.
     FlowRow(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Change Pokémon", onClick = onClick).heightIn(min = 56.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Change Pokémon", onClick = onClick).heightIn(min = Dense.rowMin),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), 48.dp, contentDescription = null)
+            SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, contentDescription = null)
             Column {
-                Text(view.species.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(breakAfterHyphen(view.species.name), Modifier.realName(view.species.name), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${view.itemName} · ${side.nature.displayName}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,11 +184,11 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(
-            Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp),
+            Modifier.heightIn(min = Dense.rowMin).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // The name gets the whole row width (no mid-word break); type chip and BP line flow below it.
-            Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(move.name, style = MaterialTheme.typography.titleMedium)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -204,7 +198,7 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
                     Text(moveLine(move), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Icon(painterResource(R.drawable.ic_expand_more), "Change move")
+            PixelIcon(PixelIcons.chevronDown, "Change move")
         }
     }
 }
@@ -224,12 +218,12 @@ private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            OutlinedIconButton(onClick = { onDelta(-1) }, Modifier.size(48.dp), enabled = value > -6, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_remove), "Lower $label") }
+            PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > -6)
             Text(
                 shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {},
                 textAlign = TextAlign.Center, style = NumberStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
             )
-            OutlinedIconButton(onClick = { onDelta(1) }, Modifier.size(48.dp), enabled = value < 6, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_add), "Raise $label") }
+            PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < 6)
         }
     }
 }
@@ -249,7 +243,7 @@ private fun MenuField(label: String, value: String, options: List<String>, enabl
                     value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
-                if (enabled) Icon(painterResource(R.drawable.ic_expand_more), null)
+                if (enabled) PixelIcon(PixelIcons.chevronDown, null)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -274,7 +268,7 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
                 Text("All SP", style = MaterialTheme.typography.bodyLarge)
                 Text("${maxTotal - sp.total} SP left", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -288,6 +282,6 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
 private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) {
     FilterChip(
         selected = burned, onClick = { onChange(!burned) }, label = { Text("Burned") },
-        leadingIcon = if (burned) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
+        leadingIcon = if (burned) ({ PixelIcon(PixelIcons.check, null) }) else null,
     )
 }

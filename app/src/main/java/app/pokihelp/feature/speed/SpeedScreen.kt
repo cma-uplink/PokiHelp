@@ -75,7 +75,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.calc.filterRoster
 import app.pokihelp.feature.calc.previewCalcData
-import app.pokihelp.R
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.Dense
 
 @Composable
 fun SpeedScreen(data: GameData, modifier: Modifier = Modifier) {
@@ -133,7 +134,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
             }
         }
         if (state.entries.isEmpty()) item {
-            EmptyState(R.drawable.ic_search, "No Pokémon match", "Try a different name or clear a type filter.")
+            EmptyState(BittoPose.NoResults, "No Pokémon match", "Try a different name or clear a type filter.")
         }
         items(state.entries, key = { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" }) { e ->
             when (e) {
@@ -270,7 +271,7 @@ private fun TierRow(e: SpeedEntry.Tier) {
         vals.forEachIndexed { idx, v -> Num(v, bold = idx == vals.lastIndex, small = if (showRaw) raws[idx] else null) }
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+        Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)

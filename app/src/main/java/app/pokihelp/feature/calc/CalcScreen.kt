@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -34,17 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.art.PixelIcons
 
 @Composable
 fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, onMessage: (String) -> Unit, modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}) {
@@ -80,7 +79,7 @@ internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}
                 selected = i == 0,
                 onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
                 label = { Text(name, maxLines = 1, softWrap = false) },
-                leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
+                leadingIcon = if (i == 0) ({ PixelIcon(PixelIcons.check, null) }) else null,
             )
         }
     }

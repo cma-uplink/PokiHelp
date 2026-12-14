@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -47,7 +46,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -60,7 +58,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
@@ -71,6 +68,9 @@ import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
@@ -96,7 +96,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
-        Column(Modifier.padding(start = narrowPad(20.dp, 14.dp), top = narrowPad(20.dp, 14.dp), end = narrowPad(20.dp, 14.dp), bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
+        Column(Modifier.padding(start = narrowPad(Spacing.lg, Spacing.md), top = narrowPad(Spacing.lg, Spacing.md), end = narrowPad(Spacing.lg, Spacing.md), bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { // the button's own 48dp touch height supplies the rest
             // The badge drops below the title when the row is too narrow, so words never break mid-word.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -122,7 +122,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("All 16 rolls", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Icon(painterResource(if (showRolls) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+                PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
         }
@@ -198,7 +198,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column {
-        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()))
+        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()), icon = VoxelIcons.bag)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),

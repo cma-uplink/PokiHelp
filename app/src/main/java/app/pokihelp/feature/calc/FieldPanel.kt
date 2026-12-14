@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,17 +22,17 @@ import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.R
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.art.PixelIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -52,7 +51,7 @@ internal fun FieldPanel(
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 Text(fieldSummary(field, tailwind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -90,6 +89,6 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 private fun ToggleChip(text: String, selected: Boolean, onToggle: (Boolean) -> Unit) {
     FilterChip(
         selected = selected, onClick = { onToggle(!selected) }, label = { Text(text) },
-        leadingIcon = if (selected) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
+        leadingIcon = if (selected) ({ PixelIcon(PixelIcons.check, null) }) else null,
     )
 }
