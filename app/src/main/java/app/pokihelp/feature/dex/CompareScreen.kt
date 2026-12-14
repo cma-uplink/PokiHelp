@@ -1,6 +1,11 @@
 package app.pokihelp.feature.dex
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -273,7 +278,7 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
     val labelStyle = MaterialTheme.pokiType.label
     val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
     SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
-        Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+        Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
         Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -294,7 +299,7 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
                 }
             }
         }
-        Note("0 SP and 32 SP use a neutral nature; Max is 32 SP with a +Speed nature. No items or stat boosts. Trick Room makes the slower one move first.")
+        Note("Neutral nature at 0 and 32 SP; Max adds +Spe. No items, boosts or Trick Room.")
     }
 }
 
@@ -310,16 +315,30 @@ private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.s
 
 @Composable
 private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    var open by rememberSaveable(s.id) { mutableStateOf<String?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.semantics { heading() }, contentDescription = name)
         abilityRows(data, s).forEach { r ->
-            Column(Modifier.semantics(mergeDescendants = true) {}) {
-                Text(r.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
-                Text(r.slot.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (r.desc.isNotEmpty()) Text(r.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
+                    .clickable(onClickLabel = "Show full text") { open = r.id }.semantics(mergeDescendants = true) {},
+            ) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(r.name) }
+                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" · ${r.slot.label}") }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (r.desc.isNotEmpty()) Text(
+                    r.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
+    open?.let { id -> AbilitySheet(id, data, s) { open = null } }
 }
 
 // ---- Damage taken: a compact matrix ----
@@ -357,12 +376,11 @@ private fun tone(m: Double): Tone {
 private fun DamageCard(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val footnote = abilityFootnote(table, aName, bName)
     SectionCard("Damage taken", icon = VoxelIcons.types) {
-        Text(matchupSummaryText(matchupSummary(table), aName, bName), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold))
+        Note(matchupSummaryText(matchupSummary(table), aName, bName))
         Legend(footnote != null)
         Matrix(table, a, aName, b, bName)
         if (table.neutral > 0) Note("Both take normal damage (×1) from the other ${table.neutral} types.")
         footnote?.let { Note(it) }
-        Note(ABILITY_RULE_NOTE)
     }
 }
 

@@ -114,11 +114,14 @@ fun matchupSpoken(name: String, type: String, m: Double, ability: String?): Stri
     return "$name: $what" + (ability?.let { " ($it)" } ?: "")
 }
 
-/** "* Rotom-Wash: Levitate." for the cells marked with *; null when no ability is counted. */
+/**
+ * One line for the cells marked with * and the ability rule: "* Counted because every ability it can have does it:
+ * Rotom-Wash (Levitate)." Null when no ability is counted.
+ */
 fun abilityFootnote(t: MatchupTable, aName: String, bName: String): String? {
     val parts = listOf(aName to t.rows.mapNotNull { it.aAbility }, bName to t.rows.mapNotNull { it.bAbility })
-        .filter { it.second.isNotEmpty() }.map { (name, abilities) -> "$name: ${abilities.distinct().joinToString(", ")}." }
-    return if (parts.isEmpty()) null else "* " + parts.joinToString(" ")
+        .filter { it.second.isNotEmpty() }.map { (name, abilities) -> "$name (${abilities.distinct().joinToString(", ")})" }
+    return if (parts.isEmpty()) null else "* Counted because every ability it can have does it: " + parts.joinToString(", ") + "."
 }
 
 /** ×2 -> ("×2", "Weak"); also ×1 "Neutral". Any other factor reads as "×N" with the word for its side of 1. */

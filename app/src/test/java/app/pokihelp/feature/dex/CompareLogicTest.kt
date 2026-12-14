@@ -118,10 +118,10 @@ class CompareLogicTest {
 
     @Test fun abilityFootnoteNamesEachCountedAbilityOnce() {
         val t = matchupTable(data, sp("rotomwash"), sp("garchomp"))
-        assertEquals("* Rotom-Wash: Levitate.", abilityFootnote(t, "Rotom-Wash", "Garchomp"))
+        assertEquals("* Counted because every ability it can have does it: Rotom-Wash (Levitate).", abilityFootnote(t, "Rotom-Wash", "Garchomp"))
         assertNull(abilityFootnote(matchupTable(data, sp("garchomp"), sp("dragonite")), "Garchomp", "Dragonite"))
         val both = matchupTable(data, sp("rotomwash"), sp("flygon"))
-        assertEquals("* Rotom-Wash: Levitate. Flygon: Levitate.", abilityFootnote(both, "Rotom-Wash", "Flygon"))
+        assertEquals("* Counted because every ability it can have does it: Rotom-Wash (Levitate), Flygon (Levitate).", abilityFootnote(both, "Rotom-Wash", "Flygon"))
     }
 
     @Test fun matchupWords() {
