@@ -1,0 +1,91 @@
+package app.pokihelp.feature.teams
+
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TeamBackupTest {
+    private val rain = Team(
+        "a", "Rain",
+        List(6) { if (it == 0) TeamSlot("pelipper", "drizzle", "damprock", Nature.BOLD, Stats(32, 0, 32, 0, 2, 0), listOf("hurricane", null, null, null)) else TeamSlot() },
+        note = "Lead Pelipper", folder = "VGC",
+    )
+    private val sun = Team("b", "Sun")
+
+    private fun ok(text: String) = decodeBackup(text) as BackupRead.Ok
+    private fun bad(text: String) = (decodeBackup(text) as BackupRead.Bad).message
+
+    @Test fun roundTripKeepsEveryField() {
+        val r = ok(encodeBackup(listOf(rain, sun)))
+        assertEquals(listOf(rain, sun), r.teams)
+        assertEquals(0, r.skipped)
+    }
+
+    @Test fun garbageAndOtherJsonAreRejectedWithAPlainMessage() {
+        listOf("", "hello", "{not json", "[]", "[1,2]", "null", "42", """{"teams":[]}""", """{"format":"something-else","version":1,"teams":[]}""",
+            """{"format":"pokihelp-teams-backup","teams":[]}""", """{"format":"pokihelp-teams-backup","version":"one","teams":[]}""",
+            """{"format":"pokihelp-teams-backup","version":1,"teams":{}}""", """{"format":"pokihelp-teams-backup","version":0,"teams":[]}""",
+        ).forEach { assertEquals(it, NOT_A_BACKUP, bad(it)) }
+    }
+
+    @Test fun newerVersionAsksForAnUpdate() {
+        assertTrue("newer" in bad("""{"format":"pokihelp-teams-backup","version":2,"teams":[]}"""))
+    }
+
+    @Test fun emptyAndAllBadBackupsSaySo() {
+        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[]}"""))
+        assertEquals("None of the teams in this backup could be read.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[1,{"name":"no id"}]}"""))
+    }
+
+    @Test fun badTeamsAreSkippedAndCounted() {
+        val r = ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[{"id":"a","name":"Ok"},{"id":"b","name":"x","slots":[{"nature":"SPICY"}]},{"id":"","name":"blank id"},"str"]}""")
+        assertEquals(listOf("Ok"), r.teams.map { it.name })
+        assertEquals(3, r.skipped)
+    }
+
+    @Test fun handEditedTeamsAreNormalised() {
+        val r = ok("""{"format":"pokihelp-teams-backup","version":1,"extra":true,"teams":[{"id":"a","name":"Odd","folder":"   ","note":"${"n".repeat(2000)}",
+            "slots":[{"speciesId":"garchomp","moves":["earthquake"]},{},{},{},{},{},{},{}]}]}""")
+        val t = r.teams.single()
+        assertEquals(6, t.slots.size)
+        assertEquals(listOf("earthquake", null, null, null), t.slots[0].moves)
+        assertEquals(NOTE_MAX_CHARS, t.note.length)
+        assertEquals(null, t.folder)
+    }
+
+    @Test fun tooBigIsRejected() {
+        assertTrue("too big" in bad(" ".repeat(BACKUP_MAX_BYTES + 1)))
+    }
+
+    @Test fun mergeAddsNewSkipsIdenticalAndCopiesClashes() {
+        var n = 0
+        val changedRain = rain.copy(note = "Changed")
+        val m = mergeRestored(listOf(rain, sun), listOf(sun, changedRain, Team("c", "Sand")), newId = { "new${n++}" })
+        assertEquals(listOf("a", "b", "new0", "c"), m.teams.map { it.id })
+        assertEquals("Rain copy", m.teams[2].name)
+        assertEquals("Changed", m.teams[2].note)
+        assertEquals(rain, m.teams[0]) // the existing team is never changed
+        assertEquals(1, m.added); assertEquals(1, m.copies); assertEquals(1, m.alreadyHere)
+    }
+
+    @Test fun mergeNeverDropsExistingTeams() {
+        val existing = listOf(rain, sun)
+        assertEquals(existing, mergeRestored(existing, emptyList()) { "x" }.teams)
+        assertEquals(existing, mergeRestored(existing, existing) { "x" }.teams.take(2))
+    }
+
+    @Test fun clashWithAFreeNameKeepsTheName() {
+        val m = mergeRestored(listOf(rain), listOf(rain.copy(name = "Rain v2"))) { "z" }
+        assertEquals("Rain v2", m.teams[1].name)
+    }
+
+    @Test fun restoreMessages() {
+        assertEquals("Restored 2 teams. 1 was added as a copy. 3 were already here. 1 couldn't be read.", restoreMessage(MergeResult(emptyList(), 1, 1, 3), 1))
+        assertEquals("Nothing new to restore. 1 was already here.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0))
+        assertEquals("Restored 1 team.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0))
+    }
+}

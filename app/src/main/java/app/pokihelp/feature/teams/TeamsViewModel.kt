@@ -3,21 +3,22 @@ package app.pokihelp.feature.teams
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
-import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.TeamsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -103,10 +104,49 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
         val result = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() } ?: return null
         val id = newId()
         write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
-            val names = list.map(Team::name)
-            val name = result.name?.takeIf { it !in names } ?: result.name?.let { copyName(it, names) } ?: newTeamName(names)
-            listOf(Team(id, name, result.slots + List(TEAM_SIZE - result.slots.size) { TeamSlot() })) + list
+            listOf(teamFromImport(result, id, list.map(Team::name))) + list
         }
         return result
     }
+
+    /** Moves a team into [folder] (cleaned; blank is No folder). */
+    fun moveToFolder(id: String, folder: String) = changeFolders { teamMovedTo(it, id, cleanFolderName(folder)) }
+
+    fun renameFolder(from: String, to: String) {
+        val name = cleanFolderName(to) ?: return
+        changeFolders { folderRenamed(it, from, name) }
+    }
+
+    /** Its teams move to No folder; no team is deleted. */
+    fun deleteFolder(name: String) = changeFolders(onSaved = { _messages.trySend("Folder deleted. Its teams are in No folder.") }) { folderRenamed(it, name, null) }
+
+    private fun changeFolders(onSaved: () -> Unit = {}, change: (Team) -> Team) {
+        saver.amend(change)
+        write(onSaved = onSaved) { list -> list.map(change) }
+    }
+
+    /** The backup file's text: every readable team with unsaved editor changes. Null when the store can't be read. */
+    suspend fun backupJson(): String? {
+        val s = store.teams.first()
+        if (s.error) return null
+        val pending = saver.pending.value
+        return withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id] ?: it }) }
+    }
+
+    /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */
+    fun restoreBackup(text: String) {
+        viewModelScope.launch {
+            when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
+                is BackupRead.Bad -> _messages.trySend(r.message)
+                is BackupRead.Ok -> {
+                    var merged: MergeResult? = null
+                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped)) } }) { list ->
+                        mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
+                    }
+                }
+            }
+        }
+    }
+
+    fun say(message: String) { _messages.trySend(message) }
 }

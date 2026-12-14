@@ -113,6 +113,7 @@ fun TeamEditorScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val threats by vm.threats.collectAsStateWithLifecycle() // WhileSubscribed: nothing is computed unless collected here
     val clipboard = LocalClipboard.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     when (val s = state) {
         TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
@@ -134,6 +135,7 @@ fun TeamEditorScreen(
             threats = threats,
             showThreats = vm.hasThreats,
             onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
+            onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) },
         )
     }
 }
@@ -154,6 +156,7 @@ fun TeamEditorContent(
     threats: List<ThreatSummary>? = emptyList(), // null while loading
     showThreats: Boolean = true, // false when the data has no meta threat to show
     onOpenCounters: (String) -> Unit = {},
+    onShareText: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -166,6 +169,7 @@ fun TeamEditorContent(
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
             PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
+            PixelButton("Share as text", onShareText, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, shorter = listOf("Share"))
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())
@@ -181,7 +185,7 @@ fun TeamEditorContent(
                     onOpenInCalc = { onOpenInCalc(slot.slot) })
             }
         } else {
-            Overview(state, threats, showThreats, onOpenCounters, pad)
+            Overview(state, threats, showThreats, onOpenCounters, pad, actions::onNote)
         }
     }
     val species = slot.species
@@ -317,10 +321,11 @@ private fun SlotEditor(
 }
 
 @Composable
-private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier) {
+private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier, onNote: (String) -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        TeamNoteCard(state.team.note, onNote)
         PixelCard {
             PixelText(if (state.warnings.isEmpty()) "Ready" else "${state.warnings.size} to fix")
             if (state.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

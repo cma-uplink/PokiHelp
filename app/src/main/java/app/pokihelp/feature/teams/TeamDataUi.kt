@@ -1,0 +1,193 @@
+package app.pokihelp.feature.teams
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.time.LocalDate
+
+/** The app's stepped text box: [label] is what TalkBack hears, [placeholder] shows while empty. */
+@Composable
+internal fun PixelTextBox(
+    value: String, onValueChange: (String) -> Unit, label: String, placeholder: String,
+    modifier: Modifier = Modifier, singleLine: Boolean = true,
+) {
+    val c = MaterialTheme.colorScheme
+    val style = MaterialTheme.pokiType.body
+    BasicTextField(
+        value, onValueChange,
+        modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
+            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+        textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+        decorationBox = { inner ->
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                if (value.isEmpty()) Text(placeholder, style = style, color = c.onSurfaceVariant)
+                inner()
+            }
+        },
+    )
+}
+
+/** First card on Overview: the team's own note (game plan, leads), saved as typed. */
+@Composable
+internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
+    PixelText("Notes")
+    PixelTextBox(note, { onNote(it.take(NOTE_MAX_CHARS)) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    if (note.length > NOTE_MAX_CHARS - 100) {
+        Text("${note.length} of $NOTE_MAX_CHARS characters", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The Android share sheet with the team's Showdown text; an empty team says so instead. */
+internal fun shareShowdownText(context: Context, team: Team, data: GameData, onMessage: (String) -> Unit) {
+    val text = formatShowdownTeam(team, data)
+    if (text.isBlank()) return onMessage("Add a Pokémon to share this team")
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, team.name.ifBlank { "Pokémon team" })
+    try { context.startActivity(Intent.createChooser(send, "Share team")) } catch (e: ActivityNotFoundException) { onMessage("No app can share text") }
+}
+
+/** A folder's heading in My teams; named folders get Rename and Delete. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FolderHeader(folder: String?, onRename: (String) -> Unit, onDelete: (String) -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        SectionHeader(folder ?: "No folder", Modifier.padding(top = Spacing.sm))
+        if (folder != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            PixelButton("Rename folder", { onRename(folder) }, Modifier.semantics { contentDescription = "Rename folder $folder" }, style = PixelButtonStyle.Secondary, shorter = listOf("Rename"))
+            PixelButton("Delete folder", { onDelete(folder) }, Modifier.semantics { contentDescription = "Delete folder $folder" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Delete"))
+        }
+    }
+
+/** Pick a folder (or No folder) for [teamName], or type a new one. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List<String>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    PixelBottomSheet(onDismiss) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PixelFilterChip("No folder", current == null, { onMove("") })
+                folders.forEach { f -> PixelFilterChip(f, current == f, { onMove(f) }) }
+            }
+            PixelText("New folder")
+            PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")
+            PixelButton("Move to new folder", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, shorter = listOf("Move"))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FolderNameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(current) }
+    PixelBottomSheet(onDismiss) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Rename folder", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name", "Folder name")
+            PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null)
+        }
+    }
+}
+
+class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
+
+/** Back up to and restore from a file the user picks (Storage Access Framework: no storage permission). */
+@Composable
+internal fun rememberTeamBackup(vm: TeamsViewModel, hasTeams: Boolean): TeamBackupActions {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            val json = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
+            val ok = withContext(Dispatchers.IO) { writeText(context, uri, json) }
+            vm.say(if (ok) "Teams backed up" else "Couldn't write the backup file. Try another place.")
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
+                null -> vm.say("Couldn't read that file.")
+                TOO_BIG -> vm.say("This file is too big to be a PokiHelp backup.")
+                else -> vm.restoreBackup(r)
+            }
+        }
+    }
+    fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
+    return TeamBackupActions(
+        backup = { if (!hasTeams) vm.say("No teams to back up yet") else launch { create.launch("pokihelp-teams-${LocalDate.now()}.json") } },
+        // Any type: file managers label .json files differently; the content is validated instead.
+        restore = { launch { open.launch(arrayOf("*/*")) } },
+    )
+}
+
+private const val TOO_BIG = "\u0000too big"
+
+private fun writeText(context: Context, uri: Uri, text: String): Boolean = runCatching {
+    // "wt" truncates; some providers only know "w" (the file was just created, so nothing to truncate).
+    val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull() ?: context.contentResolver.openOutputStream(uri, "w")
+    out!!.use { it.write(text.toByteArray()) }
+}.isSuccess
+
+/** The file's text, [TOO_BIG] past [BACKUP_MAX_BYTES], or null when it can't be read. */
+private fun readCapped(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.openInputStream(uri)!!.use { input ->
+        val out = ByteArrayOutputStream()
+        val chunk = ByteArray(8192)
+        while (true) {
+            val n = input.read(chunk)
+            if (n < 0) break
+            out.write(chunk, 0, n)
+            if (out.size() > BACKUP_MAX_BYTES) return@use TOO_BIG
+        }
+        out.toString(Charsets.UTF_8.name())
+    }
+}.getOrNull()
