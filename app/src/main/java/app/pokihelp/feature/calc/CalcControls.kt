@@ -28,7 +28,7 @@ fun spSpoken(sp: Stats): String = "HP ${sp.hp}, Atk ${sp.atk}, Def ${sp.def}, Sp
 fun enumLabel(e: Enum<*>): String = e.name.lowercase().replaceFirstChar { it.uppercase() }
 
 /** One line under the collapsed Field header: the format plus everything switched on. */
-fun fieldSummary(field: Field, tailwind: Boolean): String = buildList {
+fun fieldSummary(field: Field, tailwind: Boolean, trickRoom: Boolean = false): String = buildList {
     add(if (field.doubles) "Doubles" else "Singles")
     if (field.weather != Weather.NONE) add(enumLabel(field.weather))
     if (field.terrain != Terrain.NONE) add("${enumLabel(field.terrain)} Terrain")
@@ -39,4 +39,5 @@ fun fieldSummary(field: Field, tailwind: Boolean): String = buildList {
     if (field.doubles && field.friendGuard) add("Friend Guard")
     if (field.crit) add("Crit")
     if (tailwind) add("Tailwind")
+    if (trickRoom) add("Trick Room")
 }.joinToString(" · ")

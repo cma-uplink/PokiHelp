@@ -278,4 +278,35 @@ class CalcLogicTest {
         assertEquals(buildState(d, data).result, damageOf(data, d))
         assertEquals(buildState(d, data).ko, koOf(damageOf(data, d), sitrus = true))
     }
+
+    @Test fun speedLineReadsTurnOrder() {
+        assertEquals("Garchomp moves first: 169 vs 80 Speed.", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, false))
+        assertEquals("Incineroar moves first: 80 vs 169 Speed in Trick Room.", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, true))
+        assertEquals("Garchomp moves first: 160 vs 100 Speed.", speedLine("Garchomp", 80, "Incineroar", 100, 0, true, false))
+        assertEquals("Speed tie at 100.", speedLine("Garchomp", 100, "Incineroar", 100, 0, false, false))
+        assertEquals("Garchomp moves first: priority move.", speedLine("Garchomp", 50, "Incineroar", 100, 1, false, true))
+        assertEquals("Garchomp moves last: negative priority.", speedLine("Garchomp", 200, "Incineroar", 100, -3, false, false))
+    }
+
+    @Test fun stateCarriesTheSpeedLine() {
+        // Garchomp 32 Spe SP, Adamant (neutral Spe): 154. Incineroar 0 Spe SP, Impish: 80.
+        assertEquals("Garchomp moves first: 154 vs 80 Speed.", buildState(defaultInputs(data), data).speedLine)
+        assertEquals("Incineroar moves first: 80 vs 154 Speed in Trick Room.", buildState(defaultInputs(data).copy(trickRoom = true), data).speedLine)
+    }
+
+    @Test fun compareShowsThePinnedAttackerAndTheLiveOneAgainstTheSameDefender() {
+        val d = defaultInputs(data)
+        val alone = buildState(d, data)
+        assertNull(alone.compare)
+        val s = buildState(d.copy(compare = d.attacker, attacker = d.attacker.copy(moveId = "dragonclaw")), data)
+        val (a, b) = s.compare!!
+        assertEquals(
+            CompareLine("A", "Garchomp", "Earthquake", formatRange(alone.result.minPercent, alone.result.maxPercent), badgeText(alone.ko), alone.verdict.kind),
+            a,
+        )
+        assertEquals(
+            CompareLine("B", "Garchomp", "Dragon Claw", formatRange(s.result.minPercent, s.result.maxPercent), badgeText(s.ko), s.verdict.kind),
+            b,
+        )
+    }
 }

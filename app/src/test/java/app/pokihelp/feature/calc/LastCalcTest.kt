@@ -42,4 +42,14 @@ class LastCalcTest {
     @Test fun spOutsideTheRulesIsNull() {
         assertNull(roundTrip(base.copy(attacker = base.attacker.copy(sp = Stats(99, 0, 0, 0, 0, 0)))))
     }
+
+    @Test fun trickRoomAndCompareRoundTrip() {
+        val i = base.copy(trickRoom = true, compare = base.attacker.copy(moveId = "dragonclaw"))
+        assertEquals(i, decodeLastCalc(encodeLastCalc(i), data))
+    }
+
+    @Test fun aCompareSideTheDataLostIsDroppedAlone() {
+        assertEquals(base, decodeLastCalc(encodeLastCalc(base.copy(compare = base.attacker.copy(speciesId = "notamon"))), data))
+        assertNull(withKnownIds(base.copy(defender = base.defender.copy(item = "notanitem")), data))
+    }
 }

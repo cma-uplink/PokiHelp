@@ -8,6 +8,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcDamage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -283,5 +284,34 @@ class CalcViewModelTest {
         assertNull(vm.state.value!!.inputs.attacker.hits)
         vm.onHits(1) // a one-hit move has no hit count
         assertNull(vm.state.value!!.inputs.attacker.hits)
+    }
+
+    @Test fun presetsKeepTheFormat() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onPreset(FieldPreset.SUN)
+        vm.onPreset(FieldPreset.TRICK_ROOM)
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertTrue(vm.state.value!!.inputs.trickRoom)
+        vm.onClearField()
+        assertEquals(Field(doubles = true), vm.state.value!!.inputs.field)
+        assertFalse(vm.state.value!!.inputs.trickRoom)
+        vm.onTrickRoom(true)
+        assertTrue(vm.state.value!!.inputs.trickRoom)
+    }
+
+    @Test fun compareSwapAndClose() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onCompare()
+        vm.onMove("dragonclaw")
+        assertEquals("earthquake", vm.state.value!!.inputs.compare!!.moveId)
+        assertEquals(2, vm.state.value!!.compare!!.size)
+        vm.onSwapCompare()
+        assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
+        assertEquals("dragonclaw", vm.state.value!!.inputs.compare!!.moveId)
+        vm.onCloseCompare()
+        assertNull(vm.state.value!!.inputs.compare)
+        assertNull(vm.state.value!!.compare)
     }
 }

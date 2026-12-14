@@ -15,6 +15,7 @@ import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SPECIAL_MOVES
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.koChanceHits
 import app.pokihelp.core.domain.damage.offenseStat
@@ -50,7 +51,9 @@ data class CalcInputs(
     val attacker: Side,
     val defender: Side,
     val field: Field = Field(),
-    val tailwind: Boolean = false, // shortcut: the engine has no Speed step, so Tailwind is shown but inert; wire it in with Speed tiers
+    val tailwind: Boolean = false,  // the attacker's side; drives the speed line only
+    val trickRoom: Boolean = false, // drives the speed line only
+    val compare: Side? = null,      // Compare: the pinned attacker A; the live attacker is B
 )
 
 data class SideView(val species: Species, val stats: Stats, val itemName: String)
@@ -58,6 +61,9 @@ data class MoveOption(val move: Move, val supported: Boolean)
 data class ItemChoice(val id: String?, val name: String)
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
 data class Verdict(val text: String, val kind: VerdictKind)
+
+/** One side of Compare: who attacks with what, and the result against the live defender. */
+data class CompareLine(val label: String, val attacker: String, val move: String, val range: String, val badge: String, val kind: VerdictKind)
 
 data class CalcUiState(
     val inputs: CalcInputs,
@@ -78,6 +84,8 @@ data class CalcUiState(
     val maxSpTotal: Int,
     val hitRange: HitRange?, // null for one-hit moves; fixed two-hit moves have min == max, so the stepper shows only when min < max
     val hits: Int,
+    val speedLine: String,
+    val compare: List<CompareLine>?, // A then B; null when Compare is off
 )
 
 fun itemName(data: GameData, id: String?): String = if (id == null) "No item" else data.itemsById[id]?.name ?: id
@@ -216,6 +224,22 @@ fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, s
     return if (ko.chance >= 1.0) "$survives $n hits always KO$berry." else "$survives $n hits KO ${pct(ko.chance)} of the time$berry."
 }
 
+/**
+ * Who moves first, for the result card (spec ruling 12). Tailwind is the attacker's side and exactly x2, as Stat tiers'
+ * effectiveSpeed; Trick Room reverses; a priority move always goes first; the defender's move is taken as priority 0.
+ */
+fun speedLine(attacker: String, attackerSpe: Int, defender: String, defenderSpe: Int, priority: Int, tailwind: Boolean, trickRoom: Boolean): String {
+    if (priority > 0) return "$attacker moves first: priority move."
+    if (priority < 0) return "$attacker moves last: negative priority."
+    val a = if (tailwind) attackerSpe * 2 else attackerSpe
+    val room = if (trickRoom) " in Trick Room" else ""
+    return when {
+        a == defenderSpe -> "Speed tie at $a$room."
+        (a > defenderSpe) != trickRoom -> "$attacker moves first: $a vs $defenderSpe Speed$room."
+        else -> "$defender moves first: $defenderSpe vs $a Speed$room."
+    }
+}
+
 /** Handoff §4 acceptance example: Adamant Garchomp (Life Orb) Earthquake into Intimidate Impish Incineroar (Sitrus). */
 fun defaultInputs(data: GameData): CalcInputs {
     // Data can change over the air: if an example id is gone, fall back to the first roster entries.
@@ -261,6 +285,14 @@ fun buildState(
     }
     // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
     val move = resolveMove(raw, attackerBattler(data, a, raw, d.intimidate), defender, calcField(inputs))
+    fun compareLine(label: String, side: Side): CompareLine {
+        val r = damageOf(data, inputs, side)
+        val k = koOf(r, sitrus)
+        return CompareLine(
+            label, data.speciesById.getValue(side.speciesId).name, data.movesById.getValue(side.moveId!!).name,
+            formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind,
+        )
+    }
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item)),
@@ -280,5 +312,7 @@ fun buildState(
         maxSpTotal = data.rules.maxSpTotal,
         hitRange = MULTI_HIT[raw.id],
         hits = result.hits.size,
+        speedLine = speedLine(aSpecies.name, statsOf(data, a, aSpecies).spe, dSpecies.name, defender.stats.spe, raw.priority, inputs.tailwind, inputs.trickRoom),
+        compare = inputs.compare?.let { listOf(compareLine("A", it), compareLine("B", a)) },
     )
 }

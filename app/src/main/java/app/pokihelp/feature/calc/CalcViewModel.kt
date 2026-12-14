@@ -42,6 +42,12 @@ interface CalcActions {
     fun onField(field: Field) {}
     fun onTailwind(on: Boolean) {}
     fun onSwap() {}
+    fun onPreset(p: FieldPreset) {}
+    fun onClearField() {}
+    fun onTrickRoom(on: Boolean) {}
+    fun onCompare() {}
+    fun onSwapCompare() {}
+    fun onCloseCompare() {}
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -126,4 +132,10 @@ class CalcViewModel(
     override fun onField(field: Field) = edit { it.copy(field = field.copy(doubles = it.field.doubles)) }
     override fun onTailwind(on: Boolean) = edit { it.copy(tailwind = on) }
     override fun onSwap() = edit(::swapSides)
+    override fun onPreset(p: FieldPreset) = edit { togglePreset(it, p) }
+    override fun onClearField() = edit(::clearField)
+    override fun onTrickRoom(on: Boolean) = edit { it.copy(trickRoom = on) }
+    override fun onCompare() = edit { it.copy(compare = it.attacker) }
+    override fun onSwapCompare() = edit { i -> i.compare?.let { i.copy(attacker = it, compare = i.attacker) } ?: i }
+    override fun onCloseCompare() = edit { it.copy(compare = null) }
 }

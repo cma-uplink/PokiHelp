@@ -42,4 +42,8 @@ class CalcControlsTest {
         assertEquals("None", enumLabel(Weather.NONE))
         assertEquals("Snow", enumLabel(Weather.SNOW))
     }
+
+    @Test fun fieldSummaryNamesTrickRoom() {
+        assertEquals("Doubles · Tailwind · Trick Room", fieldSummary(Field(), tailwind = true, trickRoom = true))
+    }
 }
