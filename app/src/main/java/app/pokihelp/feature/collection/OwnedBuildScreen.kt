@@ -1,10 +1,140 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.teams.ItemField
+import app.pokihelp.feature.teams.ItemSheet
+import app.pokihelp.feature.teams.MoveSheet
+import app.pokihelp.feature.teams.NatureField
+import app.pokihelp.feature.teams.NatureSheet
+import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.feature.teams.PixelTextBox
+import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.learnableMoves
+import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.ui.LocalAppContainer
 
-/** H3, route OWNED_BUILD. Stub until SP1. */
+private enum class BuildSheet { ITEM, NATURE, MOVE }
+
+/** H3, route OWNED_BUILD (spec 6.6): a one-slot editor from the team editor's pieces, plus a name. Saves on every change. */
 @Composable
-fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone: () -> Unit) =
-    ComingSoonScreen("Builds arrive soon", "Save the sets of the Pokémon you have.")
+fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone: () -> Unit) {
+    val container = LocalAppContainer.current
+    val vm: OwnedBuildViewModel = viewModel(
+        key = "build-$speciesId-$buildId-${data.dataVersion}",
+        factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope) } },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    when (val s = state) {
+        OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
+        OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
+        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+        is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed: Boolean, vm: OwnedBuildViewModel) {
+    val slot = state.build.slot
+    val species: Species = data.speciesById[slot.speciesId] ?: return
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val abilities = remember(species) { abilityIds(species).map { id -> data.abilitiesById[id] ?: Ability(id, id, "") } }
+    val learnable = remember(species) { learnableMoves(data, species) }
+    val items = remember(data) { data.items.sortedBy { it.name } }
+    val megaTypes = remember(data) { megaTypesByItem(data.species) }
+    var sheet by rememberSaveable { mutableStateOf<BuildSheet?>(null) }
+    var moveIndex by rememberSaveable { mutableIntStateOf(0) }
+    Column(
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
+        PixelCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(breakAfterHyphen(species.name), style = t.cardTitle)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                }
+            }
+            PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
+            Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
+            PixelText("Ability", color = muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                abilities.forEach { a -> PixelFilterChip(a.name, slot.ability == a.id, { vm.onAbility(a.id) }) }
+            }
+            ItemField(slot.item, slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", slot.item?.let(megaTypes::get), { sheet = BuildSheet.ITEM })
+            NatureField(slot.nature, { sheet = BuildSheet.NATURE })
+        }
+        PixelCard {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                PixelText("Stat Points")
+                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.table14)
+            }
+            Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat) }
+        }
+        PixelCard {
+            PixelText("Moves")
+            slot.moves.forEachIndexed { i, id ->
+                val m = id?.let(data.movesById::get)
+                if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; sheet = BuildSheet.MOVE })
+                else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = BuildSheet.MOVE })
+            }
+        }
+    }
+    when (sheet) {
+        BuildSheet.ITEM -> ItemSheet(items, slot.item, megaTypes, { vm.onItem(it); sheet = null }, { sheet = null }, data.notInChampionsItems)
+        BuildSheet.NATURE -> NatureSheet(slot.nature, { vm.onNature(it); sheet = null }, { sheet = null })
+        BuildSheet.MOVE -> MoveSheet(learnable, slot.moves.getOrNull(moveIndex) != null, { vm.onMove(moveIndex, it); sheet = null }, { sheet = null })
+        null -> {}
+    }
+}

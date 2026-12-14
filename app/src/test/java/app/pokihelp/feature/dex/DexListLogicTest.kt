@@ -78,4 +78,18 @@ class DexListLogicTest {
         vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
         assertEquals(DexFilters(tab = DexTab.POKEMON, query = "type:fire"), vm.filters.value)
     }
+
+    @Test fun `owned only keeps owned species and their Megas`() {
+        val f = DexFilters(ownedOnly = true)
+        assertEquals(true, f.active)
+        assertEquals(emptyList<String>(), legalSpecies(data, f).map { it.id })
+        val real = app.pokihelp.RealData.data
+        assertEquals(setOf("garchomp", "garchompmega", "garchompmegaz"), legalSpecies(real, f, owned = setOf("garchomp")).map { it.id }.toSet())
+        assertEquals(listOf("garchomp"), dexRows(data, f, owned = setOf("garchomp")).species.map { it.id })
+        val vm = DexViewModel()
+        vm.onOwnedOnly()
+        assertEquals(true, vm.filters.value.ownedOnly)
+        vm.clearFilters()
+        assertEquals(false, vm.filters.value.ownedOnly)
+    }
 }

@@ -1,13 +1,327 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.OwnedBuild
+import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelTabRow
+import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.brainui.NotOwnedTag
+import app.pokihelp.feature.teams.brainui.ReasonList
+import app.pokihelp.feature.teams.filterByName
+import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.ui.LocalAppContainer
 
-/** Gates every My Pokémon entry point (H1-H5). SP1 sets it to true in its last commit. */
+/** Gates every My Pokémon entry point (H1-H5). */
 const val COLLECTION_READY = false
 
-/** H1, route COLLECTION. Stub until SP1. */
+private val TABS = listOf("Pokémon", "Progress")
+
+/** H1, route COLLECTION (spec 6.4): the owned Pokémon with their builds, and the Progress tab. */
 @Composable
-fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () -> Unit, onOpenBuild: (species: String, build: String?) -> Unit) =
-    ComingSoonScreen("My Pokémon arrives soon", "Mark the Pokémon you have and save their builds.")
+fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () -> Unit, onOpenBuild: (species: String, build: String?) -> Unit) {
+    val container = LocalAppContainer.current
+    val vm: CollectionViewModel = viewModel(
+        key = "collection-${data.dataVersion}",
+        factory = viewModelFactory {
+            initializer { CollectionViewModel(data, container.collection, container.teams, container.teamSaver, container.brainHub.brains(data)) }
+        },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    val progress by vm.progress.collectAsStateWithLifecycle()
+    val picks by vm.strongPicks.collectAsStateWithLifecycle()
+    // This route gets no snackbar from the shell, and delete needs an Undo: its own host, over the content.
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(vm) {
+        vm.messages.collect { m ->
+            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.undo != null) "Undo" else null, duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) m.undo?.invoke()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        val s = state
+        when {
+            s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
+            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+            else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun CollectionContent(
+    data: GameData, entries: List<OwnedEntry>, progress: CollectionProgress?, picks: List<Suggestion>?, vm: CollectionViewModel,
+    onOpenPokemon: (String) -> Unit, onAdd: () -> Unit, onOpenBuild: (String, String?) -> Unit,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    val pad = screenPadding()
+    val t = MaterialTheme.pokiType
+    // Ids this data doesn't have stay on disk and out of the list (spec 6.8).
+    val shown = remember(entries, data) { sortedEntries(entries).mapNotNull { e -> data.speciesById[e.speciesId]?.let { it to e } } }
+    val rows = remember(shown, query) { filterByName(shown, query) { it.first.name } }
+    Column(Modifier.fillMaxSize()) {
+        PixelTabRow(TABS, tab, { tab = it })
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
+            if (tab == 0) {
+                item(key = "head") {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text("${pokemonCount(shown.size)} · ${buildsCount(entries.sumOf { it.builds.size })}", style = t.body)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            PixelButton("Add Pokémon", onAdd, icon = PixelIcons.plus, shorter = listOf("Add"))
+                            PixelButton("Add from my teams", vm::addFromTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("From my teams", "From teams"))
+                        }
+                        if (shown.isNotEmpty()) PixelSearchBar(query, { query = it }, "Search ${shown.size} Pokémon", Modifier.padding(bottom = Spacing.xs))
+                    }
+                }
+                if (shown.isEmpty()) item(key = "empty") {
+                    EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have. Team suggestions use them first.") {
+                        PixelButton("Add Pokémon", onAdd, icon = PixelIcons.plus)
+                    }
+                } else if (rows.isEmpty()) item(key = "none") {
+                    EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling.")
+                }
+                items(rows, key = { it.second.speciesId }) { (s, e) ->
+                    val n = e.builds.size
+                    PokemonListRow(
+                        s.num, s.name, s.types, s.spriteId, onClick = { open = s.id }, owned = true,
+                        trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
+                    )
+                    DashedDivider()
+                }
+            } else progressItems(data, progress, picks, vm, onOpenPokemon)
+        }
+    }
+    val entry = entries.firstOrNull { it.speciesId == open }
+    val species = open?.let(data.speciesById::get)
+    if (entry != null && species != null) EntrySheet(
+        data, species, entry, onDismiss = { open = null },
+        onEdit = { b -> open = null; onOpenBuild(species.id, b) },
+        onDelete = { b -> open = null; vm.deleteBuild(species.id, b) }, // closed, so the Undo snackbar is in reach
+        onOpenPage = { open = null; onOpenPokemon(species.id) },
+        onRemove = { open = null; vm.remove(species.id) },
+    )
+}
+
+private fun pokemonCount(n: Int) = "$n Pokémon"
+private fun buildsCount(n: Int) = if (n == 1) "1 build" else "$n builds"
+
+/** One Pokémon's builds and actions (spec 6.4). Remove asks first when it has builds. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EntrySheet(
+    data: GameData, species: Species, entry: OwnedEntry, onDismiss: () -> Unit, onEdit: (String?) -> Unit,
+    onDelete: (OwnedBuild) -> Unit, onOpenPage: () -> Unit, onRemove: () -> Unit,
+) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            item(key = "title") {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                    Text(breakAfterHyphen(species.name), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                }
+                if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
+            }
+            entry.builds.forEachIndexed { i, b ->
+                item(key = b.id) {
+                    Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        BuildSummary(data, b, i)
+                        FlowRow(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            PixelButton("Edit", { onEdit(b.id) }, style = PixelButtonStyle.Secondary, icon = ShareIcons.rename, spokenText = "Edit ${buildName(b, i)}")
+                            PixelButton("Delete", { onDelete(b) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete ${buildName(b, i)}")
+                        }
+                    }
+                    DashedDivider()
+                }
+            }
+            item(key = "actions") {
+                FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    PixelButton("New build", { onEdit(null) }, icon = PixelIcons.plus)
+                    PixelButton("Open page", onOpenPage, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronRight)
+                    PixelButton(
+                        "Remove from My Pokémon", { if (entry.builds.isEmpty()) onRemove() else confirm = true },
+                        style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Remove"),
+                    )
+                }
+            }
+        }
+    }
+    if (confirm) RemoveSheet(species.name, entry.builds.size, onRemove) { confirm = false }
+}
+
+/** A build as text: name, item, ability and nature, then its moves on wrapped lines. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int) {
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val megaTypes = remember(data) { megaTypesByItem(data.species) }
+    val s = b.slot
+    Text(buildName(b, index), style = t.cardTitle)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        s.item?.let { ItemTile(it, megaTypes[it], size = 28.dp) }
+        Text(s.item?.let { data.itemsById[it]?.name ?: it } ?: "No item", style = t.body)
+    }
+    Text(listOfNotNull(s.ability?.let { data.abilitiesById[it]?.name ?: it }, s.nature.displayName).joinToString(" · "), style = t.body, color = muted)
+    val moves = s.moves.filterNotNull().map { data.movesById[it]?.name ?: it }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        if (moves.isEmpty()) Text("No moves", style = t.body, color = muted) else moves.forEach { Text(it, style = t.body) }
+    }
+}
+
+/** The Progress tab's cards, top to bottom (spec 6.4). */
+@OptIn(ExperimentalLayoutApi::class)
+private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, picks: List<Suggestion>?, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
+    if (p == null) { item(key = "loading") { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }; return }
+    val gap = Modifier.padding(bottom = Spacing.md)
+    item(key = "collection") {
+        SectionCard("Collection", gap) {
+            val spoken = "${p.owned} of ${p.total}"
+            Text("${p.owned} of ${p.total} Pokémon", style = MaterialTheme.pokiType.cardTitle)
+            PixelProgressBar(if (p.total == 0) 0f else p.owned.toFloat() / p.total, Modifier.semantics { contentDescription = spoken })
+            Text("${buildsCount(p.builds)} saved", style = MaterialTheme.pokiType.body)
+            if (p.notInData > 0) InfoLine(if (p.notInData == 1) "1 Pokémon is not in this game data" else "${p.notInData} Pokémon are not in this game data")
+        }
+    }
+    item(key = "megas") {
+        SectionCard("Megas you can use", gap) {
+            if (p.megas.isEmpty()) Text("None yet. Pokémon with a Mega Evolution show here once you add them.", style = MaterialTheme.pokiType.body)
+            p.megas.forEach { m ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), 40.dp, contentDescription = null)
+                    Text(m.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+                }
+            }
+        }
+    }
+    item(key = "picks") {
+        SectionCard("Strong picks you don't have", gap) {
+            Text("Chosen for what they bring to a team, not for how often people use them.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when {
+                picks == null -> SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
+                picks.isEmpty() -> Text("No picks right now.", style = MaterialTheme.pokiType.body)
+                else -> picks.forEachIndexed { i, s -> if (i > 0) DashedDivider(); PickRow(data, s, vm, onOpenPokemon) }
+            }
+        }
+    }
+    item(key = "notmarked") {
+        SectionCard("In your teams but not marked", gap) {
+            if (p.notMarked.isEmpty()) InfoLine("Every Pokémon in your teams is marked.", PixelIcons.check)
+            else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    p.notMarked.forEach { Text(it.name, style = MaterialTheme.pokiType.body) }
+                }
+                PixelButton("Mark all as owned", { vm.markAll(p.notMarked.map { it.id }) }, icon = PixelIcons.check, shorter = listOf("Mark all"))
+            }
+        }
+    }
+    item(key = "bytype") { ByTypeCard(p.byType) }
+}
+
+/** Sprite, name and the Not owned tag (tapping opens the page), two reasons, and "I have it". */
+@Composable
+private fun PickRow(data: GameData, pick: Suggestion, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
+    val s = data.speciesById[pick.candidate.speciesId] ?: return
+    Column(Modifier.padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
+        NotOwnedTag()
+        ReasonList(pick.reasons, max = 2)
+        PixelButton("I have it", { vm.add(s.id) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "I have ${s.name}: add to My Pokémon")
+    }
+}
+
+@Composable
+private fun InfoLine(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector = PixelIcons.info) =
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        PixelIcon(icon, null)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+    }
+
+/** "By type", collapsed by default: 18 rows "Fire 5 of 21". */
+@Composable
+private fun ByTypeCard(rows: List<TypeCount>) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    SectionCard("By type") {
+        PixelButton(
+            if (expanded) "Hide" else "Show all 18 types", { expanded = !expanded }, style = PixelButtonStyle.Secondary,
+            icon = if (expanded) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf("Show types"),
+        )
+        if (expanded) rows.forEach { r ->
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                TypeChip(r.type, size = ChipSize.Sm)
+                Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.table14)
+            }
+        }
+    }
+}

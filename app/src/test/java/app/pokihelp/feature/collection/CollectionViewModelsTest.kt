@@ -1,0 +1,130 @@
+package app.pokihelp.feature.collection
+
+import app.pokihelp.FlakyStore
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.RealData
+import app.pokihelp.core.data.CollectionStore
+import app.pokihelp.core.data.OwnedBuild
+import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSaver
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.StubTeamBrain
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CollectionViewModelsTest {
+    @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
+    // stateIn and Eagerly collectors run on Main: cancel them while the test Main is still set.
+    private val vms = mutableListOf<ViewModel>()
+    private fun <T : ViewModel> T.tracked() = also { vms += it }
+    @After fun tearDown() { vms.forEach { it.viewModelScope.cancel() }; Dispatchers.resetMain() }
+
+    private val data = RealData.data
+    private val chomp = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, moves = listOf("earthquake", null, null, null))
+
+    private fun collectionVm(store: CollectionStore, teams: TeamsStore, saver: TeamSaver = TeamSaver(teams, CoroutineScope(Dispatchers.Default))) =
+        CollectionViewModel(data, store, teams, saver, flowOf(StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))), { 42L }, { "id" }).tracked()
+
+    @Test fun addFromTeamsUsesUnsavedEditorCopies() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore())
+        val teams = TeamsStore(MemoryPrefsStore())
+        teams.update { listOf(Team("a", "A")) }
+        val saver = TeamSaver(teams, CoroutineScope(Dispatchers.Default)) // pending or written: either way it counts
+        saver.save(Team("a", "A", listOf(chomp)))
+        val vm = collectionVm(store, teams, saver)
+        vm.addFromTeams()
+        assertEquals("Added 1 Pokémon and 1 build from your teams.", withTimeout(5_000) { vm.messages.first() }.text)
+        assertEquals(listOf(OwnedEntry("garchomp", listOf(OwnedBuild("id", slot = chomp)), 42L)), store.state.first().entries)
+    }
+
+    @Test fun deleteBuildOffersUndo() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore())
+        val b = OwnedBuild("b", "Scarf", chomp)
+        store.update { listOf(OwnedEntry("garchomp", listOf(OwnedBuild("a", slot = chomp.copy(item = null)), b))) }
+        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore()))
+        vm.deleteBuild("garchomp", b)
+        val m = withTimeout(5_000) { vm.messages.first() }
+        assertEquals("Deleted Scarf", m.text)
+        assertEquals(listOf("a"), store.state.first().entries.single().builds.map { it.id })
+        m.undo!!()
+        withTimeout(5_000) { store.state.first { it.entries.single().builds.size == 2 } }
+        assertEquals(listOf("a", "b"), store.state.first().entries.single().builds.map { it.id })
+    }
+
+    @Test fun failedSavesSaySo() = runBlocking<Unit> {
+        val store = CollectionStore(FlakyStore(failWrites = 1))
+        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore()))
+        vm.add("garchomp")
+        assertEquals(COLLECTION_SAVE_FAILED, withTimeout(5_000) { vm.messages.first() }.text)
+        vm.markAll(listOf("garchomp", "pelipper"))
+        assertEquals("Added 2 Pokémon to My Pokémon.", withTimeout(5_000) { vm.messages.first() }.text)
+        assertEquals(setOf("garchomp", "pelipper"), store.state.first().ids)
+    }
+
+    @Test fun strongPicksComeFromTheBrain() = runBlocking<Unit> {
+        val vm = collectionVm(CollectionStore(MemoryPrefsStore()), TeamsStore(MemoryPrefsStore()))
+        val picks = withTimeout(5_000) { vm.strongPicks.first { it != null } }!!
+        assertEquals(10, picks.size)
+        assertTrue(picks.none { it.candidate.owned })
+    }
+
+    @Test fun bulkAddSavesTheTicks() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore())
+        store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
+        val vm = BulkAddViewModel(data, store) { 9L }.tracked()
+        withTimeout(5_000) { vm.ticked.first { it != null } }
+        assertTrue(vm.roster.none { it.isUpcoming || it.isMega })
+        vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar"))
+        var done = false
+        vm.save { done = true }
+        withTimeout(5_000) { store.state.first { "pelipper" in it.ids } }
+        assertTrue(done)
+        assertEquals(listOf(OwnedEntry("incineroar", addedAt = 9), OwnedEntry("pelipper", addedAt = 9)), store.state.first().entries)
+    }
+
+    @Test fun newBuildIsWrittenOnItsFirstChangeOnly() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore())
+        val scope = CoroutineScope(Dispatchers.Default)
+        val vm = OwnedBuildViewModel(data, store, "garchompmega", null, scope, { 5L }, { "new" }).tracked()
+        val ready = withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
+        assertEquals("garchomp", ready.build.slot.speciesId) // a Mega page builds for its base
+        assertTrue(store.state.first().entries.isEmpty())
+        vm.onSp(Stat.SPE, 32)
+        vm.onLabel("x".repeat(40))
+        val saved = withTimeout(5_000) { store.state.first { s -> s.entries.firstOrNull()?.builds?.firstOrNull()?.label?.length == BUILD_LABEL_MAX } }
+        val b = saved.entries.single().builds.single()
+        assertEquals("new", b.id)
+        assertEquals(32, b.slot.sp.spe)
+        assertFalse(vm.saveFailed.value)
+    }
+
+    @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val vm = OwnedBuildViewModel(data, CollectionStore(MemoryPrefsStore()), "garchomp", "gone", scope).tracked()
+        assertEquals(OwnedBuildState.Missing, withTimeout(5_000) { vm.state.first { it != OwnedBuildState.Loading } })
+        val bad = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failReads = true)), "garchomp", null, scope).tracked()
+        assertEquals(OwnedBuildState.Unreadable, withTimeout(5_000) { bad.state.first { it != OwnedBuildState.Loading } })
+    }
+}

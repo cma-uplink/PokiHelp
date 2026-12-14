@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
+import app.pokihelp.core.data.CollectionStore
+import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
@@ -60,5 +62,21 @@ class TeamBackupFlowTest {
         val t = (decodeBackup(vm(store, saver).backupJson()!!.json) as BackupRead.Ok).teams.single()
         assertEquals("unsaved", t.note)
         assertEquals("New", t.folder)
+    }
+
+    @Test fun myPokemonTravelWithTheBackup() = runBlocking<Unit> {
+        val mine = CollectionStore(MemoryPrefsStore())
+        mine.update { listOf(OwnedEntry("garchomp", addedAt = 1), OwnedEntry("pelipper", addedAt = 2)) }
+        val phone = TeamsStore(MemoryPrefsStore())
+        phone.update { listOf(Team("a", "Rain")) }
+        val b = TeamsViewModel(RealData.data, phone, TeamSaver(phone, CoroutineScope(Dispatchers.Default)), mine).backupJson()!!
+
+        val theirs = CollectionStore(MemoryPrefsStore())
+        theirs.update { listOf(OwnedEntry("garchomp", addedAt = 7)) }
+        val other = TeamsStore(MemoryPrefsStore())
+        val vm = TeamsViewModel(RealData.data, other, TeamSaver(other, CoroutineScope(Dispatchers.Default)), theirs)
+        vm.restoreBackup(b.json)
+        assertEquals("Restored 1 team. Added 1 Pokémon to My Pokémon.", withTimeout(5_000) { vm.messages.first() })
+        assertEquals(listOf(OwnedEntry("garchomp", addedAt = 7), OwnedEntry("pelipper", addedAt = 2)), theirs.state.first().entries)
     }
 }
