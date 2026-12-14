@@ -32,6 +32,15 @@ class TeamDefenseAbilityTest {
 
     @Test fun voltAbsorbMakesElectricImmune() = assertEquals(1, one(listOf("Water"), "voltabsorb", "Electric").immune)
 
+    @Test fun flashFireSapSipperAndStormDrainGiveImmunities() {
+        assertEquals(TypeCoverage("Fire", 0, 0, 1, immuneBy = listOf("Flash Fire")), one(listOf("Steel"), "flashfire", "Fire"))
+        assertEquals(TypeCoverage("Grass", 0, 0, 1, immuneBy = listOf("Sap Sipper")), one(listOf("Water"), "sapsipper", "Grass"))
+        assertEquals(TypeCoverage("Water", 0, 0, 1, immuneBy = listOf("Storm Drain")), one(listOf("Fire"), "stormdrain", "Water"))
+    }
+
+    @Test fun anAbilityMissingFromTheDataIsNamedFromItsId() =
+        assertEquals("Madeup", teamDefenders(data, listOf(TeamSlot("flygon", ability = "madeup"))).single().ability?.name)
+
     @Test fun thickFatLeavesAFourTimesIceWeaknessWeak() {
         val ice = one(listOf("Dragon", "Flying"), "thickfat", "Ice")
         assertEquals(1, ice.weak)

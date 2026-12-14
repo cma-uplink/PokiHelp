@@ -28,7 +28,8 @@ data class Defender(val types: List<String>, val ability: Ability?)
 fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot) ?: return@mapNotNull null
     val id = if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
-    Defender(form.types, data.abilitiesById[id] ?: Ability(id, id, ""))
+    // Missing from the data: a title-cased id ("Voltabsorb") rather than the raw id.
+    Defender(form.types, data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, ""))
 }
 
 /**

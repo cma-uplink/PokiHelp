@@ -414,21 +414,27 @@ private fun DefenseSections(g: DefenseGroups) {
         val chipWidth = typeChipWidth(g.weakTo.map { it.type })
         g.weakTo.forEach { WeakToRow(it, chipWidth) }
     }
+    // The shield key shows once, above the first chip row that uses it.
+    val keyIn = listOf(g.even, g.resisted).firstOrNull { list -> list.any { it.immune > 0 } }
+    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success) }
     if (g.even.isNotEmpty()) DefenseSection("Even") {
         Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
-        ChipFlow(g.even, ::coverageSentence)
+        if (keyIn === g.even) ImmuneKey()
+        ChipFlow(g.even, ::coverageSentence, shield)
     }
     if (g.resisted.isNotEmpty()) DefenseSection("Resisted") {
-        if (g.resisted.any { it.immune > 0 }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
-            Text("A member is immune.", Modifier.weight(1f), style = t.body, color = c.onSurfaceVariant)
-        }
-        ChipFlow(g.resisted, ::coverageSentence) {
-            if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
-        }
+        if (keyIn === g.resisted) ImmuneKey()
+        ChipFlow(g.resisted, ::coverageSentence, shield)
     }
     abilityImmunityNote(g.weakTo + g.even + g.resisted)?.let { Text(it, style = t.body, color = c.onSurfaceVariant) }
     NeutralRow(g.neutral.map { it.type })
+}
+
+/** Shield + "A member is immune.": the key for the shield after a chip. */
+@Composable
+private fun ImmuneKey() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
+    Text("A member is immune.", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A small heading over its rows, which sit closer together than the card's sections. */
@@ -446,7 +452,8 @@ private fun typeChipWidth(types: List<String>): Dp {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val chipPad = narrowPad(8.dp, 6.dp) // TypeChip's own side padding
-    return remember(types, measurer, label, density, chipPad) {
+    val key = types.joinToString(",") // a String key: the caller's list is rebuilt every recomposition
+    return remember(key, measurer, label, density, chipPad) {
         with(density) { types.maxOf { measurer.measure(it.uppercase(), label, softWrap = false, maxLines = 1).size.width }.toDp() } + chipPad * 2 + 2.dp
     }
 }
