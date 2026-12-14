@@ -158,20 +158,24 @@ private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: () -> Unit) {
-    Row(
+    // FlowRow: the stat column drops below when narrow, so the name never squeezes to a sliver.
+    FlowRow(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Change Pokémon", onClick = onClick).heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteDisc(view.species.spriteId, view.species.types.first(), 48.dp, contentDescription = null)
-        Column(Modifier.weight(1f)) {
-            Text(view.species.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${view.itemName} · ${side.nature.displayName}",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SpriteDisc(view.species.spriteId, view.species.types.first(), 48.dp, contentDescription = null)
+            Column {
+                Text(view.species.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${view.itemName} · ${side.nature.displayName}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,8 +195,10 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             TypeChip(move.type, size = ChipSize.Sm)
-            Text(move.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(moveLine(move), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(move.name, style = MaterialTheme.typography.titleMedium)
+                Text(moveLine(move), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Icon(painterResource(R.drawable.ic_expand_more), "Change move")
         }
     }
@@ -225,8 +231,8 @@ private fun MenuField(label: String, value: String, options: List<String>, enabl
             onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(label, Modifier.widthIn(min = 72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),

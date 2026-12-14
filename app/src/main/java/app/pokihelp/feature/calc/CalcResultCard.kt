@@ -143,6 +143,7 @@ private fun BigPercent(text: String, finalText: String) {
 }
 
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
     val seg = hpSegments(r.min, r.max, r.defenderHp)
@@ -169,7 +170,8 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
             }
             if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        // The second label drops below when there is no room, so words never break mid-word.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("HP left after hit", style = MaterialTheme.typography.labelMedium)
             if (sitrus) Text("Sitrus at 50%", style = MaterialTheme.typography.labelMedium)
         }
