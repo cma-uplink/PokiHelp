@@ -66,6 +66,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Rules
+import app.pokihelp.core.designsystem.components.segmentRowSizes
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -157,8 +162,14 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                quiz.options.forEach { o ->
+            // Balanced equal rows: 2 + 2 on Compact, one row on wider screens.
+            val cols = if (LocalWidthClass.current == WidthClass.Compact) 2 else quiz.options.size
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+              var next = 0
+              segmentRowSizes(quiz.options.size, cols).forEach { n ->
+                val rowOptions = quiz.options.subList(next, next + n); next += n
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                rowOptions.forEach { o ->
                     val correct = answer != null && o == quiz.answer
                     val wrong = answer == o && o != quiz.answer
                     val container = when {
@@ -168,7 +179,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     }
                     Surface(
                         onClick = { onAnswer(o) }, enabled = answer == null,
-                        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 60.dp).semantics {
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
                         shape = PixelShapes.c4, color = container,
@@ -182,6 +193,8 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         }
                     }
                 }
+                }
+              }
             }
             if (answer != null) {
                 val ok = answer == quiz.answer
@@ -194,28 +207,51 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
     }
 }
 
-/** One slim row: code chip, one-line summary (wraps on narrow or large-font screens, never truncates), chevron. */
+/** Summary wordings, longest first; the first that fits on one line is shown, so no word is ever orphaned. */
+internal fun regulationForms(level: Int, maxSp: Int) = listOf("Champions · Level $level · $maxSp SP", "Champions · Lv $level · $maxSp SP", "Lv $level · $maxSp SP")
+
+/** One slim row: code chip, one-line summary (shortens to fit, never orphans a word), chevron. */
 @Composable
 fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
     val short = regulation.removePrefix("Reg ")
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val forms = remember(rules.level, rules.maxSpTotal) { regulationForms(rules.level, rules.maxSpTotal) }
     PixelSurface(
         modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4,
         color = c.tertiaryContainer, contentColor = c.onTertiaryContainer, shadow = 2.dp, onClick = onClick,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            VoxelIcon(VoxelIcons.regulation, null)
-            Box(Modifier.background(c.tertiary, PixelShapes.c2).padding(horizontal = Spacing.sm, vertical = Spacing.xs)) {
-                PixelText(short, color = c.onTertiary, spokenText = "Regulation $short")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val chipStyle = t.pixel16
+            // Room beside the voxel icon, code chip and chevron: three gaps, two paddings, the three fixed pieces.
+            val roomPx = with(density) {
+                constraints.maxWidth - (Spacing.md * 5).roundToPx() - Dense.voxel.roundToPx() - Dense.glyph.roundToPx() - (Spacing.sm * 2).roundToPx() -
+                    measurer.measure(short.uppercase(), chipStyle, softWrap = false, maxLines = 1).size.width
             }
-            Text("Champions · Level ${rules.level} · ${rules.maxSpTotal} SP", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-            PixelIcon(PixelIcons.chevronRight, null)
+            val form = remember(forms, t.body, roomPx, measurer) {
+                val widths = forms.map { measurer.measure(it, t.body, softWrap = false, maxLines = 1).size.width }
+                forms[firstFitting(widths, roomPx).let { if (it >= 0) it else forms.lastIndex }]
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                VoxelIcon(VoxelIcons.regulation, null)
+                Box(Modifier.background(c.tertiary, PixelShapes.c2).padding(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+                    PixelText(short, color = c.onTertiary, spokenText = "Regulation $short")
+                }
+                Text(form, Modifier.weight(1f), style = t.body)
+                PixelIcon(PixelIcons.chevronRight, null)
+            }
         }
     }
 }
+
+/** Header wordings, longest first; paired with the pixel sizes the header steps down through. */
+internal fun calcHeaderForms() = listOf("Continue last calc", "Last calc")
+private val CALC_HEADER_STEPS = listOf(16, 12)
 
 /** Saved calc: attacker, move, defender, range and KO badge (icon + word). None saved: a start card. Both open the Calc tab. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -225,43 +261,58 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
     val calc = (state as? HomeLastCalc.Some)?.summary
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
     PixelCard(modifier, onClick = onOpenCalc) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            if (calc == null) {
-                VoxelIcon(VoxelIcons.calc, null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    PixelText("Start a damage calc", maxLines = Int.MAX_VALUE)
-                    Text("Pick an attacker and a target to see the damage.", style = t.body, color = c.onSurfaceVariant)
-                }
-            } else {
-                SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), Dense.listSprite, contentDescription = null)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    PixelText("Continue last calc", color = c.onSurfaceVariant, maxLines = Int.MAX_VALUE)
-                    val line = "${calc.attacker.name} · ${calc.move}"
-                    Text(breakAfterHyphen(line), Modifier.realName(line), style = t.cardTitle)
-                    val vs = "vs ${calc.defender.name}"
-                    Text(breakAfterHyphen(vs), Modifier.realName(vs), style = t.body)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        itemVerticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(calc.range, style = t.table14)
-                        KoVerdictBadge(calc.badge, calc.kind)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val maxW = constraints.maxWidth
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                if (calc == null) {
+                    VoxelIcon(VoxelIcons.calc, null)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        PixelText("Start a damage calc", maxLines = Int.MAX_VALUE)
+                        Text("Pick an attacker and a target to see the damage.", style = t.body, color = c.onSurfaceVariant)
+                    }
+                } else {
+                    SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), Dense.listSprite, contentDescription = null)
+                    // Header: biggest wording and size that fits on one line beside the sprite and chevron.
+                    val roomPx = with(density) { maxW - Dense.listSprite.roundToPx() - Dense.glyph.roundToPx() - (Spacing.md * 2).roundToPx() }
+                    val headerStyles = remember(t.pixel16) { CALC_HEADER_STEPS.map { t.pixel16.scaledBy(it / 16f) } }
+                    val header = remember(headerStyles, roomPx, measurer) {
+                        val forms = calcHeaderForms()
+                        val options = headerStyles.flatMap { st -> forms.map { it to st } }
+                        val widths = options.map { (f, st) -> measurer.measure(f.uppercase(), st, softWrap = false, maxLines = 1).size.width }
+                        options[firstFitting(widths, roomPx).let { if (it >= 0) it else options.lastIndex }]
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        PixelText(header.first, style = header.second, color = c.onSurfaceVariant)
+                        val line = "${calc.attacker.name} · ${calc.move}"
+                        Text(breakAfterHyphen(line), Modifier.realName(line), style = t.cardTitle)
+                        val vs = "vs ${calc.defender.name}"
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(breakAfterHyphen(vs), Modifier.realName(vs), style = t.body)
+                            Text(calc.range, style = t.table14)
+                            KoVerdictBadge(calc.badge, calc.kind)
+                        }
                     }
                 }
+                PixelIcon(PixelIcons.chevronRight, null)
             }
-            PixelIcon(PixelIcons.chevronRight, null)
         }
     }
 }
 
 class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit)
 
+private val QUICK_PIXEL_STEPS = listOf(16, 14, 12, 11)
 private val TOOL_GAP = 6.dp
 /** Tile chrome on each side of the label: 2dp border + 4dp padding. */
 private val TOOL_SIDE = 6.dp
 
-/** Label style (0 = Silkscreen, 1 = Inter 14 bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
+/** Label style (first = biggest Silkscreen, last = small Inter bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
 internal fun quickToolFit(widestLabelPx: List<Int>, labelRoomPx: Int): Pair<Int, Boolean> {
     val i = firstFitting(widestLabelPx, labelRoomPx)
     return if (i >= 0) i to false else widestLabelPx.lastIndex to true
@@ -273,8 +324,11 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Biggest first; each label is measured exactly as it renders (Silkscreen upper-case, Inter as written).
-    val styles = remember(t) { listOf(t.pixel16, t.body.copy(fontWeight = FontWeight.Bold)) }
+    // Biggest first: Silkscreen stepping 16 -> 14 -> 12 -> 11, then small Inter bold. Each label is measured as it renders.
+    val styles = remember(t) {
+        QUICK_PIXEL_STEPS.map { t.pixel16.scaledBy(it / 16f) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+    }
+    val pixelCount = QUICK_PIXEL_STEPS.size
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val roomPx = with(density) {
             (constraints.maxWidth - TOOL_GAP.roundToPx() * (tools.size - 1)) / tools.size - (TOOL_SIDE * 2).roundToPx()
@@ -282,7 +336,7 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
         val labels = tools.map { it.label }
         val (styleIndex, scroll) = remember(labels, styles, roomPx, density, measurer) {
             val widest = styles.mapIndexed { i, st ->
-                labels.maxOf { measurer.measure(if (i == 0) it.uppercase() else it, st, softWrap = false, maxLines = 1).size.width }
+                labels.maxOf { measurer.measure(if (i < pixelCount) it.uppercase() else it, st, softWrap = false, maxLines = 1).size.width }
             }
             quickToolFit(widest, roomPx)
         }
@@ -290,7 +344,7 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
             if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TOOL_GAP),
         ) {
-            tools.forEach { tool -> QuickToolTile(tool, styles[styleIndex], upper = styleIndex == 0, if (scroll) Modifier else Modifier.weight(1f)) }
+            tools.forEach { tool -> QuickToolTile(tool, styles[styleIndex], upper = styleIndex < pixelCount, if (scroll) Modifier else Modifier.weight(1f)) }
         }
     }
 }
@@ -308,7 +362,7 @@ private fun QuickToolTile(tool: QuickTool, style: TextStyle, upper: Boolean, mod
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             VoxelIcon(tool.icon, null)
-            Text(if (upper) tool.label.uppercase() else tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
+            Text(if (upper) tool.label.uppercase() else tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
         }
     }
 }
@@ -334,7 +388,21 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
             items(teams.teams, key = { it.id }) { t ->
                 TeamCard(t.name, null, t.members, Modifier.width(HOME_TEAM_CARD_WIDTH), onClick = { onOpenTeam(t.id) })
             }
-            item(key = "new-team") { PixelButton("New team", onOpenTeams, icon = PixelIcons.plus) }
+            item(key = "new-team") { NewTeamTile(onOpenTeams) }
+        }
+    }
+}
+
+/** Scroll-item tile beside the team cards: plus over NEW, about a team card tall, so it never reads as a clipped button. */
+@Composable
+private fun NewTeamTile(onClick: () -> Unit) {
+    PixelSurface(
+        Modifier.width(80.dp).height(96.dp).semantics { contentDescription = "New team" }, shape = PixelShapes.c4,
+        color = MaterialTheme.pokiColors.slabFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
+    ) {
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            PixelIcon(PixelIcons.plus, null, size = Dense.glyphButton)
+            PixelText("New", Modifier.clearAndSetSemantics {})
         }
     }
 }

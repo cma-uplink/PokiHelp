@@ -41,7 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -99,6 +101,13 @@ private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     return items.map { measurer.measure(it.label.uppercase(), style, maxLines = 1).size }
 }
 
+/** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
+private val NAV_LABEL_STEPS = listOf(16, 14, 12, 10)
+private val NAV_LABEL_GAP = 4.dp
+
+/** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
+internal fun navLabelStep(widestPx: List<Int>, slotPx: Int): Int = firstFitting(widestPx, slotPx).let { if (it >= 0) it else widestPx.lastIndex }
+
 /** Pedestal art scale: about 1dp per art pixel, whole pixels. */
 internal fun pedestalScale(density: Float) = PixelArt.integerScale(PedestalSize.Medium.width, PedestalSize.Medium.width.toFloat(), density)
 
@@ -107,14 +116,9 @@ internal fun pedestalScale(density: Float) = PixelArt.integerScale(PedestalSize.
 fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
-    val labels = labelSizes(items)
-    // Icons take the largest whole scale that fits 32dp and the height the label leaves (large text shrinks them a step, never clips).
-    val iconScale = with(density) {
-        navIconScale(
-            PixelArt.integerScale(ART_PX, ICON_TARGET.value, density.density), (BAR_HEIGHT - TRIM - BAR_BOTTOM).roundToPx(),
-            PokiMotion.navLiftDp.dp.roundToPx(), labels.maxOf { it.height }, items.minOf { VoxelArt.bottomGap(it.icon.name) }, pedestalScale(density.density),
-        )
-    }
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.pokiType.pixel16
+    val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
             val b = round(2.dp.toPx())
@@ -125,10 +129,23 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
             drawRect(n.navTrimDark, Offset(0f, 2 * b), Size(size.width, b))
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
+        // Same style as rendered (PixelText upper-cases); measured in remember with every input as a key.
+        val sizes = remember(items, styles, measurer) { styles.map { st -> items.map { measurer.measure(it.label.uppercase(), st, maxLines = 1).size } } }
+        val slotPx = constraints.maxWidth / items.size - with(density) { (NAV_LABEL_GAP * 2).roundToPx() }
+        val step = navLabelStep(sizes.map { s -> s.maxOf { it.width } }, slotPx)
+        val labels = sizes[step]
+        val labelStyle = styles[step]
+        // Icons take the largest whole scale that fits 32dp and the height the label leaves (large text shrinks them a step, never clips).
+        val iconScale = with(density) {
+            navIconScale(
+                PixelArt.integerScale(ART_PX, ICON_TARGET.value, density.density), (BAR_HEIGHT - TRIM - BAR_BOTTOM).roundToPx(),
+                PokiMotion.navLiftDp.dp.roundToPx(), labels.maxOf { it.height }, items.minOf { VoxelArt.bottomGap(it.icon.name) }, pedestalScale(density.density),
+            )
+        }
         val widths = with(density) { navColumnWidths(constraints.maxWidth.toFloat(), labels.map { it.width.toFloat() }, MIN_TOUCH.toPx()) }
         Row(Modifier.fillMaxWidth().height(BAR_HEIGHT).padding(top = TRIM, bottom = BAR_BOTTOM).selectableGroup()) {
             items.forEachIndexed { i, item ->
-                NavKey(item, i == selected, { onSelect(i) }, iconScale, Modifier.width(with(density) { widths[i].toDp() }).fillMaxHeight())
+                NavKey(item, i == selected, { onSelect(i) }, iconScale, Modifier.width(with(density) { widths[i].toDp() }).fillMaxHeight(), labelStyle)
             }
         }
     }
@@ -183,7 +200,7 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
  * word below. Selected: accent pedestal, gold word, 4dp hop (no animation under reduced motion). No ripple.
  */
 @Composable
-fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int, modifier: Modifier = Modifier) {
+fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.pixel16) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val reduced = rememberReducedMotion()
@@ -215,7 +232,7 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int,
                 Image(rememberVectorPainter(item.icon), null, Modifier.offset(y = (gapPx - pedestalH + sink).toDp() - lift).size(iconPx.toDp()))
             }
         }
-        PixelText(item.label, color = if (on) n.navLabelActive else n.navLabel)
+        PixelText(item.label, style = labelStyle, color = if (on) n.navLabelActive else n.navLabel)
     }
 }
 

@@ -73,6 +73,9 @@ const val ChromeMaxFontScale = 1.15f
 /** Factor on Silkscreen sizes so chrome renders at min(fontScale, [max]): 1 at or below the cap, below 1 above it. */
 fun chromeTextScale(fontScale: Float, max: Float = ChromeMaxFontScale): Float = minOf(fontScale, max) / fontScale
 
+/** This style at [f] times its size and line height (used to step pixel labels down when a word does not fit). */
+fun TextStyle.scaledBy(f: Float): TextStyle = copy(fontSize = fontSize * f, lineHeight = lineHeight * f)
+
 /** The Silkscreen chrome styles scaled by [k] (see [chromeTextScale]); everything else is unchanged. */
 fun PokiTypography.withChromeScale(k: Float): PokiTypography {
     if (k == 1f) return this
