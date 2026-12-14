@@ -17,7 +17,7 @@ class TeamCoverageGridTest {
 
     @Test fun teamDefenseUsesTheGridOrder() {
         val chart = app.pokihelp.RealData.data.typeChart
-        val cov = teamDefense(chart, listOf(listOf("Fire", "Dark"), listOf("Electric", "Water"), listOf("Dragon", "Ground")))
+        val cov = teamDefense(chart, listOf(listOf("Fire", "Dark"), listOf("Electric", "Water"), listOf("Dragon", "Ground")).map { Defender(it, null) })
         assertEquals(sortedForGrid(cov), cov)
     }
 

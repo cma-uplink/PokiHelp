@@ -1,22 +1,59 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.Ability
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.multiplier
 
-/** How many team members each attacking type hits for more than, less than, or zero damage. */
-data class TypeCoverage(val type: String, val weak: Int, val resist: Int, val immune: Int) {
+/**
+ * How many team members each attacking type hits for more than, less than, or zero damage.
+ * [immuneBy]: names of the abilities that make a member immune when its types alone would not.
+ */
+data class TypeCoverage(val type: String, val weak: Int, val resist: Int, val immune: Int, val immuneBy: List<String> = emptyList()) {
     /** Two or more members weak and fewer answers than that: the team's shared weak spot. */
     val weakSpot: Boolean get() = weak >= 2 && weak > resist + immune
     /** Nobody is weak to, resists or is immune to this type: shown only as a chip in the Neutral row. */
     val neutral: Boolean get() = weak + resist + immune == 0
 }
 
-/** Team defense by attacking type in [sortedForGrid] order. Types only: abilities (Levitate) and items (Air Balloon) are not counted. */
-fun teamDefense(chart: TypeChart, memberTypes: List<List<String>>): List<TypeCoverage> =
+/** One team member as the weakness chart sees it: its battle form's types and ability. */
+data class Defender(val types: List<String>, val ability: Ability?)
+
+/**
+ * The filled slots as [Defender]s. A member holding its Mega Stone is the Mega, with the Mega's types and ability; otherwise
+ * its chosen ability, or its species' first ability when none is chosen.
+ */
+fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots.mapNotNull { slot ->
+    val form = battleSpecies(data, slot) ?: return@mapNotNull null
+    val id = if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
+    Defender(form.types, data.abilitiesById[id] ?: Ability(id, id, ""))
+}
+
+/**
+ * The factor [abilityId] puts on [attackType] hits (Showdown), or null when it changes nothing. Filter and Solid Rock only
+ * soften super-effective hits, so they stay weak; items (Air Balloon pops after one hit) are not counted.
+ */
+fun abilityTypeModifier(abilityId: String?, attackType: String): Double? = when (abilityId to attackType) {
+    "levitate" to "Ground", "eartheater" to "Ground",
+    "voltabsorb" to "Electric", "lightningrod" to "Electric", "motordrive" to "Electric",
+    "waterabsorb" to "Water", "stormdrain" to "Water", "dryskin" to "Water",
+    "flashfire" to "Fire", "sapsipper" to "Grass" -> 0.0
+    "thickfat" to "Fire", "thickfat" to "Ice", "heatproof" to "Fire", "waterbubble" to "Fire", "purifyingsalt" to "Ghost" -> 0.5
+    "fluffy" to "Fire" -> 2.0
+    "dryskin" to "Fire" -> 1.25
+    else -> null
+}
+
+/** Team defense by attacking type in [sortedForGrid] order, counting types and abilities (Levitate), not items (Air Balloon). */
+fun teamDefense(chart: TypeChart, members: List<Defender>): List<TypeCoverage> =
     sortedForGrid(ALL_TYPES.map { attacking ->
-        val m = memberTypes.map { multiplier(chart, attacking, it) }
-        TypeCoverage(attacking, m.count { it > 1.0 }, m.count { it > 0.0 && it < 1.0 }, m.count { it == 0.0 })
+        val byType = members.map { multiplier(chart, attacking, it.types) }
+        val mod = members.map { abilityTypeModifier(it.ability?.id, attacking) ?: 1.0 }
+        val m = byType.zip(mod) { t, a -> t * a }
+        val immuneBy = members.indices.filter { byType[it] > 0.0 && mod[it] == 0.0 }.mapNotNull { members[it].ability?.name }.distinct()
+        TypeCoverage(attacking, m.count { it > 1.0 }, m.count { it > 0.0 && it < 1.0 }, m.count { it == 0.0 }, immuneBy)
     })
 
 private val TypeCoverage.net get() = weak - resist - immune
@@ -51,3 +88,12 @@ fun defenseGroups(list: List<TypeCoverage>) = DefenseGroups(
     resisted = list.filter { it.net < 0 },
     neutral = list.filter { it.neutral },
 )
+
+/** "Ground: 1 immune (Levitate)": the counts, and the abilities behind any immunity. */
+fun coverageSentence(cov: TypeCoverage): String =
+    "${cov.type}: ${countWords(cov).joinToString(", ")}" + if (cov.immuneBy.isEmpty()) "" else " (${cov.immuneBy.joinToString(", ")})"
+
+/** "Immune by ability: Electric (Volt Absorb), Ground (Levitate)" in type order, or null when no ability gives an immunity. */
+fun abilityImmunityNote(list: List<TypeCoverage>): String? =
+    list.filter { it.immuneBy.isNotEmpty() }.sortedBy { ALL_TYPES.indexOf(it.type) }.takeIf { it.isNotEmpty() }
+        ?.joinToString(", ", prefix = "Immune by ability: ") { "${it.type} (${it.immuneBy.joinToString(", ")})" }

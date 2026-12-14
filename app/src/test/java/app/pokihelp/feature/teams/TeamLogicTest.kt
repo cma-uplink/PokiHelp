@@ -81,14 +81,14 @@ class TeamLogicTest {
 
     @Test fun teamDefenseCountsWeakResistAndImmune() {
         val chart = data.typeChart
-        val cov = teamDefense(chart, listOf(listOf("Dragon", "Ground"), listOf("Fire", "Dark"), listOf("Electric", "Water")))
+        val cov = teamDefense(chart, listOf(listOf("Dragon", "Ground"), listOf("Fire", "Dark"), listOf("Electric", "Water")).map { Defender(it, null) })
         val ice = cov.first { it.type == "Ice" }
         assertEquals(1, ice.weak) // Garchomp x4; Incineroar and Rotom-Wash resist
         assertEquals(2, ice.resist)
         val electric = cov.first { it.type == "Electric" }
         assertEquals(1, electric.immune)
         assertEquals(18, cov.size)
-        val ground = teamDefense(chart, listOf(listOf("Fire", "Dark"), listOf("Electric", "Water"), listOf("Dragon", "Ground")))
+        val ground = teamDefense(chart, listOf(listOf("Fire", "Dark"), listOf("Electric", "Water"), listOf("Dragon", "Ground")).map { Defender(it, null) })
             .first { it.type == "Ground" }
         assertTrue(ground.weakSpot) // Incineroar and Rotom-Wash weak, nobody resists
         assertFalse(ice.weakSpot)

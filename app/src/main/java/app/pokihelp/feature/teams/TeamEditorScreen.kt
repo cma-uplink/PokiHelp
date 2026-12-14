@@ -337,7 +337,7 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
                 PixelIcon(PixelIcons.warn, null, tint = c.error)
                 Text("Weak spot: 2 or more members weak, few answers.", Modifier.weight(1f), style = t.body)
             }
-            Text("Types only: abilities like Levitate are not counted.", style = t.body, color = c.onSurfaceVariant)
+            Text("Counts types and abilities like Levitate. Items are not counted.", style = t.body, color = c.onSurfaceVariant)
             if (state.defense.any { !it.neutral }) DefenseSections(defenseGroups(state.defense))
         }
         PixelCard {
@@ -416,17 +416,18 @@ private fun DefenseSections(g: DefenseGroups) {
     }
     if (g.even.isNotEmpty()) DefenseSection("Even") {
         Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
-        ChipFlow(g.even, { it.type })
+        ChipFlow(g.even, ::coverageSentence)
     }
     if (g.resisted.isNotEmpty()) DefenseSection("Resisted") {
         if (g.resisted.any { it.immune > 0 }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
             Text("A member is immune.", Modifier.weight(1f), style = t.body, color = c.onSurfaceVariant)
         }
-        ChipFlow(g.resisted, { if (it.immune > 0) "${it.type}, immune" else it.type }) {
+        ChipFlow(g.resisted, ::coverageSentence) {
             if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
         }
     }
+    abilityImmunityNote(g.weakTo + g.even + g.resisted)?.let { Text(it, style = t.body, color = c.onSurfaceVariant) }
     NeutralRow(g.neutral.map { it.type })
 }
 
@@ -466,7 +467,7 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp) {
     }
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = "${cov.type}: ${words.joinToString(", ")}" + if (cov.weakSpot) ", weak spot" else ""
+            contentDescription = coverageSentence(cov) + if (cov.weakSpot) ", weak spot" else ""
         },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {

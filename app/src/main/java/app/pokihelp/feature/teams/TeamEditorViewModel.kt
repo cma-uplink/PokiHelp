@@ -89,7 +89,7 @@ fun buildEditorState(
         team = team,
         slots = slots,
         warnings = validateTeam(team, data, rosterIds),
-        defense = teamDefense(data.typeChart, slots.mapNotNull { it.species?.types }),
+        defense = teamDefense(data.typeChart, teamDefenders(data, team.slots)),
         roster = roster,
         items = items,
         level = data.rules.level,
