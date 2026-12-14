@@ -14,8 +14,15 @@ class SceneryPreviewTest {
         for ((theme, scheme) in themes) {
             val page = scheme.background.toArgb()
             val cells = BackdropScene.entries.map { scene ->
-                val sky = scene.palette(theme == "night").skySteps(scheme.background).map { it.toArgb() }
-                scene.name to Array(SKY_ROWS + 8) { y -> IntArray(96) { x -> skyStepAt(x, y).let { if (it < SKY_STEPS) sky[it] else page } } }.scaled(4)
+                val p = scene.palette(theme == "night")
+                val sky = p.skySteps(scheme.background).map { it.toArgb() }
+                val ground = listOf(p.groundA, p.groundB).map { it.toArgb() }
+                scene.name to Array(SKY_ROWS + 8 + TILE_H) { y ->
+                    IntArray(96) { x ->
+                        if (y >= SKY_ROWS + 8) GROUND_CHARS.indexOf(scene.tile[y - SKY_ROWS - 8][x % TILE_W]).let { if (it >= 0) ground[it] else page }
+                        else skyStepAt(x, y).let { if (it < SKY_STEPS) sky[it] else page }
+                    }
+                }.scaled(4)
             }
             assertTrue(ArtPreview.sheet("scenery-$theme-x4.png", cells, page, columns = 1).exists())
         }

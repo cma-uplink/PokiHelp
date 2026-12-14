@@ -38,7 +38,9 @@ class SceneryTest {
         for ((dark, _) in themes) assertEquals(BackdropScene.entries.size, BackdropScene.entries.map { it.palette(dark).sky }.toSet().size)
     }
 
-    @Test fun tilesAre16x8WithOnlyPaletteCharacters() {
+    @Test fun tilesAre32x16WithOnlyPaletteCharacters() {
+        assertEquals(32, TILE_W)
+        assertEquals(16, TILE_H)
         for (scene in BackdropScene.entries) {
             assertEquals("$scene rows", TILE_H, scene.tile.size)
             for (row in scene.tile) {
@@ -47,6 +49,28 @@ class SceneryTest {
             }
             assertTrue("$scene draws something", scene.tile.any { row -> row.any { it != '.' } })
         }
+    }
+
+    /** HD spec H2 §3: the tiles use the 1dp grid, not today's art doubled. */
+    @Test fun tilesAreFinerThanAPlainUpscale() {
+        for (scene in BackdropScene.entries) {
+            val t = scene.tile
+            val doubled = (0 until TILE_H / 2).all { by -> (0 until TILE_W / 2).all { bx ->
+                val c = t[2 * by][2 * bx]
+                t[2 * by][2 * bx + 1] == c && t[2 * by + 1][2 * bx] == c && t[2 * by + 1][2 * bx + 1] == c
+            } }
+            assertTrue("$scene is a plain 2x upscale", !doubled)
+        }
+    }
+
+    /** Arena gravel is single pixels: no two darker pixels below the court line touch, across the wrap too. */
+    @Test fun arenaGravelNeverTouches() {
+        val t = BackdropScene.Arena.tile
+        fun gravel(x: Int, y: Int) = y in 3 until TILE_H && t[y][Math.floorMod(x, TILE_W)] == 'b'
+        for (y in 3 until TILE_H) for (x in 0 until TILE_W) if (gravel(x, y)) {
+            for (dy in -1..1) for (dx in -1..1) if (dx != 0 || dy != 0) assertTrue("($x,$y) touches", !gravel(x + dx, y + dy))
+        }
+        assertEquals("the court line's gap row", "a".repeat(TILE_W), t[2])
     }
 
     /** Spec ruling 10: an 8dp join of 1dp rows covers 1, 1, 2, 2, 2, 2, 3, 3 of every 4 cells, from any start row. */
@@ -87,6 +111,7 @@ class SceneryTest {
         for (f in listOf("Scenery.kt", "HeroBands.kt")) {
             assertTrue(f, File("src/main/java/app/pokihelp/core/designsystem/$f").readText().contains("PixelArt.nearestScale(1, SCENERY_CELL_DP, density)"))
         }
+        assertTrue(!File("src/main/java/app/pokihelp/core/designsystem/Scenery.kt").readText().contains("GROUND_CELL_DP"))
     }
 
     @Test fun contrastRatioMatchesWcag() {

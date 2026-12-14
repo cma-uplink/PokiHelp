@@ -31,9 +31,6 @@ internal fun contrastRatio(a: Color, b: Color): Float {
 /** Dither cell side in dp for the backdrop and the detail hero (HD spec H2 ruling 9); drawn at the nearest whole pixel. */
 internal const val SCENERY_CELL_DP = 1f
 
-/** The ground tile's cell until the tiles are redrawn at 1dp (Task 9 removes this). */
-internal const val GROUND_CELL_DP = 2f
-
 /** Rows in one dithered join: 8 rows of 1dp cells, 8dp. */
 internal const val JOIN_ROWS = 8
 
@@ -49,8 +46,61 @@ data class BackdropPalette(val sky: Color, val groundA: Color, val groundB: Colo
     fun skySteps(page: Color): List<Color> = List(SKY_STEPS) { k -> page.copy(alpha = k / SKY_STEPS.toFloat()).compositeOver(sky) }
 }
 
+/** Grass tufts of 1px blades (x to height) on darker bases, over soil with sparse 1px pebbles. */
+private fun meadowTile(): List<String> {
+    val blades = mapOf(
+        2 to 2, 3 to 4, 5 to 6, 6 to 3, 7 to 5, 8 to 2,
+        14 to 3, 15 to 5, 17 to 4, 18 to 2,
+        23 to 2, 24 to 4, 25 to 6, 26 to 3, 27 to 5, 29 to 2,
+    )
+    val bases = (1..9) + 11 + (13..19) + (22..30)
+    val pebbles = setOf(3 to 11, 9 to 14, 12 to 9, 18 to 12, 23 to 10, 27 to 14, 30 to 11)
+    return List(TILE_H) { y -> String(CharArray(TILE_W) { x ->
+        when {
+            y >= 8 -> if ((x to y) in pebbles) 'b' else 'a'
+            y == 7 -> if (x in bases) 'b' else '.'
+            else -> blades[x]?.let { h -> if (y >= 8 - h) (if (y == 6) 'b' else 'a') else '.' } ?: '.'
+        }
+    }) }
+}
+
+/** 8dp checker tiles with a 1dp grout line on each tile's top and left edge. */
+private fun labTile(): List<String> =
+    List(TILE_H) { y -> String(CharArray(TILE_W) { x -> if ((x / 8 + y / 8) % 2 == 1 || x % 8 == 0 || y % 8 == 0) 'b' else 'a' }) }
+
+/** A 2dp court line over gravel with scattered single darker pixels (x to y), no two touching. */
+private fun arenaTile(): List<String> {
+    val gravel = setOf(
+        5 to 4, 13 to 5, 22 to 4, 29 to 6, 1 to 8, 10 to 9, 18 to 8,
+        25 to 10, 6 to 12, 15 to 13, 21 to 11, 30 to 13, 3 to 15, 24 to 15,
+    )
+    return List(TILE_H) { y -> String(CharArray(TILE_W) { x -> if (y < 2 || (x to y) in gravel) 'b' else 'a' }) }
+}
+
+/** A 2dp rope with two pennants per tile, each 10 wide and 6 tall (half-widths by row). */
+private fun campTile(): List<String> {
+    val halfWidths = intArrayOf(5, 5, 4, 3, 2, 1)
+    return List(TILE_H) { y -> String(CharArray(TILE_W) { x ->
+        when {
+            y in 4..5 -> 'b'
+            y in 6..11 && x % 16 in (7 - halfWidths[y - 6])..(6 + halfWidths[y - 6]) -> 'a'
+            else -> '.'
+        }
+    }) }
+}
+
+/** Bleacher steps every 8dp: a 1dp edge, a 3dp face, then posts with a 1dp shade every 16dp. */
+private fun stadiumTile(): List<String> =
+    List(TILE_H) { y -> String(CharArray(TILE_W) { x ->
+        when (y % 8) {
+            0 -> 'b'
+            1, 2, 3 -> 'a'
+            else -> if (x % 16 < 2) 'a' else if (x % 16 == 2) 'b' else '.'
+        }
+    }) }
+
 /**
- * Spec §1: each tab's quiet scene, a gentle step off the page in each theme. [tile] is 16x8 art px: '.' clear,
+ * Spec §1: each tab's quiet scene, a gentle step off the page in each theme. [tile] is 32x16 art px (1dp each): '.' clear,
  * 'a' and 'b' the palette's ground colours.
  */
 enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, val tile: List<String>) {
@@ -58,80 +108,35 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
     Meadow(
         BackdropPalette(Color(0xFFE5F0F5), Color(0xFFDDEAC2), Color(0xFFCADDAC)),
         BackdropPalette(Color(0xFF15284C), Color(0xFF172E2A), Color(0xFF1D3A33)),
-        listOf(
-            "................",
-            "...a.......a....",
-            "..aba..a..aba...",
-            ".abbbaabaabbba.a",
-            "aaaaaaaaaaaaaaaa",
-            "aabaaaaaaabaaaaa",
-            "aaaaaabaaaaaaaba",
-            "aaaaaaaaaaaaaaaa",
-        ),
+        meadowTile(),
     ),
 
     /** Dex: mint over checker floor tiles. */
     Lab(
         BackdropPalette(Color(0xFFE4F4EB), Color(0xFFF5F0E4), Color(0xFFE5DFCC)),
         BackdropPalette(Color(0xFF0F3036), Color(0xFF171B3E), Color(0xFF1F2450)),
-        listOf(
-            "aaaabbbbaaaabbbb",
-            "aaaabbbbaaaabbbb",
-            "aaaabbbbaaaabbbb",
-            "aaaabbbbaaaabbbb",
-            "bbbbaaaabbbbaaaa",
-            "bbbbaaaabbbbaaaa",
-            "bbbbaaaabbbbaaaa",
-            "bbbbaaaabbbbaaaa",
-        ),
+        labTile(),
     ),
 
     /** Calc: warm orange over a court line and gravel. */
     Arena(
         BackdropPalette(Color(0xFFFAE5CF), Color(0xFFF0E5D1), Color(0xFFE3D2B4)),
         BackdropPalette(Color(0xFF3A2318), Color(0xFF1F1A33), Color(0xFF2A2240)),
-        listOf(
-            "bbbbbbbbbbbbbbbb",
-            "aaaaaaaaaaaaaaaa",
-            "aabaaaaaabaaaaaa",
-            "aaaaabaaaaaaabaa",
-            "abaaaaaaaaabaaaa",
-            "aaaaaaabaaaaaaab",
-            "aaabaaaaaabaaaaa",
-            "aaaaaaaaaaaaaaaa",
-        ),
+        arenaTile(),
     ),
 
     /** Teams: lavender over pennant bunting on a rope. */
     Camp(
         BackdropPalette(Color(0xFFF0ECF7), Color(0xFFF6DBD5), Color(0xFFE0D3B6)),
         BackdropPalette(Color(0xFF281E4E), Color(0xFF3A2148), Color(0xFF2C2A58)),
-        listOf(
-            "................",
-            "................",
-            "bbbbbbbbbbbbbbbb",
-            ".aaaaa...aaaaa..",
-            "..aaa.....aaa...",
-            "...a.......a....",
-            "................",
-            "................",
-        ),
+        campTile(),
     ),
 
     /** Meta: gold over bleacher steps. */
     Stadium(
         BackdropPalette(Color(0xFFFBE9BA), Color(0xFFEFE4C9), Color(0xFFDFD0AE)),
         BackdropPalette(Color(0xFF38300F), Color(0xFF1E2148), Color(0xFF282C58)),
-        listOf(
-            "bbbbbbbbbbbbbbbb",
-            "aaaaaaaaaaaaaaaa",
-            "a.......a.......",
-            "a.......a.......",
-            "bbbbbbbbbbbbbbbb",
-            "aaaaaaaaaaaaaaaa",
-            "a.......a.......",
-            "a.......a.......",
-        ),
+        stadiumTile(),
     );
 
     fun palette(dark: Boolean): BackdropPalette = if (dark) night else day
@@ -143,8 +148,8 @@ internal const val SKY_STEPS = 4
 /** Sky height in cells: four steps of one 8-row join each (32dp). */
 internal const val SKY_ROWS = SKY_STEPS * JOIN_ROWS
 
-internal const val TILE_W = 16
-internal const val TILE_H = 8
+internal const val TILE_W = 32
+internal const val TILE_H = 16
 
 /** Tile characters for the palette's ground colours, by index. */
 internal const val GROUND_CHARS = "ab"
@@ -195,16 +200,14 @@ fun Modifier.sceneBackdrop(scene: BackdropScene?, content: () -> Rect): Modifier
     return onGloballyPositioned { origin = it.positionInWindow() }.drawWithCache {
         val area = content().translate(-origin)
         val cell = PixelArt.nearestScale(1, SCENERY_CELL_DP, density).toFloat()
-        val groundCell = PixelArt.integerScale(1, GROUND_CELL_DP, density).toFloat()
         val cols = ceil(size.width / cell).toInt()
-        val groundCols = ceil(size.width / groundCell).toInt()
         val sky = List(SKY_STEPS) { Path() }
         val ground = List(GROUND_CHARS.length) { Path() }
         if (area.height > 0f) {
             for (row in 0 until SKY_ROWS) sky.addCellRow(cols, cell, area.top + row * cell) { col -> skyStepAt(col, row) }
-            val groundTop = area.bottom - TILE_H * groundCell
+            val groundTop = area.bottom - TILE_H * cell
             scene.tile.forEachIndexed { r, line ->
-                ground.addCellRow(groundCols, groundCell, groundTop + r * groundCell) { col -> GROUND_CHARS.indexOf(line[col % TILE_W]) }
+                ground.addCellRow(cols, cell, groundTop + r * cell) { col -> GROUND_CHARS.indexOf(line[col % TILE_W]) }
             }
         }
         val steps = palette.skySteps(page)
