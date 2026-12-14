@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.VoxelIcon
+
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -110,7 +114,11 @@ fun DexContent(
     val rowPad = Modifier.padding(horizontal = pad)
 
     val header: @Composable () -> Unit = {
-        PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.padding(pad))
+        // Compact header: voxel identity beside the search field, tight vertical gaps, one-row sort and a scrolling chip row.
+        Row(Modifier.padding(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            VoxelIcon(VoxelIcons.dex, null)
+            PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f))
+        }
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
@@ -183,7 +191,7 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 
 @Composable
 private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String) =
-    LazyRow(Modifier.padding(top = Spacing.sm), contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         items(options, key = { it }) { o -> PixelFilterChip(o, o in selected, { onToggle(o) }, Modifier.semantics { contentDescription = "Filter by $what $o" }) }
     }
 

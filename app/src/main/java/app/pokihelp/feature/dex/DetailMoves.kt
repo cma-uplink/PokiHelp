@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.VoxelIcon
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -108,6 +111,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        VoxelIcon(VoxelIcons.types, null) // section identity, as on the other tabs
         Box {
             FilterChip(
                 selected = state.inputs.moveType != null, onClick = { open = true },

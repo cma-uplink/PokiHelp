@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -33,11 +35,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +60,13 @@ import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.components.VoxelIcon
+import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
@@ -67,7 +74,8 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            VoxelIcon(VoxelIcons.meta, null)
             Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -78,7 +86,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             Text("${state.bst}", style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold))
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = 8.dp),
+            "Stat Points (SP)", Modifier.padding(top = 8.dp), icon = VoxelIcons.tiers,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
@@ -126,21 +134,49 @@ private fun StatLine(row: StatRow, accent: Color) {
     }
 }
 
-/** Six equal boxes as in the mock; a SegmentedControl ellipsizes "SpA" on 360dp phones. */
+/** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
+private val STAT_PICKER_STEPS = listOf(16, 14, 12)
+private val STAT_PICKER_GAP = 6.dp
+/** Inside each box: 1dp border and 4dp padding a side. */
+private val STAT_PICKER_SIDE = 5.dp
+
+/** (label size index, columns): the biggest size whose widest label fits six across, else the biggest that fits three across. */
+internal fun statPickerFit(widestPx: List<Int>, sixCellPx: Int, threeCellPx: Int): Pair<Int, Int> {
+    val six = firstFitting(widestPx, sixCellPx)
+    if (six >= 0) return six to 6
+    return firstFitting(widestPx, threeCellPx).let { if (it >= 0) it else widestPx.lastIndex } to 3
+}
+
+/** Six equal boxes as in the mock; labels step down to stay whole, then the boxes go 3 + 3 (never a mid-word break). */
 @Composable
 private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Stat.entries.forEach { s ->
-            val on = s == selected
-            Surface(
-                selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.small,
-                color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(s.short, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else null)
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) // the selected label is bold, so measure bold
+    val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / 16f) } }
+    val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short.uppercase(), st, softWrap = false, maxLines = 1).size.width } } }
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val (styleIndex, cols) = with(density) {
+            fun cell(n: Int) = (constraints.maxWidth - STAT_PICKER_GAP.roundToPx() * (n - 1)) / n - (STAT_PICKER_SIDE * 2).roundToPx()
+            statPickerFit(widest, cell(6), cell(3))
+        }
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
+            Stat.entries.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
+                    row.forEach { s ->
+                        val on = s == selected
+                        Surface(
+                            selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
+                            color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                                Text(s.short, style = styles[styleIndex], fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
                 }
             }
         }

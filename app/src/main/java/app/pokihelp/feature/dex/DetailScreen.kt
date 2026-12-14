@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -166,6 +167,9 @@ fun DetailContent(
         }
         item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
+    // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.
+    val heroTint = LocalPokiTypeColors.current[state.species.types.first()].tint
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(heroTint))
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
@@ -250,13 +254,14 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             s.types.forEach { TypeChip(it) }
             StatusBadge(s.isUpcoming)
         }
-        if (state.group.size <= 2 && LocalWidthClass.current != WidthClass.Compact) {
+        if (LocalWidthClass.current != WidthClass.Compact) {
+            // One row off Compact; weights by segment count so every segment is the same width.
             Row(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShinyControl(state, actions, c, Modifier.weight(1f))
-                if (state.group.size == 2) FormControl(state, actions, c, Modifier.weight(1f))
+                ShinyControl(state, actions, c, Modifier.weight(2f))
+                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.weight(state.group.size.toFloat()))
             }
-        } else { // Compact phones (and three or four forms) stack the controls, each at full width
-            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else { // Compact phones stack the controls, each at full width
+            Column(Modifier.padding(horizontal = screenPadding())) {
                 ShinyControl(state, actions, c, Modifier.fillMaxWidth())
                 if (state.group.size >= 2) FormControl(state, actions, c, Modifier.fillMaxWidth())
             }
