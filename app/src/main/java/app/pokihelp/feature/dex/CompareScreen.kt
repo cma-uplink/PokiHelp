@@ -317,7 +317,7 @@ private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.s
 private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifier) {
     var open by rememberSaveable(s.id) { mutableStateOf<String?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.semantics { heading() }, contentDescription = name)
+        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
         abilityRows(data, s).forEach { r ->
             // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
             Column(
@@ -405,7 +405,8 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
     // Chip width: the widest type name in the table plus the small chip's padding and border.
     val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // Breathing room so the sprites don't sit on the first row's cells.
+        Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Spacer(Modifier.width(chipW))
             listOf(a, b).forEach { s ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
