@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 /** HD spec H2 §1: every icon twin is 32x32 with a 1px clear margin and is finer than a plain 2x upscale. */
 class HdIconsTest {
@@ -102,6 +103,31 @@ class HdIconsTest {
         val inside = filled.indices.flatMap { y -> filled[y].indices.filter { x -> filled[y][x] != 0 && filled[y][x] != ink }.map { x -> x to y } }.toSet()
         val drawn = outline.indices.flatMap { y -> outline[y].indices.filter { x -> outline[y][x] != 0 }.map { x -> x to y } }
         assertTrue("star outline leaves the filled star", drawn.all { it in inside })
+    }
+
+    /** The "!" is a 3px bar on the triangle's centre column, so the glyph stays mirror-exact on an odd width. */
+    @Test fun warnHasAThreePixelBar() {
+        val px = silhouette("warn")
+        assertEquals(27, px[0].size)
+        assertEquals(listOf(false, true, true, true, false), (11..15).map { px[14][it] != 0 })
+    }
+
+    /** The flame's side lick is on the same side as the small flame's: the far run of the first row that splits in two. */
+    @Test fun flameLicksOnTheSameSideAsTheSmallFlame() {
+        fun lickSide(px: Pixels): Int {
+            val tip = px[0].indexOfFirst { it != 0 }
+            val row = px.first { r -> r.indices.count { x -> r[x] != 0 && (x == 0 || r[x - 1] == 0) } == 2 }
+            val far = row.indices.filter { row[it] != 0 }.maxBy { abs(it - tip) }
+            return Integer.signum(far - tip)
+        }
+        assertEquals(lickSide(PixelIcons.all.getValue("flame").pixels().crop()), lickSide(silhouette("flame")))
+    }
+
+    /** The trophy's handles are loops beside the bowl, not a band as wide as the rim: the top row is the bowl alone. */
+    @Test fun trophyHandlesStandOutBesideTheBowl() {
+        val px = silhouette("trophy")
+        val width = px.map { r -> r.indexOfLast { it != 0 } - r.indexOfFirst { it != 0 } + 1 }
+        assertTrue("rim ${width[0]} vs widest ${width.max()}", width[0] <= 20 && width.max() == px[0].size)
     }
 
     /** Up is down flipped, right is down turned on its side: one chevron. */

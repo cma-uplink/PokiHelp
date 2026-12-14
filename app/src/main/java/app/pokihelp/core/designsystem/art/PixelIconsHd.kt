@@ -142,7 +142,7 @@ internal object PixelIconsHd {
         val o = 14.5 // ring centre (not `c`, which would hide the glyph helper)
         val a = Math.toRadians(-75.0) // tune: where the ring ends
         fun at(r: Double, t: Double = 0.0) = (o + r * cos(a) - t * sin(a)) to (o + r * sin(a) + t * cos(a))
-        val head = listOf(at(5.5), at(14.5), at(10.0, 8.0))
+        val head = listOf(at(5.0), at(15.0), at(10.0, 11.0)) // tune: a long head, so it reads as an arrow at 24dp
         c("refresh", shape(30, 30) { x, y ->
             val deg = Math.toDegrees(atan2(y - o, x - o))
             (hypot(x - o, y - o) in 8.0..12.0 && deg !in -75.0..-15.0) || inPolygon(head, x.toDouble(), y.toDouble())
@@ -209,7 +209,7 @@ internal object PixelIconsHd {
 
     /** Magnifier: a 3px lens ring and a 5px handle to the bottom right. */
     val search by lazy {
-        val lens = ring(21, 10.4, 7.4) // tune: radii
+        val lens = ring(21, 10.4, 7.4)
         u("search", shape(29, 29) { x, y -> lens(x, y) || (x in 16..27 && y in 16..27 && abs(x - y) <= 2) })
     }
 
@@ -247,12 +247,12 @@ internal object PixelIconsHd {
 
     val check by lazy { u3("check", shape(25, 17) { x, y -> (x in 0..8 && y == x + 8) || (x in 8..24 && y == 24 - x) }) }
 
-    /** Triangle outline with a 2px "!". */
+    /** Triangle outline on an odd width (centre x = 13) with a 3px "!", 2px clear of the sides. */
     val warn by lazy {
-        u("warn", shape(28, 26) { x, y ->
-            val half = (y + 1) * 14.0 / 26
-            val edge = abs(x - 13.5) <= half && !(abs(x - 13.5) <= half - 3.6 && y in 5..22) // tune: 3.6 side weight
-            edge || (x in 13..14 && (y in 11..18 || y in 21..22))
+        u("warn", shape(27, 26) { x, y ->
+            val half = (y + 1) * 13.5 / 26
+            val edge = abs(x - 13) <= half && !(abs(x - 13) <= half - 3.6 && y in 5..22) // tune: 3.6 side weight
+            edge || (x in 12..14 && (y in 12..17 || y in 20..21))
         })
     }
 
@@ -269,17 +269,17 @@ internal object PixelIconsHd {
         u("bolt", shape(28, 28) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
     }
 
-    /** Flame: tapered top leaning right, round base, a lick on the left and an inner tongue pointed like a small flame. */
+    /** Flame: tapered top leaning left, round base, a lick on the right (as on the small flame) and an inner pointed tongue. */
     val flame by lazy {
         u("flame", shape(24, 28) { x, y ->
             val t = (y + 0.5) / 28.0 // 0 at the tip, 1 at the base
             val k = 0.68 // tune: where the flame is widest
             val half = if (t <= k) 10.5 * (t / k).pow(0.8) else 10.5 * sqrt(1 - ((t - k) / (1 - k)).pow(2)) // convex flanks, round base
-            val cx = 11.5 + 4.0 * (1 - minOf(t / k, 1.0)).pow(2) // tune: tip lean
-            val lt = (y - 6.5) / 9.0 // the lick: a point at (2.5, 7) widening into the left flank
-            val lick = lt > 0 && lt <= 1 && abs(x - (2.5 + 2.0 * lt)) <= 2.4 * lt
+            val cx = 11.5 - 4.0 * (1 - minOf(t / k, 1.0)).pow(2) // tune: tip lean
+            val lt = (y - 6.5) / 9.0 // the lick: a point at (20.5, 7) widening into the right flank
+            val lick = lt > 0 && lt <= 1 && abs(x - (20.5 - 2.0 * lt)) <= 2.4 * lt
             val tt = (y - 12.0) / 11.5 // the tongue: pointed at the top, round at the bottom
-            val tongue = tt > 0 && tt <= 1 && abs(x - 12.5 + tt) <= 3.2 * sin(PI * tt.pow(1.6)) // tune: tongue size
+            val tongue = tt > 0 && tt <= 1 && abs(x - 10.5 - tt) <= 3.2 * sin(PI * tt.pow(1.6)) // tune: tongue size
             (abs(x - cx) <= half || lick) && !tongue
         })
     }
@@ -332,12 +332,13 @@ internal object PixelIconsHd {
         })
     }
 
-    /** Solid cup with rim-high handles around 2x4 holes, a stem and a two-step base. */
+    /** Solid cup with a loop handle on each side below the rim, a stem and a two-step base. */
     val trophy by lazy {
         u("trophy", shape(28, 28) { x, y ->
             val cx = abs(x - 13.5)
             val cup = y in 0..15 && cx <= 8.5 * sqrt(1 - (maxOf(0, y - 9) / 6.5).pow(2)) // round bowl below the handles
-            val handles = y <= 9 && cx + maxOf(0, y - 7) <= 13.5 && !(y == 0 && cx > 12.5) && !(cx in 9.5..10.5 && y in 3..6)
+            fun inEar(a: Double, b: Double) = ((cx - 8.5) / a).pow(2) + ((y - 6.0) / b).pow(2) <= 1 // half-ellipse off the bowl side
+            val handles = cx > 8.5 && inEar(5.4, 5.0) && !inEar(3.2, 2.6) // tune: loop and hole
             val stem = y in 15..21 && cx <= 1.5
             val base = y in 22..27 && cx <= (if (y < 24) 5.5 else 7.5)
             cup || handles || stem || base
