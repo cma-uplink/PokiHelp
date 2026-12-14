@@ -61,7 +61,7 @@ private fun BittoArt(pose: BittoPose) {
         }
     }
     PixelImage(
-        if (blink && run && blinkArt != null) blinkArt else pose.art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null,
+        if (blink && run && blinkArt != null) blinkArt else pose.art, targetDp = Dense.emptyArt, contentDescription = null,
         modifier = Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
     )
 }

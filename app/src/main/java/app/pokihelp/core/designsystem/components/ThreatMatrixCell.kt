@@ -46,7 +46,7 @@ fun ThreatMatrixCell(outcome: ThreatOutcome, modifier: Modifier = Modifier) {
         ).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PixelImage(icon, 16, 16.dp, null, tint = fg)
+        PixelImage(icon, 16.dp, null, tint = fg)
         Text(outcome.label.uppercase(), style = MaterialTheme.pokiType.label, color = fg, maxLines = 1)
     }
 }
