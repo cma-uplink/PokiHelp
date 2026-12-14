@@ -8,6 +8,9 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamHistoryRecorder
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Stat
@@ -133,5 +136,70 @@ class TeamEditorViewModelTest {
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
         assertFalse(TeamEditorViewModel(data, store, saver, "a").hasThreats)
+    }
+
+    /** Waits for the editor's latest copy to be written, so no save lands after the test resets Dispatchers.Main. */
+    private suspend fun saved(store: TeamsStore, vm: TeamEditorViewModel) {
+        val t = ready(vm).team.let { it.copy(name = it.name.trim()) }
+        withTimeout(5_000) { store.teams.first { s -> s.teams.any { it == t } } }
+    }
+
+    @Test fun applySlotReplacesTheWholeSlotAndRejectsNonTeamSpecies() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onSpecies(0, "garchomp")
+        vm.onItem(0, "lifeorb")
+        val build = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL, Stats(32, 0, 2, 0, 32, 0), listOf("fakeout", "flareblitz"))
+        vm.onApplySlot(0, build)
+        assertEquals(build.copy(moves = listOf("fakeout", "flareblitz", null, null)), ready(vm).team.slots[0]) // nothing kept from Garchomp
+        vm.onApplySlot(1, TeamSlot("garchompmega"))
+        assertNull(ready(vm).team.slots[1].speciesId)
+        saved(store, vm)
+    }
+
+    @Test fun replaceTeamKeepsThisEditorsId() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onReplaceTeam(Team("other", "Restored", note = "old"))
+        assertEquals(Team("a", "Restored", note = "old"), ready(vm).team)
+        saved(store, vm)
+    }
+
+    @Test fun historyHearsTheFirstOpenAndEveryEdit() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(Team("a", "A")) }
+        val opened = mutableListOf<Team>()
+        val edited = mutableListOf<Team>()
+        val recorder = object : TeamHistoryRecorder {
+            override fun onEdited(team: Team) { edited += team }
+            override fun onOpened(team: Team) { opened += team }
+        }
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", history = recorder)
+        ready(vm)
+        vm.onRename("Rain ")
+        vm.onRename("Rain ") // no change, nothing recorded
+        vm.onNote("Lead Pelipper")
+        assertEquals(listOf(Team("a", "A")), opened)
+        assertEquals(listOf("Rain", "Rain"), edited.map { it.name }) // recorded as saved: trimmed
+        assertEquals("Lead Pelipper", edited.last().note)
+        saved(store, vm)
+    }
+
+    @Test fun undoAndRedoDoNothingUntilTheHistoryArrives() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onRename("B")
+        vm.onUndo()
+        vm.onRedo()
+        assertEquals("B", ready(vm).team.name)
+        assertFalse(vm.canUndo.value)
+        assertFalse(vm.canRedo.value)
+        saved(store, vm)
     }
 }
