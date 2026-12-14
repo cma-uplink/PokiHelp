@@ -448,7 +448,7 @@ private fun MainTopBar(
     val type = MaterialTheme.pokiType
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text.uppercase(), style, maxLines = 1).size.width.toDp() }
+    fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     BoxWithConstraints {
         // Measured fit, narrowest first to go: the title (the nav already names the tab), then search (Home keeps its search bar).
         val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.label) + 20.dp) } ?: 0.dp

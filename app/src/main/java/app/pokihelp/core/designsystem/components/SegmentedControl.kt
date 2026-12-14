@@ -102,7 +102,7 @@ fun SegmentedControl(
     // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
     val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
         val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
-        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o.uppercase(), st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
+        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o, st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }

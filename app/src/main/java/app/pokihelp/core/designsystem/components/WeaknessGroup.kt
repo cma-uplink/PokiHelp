@@ -46,7 +46,7 @@ fun pillText(multiplier: Double): String = when (multiplier) {
     else -> throw IllegalArgumentException("Unsupported multiplier $multiplier")
 }
 
-/** One WeaknessGroup card: 56×40 Departure Mono pill, Silkscreen word, type chips. An empty [types] list reads "None". */
+/** One WeaknessGroup card: 56×40 Departure Mono pill, label word, type chips. An empty [types] list reads "None". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
@@ -75,7 +75,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             Text(pillText(multiplier), style = MaterialTheme.pokiType.number22, color = fg)
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(word.uppercase(), style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
+            Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 types.forEach { TypeChip(it) }

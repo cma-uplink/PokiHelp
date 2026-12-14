@@ -348,7 +348,7 @@ private fun SheetPage(openOnLaunch: Boolean) {
     BottomSheetSamples()
     if (open) PixelBottomSheet(onDismissRequest = { open = false }) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ROUGH SKIN", style = MaterialTheme.pokiType.title)
+            Text("Rough Skin", style = MaterialTheme.pokiType.title)
             Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
         }
     }

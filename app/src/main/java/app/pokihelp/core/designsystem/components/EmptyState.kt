@@ -38,7 +38,7 @@ import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** Handoff EmptyState: Bitto pose at 3x + Silkscreen title + body + one button. Bitto bobs 2dp and blinks unless reduced motion. */
+/** Handoff EmptyState: Bitto pose at 3x + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion. */
 @Composable
 fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { BittoArt(pose) }, title, body, action)
@@ -70,7 +70,7 @@ private fun BittoArt(pose: BittoPose) {
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         art()
-        Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
     }

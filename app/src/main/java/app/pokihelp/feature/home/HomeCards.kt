@@ -231,7 +231,7 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val chipStyle = t.label
-            val chipPx = remember(short, chipStyle, measurer) { measurer.measure(short.uppercase(), chipStyle, softWrap = false, maxLines = 1).size.width }
+            val chipPx = remember(short, chipStyle, measurer) { measurer.measure(short, chipStyle, softWrap = false, maxLines = 1).size.width }
             // Room beside the voxel icon, code chip and chevron: three gaps, two paddings, the three fixed pieces.
             val roomPx = with(density) {
                 constraints.maxWidth - (Spacing.md * 5).roundToPx() - Dense.voxel.roundToPx() - Dense.glyph.roundToPx() - (Spacing.sm * 2).roundToPx() - chipPx
@@ -331,29 +331,26 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
     val styles = remember(t) {
         QUICK_PIXEL_STEPS.map { t.label.scaledBy(it / LabelSp) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
     }
-    val pixelCount = QUICK_PIXEL_STEPS.size
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val roomPx = with(density) {
             (constraints.maxWidth - TOOL_GAP.roundToPx() * (tools.size - 1)) / tools.size - (TOOL_SIDE * 2).roundToPx()
         }
         val labels = tools.map { it.label }
         val (styleIndex, scroll) = remember(labels, styles, roomPx, density, measurer) {
-            val widest = styles.mapIndexed { i, st ->
-                labels.maxOf { measurer.measure(if (i < pixelCount) it.uppercase() else it, st, softWrap = false, maxLines = 1).size.width }
-            }
+            val widest = styles.map { st -> labels.maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
             quickToolFit(widest, roomPx)
         }
         Row(
             if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TOOL_GAP),
         ) {
-            tools.forEach { tool -> QuickToolTile(tool, styles[styleIndex], upper = styleIndex < pixelCount, if (scroll) Modifier else Modifier.weight(1f)) }
+            tools.forEach { tool -> QuickToolTile(tool, styles[styleIndex], if (scroll) Modifier else Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun QuickToolTile(tool: QuickTool, style: TextStyle, upper: Boolean, modifier: Modifier) {
+private fun QuickToolTile(tool: QuickTool, style: TextStyle, modifier: Modifier) {
     PixelSurface(
         modifier.semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
         color = MaterialTheme.pokiColors.slabFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = tool.onClick,
@@ -365,7 +362,7 @@ private fun QuickToolTile(tool: QuickTool, style: TextStyle, upper: Boolean, mod
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             VoxelIcon(tool.icon, null)
-            Text(if (upper) tool.label.uppercase() else tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+            Text(tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
         }
     }
 }

@@ -66,7 +66,7 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
     }
 }
 
-/** Handoff calc result card on gold: Silkscreen 16 headline, verdict badge, Departure Mono 44 %, JetBrains Mono rolls line, HP bar, legend. */
+/** Handoff calc result card on gold: label headline, verdict badge, Departure Mono 44 %, JetBrains Mono rolls line, HP bar, legend. */
 @Composable
 fun CalcResultCard(
     headline: String, badge: String, kind: VerdictKind, percent: String, percentDescription: String,
@@ -85,7 +85,7 @@ fun CalcResultCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(headline.uppercase(), Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onPrimaryContainer)
+            Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onPrimaryContainer)
             KoVerdictBadge(badge, kind)
         }
         Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.number44, color = c.onPrimaryContainer)

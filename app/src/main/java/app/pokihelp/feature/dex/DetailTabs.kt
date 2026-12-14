@@ -154,7 +154,7 @@ private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) // the selected label is bold, so measure bold
     val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / LabelSp) } }
-    val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short.uppercase(), st, softWrap = false, maxLines = 1).size.width } } }
+    val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short, st, softWrap = false, maxLines = 1).size.width } } }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val (styleIndex, cols) = with(density) {

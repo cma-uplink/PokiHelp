@@ -101,7 +101,7 @@ internal fun navKeyHeightPx(scale: Int, gap: Int, pk: Int, hop: Int): Int = hop 
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.pokiType.label
-    return items.map { measurer.measure(it.label.uppercase(), style, maxLines = 1).size }
+    return items.map { measurer.measure(it.label, style, maxLines = 1).size }
 }
 
 /** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
@@ -133,7 +133,7 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
         // Same style as rendered (PixelText upper-cases); measured in remember with every input as a key.
-        val sizes = remember(items, styles, measurer) { styles.map { st -> items.map { measurer.measure(it.label.uppercase(), st, maxLines = 1).size } } }
+        val sizes = remember(items, styles, measurer) { styles.map { st -> items.map { measurer.measure(it.label, st, maxLines = 1).size } } }
         val slotPx = constraints.maxWidth / items.size - with(density) { (NAV_LABEL_GAP * 2).roundToPx() }
         val step = navLabelStep(sizes.map { s -> s.maxOf { it.width } }, slotPx)
         val labels = sizes[step]

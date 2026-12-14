@@ -68,12 +68,12 @@ fun PokemonListRow(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 if (trailingBelow) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                     Text(trailingValue!!, style = t.number22)
-                    if (trailingLabel != null) Text(trailingLabel.uppercase(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (trailingLabel != null) Text(trailingLabel, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (trailingValue != null && !trailingBelow) Column(horizontalAlignment = Alignment.End) {
                 Text(trailingValue, style = t.number22)
-                if (trailingLabel != null) Text(trailingLabel.uppercase(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (trailingLabel != null) Text(trailingLabel, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -91,7 +91,7 @@ internal fun rowMeasure(
     val numberPx = measurer.measure(number.toString(), t.number22, softWrap = false, maxLines = 1).size.width
     val trailingPx = if (trailingValue == null) 0 else maxOf(
         measurer.measure(trailingValue, t.number22, softWrap = false, maxLines = 1).size.width,
-        trailingLabel?.let { measurer.measure(it.uppercase(), t.label, softWrap = false, maxLines = 1).size.width } ?: 0,
+        trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width } ?: 0,
     )
     // Chip: uppercase pixel label plus 6dp padding and a 2dp border each side (an honest upper bound); 6dp between chips.
     val chipsPx = with(density) {

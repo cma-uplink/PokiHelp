@@ -40,7 +40,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
         ).padding(horizontal = if (size == ChipSize.Sm) narrowPad(6.dp, 4.dp) else narrowPad(8.dp, 6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        PixelText(type.replaceFirstChar { it.uppercase() }, color = c.onChip)
+        PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() })
     }
 }
 
