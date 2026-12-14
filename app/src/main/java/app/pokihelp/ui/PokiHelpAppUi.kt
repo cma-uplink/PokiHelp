@@ -355,6 +355,15 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
+internal data class TopBarFit(val showSearch: Boolean, val showTitle: Boolean)
+
+/** Space priority, all in dp: drop search first, then the title steps 24sp to 16sp (PixelTopAppBar does the step), and only then is it hidden. */
+internal fun topBarFit(width: Float, core: Float, search: Float, title24Room: Float, title16Room: Float): TopBarFit {
+    if (width >= core + search + title24Room) return TopBarFit(showSearch = true, showTitle = true)
+    val title = width >= core + title16Room
+    return TopBarFit(showSearch = !title && width >= core + search, showTitle = title) // search returns only once the title is gone
+}
+
 @Composable
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
@@ -373,9 +382,12 @@ private fun MainTopBar(
         val actionsEndPadding = 4.dp // M3 TopAppBar actions row end padding
         val core = 116.dp + chip + 10.dp + profile + endSpacer + actionsEndPadding // format toggle, regulation chip, profile, end
         val search = 48.dp + 10.dp
-        val showSearch = maxWidth >= core + search
-        val titleRoom = 16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp
-        val showTitle = maxWidth >= core + (if (showSearch) search else 0.dp) + titleRoom
+        val fit = topBarFit(
+            maxWidth.value, core.value, search.value,
+            (16.dp + textWidth(title, type.pixel24Bold) + 16.dp).value, (16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp).value,
+        )
+        val showSearch = fit.showSearch
+        val showTitle = fit.showTitle
         PixelTopAppBar(
             title = if (showTitle) title else null,
             actions = {

@@ -13,3 +13,25 @@ class SegmentedFitTest {
     @Test fun unboundedWidthFits() = assertTrue(segmentsFitSideBySide(Float.POSITIVE_INFINITY, labels, 16f, 8f))
     @Test fun noLabelsFits() = assertTrue(segmentsFitSideBySide(10f, emptyList(), 16f, 8f))
 }
+
+class SegmentColumnsTest {
+    private val four = listOf(40f, 60f, 40f, 70f)
+
+    @Test fun fourFitInOneRow() = org.junit.Assert.assertEquals(4, segmentColumns(500f, four, 20f, 8f))
+    @Test fun fourFallToTwoColumns() = org.junit.Assert.assertEquals(2, segmentColumns(250f, four, 20f, 8f))
+    @Test fun fourFallToOneColumn() = org.junit.Assert.assertEquals(1, segmentColumns(150f, four, 20f, 8f))
+    @Test fun twoSegmentsStackToOne() = org.junit.Assert.assertEquals(1, segmentColumns(100f, listOf(60f, 60f), 20f, 8f))
+}
+
+class TabsFitTest {
+    private val tabs = listOf(100f, 120f, 140f, 90f)
+
+    @Test fun equalLayoutNeedsWidestTimesCount() {
+        assertTrue(tabsFit(560f, tabs, false, 0f))
+        assertFalse(tabsFit(559f, tabs, false, 0f))
+    }
+    @Test fun scrollableUsesNaturalSum() {
+        assertTrue(tabsFit(482f, tabs, true, 16f))
+        assertFalse(tabsFit(481f, tabs, true, 16f))
+    }
+}

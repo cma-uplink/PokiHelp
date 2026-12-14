@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -52,6 +53,13 @@ internal fun segmentsFitSideBySide(availablePx: Float, labelWidthsPx: List<Float
     return (labelWidthsPx.max() + extraPerSegmentPx) * labelWidthsPx.size + trackPaddingPx <= availablePx
 }
 
+/** Columns per row for the segments: all of them side by side, else 2 when there are more than 2 and two fit, else 1. */
+internal fun segmentColumns(availablePx: Float, labelWidthsPx: List<Float>, extraPerSegmentPx: Float, trackPaddingPx: Float): Int {
+    if (segmentsFitSideBySide(availablePx, labelWidthsPx, extraPerSegmentPx, trackPaddingPx)) return labelWidthsPx.size.coerceAtLeast(1)
+    if (labelWidthsPx.size > 2 && (labelWidthsPx.max() + extraPerSegmentPx) * 2 + trackPaddingPx <= availablePx) return 2
+    return 1
+}
+
 /**
  * At least 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone).
  * When the labels cannot fit side by side (narrow width or large text) the segments stack vertically, so a label is never cut.
@@ -78,7 +86,8 @@ fun SegmentedControl(
         val widths = options.map { measurer.measure(it.uppercase(), labelStyle, maxLines = 1).size.width.toFloat() }
         val extra = with(density) { (SEGMENT_SLACK + if (showCheck) CHECK_ICON + CHECK_GAP else 0.dp).toPx() }
         val track = with(density) { ((TRACK_BORDER + TRACK_PADDING) * 2).toPx() }
-        val sideBySide = !allowStack || segmentsFitSideBySide(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
+        val cols = if (!allowStack) options.size else segmentColumns(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
+        val sideBySide = cols >= options.size
         val chrome = Modifier.selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
@@ -106,7 +115,12 @@ fun SegmentedControl(
             }
         } else {
             Column(Modifier.fillMaxWidth().then(chrome)) {
-                options.forEachIndexed { i, label -> Segment(i, label, Modifier.fillMaxWidth().heightIn(min = 48.dp)) }
+                options.indices.chunked(cols).forEach { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) }
+                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
     }
