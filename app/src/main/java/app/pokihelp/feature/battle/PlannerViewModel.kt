@@ -1,0 +1,110 @@
+package app.pokihelp.feature.battle
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.slotWithSpecies
+import app.pokihelp.feature.teams.teamRoster
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * [opponents] is always six slots, empty ones included. [plan] is null while [message] says why (too few members, no
+ * opponent yet); both are null when there are no teams. [opponentIndex]: the [opponents] index of each plan answer's opponent.
+ */
+data class PlannerUiState(
+    val teams: List<Team>,
+    val team: Team?,
+    val opponents: List<TeamSlot>,
+    val metaTeams: List<MetaTeam>,
+    val doubles: Boolean,
+    val message: String?,
+    val plan: BringPlan?,
+    val opponentIndex: List<Int> = emptyList(),
+) {
+    /** The sample team the opponents match exactly, for the chip's selected state. */
+    val loadedSample: Int get() = metaTeams.indexOfFirst { sixSlots(it.slots) == opponents }
+}
+
+/** Saved teams with the editor's unsaved copies on top, so a plan opened from the editor sees its latest edits. */
+fun savedTeams(store: Flow<TeamsState>, pending: Flow<Map<String, Team>>): Flow<List<Team>> =
+    combine(store, pending) { s, p -> s.teams.map { p[it.id] ?: it } }
+
+const val PICK_THEIRS = "Choose at least one of their Pokémon to see a plan."
+
+interface PlannerActions {
+    fun onTeam(id: String) {}
+    fun onOpponent(index: Int, speciesId: String) {}
+    fun onClearOpponent(index: Int) {}
+    fun onClearAll() {}
+    fun onLoadSample(index: Int) {}
+}
+
+/** Bring-4 planner (spec 9.2). A new brain (format or owned list changed) recomputes; a newer choice cancels an older run. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlannerViewModel(
+    private val data: GameData, teams: Flow<List<Team>>, private val brains: Flow<TeamBrain>, teamId: String?, metaIndex: Int?,
+) : ViewModel(), PlannerActions {
+    val roster: List<Species> by lazy { teamRoster(data) }
+    private val chosen = MutableStateFlow(teamId)
+    private val opponents = MutableStateFlow(EMPTY_SIX)
+
+    init {
+        // The sample preset from the route; an out-of-range index loads nothing. A pick made meanwhile wins.
+        if (metaIndex != null) viewModelScope.launch {
+            samplePreset(brains.first().context.metaTeams, metaIndex)?.let { opponents.compareAndSet(EMPTY_SIX, it) }
+        }
+    }
+
+    val state: StateFlow<PlannerUiState?> = combine(chosen, opponents, teams, brains) { id, opp, ts, brain -> Inputs(id, opp, ts, brain) }
+        .mapLatest { (id, opp, ts, brain) ->
+            val team = ts.firstOrNull { it.id == id } ?: ts.firstOrNull()
+            val doubles = brain.context.doubles
+            val base = PlannerUiState(ts, team, opp, brain.context.metaTeams, doubles, null, null)
+            when {
+                team == null -> base
+                filledCount(team.slots) < pickCount(doubles) -> base.copy(message = tooFewMessage(doubles))
+                opp.none { it.speciesId != null } -> base.copy(message = PICK_THEIRS)
+                else -> {
+                    val index = opp.indices.filter { opp[it].speciesId != null }
+                    val plan = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
+                    base.copy(plan = plan, opponentIndex = index)
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private data class Inputs(val id: String?, val opp: List<TeamSlot>, val teams: List<Team>, val brain: TeamBrain)
+
+    override fun onTeam(id: String) { chosen.value = id }
+
+    override fun onOpponent(index: Int, speciesId: String) {
+        val sp = data.speciesById[speciesId] ?: return
+        opponents.value = opponents.value.toMutableList().also { it[index] = slotWithSpecies(TeamSlot(), sp) }
+    }
+
+    override fun onClearOpponent(index: Int) { opponents.value = opponents.value.toMutableList().also { it[index] = TeamSlot() } }
+    override fun onClearAll() { opponents.value = EMPTY_SIX }
+
+    override fun onLoadSample(index: Int) {
+        viewModelScope.launch { samplePreset(brains.first().context.metaTeams, index)?.let { opponents.value = it } }
+    }
+}

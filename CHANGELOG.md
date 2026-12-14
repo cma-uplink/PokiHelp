@@ -14,6 +14,7 @@
 - Home: Recent and favourites always shows whole Pokémon, never one cut off at the edge.
 - Compare redesigned: a compact header, a mirrored stat table (the higher number is marked), a two-row Speed table, and a tight damage-taken grid that shows only the types that matter, worst first, with a one-line summary of shared weaknesses.
 - A team's Meta threats card now checks six Pokémon from six sample teams (Sun, Rain, Trick Room, Tailwind, Sand and Snow) instead of Garchomp alone. It is still marked Sample.
+- Battle plan: from a team's Overview, pick which 4 to bring (3 in Singles) and who leads against any team you enter, with a reason for each pick and how you answer each of theirs. "Check vs meta" shows how your team does against six sample teams (Good, Even or Bad), each with a "Plan this battle" button. Sample teams are marked Sample.
 
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
