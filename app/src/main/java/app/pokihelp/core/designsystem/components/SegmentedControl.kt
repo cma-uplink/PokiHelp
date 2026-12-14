@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -58,6 +57,12 @@ internal fun segmentColumns(availablePx: Float, labelWidthsPx: List<Float>, extr
     if (segmentsFitSideBySide(availablePx, labelWidthsPx, extraPerSegmentPx, trackPaddingPx)) return labelWidthsPx.size.coerceAtLeast(1)
     if (labelWidthsPx.size > 2 && (labelWidthsPx.max() + extraPerSegmentPx) * 2 + trackPaddingPx <= availablePx) return 2
     return 1
+}
+
+/** Cells per row: full rows of [cols], then a shorter last row whose cells stretch to share the whole row (no orphan, no empty slot). */
+internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
+    val c = cols.coerceAtLeast(1)
+    return List(count / c) { c } + listOfNotNull((count % c).takeIf { it > 0 })
 }
 
 /**
@@ -117,10 +122,11 @@ fun SegmentedControl(
             }
         } else {
             Column(Modifier.fillMaxWidth().then(chrome)) {
-                options.indices.chunked(cols).forEach { row ->
+                var next = 0
+                segmentRowSizes(options.size, cols).forEach { n ->
+                    val row = (next until next + n).toList().also { next += n }
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                         row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) }
-                        repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

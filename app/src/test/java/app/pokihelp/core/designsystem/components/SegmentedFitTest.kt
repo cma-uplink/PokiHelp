@@ -33,6 +33,13 @@ class SegmentColumnsTest {
     @Test fun twoSegmentsStackToOne() = org.junit.Assert.assertEquals(1, segmentColumns(100f, listOf(60f, 60f), 20f, 8f))
 }
 
+class SegmentRowSizesTest {
+    @Test fun threeInTwoColumnsLastCellFillsRow() = org.junit.Assert.assertEquals(listOf(2, 1), segmentRowSizes(3, 2))
+    @Test fun fourKeepsTwoByTwo() = org.junit.Assert.assertEquals(listOf(2, 2), segmentRowSizes(4, 2))
+    @Test fun oneColumn() = org.junit.Assert.assertEquals(listOf(1, 1, 1), segmentRowSizes(3, 1))
+    @Test fun fiveInThree() = org.junit.Assert.assertEquals(listOf(3, 2), segmentRowSizes(5, 3))
+}
+
 class TabsFitTest {
     private val tabs = listOf(100f, 120f, 140f, 90f)
 
