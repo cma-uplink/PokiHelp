@@ -10,6 +10,12 @@ import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.components.segmentRowSizes
+import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -235,17 +241,39 @@ private fun SlotEditor(
         view.stats?.let { stats ->
             PixelCard {
                 PixelText("Level ${state.level} stats")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Stat.entries.forEach { stat ->
-                        val mark = when (stat) { slot.nature.plus -> "+"; slot.nature.minus -> "−"; else -> "" }
-                        Column(
-                            Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = "${stat.short} ${stats[stat]}" + when (mark) { "+" -> ", raised by nature"; "−" -> ", lowered by nature"; else -> "" }
-                            },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(stat.short + mark, style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(stats[stat].toString(), style = t.number22)
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(18f / 22f), t.table14) }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val availablePx = with(density) { maxWidth.roundToPx() }
+                    val gapPx = with(density) { Spacing.xs.roundToPx() }
+                    // Widest cell (label over value) per style, measured with the styles they render in.
+                    val fit = remember(stats, numberStyles, availablePx, gapPx, density, measurer) {
+                        val labelPx = Stat.entries.maxOf { measurer.measure(it.short + "+", t.table14, softWrap = false, maxLines = 1).size.width }
+                        statGridFit(
+                            numberStyles.map { st -> maxOf(labelPx, Stat.entries.maxOf { measurer.measure(stats[it].toString(), st, softWrap = false, maxLines = 1).size.width }) },
+                            availablePx, gapPx,
+                        )
+                    }
+                    val all = Stat.entries.toList()
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        var next = 0
+                        segmentRowSizes(all.size, fit.cols).forEach { n ->
+                            val rowStats = all.subList(next, next + n).also { next += n }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                rowStats.forEach { stat ->
+                                    val mark = when (stat) { slot.nature.plus -> "+"; slot.nature.minus -> "−"; else -> "" }
+                                    Column(
+                                        Modifier.weight(1f).semantics(mergeDescendants = true) {
+                                            contentDescription = "${stat.short} ${stats[stat]}" + when (mark) { "+" -> ", raised by nature"; "−" -> ", lowered by nature"; else -> "" }
+                                        },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(stat.short + mark, style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                                        Text(stats[stat].toString(), style = numberStyles[fit.styleIndex], maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -323,3 +351,15 @@ private fun EditorPreview(dark: Boolean, tab: Int) = PokiHelpTheme(darkTheme = d
 @Preview(showBackground = true, heightDp = 1900, backgroundColor = 0xFF121430) @Composable private fun EditorDark() = EditorPreview(dark = true, tab = 0)
 @Preview(showBackground = true, heightDp = 1100) @Composable private fun OverviewLight() = EditorPreview(dark = false, tab = 1)
 @Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF121430) @Composable private fun OverviewDark() = EditorPreview(dark = true, tab = 1)
+
+/** How the six level-stat cells lay out: [cols] per row (6, else 3+3) and the value style index (biggest first). */
+internal data class StatGridFit(val cols: Int, val styleIndex: Int)
+
+/** [cellPx] = widest cell per style, biggest first. Six columns in the biggest style that fits, else 3+3 likewise, else 3+3 smallest. */
+internal fun statGridFit(cellPx: List<Int>, availablePx: Int, gapPx: Int): StatGridFit {
+    for (cols in intArrayOf(6, 3)) {
+        val i = cellPx.indexOfFirst { cols * it + (cols - 1) * gapPx <= availablePx }
+        if (i >= 0) return StatGridFit(cols, i)
+    }
+    return StatGridFit(3, cellPx.lastIndex.coerceAtLeast(0))
+}
