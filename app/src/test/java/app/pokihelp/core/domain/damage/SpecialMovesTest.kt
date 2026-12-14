@@ -117,4 +117,47 @@ class SpecialMovesTest {
         assertEquals(Stat.SPD, defenseStat(weatherBall))
         assertEquals(Stat.DEF, defenseStat(bodyPress))
     }
+
+    @Test fun specialMovesAreTheTwentyFour() {
+        // The plan listed 23; Tail Slap is also multihit [2, 5] in Showdown (data/moves.ts) and is in the Champions data.
+        assertEquals(
+            setOf(
+                "scaleshot", "bulletseed", "rockblast", "iciclespear", "dualwingbeat", "tripleaxel", "doublehit", "dragondarts",
+                "populationbomb", "watershuriken", "pinmissile", "bonerush", "twinbeam", "tailslap", "bodypress", "foulplay", "psyshock",
+                "psystrike", "secretsword", "facade", "weatherball", "expandingforce", "risingvoltage", "terrainpulse",
+            ),
+            SPECIAL_MOVES,
+        )
+        assertEquals(24, SPECIAL_MOVES.size)
+    }
+
+    @Test fun hitPowersFollowTheTable() {
+        val axel = move("tripleaxel", "Ice", "Physical", 20)
+        assertEquals(listOf(20, 40, 60), hitPowers(axel, null))
+        assertEquals(listOf(20, 40), hitPowers(axel, 2))
+        val seed = move("bulletseed", "Grass", "Physical", 25)
+        assertEquals(listOf(25, 25, 25), hitPowers(seed, null))
+        assertEquals(List(5) { 25 }, hitPowers(seed, 9)) // clamped to 5
+        assertEquals(listOf(25, 25), hitPowers(seed, 1)) // clamped to 2
+        assertEquals(List(10) { 20 }, hitPowers(move("populationbomb", "Normal", "Physical", 20), null))
+        assertEquals(listOf(50, 50), hitPowers(move("dragondarts", "Dragon", "Physical", 50), 5)) // fixed at 2
+        assertEquals(listOf(25, 25, 25), hitPowers(move("tailslap", "Normal", "Physical", 25), null))
+        assertEquals(listOf(100), hitPowers(move("plain", "Normal", "Physical", 100), 3))
+    }
+
+    @Test fun moveDamageSumsTheHits() {
+        val seed = move("bulletseed", "Grass", "Physical", 25)
+        val one = calcDamage(attacker, defender, seed, singles, chart)
+        val three = calcMoveDamage(attacker, defender, seed, singles, chart)
+        assertEquals(3, three.hits.size)
+        assertEquals(one.min * 3, three.min)
+        assertEquals(one.max * 3, three.max)
+        assertTrue(three.sameHits)
+        val axel = calcMoveDamage(attacker, defender, move("tripleaxel", "Ice", "Physical", 20), singles, chart)
+        val byHand = listOf(20, 40, 60).sumOf { calcDamage(attacker, defender, move("tripleaxel", "Ice", "Physical", it), singles, chart).max }
+        assertEquals(byHand, axel.max)
+        // An ordinary move is one hit, the same as calcDamage.
+        assertEquals(rolls(attacker, defender, plain(facade)), calcMoveDamage(attacker, defender, plain(facade), singles, chart).rolls)
+        assertEquals(1, calcMoveDamage(attacker, defender, plain(facade), singles, chart).hits.size)
+    }
 }

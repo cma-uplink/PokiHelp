@@ -5,32 +5,53 @@ import java.util.Locale
 /** [chance] (0..1) to KO within [hits] hits. */
 data class KoResult(val hits: Int, val chance: Double)
 
+/** Within this of 1, a KO chance counts as certain: sums of many 1/16 steps can land a hair under 1.0 in doubles. */
+const val SURE_KO = 1.0 - 1e-9
+
 /**
- * Exact KO probability: counts every roll sequence (each roll 1/16) by dynamic programming
- * over remaining HP. Sitrus heals floor(hp/4) once, after a hit leaves the target alive at
- * HP <= floor(hp/2). Returns the smallest hit count with a chance above 0, or null.
+ * Chance to KO within 1, 2 ... [maxUses] uses (cumulative), by dynamic programming over remaining HP. One use is every hit in
+ * [hitRolls], each hit with its own 16 equally likely rolls. Sitrus heals floor(hp/4) once, after a hit (even mid-move) leaves
+ * the target alive at HP <= floor(hp/2). Probabilities are doubles: exact for single hits (powers of 1/16), no overflow at 10 hits.
  */
+fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = false): List<Double> {
+    require(hitRolls.isNotEmpty() && hitRolls.all { it.size == 16 }) { "expected 16 rolls per hit" }
+    require(maxUses >= 1) { "maxUses must be at least 1" }
+    var states = mapOf((hp to sitrus) to 1.0) // (remaining HP, berry still held) -> probability
+    var ko = 0.0
+    val out = ArrayList<Double>(maxUses)
+    repeat(maxUses) {
+        for (rolls in hitRolls) {
+            val next = HashMap<Pair<Int, Boolean>, Double>()
+            for ((state, p) in states) {
+                val q = p / rolls.size
+                for (roll in rolls) {
+                    var left = state.first - roll
+                    var berry = state.second
+                    if (left <= 0) { ko += q; continue }
+                    if (berry && left <= hp / 2) { left += hp / 4; berry = false }
+                    next.merge(left to berry, q, Double::plus)
+                }
+            }
+            states = next
+        }
+        out += ko
+    }
+    return out
+}
+
+/** The first use count with a KO chance above 0, and that chance (certain within [SURE_KO]); null when none within [maxUses]. */
+fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult? {
+    val byUse = koByUse(hitRolls, hp, maxUses, sitrus)
+    val i = byUse.indexOfFirst { it > 0.0 }
+    if (i < 0) return null
+    return KoResult(i + 1, if (byUse[i] >= SURE_KO) 1.0 else byUse[i])
+}
+
+/** [koChanceHits] for a one-hit move: [chance] (0..1) to KO within [maxHits] hits. */
 fun koChance(rolls: List<Int>, hp: Int, maxHits: Int = 4, sitrus: Boolean = false): KoResult? {
     require(rolls.size == 16) { "expected 16 rolls, got ${rolls.size}" }
-    require(maxHits in 1..15) { "maxHits must be 1..15 so 16^maxHits fits in a Long" }
-    // (remaining HP, berry still held) -> number of roll sequences that reach it
-    var states = mapOf((hp to sitrus) to 1L)
-    var total = 1L
-    for (hits in 1..maxHits) {
-        total *= rolls.size
-        var kos = 0L
-        val next = HashMap<Pair<Int, Boolean>, Long>()
-        for ((state, count) in states) for (roll in rolls) {
-            var left = state.first - roll
-            var berry = state.second
-            if (left <= 0) { kos += count; continue }
-            if (berry && left <= hp / 2) { left += hp / 4; berry = false }
-            next.merge(left to berry, count, Long::plus)
-        }
-        if (kos > 0) return KoResult(hits, kos.toDouble() / total)
-        states = next
-    }
-    return null
+    require(maxHits in 1..15) { "maxHits must be 1..15" }
+    return koChanceHits(listOf(rolls), hp, maxHits, sitrus)
 }
 
 fun verdict(ko: KoResult?, maxHits: Int = 4): String {

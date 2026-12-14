@@ -47,3 +47,28 @@ fun resolveMove(move: Move, attacker: Battler, defender: Battler, field: Field):
     "expandingforce" -> if (field.terrain == Terrain.PSYCHIC && attacker.grounded) move.copy(target = "allAdjacentFoes") else move
     else -> move
 }
+
+/** A multi-hit move's hit count: [min]..[max], and [default] when the user hasn't picked one (the Smogon calc's defaults). */
+data class HitRange(val min: Int, val max: Int, val default: Int)
+
+private val TWO = HitRange(2, 2, 2)
+private val TWO_TO_FIVE = HitRange(2, 5, 3)
+
+/** Showdown data/moves.ts multihit. Every hit rolls its own damage (champions hitStepMoveHitLoop calls spreadMoveHit per hit). */
+val MULTI_HIT: Map<String, HitRange> = mapOf(
+    "doublehit" to TWO, "dualwingbeat" to TWO, "dragondarts" to TWO, "twinbeam" to TWO,
+    "tripleaxel" to HitRange(1, 3, 3), "populationbomb" to HitRange(1, 10, 10),
+    "scaleshot" to TWO_TO_FIVE, "bulletseed" to TWO_TO_FIVE, "rockblast" to TWO_TO_FIVE, "iciclespear" to TWO_TO_FIVE,
+    "pinmissile" to TWO_TO_FIVE, "bonerush" to TWO_TO_FIVE, "watershuriken" to TWO_TO_FIVE, "tailslap" to TWO_TO_FIVE,
+)
+
+/** The 24 moves with special damage rules, in one set so the calc never ranks them by their listed power. */
+val SPECIAL_MOVES: Set<String> = DEF_AS_ATTACK + TARGET_ATTACK + HITS_DEFENSE + MULTI_HIT.keys +
+    setOf("facade", "weatherball", "terrainpulse", "risingvoltage", "expandingforce")
+
+/** Base power of each hit: one hit for ordinary moves; Triple Axel climbs 20, 40, 60 (Showdown: 20 * move.hit). [hits] null = default; clamped. */
+fun hitPowers(move: Move, hits: Int?): List<Int> {
+    val range = MULTI_HIT[move.id] ?: return listOf(move.power)
+    val n = (hits ?: range.default).coerceIn(range.min, range.max)
+    return List(n) { if (move.id == "tripleaxel") move.power * (it + 1) else move.power }
+}

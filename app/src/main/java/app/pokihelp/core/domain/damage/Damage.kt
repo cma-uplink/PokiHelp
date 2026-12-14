@@ -147,3 +147,21 @@ fun calcDamage(attacker: Battler, defender: Battler, dataMove: Move, field: Fiel
     }
     return DamageResult(rolls, hp, effectiveness)
 }
+
+/** One use of a move: one [DamageResult] per hit (a single hit for ordinary moves). */
+data class MoveDamage(val hits: List<DamageResult>) {
+    val defenderHp: Int get() = hits.first().defenderHp
+    val effectiveness: Double get() = hits.first().effectiveness
+    val min: Int get() = hits.sumOf { it.min }
+    val max: Int get() = hits.sumOf { it.max }
+    val minPercent: Double get() = min * 100.0 / defenderHp
+    val maxPercent: Double get() = max * 100.0 / defenderHp
+    /** The first hit's 16 rolls: every roll of a one-hit move. */
+    val rolls: List<Int> get() = hits.first().rolls
+    /** Every hit has the same rolls, so the screen can list them once. */
+    val sameHits: Boolean get() = hits.all { it.rolls == hits.first().rolls }
+}
+
+/** [move] as used: every hit through [calcDamage] at its own base power. [hits] null = the move's default count. */
+fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart, hits: Int? = null): MoveDamage =
+    MoveDamage(hitPowers(move, hits).map { calcDamage(attacker, defender, move.copy(power = it), field, chart) })
