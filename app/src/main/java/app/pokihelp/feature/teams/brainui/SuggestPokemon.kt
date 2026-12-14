@@ -1,10 +1,117 @@
 package app.pokihelp.feature.teams.brainui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H8, an empty slot's action, under "Choose Pokémon". Stub until SP4: draws nothing. */
+/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). */
 @Composable
-fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {}
+fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val vm = rememberEditorBrain(data, state)
+    val message by vm.message.collectAsStateWithLifecycle()
+    PixelButton("Suggest a Pokémon", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, shorter = listOf("Suggest"))
+    BrainMessage(vm, message)
+    if (open) SuggestSheet(data, state, index, vm, onDismiss = { open = false }, onOpenCollection = { open = false; onOpenCollection() }) { s ->
+        val result = applySuggestion(index, s, state.team.slots, data, actions)
+        vm.say(result)
+        if (result != STALE_FIX) open = false
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SuggestSheet(
+    data: GameData, state: TeamEditorUiState, index: Int, vm: EditorBrainViewModel,
+    onDismiss: () -> Unit, onOpenCollection: () -> Unit, onAdd: (Suggestion) -> Unit,
+) {
+    val load by remember(vm) { vm.gaps() }.collectAsStateWithLifecycle(Load.Loading)
+    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Text(
+            "Suggested for slot ${index + 1}", Modifier.padding(horizontal = screenPadding()).semantics { heading() },
+            style = MaterialTheme.pokiType.title,
+        )
+        val pad = Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm)
+        when (val l = load) {
+            Load.Loading -> Column(pad) { BrainLoading(4) }
+            Load.Failed -> Column(pad) { BrainUnavailable() }
+            is Load.Ready -> LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = 24.dp)) {
+                val g = l.value
+                item(key = "h:owned") { SectionHeader("From My Pokémon") }
+                if (g.ownedCount == 0) item(key = "none") {
+                    Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text("Mark the Pokémon you have to see them first.", style = MaterialTheme.pokiType.body)
+                        PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                    }
+                } else if (g.owned.isEmpty()) item(key = "nofit") {
+                    Text("None of your Pokémon can join this team.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
+                }
+                items(g.owned) { SuggestionRow(it, data) { onAdd(it) }; DashedDivider() }
+                item(key = "h:all") { SectionHeader("Best overall", Modifier.padding(top = Spacing.lg)) }
+                items(g.notOwned) { SuggestionRow(it, data) { onAdd(it) }; DashedDivider() }
+            }
+        }
+    }
+}
+
+/** Sprite, name, tags, build label, gain, up to 3 reasons and an Add button. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
+    val species = data.speciesById[s.candidate.speciesId] ?: return
+    val t = MaterialTheme.pokiType
+    Column(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    if (!s.candidate.owned) NotOwnedTag()
+                }
+                s.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Text(gainText(s.gain), style = t.table14)
+        }
+        ReasonList(s.reasons, max = 3)
+        PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${species.name}, ${gainText(s.gain)} points")
+    }
+}
