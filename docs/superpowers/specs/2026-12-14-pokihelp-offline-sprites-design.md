@@ -18,8 +18,8 @@ The user chose: download **every** picture automatically, meaning the small pixe
 
 ## 1. Picture store
 
-- `SpriteStore` keeps files under the app's own `filesDir/sprites/<set>/<spriteId>.png`. `<set>` is one of `gen5`, `gen5-shiny`, `home` and `home-shiny`, matching the Showdown folder names already used in `Sprites.kt`.
-- `filesDir` is never cleared by the system (unlike `cacheDir`).
+- `SpriteStore` keeps files under the app's own `noBackupFilesDir/sprites/<set>/<spriteId>.png`. `<set>` is one of `gen5`, `gen5-shiny`, `home` and `home-shiny`, matching the Showdown folder names already used in `Sprites.kt`.
+- `noBackupFilesDir` is never cleared by the system (unlike `cacheDir`), and Auto Backup skips it: about 58 MB of pictures in `filesDir` would push the app past the 25 MB backup quota and stop the user's teams and settings from being backed up.
 - Writes go to `<name>.png.part` and are renamed only after the whole body has been received. A `.part` file is never treated as saved; leftovers are deleted on the next pass.
 - A small `missing.txt` per set records ids that returned HTTP 404 (for example, new Champions forms with no gen5 art), so they are not requested again. Any other error (timeout, no network, 5xx) is not recorded and is retried on a later pass.
 
@@ -32,8 +32,8 @@ The user chose: download **every** picture automatically, meaning the small pixe
 ## 3. Background download
 
 - `SpriteDownloader` builds the wanted list from the current `GameData`: every species' `spriteId` × the four sets, without duplicates and minus ids already saved or recorded as missing.
-- It runs from `MainActivity` while the activity is at least STARTED (`repeatOnLifecycle`). It stops when the app goes to the background and resumes on the next start.
-- Automatic runs need an unmetered network with internet (`NET_CAPABILITY_NOT_METERED` and `NET_CAPABILITY_INTERNET`; not VALIDATED, which emulators never report). If the network becomes metered or drops, it stops quietly.
+- It runs from `MainActivity` while the activity is at least STARTED (`repeatOnLifecycle`). It stops when the app goes to the background and resumes on the next start. A lock in the downloader keeps runs from overlapping when the activity is recreated.
+- Automatic runs need an unmetered network with internet (`NET_CAPABILITY_NOT_METERED` and `NET_CAPABILITY_INTERNET`; not VALIDATED, which emulators never report). If the network becomes metered or drops, it stops quietly. A change of the default network (for example, joining Wi-Fi) starts a new run, so a blocked or stopped run does not wait for the next app start.
 - Downloads run 2 at a time over the app's existing `OkHttpClient`. Order: gen5 normal, gen5 shiny, home normal, home shiny, so the small pixel set is complete first.
 - When a data update adds species, the next run downloads their pictures.
 - A run started from "Download now" ignores the unmetered rule for that run only.

@@ -23,7 +23,14 @@ import org.junit.rules.TemporaryFolder
 class SpriteDownloaderTest {
     @get:Rule val tmp = TemporaryFolder()
     private lateinit var store: SpriteStore
-    private var net = NetworkKind.Unmetered
+    private val netFlow = MutableStateFlow(NetworkKind.Unmetered)
+    private var net: NetworkKind
+        get() = netFlow.value
+        set(v) { netFlow.value = v }
+    private val network = object : NetworkCheck {
+        override fun current() = netFlow.value
+        override fun changes() = netFlow
+    }
     private val urls = mutableListOf<String>()
     private var inFlight = 0
     private var maxInFlight = 0
@@ -44,7 +51,7 @@ class SpriteDownloaderTest {
 
     @Before fun setUp() { store = SpriteStore(tmp.newFolder("sprites")) }
 
-    private fun TestScope.downloader() = SpriteDownloader(store, fetcher, { net }, StandardTestDispatcher(testScheduler))
+    private fun TestScope.downloader() = SpriteDownloader(store, fetcher, network, StandardTestDispatcher(testScheduler))
 
     @Test fun automaticRunWaitsForUnmetered() = runTest {
         net = NetworkKind.Metered
@@ -170,6 +177,35 @@ class SpriteDownloaderTest {
         data.value = two
         advanceUntilIdle()
         assertEquals(4, urls.size) // the data change is an automatic run again, still metered
+        job.cancel()
+    }
+
+    @Test fun twoCollectorsNeverOverlapPasses() = runTest {
+        val d = downloader()
+        var fetchedWhileNotRunning = 0
+        answer = { if (!d.progress.value.running) fetchedWhileNotRunning++; SpriteFetch.Body(PNG) }
+        val data = MutableStateFlow<GameData?>(two)
+        val old = launch { d.runWhileStarted(data) }
+        advanceTimeBy(15) // the old activity's pass is mid-run when the new activity starts collecting
+        val new = launch { d.runWhileStarted(data) }
+        advanceUntilIdle()
+        assertEquals(8, urls.size)
+        assertEquals(urls.distinct(), urls) // no picture is fetched twice
+        assertEquals(0, fetchedWhileNotRunning)
+        assertEquals(SpriteProgress(8, 8, 8L * PNG.size, running = false), d.progress.value)
+        old.cancel()
+        new.cancel()
+    }
+
+    @Test fun blockedPassStartsWhenWifiArrives() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        val job = launch { d.runWhileStarted(MutableStateFlow(TestData.data(listOf(TestData.garchomp)))) }
+        advanceUntilIdle()
+        assertEquals(0, urls.size)
+        net = NetworkKind.Unmetered // no data change, no tap
+        advanceUntilIdle()
+        assertEquals(4, urls.size)
         job.cancel()
     }
 }

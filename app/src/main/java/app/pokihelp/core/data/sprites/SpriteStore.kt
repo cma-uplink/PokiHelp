@@ -3,6 +3,7 @@ package app.pokihelp.core.data.sprites
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.Sprites
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
 /** The four Showdown sprite folders. Entry order is download order: the small pixel sets first. */
@@ -23,7 +24,7 @@ fun spriteIds(data: GameData): List<String> = data.species.map { it.spriteId }.f
 
 private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
-/** Saved Pokémon pictures under [dir] (`filesDir/sprites`, which the system never clears): `<set>/<id>.png` plus `<set>/missing.txt`. */
+/** Saved Pokémon pictures under [dir] (`noBackupFilesDir/sprites`, which the system never clears and Auto Backup skips): `<set>/<id>.png` plus `<set>/missing.txt`. */
 class SpriteStore(private val dir: File) {
     fun file(set: SpriteSet, id: String): File {
         require(isSafeSpriteId(id)) { "unsafe sprite id" }
@@ -59,7 +60,7 @@ class SpriteStore(private val dir: File) {
         val part = File(target.path + ".part")
         return try {
             target.parentFile?.mkdirs()
-            part.writeBytes(bytes)
+            FileOutputStream(part).use { it.write(bytes); it.fd.sync() } // on disk before the rename, so a power cut never leaves a truncated .png
             part.renameTo(target).also { if (!it) part.delete() }
         } catch (e: IOException) {
             part.delete()

@@ -57,4 +57,19 @@ class OkHttpSpriteFetcherTest {
         val f = OkHttpSpriteFetcher(OkHttpClient.Builder().addInterceptor { throw IOException("offline") }.build())
         assertEquals(SpriteFetch.Failed, f.fetch(url))
     }
+
+    @Test fun nonIoErrorWhileReadingIsFailed() = runTest {
+        val broken = object : ResponseBody() {
+            override fun contentType() = null
+            override fun contentLength() = -1L
+            override fun source() = throw IllegalStateException("broken body")
+        }
+        val f = OkHttpSpriteFetcher(
+            OkHttpClient.Builder().addInterceptor { chain ->
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("test")
+                    .body(broken).build()
+            }.build(),
+        )
+        assertEquals(SpriteFetch.Failed, f.fetch(url))
+    }
 }

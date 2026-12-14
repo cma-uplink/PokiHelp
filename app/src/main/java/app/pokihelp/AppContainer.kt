@@ -40,7 +40,7 @@ class AppContainer(context: Context) {
 
     val preferences = Preferences(context.settingsDataStore)
     val teams = TeamsStore(context.teamsDataStore)
-    val spriteStore = SpriteStore(File(context.filesDir, "sprites"))
+    val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: ~58 MB would exceed its 25 MB quota
     val sprites = SpriteDownloader(spriteStore, OkHttpSpriteFetcher(http), AndroidNetworkCheck(context))
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

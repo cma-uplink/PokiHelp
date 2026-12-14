@@ -10,9 +10,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -22,7 +25,11 @@ data class SpriteProgress(val saved: Int = 0, val total: Int = 0, val bytes: Lon
 
 enum class NetworkKind { None, Metered, Unmetered }
 
-fun interface NetworkCheck { fun current(): NetworkKind }
+interface NetworkCheck {
+    fun current(): NetworkKind
+    /** Emits [current] at once and again whenever the default network changes. */
+    fun changes(): Flow<NetworkKind>
+}
 
 sealed interface SpriteFetch {
     class Body(val bytes: ByteArray) : SpriteFetch
@@ -53,16 +60,22 @@ class SpriteDownloader(
     /** Settings "Download now": the next pass may use a metered network. */
     fun downloadNow() = nowTaps.update { it + 1 }
 
-    /** Collect while the activity is at least STARTED: one pass per data change or Download-now tap. Cancelling stops the pass. */
+    /** Collect while the activity is at least STARTED: one pass per data change, network change or Download-now tap. Cancelling stops the pass. */
     suspend fun runWhileStarted(data: Flow<GameData?>) {
-        combine(data.filterNotNull(), nowTaps) { d, taps -> d to taps }.collectLatest { (d, taps) ->
+        // distinct: capability callbacks (signal strength and the like) fire often and must not restart passes
+        combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged()) { d, taps, _ -> d to taps }.collectLatest { (d, taps) ->
             val manual = taps != handledTaps
             handledTaps = taps
             pass(d, manual)
         }
     }
 
-    internal suspend fun pass(data: GameData, manual: Boolean): Unit = withContext(io) {
+    /** A recreated activity starts collecting before the old pass has finished; passes take turns instead of overlapping. */
+    private val passLock = Mutex()
+
+    internal suspend fun pass(data: GameData, manual: Boolean): Unit = passLock.withLock { passLocked(data, manual) }
+
+    private suspend fun passLocked(data: GameData, manual: Boolean): Unit = withContext(io) {
         store.deleteParts()
         val ids = spriteIds(data)
         val todo = store.wanted(ids)

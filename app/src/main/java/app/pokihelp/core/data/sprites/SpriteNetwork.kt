@@ -2,7 +2,11 @@ package app.pokihelp.core.data.sprites
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -32,7 +36,7 @@ class OkHttpSpriteFetcher(private val client: OkHttpClient) : SpriteFetcher {
                             else -> SpriteFetch.Failed
                         }
                     }
-                } catch (e: IOException) {
+                } catch (e: Exception) { // anything thrown here would be rethrown on OkHttp's thread and crash the app
                     SpriteFetch.Failed
                 }
                 cont.resume(result)
@@ -49,7 +53,7 @@ class OkHttpSpriteFetcher(private val client: OkHttpClient) : SpriteFetcher {
     }
 }
 
-/** Unmetered means Wi-Fi-like and validated (spec §3); any other active network is Metered. Needs ACCESS_NETWORK_STATE. */
+/** Unmetered means not metered and with internet, VALIDATED not required (spec §3); any other active network is Metered. Needs ACCESS_NETWORK_STATE. */
 class AndroidNetworkCheck(context: Context) : NetworkCheck {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
 
@@ -58,5 +62,16 @@ class AndroidNetworkCheck(context: Context) : NetworkCheck {
         val unmetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         return if (unmetered) NetworkKind.Unmetered else NetworkKind.Metered
+    }
+
+    override fun changes(): Flow<NetworkKind> = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { trySend(current()) }
+            override fun onLost(network: Network) { trySend(current()) }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { trySend(current()) }
+        }
+        trySend(current()) // with no network the callback stays silent, and combine needs a first value
+        cm.registerDefaultNetworkCallback(callback)
+        awaitClose { cm.unregisterNetworkCallback(callback) }
     }
 }
