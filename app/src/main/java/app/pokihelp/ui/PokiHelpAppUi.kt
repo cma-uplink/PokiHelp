@@ -29,6 +29,16 @@ import androidx.navigation.navArgument
 import app.pokihelp.feature.dex.DetailScreen
 import app.pokihelp.feature.dex.DexScreen
 import app.pokihelp.feature.dex.CompareScreen
+import app.pokihelp.feature.battle.MetaCheckScreen
+import app.pokihelp.feature.battle.PlannerScreen
+import app.pokihelp.feature.collection.BulkAddScreen
+import app.pokihelp.feature.collection.CollectionScreen
+import app.pokihelp.feature.collection.OwnedBuildScreen
+import app.pokihelp.feature.teams.brainui.BestSixScreen
+import app.pokihelp.feature.teams.history.HistoryScreen
+import app.pokihelp.feature.teams.history.TeamDiffScreen
+import app.pokihelp.feature.teams.weakness.MatchFinderScreen
+import app.pokihelp.feature.teams.weakness.WeaknessScreen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.foundation.layout.Column
@@ -166,6 +176,35 @@ object Routes {
         val args = listOfNotNull(threat?.let { "threat=$it" }, team?.let { "team=$it" })
         if (args.isNotEmpty()) append("?").append(args.joinToString("&"))
     }
+
+    // Team brain (spec 3.4). Ids and type names are URL-safe (letters, digits, dashes), so they go in as they are.
+    const val COLLECTION = "collection"
+    fun collection() = COLLECTION
+    const val COLLECTION_ADD = "collection/add"
+    const val OWNED_BUILD = "collection/build/{species}?build={build}"
+    fun ownedBuild(species: String, build: String? = null) = "collection/build/$species" + (build?.let { "?build=$it" } ?: "")
+    const val BEST_SIX = "bestsix"
+    const val WEAKNESS = "team/{id}/weakness/{type}"
+    fun weakness(id: String, type: String) = "team/$id/weakness/$type"
+    const val MATCH_FINDER = "matchfinder?types={types}&mode={mode}&team={team}"
+    fun matchFinder(types: List<String>, mode: String? = null, team: String? = null): String = query(
+        "matchfinder", "types" to types.joinToString(",").ifEmpty { null }, "mode" to mode, "team" to team,
+    )
+    const val PLANNER = "planner?team={team}&meta={meta}"
+    fun planner(team: String? = null, meta: Int? = null) = query("planner", "team" to team, "meta" to meta?.toString())
+    const val META_CHECK = "metacheck/{team}"
+    fun metaCheck(team: String) = "metacheck/$team"
+    const val TEAM_HISTORY = "teamhistory/{id}"
+    fun teamHistory(id: String) = "teamhistory/$id"
+    const val TEAM_DIFF = "teamdiff/{id}/{a}/{b}"
+    /** [b] may be "now". */
+    fun teamDiff(id: String, a: String, b: String) = "teamdiff/$id/$a/$b"
+
+    /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
+    fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun query(path: String, vararg args: Pair<String, String?>): String =
+        args.filter { it.second != null }.joinToString("&") { "${it.first}=${it.second}" }.let { if (it.isEmpty()) path else "$path?$it" }
 }
 
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
@@ -246,6 +285,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         launchSingleTop = true
         restoreState = true
     }
+    // Pushes a sub-screen; a double tap must not push it twice.
+    fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
     LaunchedEffect(shortcuts) {
         shortcuts.collect { s -> if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route) }
     }
@@ -295,6 +336,16 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.COUNTERS -> "Counters" to VoxelIcons.shield
                             Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
                             Routes.COMPARE -> "Compare" to VoxelIcons.dex
+                            Routes.COLLECTION -> "My Pokémon" to VoxelIcons.dex
+                            Routes.COLLECTION_ADD -> "Add Pokémon" to VoxelIcons.dex
+                            Routes.OWNED_BUILD -> "Build" to VoxelIcons.teams
+                            Routes.BEST_SIX -> "Best 6" to VoxelIcons.teams
+                            Routes.WEAKNESS -> "Weakness" to VoxelIcons.shield
+                            Routes.MATCH_FINDER -> "Find by matchup" to VoxelIcons.types
+                            Routes.PLANNER -> "Battle plan" to VoxelIcons.meta
+                            Routes.META_CHECK -> "Meta check" to VoxelIcons.meta
+                            Routes.TEAM_HISTORY -> "History" to VoxelIcons.teams
+                            Routes.TEAM_DIFF -> "Compare versions" to VoxelIcons.teams
                             else -> "Regulation" to VoxelIcons.regulation
                         }
                         SubTopBar(subTitle, subIcon) { nav.popBackStack() }
@@ -346,7 +397,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
                                         }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
-                                            focusRequests = remember(dexSearchRequests) { dexSearchRequests.receiveAsFlow() })
+                                            focusRequests = remember(dexSearchRequests) { dexSearchRequests.receiveAsFlow() },
+                                            onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) })
                                     } ?: LoadingSkeleton()
                                 }
                             } }
@@ -365,7 +418,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let {
                                     TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
                                         if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
-                                    })
+                                    }, onOpenCollection = { open(entry, Routes.COLLECTION) }, onOpenBestSix = { open(entry, Routes.BEST_SIX) })
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
@@ -383,6 +436,11 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         onOpenCounters = { threat, team ->
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(threat, team))
                                         },
+                                        onOpenWeakness = { type -> open(entry, Routes.weakness(entry.arguments?.getString("id").orEmpty(), type)) },
+                                        onOpenPlanner = { open(entry, Routes.planner(entry.arguments?.getString("id"))) },
+                                        onOpenMetaCheck = { open(entry, Routes.metaCheck(entry.arguments?.getString("id").orEmpty())) },
+                                        onOpenHistory = { open(entry, Routes.teamHistory(entry.arguments?.getString("id").orEmpty())) },
+                                        onOpenCollection = { open(entry, Routes.COLLECTION) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -431,6 +489,56 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType }),
                             ) { entry -> Dissolving {
                                 data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b").orEmpty()) } ?: LoadingSkeleton()
+                            } }
+                            // Team brain (spec 3.3/3.4): each route calls its hook screen; entry points stay hidden behind the flags.
+                            val str = { name: String -> navArgument(name) { type = NavType.StringType } }
+                            val optional = { name: String -> navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null } }
+                            fun NavBackStackEntry.arg(name: String) = arguments?.getString(name)
+                            composable(Routes.COLLECTION) { entry -> Dissolving {
+                                data?.let {
+                                    CollectionScreen(
+                                        it, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onAdd = { open(entry, Routes.COLLECTION_ADD) },
+                                        onOpenBuild = { s, b -> open(entry, Routes.ownedBuild(s, b)) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.COLLECTION_ADD) { Dissolving {
+                                data?.let { BulkAddScreen(it, onDone = dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.OWNED_BUILD, arguments = listOf(str("species"), optional("build"))) { entry -> Dissolving {
+                                data?.let { OwnedBuildScreen(it, entry.arg("species").orEmpty(), entry.arg("build"), onDone = dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.BEST_SIX) { entry -> Dissolving {
+                                data?.let { BestSixScreen(it, onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCollection = { open(entry, Routes.COLLECTION) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.WEAKNESS, arguments = listOf(str("id"), str("type"))) { entry -> Dissolving {
+                                data?.let {
+                                    WeaknessScreen(
+                                        it, entry.arg("id").orEmpty(), entry.arg("type").orEmpty(),
+                                        onOpenMatchFinder = { types, team -> open(entry, Routes.matchFinder(types, "resist", team)) },
+                                        onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MATCH_FINDER, arguments = listOf(optional("types"), optional("mode"), optional("team"))) { entry -> Dissolving {
+                                data?.let {
+                                    MatchFinderScreen(it, Routes.typesArg(entry.arg("types")), entry.arg("mode"), entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) })
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.PLANNER, arguments = listOf(optional("team"), optional("meta"))) { entry -> Dissolving {
+                                data?.let { PlannerScreen(it, entry.arg("team"), entry.arg("meta")?.toIntOrNull()) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.META_CHECK, arguments = listOf(str("team"))) { entry -> Dissolving {
+                                data?.let { MetaCheckScreen(it, entry.arg("team").orEmpty(), onPlan = { team, i -> open(entry, Routes.planner(team, i)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.TEAM_HISTORY, arguments = listOf(str("id"))) { entry -> Dissolving {
+                                data?.let { d ->
+                                    val id = entry.arg("id").orEmpty()
+                                    HistoryScreen(d, id, onCompare = { a, b -> open(entry, Routes.teamDiff(id, a, b)) })
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.TEAM_DIFF, arguments = listOf(str("id"), str("a"), str("b"))) { entry -> Dissolving {
+                                data?.let { TeamDiffScreen(it, entry.arg("id").orEmpty(), entry.arg("a").orEmpty(), entry.arg("b").orEmpty()) } ?: LoadingSkeleton()
                             } }
                         }
                     }

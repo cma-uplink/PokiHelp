@@ -103,6 +103,8 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 fun DexScreen(
     data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
     searchRequests: Flow<String> = emptyFlow(), focusRequests: Flow<Unit> = emptyFlow(),
+    // Team brain hooks for SP1 (spec 6.3): the empty Owned list's "Open My Pokémon" and the "By matchup" chip.
+    onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
 ) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()

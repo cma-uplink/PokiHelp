@@ -93,7 +93,7 @@ internal fun <T> pickSections(
 private fun <T> PickSheet(
     title: String, items: List<T>, key: (T) -> String, name: (T) -> String, onDismiss: () -> Unit,
     searchHint: String? = null, clear: Pair<String, () -> Unit>? = null,
-    group: ((List<T>) -> List<Pair<String, List<T>>>)? = null, row: @Composable (T) -> Unit,
+    group: ((List<T>) -> List<Pair<String, List<T>>>)? = null, top: @Composable ColumnScope.() -> Unit = {}, row: @Composable (T) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val sections = remember(items, query) { pickSections(items, query, name, group) }
@@ -105,6 +105,8 @@ private fun <T> PickSheet(
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
+            // Suggestions above the list, hidden while searching (spec 8.4).
+            if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
             sections.forEach { (header, list) ->
                 if (header != null) item(key = "header:$header") { SectionHeader(header, Modifier.padding(top = 16.dp)) }
                 items(list, key = key) { row(it); DashedDivider() }
@@ -114,9 +116,9 @@ private fun <T> PickSheet(
 }
 
 @Composable
-internal fun SpeciesSheet(roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit) =
+internal fun SpeciesSheet(roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit, owned: Set<String> = emptySet()) =
     PickSheet("Choose Pokémon", roster, { it.id }, { it.name }, onDismiss, searchHint = "Search ${roster.size} Pokémon") { s ->
-        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) })
+        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) }, owned = s.id in owned)
     }
 
 @Composable
@@ -134,10 +136,11 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
 internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
     notInChampions: Set<String> = emptySet(),
+    suggested: @Composable ColumnScope.() -> Unit = {}, // the team brain's picks (H9), above the list while the search is empty
 ) = PickSheet(
     "Choose item", remember(items, notInChampions) { items.sortedBy { it.id in notInChampions } }, { it.id }, { it.name }, onDismiss,
     searchHint = "Search ${items.size} items",
-    clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) },
+    clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) }, top = suggested,
 ) { item ->
     val available = item.id !in notInChampions
     PickRow(item.id == current, { onPick(item.id) }, enabled = available, leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) }) { muted ->

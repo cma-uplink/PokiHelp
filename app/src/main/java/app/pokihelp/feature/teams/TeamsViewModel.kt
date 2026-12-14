@@ -2,6 +2,7 @@ package app.pokihelp.feature.teams
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
@@ -31,7 +32,10 @@ data class ImportedTeam(val id: String, val notes: List<String>)
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
-class TeamsViewModel(private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver) : ViewModel() {
+/** [collection]: My Pokémon, for SP1's owned entries in the backup file (spec 6.1); unused until then. */
+class TeamsViewModel(
+    private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
+) : ViewModel() {
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

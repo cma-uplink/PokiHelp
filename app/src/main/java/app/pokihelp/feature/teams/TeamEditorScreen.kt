@@ -89,6 +89,20 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.multiplierText
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.battle.BATTLE_READY
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.collection.OwnedBuildActions
+import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
+import app.pokihelp.feature.teams.brainui.EditorBrainOverview
+import app.pokihelp.feature.teams.brainui.SlotTipsCard
+import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
+import app.pokihelp.feature.teams.brainui.SuggestedItems
+import app.pokihelp.feature.teams.history.EditorHistoryBar
+import app.pokihelp.feature.teams.history.HISTORY_READY
+import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -99,6 +113,11 @@ fun TeamEditorScreen(
     onOpenInCalc: (TeamSlot) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCounters: (threat: String, team: String) -> Unit = { _, _ -> },
+    onOpenWeakness: (type: String) -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
+    onOpenMetaCheck: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -107,13 +126,19 @@ fun TeamEditorScreen(
             initializer {
                 // Sample usage until Release D; a broken sample file only hides the meta threats.
                 val threats = runCatching { container.samples.threatIds() }.getOrDefault(emptyList())
-                TeamEditorViewModel(data, container.teams, container.teamSaver, teamId, threats, container.preferences.format)
+                TeamEditorViewModel(
+                    data, container.teams, container.teamSaver, teamId, threats, container.preferences.format,
+                    container.teamHistory, container.teamEdits.edits,
+                )
             }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val threats by vm.threats.collectAsStateWithLifecycle() // WhileSubscribed: nothing is computed unless collected here
+    val canUndo by vm.canUndo.collectAsStateWithLifecycle()
+    val canRedo by vm.canRedo.collectAsStateWithLifecycle()
+    val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val clipboard = LocalClipboard.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -140,6 +165,16 @@ fun TeamEditorScreen(
             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) },
             onShareImage = onShareImage,
             onShowQr = onShowQr,
+            data = data,
+            onMessage = onMessage,
+            owned = owned,
+            canUndo = canUndo,
+            canRedo = canRedo,
+            onOpenWeakness = onOpenWeakness,
+            onOpenPlanner = onOpenPlanner,
+            onOpenMetaCheck = onOpenMetaCheck,
+            onOpenHistory = onOpenHistory,
+            onOpenCollection = onOpenCollection,
         ) }
     }
 }
@@ -163,6 +198,16 @@ fun TeamEditorContent(
     onShareText: () -> Unit = {},
     onShareImage: (() -> Unit)? = null,
     onShowQr: (() -> Unit)? = null,
+    data: GameData? = null, // null in previews: the team brain hooks are skipped
+    onMessage: (String) -> Unit = {},
+    owned: Set<String> = emptySet(), // My Pokémon species ids, badged in the species picker
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onOpenWeakness: (type: String) -> Unit = {},
+    onOpenPlanner: () -> Unit = {},
+    onOpenMetaCheck: () -> Unit = {},
+    onOpenHistory: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -180,6 +225,8 @@ fun TeamEditorContent(
                 val cfg = LocalConfiguration.current
                 TeamExportRow(onExport, onShareText, onShareImage = onShareImage, onShowQr = onShowQr, iconOnly = cfg.screenWidthDp / cfg.fontScale < 360f)
             }
+            // H14 on its own line, so the name keeps its room at 320dp.
+            if (HISTORY_READY) EditorHistoryBar(canUndo, canRedo, actions::onUndo, actions::onRedo, onOpenHistory)
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())
@@ -187,21 +234,27 @@ fun TeamEditorContent(
             SlotStrip(state.slots, selected, { selected = it }, pad)
             if (slot.species == null) {
                 EmptyState(BittoPose.Searching, "Slot ${selected + 1} is empty", "Pick a Pokémon to start its build.", pad) {
-                    PixelButton("Choose Pokémon", { sheet = Sheet.SPECIES }, icon = PixelIcons.plus)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PixelButton("Choose Pokémon", { sheet = Sheet.SPECIES }, icon = PixelIcons.plus)
+                        if (EDITOR_BRAIN_READY && data != null) SuggestPokemonButton(data, state, selected, actions, onOpenCollection) // H8
+                    }
                 }
             } else {
                 SlotEditor(state, selected, actions, pad,
                     onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
-                    onOpenInCalc = { onOpenInCalc(slot.slot) })
+                    onOpenInCalc = { onOpenInCalc(slot.slot) }, data = data, onMessage = onMessage)
             }
         } else {
-            Overview(state, threats, showThreats, onOpenCounters, pad, actions::onNote)
+            Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck)
         }
     }
     val species = slot.species
     when (sheet) {
-        Sheet.SPECIES -> SpeciesSheet(state.roster, { actions.onSpecies(selected, it); sheet = null }, { sheet = null })
-        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item, state.megaTypes, { actions.onItem(selected, it); sheet = null }, { sheet = null }, state.notInChampionsItems)
+        Sheet.SPECIES -> SpeciesSheet(state.roster, { actions.onSpecies(selected, it); sheet = null }, { sheet = null }, owned)
+        Sheet.ITEM -> ItemSheet(
+            state.items, slot.slot.item, state.megaTypes, { actions.onItem(selected, it); sheet = null }, { sheet = null }, state.notInChampionsItems,
+            suggested = { if (EDITOR_BRAIN_READY && data != null) SuggestedItems(data, state, selected) { actions.onItem(selected, it); sheet = null } }, // H9
+        )
         Sheet.NATURE -> NatureSheet(slot.slot.nature, { actions.onNature(selected, it); sheet = null }, { sheet = null })
         Sheet.MOVE -> if (species != null) {
             MoveSheet(slot.learnable, slot.slot.moves.getOrNull(moveIndex) != null, { actions.onMove(selected, moveIndex, it); sheet = null }, { sheet = null })
@@ -241,6 +294,7 @@ private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> U
 private fun SlotEditor(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, modifier: Modifier,
     onPick: (Sheet) -> Unit, onPickMove: (Int) -> Unit, onOpenInCalc: () -> Unit,
+    data: GameData? = null, onMessage: (String) -> Unit = {},
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -260,6 +314,7 @@ private fun SlotEditor(
                 PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
                 PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
                 PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
+                if (COLLECTION_READY && data != null) OwnedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) // H5
             }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -279,6 +334,7 @@ private fun SlotEditor(
                 SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.maxSpPerStat)
             }
         }
+        if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions) // H7
         view.stats?.let { stats ->
             PixelCard {
                 PixelText("Level ${state.level} stats")
@@ -331,11 +387,15 @@ private fun SlotEditor(
 }
 
 @Composable
-private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier, onNote: (String) -> Unit = {}) {
+private fun Overview(
+    state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier,
+    actions: TeamEditorActions, data: GameData?, onOpenWeakness: (String) -> Unit, onOpenPlanner: () -> Unit, onOpenMetaCheck: () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        TeamNoteCard(state.team.note, onNote)
+        TeamNoteCard(state.team.note, actions::onNote)
+        if (EDITOR_BRAIN_READY && data != null) EditorBrainOverview(data, state, actions, onOpenWeakness, onOpenCounters) // H6
         PixelCard {
             PixelText(if (state.warnings.isEmpty()) "Ready" else "${state.warnings.size} to fix")
             if (state.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -351,7 +411,7 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
                 Text("Weak spot: 2 or more members weak, few answers.", Modifier.weight(1f), style = t.body)
             }
             Text("Counts types and abilities like Levitate. Items are not counted.", style = t.body, color = c.onSurfaceVariant)
-            if (state.defense.any { !it.neutral }) DefenseSections(defenseGroups(state.defense))
+            if (state.defense.any { !it.neutral }) DefenseSections(defenseGroups(state.defense), onOpenWeakness.takeIf { WEAKNESS_READY }) // H11
         }
         PixelCard {
             PixelText("Coverage gaps")
@@ -371,11 +431,24 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
                 PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
                 StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
             }
-            Text("Top Pokémon by usage, run through the counter finder. Abilities other than Intimidate are not modelled. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
+            Text("Top Pokémon from the sample teams, run through the counter finder. Abilities other than Intimidate are not modelled. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
             if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
             else if (threats == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }
         }
+        if (BATTLE_READY) BattlePlanCard(onOpenPlanner, onOpenMetaCheck) // H13
+    }
+}
+
+/** H13's entry: the bring-4 planner and the meta check. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelCard {
+    PixelText("Battle plan")
+    Text("Pick your 4 against a team, or test against sample meta teams.", style = MaterialTheme.pokiType.body)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        PixelButton("Plan vs a team", onPlan, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
+        PixelButton("Check vs meta", onMetaCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.meta)
     }
 }
 
@@ -420,20 +493,26 @@ private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
 /** Weak to (one row each), Even and Resisted (chip rows), then Neutral; empty sections are left out. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DefenseSections(g: DefenseGroups) {
+private fun DefenseSections(g: DefenseGroups, onOpen: ((String) -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     if (g.weakTo.isNotEmpty()) DefenseSection("Weak to") {
         val chipWidth = typeChipWidth(g.weakTo.map { it.type })
-        g.weakTo.forEach { WeakToRow(it, chipWidth) }
+        g.weakTo.forEach { cov -> WeakToRow(cov, chipWidth, onOpen?.let { { it(cov.type) } }) }
     }
     // The shield key shows once, above the first chip row that uses it.
     val keyIn = listOf(g.even, g.resisted).firstOrNull { list -> list.any { it.immune > 0 } }
     val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success) }
     if (g.even.isNotEmpty()) DefenseSection("Even") {
         Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
-        if (keyIn === g.even) ImmuneKey()
-        ChipFlow(g.even, ::coverageSentence, shield)
+        // With the weakness screen, Even types become rows too, so each is a 48dp target.
+        if (onOpen != null) {
+            val chipWidth = typeChipWidth(g.even.map { it.type })
+            g.even.forEach { cov -> WeakToRow(cov, chipWidth) { onOpen(cov.type) } }
+        } else {
+            if (keyIn === g.even) ImmuneKey()
+            ChipFlow(g.even, ::coverageSentence, shield)
+        }
     }
     if (g.resisted.isNotEmpty()) DefenseSection("Resisted") {
         if (keyIn === g.resisted) ImmuneKey()
@@ -474,7 +553,7 @@ private fun typeChipWidth(types: List<String>): Dp {
 /** Chip, then "2 weak · 1 resist" coloured by kind; a weak spot adds the warn icon and word, which wrap under the counts when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp) {
+private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.pokiColors
     val words = countWords(cov)
@@ -486,9 +565,12 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp) {
         }
     }
     Row(
-        Modifier.fillMaxWidth().clearAndSetSemantics {
-            contentDescription = coverageSentence(cov) + if (cov.weakSpot) ", weak spot" else ""
-        },
+        Modifier.fillMaxWidth()
+            .then(if (onOpen != null) Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open details", onClick = onOpen) else Modifier)
+            .clearAndSetSemantics {
+                contentDescription = coverageSentence(cov) + (if (cov.weakSpot) ", weak spot" else "") + if (onOpen != null) ". Open details" else ""
+                if (onOpen != null) { role = Role.Button; onClick("Open details") { onOpen(); true } }
+            },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(chipWidth)) { TypeChip(cov.type) }
@@ -502,6 +584,7 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp) {
                 Text("Weak\u00A0spot", style = MaterialTheme.pokiType.body, color = c.error)
             }
         }
+        if (onOpen != null) PixelIcon(PixelIcons.chevronRight, null)
     }
 }
 
