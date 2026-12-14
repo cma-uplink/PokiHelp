@@ -80,7 +80,7 @@ internal fun categoryColor(category: String): Color = when (category) {
 }
 
 /** Moves tab rows inside the detail LazyColumn. Empty learnsets (Mega Zygarde, Mega Zeraora) get an empty state. */
-internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, onOpen: (String) -> Unit) {
+internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, cols: MoveCols, onOpen: (String) -> Unit) {
     if (state.moves.isEmpty()) {
         item {
             val upcoming = state.species.isUpcoming
@@ -94,11 +94,9 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         return
     }
     item { SideInsets { MoveFilters(state, actions) } }
-    // Longest candidates by length (cheap); MovesLayout measures them, so header and rows share one decision.
-    val longWords = state.shownMoves.flatMap { nameWords(it.name) }.distinct().sortedByDescending { it.length }.take(3)
-    item { SideInsets { MovesLayout(longWords) { cols -> if (!cols.twoLine) MoveHeader(cols) } } }
+    item { SideInsets { if (!cols.twoLine) MoveHeader(cols) } }
     if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") } }
-    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MovesLayout(longWords) { cols -> MoveListRow(m, cols) { onOpen(m.id) } } } }
+    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MoveListRow(m, cols) { onOpen(m.id) } } }
 }
 
 @Composable
@@ -134,6 +132,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
 /** Shared by the header and every row so they always agree: numeric column width, and whether rows use the two-line layout. */
 internal class MoveCols(val numWidth: Dp, val twoLine: Boolean)
 
+private val PREVIEW_COLS = MoveCols(36.dp, false)
 private val MOVE_ROW_SIDE = 16.dp
 private val MOVE_DISC = 40.dp
 private val MOVE_GAP = 12.dp
@@ -143,22 +142,24 @@ private val MOVE_COL_SLACK = 6.dp
 internal fun moveRowsTwoLine(availablePx: Int, fixedPx: Int, numColPx: Int, longNamePx: Int): Boolean =
     availablePx - fixedPx - 3 * numColPx < longNamePx
 
+/** Longest candidates by length (cheap); [rememberMoveCols] measures them. */
+internal fun moveLongWords(state: DetailUiState): List<String> =
+    state.shownMoves.flatMap { nameWords(it.name) }.distinct().sortedByDescending { it.length }.take(3)
+
+/** One layout decision for the whole Moves tab, made at the list level from the width a row gets ([contentWidth]). */
 @Composable
-private fun MovesLayout(longWords: List<String>, content: @Composable (MoveCols) -> Unit) {
+internal fun rememberMoveCols(contentWidth: Dp, longWords: List<String>): MoveCols {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val headStyle = MaterialTheme.typography.labelMedium
     val nameStyle = MaterialTheme.typography.titleMedium
     val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = remember(maxWidth, headStyle, nameStyle, numStyle, longWords, density, measurer) {
-            fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
-            val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
-            val fixedPx = with(density) { (MOVE_ROW_SIDE * 2 + MOVE_DISC + MOVE_GAP * 2).roundToPx() }
-            val two = moveRowsTwoLine(with(density) { maxWidth.roundToPx() }, fixedPx, colPx, (longWords.maxOfOrNull { w(it, nameStyle) } ?: 0))
-            MoveCols(with(density) { colPx.toDp() }, two)
-        }
-        content(cols)
+    return remember(contentWidth, headStyle, nameStyle, numStyle, longWords, density, measurer) {
+        fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
+        val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
+        val fixedPx = with(density) { (MOVE_ROW_SIDE * 2 + MOVE_DISC + MOVE_GAP * 2).roundToPx() }
+        val two = moveRowsTwoLine(with(density) { contentWidth.roundToPx() }, fixedPx, colPx, (longWords.maxOfOrNull { w(it, nameStyle) } ?: 0))
+        MoveCols(with(density) { colPx.toDp() }, two)
     }
 }
 
@@ -408,13 +409,13 @@ internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, ho
 private val previewActions = object : DetailActions {}
 
 @Preview(showBackground = true, heightDp = 900) @Composable private fun MovesLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true, heightDp = 900, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true) @Composable private fun MovesUpcomingLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesUpcomingDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false) {
     Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }

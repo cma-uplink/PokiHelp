@@ -60,6 +60,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
@@ -143,7 +144,14 @@ fun DetailContent(
     val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
-    LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    // Measured once here (not per row): the width a row gets is the screen less side insets, capped at MaxContentWidth.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    val dir = LocalLayoutDirection.current
+    val insets = detailSideInsets()
+    val rowWidth = minOf(maxWidth - with(density) { (insets.getLeft(density, dir) + insets.getRight(density, dir)).toDp() }, MaxContentWidth)
+    val moveCols = if (state.inputs.tab == DetailTab.MOVES) rememberMoveCols(rowWidth, moveLongWords(state)) else null
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare) }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
@@ -151,10 +159,11 @@ fun DetailContent(
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name) } }
             DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
-            DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
+            DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
             DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } } }
         }
         item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
+    }
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }

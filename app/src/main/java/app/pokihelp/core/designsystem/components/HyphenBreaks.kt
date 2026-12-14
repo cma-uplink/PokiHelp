@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 
 private const val MIN_TAIL = 3
+private val HYPHEN = Regex("-")
+private val NAME_WORD_SPLIT = Regex("(?<=-)|\\s+")
 
 /** True when [tail] is a final segment too short to stand alone on a line ("Z" in "Garchomp-Mega-Z"). */
 private fun isShortTail(tail: String) = tail.length < MIN_TAIL && tail.none { it == '-' || it.isWhitespace() }
@@ -15,7 +17,7 @@ private fun isShortTail(tail: String) = tail.length < MIN_TAIL && tail.none { it
  * stays glued to the segment before it ("Garchomp-" / "Mega-Z"). Keep the plain name in semantics and data.
  */
 fun breakAfterHyphen(name: String): String =
-    Regex("-").replace(name) { m -> if (isShortTail(name.substring(m.range.last + 1))) "\u2060-\u2060" else "\u2060-\u200B" }
+    HYPHEN.replace(name) { m -> if (isShortTail(name.substring(m.range.last + 1))) "\u2060-\u2060" else "\u2060-\u200B" }
 
 /** Semantics text is the real name, never the joiner-laden display string. */
 fun Modifier.realName(name: String): Modifier = clearAndSetSemantics { text = AnnotatedString(name) }
@@ -39,7 +41,7 @@ internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: 
 
 /** The unbreakable pieces of a name as drawn: split at spaces and after each hyphen, the hyphen staying with the word before it. */
 internal fun nameWords(name: String): List<String> {
-    val words = name.split(Regex("(?<=-)|\\s+")).filter { it.isNotEmpty() }.ifEmpty { listOf("") }
+    val words = name.split(NAME_WORD_SPLIT).filter { it.isNotEmpty() }.ifEmpty { listOf("") }
     // Same rule as breakAfterHyphen: a short final segment is glued to the hyphenated word before it.
     if (words.size >= 2 && words.last().length < MIN_TAIL && words[words.size - 2].endsWith("-"))
         return words.dropLast(2) + (words[words.size - 2] + words.last())
