@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
+import app.pokihelp.core.designsystem.components.NamePlacement
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.pickNamePlacement
 import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.foundation.layout.union
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -244,20 +246,6 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
         }
     } }
-}
-
-/** Where the hero name goes: beside the sprite, or full width below it when no style fits beside. */
-internal data class NamePlacement(val below: Boolean, val styleIndex: Int)
-
-/**
- * Widths are the widest single word per style, biggest style first. The biggest style that fits beside the sprite wins;
- * otherwise the name drops below and the biggest style that fits the full width wins (the smallest if none does).
- */
-internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: Int): NamePlacement {
-    val beside = widestWordPx.indexOfFirst { it <= besidePx }
-    if (beside >= 0) return NamePlacement(false, beside)
-    val below = widestWordPx.indexOfFirst { it <= belowPx }
-    return NamePlacement(true, if (below >= 0) below else widestWordPx.lastIndex.coerceAtLeast(0))
 }
 
 @Composable

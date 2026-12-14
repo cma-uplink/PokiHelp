@@ -1,9 +1,9 @@
-package app.pokihelp.feature.dex
+package app.pokihelp.core.designsystem.components
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class HeroNameSizeTest {
+class NamePlacementTest {
     private val w = listOf(260, 190, 120)
 
     @Test fun biggestBesideWhenItFits() = assertEquals(NamePlacement(false, 0), pickNamePlacement(w, 300, 400))
@@ -12,4 +12,6 @@ class HeroNameSizeTest {
     @Test fun oneBelowBoundaryDropsBelow() = assertEquals(NamePlacement(true, 2), pickNamePlacement(w, 119, 120))
     @Test fun belowUsesLargestThatFits() = assertEquals(NamePlacement(true, 0), pickNamePlacement(w, 100, 270))
     @Test fun belowSmallestWhenNothingFits() = assertEquals(NamePlacement(true, 2), pickNamePlacement(w, 50, 60))
+    @Test fun firstFittingIsMinusOneWhenNone() = assertEquals(-1, firstFitting(w, 10))
+    @Test fun firstFittingTakesBiggestThatFits() = assertEquals(1, firstFitting(w, 190))
 }
