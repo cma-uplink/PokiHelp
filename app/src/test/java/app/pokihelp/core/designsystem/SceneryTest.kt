@@ -1,9 +1,12 @@
 package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import app.pokihelp.core.designsystem.art.PixelArt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SceneryTest {
     private val themes = listOf(false to PokiLightColors, true to PokiDarkColors)
@@ -46,23 +49,44 @@ class SceneryTest {
         }
     }
 
-    /** An 8dp join on an even start covers 1, 1, 3, 3 of every 4 cells: 25%, 25%, 75%, 75%. */
+    /** Spec ruling 10: an 8dp join of 1dp rows covers 1, 1, 2, 2, 2, 2, 3, 3 of every 4 cells, from any start row. */
     @Test fun joinCoversAQuarterThenThreeQuarters() {
-        for (start in listOf(0, 2, 6, 40)) {
-            val counts = (0 until 4).map { j -> (0 until 16).count { col -> joinShowsNext(col, start + j, start) } }
-            assertEquals("start=$start", listOf(4, 4, 12, 12), counts)
+        for (start in listOf(0, 1, 2, 6, 40)) {
+            val counts = (0 until JOIN_ROWS).map { j -> (0 until 16).count { col -> joinShowsNext(col, start + j, start) } }
+            assertEquals("start=$start", listOf(4, 4, 8, 8, 8, 8, 12, 12), counts)
         }
     }
 
     @Test fun skyDithersStepByStepIntoThePage() {
+        assertEquals(32, SKY_ROWS)
+        val perRow = listOf(4, 4, 8, 8, 8, 8, 12, 12)
         for (row in 0 until SKY_ROWS) {
-            val step = row / 4
+            val step = row / JOIN_ROWS
             val cells = (0 until 16).map { col -> skyStepAt(col, row) }
             assertTrue("row $row: $cells", cells.all { it == step || it == step + 1 })
-            assertEquals("row $row", listOf(4, 4, 12, 12)[row % 4], cells.count { it == step + 1 })
+            assertEquals("row $row", perRow[row % JOIN_ROWS], cells.count { it == step + 1 })
         }
-        for (row in SKY_ROWS until SKY_ROWS + 4) for (col in 0 until 16) assertEquals(SKY_STEPS, skyStepAt(col, row))
+        for (row in SKY_ROWS until SKY_ROWS + 8) for (col in 0 until 16) assertEquals(SKY_STEPS, skyStepAt(col, row))
         assertTrue("the first row is mostly scene sky", (0 until 16).count { skyStepAt(it, 0) == 0 } == 12)
+    }
+
+    @Test fun ditherRowShowsExactlyCountOfEveryFourCells() {
+        for (row in 0 until 4) for (count in 0..4) assertEquals("row $row count $count", count, (0 until 4).count { ditherRowShows(it, row, count) })
+    }
+
+    /** The 50% rows of a join form a true checkerboard. */
+    @Test fun halfRowsFormACheckerboard() {
+        for (row in 0 until 8) for (col in 0 until 16) assertNotEquals("($col,$row)", ditherRowShows(col, row, 2), ditherRowShows(col, row + 1, 2))
+    }
+
+    /** Spec ruling 9: 1dp cells at the nearest whole pixel, in both the backdrop and the hero. */
+    @Test fun sceneryCellsAreOneDpAtTheNearestWholePixel() {
+        assertEquals(1f, SCENERY_CELL_DP)
+        assertEquals(3, PixelArt.nearestScale(1, SCENERY_CELL_DP, 2.625f))
+        assertEquals(2, PixelArt.nearestScale(1, SCENERY_CELL_DP, 2f))
+        for (f in listOf("Scenery.kt", "HeroBands.kt")) {
+            assertTrue(f, File("src/main/java/app/pokihelp/core/designsystem/$f").readText().contains("PixelArt.nearestScale(1, SCENERY_CELL_DP, density)"))
+        }
     }
 
     @Test fun contrastRatioMatchesWcag() {

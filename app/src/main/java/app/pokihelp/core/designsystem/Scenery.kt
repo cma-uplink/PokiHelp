@@ -28,14 +28,20 @@ internal fun contrastRatio(a: Color, b: Color): Float {
     return (hi + 0.05f) / (lo + 0.05f)
 }
 
-/** Dither cell side in dp for the backdrop and the detail hero (spec §1–2); drawn at a whole-pixel scale. */
-internal const val SCENERY_CELL_DP = 2f
+/** Dither cell side in dp for the backdrop and the detail hero (HD spec H2 ruling 9); drawn at the nearest whole pixel. */
+internal const val SCENERY_CELL_DP = 1f
 
-/**
- * Whether cell ([col], [row]) of an 8dp (4-cell) dithered join that starts at row [start] shows the next colour. The join's
- * rows take 1/8, 3/8, 5/8 and 7/8 of the shared Bayer levels; from an even [start] that is 1, 1, 3 and 3 of every 4 cells.
- */
-internal fun joinShowsNext(col: Int, row: Int, start: Int): Boolean = ditherCellVisible(col, row, 2 * (row - start) + 1, 8)
+/** The ground tile's cell until the tiles are redrawn at 1dp (Task 9 removes this). */
+internal const val GROUND_CELL_DP = 2f
+
+/** Rows in one dithered join: 8 rows of 1dp cells, 8dp. */
+internal const val JOIN_ROWS = 8
+
+/** Of every 4 cells, how many show the next colour on each join row: 25%, 25%, 50% x4, 75%, 75% (spec ruling 10). */
+private val JOIN_COUNTS = intArrayOf(1, 1, 2, 2, 2, 2, 3, 3)
+
+/** Whether cell ([col], [row]) of an 8-row dithered join that starts at row [start] shows the next colour. */
+internal fun joinShowsNext(col: Int, row: Int, start: Int): Boolean = ditherRowShows(col, row, JOIN_COUNTS[row - start])
 
 /** One scene's colours in one theme: its sky, and its ground tile's 'a' and 'b' colours. */
 data class BackdropPalette(val sky: Color, val groundA: Color, val groundB: Color) {
@@ -134,8 +140,8 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
 /** Sky steps; the page is step [SKY_STEPS] and is not drawn. */
 internal const val SKY_STEPS = 4
 
-/** Sky height in cells: four 8dp steps of 2dp cells (32dp). */
-internal const val SKY_ROWS = 16
+/** Sky height in cells: four steps of one 8-row join each (32dp). */
+internal const val SKY_ROWS = SKY_STEPS * JOIN_ROWS
 
 internal const val TILE_W = 16
 internal const val TILE_H = 8
@@ -149,8 +155,8 @@ internal const val GROUND_CHARS = "ab"
  */
 internal fun skyStepAt(col: Int, row: Int): Int {
     if (row >= SKY_ROWS) return SKY_STEPS
-    val step = row / 4
-    return if (joinShowsNext(col, row, 4 * step)) step + 1 else step
+    val step = row / JOIN_ROWS
+    return if (joinShowsNext(col, row, JOIN_ROWS * step)) step + 1 else step
 }
 
 /** A run of neighbouring cells with the same colour index; [to] is exclusive. */
@@ -188,15 +194,17 @@ fun Modifier.sceneBackdrop(scene: BackdropScene?, content: () -> Rect): Modifier
     val palette = scene.palette(dark = page.luminance() < 0.5f)
     return onGloballyPositioned { origin = it.positionInWindow() }.drawWithCache {
         val area = content().translate(-origin)
-        val cell = PixelArt.integerScale(1, SCENERY_CELL_DP, density).toFloat()
+        val cell = PixelArt.nearestScale(1, SCENERY_CELL_DP, density).toFloat()
+        val groundCell = PixelArt.integerScale(1, GROUND_CELL_DP, density).toFloat()
         val cols = ceil(size.width / cell).toInt()
+        val groundCols = ceil(size.width / groundCell).toInt()
         val sky = List(SKY_STEPS) { Path() }
         val ground = List(GROUND_CHARS.length) { Path() }
         if (area.height > 0f) {
             for (row in 0 until SKY_ROWS) sky.addCellRow(cols, cell, area.top + row * cell) { col -> skyStepAt(col, row) }
-            val groundTop = area.bottom - TILE_H * cell
+            val groundTop = area.bottom - TILE_H * groundCell
             scene.tile.forEachIndexed { r, line ->
-                ground.addCellRow(cols, cell, groundTop + r * cell) { col -> GROUND_CHARS.indexOf(line[col % TILE_W]) }
+                ground.addCellRow(groundCols, groundCell, groundTop + r * groundCell) { col -> GROUND_CHARS.indexOf(line[col % TILE_W]) }
             }
         }
         val steps = palette.skySteps(page)
