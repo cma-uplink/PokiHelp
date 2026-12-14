@@ -118,6 +118,10 @@ fun speedVerdict(o: Order): String = when (o) {
 /** One team member in My team mode. [order] is against the opponent; null until one is picked. */
 data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean, val order: Order?)
 
+/** What TalkBack reads for a team row: name, Speed, Scarf, verdict. */
+fun teamRowSpoken(r: TeamSpeedRow): String =
+    "${r.species.name}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
+
 /**
  * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held), doubled by [myTailwind],
  * against [opponent]'s effective Speed. Turn order: fastest first, slowest first in Trick Room; ties keep team order.

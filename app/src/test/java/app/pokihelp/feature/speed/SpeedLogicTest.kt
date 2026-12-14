@@ -146,4 +146,11 @@ class SpeedLogicTest {
         assertTrue(buildSpeedState(data, i.copy(teamId = "gone"), teams = listOf(team)).teamRows.isNotEmpty()) // a gone id falls back
         assertTrue(buildSpeedState(data, i.copy(teamMode = false), teams = listOf(team)).teamRows.isEmpty())
     }
+
+    @Test fun teamRowReadsAsOneSentence() {
+        val rows = teamSpeedRows(data, teamOf(snorlaxSlot).slots, opponent = 169, myTailwind = false, trickRoom = false)
+        assertEquals("Snorlax. Speed 75, Choice Scarf. Moves after.", teamRowSpoken(rows.single()))
+        val none = teamSpeedRows(data, teamOf(weavileSlot).slots, opponent = null, myTailwind = false, trickRoom = false)
+        assertEquals("Weavile. Speed 194.", teamRowSpoken(none.single()))
+    }
 }
