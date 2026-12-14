@@ -1,18 +1,20 @@
 package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 class TypographyTest {
     private val poki = PokiTypography.Default
     private val pokiStyles = mapOf(
-        "pixel16" to poki.pixel16, "pixel24" to poki.pixel24, "pixel24Bold" to poki.pixel24Bold,
-        "pixel32Bold" to poki.pixel32Bold, "pixel48" to poki.pixel48, "number22" to poki.number22,
-        "number44" to poki.number44, "table14" to poki.table14, "cardTitle" to poki.cardTitle,
-        "bodyLarge" to poki.bodyLarge, "body" to poki.body, "caption" to poki.caption,
+        "label" to poki.label, "eyebrow" to poki.eyebrow, "title" to poki.title, "headline" to poki.headline,
+        "display" to poki.display, "number22" to poki.number22, "number44" to poki.number44, "table14" to poki.table14,
+        "cardTitle" to poki.cardTitle, "bodyLarge" to poki.bodyLarge, "body" to poki.body, "caption" to poki.caption,
     )
     private val m3 = PokiM3Typography.let {
         mapOf(
@@ -24,26 +26,55 @@ class TypographyTest {
         )
     }
 
+    /** Departure Mono only at the HD label sizes (16sp line) or the number sizes (line = size); the rest is Inter or JetBrains Mono. */
     private fun check(all: Map<String, TextStyle>) {
         for ((name, s) in all) {
             val size = s.fontSize.value
+            val lh = s.lineHeight.value
             when (s.fontFamily) {
-                PokiFonts.Silkscreen -> {
-                    assertTrue("$name size $size", size in setOf(16f, 24f, 32f, 48f))
-                    // line height equals size; titles at 24 use 32
-                    assertTrue("$name lh ${s.lineHeight.value}", s.lineHeight.value == size || (size == 24f && s.lineHeight.value == 32f))
+                PokiFonts.DepartureMono -> when (size) {
+                    13f, 14f -> assertEquals("$name lh", 16f, lh)
+                    22f, 44f -> assertEquals("$name lh", size, lh)
+                    else -> fail("$name: Departure Mono at ${size}sp")
                 }
-                PokiFonts.DepartureMono -> {
-                    assertTrue("$name size $size", size in setOf(22f, 44f))
-                    assertEquals("$name lh", size, s.lineHeight.value)
-                }
-                else -> assertTrue("$name has no family", s.fontFamily != null && s.fontFamily != FontFamily.Default)
+                PokiFonts.Inter, PokiFonts.JetBrainsMono -> assertTrue("$name lh $lh < size $size", lh >= size)
+                else -> fail("$name uses ${s.fontFamily}")
             }
         }
     }
 
-    @Test fun pokiTypographyUsesOnlyPixelGridSizes() = check(pokiStyles)
-    @Test fun m3TypographyUsesOnlyPixelGridSizes() = check(m3)
+    @Test fun pokiTypographyUsesOnlyTheBundledFonts() = check(pokiStyles)
+    @Test fun m3TypographyUsesOnlyTheBundledFonts() = check(m3)
+
+    @Test fun labelIsDepartureMono14WithSlightTracking() {
+        val s = poki.label
+        assertEquals(PokiFonts.DepartureMono, s.fontFamily)
+        assertEquals(LabelSp, s.fontSize.value)
+        assertEquals(14f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
+        assertTrue(s.letterSpacing.isEm); assertEquals(0.02f, s.letterSpacing.value, 1e-6f)
+    }
+
+    @Test fun eyebrowIsDepartureMono13WithWideTracking() {
+        val s = poki.eyebrow
+        assertEquals(PokiFonts.DepartureMono, s.fontFamily)
+        assertEquals(13f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
+        assertTrue(s.letterSpacing.isEm); assertEquals(0.08f, s.letterSpacing.value, 1e-6f)
+    }
+
+    @Test fun titleHeadlineAndDisplayAreInterBold() {
+        for ((s, size, lh) in listOf(Triple(poki.title, 22f, 28f), Triple(poki.headline, 28f, 34f), Triple(poki.display, 40f, 46f))) {
+            assertEquals(PokiFonts.Inter, s.fontFamily)
+            assertEquals(FontWeight.Bold, s.fontWeight)
+            assertEquals(size, s.fontSize.value); assertEquals(lh, s.lineHeight.value)
+        }
+    }
+
+    @Test fun topBarTitleStepsAre22Then18() {
+        val (big, small) = poki.titleSteps
+        assertEquals(poki.title, big)
+        assertEquals(PokiFonts.Inter, small.fontFamily); assertEquals(FontWeight.Bold, small.fontWeight)
+        assertEquals(18f, small.fontSize.value, 1e-4f)
+    }
 
     @Test fun handoffTextSizes() {
         assertEquals(14f, poki.table14.fontSize.value); assertEquals(20f, poki.table14.lineHeight.value)
@@ -53,8 +84,22 @@ class TypographyTest {
         assertEquals("tnum", poki.table14.fontFeatureSettings)
     }
 
-    @Test fun titleMediumIsInterCardTitleAndTitleSmallStaysPixel() {
-        assertEquals(poki.cardTitle, PokiM3Typography.titleMedium)
-        assertEquals(poki.pixel16, PokiM3Typography.titleSmall)
+    @Test fun m3RolesMapToTheHdRoles() {
+        with(PokiM3Typography) {
+            assertEquals(poki.display, displayLarge)
+            assertEquals(poki.headline, displayMedium); assertEquals(poki.headline, displaySmall); assertEquals(poki.headline, headlineLarge)
+            assertEquals(poki.title, headlineMedium); assertEquals(poki.title, headlineSmall); assertEquals(poki.title, titleLarge)
+            assertEquals(poki.cardTitle, titleMedium)
+            assertEquals(poki.label, titleSmall)
+            assertEquals(poki.label, labelLarge); assertEquals(poki.label, labelMedium); assertEquals(poki.label, labelSmall)
+        }
+    }
+
+    /** Spec: Silkscreen stays bundled only if something still uses it; after the migration nothing does. */
+    @Test fun silkscreenIsNoLongerBundled() {
+        val fonts = File("src/main/res/font")
+        assertTrue("wrong working directory", fonts.isDirectory)
+        assertTrue(fonts.list()!!.none { "silkscreen" in it })
+        assertFalse(File("../licenses/OFL-Silkscreen.txt").exists())
     }
 }

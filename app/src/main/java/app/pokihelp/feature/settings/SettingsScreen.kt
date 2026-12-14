@@ -133,7 +133,6 @@ fun SettingsContent(
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Pokémon Showdown data (MIT)")
-                Text("Silkscreen, Copyright 2001 The Silkscreen Project Authors (SIL OFL 1.1)")
                 Text("Departure Mono, Copyright 2022-2024 Helena Zhang (SIL OFL 1.1)")
                 Text("Inter, Copyright 2020 The Inter Project Authors (SIL OFL 1.1)")
                 Text("JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors (SIL OFL 1.1)")

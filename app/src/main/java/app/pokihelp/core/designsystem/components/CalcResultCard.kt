@@ -46,7 +46,7 @@ import app.pokihelp.core.domain.damage.badgeText
 fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().semantics { this.contentDescription = contentDescription }, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.height(20.dp).background(HpBarColors.Ink).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-            Text("HP", style = MaterialTheme.pokiType.pixel16, color = HpBarColors.RollA)
+            Text("HP", style = MaterialTheme.pokiType.label, color = HpBarColors.RollA)
         }
         Canvas(Modifier.weight(1f).height(20.dp)) {
             val b = kotlin.math.round(2.dp.toPx())
@@ -85,7 +85,7 @@ fun CalcResultCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(headline.uppercase(), Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.pixel16, color = c.onPrimaryContainer)
+            Text(headline.uppercase(), Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onPrimaryContainer)
             KoVerdictBadge(badge, kind)
         }
         Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.number44, color = c.onPrimaryContainer)

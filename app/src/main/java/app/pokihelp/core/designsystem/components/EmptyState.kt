@@ -70,7 +70,7 @@ private fun BittoArt(pose: BittoPose) {
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String, action: (@Composable () -> Unit)?) {
     Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         art()
-        Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel16, textAlign = TextAlign.Center)
+        Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         action?.invoke()
     }

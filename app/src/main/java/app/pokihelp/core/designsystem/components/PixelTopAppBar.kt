@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.titleSteps
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -39,7 +39,7 @@ import app.pokihelp.core.designsystem.pokiType
 fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
     widthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) widthsPx.lastIndex else it }
 
-/** M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Silkscreen Bold title (24sp, stepping down to 16sp; upper-case on screen). */
+/** M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 700 title (22sp, stepping down to 18sp; upper-case on screen until H1 Task 2). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: ImageVector? = null, navigationIcon: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
@@ -50,7 +50,7 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: Ima
                 if (titleIcon != null) VoxelIcon(titleIcon, null)
                 val measurer = rememberTextMeasurer()
                 val upper = title.uppercase()
-                val styles = listOf(MaterialTheme.pokiType.pixel24Bold, MaterialTheme.pokiType.pixel16.copy(fontWeight = FontWeight.Bold))
+                val styles = MaterialTheme.pokiType.titleSteps
                 val widths = remember(upper, styles, measurer) { styles.map { measurer.measure(upper, it).size.width } }
                 BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                     Text(

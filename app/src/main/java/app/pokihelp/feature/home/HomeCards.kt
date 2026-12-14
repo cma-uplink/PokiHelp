@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -229,7 +230,7 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
         color = c.tertiaryContainer, contentColor = c.onTertiaryContainer, shadow = 2.dp, onClick = onClick,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val chipStyle = t.pixel16
+            val chipStyle = t.label
             val chipPx = remember(short, chipStyle, measurer) { measurer.measure(short.uppercase(), chipStyle, softWrap = false, maxLines = 1).size.width }
             // Room beside the voxel icon, code chip and chevron: three gaps, two paddings, the three fixed pieces.
             val roomPx = with(density) {
@@ -309,12 +310,12 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
 
 class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit)
 
-private val QUICK_PIXEL_STEPS = listOf(16, 14, 12, 11)
+private val QUICK_PIXEL_STEPS = listOf(14, 13, 12, 11)
 private val TOOL_GAP = 6.dp
 /** Tile chrome on each side of the label: 2dp border + 4dp padding. */
 private val TOOL_SIDE = 6.dp
 
-/** Label style (first = biggest Silkscreen, last = small Inter bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
+/** Label style (first = biggest label step, last = small Inter bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
 internal fun quickToolFit(widestLabelPx: List<Int>, labelRoomPx: Int): Pair<Int, Boolean> {
     val i = firstFitting(widestLabelPx, labelRoomPx)
     return if (i >= 0) i to false else widestLabelPx.lastIndex to true
@@ -326,9 +327,9 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Biggest first: Silkscreen stepping 16 -> 14 -> 12 -> 11, then small Inter bold. Each label is measured as it renders.
+    // Biggest first: the label stepping 14 -> 13 -> 12 -> 11, then small Inter bold. Each label is measured as it renders.
     val styles = remember(t) {
-        QUICK_PIXEL_STEPS.map { t.pixel16.scaledBy(it / 16f) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+        QUICK_PIXEL_STEPS.map { t.label.scaledBy(it / LabelSp) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
     }
     val pixelCount = QUICK_PIXEL_STEPS.size
     BoxWithConstraints(modifier.fillMaxWidth()) {

@@ -92,7 +92,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         }
     }
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.pixel16
+    val style = MaterialTheme.pokiType.label
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         val natural = tabs.map { with(density) { maxOf(48.dp.toPx(), measurer.measure(it.uppercase(), style, maxLines = 1).size.width + 2 * TAB_PAD.toPx()) } }

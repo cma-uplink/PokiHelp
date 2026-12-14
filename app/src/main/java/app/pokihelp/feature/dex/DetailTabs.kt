@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.Dense
@@ -135,7 +136,7 @@ private fun StatLine(row: StatRow, accent: Color) {
 }
 
 /** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
-private val STAT_PICKER_STEPS = listOf(16, 14, 12)
+private val STAT_PICKER_STEPS = listOf(14, 13, 12)
 private val STAT_PICKER_GAP = 6.dp
 /** Inside each box: 1dp border and 4dp padding a side. */
 private val STAT_PICKER_SIDE = 5.dp
@@ -152,7 +153,7 @@ internal fun statPickerFit(widestPx: List<Int>, sixCellPx: Int, threeCellPx: Int
 private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) // the selected label is bold, so measure bold
-    val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / 16f) } }
+    val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / LabelSp) } }
     val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short.uppercase(), st, softWrap = false, maxLines = 1).size.width } } }
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {

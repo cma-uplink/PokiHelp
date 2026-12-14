@@ -58,7 +58,7 @@ private fun SnackbarAction(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label.uppercase(), style = MaterialTheme.pokiType.pixel16, color = MaterialTheme.colorScheme.inversePrimary,
+            label.uppercase(), style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.inversePrimary,
             textDecoration = if (pressed) TextDecoration.Underline else TextDecoration.None,
         )
     }

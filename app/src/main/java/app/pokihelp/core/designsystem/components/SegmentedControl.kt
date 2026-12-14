@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.runtime.remember
@@ -65,7 +66,7 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(16, 14, 12)
+private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
 /** Visible track height; the row (and each segment's target) is 48dp. */
 private val TRACK_VISUAL = 40.dp
 private val TARGET = 48.dp
@@ -76,7 +77,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 
 /**
  * Compact segmented control: a 40dp flat track (2dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 16 -> 14 -> 12sp
+ * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -94,8 +95,8 @@ fun SegmentedControl(
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.pixel16
-    val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
+    val base = MaterialTheme.pokiType.label
+    val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current
     // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.

@@ -75,7 +75,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             Text(pillText(multiplier), style = MaterialTheme.pokiType.number22, color = fg)
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(word.uppercase(), style = MaterialTheme.pokiType.pixel16, color = c.onSurfaceVariant)
+            Text(word.uppercase(), style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 types.forEach { TypeChip(it) }

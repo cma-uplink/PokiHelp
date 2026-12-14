@@ -78,7 +78,7 @@ fun PixelButton(
         if (shorter.isEmpty()) Label(text)
         else {
             val measurer = rememberTextMeasurer()
-            val labelStyle = MaterialTheme.pokiType.pixel16
+            val labelStyle = MaterialTheme.pokiType.label
             val density = LocalDensity.current
             val labels = remember(text, shorter) { listOf(text) + shorter }
             val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it.uppercase(), labelStyle, softWrap = false, maxLines = 1).size.width } }

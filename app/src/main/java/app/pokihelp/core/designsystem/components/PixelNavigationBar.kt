@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -99,12 +100,12 @@ internal fun navKeyHeightPx(scale: Int, gap: Int, pk: Int, hop: Int): Int = hop 
 @Composable
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.pixel16
+    val style = MaterialTheme.pokiType.label
     return items.map { measurer.measure(it.label.uppercase(), style, maxLines = 1).size }
 }
 
 /** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
-private val NAV_LABEL_STEPS = listOf(16, 14, 12, 11)
+private val NAV_LABEL_STEPS = listOf(14, 13, 12, 11)
 private val NAV_LABEL_GAP = 4.dp
 
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
@@ -119,8 +120,8 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.pixel16
-    val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
+    val base = MaterialTheme.pokiType.label
+    val styles = remember(base) { NAV_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     BoxWithConstraints(
         modifier.fillMaxWidth().drawBehind {
             val b = round(2.dp.toPx())
@@ -202,7 +203,7 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
  * word below. Selected: accent pedestal, gold word, 4dp hop (no animation under reduced motion). No ripple.
  */
 @Composable
-fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.pixel16) {
+fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int, modifier: Modifier = Modifier, labelStyle: TextStyle = MaterialTheme.pokiType.label) {
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val reduced = rememberReducedMotion()

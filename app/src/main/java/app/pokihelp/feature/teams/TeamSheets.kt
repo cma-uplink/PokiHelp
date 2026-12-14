@@ -74,7 +74,7 @@ private fun <T> PickSheet(
     // Full height from the start so the results stay visible above the keyboard.
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
+            Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (searchHint != null) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
@@ -168,7 +168,7 @@ internal fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: (
     var name by rememberSaveable { mutableStateOf(current) }
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("RENAME TEAM", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
+            Text("RENAME TEAM", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             TeamNameField(name, { name = it })
             PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = name.isNotBlank())
         }
@@ -181,7 +181,7 @@ internal fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: (
 internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss: () -> Unit) {
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("IMPORTED WITH NOTES", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
+            Text("IMPORTED WITH NOTES", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(notes) { NoteRow(it) }
             }

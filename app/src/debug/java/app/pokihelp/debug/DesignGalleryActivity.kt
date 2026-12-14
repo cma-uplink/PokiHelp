@@ -95,7 +95,7 @@ private fun Color.hex(): String {
     return "#" + rgb + if (a < 255) "%02X".format(a) else ""
 }
 
-@Composable private fun H(text: String) = Text(text, style = MaterialTheme.pokiType.pixel24Bold, color = MaterialTheme.colorScheme.primary)
+@Composable private fun H(text: String) = Text(text, style = MaterialTheme.pokiType.title, color = MaterialTheme.colorScheme.primary)
 
 @Composable private fun Label(text: String) = Text(text, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurface)
 
@@ -174,8 +174,8 @@ private fun Tokens() {
     H("Type scale")
     val t = MaterialTheme.pokiType
     listOf<Triple<String, TextStyle, String>>(
-        Triple("pixel16", t.pixel16, "16"), Triple("pixel24", t.pixel24, "24"), Triple("pixel24Bold", t.pixel24Bold, "24 bold"),
-        Triple("pixel32Bold", t.pixel32Bold, "32 bold"), Triple("pixel48", t.pixel48, "48"),
+        Triple("label", t.label, "14"), Triple("eyebrow", t.eyebrow, "13"), Triple("title", t.title, "22 bold"),
+        Triple("headline", t.headline, "28 bold"), Triple("display", t.display, "40 bold"),
         Triple("number22", t.number22, "22"), Triple("number44", t.number44, "44"), Triple("table14", t.table14, "14"),
         Triple("cardTitle", t.cardTitle, "17"), Triple("bodyLarge", t.bodyLarge, "16"), Triple("body", t.body, "14"),
         Triple("caption", t.caption, "12"),
@@ -210,7 +210,7 @@ private fun PressBox(label: String, progress: Float, enabled: Boolean = true) {
         Box(
             Modifier.size(104.dp, 48.dp).pixelSurface(PixelShapes.c4, s.primaryContainer, bevel = true, shadowOffset = 4.dp, pressProgress = progress, enabled = enabled),
             contentAlignment = Alignment.Center,
-        ) { Text(label, style = MaterialTheme.pokiType.pixel16, color = s.onPrimaryContainer) }
+        ) { Text(label, style = MaterialTheme.pokiType.label, color = s.onPrimaryContainer) }
     }
 }
 
@@ -297,7 +297,7 @@ private fun SlabSamples() {
         Box(
             Modifier.padding(end = 12.dp).size(120.dp, 56.dp).then(mod).pixelSurface(PixelShapes.c4, fill = fill, depth = depth, pressProgress = progress),
             contentAlignment = Alignment.Center,
-        ) { Text(label, style = MaterialTheme.pokiType.pixel16, color = ink) }
+        ) { Text(label, style = MaterialTheme.pokiType.label, color = ink) }
     Row { Slab("None", card, SlabDepth.None); Slab("Low", card, SlabDepth.Low); Slab("High", card, SlabDepth.High) }
     Spacer(Modifier.height(12.dp))
     Row { Slab("Gold Low", s.primaryContainer, SlabDepth.Low, ink = s.onPrimaryContainer); Slab("Gold High", s.primaryContainer, SlabDepth.High, ink = s.onPrimaryContainer) }
@@ -348,7 +348,7 @@ private fun SheetPage(openOnLaunch: Boolean) {
     BottomSheetSamples()
     if (open) PixelBottomSheet(onDismissRequest = { open = false }) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ROUGH SKIN", style = MaterialTheme.pokiType.pixel24Bold)
+            Text("ROUGH SKIN", style = MaterialTheme.pokiType.title)
             Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
         }
     }
