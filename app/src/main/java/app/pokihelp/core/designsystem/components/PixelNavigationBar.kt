@@ -87,7 +87,10 @@ fun navColumnWidths(rowWidth: Float, labelWidths: List<Float>, minWidth: Float):
  * above the feet + label) fits [availablePx]. [pk] is the pedestal scale. Scale 1 is the floor even if it does not fit.
  */
 internal fun navIconScale(targetScale: Int, availablePx: Int, hopPx: Int, labelPx: Int, gapMin: Int, pk: Int): Int =
-    (targetScale downTo 1).firstOrNull { hopPx + (ART_PX - gapMin) * it + 6 * pk + labelPx <= availablePx } ?: 1
+    (targetScale downTo 1).firstOrNull { navKeyHeightPx(it, gapMin, pk, hopPx) + labelPx <= availablePx } ?: 1
+
+/** Height of a NavKey's icon box: hop + the icon above its [gap] empty rows + the 8-row pedestal less the 2 rows the feet sink in. */
+internal fun navKeyHeightPx(scale: Int, gap: Int, pk: Int, hop: Int): Int = hop + (ART_PX - gap) * scale + 8 * pk - 2 * pk
 
 @Composable
 private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
@@ -202,10 +205,10 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int,
             val pedestalH = 8 * pk // the pedestal art is 8 rows
             val sink = 2 * pk // the icon's feet stand 2 rows into the pedestal's top face
             val iconPx = ART_PX * iconScale
-            val gapPx = VoxelArt.bottomGap(item.icon.name) * iconScale // empty art rows under the icon
-            val hopPx = PokiMotion.navLiftDp.dp.roundToPx()
+            val gap = VoxelArt.bottomGap(item.icon.name) // empty art rows under the icon
+            val gapPx = gap * iconScale
             Box(
-                Modifier.height((hopPx + iconPx - gapPx + pedestalH - sink).toDp()).alpha(if (on) 1f else 0.75f),
+                Modifier.height(navKeyHeightPx(iconScale, gap, pk, PokiMotion.navLiftDp.dp.roundToPx()).toDp()).alpha(if (on) 1f else 0.75f),
                 contentAlignment = Alignment.BottomCenter,
             ) {
                 Image(rememberVectorPainter(pedestal), null, Modifier.size((PedestalSize.Medium.width * pk).toDp(), pedestalH.toDp()))

@@ -4,6 +4,7 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelArt
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,8 +22,15 @@ class NavIconScaleTest {
             val s = navIconScale(target, avail, hop, label, gap, pk)
             val tag = "d=$d fs=$fs gap=$gap s=$s"
             assertTrue(tag, s in 1..target)
-            assertTrue(tag, hop + (24 - gap) * s + 6 * pk + label <= avail)
+            // The key NavKey actually lays out (navKeyHeightPx), plus the label, fits the bar.
+            assertTrue(tag, navKeyHeightPx(s, gap, pk, hop) + label <= avail)
         }
+    }
+
+    // Pins the layout: icon above its empty rows, pedestal 8 rows, feet sunk 2 rows (24px art).
+    @Test fun keyHeightMatchesTheArt() {
+        assertEquals(30, navKeyHeightPx(scale = 1, gap = 0, pk = 1, hop = 0))
+        assertEquals(60, navKeyHeightPx(scale = 2, gap = 3, pk = 2, hop = 6))
     }
 
     @Test fun overflowingKeyFloorsAtOne() = assertTrue(navIconScale(4, 10, 6, 30, 0, 1) == 1)
