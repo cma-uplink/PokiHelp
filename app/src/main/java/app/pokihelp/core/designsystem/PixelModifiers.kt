@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,14 @@ private fun DrawScope.drawTopHighlight(shape: PixelCornerShape, color: Color) {
     }
 }
 
+/** 1dp line just inside the 2dp border along the top (follows the stepped corners). */
+private fun DrawScope.drawTopEdge(shape: PixelCornerShape, color: Color) {
+    val b = 2.dp.snapPx(density)
+    clipPath(shape.path(size, density, b)) {
+        drawRect(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, b + 1.dp.snapPx(density)))
+    }
+}
+
 private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, inset: Dp, thickness: Dp) {
     val a = inset.snapPx(density)
     val b = a + thickness.snapPx(density)
@@ -98,6 +107,7 @@ fun Modifier.pixelBevel(hi: Color, lo: Color, shape: PixelCornerShape, inset: Dp
  * Raised pixel surface: shadow, fill, bevel, border. [pressProgress] (0..1, from [rememberPixelPressed]) slides the
  * surface onto its shadow; [pressed] is the plain on/off form. Disabled: no shadow, no bevel, 45% opacity.
  * With [depth] and [ramp], the side is a stepped slab (spec §2.1) instead of the hard shadow and bevel.
+ * [edgeColor] draws a 1dp line inside the top border; [glowColor] a hard 1dp ring outside it (spec §8).
  */
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
@@ -113,6 +123,8 @@ fun Modifier.pixelSurface(
     pressProgress: Float = if (pressed) 1f else 0f,
     depth: SlabDepth = SlabDepth.None,
     ramp: SlabRamp? = null,
+    edgeColor: Color = Color.Unspecified,
+    glowColor: Color = Color.Unspecified,
 ): Modifier {
     val slab = depth != SlabDepth.None && ramp != null
     return this
@@ -136,7 +148,10 @@ fun Modifier.pixelSurface(
                 val down = pressProgress >= 0.5f
                 drawBevel(shape, if (down) bevelLo else bevelHi, if (down) bevelHi else bevelLo, 2.dp, 2.dp)
             }
+            if (enabled && edgeColor.isSpecified && pressProgress < 0.5f) drawTopEdge(shape, edgeColor)
             drawBorder(shape, 2.dp, borderColor)
+            // Hard 1dp ring outside the border, stepped like the shape: no blur.
+            if (enabled && glowColor.isSpecified) drawPath(ring(shape, -(1.dp.snapPx(density)), 0f), glowColor)
         }
 }
 
@@ -153,13 +168,14 @@ fun Modifier.pixelSurface(
     pressProgress: Float = 0f,
     enabled: Boolean = true,
     depth: SlabDepth = SlabDepth.None,
+    edgeColor: Color = Color.Unspecified,
 ): Modifier {
     val p = MaterialTheme.pokiColors
     return pixelSurface(
         shape, fill, MaterialTheme.colorScheme.outline, shadowColor.takeOrElse { p.shadow },
         shadowOffset, bevel, bevelHi.takeOrElse { p.bevelHi }, bevelLo.takeOrElse { p.bevelLo },
         enabled = enabled, pressProgress = pressProgress,
-        depth = depth, ramp = if (depth == SlabDepth.None) null else slabRampFor(fill),
+        depth = depth, ramp = if (depth == SlabDepth.None) null else slabRampFor(fill), edgeColor = edgeColor,
     )
 }
 

@@ -16,7 +16,7 @@ class ColorSchemeTest {
     }
 
     @Test fun darkSchemeMatchesHandoff() {
-        assertEquals(Color(0xFF121430), PokiDarkColors.surface)
+        assertEquals(Color(0xFF0C0D26), PokiDarkColors.surface)
         assertEquals(Color(0xFFFFC83D), PokiDarkColors.primary)
         assertEquals(Color(0xFF04051A), PokiDarkColors.outline)
     }

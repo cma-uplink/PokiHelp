@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -25,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -34,7 +35,7 @@ import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
-/** 56dp field on surfaceContainerLowest, c4, 2dp border and 2dp slab depth, 2× search icon, Inter 16 text. */
+/** 48dp (grows with large text) field on surfaceContainerLowest, c4, 2dp border and 2dp slab depth, 2× search icon, Inter 16 text. */
 @Composable
 fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
@@ -42,14 +43,14 @@ fun PixelSearchBar(query: String, onQueryChange: (String) -> Unit, placeholder: 
     val focus = remember { FocusRequester() }
     val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
     Row(
-        modifier.fillMaxWidth().height(56.dp).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
+        modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerLowest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerLowest),
         ).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PixelIcon(PixelIcons.search, null, size = 32.dp, tint = c.onSurface)
+        PixelIcon(PixelIcons.search, null, size = Dense.glyphButton, tint = c.onSurface)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(placeholder, style = text, color = c.onSurfaceVariant, maxLines = 1)
             BasicTextField(

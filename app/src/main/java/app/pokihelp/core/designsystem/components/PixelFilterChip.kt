@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +21,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 
-/** 40dp c2 chip, 2dp slab depth (Low); selected = gold with a check icon (state is never color alone). */
+/** 32dp c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and the night glow. */
 @Composable
 fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -28,7 +29,7 @@ fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modif
         modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
         color = if (selected) c.primaryContainer else c.surfaceContainerLowest,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = 40.dp,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = Dense.chipTile, glow = selected,
         toggleState = androidx.compose.ui.state.ToggleableState(selected),
     ) {
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

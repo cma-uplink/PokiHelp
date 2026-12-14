@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelCornerShape
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -47,6 +48,7 @@ import app.pokihelp.core.designsystem.rememberPixelPressed
  * The one raised pixel element every control is made of: a stepped slab side (depth from [shadow]: 0 flat, up to 2dp Low, more High),
  * fill, top highlight and 2dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
  * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab.
+ * [edge]: night-mode top-edge line (cards). [glow]: night-mode selected ring.
  */
 @Composable
 fun PixelSurface(
@@ -67,6 +69,8 @@ fun PixelSurface(
     tileHeight: Dp = Dp.Unspecified,
     tileWidth: Dp = Dp.Unspecified,
     toggleState: androidx.compose.ui.state.ToggleableState? = null,
+    edge: Boolean = false,
+    glow: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -78,6 +82,7 @@ fun PixelSurface(
             shape = shape, fill = color, borderColor = border, shadowColor = shadowColor, shadowOffset = shadow,
             bevel = bevel, enabled = enabled, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo, pressProgress = press,
             depth = depth, ramp = ramp ?: slabRampFor(color),
+            edgeColor = if (edge) ext.cardEdge else Color.Unspecified, glowColor = if (glow) ext.selectedGlow else Color.Unspecified,
         )
     }
     val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
@@ -96,7 +101,7 @@ fun PixelSurface(
     }
 }
 
-/** c6 card on a High slab (4dp). Selected item cards get a 2dp primary border. */
+/** c6 card on a High slab (4dp), compact padding (spec §6). Selected item cards get a 2dp primary border and, at night, the glow. */
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
@@ -108,9 +113,9 @@ fun PixelCard(
     PixelSurface(
         modifier.fillMaxWidth(), shape = PixelShapes.c6, color = color, contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        shadow = 4.dp, onClick = onClick,
+        shadow = 4.dp, onClick = onClick, edge = true, glow = selected,
     ) {
-        Column(Modifier.fillMaxWidth().padding(narrowPad(16.dp, 12.dp)), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(Dense.cardGap), content = content)
     }
 }
 

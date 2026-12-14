@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.components.pickNamePlacement
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -29,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiType
 
-/** 72dp row: sprite tile with pedestal, Departure Mono number, Inter Bold name, type chips, optional value (e.g. BST). */
+/** 56dp row: sprite tile with pedestal, Departure Mono number, Inter Bold name, type chips, optional value (e.g. BST). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
@@ -55,8 +57,8 @@ fun PokemonListRow(
         RowMeasure(widest, numberPx, trailingPx, chipsPx)
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // sprite 56 + gap 12 before the text column, gap 12 before the trailing column, gap 8 after the number.
-        val spritePx = with(density) { (56 + 12).dp.toPx() }.toInt()
+        // sprite 48 + gap 12 before the text column, gap 12 before the trailing column, gap 8 after the number.
+        val spritePx = with(density) { (Dense.listSprite + 12.dp).toPx() }.toInt()
         val gapPx = with(density) { 12.dp.toPx() }.toInt()
         val textPx = constraints.maxWidth - spritePx
         val numberGapPx = m.numberPx + with(density) { 8.dp.toPx() }.toInt()
@@ -66,11 +68,11 @@ fun PokemonListRow(
         else pickNamePlacement(m.widest, besideTextPx - numberGapPx, textPx - numberGapPx)
         val trailingBelow = placement.below && trailingValue != null
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-                .semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+                .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SpriteSlot(spriteId, types.firstOrNull() ?: "normal", 56.dp, spriteModifier, contentDescription = null)
+            SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, spriteModifier, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(number.toString(), Modifier.alignByBaseline(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)

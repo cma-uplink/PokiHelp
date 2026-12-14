@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +49,7 @@ fun PixelButton(
         shadow = 4.dp, onClick = onClick, enabled = enabled, pressed = pressed,
     ) {
         Row(
-            Modifier.align(Alignment.Center).padding(horizontal = narrowPad(16.dp, 12.dp), vertical = 14.dp),
+            Modifier.align(Alignment.Center).padding(horizontal = narrowPad(16.dp, 12.dp), vertical = Spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
@@ -56,7 +58,7 @@ fun PixelButton(
     }
 }
 
-/** 44dp c4 tile inside a 48dp target, 2× (32dp) icon, 2dp slab depth (Low). Selected = gold. */
+/** 40dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow). */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,
@@ -74,9 +76,9 @@ fun PixelIconButton(
         shape = PixelShapes.c4, color = if (selected) c.primaryContainer else container,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
-        tileHeight = 44.dp, tileWidth = 44.dp,
+        tileHeight = Dense.iconTile, tileWidth = Dense.iconTile, glow = selected,
     ) {
-        Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = 32.dp) }
+        Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = Dense.glyphButton) }
     }
 }
 

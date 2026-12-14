@@ -63,6 +63,7 @@ val PokiLightExtended = PokiExtendedColors(
     accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
     navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
     navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
+    cardEdge = Color.Unspecified, selectedGlow = Color.Unspecified,
 )
 
 val PokiDarkColors = darkColorScheme(
@@ -82,20 +83,20 @@ val PokiDarkColors = darkColorScheme(
     onError = Color(0xFF2B0402),
     errorContainer = Color(0xFF621A14),
     onErrorContainer = Color(0xFFFFDAD4),
-    background = Color(0xFF121430),
-    surface = Color(0xFF121430),
+    background = Color(0xFF0C0D26),
+    surface = Color(0xFF0C0D26),
     onSurface = Color(0xFFF6EEDA),
     onBackground = Color(0xFFF6EEDA),
     surfaceVariant = Color(0xFF323866),
-    surfaceTint = Color(0xFF121430),
-    onSurfaceVariant = Color(0xFFB8BBDA),
+    surfaceTint = Color(0xFF0C0D26),
+    onSurfaceVariant = Color(0xFFCACDEB),
     outline = Color(0xFF04051A),
     outlineVariant = Color(0xFF3E4580),
     scrim = Color(0xFF04051A),
     inverseSurface = Color(0xFFF6EEDA),
-    inverseOnSurface = Color(0xFF121430),
+    inverseOnSurface = Color(0xFF0C0D26),
     inversePrimary = Color(0xFF8F4400),
-    surfaceContainerLowest = Color(0xFF0B0C22),
+    surfaceContainerLowest = Color(0xFF07081C),
     surfaceContainerLow = Color(0xFF1A1D40),
     surfaceContainer = Color(0xFF20244B),
     surfaceContainerHigh = Color(0xFF282D58),
@@ -119,6 +120,7 @@ val PokiDarkExtended = PokiExtendedColors(
     accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
     navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
     navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
+    cardEdge = Color(0xFF5C64C0), selectedGlow = Color(0xFFFFE38A),
 )
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
@@ -131,6 +133,8 @@ data class PokiExtendedColors(
     val accentHi: Color, val accentStep1: Color, val accentStep2: Color,
     val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
     val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
+    /** 1dp line inside a card's top border (night only); [selectedGlow]: 1dp hard ring outside a selected item (night only). */
+    val cardEdge: Color, val selectedGlow: Color,
 )
 
 val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
