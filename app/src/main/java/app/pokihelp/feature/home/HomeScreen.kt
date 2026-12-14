@@ -33,7 +33,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.ui.semantics.semantics
@@ -45,6 +44,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.R
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.Spacing
+import androidx.compose.foundation.layout.PaddingValues
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Species
@@ -73,6 +78,9 @@ fun HomeScreen(
     onOpenPokemon: (String) -> Unit,
     onOpenTeam: (String) -> Unit,
     onOpenTeams: () -> Unit,
+    onOpenCalc: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenTypeChart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
@@ -100,6 +108,7 @@ fun HomeScreen(
         state, vm::onQuery, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
         onOpenRegulation, onMessage, focus, modifier,
         onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
+        onOpenCalc = onOpenCalc, onOpenSpeed = onOpenSpeed, onOpenTypeChart = onOpenTypeChart,
     )
 }
 
@@ -118,9 +127,13 @@ fun HomeContent(
     onOpenPokemon: (String) -> Unit = {},
     onOpenTeam: (String) -> Unit = {},
     onOpenTeams: () -> Unit = {},
+    onOpenCalc: () -> Unit = {},
+    onOpenSpeed: () -> Unit = {},
+    onOpenTypeChart: () -> Unit = {},
 ) {
+    val pad = screenPadding()
     if (state.loading) {
-        Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), PixelShapes.c4)
             SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
             SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
@@ -128,29 +141,57 @@ fun HomeContent(
         return
     }
     val searching = state.query.isNotBlank()
-    val h = Modifier.padding(horizontal = 16.dp)
+    val h = Modifier.padding(horizontal = pad)
     Column(modifier.fillMaxSize().imePadding()) {
-    Box(h.padding(top = 4.dp, bottom = 8.dp)) { SearchBar(state.query, onQuery, focus) }
-    LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
-        if (searching) {
-            val r = state.results
-            if (r != null && r.isEmpty) item {
-                EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
-            } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
-            return@LazyColumn
+        Box(h.padding(top = Spacing.xs, bottom = Spacing.sm)) { SearchBar(state.query, onQuery, focus) }
+        LazyColumn(
+            Modifier.weight(1f), contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
+            if (searching) {
+                val r = state.results
+                if (r != null && r.isEmpty) item {
+                    EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
+                } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
+                return@LazyColumn
+            }
+            item { RegulationStrip(state.regulation, state.rules, onOpenRegulation, h) }
+            item { ContinueCalcCard(state.lastCalc, onOpenCalc, h) }
+            item {
+                QuickTools(
+                    listOf(
+                        QuickTool("Damage calc", PixelIcons.calc, onOpenCalc),
+                        QuickTool("Stat tiers", PixelIcons.bars, onOpenSpeed),
+                        QuickTool("Team builder", PixelIcons.teams, onOpenTeams),
+                        QuickTool("Type chart", PixelIcons.shield, onOpenTypeChart),
+                    ),
+                    h,
+                )
+            }
+            item {
+                Column {
+                    SectionHeader("My teams", h)
+                    TeamsRow(state.teams, onOpenTeam, onOpenTeams, pad)
+                }
+            }
+            item {
+                Column {
+                    SectionHeader("Recent & favourites", h)
+                    PokemonShelf(state.recent, state.favorites, onOpenPokemon, pad)
+                }
+            }
+            state.quiz?.let { q ->
+                item {
+                    Column(h) {
+                        SectionHeader("Daily quiz")
+                        QuizCard(q, state.quizAnswer, onQuizAnswer)
+                    }
+                }
+            }
         }
-        item { RegulationCard(state.regulation, state.rules, onOpenRegulation, h) }
-        state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
-        item { SectionHeader("My teams", h) }
-        item { TeamsCard(state.teams, onOpenTeam, onOpenTeams, h) }
-    }
     }
 }
-
-@Composable
-private fun SectionHeader(text: String, modifier: Modifier) =
-    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
@@ -211,7 +252,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
 private fun ResultRow(onTap: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onTap),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md), content = content,
     )
 }
 
@@ -235,7 +276,7 @@ private val previewSpecies = listOf(
     sp("pelipper", "Pelipper", "Water", "Flying"), sp("greninja", "Greninja", "Water", "Dark"),
 ).associateBy { it.id }
 
-private fun previewState(answer: Double? = null, update: UpdateState = UpdateState.Idle) = HomeUiState(
+private fun previewState(answer: Double? = null, update: UpdateState = UpdateState.Idle, lastCalc: LastCalcSummary? = null) = HomeUiState(
     loading = false, regulation = "Reg M-D",
     quiz = QuizQuestion(
         "Water", previewSpecies.getValue("garchomp"), 2.0, listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0),
@@ -243,6 +284,8 @@ private fun previewState(answer: Double? = null, update: UpdateState = UpdateSta
     ),
     quizAnswer = answer,
     update = update,
+    recent = previewSpecies.values.take(4), favorites = listOf(previewSpecies.getValue("incineroar")),
+    lastCalc = lastCalc,
 )
 
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)
@@ -255,4 +298,9 @@ private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkT
 @Preview(showBackground = true, heightDp = 1500) @Composable private fun HomeLight() =
     PreviewHome(false, previewState(update = UpdateState.Available(previewRelease)))
 @Preview(showBackground = true, heightDp = 1500, backgroundColor = 0xFF1B1B1F) @Composable private fun HomeDark() =
-    PreviewHome(true, previewState(answer = 4.0, update = UpdateState.AwaitingConfirmation(previewRelease)))
+    PreviewHome(true, previewState(
+        answer = 4.0, update = UpdateState.AwaitingConfirmation(previewRelease),
+        lastCalc = LastCalcSummary(previewSpecies.getValue("garchomp"), "Earthquake", previewSpecies.getValue("incineroar"), "46.5–55.4%", "7.8% 2HKO", VerdictKind.CHANCE),
+    ))
+@Preview(showBackground = true, heightDp = 1500, widthDp = 320, fontScale = 1.3f) @Composable private fun HomeNarrowLargeText() =
+    PreviewHome(false, previewState())

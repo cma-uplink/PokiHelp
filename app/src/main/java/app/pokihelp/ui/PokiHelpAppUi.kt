@@ -267,6 +267,9 @@ fun PokiHelpAppUi(container: AppContainer) {
                                             },
                                             onOpenTeam = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id)) },
                                             onOpenTeams = { goTop(Routes.TEAMS) },
+                                            onOpenCalc = { goTop(Routes.CALC) }, // the Calc VM restores the saved calc itself
+                                            onOpenSpeed = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.SPEED) { launchSingleTop = true } },
+                                            onOpenTypeChart = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.TYPE_CHART) { launchSingleTop = true } },
                                         )
                                     } ?: LoadingSkeleton()
                                 }

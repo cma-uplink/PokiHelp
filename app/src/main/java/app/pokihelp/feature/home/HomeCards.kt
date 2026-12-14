@@ -43,6 +43,35 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.R
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.KoVerdictBadge
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -109,47 +138,13 @@ fun UpdateCard(
     }
 }
 
-@Composable
-fun RegulationCard(regulation: String, rules: Rules, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val short = regulation.removePrefix("Reg ")
-    Card(
-        onClick, modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer),
-    ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.tertiary, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                Text(short, color = MaterialTheme.colorScheme.onTertiary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            }
-            Column(Modifier.weight(1f)) {
-                Text("ACTIVE REGULATION", style = MaterialTheme.typography.labelMedium)
-                Text("Regulation $short", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Champions · Level ${rules.level} · ${rules.maxSpTotal} SP", style = MaterialTheme.typography.bodyMedium)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(16.dp))
-                    Text("End date not announced yet", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Icon(painterResource(R.drawable.ic_chevron_right), null)
-        }
-    }
-}
-
 private fun optionLabel(m: Double) = "×" + when (m) { 0.25 -> "¼"; 0.5 -> "½"; else -> m.toInt().toString() }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, modifier: Modifier = Modifier) {
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Daily quiz", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(painterResource(R.drawable.ic_quiz), null, Modifier.size(16.dp))
-                        Text("Today", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
+        Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(
                 buildAnnotatedString {
                     append("How effective is ")
@@ -160,7 +155,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 quiz.options.forEach { o ->
                     val correct = answer != null && o == quiz.answer
                     val wrong = answer == o && o != quiz.answer
@@ -171,14 +166,14 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     }
                     Surface(
                         onClick = { onAnswer(o) }, enabled = answer == null,
-                        modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 60.dp).semantics {
+                        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 60.dp).semantics {
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
                         shape = MaterialTheme.shapes.small, color = container,
                         contentColor = if (correct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             if (correct) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp))
                             if (wrong) Icon(painterResource(R.drawable.ic_cancel), null, Modifier.size(16.dp))
                             Text(optionLabel(o), Modifier.padding(start = if (correct || wrong) 2.dp else 0.dp), style = MaterialTheme.typography.labelLarge)
@@ -198,19 +193,159 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
     }
 }
 
+/** One slim row: code chip, one-line summary (wraps on narrow or large-font screens, never truncates), chevron. */
 @Composable
-fun TeamsCard(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> Unit, modifier: Modifier = Modifier) {
-    when (teams) {
-        HomeTeams.Loading -> SkeletonBlock(modifier.fillMaxWidth().height(96.dp))
-        HomeTeams.Error -> EmptyState(R.drawable.ic_warning, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", modifier)
-        is HomeTeams.Loaded -> if (teams.teams.isEmpty()) {
-            EmptyState(R.drawable.ic_groups, "No teams yet", "Build a team to see it here.", modifier) {
-                PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val short = regulation.removePrefix("Reg ")
+    PixelSurface(
+        modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4,
+        color = c.tertiaryContainer, contentColor = c.onTertiaryContainer, shadow = 2.dp, onClick = onClick,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Box(Modifier.background(c.tertiary, PixelShapes.c2).padding(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+                PixelText(short, color = c.onTertiary, spokenText = "Regulation $short")
             }
-        } else Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            teams.teams.forEach { t -> TeamCard(t.name, null, t.members, onClick = { onOpenTeam(t.id) }) }
-            PixelButton("All teams", onOpenTeams, style = PixelButtonStyle.Secondary)
+            Text("Champions · Level ${rules.level} · ${rules.maxSpTotal} SP", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+            PixelIcon(PixelIcons.chevronRight, null)
         }
     }
 }
+
+/** Saved calc: attacker, move, defender, range and KO badge (icon + word). None saved: a start card. Both open the Calc tab. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ContinueCalcCard(calc: LastCalcSummary?, onOpenCalc: () -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    PixelCard(modifier, onClick = onOpenCalc) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            if (calc == null) {
+                PixelIcon(PixelIcons.calc, null, size = 32.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    PixelText("Start a damage calc", maxLines = Int.MAX_VALUE)
+                    Text("Pick an attacker and a target to see the damage.", style = t.body, color = c.onSurfaceVariant)
+                }
+            } else {
+                SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), 56.dp, contentDescription = null)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    PixelText("Continue last calc", color = c.onSurfaceVariant, maxLines = Int.MAX_VALUE)
+                    val line = "${calc.attacker.name} · ${calc.move}"
+                    Text(breakAfterHyphen(line), Modifier.realName(line), style = t.cardTitle)
+                    val vs = "vs ${calc.defender.name}"
+                    Text(breakAfterHyphen(vs), Modifier.realName(vs), style = t.body)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(calc.range, style = t.table14)
+                        KoVerdictBadge(calc.badge, calc.kind)
+                    }
+                }
+            }
+            PixelIcon(PixelIcons.chevronRight, null)
+        }
+    }
+}
+
+class QuickTool(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
+/** Tiles per row: a 2x2 grid on Compact, one row of four on Medium and Expanded. */
+fun quickToolColumns(width: WidthClass): Int = if (width == WidthClass.Compact) 2 else 4
+
+/** Equal tiles, icon + word; tiles in a row share the tallest height; labels wrap at whole words only. */
+@Composable
+fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
+    val columns = quickToolColumns(LocalWidthClass.current)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        tools.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                row.forEach { tool -> QuickToolTile(tool, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickToolTile(tool: QuickTool, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    PixelSurface(
+        modifier.heightIn(min = 72.dp), shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface,
+        shadow = 2.dp, onClick = tool.onClick,
+    ) {
+        Column(
+            Modifier.align(Alignment.Center).padding(Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            PixelIcon(tool.icon, null, size = 32.dp)
+            // Upper-case on screen, the plain words for TalkBack; no maxLines, so a label wraps instead of truncating.
+            Text(
+                tool.label.uppercase(), Modifier.semantics { contentDescription = tool.label },
+                style = MaterialTheme.pokiType.pixel16, textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Card width is fixed so the next card peeks at the edge. */
+private val HOME_TEAM_CARD_WIDTH = 260.dp
+
+/** All teams in a row, ending with New team. Loading, error and empty keep the old card's states. */
+@Composable
+fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> Unit, pad: Dp) {
+    val h = Modifier.padding(horizontal = pad)
+    when (teams) {
+        HomeTeams.Loading -> SkeletonBlock(h.fillMaxWidth().height(96.dp))
+        HomeTeams.Error -> EmptyState(R.drawable.ic_warning, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
+        is HomeTeams.Loaded -> if (teams.teams.isEmpty()) {
+            EmptyState(R.drawable.ic_groups, "No teams yet", "Build a team to see it here.", h) {
+                PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+            }
+        } else LazyRow(
+            contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items(teams.teams, key = { it.id }) { t ->
+                TeamCard(t.name, null, t.members, Modifier.width(HOME_TEAM_CARD_WIDTH), onClick = { onOpenTeam(t.id) })
+            }
+            item(key = "new-team") { PixelButton("New team", onOpenTeams, icon = PixelIcons.plus) }
+        }
+    }
+}
+
+private val SHELF_ITEM_WIDTH = 88.dp
+
+/** Recent / Favourites switch, then a row of sprites with names (two lines, start-aligned, wrapping after hyphens). */
+@Composable
+fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val list = if (tab == 0) recent else favorites
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SegmentedControl(listOf("Recent", "Favourites"), tab, { tab = it }, Modifier.padding(horizontal = pad).fillMaxWidth())
+        if (list.isEmpty()) {
+            Text(
+                if (tab == 0) "Pokémon you open show up here" else "Star a Pokémon to pin it here",
+                Modifier.padding(horizontal = pad), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            items(list, key = { it.id }) { s ->
+                Column(
+                    Modifier.width(SHELF_ITEM_WIDTH).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
+                        .padding(vertical = Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    SpriteSlot(s.spriteId, s.types.first(), 56.dp, contentDescription = null)
+                    Text(
+                        breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.body,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                    )
+                }
+            }
+        }
+    }
+}
+
 
