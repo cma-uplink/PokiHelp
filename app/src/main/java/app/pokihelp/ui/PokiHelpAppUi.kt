@@ -368,7 +368,10 @@ private fun MainTopBar(
     BoxWithConstraints {
         // Measured fit, narrowest first to go: the title (the nav already names the tab), then search (Home keeps its search bar).
         val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.pixel16) + 20.dp) } ?: 0.dp
-        val core = 116.dp + chip + 10.dp + 48.dp + 16.dp // format toggle, regulation chip, profile, end padding
+        val profile = 44.dp
+        val endSpacer = 16.dp
+        val actionsEndPadding = 4.dp // M3 TopAppBar actions row end padding
+        val core = 116.dp + chip + 10.dp + profile + endSpacer + actionsEndPadding // format toggle, regulation chip, profile, end
         val search = 48.dp + 10.dp
         val showSearch = maxWidth >= core + search
         val titleRoom = 16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp
@@ -396,10 +399,10 @@ private fun MainTopBar(
                 Spacer(Modifier.width(10.dp))
                 // Profile button: Bitto at 1x; it opens Settings as before.
                 PixelSurface(
-                    Modifier.size(44.dp).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
+                    Modifier.size(profile).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
                     color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
                 ) { PixelImage(Bitto.idle, 24, 24.dp, null, Modifier.align(Alignment.Center)) }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(endSpacer))
             },
         )
     }
