@@ -7,7 +7,7 @@ import app.pokihelp.core.designsystem.art.VoxelArt.Prism
 /** Voxel icons, 24×24, original drawings: the five bottom-bar icons (spec §2.3 of the voxel spec) and the in-screen identity icons (stage-2 spec §3.4). Draw at whole physical-pixel scales only. */
 object VoxelIcons {
     val INK = Color(0xFF04051A)
-    internal val CRT = Color(0xFFFFF4D8); private val CRM = Color(0xFFE2CFA0); private val CRL = Color(0xFFB8A57A)
+    internal val CRT = Color(0xFFFFF4D8); internal val CRM = Color(0xFFE2CFA0); private val CRL = Color(0xFFB8A57A)
     internal data class Ramp(val h: Color, val m: Color, val l: Color)
     internal val RED = Ramp(Color(0xFFFF9DA0), Color(0xFFFF5A5F), Color(0xFFC8343B))
     internal val BLUE = Ramp(Color(0xFF9CC0FF), Color(0xFF4C8DFF), Color(0xFF2B5FC4))

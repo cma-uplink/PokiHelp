@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+- HD pixel art: every icon, Bitto the mascot, the app icon and the splash are redrawn at four times the detail, so they stay crisp on sharp phone screens instead of looking blocky.
+- Smoother scenery: the pixel scenes behind each tab and on each Pokémon's page have finer grass, softer sky bands and dithered edges, by day and by night.
+- Night scenes: the grass tips are now lighter than the ground, as by day.
+
 ## 0.6.0
 - Works fully offline: on Wi-Fi the app saves every Pokémon picture to your phone, small pixel and big, normal and shiny (about 17 MB). After that, pictures show even in airplane mode.
 - Settings > Offline pictures shows how many are saved, with a Download now button to use mobile data instead of waiting for Wi-Fi.

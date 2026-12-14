@@ -62,20 +62,20 @@ class HeroBandsTest {
     }
 
     @Test fun bandsAreFourWithEightDpJoinsCentredOnEvenEdges() {
-        val rows = 100 // edges at 24, 50, 74 (25 and 75 round down to even)
+        val rows = 100 // edges at 24, 50, 74 (25 and 75 round down to even); joins are 8 rows of 1dp
         for (col in 0 until 16) {
-            for (row in 0 until 22) assertEquals("row $row", 0, heroBandAt(col, row, rows))
-            for (row in 26 until 48) assertEquals("row $row", 1, heroBandAt(col, row, rows))
-            for (row in 52 until 72) assertEquals("row $row", 2, heroBandAt(col, row, rows))
-            for (row in 76 until rows) assertEquals("row $row", 3, heroBandAt(col, row, rows))
+            for (row in 0 until 20) assertEquals("row $row", 0, heroBandAt(col, row, rows))
+            for (row in 28 until 46) assertEquals("row $row", 1, heroBandAt(col, row, rows))
+            for (row in 54 until 70) assertEquals("row $row", 2, heroBandAt(col, row, rows))
+            for (row in 78 until rows) assertEquals("row $row", 3, heroBandAt(col, row, rows))
         }
         for ((edge, band) in listOf(24 to 1, 50 to 2, 74 to 3)) {
-            val counts = (edge - 2 until edge + 2).map { row ->
+            val counts = (edge - 4 until edge + 4).map { row ->
                 val cells = (0 until 16).map { heroBandAt(it, row, rows) }
                 assertTrue("row $row: $cells", cells.all { it == band || it == band - 1 })
                 cells.count { it == band }
             }
-            assertEquals("join at $edge", listOf(4, 4, 12, 12), counts)
+            assertEquals("join at $edge", listOf(4, 4, 8, 8, 8, 8, 12, 12), counts)
         }
     }
 }
