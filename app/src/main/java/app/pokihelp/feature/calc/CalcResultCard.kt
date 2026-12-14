@@ -1,5 +1,15 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.scaledBy
+
+import app.pokihelp.core.designsystem.Dense
+
+import app.pokihelp.core.designsystem.WidthClass
+
+import app.pokihelp.core.designsystem.LocalWidthClass
+
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -33,11 +43,9 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +62,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,7 +103,9 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
-        Column(Modifier.padding(start = narrowPad(Spacing.lg, Spacing.md), top = narrowPad(Spacing.lg, Spacing.md), end = narrowPad(Spacing.lg, Spacing.md), bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { // the button's own 48dp touch height supplies the rest
+        val compact = LocalWidthClass.current == WidthClass.Compact
+        val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
+        Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
             // The badge drops below the title when the row is too narrow, so words never break mid-word.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -106,22 +115,21 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 )
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
             }
-            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent))
-            Text(
-                "${r.min}–${r.max} of ${r.defenderHp} HP · 16 rolls",
-                style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer.copy(alpha = 0.8f),
-            )
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
-            Text(state.sentence, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            // Plain row, not a clipped pill button: the label wraps in full and the chevron keeps its own width.
+            Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            // The HP numbers and the rolls toggle share one row: plain row, not a clipped pill button; the text wraps at spaces.
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { showRolls = !showRolls }
+                    .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide all 16 rolls" else "Show all 16 rolls") { showRolls = !showRolls }
                     .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" }
-                    .padding(vertical = 8.dp), // keeps a wrapped label off the card's bottom edge
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(vertical = 6.dp), // keeps a wrapped label off the card's bottom edge
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                Text("All 16 rolls", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${r.min}–${r.max} of ${r.defenderHp} HP · all 16 rolls", Modifier.weight(1f, fill = false),
+                    style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer,
+                )
                 PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
@@ -129,21 +137,23 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** The headline percentage: 44sp, or 22sp when the final text would not fit on one line. */
+/** The headline percentage: [bigSp] (44, or 32 on Compact), or 22sp when the final text would not fit on one line. */
 @Composable
-private fun BigPercent(text: String, finalText: String) {
+private fun BigPercent(text: String, finalText: String, bigSp: Int) {
     val measurer = rememberTextMeasurer()
     val base = NumberStyle.copy(fontWeight = FontWeight.SemiBold)
+    val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }
+    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 28.sp) }
+    val (bigPx, smallPx) = remember(finalText, big, small, measurer) {
+        measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width to measurer.measure(finalText, small, softWrap = false, maxLines = 1).size.width
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val big = base.copy(fontSize = PERCENT_BIG.sp, lineHeight = 52.sp)
-        val fits = measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width
-        val size = pickPercentSize(fits, constraints.maxWidth)
-        val fits22 = measurer.measure(finalText, base.copy(fontSize = PERCENT_SMALL.sp), softWrap = false, maxLines = 1).size.width
+        val size = pickPercentSize(bigPx, constraints.maxWidth, bigSp)
         Text(
             text, Modifier.semantics { contentDescription = "$finalText of HP" },
-            style = if (size == PERCENT_BIG) big else base.copy(fontSize = size.sp, lineHeight = 28.sp),
+            style = if (size == bigSp) big else small,
             // Last resort at 22sp: wrap at the range separator rather than clip.
-            softWrap = size != PERCENT_BIG && fits22 > constraints.maxWidth,
+            softWrap = size != bigSp && smallPx > constraints.maxWidth,
         )
     }
 }
@@ -178,8 +188,10 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
         }
         // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("HP left after hit", style = MaterialTheme.typography.labelMedium)
-            if (sitrus) Text("Sitrus at 50%", style = MaterialTheme.typography.labelMedium)
+            // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
+            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f)
+            Text("HP left after hit", style = label)
+            if (sitrus) Text("Sitrus at 50%", style = label)
         }
     }
 }

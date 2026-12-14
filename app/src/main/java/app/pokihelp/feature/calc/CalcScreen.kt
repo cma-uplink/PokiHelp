@@ -1,8 +1,17 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+
+import app.pokihelp.core.designsystem.components.PixelButton
+
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.VoxelIcon
+
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,26 +21,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -69,6 +72,9 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flo
 }
 
 private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matrix", "Benchmarks")
+/** Each tool's voxel identity, in the nav icon family. */
+private val TOOL_ICONS = listOf(VoxelIcons.calc, VoxelIcons.tiers, VoxelIcons.meta, VoxelIcons.shield, VoxelIcons.data)
+private val TOOL_VOXEL = 20.dp
 
 @Composable
 internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
@@ -78,7 +84,12 @@ internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}
             FilterChip(
                 selected = i == 0,
                 onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
-                label = { Text(name, maxLines = 1, softWrap = false) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        VoxelIcon(TOOL_ICONS[i], null, size = TOOL_VOXEL)
+                        Text(name, maxLines = 1, softWrap = false)
+                    }
+                },
                 leadingIcon = if (i == 0) ({ PixelIcon(PixelIcons.check, null) }) else null,
             )
         }
@@ -106,8 +117,9 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
         FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
         Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             // Placeholders until combo calcs and saved benchmarks exist.
-            OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Combo") }
-            Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Save benchmark") }
+            // Each label is the longest wording that fits on one line, so a word never breaks ("Save benchmark" -> "Save").
+            PixelButton("Combo", { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+            PixelButton("Save benchmark", { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f), shorter = listOf("Save"))
         }
         Text(
             "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",

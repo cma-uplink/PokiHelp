@@ -1,5 +1,11 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Spacing
+
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.VoxelIcon
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,8 +51,9 @@ internal fun FieldPanel(
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
+            VoxelIcon(VoxelIcons.types, null)
             Column(Modifier.weight(1f)) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 Text(fieldSummary(field, tailwind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

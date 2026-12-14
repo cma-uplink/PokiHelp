@@ -1,5 +1,15 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.vector.ImageVector
+
+import app.pokihelp.core.designsystem.components.keepParensTogether
+
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.VoxelIcon
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,13 +31,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,13 +47,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.NumberStyle
-import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -72,7 +78,7 @@ internal fun AttackerCard(
     val physical = state.move.category == "Physical"
     val stat = if (physical) Stat.ATK else Stat.SPA
     SectionCard(title = null, modifier) {
-        CardLabel("ATTACKER") {
+        CardLabel("ATTACKER", VoxelIcons.calc) {
             // Placeholder: no live meta data yet, so there are no sets to fill in.
             PixelButton(
                 "Auto-fill meta set", {}, Modifier.semantics { stateDescription = "Arrives with live meta data" },
@@ -98,7 +104,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     val stat = if (state.move.category == "Physical") Stat.DEF else Stat.SPD
     val stats = state.defender.stats
     SectionCard(title = null, modifier) {
-        CardLabel("DEFENDER")
+        CardLabel("DEFENDER", VoxelIcons.shield)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
         MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.DEFENDER, Nature.entries[it]) }
         SpSlider("HP SP", side.sp.hp, { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) })
@@ -118,33 +124,34 @@ internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifie
     }
 }
 
+/** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath, never beside the word. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
+    Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            PixelSwitch(checked, null)
         }
-        PixelSwitch(checked, null)
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
+private fun CardLabel(text: String, icon: ImageVector, action: (@Composable () -> Unit)? = null) {
     // FlowRow: the action drops below the title when there is no room, so the title never breaks mid-word.
     FlowRow(
         Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp),
         horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text, Modifier.semantics { heading() },
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false,
-        )
+        Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            VoxelIcon(icon, null)
+            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false)
+        }
         action?.invoke()
     }
 }
@@ -239,8 +246,9 @@ private fun MenuField(label: String, value: String, options: List<String>, enabl
         ) {
             Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, Modifier.widthIn(min = 72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Wraps at spaces with a parenthetical kept whole ("Adamant" / "(+Atk −SpA)"); never cut.
                 Text(
-                    value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    keepParensTogether(value), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
                 if (enabled) PixelIcon(PixelIcons.chevronDown, null)
