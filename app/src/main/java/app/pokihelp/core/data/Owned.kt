@@ -1,0 +1,70 @@
+package app.pokihelp.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import java.io.IOException
+import androidx.datastore.preferences.core.Preferences as Prefs
+
+/** One saved build of an owned Pokémon. [slot] is a full team slot; slot.speciesId equals the entry's speciesId. */
+@Serializable
+data class OwnedBuild(val id: String, val label: String = "", val slot: TeamSlot)
+
+/** A Pokémon the user owns. [speciesId] is always [ownedKey]: a team species, never a Mega or battle-only forme. */
+@Serializable
+data class OwnedEntry(val speciesId: String, val builds: List<OwnedBuild> = emptyList(), val addedAt: Long = 0L)
+
+/** Megas and battle-only formes are owned through their base species; regional forms and Rotom forms are their own. */
+fun ownedKey(species: Species): String = if (species.isMega || species.isBattleOnly) species.baseSpecies else species.id
+
+/** Same shape as TeamsState: unreadable entries stay on disk untouched; [error] means nothing is shown or written. */
+data class CollectionState(val entries: List<OwnedEntry>, val unreadable: Int = 0, val error: Boolean = false) {
+    val ids: Set<String> = entries.mapTo(HashSet()) { it.speciesId }
+}
+
+val Context.collectionDataStore: DataStore<Prefs> by preferencesDataStore(name = "collection")
+
+/** One JSON array under key "owned_json", each entry decoded on its own (TeamsStore pattern, same Json settings). */
+class CollectionStore(private val store: DataStore<Prefs>) {
+    private val key = stringPreferencesKey("owned_json")
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private class Decoded(val entries: List<OwnedEntry>, val raw: List<JsonElement>)
+
+    val state: Flow<CollectionState> = store.data
+        .map { p -> decode(p[key])?.let { CollectionState(it.entries, it.raw.size) } ?: CollectionState(emptyList(), error = true) }
+        .catch { if (it is IOException) emit(CollectionState(emptyList(), error = true)) else throw it }
+
+    /** Read-change-write in one edit; never writes over a list it failed to read. False when nothing was saved. */
+    suspend fun update(change: (List<OwnedEntry>) -> List<OwnedEntry>): Boolean {
+        var saved = false
+        try {
+            store.edit { p ->
+                val now = decode(p[key]) ?: return@edit
+                val out = change(now.entries).map { json.encodeToJsonElement(OwnedEntry.serializer(), it) } + now.raw
+                p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
+                saved = true
+            }
+        } catch (e: IOException) {
+            return false
+        }
+        return saved
+    }
+
+    /** Null when the stored text isn't a JSON array at all. */
+    private fun decode(raw: String?): Decoded? {
+        if (raw == null) return Decoded(emptyList(), emptyList())
+        val array = runCatching { json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return null
+        val (ok, bad) = array.map { it to runCatching { json.decodeFromJsonElement(OwnedEntry.serializer(), it) }.getOrNull() }.partition { it.second != null }
+        return Decoded(ok.map { it.second!! }, bad.map { it.first })
+    }
+}
