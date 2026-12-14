@@ -1,0 +1,30 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.domain.Nature
+import java.io.File
+
+/** Shared fixtures for the engine tests: real data, the sample meta teams and a cached brain per context. */
+object BrainFixtures {
+    val data = RealData.data
+    val meta: List<MetaTeam> by lazy { SampleRepository { File("src/main/assets/sample/$it").readText() }.metaTeams() }
+    val sun get() = meta[0].slots
+    private val brains = HashMap<Triple<Boolean, List<OwnedEntry>, Boolean>, DefaultTeamBrain>()
+
+    /** A brain; the default ones are shared across tests so the lazy caches warm once. */
+    fun brain(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList(), withMeta: Boolean = true): DefaultTeamBrain =
+        synchronized(brains) { brains.getOrPut(Triple(doubles, owned, withMeta)) { DefaultTeamBrain(BrainContext(data, doubles, owned, if (withMeta) meta else emptyList())) } }
+
+    fun fresh(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList()) = DefaultTeamBrain(BrainContext(data, doubles, owned, meta))
+
+    /** A slot with slot-0 ability, Hardy, no SP unless given. */
+    fun mon(id: String, vararg moves: String, item: String? = null, nature: Nature = Nature.HARDY, sp: Stats = Stats.ZERO, ability: String? = null) =
+        TeamSlot(id, ability ?: data.speciesById.getValue(id).abilities.slot0, item, nature, sp, moves.toList() + List(4 - moves.size) { null })
+
+    fun six(vararg slots: TeamSlot): List<TeamSlot> = slots.toList() + List(6 - slots.size) { TeamSlot() }
+}

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Team brain engine: real team scores, checklist fixes, suggestions, items, builds, weak-spot fixes and battle plans, worked out from Champions data and the Sample meta teams.
 - Lighter, smaller text and tighter layouts across the app: headings are less bold, numbers are smaller, and buttons and chips are slimmer (still easy to tap).
 - The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
 - Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.
