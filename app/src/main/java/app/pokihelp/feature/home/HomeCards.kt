@@ -322,6 +322,10 @@ internal fun shelfNameFit(widestWordPx: List<Int>, basePx: Int): Pair<Int, Int> 
     return if (i >= 0) i to basePx else widestWordPx.lastIndex to widestWordPx.last()
 }
 
+/** Per style, the widest word of any name in the shelf, so one style (and width) serves every item. */
+internal fun shelfWidest(perNameWidestPx: List<List<Int>>): List<Int> =
+    perNameWidestPx.first().indices.map { i -> perNameWidestPx.maxOf { it[i] } }
+
 /** Recent / Favourites switch, then a row of sprites with names (start-aligned, wrapping only at spaces and after hyphens, never truncated). */
 @Composable
 fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp) {
@@ -330,8 +334,8 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Name styles, biggest first; 14sp body is the floor.
-    val styles = remember(t) { listOf(t.cardTitle, t.body) }
+    // Name styles, biggest first; 14sp bold body is the floor. One style for the whole list, so names look alike.
+    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold)) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SegmentedControl(listOf("Recent", "Favourites"), tab, { tab = it }, Modifier.padding(horizontal = pad).fillMaxWidth())
         if (list.isEmpty()) {
@@ -339,10 +343,13 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
                 if (tab == 0) "Pokémon you open show up here" else "Star a Pokémon to pin it here",
                 Modifier.padding(horizontal = pad), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        } else {
+            val (styleIndex, widthPx) = remember(list, styles, density, measurer) {
+                val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
+                shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
+            }
+            LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             items(list, key = { it.id }) { s ->
-                val widest = remember(s.name, styles, density, measurer) { styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } }
-                val (styleIndex, widthPx) = shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
                 Column(
                     Modifier.width(with(density) { widthPx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
                         .padding(vertical = Spacing.xs),
@@ -353,6 +360,7 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
                         breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start,
                     )
                 }
+            }
             }
         }
     }

@@ -25,9 +25,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -199,16 +198,23 @@ fun HomeContent(
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
-    // Never ellipsize: step down to a shorter placeholder whenever the current one doesn't fit the width.
+    // Never ellipsize or clip: measure the hints up front and use the longest that fits one line, "Search" as the floor.
     val hints = listOf("Search Pokémon, moves, abilities, items", "Search Pokémon, moves, items", "Search")
-    var hint by remember(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale) { mutableIntStateOf(0) }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.bodyLarge
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Field chrome around the placeholder: leading icon, its padding and the end padding (kept generous).
+    val availablePx = with(density) { (maxWidth - 88.dp).roundToPx() }
+    val hint = remember(availablePx, style, density, measurer) {
+        hints.firstOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= availablePx } ?: hints.last()
+    }
     TextField(
         value = query, onValueChange = onQuery,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus),
         placeholder = {
             Text(
-                hints[hint], maxLines = 1, softWrap = false,
-                onTextLayout = { if (it.didOverflowWidth && hint < hints.lastIndex) hint++ },
+                hint, maxLines = 1, softWrap = false,
             )
         },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
@@ -223,6 +229,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
         ),
     )
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onTap: () -> Unit) {
