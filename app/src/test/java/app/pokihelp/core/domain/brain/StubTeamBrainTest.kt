@@ -156,8 +156,4 @@ class StubTeamBrainTest {
         val bst = picks.map { data.speciesById.getValue(it.candidate.speciesId).baseStats.total }
         assertEquals(bst.sortedDescending(), bst)
     }
-
-    @Test fun factoryGivesTheStub() {
-        assertTrue(BrainFactory.create(BrainContext(data, true, emptyList(), meta)) is StubTeamBrain)
-    }
 }

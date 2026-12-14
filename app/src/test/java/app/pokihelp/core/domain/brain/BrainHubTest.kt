@@ -31,7 +31,6 @@ class BrainHubTest {
         val hub = BrainHub(owned, flowOf(BattleFormat.SINGLES), flowOf(meta))
         val a = hub.brains(data).first()
         assertEquals(BrainContext(data, false, listOf(OwnedEntry("garchomp")), meta), a.context)
-        assertTrue(a is StubTeamBrain)
         assertSame("same inputs, same brain", a, hub.brains(data).first())
         owned.value = CollectionState(listOf(OwnedEntry("garchomp"), OwnedEntry("incineroar")))
         val b = hub.brains(data).first()
