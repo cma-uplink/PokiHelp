@@ -383,6 +383,7 @@ private fun MainTopBar(
                 SegmentedControl(
                     FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(116.dp),
                     showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
+                    allowStack = false, // stacking would make the top bar ~100dp tall at large font scale
                 )
                 if (regulation != null) {
                     Spacer(Modifier.width(10.dp))
