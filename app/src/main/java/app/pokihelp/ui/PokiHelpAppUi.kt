@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import android.app.Activity
@@ -129,7 +130,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -203,7 +203,9 @@ fun PokiHelpAppUi(container: AppContainer) {
     }
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
-        factory = viewModelFactory { initializer { SettingsViewModel(container.repository, prefs, container.updates) } },
+        factory = viewModelFactory {
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow) }
+        },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
     val data = (dataState as? DataState.Ready)?.data
@@ -448,10 +450,10 @@ private fun MainTopBar(
     val type = MaterialTheme.pokiType
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text.uppercase(), style, maxLines = 1).size.width.toDp() }
+    fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     BoxWithConstraints {
         // Measured fit, narrowest first to go: the title (the nav already names the tab), then search (Home keeps its search bar).
-        val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.pixel16) + 20.dp) } ?: 0.dp
+        val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.label) + 20.dp) } ?: 0.dp
         val profile = 44.dp
         val endSpacer = 16.dp
         val actionsEndPadding = 4.dp // M3 TopAppBar actions row end padding
@@ -459,7 +461,7 @@ private fun MainTopBar(
         val search = if (showSearch) 48.dp + 10.dp else 0.dp // Home has its own search bar, so the shell action goes
         val fit = topBarFit(
             maxWidth.value, core.value, search.value,
-            (16.dp + textWidth(title, type.pixel24Bold) + 16.dp).value, (16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp).value,
+            (16.dp + textWidth(title, type.titleSteps[0]) + 16.dp).value, (16.dp + textWidth(title, type.titleSteps[1]) + 16.dp).value,
         )
         val searchShown = showSearch && fit.showSearch
         val showTitle = fit.showTitle

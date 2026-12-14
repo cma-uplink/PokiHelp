@@ -4,7 +4,7 @@ import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Silkscreen draws "&" like "$", so pixel-font labels spell out "and". */
+/** The pixel font draws "&" poorly, so pixel-font labels spell out "and". */
 class NoAmpersandPixelLabelsTest {
     private val sources = File("src/main/java")
     private val pixelLabel = Regex("""\b(PixelText|SectionHeader|section|PixelButton|PixelFilterChip)\("[^"]*&""")

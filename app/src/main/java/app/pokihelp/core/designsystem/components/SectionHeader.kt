@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.material3.MaterialTheme
+import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -17,7 +19,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /**
- * Screen section header: optional voxel identity icon, then Silkscreen 16 (the chrome style, clamped at 1.15x); one TalkBack
+ * Screen section header: optional voxel identity icon, then the eyebrow style in caps (chrome, clamped at 1.15x); one TalkBack
  * heading; Dense.headerGap below. Wraps at words, never truncates.
  */
 @Composable
@@ -27,7 +29,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (icon != null) VoxelIcon(icon, null)
-        PixelText(text, Modifier.weight(1f, fill = false), maxLines = Int.MAX_VALUE)
+        PixelText(text.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrow, maxLines = Int.MAX_VALUE, spokenText = text)
     }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun SectionHeaderNarrow() =

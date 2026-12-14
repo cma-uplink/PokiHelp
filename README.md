@@ -19,5 +19,5 @@ Fan-made app. Not affiliated with Nintendo, Game Freak, Creatures Inc., or The P
 ## Credits
 
 - Pokémon data from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT license), plus Showdown sprites
-- Fonts: Silkscreen, Departure Mono, Inter and JetBrains Mono (SIL Open Font License 1.1, see the `licenses/` folder)
+- Fonts: Departure Mono, Inter and JetBrains Mono (SIL Open Font License 1.1, see the `licenses/` folder)
 - Icons and pixel art: hand-drawn in code

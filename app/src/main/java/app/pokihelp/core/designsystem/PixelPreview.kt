@@ -33,7 +33,7 @@ private fun PixelShapesSheet() {
                     )
                 }
                 // standalone modifiers: border only, shadow only, bevel only
-                Box(Modifier.size(64.dp).background(fill).pixelBorder(2.dp, border, shape))
+                Box(Modifier.size(64.dp).background(fill).pixelBorder(color = border, shape = shape))
                 Box(Modifier.size(64.dp).hardShadow(off, shadow, shape).background(fill))
                 Box(Modifier.size(64.dp).background(fill).pixelBevel(hi, lo, shape))
             }

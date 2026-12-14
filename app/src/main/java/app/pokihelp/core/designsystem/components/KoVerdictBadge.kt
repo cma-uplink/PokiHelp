@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.scaledBy
 
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +72,7 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PixelImage(icon, 16, 16.dp, null, tint = fg)
-        Text(text.uppercase(), style = MaterialTheme.pokiType.pixel16.let { if (compact) it.scaledBy(12f / 16f) else it }, color = fg, maxLines = 1)
+        Text(text.uppercase(), style = MaterialTheme.pokiType.label.let { if (compact) it.scaledBy(12f / LabelSp) else it }, color = fg, maxLines = 1)
     }
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+- Works fully offline: on Wi-Fi the app saves every Pokémon picture to your phone, small pixel and big, normal and shiny (about 17 MB). After that, pictures show even in airplane mode.
+- Settings > Offline pictures shows how many are saved, with a Download now button to use mobile data instead of waiting for Wi-Fi.
+- Sharper, more modern pixel look: clean modern titles, pixel labels written normally instead of all capitals, thinner outlines, finer stepped corners, softer shadows and a brighter cream theme with near-white cards.
+- Clearer selections: the chosen option in switches, sort bars and the stat picker now has an ink outline, not just a colour.
+
 ## 0.5.0
 - New 14-bit pixel look across the whole app: pixel fonts, icons, buttons, switches and sliders, with no rounded corners. Light and dark themes.
 - New Home: search, your format and regulation, your last calc, quick tools, your teams, recent and favourite Pokémon, and the daily quiz, all on one screen.

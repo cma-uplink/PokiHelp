@@ -1,5 +1,8 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.titleSteps
+import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -239,7 +242,8 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
         }
         val measurer = rememberTextMeasurer()
-        val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
+        // Hero name (Inter 700): 22, then 18, then 16sp for the longest names.
+        val styles = MaterialTheme.pokiType.let { it.titleSteps + it.title.scaledBy(16f / 22f) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
             val sidePx = with(LocalDensity.current) { (16 + 96 + 12 + 16).dp.toPx() } // padding, sprite, gap, padding
