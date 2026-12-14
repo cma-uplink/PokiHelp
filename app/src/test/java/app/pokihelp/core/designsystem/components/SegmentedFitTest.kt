@@ -11,6 +11,11 @@ class SegmentedFitTest {
     @Test fun stacksWhenNarrow() = assertFalse(segmentsFitSideBySide(300f, labels, 16f, 8f))
     @Test fun exactFitCounts() = assertTrue(segmentsFitSideBySide(320f, labels, 16f, 8f))
     @Test fun unboundedWidthFits() = assertTrue(segmentsFitSideBySide(Float.POSITIVE_INFINITY, labels, 16f, 8f))
+    @Test fun checkOnlyOnSelectedFitsWhereCheckOnEveryOneDidNot() {
+        val normalShiny = listOf(60f, 50f + 20f) // selected SHINY carries the 20px check
+        assertTrue(segmentsFitSideBySide(170f, normalShiny, 8f, 8f))
+        assertFalse(segmentsFitSideBySide(170f, listOf(60f, 50f), 38f, 8f)) // old math: check reserved on both
+    }
     @Test fun noLabelsFits() = assertTrue(segmentsFitSideBySide(10f, emptyList(), 16f, 8f))
 }
 

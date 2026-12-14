@@ -118,7 +118,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     .padding(vertical = 8.dp), // keeps a wrapped label off the card's bottom edge
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("All 16 damage rolls", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text("All 16 rolls", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Icon(painterResource(if (showRolls) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
@@ -182,13 +182,11 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun RollsGrid(rolls: List<Int>) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        rolls.chunked(8).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                row.forEach { Text(it.toString(), Modifier.weight(1f), style = NumberStyle.copy(fontSize = 14.sp), textAlign = TextAlign.Center) }
-            }
-        }
+    // Each roll is its own item, so a line break can only fall between whole numbers.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rolls.forEach { Text(it.toString(), style = NumberStyle.copy(fontSize = 14.sp), softWrap = false) }
     }
 }
 

@@ -203,7 +203,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                 Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
                 Text(
                     breakAfterHyphen(state.name), Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
-                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, // wraps fully, never clipped
+                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, textAlign = androidx.compose.ui.text.style.TextAlign.Start, // wraps fully, never clipped
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }
                 StatusBadge(s.isUpcoming)

@@ -40,7 +40,7 @@ fun PokemonListRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 Text(number.toString(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.cardTitle, textAlign = androidx.compose.ui.text.style.TextAlign.Start, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             // FlowRow: a second type wraps to its own line instead of being ellipsized.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }

@@ -83,8 +83,10 @@ fun SegmentedControl(
     val labelStyle = MaterialTheme.pokiType.pixel16
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        val widths = options.map { measurer.measure(it.uppercase(), labelStyle, maxLines = 1).size.width.toFloat() }
-        val extra = with(density) { (SEGMENT_SLACK + if (showCheck) CHECK_ICON + CHECK_GAP else 0.dp).toPx() }
+        // Only the selected segment shows the check, so only its label is widened by it.
+        val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
+        val widths = options.mapIndexed { i, o -> measurer.measure(o.uppercase(), labelStyle, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f }
+        val extra = with(density) { SEGMENT_SLACK.toPx() }
         val track = with(density) { ((TRACK_BORDER + TRACK_PADDING) * 2).toPx() }
         val cols = if (!allowStack) options.size else segmentColumns(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
         val sideBySide = cols >= options.size
