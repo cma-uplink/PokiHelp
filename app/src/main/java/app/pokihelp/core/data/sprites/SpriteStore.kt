@@ -26,6 +26,17 @@ private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0
 /** Saved Pokémon pictures under [dir] (`filesDir/sprites`, which the system never clears): `<set>/<id>.png` plus `<set>/missing.txt`. */
 class SpriteStore(private val dir: File) {
     fun file(set: SpriteSet, id: String): File = File(dir, "${set.folder}/$id.png")
+
+    /** The saved file for a Showdown sprite URL ([SpriteSet.url]); null when it isn't saved or isn't a sprite URL. */
+    fun localFile(url: String): File? {
+        val prefix = "${Sprites.BASE}/"
+        if (!url.startsWith(prefix)) return null
+        val parts = url.removePrefix(prefix).split('/', limit = 2)
+        if (parts.size != 2) return null
+        val set = SpriteSet.entries.firstOrNull { it.folder == parts[0] } ?: return null
+        val id = parts[1].removeSuffix(".png").takeIf { it != parts[1] && isSafeSpriteId(it) } ?: return null
+        return file(set, id).takeIf { it.isFile }
+    }
     private fun folder(set: SpriteSet) = File(dir, set.folder)
     private fun missingFile(set: SpriteSet) = File(dir, "${set.folder}/missing.txt")
 

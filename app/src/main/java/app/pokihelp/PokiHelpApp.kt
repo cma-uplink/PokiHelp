@@ -3,8 +3,12 @@ package app.pokihelp
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import app.pokihelp.core.data.sprites.SpriteFileMapper
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 
-class PokiHelpApp : Application() {
+class PokiHelpApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -24,4 +28,8 @@ class PokiHelpApp : Application() {
             override fun onActivityDestroyed(activity: Activity) = Unit
         })
     }
+
+    /** Coil's default loader plus one mapper: saved Pokémon pictures load from disk before the network. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context).components { add(SpriteFileMapper(container.spriteStore)) }.build()
 }

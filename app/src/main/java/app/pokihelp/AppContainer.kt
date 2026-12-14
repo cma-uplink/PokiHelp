@@ -7,6 +7,7 @@ import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.data.settingsDataStore
+import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
 import app.pokihelp.core.data.update.ApkDownloader
 import app.pokihelp.core.data.update.ApkInstaller
@@ -15,6 +16,7 @@ import app.pokihelp.core.data.update.UpdateController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -35,8 +37,14 @@ class AppContainer(context: Context) {
 
     val preferences = Preferences(context.settingsDataStore)
     val teams = TeamsStore(context.teamsDataStore)
+    val spriteStore = SpriteStore(File(context.filesDir, "sprites"))
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    init {
+        // Known gen5 404s from earlier runs, so slots go straight to the HOME picture.
+        appScope.launch(Dispatchers.IO) { spriteStore.seedGen5Missing() }
+    }
     val teamSaver = TeamSaver(teams, appScope)
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
