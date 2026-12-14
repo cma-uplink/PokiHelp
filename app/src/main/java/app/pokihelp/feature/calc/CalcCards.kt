@@ -59,7 +59,6 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteDisc
-import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -170,7 +169,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, style = SpriteStyle.Smooth, contentDescription = null)
+            SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, contentDescription = null)
             Column {
                 Text(breakAfterHyphen(view.species.name), Modifier.realName(view.species.name), style = MaterialTheme.typography.titleMedium)
                 Text(
