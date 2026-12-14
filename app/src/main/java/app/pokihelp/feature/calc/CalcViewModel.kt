@@ -9,6 +9,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class CalcSide { ATTACKER, DEFENDER }
 
@@ -56,6 +58,10 @@ interface CalcActions {
     fun onSave() {}
     fun onLoad(inputs: CalcInputs) {}
     fun onClearHistory() {}
+
+    /** Reverse calc for [inputs]; computed off the main thread. Null in previews. */
+    suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult? = null
+    fun onApplyBuild(side: CalcSide, plan: SpPlan) {}
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -163,6 +169,15 @@ class CalcViewModel(
     override fun onCompare() = edit { it.copy(compare = it.attacker) }
     override fun onSwapCompare() = edit { i -> i.compare?.let { i.copy(attacker = it, compare = i.attacker) } ?: i }
     override fun onCloseCompare() = edit { it.copy(compare = null) }
+
+    override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
+        withContext(Dispatchers.Default) { reverseCalc(data, inputs, goal, hits) }
+
+    override fun onApplyBuild(side: CalcSide, plan: SpPlan) {
+        val r = data.rules
+        if (Stat.entries.any { plan.sp[it] !in 0..r.maxSpPerStat } || plan.sp.total > r.maxSpTotal) return
+        editSide(side) { it.copy(nature = plan.nature, sp = plan.sp) }
+    }
 
     /** Read-change-write of the saved list. [change] returns null to write nothing. False on a disk error, an unreadable list or no write. */
     private suspend fun editSaved(change: (SavedCalcList) -> SavedCalcList?): Boolean {

@@ -380,4 +380,15 @@ class CalcViewModelTest {
         assertEquals("not json", saved.flow.value)
         assertEquals(listOf(SAVE_CALC_FAILED), messages)
     }
+
+    @Test fun applyBuildSetsNatureAndSpWithinTheRules() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onApplyBuild(CalcSide.DEFENDER, SpPlan(Nature.BOLD, Stats(10, 0, 20, 0, 0, 0)))
+        assertEquals(Nature.BOLD, vm.state.value!!.inputs.defender.nature)
+        assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
+        vm.onApplyBuild(CalcSide.DEFENDER, SpPlan(Nature.BOLD, Stats(40, 0, 0, 0, 0, 0))) // over the per-stat cap: ignored
+        assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
+        assertEquals(32, vm.state.value!!.maxSpPerStat)
+    }
 }

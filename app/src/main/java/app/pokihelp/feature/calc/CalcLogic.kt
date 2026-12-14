@@ -82,6 +82,7 @@ data class CalcUiState(
     val attackerRoster: List<Species>,
     val canSwap: Boolean,
     val maxSpTotal: Int,
+    val maxSpPerStat: Int,
     val hitRange: HitRange?, // null for one-hit moves; fixed two-hit moves have min == max, so the stepper shows only when min < max
     val hits: Int,
     val speedLine: String,
@@ -310,6 +311,7 @@ fun buildState(
         attackerRoster = attackers,
         canSwap = d.moveId != null,
         maxSpTotal = data.rules.maxSpTotal,
+        maxSpPerStat = data.rules.maxSpPerStat,
         hitRange = MULTI_HIT[raw.id],
         hits = result.hits.size,
         speedLine = speedLine(aSpecies.name, statsOf(data, a, aSpecies).spe, dSpecies.name, defender.stats.spe, raw.priority, inputs.tailwind, inputs.trickRoom),
