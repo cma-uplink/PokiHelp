@@ -87,7 +87,13 @@ fun TeamEditorScreen(
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
         key = "team-$teamId-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamEditorViewModel(data, container.teams, container.teamSaver, teamId) } },
+        factory = viewModelFactory {
+            initializer {
+                // Sample usage until Release D; a broken sample file only hides the meta threats.
+                val threats = runCatching { container.samples.threatIds() }.getOrDefault(emptyList())
+                TeamEditorViewModel(data, container.teams, container.teamSaver, teamId, threats, container.preferences.format)
+            }
+        },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()

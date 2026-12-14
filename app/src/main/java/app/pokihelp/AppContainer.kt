@@ -6,6 +6,7 @@ import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.data.settingsDataStore
 import app.pokihelp.core.data.sprites.AndroidNetworkCheck
 import app.pokihelp.core.data.sprites.OkHttpSpriteFetcher
@@ -40,6 +41,7 @@ class AppContainer(context: Context) {
 
     val preferences = Preferences(context.settingsDataStore)
     val teams = TeamsStore(context.teamsDataStore)
+    val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
     val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: ~58 MB would exceed its 25 MB quota
     val sprites = SpriteDownloader(spriteStore, OkHttpSpriteFetcher(http), AndroidNetworkCheck(context))
 
