@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.foundation.layout.union
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -215,7 +217,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
                 Text(
-                    state.name, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true),
+                    breakAfterHyphen(state.name), Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true).realName(state.name),
                     style = MaterialTheme.typography.headlineMedium, color = c.onTint, // wraps fully, never clipped
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }

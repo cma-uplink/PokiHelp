@@ -132,10 +132,12 @@ private fun BigPercent(text: String, finalText: String) {
         val big = base.copy(fontSize = PERCENT_BIG.sp, lineHeight = 52.sp)
         val fits = measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width
         val size = pickPercentSize(fits, constraints.maxWidth)
+        val fits22 = measurer.measure(finalText, base.copy(fontSize = PERCENT_SMALL.sp), softWrap = false, maxLines = 1).size.width
         Text(
             text, Modifier.semantics { contentDescription = "$finalText of HP" },
             style = if (size == PERCENT_BIG) big else base.copy(fontSize = size.sp, lineHeight = 28.sp),
-            softWrap = false, maxLines = 1,
+            // Last resort at 22sp: wrap at the range separator rather than clip.
+            softWrap = size != PERCENT_BIG && fits22 > constraints.maxWidth,
         )
     }
 }
