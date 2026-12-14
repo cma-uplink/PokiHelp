@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.foundation.layout.imePadding
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -119,7 +120,7 @@ fun HomeContent(
 ) {
     if (state.loading) {
         Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), CircleShape)
+            SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), PixelShapes.c4)
             SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
             SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
         }
@@ -127,7 +128,7 @@ fun HomeContent(
     }
     val searching = state.query.isNotBlank()
     val h = Modifier.padding(horizontal = 16.dp)
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().imePadding()) {
     Box(h.padding(top = 4.dp, bottom = 8.dp)) { SearchBar(state.query, onQuery, focus) }
     LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
@@ -165,7 +166,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
         trailingIcon = if (query.isNotEmpty()) ({
             IconButton({ onQuery("") }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
         }) else null,
-        singleLine = true, shape = CircleShape,
+        singleLine = true, shape = PixelShapes.c4,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

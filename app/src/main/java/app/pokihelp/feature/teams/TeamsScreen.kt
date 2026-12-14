@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,7 +131,8 @@ fun TeamsContent(
     modifier: Modifier = Modifier,
 ) {
     val actions: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PixelButton("New team", onNew, icon = PixelIcons.plus)
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }

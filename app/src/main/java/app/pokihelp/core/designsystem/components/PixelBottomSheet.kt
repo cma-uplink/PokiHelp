@@ -1,5 +1,12 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,7 +61,8 @@ fun PixelBottomSheet(
     ) {
         Column(
             Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
-                .navigationBarsPadding(),
+                // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
             content()

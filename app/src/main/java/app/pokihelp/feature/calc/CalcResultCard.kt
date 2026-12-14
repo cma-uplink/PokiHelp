@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.ui.graphics.RectangleShape
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -16,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -84,7 +84,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val max = countUp(r.maxPercent)
     Card(
         modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
         Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
@@ -133,7 +133,7 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
     val tick = MaterialTheme.colorScheme.onPrimaryContainer
     val desc = "HP left after the hit: ${formatPercent(seg.safe * 100)} to ${formatPercent(seg.rollEnd * 100)}"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).semantics { contentDescription = desc }) {
+        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
             val x0 = size.width * seg.safe.toFloat()
             val x1 = size.width * seg.rollEnd.toFloat()
             drawRect(track)
@@ -184,7 +184,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                 OutlinedCard(
                     onClick = { onSelect(o.id) },
                     modifier = Modifier.widthIn(min = 120.dp).semantics { this.selected = on },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PixelShapes.c6,
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,7 @@ fun DexContent(
     val rows = remember(data, f) { dexRows(data, f) }
     val (species, moves, abilities, items) = rows
 
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().imePadding()) {
         PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
         PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.padding(16.dp))
         if (f.tab == DexTab.POKEMON) SegmentedControl(

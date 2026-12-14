@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,7 +120,7 @@ fun TeamEditorContent(
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     val slot = state.slots[selected]
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
@@ -153,11 +156,15 @@ fun TeamEditorContent(
     }
 }
 
+/** Six 64dp tiles plus five 6dp gaps: keeps the strip compact in landscape and on tablets. */
+private val SLOT_STRIP_MAX = 64.dp * 6 + 6.dp * 5
+
 /** Six slot tiles; the selected one is gold. */
 @Composable
 private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Capped at 64dp per tile so the strip stays compact in landscape and on tablets.
+    Row(modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = SLOT_STRIP_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         slots.forEachIndexed { i, v ->
             val on = i == selected
             PixelSurface(

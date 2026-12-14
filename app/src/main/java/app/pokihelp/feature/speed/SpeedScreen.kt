@@ -1,5 +1,9 @@
 package app.pokihelp.feature.speed
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -87,7 +91,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     var adjust by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
     val spe = i.kind == StatKind.SPE
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
@@ -241,6 +245,12 @@ private fun verdictIcon(o: Order, kind: StatKind) = when {
     else -> if (o == Order.FIRST) PixelIcons.plus else PixelIcons.minus
 }
 
+/** True when the name column keeps room for a whole word beside [valueCount] number columns; otherwise the numbers drop below the name. */
+internal fun tierNumbersBeside(widthDp: Float, valueCount: Int, fontScale: Float): Boolean {
+    val nameRoom = widthDp - 48f - valueCount * NUM_W.value - (valueCount + 1) * 8f
+    return nameRoom >= 120f * fontScale
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TierRow(e: SpeedEntry.Tier) {
@@ -250,21 +260,29 @@ private fun TierRow(e: SpeedEntry.Tier) {
     val vals = r.shownValues
     val spoken = "${s.name}. ${r.kind.label} " + vals.joinToString(", ") + "." + (verdict?.let { " $it." } ?: "")
     val showRaw = r.shown != r.raw
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val beside = tierNumbersBeside(maxWidth.value, vals.size, LocalDensity.current.fontScale)
+    val raws = r.rawValues
+    @Composable
+    fun Numbers(m: Modifier = Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        vals.forEachIndexed { idx, v -> Num(v, bold = idx == vals.lastIndex, small = if (showRaw) raws[idx] else null) }
+    }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1)
+            Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) // full name is in the row semantics
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             if (verdict != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(verdictIcon(e.vsPinned!!, r.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(verdict, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (!beside) Numbers(Modifier.fillMaxWidth().wrapContentWidth(Alignment.End))
         }
-        val raws = r.rawValues
-        vals.forEachIndexed { idx, v -> Num(v, bold = idx == vals.lastIndex, small = if (showRaw) raws[idx] else null) }
+        if (beside) Numbers()
+    }
     }
 }
 
@@ -292,7 +310,7 @@ private fun PickerSheet(roster: List<Species>, onPick: (String) -> Unit, onDismi
     val shown = remember(roster, query) { filterRoster(roster, query) }
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         PixelSearchBar(query, { query = it }, "Search Pokémon", Modifier.padding(horizontal = 16.dp))
-        LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             items(shown, key = { it.id }) { s ->
                 PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) })
             }
