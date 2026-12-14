@@ -215,10 +215,12 @@ fun PokiHelpAppUi(container: AppContainer) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
+                        // Both inset modifiers are always present and only their insets change: adding them back after Detail
+                        // (which had neither) left the padding blind to the new consume, so the start cutout was padded twice.
                         // The rail already padded the start-side bars and cutout.
-                        .then(if (rail) Modifier.consumeWindowInsets(SafeBarsInsets.only(WindowInsetsSides.Start)) else Modifier)
+                        .consumeWindowInsets(if (rail) SafeBarsInsets.only(WindowInsetsSides.Start) else NoInsets)
                         // Side bars and cutouts are padded here so wide content centres inside the safe area. Detail pads its own.
-                        .then(if (detail) Modifier else Modifier.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal))),
+                        .windowInsetsPadding(if (detail) NoInsets else SafeBarsInsets.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter,
                 ) {
             Scaffold(
@@ -364,6 +366,8 @@ internal fun topBarFit(width: Float, core: Float, search: Float, title24Room: Fl
     val title = width >= core + title16Room
     return TopBarFit(showSearch = !title && width >= core + search, showTitle = title) // search returns only once the title is gone
 }
+
+private val NoInsets = WindowInsets(0, 0, 0, 0)
 
 @Composable
 private fun MainTopBar(
