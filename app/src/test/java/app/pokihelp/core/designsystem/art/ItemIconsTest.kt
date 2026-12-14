@@ -57,6 +57,26 @@ class ItemIconsTest {
         assertFalse(icon("charcoal").pixels().sameAs(icon("mysticwater").pixels()))
     }
 
+    /** The icon's main colour: its most common one other than the ink outline (a family drawing's mid tone). */
+    private fun mainColour(id: String): Int =
+        icon(id).pixels().flatMap { it.toList() }.filter { it != 0 && it != ink }.groupingBy { it }.eachCount().maxBy { it.value }.key
+
+    private fun distance(a: Int, b: Int): Double {
+        fun ch(c: Int, s: Int) = (c shr s and 0xFF).toDouble()
+        return Math.sqrt(listOf(16, 8, 0).sumOf { s -> (ch(a, s) - ch(b, s)).let { it * it } })
+    }
+
+    /** Same-shape items that read alike at 32px: their main colours sit at least 90 apart (RGB Euclidean). */
+    @Test fun lookAlikeTintsAreFarApart() {
+        val pairs = listOf(
+            "pechaberry" to "roseliberry", "oranberry" to "passhoberry", "oranberry" to "cobaberry", "passhoberry" to "cobaberry",
+            "chestoberry" to "habanberry", "cheriberry" to "occaberry", "mistyseed" to "psychicseed",
+            "hardstone" to "silkscarf", "hardstone" to "metalcoat", "silkscarf" to "metalcoat", "spelltag" to "blackglasses",
+        )
+        val close = pairs.map { (a, b) -> "$a/$b" to distance(mainColour(a), mainColour(b)) }.filter { it.second < 90.0 }
+        assertEquals(emptyList<Pair<String, Double>>(), close)
+    }
+
     @Test fun zStonesCarryAMark() {
         val types = megaTypes.getValue("absolitez")
         assertFalse(ItemIcons.forItem("absolitez", types).pixels().sameAs(ItemIcons.forItem("absolite", types).pixels()))

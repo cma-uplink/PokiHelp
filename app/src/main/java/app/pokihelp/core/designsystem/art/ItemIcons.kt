@@ -74,11 +74,20 @@ object ItemIcons {
     private val POWDER = ramp(0xFFFFFFFF, 0xFFF0EBD8, 0xFFC8C0A0)
     private val BAG = ramp(0xFFE8C48E, 0xFFC4955A, 0xFF8A6234)
     private val GLINT = Color.White
+    // Pulled away from look-alikes of the same shape (tests: lookAlikeTintsAreFarApart).
+    private val CHERRY = ramp(0xFFD8566C, 0xFF880F24, 0xFF4E0712) // Cheri, off Occa's fire red
+    private val PEACH_PINK = ramp(0xFFFFEAF2, 0xFFFFC8DA, 0xFFDC8AA6) // Pecha, off Roseli's fairy pink
+    private val NAVY = ramp(0xFF6F86D8, 0xFF1C348C, 0xFF0E1C58) // Oran, off Passho and Coba
+    private val LAVENDER = ramp(0xFFE2D2FC, 0xFFAA82E6, 0xFF7550B4) // Chesto, off Haban's dragon blue
+    private val MIST = ramp(0xFFFFF0FA, 0xFFFFC0E8, 0xFFD886BC) // Misty Seed and terrain, off Psychic Seed
+    private val SILK = ramp(0xFFFFFFFF, 0xFFEDE8DA, 0xFFB0A991) // Silk Scarf, off Hard Stone and Metal Coat
+    private val JET = ramp(0xFF6C6878, 0xFF2A2833, 0xFF16151C) // Black Glasses, off Spell Tag
+    private val BOOSTER_TINTS = mapOf("silkscarf" to SILK, "blackglasses" to JET)
 
     private val STATUS_BERRIES = mapOf(
-        "cheri" to VoxelIcons.RED, "chesto" to VoxelIcons.INDIGO, "pecha" to PINK, "rawst" to VoxelIcons.TEAL,
+        "cheri" to CHERRY, "chesto" to LAVENDER, "pecha" to PEACH_PINK, "rawst" to VoxelIcons.TEAL,
         "aspear" to PALE_YELLOW, "persim" to CORAL, "lum" to VoxelIcons.GREEN, "sitrus" to VoxelIcons.GOLD,
-        "oran" to VoxelIcons.BLUE, "leppa" to VoxelIcons.ORANGE,
+        "oran" to NAVY, "leppa" to VoxelIcons.ORANGE,
     )
 
     /** A type's chip colour (shared by both themes) as a ramp: lighter towards white, darker towards black. */
@@ -90,11 +99,12 @@ object ItemIcons {
             val kind = id.removeSuffix("berry")
             return berry(id, RESIST[kind]?.let(::typeRamp) ?: STATUS_BERRIES[kind] ?: return null)
         }
-        BOOSTERS[id]?.let { return booster(id, typeRamp(it)) }
+        if (id == "magnet") return magnet() // a booster with its own drawing: a horseshoe magnet reads better than a charm
+        BOOSTERS[id]?.let { return booster(id, BOOSTER_TINTS[id] ?: typeRamp(it)) }
         return when (id) {
             "electricseed" -> seed(id, typeRamp("electric"))
             "grassyseed" -> seed(id, typeRamp("grass"))
-            "mistyseed" -> seed(id, typeRamp("fairy"))
+            "mistyseed" -> seed(id, MIST)
             "psychicseed" -> seed(id, typeRamp("psychic"))
             "damprock" -> rock(id, typeRamp("water"))
             "heatrock" -> rock(id, typeRamp("fire"))
@@ -295,6 +305,18 @@ object ItemIcons {
         layer(seam = true) { x, y -> if (y in 10..11 && abs(x - 15.5) <= 5.5) VoxelIcons.RED else null },
     )
 
+    /** Horseshoe magnet: a red arch with silver pole tips, opening downward. */
+    private fun magnet() = art(
+        "magnet",
+        layer { x, y ->
+            val d = hypot(x - 15.5, y - 14.0)
+            val arch = y <= 14 && d in 5.5..12.5
+            val leg = y in 15..28 && (x in 3..10 || x in 21..28)
+            if (arch || leg) VoxelIcons.RED else null
+        },
+        layer(seam = true) { x, y -> if (y in 23..28 && (x in 3..10 || x in 21..28)) VoxelIcons.STEEL else null },
+    )
+
     // ---- Staples ----------------------------------------------------------------------------------------------------
 
     private val STAPLES: Map<String, () -> ImageVector> = mapOf(
@@ -378,19 +400,23 @@ object ItemIcons {
             )
         },
         "rockyhelmet" to {
+            // A steel dome on a brim, ringed by big rock spikes that point outward like a burr.
+            val spikes = listOf(-150.0, -120.0, -90.0, -60.0, -30.0).map { deg ->
+                val a = Math.toRadians(deg); val ux = cos(a); val uy = sin(a)
+                fun at(r: Double, side: Double) = 15.5 + ux * r - uy * side to 19.5 + uy * r + ux * side
+                listOf(at(15.5, 0.0), at(7.0, 4.2), at(7.0, -4.2))
+            }
             art(
                 "rockyhelmet",
-                layer { x, y ->
+                layer { x, y -> if (spikes.any { poly(x, y, *it.toTypedArray()) }) VoxelIcons.BROWN else null },
+                layer(seam = true) { x, y ->
                     when {
-                        y in 25..28 && x in 2..29 -> VoxelIcons.STEEL.l
-                        y <= 26 && ell(x, y, 15.5, 26.5, 12.5, 17.0) -> VoxelIcons.STEEL
-                        else -> null
+                        !ell(x, y, 15.5, 19.5, 9.0, 9.0) || y > 25 -> null
+                        hypot(x - 12.0, y - 15.0) <= 1.6 -> GLINT
+                        else -> VoxelIcons.STEEL
                     }
                 },
-                layer(seam = true) { x, y ->
-                    val spike = listOf(7.5 to 9.0, 15.5 to 2.0, 23.5 to 9.0).any { (cx, tip) -> y in tip.toInt()..(tip + 7).toInt() && abs(x - cx) <= (y - tip) * 0.4 + 0.5 }
-                    if (spike) typeRamp("rock") else null
-                },
+                layer(seam = true) { x, y -> if (y in 25..27 && x in 4..27) VoxelIcons.STEEL.l else null },
             )
         },
         "weaknesspolicy" to {
@@ -442,14 +468,19 @@ object ItemIcons {
             art("redcard", layer { x, y -> if (poly(x, y, *pts)) VoxelIcons.RED else null })
         },
         "lightclay" to {
-            art("lightclay", layer { x, y ->
-                val blob = hypot(x - 10.5, y - 18.0) <= 8.0 || hypot(x - 20.5, y - 16.0) <= 8.5 || (y in 18..27 && x in 6..25 && ell(x, y, 15.5, 22.0, 11.0, 6.5))
-                when {
-                    !blob -> null
-                    ell(x, y, 11.0, 18.0, 2.0, 1.4) || ell(x, y, 20.5, 15.5, 2.0, 1.4) -> CLAY.l
-                    else -> CLAY
-                }
-            })
+            // A pale clay block in three-quarter view (light top, mid front, dark side) with a big glint.
+            art(
+                "lightclay",
+                layer { x, y ->
+                    when {
+                        poly(x, y, 3.0 to 13.5, 19.5 to 13.5, 19.5 to 28.5, 3.0 to 28.5) -> CLAY.m
+                        poly(x, y, 3.0 to 13.5, 9.5 to 7.5, 25.5 to 7.5, 19.5 to 13.5) -> CLAY.h
+                        poly(x, y, 19.5 to 13.5, 25.5 to 7.5, 25.5 to 22.5, 19.5 to 28.5) -> CLAY.l
+                        else -> null
+                    }
+                },
+                layer(seam = true) { x, y -> if (sqrt(abs(x - 24.5)) + sqrt(abs(y - 7.5)) <= 2.6) VoxelIcons.GOLD.h else null },
+            )
         },
         "expertbelt" to {
             art(
@@ -468,16 +499,15 @@ object ItemIcons {
             )
         },
         "quickclaw" to {
+            // One hooked talon: thick at a blue cuff on the bottom left, arching up and over, its point hooking down on the right.
             art(
                 "quickclaw",
                 layer { x, y ->
-                    val claw = y in 9..29 && listOf(11.0, 18.5, 26.0).any { cx ->
-                        val t = (y - 9) / 20.0
-                        abs(x - (cx - 7.0 * t * t)) <= 3.4 * (1 - t).pow(0.8) + 0.5
-                    }
-                    if (claw) VoxelIcons.CREAM else null
+                    val deg = Math.toDegrees(atan2(y - 17.0, x - 16.5)).let { if (it < 90) it + 360 else it }
+                    val t = (deg - 180.0) / 205.0
+                    if (t in 0.0..1.0 && abs(hypot(x - 16.5, y - 17.0) - 9.5) <= (8.6 * (1 - t).pow(1.1) + 1.4) / 2) VoxelIcons.CREAM else null
                 },
-                layer(seam = true) { x, y -> if (ell(x, y, 17.0, 7.5, 12.0, 5.5)) VoxelIcons.BLUE else null },
+                layer(seam = true) { x, y -> if (y in 18..27 && x in 2..13 && ell(x, y, 7.5, 22.5, 6.0, 5.5)) VoxelIcons.BLUE else null },
             )
         },
         "scopelens" to {
@@ -640,26 +670,35 @@ object ItemIcons {
             )
         },
         "terrainextender" to {
-            val gems = listOf("electric", "grass", "fairy", "psychic").map(::typeRamp)
+            // A small cut stone with a band in the four terrain colours (the seeds' colours) across its middle.
+            val bands = listOf(typeRamp("electric"), typeRamp("grass"), MIST, typeRamp("psychic"))
             art(
                 "terrainextender",
-                layer { x, y -> if (x in 3..28 && y in 4..27 && !(x in listOf(3, 28) && y in listOf(4, 27))) STONE else null },
-                layer(seam = true) { x, y ->
-                    val gx = when (x) { in 8..13 -> 0; in 18..23 -> 1; else -> -1 }
-                    val gy = when (y) { in 8..13 -> 0; in 18..23 -> 1; else -> -1 }
-                    if (gx >= 0 && gy >= 0) gems[gy * 2 + gx] else null
+                layer { x, y ->
+                    when {
+                        !poly(x, y, 8.0 to 4.0, 23.0 to 4.0, 28.0 to 9.0, 28.0 to 23.0, 23.0 to 28.0, 8.0 to 28.0, 3.0 to 23.0, 3.0 to 9.0) -> null
+                        poly(x, y, 8.0 to 4.0, 23.0 to 4.0, 26.0 to 7.0, 5.0 to 7.0) -> STONE.h
+                        else -> STONE
+                    }
                 },
+                layer(seam = true) { x, y -> if (y in 13..19 && x in 3..28) bands[((x - 3) * 4 / 26).coerceAtMost(3)] else null },
             )
         },
         "shedshell" to {
-            art("shedshell", layer { x, y ->
-                when {
-                    !ell(x, y, 15.5, 16.5, 10.5, 13.0) -> null
-                    y < 11 && abs(x - 15.5) < (11 - y) * 0.75 -> null
-                    y in listOf(13, 18, 23) && ell(x, y, 15.5, 16.5, 9.0, 13.0) -> HUSK.l
-                    else -> HUSK
-                }
-            })
+            // A shell split open and left behind: the empty lower half (shadowed inside, jagged rim) and its cap lifted off above.
+            fun zig(v: Double) = abs(((v + 30) % 4) - 2) * 0.9
+            art(
+                "shedshell",
+                layer { x, y ->
+                    when {
+                        !ell(x, y, 13.5, 19.0, 10.5, 9.5) || y < 13.5 + zig(x.toDouble()) -> null
+                        ell(x, y, 13.5, 15.5, 8.5, 2.8) -> HUSK.l
+                        abs(x - (9.0 + (y - 17) * 0.4)) < 0.6 && y in 17..20 -> HUSK.l // a crack
+                        else -> HUSK
+                    }
+                },
+                layer(seam = true) { x, y -> if (ell(x, y, 19.5, 10.5, 8.5, 7.5) && y <= 9.5 + zig(x.toDouble())) HUSK else null },
+            )
         },
     )
 
