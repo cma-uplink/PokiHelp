@@ -271,7 +271,7 @@ internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
     )
 }
 
-/** Spec 6.2: type-only matchups, with a note that abilities aren't applied. */
+/** Spec 6.2 matchups; abilities count only when every ability the species can have does it ([ABILITY_RULE_NOTE]). */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -279,7 +279,7 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String)
         groups.forEach { (m, types) -> WeaknessGroup(m, types) }
         val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
         Text(
-            "Neutral (×1) from the other $neutral types. Types only: abilities such as Levitate aren't applied.",
+            "Neutral (×1) from the other $neutral types. $ABILITY_RULE_NOTE",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

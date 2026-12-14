@@ -3,21 +3,22 @@ package app.pokihelp.feature.teams
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
-import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.TeamsStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -88,7 +89,7 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
         write(onSaved = { removed?.let(onDeleted) }) { list ->
             val i = list.indexOfFirst { it.id == id }
             // Undo brings back the newest copy, including edits still waiting to be saved.
-            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id] ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
+            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id]?.copy(folder = list[i].folder) ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
         }
     }
 
@@ -99,19 +100,65 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
     }
 
     /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
-    fun import(text: String, onOpen: (String) -> Unit): ImportResult? = importText(text, onOpen, reviewed = false)
-
-    /** [import] for a team whose notes the user already saw (scan preview): it opens straight away. */
-    fun importReviewed(text: String, onOpen: (String) -> Unit): ImportResult? = importText(text, onOpen, reviewed = true)
-
-    private fun importText(text: String, onOpen: (String) -> Unit, reviewed: Boolean): ImportResult? {
+    fun import(text: String, onOpen: (String) -> Unit): ImportResult? {
         val result = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() } ?: return null
         val id = newId()
-        write(onSaved = { if (result.notes.isEmpty() || reviewed) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
-            val names = list.map(Team::name)
-            val name = result.name?.takeIf { it !in names } ?: result.name?.let { copyName(it, names) } ?: newTeamName(names)
-            listOf(Team(id, name, result.slots + List(TEAM_SIZE - result.slots.size) { TeamSlot() })) + list
+        write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
+            listOf(teamFromImport(result, id, list.map(Team::name))) + list
         }
         return result
     }
+
+    /** Moves a team into [folder] (cleaned; blank is No folder). */
+    fun moveToFolder(id: String, folder: String) = changeFolders { teamMovedTo(it, id, cleanFolderName(folder)) }
+
+    fun renameFolder(from: String, to: String) {
+        val name = cleanFolderName(to) ?: return
+        changeFolders { folderRenamed(it, from, name) }
+    }
+
+    /** Its teams move to No folder; no team is deleted. [onDeleted] gets the ids moved, for Undo. */
+    fun deleteFolder(name: String, onDeleted: (List<String>) -> Unit = {}) {
+        var moved = emptyList<String>()
+        write(onSaved = { onDeleted(moved) }) { list ->
+            moved = list.filter { it.folder == name }.map(Team::id)
+            list.map { folderRenamed(it, name, null) }
+        }
+    }
+
+    /** Undo for [deleteFolder]: puts those teams back, unless they were moved somewhere else meanwhile. */
+    fun undoDeleteFolder(name: String, ids: List<String>) =
+        changeFolders { if (it.id in ids && it.folder == null) it.copy(folder = name) else it }
+
+    private fun changeFolders(onSaved: () -> Unit = {}, change: (Team) -> Team) {
+        write(onSaved = onSaved) { list -> list.map(change) }
+    }
+
+    /** What a backup writes: the file's text, and how many saved teams couldn't be read and so are not in it. */
+    data class Backup(val json: String, val unreadable: Int)
+
+    /** Every readable team with unsaved editor changes (the stored folder wins). Null when the store can't be read. */
+    suspend fun backupJson(): Backup? {
+        val s = store.teams.first()
+        if (s.error) return null
+        val pending = saver.pending.value
+        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }) }, s.unreadable)
+    }
+
+    /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */
+    fun restoreBackup(text: String) {
+        viewModelScope.launch {
+            when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
+                is BackupRead.Bad -> _messages.trySend(r.message)
+                is BackupRead.Ok -> {
+                    var merged: MergeResult? = null
+                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped)) } }) { list ->
+                        mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
+                    }
+                }
+            }
+        }
+    }
+
+    fun say(message: String) { _messages.trySend(message) }
 }

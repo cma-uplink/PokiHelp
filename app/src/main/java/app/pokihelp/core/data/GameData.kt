@@ -28,6 +28,9 @@ data class GameData(
     @Transient val movesById: Map<String, Move> = moves.associateBy { it.id }
     @Transient val abilitiesById: Map<String, Ability> = abilities.associateBy { it.id }
     @Transient val itemsById: Map<String, Item> = items.associateBy { it.id }
+    /** Mega Stones kept only so upcoming Megas resolve: no Pokémon in Champions can use them yet. */
+    @Transient val notInChampionsItems: Set<String> =
+        species.filter { it.isUpcoming }.mapNotNullTo(HashSet()) { it.megaItem } - species.filterNot { it.isUpcoming }.mapNotNullTo(HashSet()) { it.megaItem }
 }
 
 @Serializable

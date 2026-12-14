@@ -28,12 +28,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -124,16 +126,26 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
         clear = if (hasMove) "Remove move" to { onPick(null) } else null,
     ) { m -> MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onPick(m.id) }) }
 
-/** Shared by the team editor and the calc. [current] gets the selected look; [megaTypes] colours the Mega Stones. */
+/**
+ * Shared by the team editor and the calc. [current] gets the selected look; [megaTypes] colours the Mega Stones;
+ * [notInChampions] items are listed last, greyed out and can't be picked.
+ */
 @Composable
 internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
+    notInChampions: Set<String> = emptySet(),
 ) = PickSheet(
-    "Choose item", items, { it.id }, { it.name }, onDismiss, searchHint = "Search ${items.size} items",
+    "Choose item", remember(items, notInChampions) { items.sortedBy { it.id in notInChampions } }, { it.id }, { it.name }, onDismiss,
+    searchHint = "Search ${items.size} items",
     clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) },
 ) { item ->
-    PickRow(item.id == current, { onPick(item.id) }, leading = { ItemTile(item.id, megaTypes[item.id]) }) { muted ->
-        Text(item.name, style = MaterialTheme.pokiType.cardTitle)
+    val available = item.id !in notInChampions
+    PickRow(item.id == current, { onPick(item.id) }, enabled = available, leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) }) { muted ->
+        Text(item.name, style = MaterialTheme.pokiType.cardTitle, color = if (available) Color.Unspecified else muted)
+        if (!available) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(PixelIcons.cross, null, tint = muted)
+            Text("Not in Champions yet", style = MaterialTheme.pokiType.body, color = muted)
+        }
         // The whole description wraps: it is how the player tells items apart.
         if (item.desc.isNotEmpty()) Text(item.desc, style = MaterialTheme.pokiType.body, color = muted)
     }
@@ -157,7 +169,7 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
  */
 @Composable
 private fun PickRow(
-    selected: Boolean, onClick: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+    selected: Boolean, onClick: () -> Unit, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val body: @Composable () -> Unit = {
@@ -174,7 +186,9 @@ private fun PickRow(
     }
     // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
     val m = Modifier.fillMaxWidth().semantics { this.selected = selected }
-    if (selected) {
+    if (!enabled) {
+        Box(m.semantics { disabled() }) { body() }
+    } else if (selected) {
         PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { body() }
     } else {
         Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }

@@ -20,6 +20,7 @@ import app.pokihelp.core.data.update.UpdateController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -52,6 +53,8 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { spriteStore.seedGen5Missing() }
     }
     val teamSaver = TeamSaver(teams, appScope)
+    /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
+    val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(
         fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),

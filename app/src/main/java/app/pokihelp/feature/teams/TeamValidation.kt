@@ -21,6 +21,7 @@ fun validateTeam(team: Team, data: GameData, rosterIds: Set<String> = teamRoster
         }
         if (legalSp(data, slot.sp) != slot.sp) out += TeamWarning(i, "$name has more Stat Points than ${data.regulation} allows.")
         if (slot.item != null && slot.item !in data.itemsById) out += TeamWarning(i, "$name holds an item that is not in the game data.")
+        if (slot.item in data.notInChampionsItems) out += TeamWarning(i, "$name holds ${data.itemsById[slot.item]?.name}, which is not in Champions yet.")
         val moves = slot.moves.filterNotNull()
         if (moves.isEmpty()) out += TeamWarning(i, "$name has no moves.")
         moves.forEach { m ->

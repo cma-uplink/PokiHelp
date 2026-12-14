@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- Smarter search on Home and in the Dex: small typos still find the right Pokémon ("garchmp", "charizrd", "pikchu"), with exact matches shown first. Type filters straight into the box, like "type:fire speed>100 move:protect ability:intimidate", or use the new Filters button in the Dex to add stat, move and ability filters. On Home, a filtered search shows the strongest matches first, says how many there are, and has an "Open in Dex" link for the full list. Active filters show as chips you can tap to remove, and the box remembers your last 8 searches (with Clear all).
+- The Pokémon, move, item and ability pickers in Teams and the Damage Calc, and the Stat tiers search, forgive small typos too.
+- Item picker: the four Mega Stones that are not in Champions yet (Darkranite, Magearnite, Zeraorite and Zygardite) are greyed out, marked "Not in Champions yet" and can't be picked. A team that holds one gets a warning.
+- Compare two Pokémon: on any Pokémon's page, tap Compare and pick a second one. See their base stats side by side (the higher one is marked), who is faster at level 50, their abilities and which attack types hurt each. Swap sides or change either Pokémon any time.
+- App icon shortcuts: press and hold the PokiHelp icon to jump straight to Search, the Damage Calc or your Teams.
+- A Pokémon's Matchups tab now counts an ability when every ability it can have does the same thing, like Levitate on Rotom-Wash or Flygon.
+- Team notes: write a game plan, leads or reminders on each team's Overview.
+- Folders: group your teams into folders. Tap Move on a team to put it in a folder or start a new one; rename or delete a folder (its teams are kept and go to No folder).
+- Share as text: send a team's Showdown text to any app from the team editor.
+- Back up and restore: save all your teams to one file, and bring them back later or on a new phone. Restoring only adds teams; it never deletes yours.
+- Open teams shared from other apps: share a team's Showdown text or a pokepast.es link to PokiHelp to see the team and import it.
 - Share a team as a picture: "Share as image" in the team editor makes a pixel-style card with each Pokémon, its item, ability, nature and moves, shows it to you first, then sends it to any app.
 - Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp or plain Showdown text), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
 
