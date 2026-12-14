@@ -4,7 +4,11 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.qr.QrCode
+import app.pokihelp.feature.teams.Incoming
+import app.pokihelp.feature.teams.NOT_A_TEAM
+import app.pokihelp.feature.teams.classifyIncoming
 import app.pokihelp.feature.teams.parseShowdownTeam
+import app.pokihelp.feature.teams.readShowdownTeam
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +76,8 @@ class TeamCodeTest {
         - Body Press
     """.trimIndent()
 
+    private fun scan(code: String) = decodeTeamCode(code)?.let { readShowdownTeam(it, data) }
+
     private fun team(name: String = "Rain [VGC] Balance"): Team {
         val r = parseShowdownTeam(paste, data)
         assertEquals("the fixture must be six known Pokémon: ${r.notes}", TEAM_SIZE, r.slots.size)
@@ -83,7 +89,7 @@ class TeamCodeTest {
         val code = encodeTeamCode(t, data)
         assertTrue(code.startsWith(TEAM_CODE_PREFIX))
         assertTrue("url-safe, no padding: $code", code.removePrefix(TEAM_CODE_PREFIX).all { it.isLetterOrDigit() || it == '-' || it == '_' })
-        val back = scanTeam(code, data)!!
+        val back = scan(code)!!
         assertEquals("Rain [VGC] Balance", back.name)
         assertEquals(t.slots, back.slots)
         assertTrue(back.notes.toString(), back.notes.isEmpty())
@@ -98,19 +104,19 @@ class TeamCodeTest {
     }
 
     @Test fun blankNameStaysBlank() {
-        assertNull(scanTeam(encodeTeamCode(team(name = "  "), data), data)!!.name)
+        assertNull(scan(encodeTeamCode(team(name = "  "), data))!!.name)
     }
 
     @Test fun plainShowdownTextIsAcceptedToo() {
-        val r = scanTeam(paste, data)!!
+        val r = scan(paste)!!
         assertEquals(6, r.slots.size)
     }
 
     @Test fun nonTeamCodesAreRejected() {
-        assertNull(scanTeam("https://example.com", data))
-        assertNull(scanTeam("PKH1:not*base64!", data))
-        assertNull(scanTeam("PKH1:AAAA", data))
-        assertNull(scanTeam("", data))
+        assertNull(scan("https://example.com"))
+        assertNull(scan("PKH1:not*base64!"))
+        assertNull(scan("PKH1:AAAA"))
+        assertNull(scan(""))
     }
 
     @Test fun aCodeThatInflatesTooFarIsRejected() {
@@ -121,5 +127,16 @@ class TeamCodeTest {
         while (!d.finished()) out.write(buf, 0, d.deflate(buf))
         d.end()
         assertNull(decodeTeamCode(TEAM_CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())))
+    }
+
+    /** Scan QR feeds the shared-team preview: the classifier unpacks a PokiHelp code once, then reads it like any team. */
+    @Test fun theIncomingClassifierReadsPokiHelpCodes() {
+        val classify = { t: String -> classifyIncoming(t) { readShowdownTeam(it, data) } }
+        val found = classify(encodeTeamCode(team(), data)) as Incoming.TeamFound
+        assertEquals("Rain [VGC] Balance", found.result.name)
+        assertEquals(team().slots, found.result.slots)
+        assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("PKH1:AAAA"))
+        assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("PKH1:not*base64!"))
+        assertTrue(classify(paste) is Incoming.TeamFound)
     }
 }

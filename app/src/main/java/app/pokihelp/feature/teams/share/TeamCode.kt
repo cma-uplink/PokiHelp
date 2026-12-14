@@ -2,9 +2,7 @@ package app.pokihelp.feature.teams.share
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.feature.teams.ImportResult
 import app.pokihelp.feature.teams.formatShowdownTeam
-import app.pokihelp.feature.teams.parseShowdownTeam
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.zip.DataFormatException
@@ -60,7 +58,3 @@ fun decodeTeamCode(code: String): String? {
         inflater.end()
     }
 }
-
-/** A scanned code as a team, or null when it holds no Pokémon we know. */
-fun scanTeam(code: String, data: GameData): ImportResult? =
-    decodeTeamCode(code)?.let { parseShowdownTeam(it, data) }?.takeIf { it.slots.isNotEmpty() }

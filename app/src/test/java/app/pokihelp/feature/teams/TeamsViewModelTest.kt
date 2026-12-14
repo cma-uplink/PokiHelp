@@ -93,14 +93,4 @@ class TeamsViewModelTest {
         vm.delete("a") { removed.complete(it) }
         assertEquals("garchomp", withTimeout(5_000) { removed.await() }.team.slots[0].speciesId)
     }
-
-    @Test fun aReviewedImportOpensStraightAwayWithoutTheNotesSheet() = runBlocking {
-        val store = TeamsStore(FlakyStore())
-        val vm = TeamsViewModel(RealData.data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)))
-        val id = CompletableDeferred<String>()
-        val r = vm.importReviewed("Garchomp @ Mystery Rock\n- Earthquake") { id.complete(it) }!!
-        assertTrue(r.notes.isNotEmpty())
-        assertEquals(withTimeout(5_000) { id.await() }, store.teams.first().teams.single().id)
-        assertEquals(null, vm.imported.value)
-    }
 }

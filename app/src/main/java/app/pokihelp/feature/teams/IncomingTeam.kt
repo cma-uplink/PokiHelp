@@ -9,6 +9,7 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.feature.teams.share.decodeTeamCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +33,7 @@ import kotlin.coroutines.cancellation.CancellationException
 const val INCOMING_MAX_CHARS = 20_000
 private const val PASTE_MAX_BYTES = 100_000L
 
-const val NOT_A_TEAM = "This isn't a Showdown team. Share a team's Showdown text or a pokepast.es link."
+const val NOT_A_TEAM = "This isn't a team. Use a team's Showdown text, a PokiHelp QR code or a pokepast.es link."
 
 /** What a share or link handed us. */
 sealed interface Incoming {
@@ -50,12 +51,16 @@ private val PASTE_LINK = Regex("""https?://(?:www\.)?pokepast\.es/([0-9a-f]{8,32
 fun pokepasteRawUrl(text: String): String? = PASTE_LINK.find(text)?.groupValues?.get(1)?.let { "https://pokepast.es/$it/raw" }
 
 /**
- * [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: size, a paste link, then team text:
- * chatty text around a link ("my Garchomp team: <link>") is the link, never a misread team.
+ * [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: a PokiHelp QR code is unpacked
+ * (once, here), then size, a paste link, then team text: chatty text around a link ("my Garchomp team: <link>") is the
+ * link, never a misread team.
  */
-fun classifyIncoming(text: String?, readTeam: (String) -> ImportResult?): Incoming {
-    if (text.isNullOrBlank()) return Incoming.NotATeam(NOT_A_TEAM)
-    if (text.length > INCOMING_MAX_CHARS) return Incoming.NotATeam("That text is too long to be one team.")
+fun classifyIncoming(raw: String?, readTeam: (String) -> ImportResult?): Incoming {
+    if (raw.isNullOrBlank()) return Incoming.NotATeam(NOT_A_TEAM)
+    val tooLong = Incoming.NotATeam("That text is too long to be one team.")
+    if (raw.length > INCOMING_MAX_CHARS) return tooLong
+    val text = decodeTeamCode(raw) ?: return Incoming.NotATeam(NOT_A_TEAM)
+    if (text.length > INCOMING_MAX_CHARS) return tooLong
     pokepasteRawUrl(text)?.let { return Incoming.PasteLink(it) }
     readTeam(text)?.let { return Incoming.TeamFound(it) }
     return Incoming.NotATeam(NOT_A_TEAM)

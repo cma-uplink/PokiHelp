@@ -15,18 +15,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShareCardLayoutTest {
-    private val adv = 0.6f // a typical monospace advance; the renderer passes the font's own
+    /** Monospace at 0.6 em, wide characters (CJK, emoji) a full em, as a fallback font draws them; the renderer passes Paint.measureText. */
+    private fun ems(t: String): Float = t.codePoints().toArray().sumOf { if (it >= 0x2E80) 1.0 else 0.6 }.toFloat()
+    private val adv: CardMeasure = { t, style -> ems(t) * style.px }
+    private fun w(t: String, n: Int) = wrap(t, n.toFloat()) { it.length.toFloat() }
 
     private fun member(name: String = "Garchomp", item: String = "Life Orb", moves: List<String> = listOf("Earthquake", "Dragon Claw", "Protect", "Rock Slide")) =
         CardMember(name, "garchomp", "Dragon", "lifeorb", null, item, "Rough Skin", "Jolly Nature", moves)
 
     @Test fun wrapsByWordsWithinTheLimit() {
-        assertEquals(listOf("Parting", "Shot"), wrap("Parting Shot", 8))
-        assertEquals(listOf("Parting Shot"), wrap("Parting Shot", 12))
-        assertEquals(listOf("Necrozma-", "Dusk-Mane"), wrap("Necrozma-Dusk-Mane", 10))
-        assertEquals(listOf("Abcdefghij", "klm"), wrap("Abcdefghijklm", 10)) // only an unbreakable word splits mid-word
-        assertEquals(listOf(""), wrap("  ", 10))
-        for (t in listOf("Choice Scarf", "Draining Kiss Expanding Force", "Necrozma-Dusk-Mane")) assertTrue(wrap(t, 9).all { it.length <= 9 })
+        assertEquals(listOf("Parting", "Shot"), w("Parting Shot", 8))
+        assertEquals(listOf("Parting Shot"), w("Parting Shot", 12))
+        assertEquals(listOf("Necrozma-", "Dusk-Mane"), w("Necrozma-Dusk-Mane", 10))
+        assertEquals(listOf("Abcdefghij", "klm"), w("Abcdefghijklm", 10)) // only an unbreakable word splits mid-word
+        assertEquals(listOf(""), w("  ", 10))
+        for (t in listOf("Choice Scarf", "Draining Kiss Expanding Force", "Necrozma-Dusk-Mane")) assertTrue(w(t, 9).all { it.length <= 9 })
     }
 
     @Test fun emptySlotsAreSkipped() {
@@ -63,11 +66,38 @@ class ShareCardLayoutTest {
         val long = member(name = "Necrozma-Dusk-Mane", item = "Booster Energy Capsule", moves = listOf("Expanding Force", "Population Bomb", "Draining Kiss", "Matcha Gotcha"))
         val l = cardLayout("A very long team name that needs two lines", listOf(long, member()), adv)
         assertTrue(l.lines.count { it.style == CardText.Title } >= 2)
-        for (line in l.lines) assertTrue(line.text, line.x + textWidth(line.text, line.style, adv) <= CardSpec.WIDTH - CardSpec.MARGIN - CardSpec.PAD)
+        for (line in l.lines) assertTrue(line.text, line.x + adv(line.text, line.style) <= CardSpec.WIDTH - CardSpec.MARGIN - CardSpec.PAD)
         // Lines of one panel stay in that panel.
         for (line in l.lines.filter { it.style == CardText.Body || it.style == CardText.Name }) {
             assertTrue(line.text, l.panels.any { line.y >= it.box.y && line.y + line.style.lineHeight <= it.box.bottom })
         }
+    }
+
+    @Test fun wideTextWrapsByItsMeasuredWidthWithoutSplittingAnEmoji() {
+        val cjk = "ガブリアスとなかまたちのとてもながいチームのなまえ"
+        val emoji = "🔥🔥🔥 Fire 👨‍👩‍👧 team 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥"
+        for (name in listOf(cjk, emoji)) {
+            val l = cardLayout(name, listOf(member(name = name, moves = listOf(name))), adv)
+            for (line in l.lines) {
+                assertTrue(line.text, line.x + adv(line.text, line.style) <= CardSpec.WIDTH - CardSpec.MARGIN - CardSpec.PAD)
+                assertTrue("no lone surrogate in ${line.text}", line.text.indices.none { i ->
+                    val c = line.text[i]
+                    (c.isHighSurrogate() && (i + 1 >= line.text.length || !line.text[i + 1].isLowSurrogate())) ||
+                        (c.isLowSurrogate() && (i == 0 || !line.text[i - 1].isHighSurrogate()))
+                })
+            }
+            assertTrue(l.lines.count { it.style == CardText.Name } >= 2)
+        }
+        assertTrue(cardLayout(emoji, emptyList(), adv).lines.none { "\u200D" in it.text.takeLast(1) }) // a family emoji stays whole
+    }
+
+    @Test fun titleStopsAtTwoLinesWithAnEllipsis() {
+        val l = cardLayout(List(40) { "Rain" }.joinToString(" "), listOf(member()), adv)
+        val title = l.lines.filter { it.style == CardText.Title }
+        assertEquals(TITLE_MAX_LINES, title.size)
+        assertTrue(title.last().text.endsWith("…"))
+        assertTrue(adv(title.last().text, CardText.Title) <= CardSpec.WIDTH - 2 * CardSpec.MARGIN - 2 * CardSpec.PAD)
+        assertEquals(l.header.h, 2 * CardSpec.PAD + TITLE_MAX_LINES * CardText.Title.lineHeight)
     }
 
     @Test fun noItemMeansNoIconAndNoIndent() {
@@ -94,14 +124,15 @@ class ShareCardLayoutTest {
     @Test fun writesAPreview() {
         val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/departure_mono.otf"))
         val img0 = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        val em = img0.createGraphics().getFontMetrics(font.deriveFont(100f)).charWidth('M') / 100f
+        val g0 = img0.createGraphics()
+        val measure: CardMeasure = { t, style -> g0.getFontMetrics(font.deriveFont(style.px.toFloat())).stringWidth(t).toFloat() }
         val data = RealData.data
         val team = app.pokihelp.feature.teams.parseShowdownTeam(
             "Garchomp @ Life Orb\nAbility: Rough Skin\n- Earthquake\n- Dragon Claw\n- Protect\n- Rock Slide\n\n" +
                 "Incineroar @ Sitrus Berry\nAbility: Intimidate\n- Fake Out\n- Flare Blitz\n- Parting Shot\n- Knock Off\n\nWhimsicott\n- Tailwind", data,
         )
         val members = cardMembers(Team("t", "Sample: Rain Balance", team.slots), data)
-        val l = cardLayout("Sample: Rain Balance", members, em)
+        val l = cardLayout("Sample: Rain Balance", members, measure)
         val img = java.awt.image.BufferedImage(l.width, l.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics()
         fun box(r: CardRect, fill: Int) {
@@ -127,5 +158,19 @@ class ShareCardLayoutTest {
         java.io.File("build/art-preview").mkdirs()
         javax.imageio.ImageIO.write(img, "png", java.io.File("build/art-preview/share-card.png"))
         assertEquals(3, members.size)
+    }
+
+    @Test fun everySharedPictureGetsItsOwnFileAndOldOnesGo() {
+        val dir = java.nio.file.Files.createTempDirectory("shared").toFile()
+        val a = newShareFile(dir)
+        val b = newShareFile(dir)
+        assertTrue(a.name != b.name && a.name.startsWith("team-card-") && a.name.endsWith(".png"))
+        val now = System.currentTimeMillis()
+        val files = List(5) { i -> newShareFile(dir).apply { setLastModified(now - i * 1000L) } }
+        a.setLastModified(now - 2 * 60 * 60 * 1000L); b.setLastModified(now - 3 * 60 * 60 * 1000L)
+        val stale = staleShareFiles(dir, now).toSet()
+        assertEquals(files.take(SHARE_FILES_KEPT).toSet(), dir.listFiles()!!.toSet() - stale)
+        assertTrue(a in stale && b in stale)
+        dir.deleteRecursively()
     }
 }

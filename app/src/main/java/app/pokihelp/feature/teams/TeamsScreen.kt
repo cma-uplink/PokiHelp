@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -56,7 +57,6 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.TeamCard
 import app.pokihelp.core.designsystem.components.TeamMember
-import app.pokihelp.feature.teams.share.ScanPreviewSheet
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
@@ -83,6 +83,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var moving by rememberSaveable { mutableStateOf<String?>(null) }
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,7 +119,8 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
                 if (vm.import(text, onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
             }
         },
-        onScan = { startTeamScan(context, data, { scanned = it }) { m -> scope.launch { snackbar.showSnackbar(m) } } },
+        // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
+        onScan = { activity?.let { startTeamScan(it, container.incoming) { m -> scope.launch { snackbar.showSnackbar(m) } } } },
         onOpen = onOpenTeam,
         onRename = { renaming = it },
         onDuplicate = vm::duplicate,
@@ -145,7 +147,6 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
-    scanned?.let { text -> ScanPreviewSheet(text, data, { scanned = null; vm.importReviewed(text, onOpenTeam) }, { scanned = null }) }
     imported?.let { i -> ImportNotesSheet(i.notes, { vm.dismissImported(); onOpenTeam(i.id) }, vm::dismissImported) }
 }
 

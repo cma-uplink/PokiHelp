@@ -29,13 +29,17 @@ import coil3.request.allowHardware
 import coil3.size.Size
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Hands the shared PNG to other apps: only `cacheDir/shared/` is exposed (res/xml/share_paths.xml). */
-class ShareFileProvider : FileProvider(R.xml.share_paths)
+class ShareFileProvider : FileProvider()
 
 private val INK = PokiLightColors.outline.toArgb()
 private val PAGE = PokiLightColors.background.toArgb()
@@ -47,16 +51,27 @@ private val SHADOW = Color(0x382A1F35).compositeOver(PokiLightColors.background)
 /** A sprite and whether it is pixel art (gen5, whole-number scale) or a HOME render (smooth). */
 private class Sprite(val bitmap: Bitmap, val pixel: Boolean)
 
-/** The team as a 1080 px wide card in the light theme. Off the main thread; a missing sprite draws the silhouette. */
+/** A slow network never holds the card back: a sprite not loaded by then draws the silhouette. */
+private const val SPRITE_TIMEOUT_MS = 4_000L
+
+/**
+ * The team as a 1080 px wide card in the light theme. Off the main thread; a missing sprite draws the silhouette.
+ * Throws [IllegalStateException] when the bitmap can't be made (out of memory).
+ */
 suspend fun renderTeamCard(context: Context, team: Team, data: GameData): Bitmap {
     val members = cardMembers(team, data)
-    val sprites = withContext(Dispatchers.IO) { members.map { loadSprite(context, it.spriteId) } }
+    val sprites = withContext(Dispatchers.IO) {
+        coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId) } } }.awaitAll() }
+    }
     return withContext(Dispatchers.Default) {
         val font = context.resources.getFont(R.font.departure_mono)
         val text = Paint().apply { typeface = font; isAntiAlias = false; color = INK }
-        text.textSize = 100f
-        val layout = cardLayout(team.name, members, text.measureText("M") / 100f)
-        val bmp = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val layout = cardLayout(team.name, members) { t, style -> text.textSize = style.px.toFloat(); text.measureText(t) }
+        val bmp = try {
+            Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        } catch (e: OutOfMemoryError) {
+            throw IllegalStateException("not enough memory for the card", e)
+        }
         val c = Canvas(bmp)
         c.drawColor(PAGE)
         val fill = Paint()
@@ -144,11 +159,28 @@ private fun drawArt(c: Canvas, art: ImageVector, box: CardRect, tint: Int?) {
     bmp.recycle()
 }
 
-/** Writes the card to `cacheDir/shared/team-card.png` and opens the system share sheet. Throws IOException when the write fails. */
+/** Share files older than this are deleted, keeping the newest [SHARE_FILES_KEPT] anyway. */
+private const val SHARE_FILE_MAX_AGE_MS = 60 * 60 * 1000L
+internal const val SHARE_FILES_KEPT = 3
+
+/** A new, unique `team-card-*.png` in [dir], so an app still reading an earlier share never sees it overwritten. */
+internal fun newShareFile(dir: File): File = File.createTempFile("team-card-", ".png", dir.apply { mkdirs() })
+
+/** Old share files to delete: past [SHARE_FILE_MAX_AGE_MS], or beyond the newest [SHARE_FILES_KEPT]. */
+internal fun staleShareFiles(dir: File, now: Long): List<File> {
+    val files = dir.listFiles { f -> f.name.startsWith("team-card-") && f.name.endsWith(".png") }.orEmpty().sortedByDescending { it.lastModified() }
+    return files.filterIndexed { i, f -> i >= SHARE_FILES_KEPT || now - f.lastModified() > SHARE_FILE_MAX_AGE_MS }
+}
+
+/**
+ * Writes the card to a new file under `cacheDir/shared/` and opens the system share sheet. Throws [java.io.IOException]
+ * when the write fails and [IllegalArgumentException] when the file can't be shared.
+ */
 suspend fun shareTeamCard(context: Context, bitmap: Bitmap, title: String) {
     val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        File(dir, "team-card.png").also { f ->
+        val dir = File(context.cacheDir, "shared")
+        staleShareFiles(dir, System.currentTimeMillis()).forEach { it.delete() }
+        newShareFile(dir).also { f ->
             FileOutputStream(f).use { if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) throw java.io.IOException("PNG write failed") }
         }
     }

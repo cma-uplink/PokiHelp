@@ -13,7 +13,7 @@
 - Back up and restore: save all your teams to one file, and bring them back later or on a new phone. Restoring only adds teams; it never deletes yours.
 - Open teams shared from other apps: share a team's Showdown text or a pokepast.es link to PokiHelp to see the team and import it.
 - Share a team as a picture: "Share as image" in the team editor makes a pixel-style card with each Pokémon, its item, ability, nature and moves, shows it to you first, then sends it to any app.
-- Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp or plain Showdown text), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
+- Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp, plain Showdown text or a pokepast.es link), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
 
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.

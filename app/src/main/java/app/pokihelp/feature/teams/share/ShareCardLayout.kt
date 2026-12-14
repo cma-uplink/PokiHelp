@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.vector.VectorPath
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.feature.teams.megaTypesByItem
+import java.text.BreakIterator
 import kotlin.math.ceil
 
 /** One filled slot as the share card shows it, names already looked up. */
@@ -66,49 +67,72 @@ object CardSpec {
     const val FOOTER = "Made with PokiHelp"
 }
 
-/** Whole characters of [style] that fit [widthPx]; the font is monospace, [advanceEm] is its advance per em. */
-internal fun charsFit(widthPx: Int, style: CardText, advanceEm: Float): Int =
-    maxOf(1, (widthPx / (advanceEm * style.px)).toInt())
+/** Width in px of a text drawn in a style: the renderer passes Paint.measureText, so CJK, emoji and fallback fonts measure true. */
+typealias CardMeasure = (text: String, style: CardText) -> Float
 
-internal fun textWidth(text: String, style: CardText, advanceEm: Float): Int = ceil(text.length * advanceEm * style.px).toInt()
+/** [text] split into grapheme clusters, so a hard break never cuts a surrogate pair or an emoji sequence. */
+private fun graphemes(text: String): List<String> {
+    val it = BreakIterator.getCharacterInstance().apply { setText(text) }
+    val out = mutableListOf<String>()
+    var start = it.first()
+    var end = it.next()
+    while (end != BreakIterator.DONE) { out += text.substring(start, end); start = end; end = it.next() }
+    return out
+}
 
-/** Greedy word wrap to [max] characters. A word too long for a line breaks after a hyphen, and only past that mid-word. */
-internal fun wrap(text: String, max: Int): List<String> {
-    val pieces = text.split(' ').filter { it.isNotEmpty() }.flatMap { word ->
-        if (word.length <= max) listOf(word) else hyphenPieces(word, max)
-    }
+/**
+ * Greedy word wrap to [maxPx]. A word too wide for a line breaks after a hyphen, and only past that between graphemes
+ * (text with no spaces, like Japanese, breaks between characters).
+ */
+internal fun wrap(text: String, maxPx: Float, fits: (String) -> Float): List<String> {
+    fun ok(t: String) = fits(t) <= maxPx
+    val pieces = text.split(' ').filter { it.isNotEmpty() }.flatMap { word -> if (ok(word)) listOf(word) else hardPieces(word, ::ok) }
     val lines = mutableListOf<String>()
     var line = ""
     for (p in pieces) {
-        val glue = if (line.isEmpty() || line.endsWith('-')) "" else " "
-        if (line.isNotEmpty() && line.length + glue.length + p.length > max) { lines += line; line = p }
-        else line += glue + p
+        val next = if (line.isEmpty() || line.endsWith('-')) line + p else "$line $p"
+        if (line.isNotEmpty() && !ok(next)) { lines += line; line = p } else line = next
     }
     if (line.isNotEmpty()) lines += line
     return lines.ifEmpty { listOf("") }
 }
 
-/** "Necrozma-Dusk-Mane" -> "Necrozma-", "Dusk-Mane" (joined back without a space by [wrap]); hard chunks only when a part is still too long. */
-private fun hyphenPieces(word: String, max: Int): List<String> {
-    val parts = Regex("[^-]+-?|-").findAll(word).map { it.value }.toList()
+/** "Necrozma-Dusk-Mane" -> "Necrozma-", "Dusk-Mane" (joined back without a space by [wrap]); grapheme chunks only when a part is still too wide. */
+private fun hardPieces(word: String, ok: (String) -> Boolean): List<String> {
     val out = mutableListOf<String>()
     var cur = ""
-    for (p in parts) {
-        if (cur.isNotEmpty() && cur.length + p.length > max) { out += cur; cur = "" }
-        cur += p
-        while (cur.length > max) { out += cur.take(max); cur = cur.drop(max) }
+    for (part in Regex("[^-]+-?|-").findAll(word).map { it.value }) {
+        if (cur.isNotEmpty() && !ok(cur + part)) { out += cur; cur = "" }
+        if (ok(part)) { cur += part; continue }
+        for (g in graphemes(part)) {
+            if (cur.isNotEmpty() && !ok(cur + g)) { out += cur; cur = "" }
+            cur += g
+        }
     }
     if (cur.isNotEmpty()) out += cur
     return out
 }
 
-fun cardLayout(teamName: String, members: List<CardMember>, advanceEm: Float): CardLayout {
+/** At most [max] lines; a cut last line ends in "…", shortened by graphemes until it fits. */
+internal fun capLines(lines: List<String>, max: Int, maxPx: Float, fits: (String) -> Float): List<String> {
+    if (lines.size <= max) return lines
+    var last = graphemes(lines[max - 1])
+    while (last.isNotEmpty() && fits(last.joinToString("") + "…") > maxPx) last = last.dropLast(1)
+    return lines.take(max - 1) + (last.joinToString("").trimEnd() + "…")
+}
+
+/** The title never takes more than two lines. */
+const val TITLE_MAX_LINES = 2
+
+fun cardLayout(teamName: String, members: List<CardMember>, measure: CardMeasure): CardLayout {
     val s = CardSpec
     val lines = mutableListOf<CardLine>()
     val innerW = s.WIDTH - 2 * s.MARGIN
     var y = s.MARGIN
 
-    val title = wrap(teamName.trim().ifEmpty { "Untitled team" }, charsFit(innerW - 2 * s.PAD, CardText.Title, advanceEm))
+    val titleW = (innerW - 2 * s.PAD).toFloat()
+    val titleFits = { t: String -> measure(t, CardText.Title) }
+    val title = capLines(wrap(teamName.trim().ifEmpty { "Untitled team" }, titleW, titleFits), TITLE_MAX_LINES, titleW, titleFits)
     val header = CardRect(s.MARGIN, y, innerW, 2 * s.PAD + title.size * CardText.Title.lineHeight)
     title.forEachIndexed { i, t -> lines += CardLine(t, s.MARGIN + s.PAD, y + s.PAD + i * CardText.Title.lineHeight, CardText.Title) }
     y = header.bottom + s.GAP
@@ -118,7 +142,7 @@ fun cardLayout(teamName: String, members: List<CardMember>, advanceEm: Float): C
     val panels = members.mapIndexed { index, m ->
         val top = y + s.PAD
         fun block(text: String, x: Int, startY: Int, width: Int, style: CardText): Int {
-            val wrapped = wrap(text, charsFit(width, style, advanceEm))
+            val wrapped = wrap(text, width.toFloat()) { measure(it, style) }
             wrapped.forEachIndexed { i, t -> lines += CardLine(t, x, startY + i * style.lineHeight, style) }
             return startY + wrapped.size * style.lineHeight
         }
@@ -127,7 +151,7 @@ fun cardLayout(teamName: String, members: List<CardMember>, advanceEm: Float): C
         val item = if (m.itemId == null) null else CardRect(textX, ly, s.ICON, s.ICON)
         if (item == null) ly = block(m.itemName, textX, ly, colW, CardText.Body) else {
             val itemTextW = colW - s.ICON - s.ICON_GAP
-            val itemLines = wrap(m.itemName, charsFit(itemTextW, CardText.Body, advanceEm)).size
+            val itemLines = wrap(m.itemName, itemTextW.toFloat()) { measure(it, CardText.Body) }.size
             val itemTextY = if (itemLines == 1) ly + (s.ICON - CardText.Body.lineHeight) / 2 else ly
             block(m.itemName, textX + s.ICON + s.ICON_GAP, itemTextY, itemTextW, CardText.Body)
             ly += maxOf(s.ICON, itemLines * CardText.Body.lineHeight)
@@ -140,7 +164,7 @@ fun cardLayout(teamName: String, members: List<CardMember>, advanceEm: Float): C
         CardPanel(index, CardRect(s.MARGIN, y, innerW, h), CardRect(s.MARGIN + s.PAD, top, s.SPRITE, s.SPRITE), item).also { y += h + s.GAP }
     }
 
-    val footerX = (s.WIDTH - textWidth(s.FOOTER, CardText.Footer, advanceEm)) / 2
+    val footerX = (s.WIDTH - ceil(measure(s.FOOTER, CardText.Footer)).toInt()) / 2
     lines += CardLine(s.FOOTER, footerX, y, CardText.Footer)
     return CardLayout(s.WIDTH, y + CardText.Footer.lineHeight + s.MARGIN, header, panels, lines)
 }
