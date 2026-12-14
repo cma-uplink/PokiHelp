@@ -125,7 +125,6 @@ fun SettingsContent(
                 Text("Departure Mono, Copyright 2022-2024 Helena Zhang (SIL OFL 1.1)")
                 Text("Inter, Copyright 2020 The Inter Project Authors (SIL OFL 1.1)")
                 Text("JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors (SIL OFL 1.1)")
-                Text("Material Symbols (Apache 2.0)")
             }
         }
         item {
