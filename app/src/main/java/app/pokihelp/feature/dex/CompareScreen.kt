@@ -280,7 +280,8 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
     SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
-        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        // Gap between the two rows so the sprites don't touch.
+        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(SIDE_TAG))
                 speed.lines.forEach {
@@ -317,7 +318,7 @@ private fun SideTag(s: Species) = Box(Modifier.width(SIDE_TAG)) { SpriteSlot(s.s
 private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifier) {
     var open by rememberSaveable(s.id) { mutableStateOf<String?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.semantics { heading() }, contentDescription = name)
+        SpriteSlot(s.spriteId, s.types.first(), 24.dp, Modifier.padding(bottom = Spacing.xs).semantics { heading() }, contentDescription = name)
         abilityRows(data, s).forEach { r ->
             // Two lines of description keep the section short; tapping opens the Dex ability sheet with the full text.
             Column(
@@ -405,7 +406,8 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
     // Chip width: the widest type name in the table plus the small chip's padding and border.
     val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // Breathing room so the sprites don't sit on the first row's cells.
+        Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Spacer(Modifier.width(chipW))
             listOf(a, b).forEach { s ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { SpriteSlot(s.spriteId, s.types.first(), 24.dp, contentDescription = null) }
