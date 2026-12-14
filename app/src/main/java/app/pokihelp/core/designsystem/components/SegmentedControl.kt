@@ -1,6 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.runtime.remember
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -25,17 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.slabRampFor
-import app.pokihelp.core.designsystem.pokiColors
 
 private val TRACK_BORDER = 2.dp
 private val TRACK_PADDING = 2.dp
@@ -65,9 +62,20 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
     return List(count / c) { c } + listOfNotNull((count % c).takeIf { it > 0 })
 }
 
+/** Label sizes the segments step down through (sp at font 1.0) before they stack. */
+private val SEGMENT_LABEL_STEPS = listOf(16, 14, 12)
+/** Visible track height; the row (and each segment's target) is 48dp. */
+private val TRACK_VISUAL = 40.dp
+private val TARGET = 48.dp
+
+/** Index of the first label size (biggest first) whose labels fit side by side, or -1 when even the smallest does not. */
+internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Float>>, extraPerSegmentPx: Float, trackPaddingPx: Float): Int =
+    widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
+
 /**
- * At least 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone).
- * When the labels cannot fit side by side (narrow width or large text) the segments stack vertically, so a label is never cut.
+ * Compact segmented control: a 40dp flat track (2dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
+ * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 16 -> 14 -> 12sp
+ * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
 fun SegmentedControl(
@@ -83,50 +91,56 @@ fun SegmentedControl(
     allowStack: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
-    val ext = MaterialTheme.pokiColors
     val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.pokiType.pixel16
+    val base = MaterialTheme.pokiType.pixel16
+    val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
     val density = LocalDensity.current
-    BoxWithConstraints(modifier) {
-        // Only the selected segment shows the check, so only its label is widened by it.
+    // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
+    val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
         val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
-        val widths = options.mapIndexed { i, o -> measurer.measure(o.uppercase(), labelStyle, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f }
+        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o.uppercase(), st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
+    }
+    BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
         val track = with(density) { ((TRACK_BORDER + TRACK_PADDING) * 2).toPx() }
-        val cols = if (!allowStack) options.size else segmentColumns(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
-        val sideBySide = cols >= options.size
-        val chrome = Modifier.selectableGroup().pixelSurface(
-            shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerHighest),
-        ).padding(TRACK_PADDING)
+        val avail = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY
+        val fitIndex = segmentStyleIndex(avail, widthsPerStyle, extra, track).let { if (it < 0 && !allowStack) styles.lastIndex else it }
+        val sideBySide = fitIndex >= 0
+        val labelStyle = styles[if (sideBySide) fitIndex else 0]
+        val trackChrome = Modifier.pixelSurface(
+            shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = Color.Transparent,
+            shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
+        )
         @Composable
-        fun Segment(i: Int, label: String, m: Modifier) {
+        fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
-            Box(
-                m.then(if (on) Modifier.background(selectedContainerColor, PixelShapes.c2) else Modifier)
-                    .selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }),
-                contentAlignment = Alignment.Center,
-            ) {
+            Box(m.selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2))
                 Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
-                    PixelText(label, color = fg, spokenText = contentDescriptions?.get(i) ?: label)
+                    PixelText(label, style = labelStyle, color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
             }
         }
+        val fill = if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier
         if (sideBySide) {
-            Row(Modifier.then(if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier).heightIn(min = 52.dp).height(IntrinsicSize.Min).then(chrome)) {
-                options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight()) }
+            val visualInset = (TARGET - TRACK_VISUAL) / 2
+            Box(fill.height(TARGET).selectableGroup()) {
+                Box(Modifier.matchParentSize().padding(vertical = visualInset).then(trackChrome))
+                Row(fill.fillMaxHeight().padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
+                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight(), visualInset + TRACK_BORDER + TRACK_PADDING) }
+                }
             }
         } else {
-            Column(Modifier.fillMaxWidth().then(chrome)) {
+            val cols = segmentColumns(avail, widthsPerStyle[0], extra, track)
+            Column(Modifier.fillMaxWidth().selectableGroup().then(trackChrome).padding(TRACK_BORDER + TRACK_PADDING)) {
                 var next = 0
                 segmentRowSizes(options.size, cols).forEach { n ->
                     val row = (next until next + n).toList().also { next += n }
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                        row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) }
+                    Row(Modifier.fillMaxWidth().heightIn(min = TARGET)) {
+                        row.forEach { i -> Segment(i, options[i], Modifier.weight(1f).heightIn(min = TARGET), 2.dp) }
                     }
                 }
             }

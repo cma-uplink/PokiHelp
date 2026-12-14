@@ -5,10 +5,14 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +33,20 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 
 enum class PixelButtonStyle { Primary, Secondary }
 
-/** Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 4dp slab depth (High), 48dp tall. */
+/** Visible button height; the target stays 48dp. */
+private val BUTTON_TILE = 40.dp
+
+/**
+ * Index of the first label (longest first) whose one-line width fits [roomPx]; the last (shortest) when none does,
+ * which then wraps at spaces.
+ */
+internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitting(widthsPx, roomPx).let { if (it >= 0) it else widthsPx.lastIndex }
+
+/**
+ * Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 2dp slab (Low), 40dp tile in a 48dp target.
+ * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
+ * shown, so a word never breaks; TalkBack always hears [text]. Without a fit the label wraps at spaces.
+ */
 @Composable
 fun PixelButton(
     text: String,
@@ -39,21 +56,38 @@ fun PixelButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     pressed: Boolean = false,
-    maxLines: Int = 1,
+    maxLines: Int = Int.MAX_VALUE,
+    shorter: List<String> = emptyList(),
 ) {
     val c = MaterialTheme.colorScheme
     val fill = if (style == PixelButtonStyle.Primary) c.primaryContainer else c.surfaceContainerLowest
+    val padH = narrowPad(12.dp, 8.dp)
     PixelSurface(
-        modifier.heightIn(min = 48.dp), shape = PixelShapes.c4, color = fill,
+        modifier, shape = PixelShapes.c4, color = fill,
         contentColor = if (style == PixelButtonStyle.Primary) c.onPrimaryContainer else c.onSurface,
-        shadow = 4.dp, onClick = onClick, enabled = enabled, pressed = pressed,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, tileHeight = BUTTON_TILE,
     ) {
-        Row(
-            Modifier.align(Alignment.Center).padding(horizontal = narrowPad(16.dp, 12.dp), vertical = Spacing.sm),
+        @Composable
+        fun Label(label: String) = Row(
+            Modifier.align(Alignment.Center).padding(horizontal = padH, vertical = Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
-            PixelText(text, maxLines = maxLines)
+            PixelText(label, maxLines = maxLines, spokenText = text)
+        }
+        if (shorter.isEmpty()) Label(text)
+        else {
+            val measurer = rememberTextMeasurer()
+            val labelStyle = MaterialTheme.pokiType.pixel16
+            val density = LocalDensity.current
+            val labels = remember(text, shorter) { listOf(text) + shorter }
+            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it.uppercase(), labelStyle, softWrap = false, maxLines = 1).size.width } }
+            BoxWithConstraints(Modifier.align(Alignment.Center)) {
+                // Room for the words: tile width less the side padding and the icon with its gap.
+                val chromePx = with(density) { (padH * 2 + if (icon != null) Dense.glyph + 8.dp else 0.dp).roundToPx() }
+                val room = if (constraints.hasBoundedWidth) constraints.maxWidth - chromePx else Int.MAX_VALUE
+                Label(labels[pickButtonLabel(widths, room)])
+            }
         }
     }
 }

@@ -18,6 +18,8 @@ fun hpSegments(min: Int, max: Int, hp: Int): HpSegments =
 
 const val PERCENT_BIG = 44
 const val PERCENT_SMALL = 22
+/** Headline size on Compact phones: one step under [PERCENT_BIG]. */
+const val PERCENT_COMPACT = 32
 
-/** 44sp when the big text fits the available width (px), else 22sp. */
-fun pickPercentSize(bigWidthPx: Int, availablePx: Int): Int = if (bigWidthPx <= availablePx) PERCENT_BIG else PERCENT_SMALL
+/** [big] (44sp, or 32sp on Compact) when the big text fits the available width (px), else 22sp. */
+fun pickPercentSize(bigWidthPx: Int, availablePx: Int, big: Int = PERCENT_BIG): Int = if (bigWidthPx <= availablePx) big else PERCENT_SMALL

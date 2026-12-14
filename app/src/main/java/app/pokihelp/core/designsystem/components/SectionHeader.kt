@@ -31,6 +31,6 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector
     }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun SectionHeaderNarrow() =
-    PokiHelpTheme(darkTheme = false) { Surface { SectionHeader("Recent & favourites", icon = VoxelIcons.dex) } }
+    PokiHelpTheme(darkTheme = false) { Surface { SectionHeader("Recent and favourites", icon = VoxelIcons.dex) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SectionHeaderDark() =
     PokiHelpTheme(darkTheme = true) { Surface { SectionHeader("My teams", icon = VoxelIcons.teams) } }

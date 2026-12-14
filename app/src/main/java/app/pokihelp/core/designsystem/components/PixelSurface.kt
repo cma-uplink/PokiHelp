@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.semantics
@@ -89,12 +90,14 @@ fun PixelSurface(
     val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role, onClick = onClick ?: {})
     val tiled = tileHeight != Dp.Unspecified
     if (tiled) {
-        // The tile is the visual size; the 48dp minimum is outermost so the hit area reaches 48dp (clickable sits outside the tile).
-        val tile = Modifier.height(tileHeight).then(if (tileWidth != Dp.Unspecified) Modifier.width(tileWidth) else Modifier)
+        // The tile is the visual size (at least tileHeight, taller when its label wraps); the 48dp minimum is outermost so the
+        // hit area reaches 48dp (clickable sits outside the tile). Min constraints pass through, so a fillMaxWidth/weight caller
+        // gets a full-width tile while a wrap-content caller gets a content-width one.
+        val tile = Modifier.heightIn(min = tileHeight).then(if (tileWidth != Dp.Unspecified) Modifier.width(tileWidth) else Modifier)
         Box(
             modifier.minimumInteractiveComponentSize().then(if (onClick != null) click else Modifier)
                 .then(if (toggleState != null) Modifier.semantics { this.toggleableState = toggleState } else Modifier),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center, propagateMinConstraints = true,
         ) { Box(tile.then(surfaceMod), content = inner) }
     } else {
         Box(modifier.then(if (onClick != null) Modifier.minimumInteractiveComponentSize().then(click) else Modifier).then(surfaceMod), content = inner)

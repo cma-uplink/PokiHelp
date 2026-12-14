@@ -19,6 +19,11 @@ private fun isShortTail(tail: String) = tail.length < MIN_TAIL && tail.none { it
 fun breakAfterHyphen(name: String): String =
     HYPHEN.replace(name) { m -> if (isShortTail(name.substring(m.range.last + 1))) "\u2060-\u2060" else "\u2060-\u200B" }
 
+private val PARENS = Regex("\\([^)]*\\)")
+
+/** Display-only: spaces inside "(…)" become no-break spaces, so a parenthetical wraps as one piece ("Adamant" / "(+Atk −SpA)"). */
+fun keepParensTogether(text: String): String = PARENS.replace(text) { it.value.replace(' ', '\u00A0') }
+
 /** Semantics text is the real name, never the joiner-laden display string. */
 fun Modifier.realName(name: String): Modifier = clearAndSetSemantics { text = AnnotatedString(name) }
 

@@ -21,7 +21,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 
-/** 32dp c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and the night glow. */
+/** 32dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and the night glow. */
 @Composable
 fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -32,9 +32,10 @@ fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modif
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = Dense.chipTile, glow = selected,
         toggleState = androidx.compose.ui.state.ToggleableState(selected),
     ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Long labels wrap at spaces and the tile grows (never an ellipsis).
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
-            PixelText(label)
+            PixelText(label, maxLines = Int.MAX_VALUE)
         }
     }
 }

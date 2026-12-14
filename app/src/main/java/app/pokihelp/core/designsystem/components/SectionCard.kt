@@ -3,6 +3,8 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +20,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 
 /** Section header in Silkscreen 16 (handoff: section headers) on a PixelCard. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SectionCard(
     title: String?,
@@ -28,16 +31,17 @@ fun SectionCard(
 ) {
     PixelCard(modifier) {
         if (title != null || trailing != null) {
-            Row(
-                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            // FlowRow: the trailing piece drops below a long title instead of squeezing it; the title wraps at words, never ellipsizes.
+            FlowRow(
+                Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = if (title != null) Arrangement.SpaceBetween else Arrangement.End,
             ) {
                 if (title != null) Row(
-                    Modifier.weight(1f, fill = false).semantics(mergeDescendants = true) { heading() },
+                    Modifier.semantics(mergeDescendants = true) { heading() },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     if (icon != null) VoxelIcon(icon, null)
-                    PixelText(title)
+                    PixelText(title, Modifier.weight(1f, fill = false), maxLines = Int.MAX_VALUE)
                 }
                 trailing?.invoke()
             }

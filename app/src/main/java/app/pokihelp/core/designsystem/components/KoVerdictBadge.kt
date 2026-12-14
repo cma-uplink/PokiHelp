@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.scaledBy
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -27,9 +29,9 @@ import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 
-/** Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). */
+/** Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label, slim padding (summary cards). */
 @Composable
-fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier) {
+fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val (bg, fg, icon) = when (kind) {
@@ -42,11 +44,11 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
             shape = PixelShapes.c2, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
-        ).padding(horizontal = 8.dp, vertical = 6.dp),
+        ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PixelImage(icon, 16, 16.dp, null, tint = fg)
-        Text(text.uppercase(), style = MaterialTheme.pokiType.pixel16, color = fg, maxLines = 1)
+        Text(text.uppercase(), style = MaterialTheme.pokiType.pixel16.let { if (compact) it.scaledBy(12f / 16f) else it }, color = fg, maxLines = 1)
     }
 }
 

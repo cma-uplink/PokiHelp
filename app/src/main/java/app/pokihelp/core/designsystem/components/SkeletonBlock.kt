@@ -22,7 +22,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
@@ -35,6 +38,9 @@ import kotlinx.coroutines.delay
 /** Left edge, as a fraction of the width, of the lighter band in skeleton frame [frame]: one quarter per frame, wrapping after 4. */
 internal fun skeletonBandStart(frame: Int): Float = (frame % 4) / 4f
 
+/** The band is lighter than the block in both themes: at night the container steps get darker, so lift toward onSurface. */
+internal fun skeletonBand(block: Color, high: Color, onSurface: Color, dark: Boolean): Color = if (dark) lerp(block, onSurface, 0.12f) else high
+
 /** Size it with [modifier]. A surfaceContainerHighest block; a band a quarter wide steps across in 4 frames. Static under reduced motion. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) {
@@ -42,10 +48,11 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) 
     val reduced = rememberReducedMotion()
     var frame by remember { mutableIntStateOf(0) }
     if (!reduced) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); frame = (frame + 1) % 4 } }
+    val band = skeletonBand(c.surfaceContainerHighest, c.surfaceContainerHigh, c.onSurface, dark = c.surface.luminance() < 0.5f)
     Box(
         modifier.clip(shape).background(c.surfaceContainerHighest).drawBehind {
             if (!reduced) drawRect(
-                c.surfaceContainerHigh, Offset(round(skeletonBandStart(frame) * size.width), 0f), Size(round(size.width / 4f), size.height),
+                band, Offset(round(skeletonBandStart(frame) * size.width), 0f), Size(round(size.width / 4f), size.height),
             )
         },
     )

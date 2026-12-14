@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,7 +21,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -42,7 +40,7 @@ fun MoveCategoryTile(category: String, modifier: Modifier = Modifier, size: Dp =
         else -> MoveCategoryColors.Status to PixelIcons.status
     }
     Box(modifier.size(size).background(fill, PixelShapes.c2).semantics { contentDescription = category }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MoveCategoryColors.OnTile)
+        PixelIcon(icon, null, tint = MoveCategoryColors.OnTile)
     }
 }
 
@@ -58,7 +56,7 @@ fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: 
     ) {
         MoveCategoryTile(category)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(name, style = t.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(breakAfterHyphen(name), Modifier.realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
             TypeChip(type, size = ChipSize.Sm)
         }
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
