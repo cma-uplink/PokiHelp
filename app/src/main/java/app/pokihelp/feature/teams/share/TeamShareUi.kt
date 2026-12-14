@@ -71,6 +71,7 @@ private enum class ShareSheet { IMAGE, QR }
 
 const val NEEDS_A_POKEMON = "Add a Pokémon first, then share the team."
 const val SCANNER_UNAVAILABLE = "Scanning needs Google Play services, which isn't available here. Paste the team as text instead."
+const val SCANNER_DOWNLOAD_FAILED = "Couldn't download the scanner. Check your connection and try again, or paste the team as text."
 const val SCANNER_DOWNLOADING = "The scanner is still downloading. Try again in a minute."
 const val SHARE_FAILED = "Couldn't share the picture. Try again."
 
@@ -214,6 +215,8 @@ fun startTeamScan(activity: Activity, incoming: MutableStateFlow<String?>, onMes
         // that silently waits on the download, so the next tap works.
         fun download() {
             installer.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+                // No network or no space: say the scanner can't be fetched instead of "try again" forever.
+                .addOnFailureListener(activity) { onMessage(SCANNER_DOWNLOAD_FAILED) }
             onMessage(SCANNER_DOWNLOADING)
         }
         // Every listener that can message is tied to the activity: dropped when it stops, so a gone activity is never kept alive or messaged.

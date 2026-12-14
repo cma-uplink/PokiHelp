@@ -147,13 +147,14 @@ fun DexContent(
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(focusRequests) {
         focusRequests.collect {
-            runCatching { grid.scrollToItem(0) }
+            // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
+            if (grid.layoutInfo.totalItemsCount > 0) runCatching { grid.scrollToItem(0) }
             for (frame in 0 until 10) {
                 if (focused) break
                 runCatching { focus.requestFocus() }
                 withFrameNanos {}
             }
-            keyboard?.show()
+            if (focused) keyboard?.show()
         }
     }
     var filterSheet by rememberSaveable { mutableStateOf(false) }

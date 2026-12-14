@@ -54,8 +54,11 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
-                    Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+                    // Types sit under the name: beside it, two chips squeeze long names into mid-word breaks on narrow screens.
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(s.name, style = MaterialTheme.typography.titleMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    }
                 }
             }
         }

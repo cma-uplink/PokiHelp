@@ -189,9 +189,11 @@ internal fun backupMessage(unreadable: Int): String = when (unreadable) {
 @Composable
 internal fun TeamExportRow(
     onCopy: () -> Unit, onShareText: () -> Unit, modifier: Modifier = Modifier, onShareImage: (() -> Unit)? = null, onShowQr: (() -> Unit)? = null,
+    iconOnly: Boolean = false,
 ) = Box(modifier) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    PixelButton("Share", { menu = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.share, spokenText = "Share team")
+    if (iconOnly) PixelIconButton(ShareIcons.share, "Share team", { menu = true })
+    else PixelButton("Share", { menu = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.share, spokenText = "Share team")
     if (menu) ActionSheet("Share team", listOfNotNull(
         SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
         SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),

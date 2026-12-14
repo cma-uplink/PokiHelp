@@ -10,12 +10,12 @@
 - App icon shortcuts: press and hold the PokiHelp icon to jump straight to Search, the Damage Calc or your Teams.
 - A Pokémon's Matchups tab now counts an ability when every ability it can have does the same thing, like Levitate on Rotom-Wash or Flygon.
 - Team notes: write a game plan, leads or reminders on each team's Overview.
-- Folders: group your teams into folders. Tap Move on a team to put it in a folder or start a new one; rename or delete a folder (its teams are kept and go to No folder).
+- Folders: group your teams into folders. Use a team's options button, then Move to folder, to put it in a folder or start a new one; rename or delete a folder (its teams are kept and go to No folder).
 - Share as text: send a team's Showdown text to any app from the team editor.
 - Back up and restore: save all your teams to one file, and bring them back later or on a new phone. Restoring only adds teams; it never deletes yours.
 - Open teams shared from other apps: share a team's Showdown text or a pokepast.es link to PokiHelp to see the team and import it.
 - Share a team as a picture: "Share as image" in the team editor makes a pixel-style card with each Pokémon, its item, ability, nature and moves, shows it to you first, then sends it to any app.
-- Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp, plain Showdown text or a pokepast.es link), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
+- Share a team by QR code: Share, then "Show QR code", in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp, plain Showdown text or a pokepast.es link), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
 - Tidier team editor: one Share button beside the team name opens a list (Copy Showdown text, Share as text, Share as image, Show QR code), each with a short line on what it does.
 - Tidier My Teams: each team has one options button (Rename, Duplicate, Move to folder, Delete), folder headings show how many teams they hold with their own options button, and Back up and Restore sit behind a More button.
 - The Pokémon picker in the Damage Calc, Compare and Counters now has a title and the app's pixel search box, and the calc's move picker matches the other sheets.

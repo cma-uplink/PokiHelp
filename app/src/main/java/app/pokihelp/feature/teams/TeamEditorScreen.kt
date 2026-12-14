@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -175,7 +176,9 @@ fun TeamEditorContent(
             // One Share button beside the name keeps the header to a single row.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 TeamNameField(state.team.name, actions::onRename, Modifier.weight(1f))
-                TeamExportRow(onExport, onShareText, onShareImage = onShareImage, onShowQr = onShowQr)
+                // Narrow or large-font screens: an icon-only Share leaves the name room to show in full.
+                val cfg = LocalConfiguration.current
+                TeamExportRow(onExport, onShareText, onShareImage = onShareImage, onShowQr = onShowQr, iconOnly = cfg.screenWidthDp / cfg.fontScale < 360f)
             }
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
