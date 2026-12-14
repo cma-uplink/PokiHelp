@@ -55,8 +55,8 @@ val PokiLightExtended = PokiExtendedColors(
     onWarning = Color(0xFFFFF9EC),
     warningContainer = Color(0xFFFFE07D),
     onWarningContainer = Color(0xFF3A2900),
-    shadow = Color(0xFF2A1F35),
-    cardShadow = Color(0xFFC7B28A),
+    shadow = Color(0x382A1F35), // HD: the ink at 22%
+    cardShadow = Color(0x382A1F35),
     bevelHi = Color(0x8CFFFFFF),
     bevelLo = Color(0x1F000000),
     slabFill = Color(0xFFFFF9EC), slabHi = Color(0xFFFFFFFF), slabStep1 = Color(0xFFD8C49C), slabStep2 = Color(0xFFB8A585),
@@ -112,8 +112,8 @@ val PokiDarkExtended = PokiExtendedColors(
     onWarning = Color(0xFF2A1F00),
     warningContainer = Color(0xFF57440B),
     onWarningContainer = Color(0xFFFFEFB5),
-    shadow = Color(0xFF04051A),
-    cardShadow = Color(0xFF04051A),
+    shadow = Color(0x73000000), // HD: black at 45%
+    cardShadow = Color(0x73000000),
     bevelHi = Color(0x24FFFFFF),
     bevelLo = Color(0x59000000),
     slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF0B0D26),

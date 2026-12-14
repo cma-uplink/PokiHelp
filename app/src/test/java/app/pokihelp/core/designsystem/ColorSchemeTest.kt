@@ -62,4 +62,10 @@ class ColorSchemeTest {
             Preferences::class.java.declaredFields.map { it.name.lowercase() }
         assertTrue(names.none { "dynamic" in it })
     }
+
+    /** HD spec §2: hard shadows soften to the ink at 22% in light and black at 45% in dark. */
+    @Test fun hdShadowsAreTranslucent() {
+        for (e in listOf(PokiLightExtended.shadow, PokiLightExtended.cardShadow)) assertEquals(Color(0x382A1F35), e)
+        for (e in listOf(PokiDarkExtended.shadow, PokiDarkExtended.cardShadow)) assertEquals(Color(0x73000000), e)
+    }
 }

@@ -56,17 +56,17 @@ private fun DrawScope.drawSlab(shape: PixelCornerShape, depth: SlabDepth, ramp: 
     }
 }
 
-/** 3dp highlight band along the top, just inside the 2dp border. */
+/** 3dp highlight band along the top, just inside the border. */
 private fun DrawScope.drawTopHighlight(shape: PixelCornerShape, color: Color) {
-    val b = 2.dp.snapPx(density)
+    val b = PixelLines.outline.snapPx(density)
     clipPath(shape.path(size, density, b)) {
         drawRect(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, b + 3.dp.snapPx(density)))
     }
 }
 
-/** 1dp line just inside the 2dp border along the top (follows the stepped corners). */
+/** 1dp line just inside the border along the top (follows the stepped corners). */
 private fun DrawScope.drawTopEdge(shape: PixelCornerShape, color: Color) {
-    val b = 2.dp.snapPx(density)
+    val b = PixelLines.outline.snapPx(density)
     clipPath(shape.path(size, density, b)) {
         drawRect(color, androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Size(size.width, b + 1.dp.snapPx(density)))
     }
@@ -92,7 +92,7 @@ private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, i
 }
 
 /** 2dp border that follows the stepped outline exactly (a filled ring, no stroke joins). */
-fun Modifier.pixelBorder(width: Dp = 2.dp, color: Color, shape: PixelCornerShape): Modifier =
+fun Modifier.pixelBorder(width: Dp = PixelLines.outline, color: Color, shape: PixelCornerShape): Modifier =
     drawBehind { drawBorder(shape, width, color) }
 
 /** Same shape drawn offset +x/+y behind the element. No blur. */
@@ -100,8 +100,8 @@ fun Modifier.hardShadow(offset: Dp, color: Color, shape: PixelCornerShape): Modi
     drawBehind { drawShadow(shape, offset, color) }
 
 /** Highlight on top + left, shade on bottom + right, drawn [inset] inside the edge. */
-fun Modifier.pixelBevel(hi: Color, lo: Color, shape: PixelCornerShape, inset: Dp = 2.dp): Modifier =
-    drawBehind { drawBevel(shape, hi, lo, inset, 2.dp) }
+fun Modifier.pixelBevel(hi: Color, lo: Color, shape: PixelCornerShape, inset: Dp = PixelLines.outline): Modifier =
+    drawBehind { drawBevel(shape, hi, lo, inset, PixelLines.outline) }
 
 /**
  * Raised pixel surface: shadow, fill, bevel, border. [pressProgress] (0..1, from [rememberPixelPressed]) slides the
@@ -146,10 +146,10 @@ fun Modifier.pixelSurface(
             if (slab && enabled) drawTopHighlight(shape, if (pressProgress >= 0.5f) ramp!!.step1 else ramp!!.hi)
             else if (bevel && enabled) {
                 val down = pressProgress >= 0.5f
-                drawBevel(shape, if (down) bevelLo else bevelHi, if (down) bevelHi else bevelLo, 2.dp, 2.dp)
+                drawBevel(shape, if (down) bevelLo else bevelHi, if (down) bevelHi else bevelLo, PixelLines.outline, PixelLines.outline)
             }
             if (enabled && edgeColor.isSpecified && pressProgress < 0.5f) drawTopEdge(shape, edgeColor)
-            drawBorder(shape, 2.dp, borderColor)
+            drawBorder(shape, PixelLines.outline, borderColor)
             // Hard 1dp ring outside the border, stepped like the shape: no blur.
             if (enabled && glowColor.isSpecified) drawPath(ring(shape, -(1.dp.snapPx(density)), 0f), glowColor)
         }

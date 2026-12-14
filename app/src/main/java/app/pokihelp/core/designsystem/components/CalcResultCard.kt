@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +50,7 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
             Text("HP", style = MaterialTheme.pokiType.label, color = HpBarColors.RollA)
         }
         Canvas(Modifier.weight(1f).height(20.dp)) {
-            val b = kotlin.math.round(2.dp.toPx())
+            val b = kotlin.math.round(PixelLines.outline.toPx()).coerceAtLeast(1f)
             drawRect(HpBarColors.Ink)
             val l = b; val t = b; val w = size.width - 2 * b; val h = size.height - 2 * b
             drawRect(HpBarColors.Track, Offset(l, t), Size(w, h))
@@ -61,7 +62,10 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
                 var x = l + x0; var i = 0
                 while (x < l + x1) { drawRect(if (i % 2 == 0) HpBarColors.RollA else HpBarColors.RollB, Offset(x, t), Size(stripe, h)); x += stripe; i++ }
             }
-            if (sitrusTick) drawRect(HpBarColors.Ink, Offset(l + w / 2 - b / 2, 0f), Size(b, size.height))
+            if (sitrusTick) {
+                val tick = kotlin.math.round(2.dp.toPx())
+                drawRect(HpBarColors.Ink, Offset(l + w / 2 - tick / 2, 0f), Size(tick, size.height))
+            }
         }
     }
 }

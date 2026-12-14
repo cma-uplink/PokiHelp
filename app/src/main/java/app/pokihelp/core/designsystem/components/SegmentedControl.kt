@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
@@ -37,7 +38,7 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
 
-private val TRACK_BORDER = 2.dp
+private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 2.dp
 private val CHECK_ICON = 16.dp // PixelIcon default size
 private val CHECK_GAP = 4.dp // spacedBy gap between check and label
@@ -76,7 +77,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
     widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
 
 /**
- * Compact segmented control: a 40dp flat track (2dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
+ * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
  * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */

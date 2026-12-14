@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -59,7 +60,7 @@ internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boo
 }
 
 /**
- * M3 tab row restyled: label-style words as written, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule.
+ * M3 tab row restyled: label-style words as written, a square 4dp gold block under the selected tab, a 1dp outlineVariant rule.
  * The block wipes in over [PokiMotion.tabWipeFrames] hard frames (snaps under reduced motion); no sliding indicator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +68,7 @@ internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boo
 fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, scrollable: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(2.dp).background(c.outlineVariant)) }
+    val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(PixelLines.outline).background(c.outlineVariant)) }
     val fire = rememberFeedback()
     val content: @Composable () -> Unit = {
         tabs.forEachIndexed { i, t ->

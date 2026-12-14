@@ -49,7 +49,7 @@ import app.pokihelp.core.designsystem.rememberFeedback
 
 /**
  * The one raised pixel element every control is made of: a stepped slab side (depth from [shadow]: 0 flat, up to 2dp Low, more High),
- * fill, top highlight and 2dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
+ * fill, top highlight and 1dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
  * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab, and [feedback] fires once per click.
  * [edge]: night-mode top-edge line (cards). [glow]: night-mode selected ring.
  */
@@ -108,7 +108,7 @@ fun PixelSurface(
     }
 }
 
-/** c6 card on a High slab (4dp), compact padding (spec §6). Selected item cards get a 2dp primary border and, at night, the glow. */
+/** c6 card on a High slab (4dp), compact padding (spec §6). Selected item cards get a 1dp primary border and, at night, the glow. */
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,

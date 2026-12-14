@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -37,7 +38,7 @@ internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetP
 }
 
 /**
- * Square pixel switch (spec §4): ON / OFF word, then a 40x24dp track with a 2dp outline and a blocky 16dp knob that moves
+ * Square pixel switch (spec §4): ON / OFF word, then a 40x24dp track with a 1dp outline and a blocky 16dp knob that moves
  * in 2 steps (instantly under reduced motion). [onCheckedChange] null = display only: the row owns the toggle, as with
  * M3's `Switch(onCheckedChange = null)`, and the word is hidden from TalkBack so the state is not read twice.
  */
@@ -64,7 +65,7 @@ fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
             PixelText("On", Modifier.alpha(if (checked) 1f else 0f))
         }
         Canvas(Modifier.size(40.dp, 24.dp)) {
-            val b = round(2.dp.toPx()).coerceAtLeast(1f)
+            val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
             val inset = b + round(2.dp.toPx())
             val knob = size.height - 2 * inset
             drawRect(c.outline)

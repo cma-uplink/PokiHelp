@@ -9,28 +9,44 @@ class SlabTest {
     @Test fun highAtRestHasFourLayersBackToFront() {
         assertEquals(
             listOf(
-                SlabLayer(4f, 8f, SlabRole.Outline), SlabLayer(4f, 6f, SlabRole.Step2),
+                SlabLayer(4f, 8f, SlabRole.Outline), SlabLayer(4f, 7f, SlabRole.Step2),
                 SlabLayer(2f, 4f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1),
             ),
             slabLayers(SlabDepth.High, 0f),
         )
     }
 
-    @Test fun lowAtRestHasTwoLayers() {
-        assertEquals(listOf(SlabLayer(2f, 4f, SlabRole.Outline), SlabLayer(0f, 2f, SlabRole.Step1)), slabLayers(SlabDepth.Low, 0f))
+    @Test fun lowAtRestHasThreeLayers() {
+        assertEquals(
+            listOf(SlabLayer(2f, 4f, SlabRole.Outline), SlabLayer(1f, 3f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1)),
+            slabLayers(SlabDepth.Low, 0f),
+        )
     }
 
-    @Test fun fullyPressedLeavesOneTwoDpOutlineLine() {
-        assertEquals(listOf(SlabLayer(0f, 2f, SlabRole.Outline)), slabLayers(SlabDepth.High, 1f))
+    @Test fun fullyPressedKeepsOnlyTheLinesUnderTheSurface() {
+        // Travel is unchanged: High (4, 6), Low (2, 2). High now leaves a 1dp step over a 1dp outline.
+        assertEquals(listOf(SlabLayer(0f, 2f, SlabRole.Outline), SlabLayer(0f, 1f, SlabRole.Step2)), slabLayers(SlabDepth.High, 1f))
         assertEquals(listOf(SlabLayer(0f, 2f, SlabRole.Outline)), slabLayers(SlabDepth.Low, 1f))
     }
 
     @Test fun halfPressedKeepsOnlyLayersStillBelowTheSurface() {
         // High travel is (4, 6); at p = 0.5 the surface has moved (2, 3).
         assertEquals(
-            listOf(SlabLayer(2f, 5f, SlabRole.Outline), SlabLayer(2f, 3f, SlabRole.Step2), SlabLayer(0f, 1f, SlabRole.Step1)),
+            listOf(SlabLayer(2f, 5f, SlabRole.Outline), SlabLayer(2f, 4f, SlabRole.Step2), SlabLayer(0f, 1f, SlabRole.Step1)),
             slabLayers(SlabDepth.High, 0.5f),
         )
+    }
+
+    /** HD spec §2: same depths, but the ink outline shows as a 1dp line beyond the layer in front of it. */
+    @Test fun everySlabLineIsOneDp() {
+        for (d in listOf(SlabDepth.Low, SlabDepth.High)) {
+            val (outline, next) = slabLayers(d, 0f)
+            assertEquals(SlabRole.Outline, outline.role)
+            assertEquals("$d bottom line", 1f, outline.dy - next.dy, 0f)
+            assertTrue("$d side line", outline.dx - next.dx <= 1f)
+        }
+        assertEquals(4f to 6f, slabTravel(SlabDepth.High))
+        assertEquals(2f to 2f, slabTravel(SlabDepth.Low))
     }
 
     @Test fun noneHasNoLayersAndNoTravel() {
