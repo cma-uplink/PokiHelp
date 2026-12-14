@@ -58,6 +58,11 @@ object VoxelArt {
     fun icon(name: String, prisms: List<Prism>, size: Int, ink: Color): ImageVector {
         val g = rasterize(prisms, size, ink)
         bottomGaps[name] = g.takeLastWhile { row -> row.all { it == null } }.size
+        return fromColours(name, g)
+    }
+
+    /** A grid of colours (null = clear) as a [PixelArt.grid] vector. */
+    internal fun fromColours(name: String, g: List<List<Color?>>): ImageVector {
         val chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
         val palette = g.flatten().filterNotNull().distinct().mapIndexed { i, c -> chars[i] to c }.toMap()
         val byColor = palette.entries.associate { (k, v) -> v to k }

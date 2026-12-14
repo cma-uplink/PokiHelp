@@ -59,6 +59,8 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelNumber
+import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -76,6 +78,7 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -198,7 +201,10 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         Row(Modifier.padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             if (correct) PixelIcon(PixelIcons.check, null)
                             if (wrong) PixelIcon(PixelIcons.cross, null)
-                            Text(optionLabel(o), Modifier.padding(start = if (correct || wrong) 2.dp else 0.dp), style = MaterialTheme.typography.labelLarge)
+                            PixelNumber(
+                                optionLabel(o), LocalContentColor.current, Modifier.padding(start = if (correct || wrong) 2.dp else 0.dp),
+                                style = MaterialTheme.typography.labelLarge, contentDescription = multiplierSpoken(o),
+                            )
                         }
                     }
                 }

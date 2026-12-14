@@ -13,7 +13,8 @@ import kotlin.math.sqrt
 
 /**
  * 16x16 icons, original drawings. Names are the contract. Utility glyphs are single colour (black, tinted at the call site)
- * with 2-art-px strokes; the action glyphs in [coloured] carry their own voxel-ramp fill and a 1px ink outline (no tint).
+ * with 2-art-px strokes; the action glyphs and status marks in [coloured] carry their own voxel-ramp fill and a 1px ink outline
+ * (no tint); the [shaded] arrows are greys that the tint multiplies.
  */
 object PixelIcons {
     private fun i(name: String, vararg rows: String): ImageVector = PixelArt.icon(name, rows.toList())
@@ -127,19 +128,10 @@ object PixelIcons {
         val r = ring(14, 6.9, 4.9); val d = ring(14, 3.6, -1.0)
         i("status", shape(14, 14) { x, y -> r(x, y) || (d(x, y) && x >= 7) })
     }
-    val check by lazy {
-        b("check", "..........#", ".........##", "........##.", "#......##..", "##....##...", ".##..##....",
-            "..####.....", "...##......")
-    }
-    val cross by lazy { c("cross", bold(shape(11, 11) { x, y -> x == y || x + y == 10 }), VoxelIcons.RED) }
-    /** Blue disc with a cream "i", ink outline: a coloured action glyph. */
-    val info by lazy {
-        val disc = ring(13, 6.5, -1.0)
-        val (rows, palette) = colourise(shape(13, 13) { x, y -> disc(x, y) }, VoxelIcons.BLUE.h, VoxelIcons.BLUE.m, VoxelIcons.BLUE.l)
-        // Disc spans 1..13 on the 16-grid (centre 7): a 2px-wide dot and stem.
-        val detail = rows.mapIndexed { y, row -> String(CharArray(16) { x -> if (x in 6..7 && (y in 3..4 || y in 6..11)) 'w' else row[x] }) }
-        PixelArt.grid("info", detail, palette + ('w' to VoxelIcons.CRT))
-    }
+    // The status marks are 2.5D, drawn by [StatusArt] on every grid.
+    val check by lazy { StatusArt.check(16) }
+    val cross by lazy { StatusArt.cross(16) }
+    val info by lazy { StatusArt.info(16) }
     val gift by lazy {
         i("gift", "..###..###..", ".#..#..#..#.", "..###..###..", "############", "#....##....#",
             "############", ".#...##...#.", ".#...##...#.", ".#...##...#.", ".#...##...#.", ".#...##...#.", ".##########.")
@@ -157,13 +149,9 @@ object PixelIcons {
     val chevronUp by lazy {
         b("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
     }
-    /** Solid up arrow: the nature picker's raised-stat mark (tinted by callers, always beside the stat's name). */
-    val arrowUp by lazy { i("arrow-up", ARROW_UP) }
-    val arrowDown by lazy { i("arrow-down", ARROW_UP.reversed()) }
-    private val ARROW_UP = listOf(
-        ".....##.....", "....####....", "...######...", "..########..", ".##########.", "############",
-        "....####....", "....####....", "....####....", "....####....", "....####....", "....####....",
-    )
+    /** Solid up arrow: the raised-stat mark, shaded greys that callers tint (always beside the stat's name). */
+    val arrowUp by lazy { StatusArt.arrowUp(16) }
+    val arrowDown by lazy { StatusArt.arrowDown(16) }
     val download by lazy {
         b("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
             "....###....", ".....#.....", "...........", "#.........#", "#.........#", "###########")
@@ -182,13 +170,10 @@ object PixelIcons {
     val sparkle by lazy {
         b("sparkle", shape(11, 11) { x, y -> sqrt(abs(x - 5.0)) + sqrt(abs(y - 5.0)) <= 1.766 * 1.0 + 0.55 })
     }
-    val warn by lazy {
-        b("warn", shape(13, 11) { x, y ->
-            val half = y * 0.6
-            val l = (6 - half).roundToInt(); val r = (6 + half).roundToInt()
-            x == l || x == r || y == 10 || (x == 6 && y in 3..6) || (x == 6 && y == 8)
-        })
-    }
+    /** Weak / warning: gold triangle with an engraved "!". */
+    val warn by lazy { StatusArt.warn(16) }
+    /** Weak ×4: the triangle with "!!". */
+    val warnDouble by lazy { StatusArt.warnDouble(16) }
     val user by lazy {
         i("user", "...####...", "..#....#..", "..#....#..", "..#....#..", "...####...", "..........",
             ".########.", "#........#", "#........#", "##########")
@@ -229,10 +214,12 @@ object PixelIcons {
         i("card", "#############", "#...........#", "#.####.####.#", "#.#..#......#", "#.#..#.####.#",
             "#.####......#", "#.....####..#", "#...........#", "#############")
     }
-    val shield by lazy {
-        b("shield", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#",
-            ".#.......#.", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", ".....#.....")
-    }
+    /** Resists / survives: faceted blue shield. */
+    val shield by lazy { StatusArt.shield(16) }
+    /** Resists ×¼: two shields. */
+    val shieldDouble by lazy { StatusArt.shieldDouble(16) }
+    /** Immune: purple shield with a null sign. */
+    val immune by lazy { StatusArt.immune(16) }
     val clock by lazy {
         val r = ring(13, 6.4, 5.2)
         b("clock", shape(13, 13) { x, y -> r(x, y) || (x == 6 && y in 3..6) || (y == 6 && x in 6..8) })
@@ -243,9 +230,16 @@ object PixelIcons {
     }
 
     /** Action glyphs with their own colour: [PixelIcon] skips the tint for these (keeping only its alpha). */
-    internal val coloured: List<ImageVector> by lazy { listOf(starFilled, calc, compare, swap, refresh, copy, cross, plus, minus, info) }
+    internal val coloured: List<ImageVector> by lazy {
+        listOf(starFilled, calc, compare, swap, refresh, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
+    }
 
     internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon }
+
+    /** Shaded greys: [PixelIcon] multiplies these by the tint (keeping their light and shade) instead of filling them flat. */
+    internal val shaded: List<ImageVector> by lazy { listOf(arrowUp, arrowDown) }
+
+    internal fun isShaded(icon: ImageVector): Boolean = shaded.any { it === icon }
 
     /** Every icon by its contract name (camelCase). */
     val all: Map<String, ImageVector> by lazy {
@@ -257,6 +251,7 @@ object PixelIcons {
             "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
         )
     }
 }

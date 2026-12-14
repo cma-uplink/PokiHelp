@@ -12,11 +12,18 @@ internal object HdTwins {
         }
     }
 
+    /** 24-grid twins of the status marks ([PixelIconsMid]), for the boxes where the 32 grid would draw smaller. */
+    private val mids: Map<ImageVector, ImageVector> by lazy {
+        IdentityHashMap<ImageVector, ImageVector>().apply { PixelIconsMid.all.forEach { (name, mid) -> put(PixelIcons.all.getValue(name), mid) } }
+    }
+
     fun of(small: ImageVector): ImageVector? = twins[small]
 
-    /** The twin of [art] when it draws at least as big and within today's overhang in [targetDp], else [art] itself. */
-    fun pick(art: ImageVector, targetDp: Float, density: Float, nearest: Boolean): ImageVector {
-        val hd = of(art) ?: return art
-        return if (PixelArt.useHd(art.viewportWidth.toInt(), hd.viewportWidth.toInt(), targetDp, density, nearest)) hd else art
-    }
+    fun midOf(small: ImageVector): ImageVector? = mids[small]
+
+    /** The finest twin of [art] (32 grid, then 24) that draws at least as big and within today's overhang in [targetDp], else [art]. */
+    fun pick(art: ImageVector, targetDp: Float, density: Float, nearest: Boolean): ImageVector =
+        listOfNotNull(of(art), midOf(art)).firstOrNull {
+            PixelArt.useHd(art.viewportWidth.toInt(), it.viewportWidth.toInt(), targetDp, density, nearest)
+        } ?: art
 }

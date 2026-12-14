@@ -429,7 +429,7 @@ private fun DefenseSections(g: DefenseGroups) {
     }
     // The shield key shows once, above the first chip row that uses it.
     val keyIn = listOf(g.even, g.resisted).firstOrNull { list -> list.any { it.immune > 0 } }
-    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success) }
+    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.immune, null, tint = MaterialTheme.pokiColors.success) }
     if (g.even.isNotEmpty()) DefenseSection("Even") {
         Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
         if (keyIn === g.even) ImmuneKey()
@@ -446,7 +446,7 @@ private fun DefenseSections(g: DefenseGroups) {
 /** Shield + "A member is immune.": the key for the shield after a chip. */
 @Composable
 private fun ImmuneKey() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-    PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
+    PixelIcon(PixelIcons.immune, null, tint = MaterialTheme.pokiColors.success)
     Text("A member is immune.", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

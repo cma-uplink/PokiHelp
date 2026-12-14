@@ -9,6 +9,7 @@
 - Stat tiers: all seven stats in one bar, a small Highest/Lowest first switch above the numbers, a one-line note, and one scrolling row of Tailwind and Trick Room. The Choose Pokémon list uses the same slim rows as the Dex.
 - Home: Recent and favourites always shows whole Pokémon, never one cut off at the edge.
 - Compare redesigned: a compact header, a mirrored stat table (the higher number is marked), a two-row Speed table, and a tight damage-taken grid that shows only the types that matter, worst first, with a one-line summary of shared weaknesses.
+- New hand-drawn 3D pixel icons for weak (a gold warning sign, with "!!" for ×4), resists (a blue shield, two shields for ×¼) and immune (a purple shield with a null sign), plus matching checks, crosses, info marks and stat arrows. They are sharper on every screen. The ×2, ×½, ×¼ and ×0 numbers in Compare, the Matchups cards, the type chart and the Home quiz now use crisp pixel numbers instead of blurry font fractions.
 
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.

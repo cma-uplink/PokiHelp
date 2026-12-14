@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.depthForShadow
@@ -46,6 +47,14 @@ fun pillText(multiplier: Double): String = when (multiplier) {
     else -> throw IllegalArgumentException("Unsupported multiplier $multiplier")
 }
 
+/** What TalkBack reads for a multiplier: "4 times", "half", "quarter", "1 time". */
+fun multiplierSpoken(multiplier: Double): String = when (multiplier) {
+    0.5 -> "half"
+    0.25 -> "quarter"
+    1.0 -> "1 time"
+    else -> "${multiplier.toBigDecimal().stripTrailingZeros().toPlainString()} times"
+}
+
 /** One WeaknessGroup card: 48×32 Departure Mono pill (density pass; was 56×40), label word, type chips. An empty [types] list reads "None". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,7 +81,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ), contentAlignment = Alignment.Center) {
-            Text(pillText(multiplier), style = MaterialTheme.pokiType.number22, color = fg)
+            PixelNumber(pillText(multiplier), fg, capHeight = 13.sp, style = MaterialTheme.pokiType.number22, contentDescription = multiplierSpoken(multiplier))
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
