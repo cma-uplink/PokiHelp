@@ -19,10 +19,10 @@ class ChipSoundPlayer(context: Context) {
     private val audio: AudioManager? = context.getSystemService(AudioManager::class.java)
     private val tracks = HashMap<Feedback, AudioTrack>()
     private var lastStepNanos: Long? = null
-    private var broken = false
+    private var released = false // set by release() and by any audio failure; a released player stays silent
 
     fun play(event: Feedback) {
-        if (broken) return
+        if (released) return
         if (event == Feedback.Step) {
             val now = System.nanoTime()
             if (!ChipSynth.stepAllowed(lastStepNanos, now)) return
@@ -36,12 +36,12 @@ class ChipSoundPlayer(context: Context) {
             track.reloadStaticData()
             track.play()
         } catch (e: Exception) {
-            broken = true
             release()
         }
     }
 
     fun release() {
+        released = true
         tracks.values.forEach { runCatching { it.release() } }
         tracks.clear()
     }
@@ -65,9 +65,11 @@ class ChipSoundPlayer(context: Context) {
             .setTransferMode(AudioTrack.MODE_STATIC)
             .setBufferSizeInBytes(pcm.size * 2)
             .build()
-        if (track.write(pcm, 0, pcm.size) != pcm.size) {
+        try {
+            check(track.write(pcm, 0, pcm.size) == pcm.size) { "AudioTrack write failed" }
+        } catch (e: Exception) {
             track.release()
-            error("AudioTrack write failed")
+            throw e
         }
         return track
     }
