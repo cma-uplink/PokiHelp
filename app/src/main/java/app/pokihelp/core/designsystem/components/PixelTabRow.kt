@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -97,7 +99,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         CompositionLocalProvider(LocalRippleConfiguration provides null) { // no rounded ripple on pixel chrome
             if (!fits) ScrollingTabs(tabs, selected, onSelect, divider)
             else if (scrollable) PrimaryScrollableTabRow(selected, Modifier, containerColor = c.background, edgePadding = 16.dp, indicator = {}, divider = divider, tabs = content)
-        else PrimaryTabRow(selected, Modifier, containerColor = c.background, indicator = {}, divider = divider, tabs = content)
+            else PrimaryTabRow(selected, Modifier, containerColor = c.background, indicator = {}, divider = divider, tabs = content)
         }
     }
 }
@@ -109,9 +111,16 @@ private fun ScrollingTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val requesters = remember(tabs.size) { List(tabs.size) { BringIntoViewRequester() } }
-    LaunchedEffect(selected) { requesters.getOrNull(selected)?.bringIntoView() }
+    val scroll = rememberScrollState()
+    val lefts = remember(tabs.size) { FloatArray(tabs.size) }
+    val edge = with(LocalDensity.current) { 16.dp.toPx() }
+    LaunchedEffect(selected) {
+        // Reduced motion: jump (no animated scroll); otherwise bring the tab into view with the default scroll animation.
+        if (reduced) scroll.scrollTo((lefts.getOrElse(selected) { 0f } - edge).toInt().coerceAtLeast(0))
+        else requesters.getOrNull(selected)?.bringIntoView()
+    }
     Column {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp).selectableGroup()) {
             tabs.forEachIndexed { i, t ->
                 val on = i == selected
                 val wipe by animateFloatAsState(
@@ -120,7 +129,7 @@ private fun ScrollingTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
                     label = "tabWipe",
                 )
                 Box(
-                    Modifier.bringIntoViewRequester(requesters[i]).height(48.dp).widthIn(min = 48.dp)
+                    Modifier.bringIntoViewRequester(requesters[i]).onGloballyPositioned { lefts[i] = it.positionInParent().x }.height(48.dp).widthIn(min = 48.dp)
                         .selectable(on, role = Role.Tab, onClick = { onSelect(i) })
                         .drawBehind {
                             val h = round(4.dp.toPx())
