@@ -1,13 +1,255 @@
 package app.pokihelp.feature.battle
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.TeamPickerRow
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.ReasonList
+import app.pokihelp.ui.LocalAppContainer
 
 /** Gates the bring-4 planner and meta check (H13). SP5 sets it to true in its last commit. */
-const val BATTLE_READY = false
+const val BATTLE_READY = true
 
-/** H13, route PLANNER; the editor's "Battle plan" card. Stub until SP5. */
+const val BUILDS_NOTE = "Their builds: sample sets when known, otherwise a typical build."
+
+/** H13, route PLANNER; the editor's "Battle plan" card. */
 @Composable
-fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) =
-    ComingSoonScreen("Battle plans arrive soon", "Pick your 4 against a team.")
+fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
+    val container = LocalAppContainer.current
+    val vm: PlannerViewModel = viewModel(
+        key = "planner-$teamId-$metaIndex-${data.dataVersion}",
+        factory = viewModelFactory {
+            initializer { PlannerViewModel(data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), teamId, metaIndex) }
+        },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    val s = state
+    if (s == null) SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)) else PlannerContent(data, s, vm, vm.roster)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerActions, roster: List<Species>, modifier: Modifier = Modifier) {
+    var picking by rememberSaveable { mutableIntStateOf(-1) }
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        if (state.teams.isEmpty()) {
+            EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
+            return@Column
+        }
+        SectionCard("Your team", icon = VoxelIcons.teams) { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
+        SectionCard(
+            "Their team", icon = VoxelIcons.shield,
+            trailing = if (state.opponents.any { it.speciesId != null }) {
+                { PixelButton("Clear", actions::onClearAll, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
+            } else null,
+        ) {
+            OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
+            SubHeading("Load a sample team")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                state.metaTeams.forEachIndexed { i, t -> PixelFilterChip("${t.name} · Sample", state.loadedSample == i, { actions.onLoadSample(i) }) }
+            }
+            Text(BUILDS_NOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        state.message?.let { ReasonLine(Reason("planner:message", it)) }
+        val plan = state.plan
+        val team = state.team
+        if (plan != null && team != null) {
+            val mine = sixSlots(team.slots)
+            val view = remember(plan, mine) { planView(data, plan, mine) }
+            BringCard(data, view, mine)
+            AnswersCard(data, plan, mine, state)
+            if (plan.alternatives.isNotEmpty()) OtherOptions(data, plan.alternatives, mine)
+        }
+    }
+    if (picking >= 0) {
+        val choices = remember(roster, state.opponents, picking) { opponentChoices(data, roster, state.opponents, picking) }
+        SpeciesPickerSheet(choices, { actions.onOpponent(picking, it); picking = -1 }, { picking = -1 })
+    }
+}
+
+private val TILE = 56.dp
+private val TILE_GAP = 6.dp
+
+/** Six 56dp tiles: one row when they fit, else two rows of three (320dp phones). Tap chooses; long-press clears. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OpponentTiles(data: GameData, opponents: List<TeamSlot>, onPick: (Int) -> Unit, onClear: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val perRow = if (maxWidth >= TILE * 6 + TILE_GAP * 5) 6 else 3
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(TILE_GAP), maxItemsInEachRow = perRow) {
+            opponents.forEachIndexed { i, slot -> OpponentTile(data, i, slot, { onPick(i) }, { onClear(i) }) }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, onPick: () -> Unit, onClear: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val sp = slot.speciesId?.let(data.speciesById::get)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    PixelSurface(
+        Modifier.size(TILE)
+            .combinedClickable(
+                interaction, null, role = Role.Button,
+                onClickLabel = if (sp == null) "Choose" else "Change",
+                onLongClickLabel = if (sp == null) null else "Clear",
+                onLongClick = if (sp == null) null else onClear,
+                onClick = onPick,
+            )
+            .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
+        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
+    ) {
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
+        else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
+    }
+}
+
+@Composable
+private fun SubHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+
+@Composable
+private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
+    val sp = slot.speciesId?.let(data.speciesById::get) ?: return
+    Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+            ReasonList(reasons, max = 2)
+        }
+    }
+}
+
+private fun names(data: GameData, mine: List<TeamSlot>, slots: List<Int>) = slots.mapNotNull(mine::getOrNull).joinToString(" and ") { nameOf(data, it) }
+
+@Composable
+private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
+    SectionCard("Bring these ${view.bring.size}", icon = VoxelIcons.teams) {
+        view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) }
+        ReasonList(view.otherReasons, max = 3)
+        SubHeading("Lead with")
+        Text(names(data, mine, view.lead), style = MaterialTheme.pokiType.body)
+        ReasonList(view.leadReasons, max = 2)
+        if (view.back.isNotEmpty()) {
+            SubHeading("In the back")
+            Text(names(data, mine, view.back), style = MaterialTheme.pokiType.body)
+        }
+        if (view.leave.isNotEmpty()) {
+            SubHeading("Leave at home")
+            view.leave.forEach { MemberRow(data, mine[it.slot], it.reasons) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, state: PlannerUiState) {
+    if (plan.answers.isEmpty()) return
+    SectionCard("Against each of theirs", icon = VoxelIcons.shield) {
+        plan.answers.forEach { a ->
+            val opp = state.opponentIndex.getOrNull(a.opponent)?.let(state.opponents::getOrNull)
+            val sp = opp?.speciesId?.let(data.speciesById::get) ?: return@forEach
+            val tag = answerTag(data, a, mine)
+            val icon = when (tag.tone) { StatusTone.GOOD -> PixelIcons.check; StatusTone.WARN -> PixelIcons.compare; else -> PixelIcons.cross }
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
+                FlowRow(
+                    Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+                    StatusTag(tag.text, icon, tag.tone)
+                }
+            }
+        }
+    }
+}
+
+/** The two next-best bring sets, collapsed at first (spec 9.2). */
+@Composable
+private fun OtherOptions(data: GameData, alternatives: List<BringPlan>, mine: List<TeamSlot>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SectionCard("Other options", icon = VoxelIcons.teams) {
+        PixelButton(
+            if (open) "Hide other options" else "Show other options", { open = !open }, Modifier.fillMaxWidth(),
+            style = PixelButtonStyle.Secondary, icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown,
+            shorter = listOf(if (open) "Hide" else "Show"),
+        )
+        if (open) alternatives.forEach { alt ->
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(bringLine(data, alt, mine), style = MaterialTheme.pokiType.body)
+                Text("Value ${"%.1f".format(alt.value)}", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

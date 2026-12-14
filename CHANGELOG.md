@@ -2,6 +2,10 @@
 
 ## Unreleased
 - Team brain engine: real team scores, checklist fixes, suggestions, items, builds, weak-spot fixes and battle plans, worked out from Champions data and the Sample meta teams.
+- My Pokémon: mark the Pokémon you have, save their builds, add them in bulk or straight from your teams, and see what you're missing. The Dex gets an Owned filter and a check badge on the Pokémon you have, and team backups now include them.
+- Team versions: Undo and Redo in the team editor, and a History page for each team that keeps earlier versions a few seconds after you stop editing. Restore any version (the team as it was is kept first, so nothing is lost), give versions a name to keep them, and compare two versions to see exactly what changed and how the team score moved.
+- Team grade with a checklist: every missing piece has a Fix button, and suggestions for Pokémon, items, moves, nature and Stat Points say why. Best 6 builds the strongest team from the Pokémon you have.
+- Team weaknesses open up: tap a type under "Weak to" or "Even" in a team to see how hard it hits each member, which sample threats carry it and how much they deal, and one-tap fixes (a Pokémon that resists it, a berry, a move, an ability or a swap). "Find by matchup" lists every Pokémon that resists, is immune to or is weak to the types you pick, counting abilities like Levitate, with your own Pokémon first.
 - Lighter, smaller text and tighter layouts across the app: headings are less bold, numbers are smaller, and buttons and chips are slimmer (still easy to tap).
 - The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
 - Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.
@@ -11,6 +15,7 @@
 - Home: Recent and favourites always shows whole Pokémon, never one cut off at the edge.
 - Compare redesigned: a compact header, a mirrored stat table (the higher number is marked), a two-row Speed table, and a tight damage-taken grid that shows only the types that matter, worst first, with a one-line summary of shared weaknesses.
 - A team's Meta threats card now checks six Pokémon from six sample teams (Sun, Rain, Trick Room, Tailwind, Sand and Snow) instead of Garchomp alone. It is still marked Sample.
+- Battle plan: from a team's Overview, pick which 4 to bring (3 in Singles) and who leads against any team you enter, with a reason for each pick and how you answer each of theirs. "Check vs meta" shows how your team does against six sample teams (Good, Even or Bad), each with a "Plan this battle" button. Sample teams are marked Sample.
 
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.

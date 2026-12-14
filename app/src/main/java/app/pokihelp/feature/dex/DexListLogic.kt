@@ -5,6 +5,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.ownedKey
 import app.pokihelp.core.domain.DexFilter
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.dexList
@@ -27,10 +28,11 @@ data class DexFilters(
     val pokemonTypes: List<String> = emptyList(), // oldest first, at most 2; a Pokémon must have all of them
     val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
+    val ownedOnly: Boolean = false, // My Pokémon only (spec 6.3)
 ) {
     /** True when something the current tab shows is narrowing the list. */
     val active: Boolean get() = query.isNotBlank() || when (tab) {
-        DexTab.POKEMON -> pokemonTypes.isNotEmpty()
+        DexTab.POKEMON -> pokemonTypes.isNotEmpty() || ownedOnly
         DexTab.MOVES -> moveTypes.isNotEmpty() || categories.isNotEmpty()
         else -> false
     }
@@ -51,17 +53,20 @@ data class DexRows(
     val isEmpty: Boolean get() = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
 }
 
-/** [parsed] is [f]'s query, parsed once per keystroke by the caller. */
-fun dexRows(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data)): DexRows = when (f.tab) {
-    DexTab.POKEMON -> DexRows(species = legalSpecies(data, f, parsed))
+/** [parsed] is [f]'s query, parsed once per keystroke by the caller; [owned] are My Pokémon ids for [DexFilters.ownedOnly]. */
+fun dexRows(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data), owned: Set<String> = emptySet()): DexRows = when (f.tab) {
+    DexTab.POKEMON -> DexRows(species = legalSpecies(data, f, parsed, owned))
     DexTab.MOVES -> DexRows(moves = filterMoves(data.moves, f))
     DexTab.ABILITIES -> DexRows(abilities = filterAbilities(data.abilities, f.query))
     DexTab.ITEMS -> DexRows(items = filterItems(data.items, f.query))
 }
 
-/** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). The query may hold filters. */
-fun legalSpecies(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data)): List<Species> {
-    val sorted = dexList(data, DexFilter(types = f.pokemonTypes.toSet()), f.sort).filter { it.inDex }
+/**
+ * Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). The query may hold filters.
+ * [DexFilters.ownedOnly] keeps species whose [ownedKey] is in [owned], so an owned Pokémon's Megas show too.
+ */
+fun legalSpecies(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data), owned: Set<String> = emptySet()): List<Species> {
+    val sorted = dexList(data, DexFilter(types = f.pokemonTypes.toSet()), f.sort).filter { it.inDex && (!f.ownedOnly || ownedKey(it) in owned) }
     // Direct matches keep the chosen sort; typo matches follow, closest first (sortedBy is stable).
     return matchSpecies(sorted, parsed).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
 }

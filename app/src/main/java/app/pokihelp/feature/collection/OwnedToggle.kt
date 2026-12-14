@@ -1,9 +1,70 @@
 package app.pokihelp.feature.collection
 
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.ownedKey
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.launch
 
-/** H4, the Pokémon page's hero icon row, before the star. Stub until SP1: draws nothing. */
+/**
+ * H4, the Pokémon page's hero icon row, before the star (spec 6.2). Acts on [ownedKey], so a Mega page marks its base.
+ * Hidden for upcoming species; disabled while My Pokémon can't be read. Removing a Pokémon with builds asks first.
+ */
 @Composable
-fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit) {}
+fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit) {
+    if (species.isUpcoming) return
+    val container = LocalAppContainer.current
+    val state by container.collection.state.collectAsStateWithLifecycle(null)
+    val writer = remember(container) { CollectionWriter(container.collection) }
+    val scope = rememberCoroutineScope()
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val key = ownedKey(species)
+    // A Mega or battle-only page names its base: "Charizard-Mega-X" less its forme.
+    val name = if (species.id == key) species.name else species.forme?.let { species.name.removeSuffix("-$it") } ?: species.name
+    val entry = state?.entries?.firstOrNull { it.speciesId == key }
+    val ready = state?.error == false
+    fun write(done: String, change: (List<OwnedEntry>) -> List<OwnedEntry>) =
+        scope.launch { onMessage(if (writer.write(change)) done else COLLECTION_SAVE_FAILED) }
+    fun remove() = write("Removed $name from My Pokémon") { removeOwned(it, key) }
+    IconButton(
+        {
+            when {
+                entry == null -> write("Added $name to My Pokémon") { addOwned(it, key, writer.now) }
+                entry.builds.isNotEmpty() -> confirm = true
+                else -> remove()
+            }
+        },
+        enabled = ready, shape = PixelShapes.c4,
+    ) {
+        PixelIcon(
+            if (entry != null) PixelIcons.check else PixelIcons.plus,
+            when { !ready -> "My Pokémon unavailable"; entry != null -> "In My Pokémon, remove"; else -> "Add to My Pokémon" },
+            size = Dense.glyphButton, tint = tint.copy(alpha = if (ready) 1f else 0.38f),
+        )
+    }
+    if (confirm && entry != null) RemoveSheet(name, entry.builds.size, { remove() }) { confirm = false }
+}
+
+/** Spec 6.2's confirm: "Remove Garchomp and its 2 builds?" with Remove and Keep. */
+@Composable
+internal fun RemoveSheet(name: String, builds: Int, onRemove: () -> Unit, onDismiss: () -> Unit) = ActionSheet(
+    "Remove $name and its ${if (builds == 1) "build" else "$builds builds"}?",
+    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", onRemove), SheetAction("Keep", PixelIcons.check) {}),
+    onDismiss,
+)

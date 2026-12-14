@@ -8,6 +8,8 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.feature.collection.OwnedAdded
+import app.pokihelp.feature.collection.mergeOwned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +34,7 @@ data class ImportedTeam(val id: String, val notes: List<String>)
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
-/** [collection]: My Pokémon, for SP1's owned entries in the backup file (spec 6.1); unused until then. */
+/** [collection]: My Pokémon, saved in and restored from the backup file (spec 6.1). */
 class TeamsViewModel(
     private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
 ) : ViewModel() {
@@ -146,7 +148,9 @@ class TeamsViewModel(
         val s = store.teams.first()
         if (s.error) return null
         val pending = saver.pending.value
-        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }) }, s.unreadable)
+        // My Pokémon go along when readable; a collection that can't be read never blocks the teams backup.
+        val owned = collection?.state?.first()?.takeUnless { it.error }?.entries.orEmpty()
+        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, owned) }, s.unreadable)
     }
 
     /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */
@@ -155,8 +159,14 @@ class TeamsViewModel(
             when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
                 is BackupRead.Bad -> _messages.trySend(r.message)
                 is BackupRead.Ok -> {
+                    // My Pokémon first (spec 6.1 merge); a failed save only leaves them out of the message.
+                    var owned: OwnedAdded? = null
+                    if (r.owned.isNotEmpty() && collection != null) {
+                        val ok = try { collection.update { mergeOwned(it, r.owned, ::newId).also { m -> owned = m }.entries } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (!ok) owned = null
+                    }
                     var merged: MergeResult? = null
-                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped)) } }) { list ->
+                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped, owned)) } }) { list ->
                         mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
                     }
                 }
