@@ -99,20 +99,22 @@ fun SpriteSlot(
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
         Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null) { silhouette(); return@Box }
+            val url = Sprites.gen5(spriteId, shiny)
+            var homeFailed by remember(url) { mutableStateOf(false) }
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
                     Sprites.home(spriteId, shiny), Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
                     dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
-                    onLoaded = {}, onError = {}, loadingContent = { silhouette() },
+                    onLoaded = {}, onError = { homeFailed = true }, loadingContent = { silhouette() },
                 )
             }
             val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
             val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
-            val url = Sprites.gen5(spriteId, shiny)
             var useHome by remember(url) { mutableStateOf(Sprites.isGen5Missing(url)) }
             var loaded by remember(url) { mutableStateOf(false) }
-            // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render.
-            if (style == SpriteStyle.Smooth || scale == 0 || useHome) smooth() else {
+            // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render;
+            // a failed HOME (offline, not saved) tries the gen5 picture, which loads from disk once saved.
+            if (slotSource(style == SpriteStyle.Smooth, scale, gen5Failed = useHome, homeFailed = homeFailed) == SlotSource.Home) smooth() else {
                 if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
                 val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * scale).toDp() }
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
@@ -162,6 +164,18 @@ private fun DrawScope.groundShadow(color: Color, up: Boolean) {
     val top = size.height - 2 * px
     drawRect(color, Offset(left + px, top), Size(w - 2 * px, px))
     drawRect(color, Offset(left, top + px), Size(w, px))
+}
+
+internal enum class SlotSource { Gen5, Home }
+
+/**
+ * Which picture a slot draws. Gen5 pixel art when it fits at a whole-number scale and hasn't failed; HOME for the Smooth style,
+ * small boxes or failed gen5. When HOME fails (offline, not saved) a slot tries gen5, which loads if it was saved (spec §2).
+ */
+internal fun slotSource(smooth: Boolean, scale: Int, gen5Failed: Boolean, homeFailed: Boolean): SlotSource = when {
+    scale == 0 || gen5Failed -> SlotSource.Home
+    smooth && !homeFailed -> SlotSource.Home
+    else -> SlotSource.Gen5
 }
 
 @Composable

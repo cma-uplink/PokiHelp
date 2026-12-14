@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.BuildConfig
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
@@ -63,6 +64,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
+    val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     SettingsContent(
         theme = theme, format = format,
         dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
@@ -73,6 +75,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
+        pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
     )
 }
 
@@ -84,6 +87,7 @@ fun SettingsContent(
     onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
     reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
     haptics: Boolean, onHaptics: (Boolean) -> Unit, sounds: Boolean, onSounds: (Boolean) -> Unit,
+    pictures: OfflineStatus, onDownloadPictures: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
@@ -105,6 +109,7 @@ fun SettingsContent(
         }
         item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
         item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
+        item { OfflinePicturesRow(pictures, onDownloadPictures) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Data", VoxelIcons.data)
@@ -173,6 +178,30 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
             PixelSwitch(checked, null)
         }
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Status as an icon plus words; the text wraps between words at 320dp/font 1.3 instead of truncating. */
+@Composable
+private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text("Offline pictures", style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            val icon = when (status.icon) {
+                OfflineIcon.Saved -> PixelIcons.check
+                OfflineIcon.Downloading -> PixelIcons.download
+                OfflineIcon.Waiting -> PixelIcons.clock
+            }
+            PixelIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(status.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (status.canDownload) PixelButton(
+            "Download now", onDownload, Modifier.padding(top = Spacing.xs), style = PixelButtonStyle.Secondary,
+            icon = PixelIcons.download, shorter = listOf("Download"),
+        )
     }
 }
 
@@ -251,6 +280,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
             {}, {}, {}, {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
+            pictures = offlineStatus(SpriteProgress(612, 1580, 31L * 1_048_576, running = false)), onDownloadPictures = {},
         )
     }
 }

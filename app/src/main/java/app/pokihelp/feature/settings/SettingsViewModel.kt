@@ -7,6 +7,7 @@ import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.UpdateResult
+import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateController
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +21,9 @@ class SettingsViewModel(
     private val repo: DataRepository,
     val prefs: Preferences,
     val updates: UpdateController,
+    /** Offline-pictures progress (SpriteDownloader.progress). */
+    val offlinePictures: StateFlow<SpriteProgress>,
+    private val downloadPictures: () -> Unit,
 ) : ViewModel() {
     private val _messages = Channel<String>(Channel.BUFFERED)
     /** One-shot snackbar messages. */
@@ -32,6 +36,7 @@ class SettingsViewModel(
     fun setHaptics(v: Boolean) { viewModelScope.launch { prefs.setHaptics(v) } }
     fun setSounds(v: Boolean) { viewModelScope.launch { prefs.setSounds(v) } }
     fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
+    fun downloadPicturesNow() = downloadPictures()
 
     /** Forced check from the Settings button; the outcome goes out on [messages]. */
     fun checkData() {
@@ -49,3 +54,18 @@ class SettingsViewModel(
         }
     }
 }
+
+enum class OfflineIcon { Saved, Downloading, Waiting }
+
+/** The Offline pictures row: an icon plus words, never colour alone; Download now only when some are missing and no pass runs. */
+data class OfflineStatus(val icon: OfflineIcon, val text: String, val canDownload: Boolean)
+
+fun offlineStatus(p: SpriteProgress): OfflineStatus = when {
+    p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
+    p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
+    p.running -> OfflineStatus(OfflineIcon.Downloading, "Downloading · ${p.saved} of ${p.total}", canDownload = false)
+    else -> OfflineStatus(OfflineIcon.Waiting, "${p.saved} of ${p.total} saved · ${megabytes(p.bytes)}", canDownload = true)
+}
+
+/** Whole megabytes, rounded up so a few saved pictures never read "0 MB". */
+internal fun megabytes(bytes: Long): String = "${(bytes + 1_048_575) / 1_048_576} MB"

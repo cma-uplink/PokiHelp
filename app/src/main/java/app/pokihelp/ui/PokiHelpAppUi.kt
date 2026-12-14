@@ -203,7 +203,9 @@ fun PokiHelpAppUi(container: AppContainer) {
     }
     val appVm: AppViewModel = viewModel(factory = viewModelFactory { initializer { AppViewModel(container.repository, launchAppUpdateCheck = { container.updates.check(force = false) }) } })
     val settingsVm: SettingsViewModel = viewModel(
-        factory = viewModelFactory { initializer { SettingsViewModel(container.repository, prefs, container.updates) } },
+        factory = viewModelFactory {
+            initializer { SettingsViewModel(container.repository, prefs, container.updates, container.sprites.progress, container.sprites::downloadNow) }
+        },
     )
     val dataState by appVm.state.collectAsStateWithLifecycle()
     val data = (dataState as? DataState.Ready)?.data

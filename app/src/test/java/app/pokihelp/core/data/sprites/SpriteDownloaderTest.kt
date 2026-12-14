@@ -1,0 +1,211 @@
+package app.pokihelp.core.data.sprites
+
+import app.pokihelp.TestData
+import app.pokihelp.core.data.GameData
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpriteDownloaderTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private lateinit var store: SpriteStore
+    private val netFlow = MutableStateFlow(NetworkKind.Unmetered)
+    private var net: NetworkKind
+        get() = netFlow.value
+        set(v) { netFlow.value = v }
+    private val network = object : NetworkCheck {
+        override fun current() = netFlow.value
+        override fun changes() = netFlow
+    }
+    private val urls = mutableListOf<String>()
+    private var inFlight = 0
+    private var maxInFlight = 0
+    private var answer: (String) -> SpriteFetch = { SpriteFetch.Body(PNG) }
+    private var onCall: (Int) -> Unit = {}
+
+    /** Every request takes 10ms of virtual time; records order and how many run at once. */
+    private val fetcher = SpriteFetcher { url ->
+        urls += url
+        onCall(urls.size)
+        inFlight++
+        maxInFlight = maxOf(maxInFlight, inFlight)
+        try { delay(10); answer(url) } finally { inFlight-- }
+    }
+
+    private val two = TestData.data(listOf(TestData.garchomp, TestData.gardevoir)) // 8 pictures
+    private val five = TestData.data() // 5 species, 20 pictures
+
+    @Before fun setUp() { store = SpriteStore(tmp.newFolder("sprites")) }
+
+    private fun TestScope.downloader() = SpriteDownloader(store, fetcher, network, StandardTestDispatcher(testScheduler))
+
+    @Test fun automaticRunWaitsForUnmetered() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        d.pass(two, manual = false)
+        assertEquals(0, urls.size)
+        assertEquals(SpriteProgress(saved = 0, total = 8, bytes = 0, running = false), d.progress.value)
+    }
+
+    @Test fun downloadNowMayUseMeteredButNeedsANetwork() = runTest {
+        val d = downloader()
+        net = NetworkKind.None
+        d.pass(two, manual = true)
+        assertEquals(0, urls.size)
+        net = NetworkKind.Metered
+        d.pass(two, manual = true)
+        assertEquals(8, urls.size)
+        assertEquals(SpriteProgress(8, 8, 8L * PNG.size, running = false), d.progress.value)
+    }
+
+    @Test fun smallPixelSetsComeFirst() = runTest {
+        downloader().pass(two, manual = false)
+        val ids = listOf("garchomp", "gardevoir")
+        assertEquals(SpriteSet.entries.flatMap { set -> ids.map(set::url) }, urls)
+    }
+
+    @Test fun atMostTwoInFlight() = runTest {
+        downloader().pass(five, manual = false)
+        assertEquals(20, urls.size)
+        assertEquals(MAX_IN_FLIGHT, maxInFlight)
+    }
+
+    @Test fun only404IsRecordedMissing() = runTest {
+        answer = { url ->
+            when (url) {
+                SpriteSet.Gen5.url("garchomp") -> SpriteFetch.NotFound
+                SpriteSet.Gen5.url("gardevoir") -> SpriteFetch.Failed
+                else -> SpriteFetch.Body(PNG)
+            }
+        }
+        val d = downloader()
+        d.pass(two, manual = false)
+        assertEquals(setOf("garchomp"), store.missingIds(SpriteSet.Gen5))
+        assertTrue(store.savedIds(SpriteSet.Gen5).isEmpty())
+        assertEquals(7, d.progress.value.saved) // 6 saved + 1 missing count as done
+        urls.clear()
+        answer = { SpriteFetch.Body(PNG) }
+        d.pass(two, manual = false)
+        assertEquals(listOf(SpriteSet.Gen5.url("gardevoir")), urls) // the failure is retried on a later pass, the 404 is not
+        assertEquals(8, d.progress.value.saved)
+    }
+
+    @Test fun progressStartsFromWhatIsAlreadyDone() = runTest {
+        store.save(SpriteSet.Gen5, "garchomp", PNG)
+        store.recordMissing(SpriteSet.HomeShiny, "gardevoir")
+        val d = downloader()
+        net = NetworkKind.None
+        d.pass(two, manual = false)
+        assertEquals(SpriteProgress(2, 8, PNG.size.toLong(), running = false), d.progress.value)
+        net = NetworkKind.Unmetered
+        d.pass(two, manual = false)
+        assertEquals(6, urls.size)
+        assertEquals(SpriteProgress(8, 8, 7L * PNG.size, running = false), d.progress.value)
+    }
+
+    @Test fun stopsQuietlyWhenTheNetworkDrops() = runTest {
+        onCall = { if (it == 3) net = NetworkKind.None }
+        val d = downloader()
+        d.pass(five, manual = false)
+        assertTrue("${urls.size} requests", urls.size in 3..4)
+        assertFalse(d.progress.value.running)
+    }
+
+    @Test fun stopsAfterFailuresInARow() = runTest {
+        answer = { SpriteFetch.Failed }
+        val d = downloader()
+        d.pass(five, manual = false)
+        assertTrue("${urls.size} requests", urls.size >= MAX_FAILURES_IN_A_ROW)
+        assertTrue("${urls.size} requests", urls.size <= MAX_FAILURES_IN_A_ROW + 1)
+        assertFalse(d.progress.value.running)
+    }
+
+    @Test fun cancellingStopsWithoutHalfFiles() = runTest {
+        val d = downloader()
+        val job = launch { d.pass(five, manual = false) }
+        advanceTimeBy(15) // two finished at 10ms, two more in flight
+        assertTrue(d.progress.value.running)
+        job.cancel()
+        advanceUntilIdle()
+        assertEquals(4, urls.size)
+        assertEquals(2, SpriteSet.entries.sumOf { store.savedIds(it).size })
+        assertFalse(d.progress.value.running)
+        assertTrue(tmp.root.walk().none { it.name.endsWith(".part") })
+    }
+
+    @Test fun newSpeciesAndDownloadNowStartPasses() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        val data = MutableStateFlow<GameData?>(null)
+        val job = launch { d.runWhileStarted(data) }
+        data.value = TestData.data(listOf(TestData.garchomp))
+        advanceUntilIdle()
+        assertEquals(0, urls.size) // automatic run on a metered network
+        d.downloadNow()
+        advanceUntilIdle()
+        assertEquals(4, urls.size) // Download now ignores the unmetered rule
+        net = NetworkKind.Unmetered
+        data.value = two
+        advanceUntilIdle()
+        assertEquals(8, urls.size) // a data update: only the new species' four pictures
+        assertEquals(SpriteProgress(8, 8, 8L * PNG.size, running = false), d.progress.value)
+        job.cancel()
+    }
+
+    @Test fun downloadNowOverrideLastsOneRun() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        val data = MutableStateFlow<GameData?>(TestData.data(listOf(TestData.garchomp)))
+        val job = launch { d.runWhileStarted(data) }
+        d.downloadNow()
+        advanceUntilIdle()
+        assertEquals(4, urls.size)
+        data.value = two
+        advanceUntilIdle()
+        assertEquals(4, urls.size) // the data change is an automatic run again, still metered
+        job.cancel()
+    }
+
+    @Test fun twoCollectorsNeverOverlapPasses() = runTest {
+        val d = downloader()
+        var fetchedWhileNotRunning = 0
+        answer = { if (!d.progress.value.running) fetchedWhileNotRunning++; SpriteFetch.Body(PNG) }
+        val data = MutableStateFlow<GameData?>(two)
+        val old = launch { d.runWhileStarted(data) }
+        advanceTimeBy(15) // the old activity's pass is mid-run when the new activity starts collecting
+        val new = launch { d.runWhileStarted(data) }
+        advanceUntilIdle()
+        assertEquals(8, urls.size)
+        assertEquals(urls.distinct(), urls) // no picture is fetched twice
+        assertEquals(0, fetchedWhileNotRunning)
+        assertEquals(SpriteProgress(8, 8, 8L * PNG.size, running = false), d.progress.value)
+        old.cancel()
+        new.cancel()
+    }
+
+    @Test fun blockedPassStartsWhenWifiArrives() = runTest {
+        net = NetworkKind.Metered
+        val d = downloader()
+        val job = launch { d.runWhileStarted(MutableStateFlow(TestData.data(listOf(TestData.garchomp)))) }
+        advanceUntilIdle()
+        assertEquals(0, urls.size)
+        net = NetworkKind.Unmetered // no data change, no tap
+        advanceUntilIdle()
+        assertEquals(4, urls.size)
+        job.cancel()
+    }
+}
