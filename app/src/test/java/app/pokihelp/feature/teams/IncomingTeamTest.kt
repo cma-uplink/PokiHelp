@@ -30,7 +30,7 @@ class IncomingTeamTest {
 
     private val data = RealData.data
     private val team = "=== [gen9] Rain ===\n\nGarchomp @ Life Orb\nAbility: Rough Skin\n- Earthquake\n\nIncineroar\n- Fake Out"
-    private fun classify(text: String?) = classifyIncoming(text) { readShowdownTeam(it, data) }
+    private fun classify(text: String?) = classifyIncoming(text, { skippedSpeciesNames(it, data) }) { readShowdownTeam(it, data) }
 
     @Test fun pasteLinksParse() {
         assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("https://pokepast.es/5c46f9ec443664cb/raw"))
@@ -58,6 +58,25 @@ class IncomingTeamTest {
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("   "))
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify(null))
         assertTrue((classify(team + "\n".repeat(INCOMING_MAX_CHARS)) as Incoming.NotATeam).message.contains("too long"))
+    }
+
+    @Test fun allUnknownPokemonSaySoInsteadOfNotATeam() {
+        val r = classify("Amoonguss @ Sitrus Berry\nAbility: Regenerator\n- Spore\n\nFakemon\n- Tackle") as Incoming.NotATeam
+        assertEquals("None of these Pokémon are in Champions yet: Amoonguss, Fakemon.", r.message)
+        val many = (1..8).joinToString("\n\n") { "Nope$it\n- Tackle" }
+        assertEquals(
+            "None of these Pokémon are in Champions yet: Nope1, Nope2, Nope3, Nope4, Nope5, Nope6 and 2 more.",
+            (classify(many) as Incoming.NotATeam).message,
+        )
+    }
+
+    @Test fun aMixOfKnownAndUnknownStillImportsTheKnown() {
+        val t = classify("Garchomp\n- Earthquake\n\nFakemon\n- Tackle") as Incoming.TeamFound
+        assertEquals(1, t.result.slots.size)
+    }
+
+    @Test fun chatTextWithColonsOrDashesStaysNotATeam() {
+        assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("Hey, check this out!\nSee you later"))
     }
 
     @Test fun chattyTextAroundALinkIsTheLinkNotAMisreadTeam() {

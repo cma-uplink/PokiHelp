@@ -55,7 +55,7 @@ fun pokepasteRawUrl(text: String): String? = PASTE_LINK.find(text)?.groupValues?
  * (once, here), then size, a paste link, then team text: chatty text around a link ("my Garchomp team: <link>") is the
  * link, never a misread team.
  */
-fun classifyIncoming(raw: String?, readTeam: (String) -> ImportResult?): Incoming {
+fun classifyIncoming(raw: String?, unknownNames: (String) -> List<String> = { emptyList() }, readTeam: (String) -> ImportResult?): Incoming {
     if (raw.isNullOrBlank()) return Incoming.NotATeam(NOT_A_TEAM)
     val tooLong = Incoming.NotATeam("That text is too long to be one team.")
     if (raw.length > INCOMING_MAX_CHARS) return tooLong
@@ -63,8 +63,27 @@ fun classifyIncoming(raw: String?, readTeam: (String) -> ImportResult?): Incomin
     if (text.length > INCOMING_MAX_CHARS) return tooLong
     pokepasteRawUrl(text)?.let { return Incoming.PasteLink(it) }
     readTeam(text)?.let { return Incoming.TeamFound(it) }
-    return Incoming.NotATeam(NOT_A_TEAM)
+    return Incoming.NotATeam(noneInGameMessage(unknownNames(text)) ?: NOT_A_TEAM)
 }
+
+private const val MAX_NAMES_SHOWN = 6
+
+/** "None of these Pokémon are in Champions yet: A, B and 2 more.", or null when there are no names. */
+internal fun noneInGameMessage(names: List<String>): String? {
+    if (names.isEmpty()) return null
+    val shown = names.take(MAX_NAMES_SHOWN).joinToString(", ")
+    val more = names.size - MAX_NAMES_SHOWN
+    return "None of these Pokémon are in Champions yet: $shown" + if (more > 0) " and $more more." else "."
+}
+
+// shortcut: a single bare name ("Amoonguss") has no set lines, so it still reads as not a team; fine for real shares.
+private val SET_LINE = Regex("""(?m)^\s*(- |Ability:|EVs:)|^[^\n]* @ """)
+private val SKIPPED = Regex("""^Skipped "(.*)": not a Pokémon""")
+
+/** Names of the Pokémon in Showdown-looking [text] that the game data doesn't have; empty if the text has no set lines. */
+fun skippedSpeciesNames(text: String, data: GameData): List<String> =
+    if (!SET_LINE.containsMatchIn(text)) emptyList()
+    else parseShowdownTeam(text, data).notes.mapNotNull { SKIPPED.find(it)?.groupValues?.get(1) }.distinct()
 
 fun readShowdownTeam(text: String, data: GameData): ImportResult? = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() }
 
@@ -160,7 +179,7 @@ class IncomingTeamViewModel(
         fun preview(r: ImportResult) = IncomingState.Preview(r, r.slots.mapNotNull { s -> s.speciesId?.let(data.speciesById::get) })
         job?.cancel()
         job = viewModelScope.launch {
-            _state.value = when (val c = withContext(Dispatchers.Default) { classifyIncoming(text, ::readTeam) }) {
+            _state.value = when (val c = withContext(Dispatchers.Default) { classifyIncoming(text, { skippedSpeciesNames(it, data) }, ::readTeam) }) {
                 is Incoming.TeamFound -> preview(c.result)
                 is Incoming.NotATeam -> IncomingState.Problem("Not a team", c.message)
                 is Incoming.PasteLink -> {
