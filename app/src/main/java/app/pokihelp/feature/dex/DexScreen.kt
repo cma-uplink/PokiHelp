@@ -88,6 +88,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
@@ -106,19 +108,10 @@ fun DexScreen(
     val f by vm.filters.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
-    // The Search app shortcut focuses the box and raises the keyboard.
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusRequests) {
-        focusRequests.collect {
-            focus.requestFocus()
-            keyboard?.show()
-        }
-    }
     val recents = rememberRecentSearches()
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
-        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focus = focus,
+        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
     )
 }
 
@@ -137,7 +130,7 @@ fun DexContent(
     recentSearches: List<String> = emptyList(),
     onSearchUsed: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
-    focus: FocusRequester? = null,
+    focusRequests: Flow<Unit> = emptyFlow(),
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -147,6 +140,22 @@ fun DexContent(
     val rows = remember(data, f, parsed) { dexRows(data, f, parsed) }
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    // The Search app shortcut focuses the box and raises the keyboard. The box may sit in the list's lazy header, which is
+    // composed a frame or more later (or scrolled away on a warm start), so go to the top and retry until it takes focus.
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequests) {
+        focusRequests.collect {
+            runCatching { grid.scrollToItem(0) }
+            for (frame in 0 until 10) {
+                if (focused) break
+                runCatching { focus.requestFocus() }
+                withFrameNanos {}
+            }
+            keyboard?.show()
+        }
+    }
     var filterSheet by rememberSaveable { mutableStateOf(false) }
     // A search counts as used when a Pokémon is opened from it.
     val openFromList: (String) -> Unit = { id -> if (f.query.isNotBlank()) onSearchUsed(f.query); onOpenPokemon(id) }
@@ -210,7 +219,7 @@ fun DexContent(
                 )
             }
             if (rows.isEmpty && !scrollHeader) empty() else LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f),
+                GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(pad)) { header() } }
