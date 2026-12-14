@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.isLifecycleStarted
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.round
 import kotlinx.coroutines.delay
@@ -56,12 +57,15 @@ class SkeletonClock {
 /** Null (previews, tests) = each block runs its own frames, as before. */
 val LocalSkeletonClock: ProvidableCompositionLocal<SkeletonClock?> = staticCompositionLocalOf { null }
 
-/** App root: the shared skeleton clock. It ticks every [PokiMotion.skeletonFrameMs] only while a block is on screen and motion is on. */
+/**
+ * App root: the shared skeleton clock. It ticks every [PokiMotion.skeletonFrameMs] only while a block is on screen,
+ * motion is on and the app is started.
+ */
 @Composable
 fun ProvideSkeletonClock(content: @Composable () -> Unit) {
     val clock = remember { SkeletonClock() }
     val reduced = rememberReducedMotion()
-    if (clock.users > 0 && !reduced) LaunchedEffect(clock) {
+    if (clock.users > 0 && !reduced && isLifecycleStarted()) LaunchedEffect(clock) {
         while (true) {
             delay(PokiMotion.skeletonFrameMs.toLong())
             clock.frame.intValue = (clock.frame.intValue + 1) % 4
@@ -80,7 +84,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) 
     if (clock != null) DisposableEffect(clock) {
         clock.users += 1
         onDispose { clock.users -= 1 }
-    } else if (!reduced) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); own = (own + 1) % 4 } }
+    } else if (!reduced && isLifecycleStarted()) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); own = (own + 1) % 4 } }
     val band = skeletonBand(c.surfaceContainerHighest, c.surfaceContainerHigh, c.onSurface, dark = c.surface.luminance() < 0.5f)
     Box(
         modifier.clip(shape).background(c.surfaceContainerHighest).drawBehind {

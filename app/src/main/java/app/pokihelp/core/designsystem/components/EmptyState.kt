@@ -26,6 +26,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.blinkGapMs
+import app.pokihelp.core.designsystem.isLifecycleStarted
 import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.snapPx
 import app.pokihelp.core.designsystem.art.blinkArt
@@ -49,7 +50,9 @@ private fun BittoArt(pose: BittoPose) {
     val up = rememberBobUp(!reduced)
     val blinkArt = pose.blinkArt
     var blink by remember { mutableStateOf(false) }
-    if (!reduced && blinkArt != null) LaunchedEffect(pose) {
+    val run = !reduced && isLifecycleStarted()
+    if (run && blinkArt != null) LaunchedEffect(pose) {
+        blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
         while (true) {
             delay(blinkGapMs(Random.Default))
             blink = true
@@ -58,7 +61,7 @@ private fun BittoArt(pose: BittoPose) {
         }
     }
     PixelImage(
-        if (blink && !reduced && blinkArt != null) blinkArt else pose.art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null,
+        if (blink && run && blinkArt != null) blinkArt else pose.art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null,
         modifier = Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
     )
 }
