@@ -1,5 +1,12 @@
 package app.pokihelp.feature.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.heightIn
+
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+
+import app.pokihelp.core.designsystem.components.PixelButton
+
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,18 +19,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -100,10 +104,10 @@ fun SettingsContent(
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton(onClick = onCheckData, enabled = !checkingData, shape = PixelShapes.c4) {
-                    PixelIcon(PixelIcons.refresh, null)
-                    Text(if (checkingData) "Checking…" else "Check for data update", Modifier.padding(start = 8.dp))
-                }
+                PixelButton(
+                    if (checkingData) "Checking…" else "Check for data update", onCheckData, style = PixelButtonStyle.Secondary,
+                    icon = PixelIcons.refresh, enabled = !checkingData, shorter = if (checkingData) emptyList() else listOf("Check data", "Check"),
+                )
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
@@ -112,12 +116,12 @@ fun SettingsContent(
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Notifications & backup", VoxelIcons.backup)
+        section("Notifications and backup", VoxelIcons.backup)
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Credits & licenses", VoxelIcons.credits)
+        section("Credits and licenses", VoxelIcons.credits)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Pokémon Showdown data (MIT)")
@@ -148,18 +152,18 @@ private fun LazyListScope.section(title: String, icon: ImageVector) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md), icon = icon)
 }
 
+/** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath. */
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
+    Column(
         Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = screenPadding(), vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            PixelSwitch(checked, null)
         }
-        PixelSwitch(checked, null)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -196,10 +200,10 @@ private fun AppUpdateRow(
             return@Column
         }
         val busy = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation
-        FilledTonalButton(onClick = onCheck, enabled = !busy, shape = PixelShapes.c4) {
-            PixelIcon(PixelIcons.download, null)
-            Text("Check for app update", Modifier.padding(start = 8.dp))
-        }
+        PixelButton(
+            "Check for app update", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = !busy,
+            shorter = listOf("Check app", "Check"),
+        )
         when (state) {
             UpdateState.Idle -> Unit
             UpdateState.Checking -> Text("Checking…")

@@ -29,7 +29,7 @@ fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modi
         SectionCard("Schedule", icon = VoxelIcons.calendar) {
             EmptyState(BittoPose.Sleeping, "End date not announced yet", "We will show it here once it is published.")
         }
-        SectionCard("Rules", icon = VoxelIcons.regulation) {
+        SectionCard("Rules") {
             Text("Level ${rules.level}", style = MaterialTheme.typography.bodyLarge)
             Text("${rules.maxSpPerStat} SP per stat", style = MaterialTheme.typography.bodyLarge)
             Text("${rules.maxSpTotal} SP total", style = MaterialTheme.typography.bodyLarge)
