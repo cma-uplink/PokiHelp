@@ -7,10 +7,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
@@ -25,6 +28,21 @@ private val BAYER_4 = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 
 fun ditherCellVisible(col: Int, row: Int, frame: Int, frames: Int): Boolean =
     BAYER_4[(row and 3) * 4 + (col and 3)] < frame * 16 / frames
 
+/** One hard dissolve frame: dither [frame], drawn as the revealed cells ([entering]) or as the not-yet-revealed rest. */
+internal data class DissolveMask(val frame: Int, val entering: Boolean) {
+    fun shows(col: Int, row: Int, frames: Int): Boolean = ditherCellVisible(col, row, frame, frames) == entering
+}
+
+/**
+ * The mask for dissolve progress [p]: 0..1 entering, 1..2 exiting, null at exactly 1 (settled, no mask). Hard frames
+ * 1..[frames] over each run, never a partial cell.
+ */
+internal fun dissolveMask(p: Float, frames: Int): DissolveMask? = when {
+    p == 1f -> null
+    p < 1f -> DissolveMask(ceil(p * frames).toInt(), entering = true)
+    else -> DissolveMask(ceil((p - 1f) * frames).toInt(), entering = false)
+}
+
 /**
  * Pixel dissolve (spec §4), driven by this NavHost destination's own enter/exit transition: 8dp cells (whole pixels),
  * 4 frames of 40ms. An entering screen draws the cells revealed so far; an exiting screen draws the cells not yet
@@ -36,7 +54,7 @@ fun Modifier.pixelDissolve(scope: AnimatedVisibilityScope, enabled: Boolean): Mo
     val on = enabled && !rememberReducedMotion()
     val frames = PokiMotion.dissolveFrames
     // 0 = entering, nothing shown yet; 1 = settled; 2 = exited, nothing left. The exiting screen's 1 -> 2 run keeps it
-    // composed (and drawn) until the dissolve ends, the job ExitTransition.KeepUntilTransitionsFinished used to do.
+    // composed (and drawn) until the dissolve ends, the job ExitTransition.KeepUntilTransitionsFinished would do.
     val progress = scope.transition.animateFloat(
         transitionSpec = { if (on) tween(frames * PokiMotion.dissolveFrameMs, easing = LinearEasing) else snap() },
         label = "pixelDissolve",
@@ -48,19 +66,15 @@ fun Modifier.pixelDissolve(scope: AnimatedVisibilityScope, enabled: Boolean): Mo
         }
     }
     if (!on) return this
-    return drawWithContent {
-        val p = progress.value
-        if (p == 1f) { drawContent(); return@drawWithContent }
-        val entering = p < 1f
-        // Hard frames: 1..frames over the run, never a partial cell.
-        val frame = ceil((if (entering) p else p - 1f) * frames).toInt()
+    // Only the 4 frames change the mask: rebuild the cell path per frame, not per vsync.
+    val mask = remember(progress) { derivedStateOf { dissolveMask(progress.value, frames) } }
+    return drawWithCache {
+        val m = mask.value ?: return@drawWithCache onDrawWithContent { drawContent() }
         val cell = PokiMotion.dissolveCellDp.dp.snapPx(density)
         val cells = Path()
         for (row in 0 until ceil(size.height / cell).toInt()) for (col in 0 until ceil(size.width / cell).toInt()) {
-            if (ditherCellVisible(col, row, frame, frames) == entering) {
-                cells.addRect(Rect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
-            }
+            if (m.shows(col, row, frames)) cells.addRect(Rect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
         }
-        clipPath(cells) { this@drawWithContent.drawContent() }
-    }
+        onDrawWithContent { clipPath(cells) { this@onDrawWithContent.drawContent() } }
+    }.graphicsLayer() // content recorded once; a new frame only redraws the clip
 }
