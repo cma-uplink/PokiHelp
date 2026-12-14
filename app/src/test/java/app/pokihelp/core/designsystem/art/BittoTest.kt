@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +68,33 @@ class BittoTest {
             val px = f.pixels()
             for (x in 6..41) assertEquals("${f.name} top edge at $x", idle[10][x], px[10][x])
             for (y in 10..22) assertEquals("${f.name} left edge at $y", idle[y][6], px[y][6])
+        }
+    }
+
+    /** Spec ruling 1: all 13 frames (10 poses and 3 blinks) have a 48-grid twin. */
+    @Test fun everyFrameHasAnHdTwin() {
+        val small = Bitto.all + Bitto.idleBlink + Bitto.thinkingBlink + Bitto.searchingBlink
+        small.forEach { assertNotNull(it.name, HdTwins.of(it)) }
+        assertEquals(13, BittoHd.twins.size)
+    }
+
+    @Test fun hdFramesAreAllDifferent() {
+        val sigs = frames.map { f -> f.pixels().joinToString("|") { it.joinToString(",") } }
+        assertEquals(sigs.size, sigs.toSet().size)
+    }
+
+    /** Faces are drawn in the cleared face area: inside the body but outside the screen, every pose keeps idle's pixels. */
+    @Test fun poseFacesSitInTheScreen() {
+        val idle = BittoHd.idle.pixels()
+        frames.forEach { f ->
+            val px = f.pixels()
+            // The gold label and the body fill stay, except where a held prop crosses the body edge
+            // (noResults' magnifier on the left, noTeams' ball on the right).
+            for (y in 11..40) for (x in 7..40) {
+                val inScreen = x in 14..35 && y in 20..35
+                val propEdge = (f === BittoHd.noResults && x <= 12) || (f === BittoHd.noTeams && x >= 34)
+                if (!inScreen && !propEdge) assertEquals("${f.name} body at ($x,$y)", idle[y][x], px[y][x])
+            }
         }
     }
 }
