@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.VoxelArt.Prism
 
-/** The five bottom-bar voxel icons (spec §2.3), 24×24, original drawings. Draw at whole physical-pixel scales only. */
+/** Voxel icons, 24×24, original drawings: the five bottom-bar icons (spec §2.3 of the voxel spec) and the in-screen identity icons (stage-2 spec §3.4). Draw at whole physical-pixel scales only. */
 object VoxelIcons {
     val INK = Color(0xFF04051A)
     private val CRT = Color(0xFFFFF4D8); private val CRM = Color(0xFFE2CFA0); private val CRL = Color(0xFFB8A57A)
@@ -14,6 +14,13 @@ object VoxelIcons {
     private val GOLD = Ramp(Color(0xFFFFE38A), Color(0xFFFFC83D), Color(0xFFC99418))
     private val GREEN = Ramp(Color(0xFF9BE8A8), Color(0xFF4CC764), Color(0xFF2C8F41))
     private val PURPLE = Ramp(Color(0xFFD4B8FF), Color(0xFFB07CFF), Color(0xFF7A4CC8))
+    private val TEAL = Ramp(Color(0xFF9BEFE6), Color(0xFF2EC4B6), Color(0xFF1A857B))
+    private val ORANGE = Ramp(Color(0xFFFFC59A), Color(0xFFFF8A3D), Color(0xFFC45A17))
+    private val STEEL = Ramp(Color(0xFFD9DDEA), Color(0xFF9AA3BF), Color(0xFF636C8A))
+    private val BROWN = Ramp(Color(0xFFD9A066), Color(0xFFA8692E), Color(0xFF6E4219))
+    private val INDIGO = Ramp(Color(0xFF8C90E0), Color(0xFF4F55B8), Color(0xFF2E327A))
+    private val SCREEN = Ramp(Color(0xFF3A4170), Color(0xFF2A2F5C), Color(0xFF1C2040))
+    private val CREAM = Ramp(CRT, CRM, CRL)
     private fun pr(x: Float, y: Float, z: Float, w: Float, d: Float, h: Float, r: Ramp) = Prism(x, y, z, w, d, h, r.h, r.m, r.l)
 
     internal val homePrisms = listOf(
@@ -42,9 +49,97 @@ object VoxelIcons {
         pr(0f, 3.2f, 0f, 1.2f, 1.2f, 1.2f, PURPLE), pr(1.6f, 1.6f, 0f, 1.2f, 1.2f, 2.4f, PURPLE), pr(3.2f, 0f, 0f, 1.2f, 1.2f, 3.8f, PURPLE),
     )
 
+    /** Teal three-step ziggurat with a gold cap: stat tiers. */
+    internal val tiersPrisms = listOf(
+        pr(0f, 0f, 0f, 4f, 4f, 1f, TEAL), pr(0.6f, 0.6f, 1f, 2.8f, 2.8f, 1f, TEAL), pr(1.2f, 1.2f, 2f, 1.6f, 1.6f, 1f, GOLD),
+    )
+    /** Four type-coloured cubes in a 2x2 checker on a cream base: type chart. */
+    internal val typesPrisms = listOf(
+        pr(0f, 0f, 0f, 4.4f, 4.4f, 0.6f, CREAM),
+        pr(0.2f, 0.2f, 0.6f, 1.9f, 1.9f, 1.4f, RED), pr(2.3f, 0.2f, 0.6f, 1.9f, 1.9f, 1.4f, BLUE),
+        pr(0.2f, 2.3f, 0.6f, 1.9f, 1.9f, 1.4f, GREEN), pr(2.3f, 2.3f, 0.6f, 1.9f, 1.9f, 1.4f, GOLD),
+    )
+    /** Blue upright plaque with a gold cross on its front face: damage taken / dealt. */
+    internal val shieldPrisms = listOf(
+        pr(0f, 0f, 0f, 3.2f, 0.8f, 4f, BLUE),
+        pr(1.3f, 0.8f, 0.6f, 0.6f, 0.12f, 2.8f, GOLD), pr(0.5f, 0.8f, 2.2f, 2.2f, 0.12f, 0.6f, GOLD),
+    )
+    /** Red rule book, cream pages, gold ribbon: regulation. */
+    internal val regulationPrisms = listOf(
+        pr(0f, 0f, 0f, 4f, 3f, 0.35f, RED), pr(0.15f, 0.15f, 0.35f, 3.7f, 2.7f, 0.9f, CREAM),
+        pr(0f, 0f, 1.25f, 4f, 3f, 0.35f, RED), pr(2.8f, 3f, 0.1f, 0.5f, 0.06f, 1.4f, GOLD),
+    )
+    /** Steel cross-shaped cog with a gold hub: settings. */
+    internal val settingsPrisms = listOf(
+        pr(0f, 1.5f, 0f, 4.5f, 1.5f, 1f, STEEL), pr(1.5f, 0f, 0f, 1.5f, 4.5f, 1f, STEEL), pr(1.6f, 1.6f, 1f, 1.3f, 1.3f, 0.5f, GOLD),
+    )
+    /** Cube split gold (day) and indigo (night): appearance. */
+    internal val themePrisms = listOf(pr(0f, 0f, 0f, 2f, 4f, 3f, GOLD), pr(2f, 0f, 0f, 2f, 4f, 3f, INDIGO))
+    /** Blue disc stack with cream bands: data. */
+    internal val dataPrisms = listOf(
+        pr(0f, 0f, 0f, 4f, 4f, 0.9f, BLUE), pr(0f, 0f, 0.9f, 4f, 4f, 0.25f, CREAM),
+        pr(0f, 0f, 1.15f, 4f, 4f, 0.9f, BLUE), pr(0f, 0f, 2.05f, 4f, 4f, 0.25f, CREAM),
+        pr(0f, 0f, 2.3f, 4f, 4f, 0.9f, BLUE),
+    )
+    /** Purple PokiHelp cartridge, gold label, dark screen: the app (about, updates). */
+    internal val appPrisms = listOf(
+        pr(0f, 0f, 0f, 3.4f, 1.2f, 4.2f, PURPLE),
+        pr(0.5f, 1.2f, 1.4f, 2.4f, 0.1f, 2.2f, GOLD), pr(0.8f, 1.3f, 1.8f, 1.8f, 0.1f, 1.4f, SCREEN),
+    )
+    /** Cream cloud with a blue block on top: backup. */
+    internal val backupPrisms = listOf(
+        pr(0f, 1f, 0f, 4.4f, 2f, 1.4f, CREAM), pr(0.8f, 0.6f, 1.4f, 2.4f, 2.4f, 1f, CREAM), pr(1.5f, 1.3f, 2.4f, 0.9f, 0.9f, 1f, BLUE),
+    )
+    /** Two cream pages and a red seal: credits. */
+    internal val creditsPrisms = listOf(
+        pr(0f, 0f, 0f, 3.2f, 4f, 0.4f, CREAM), pr(0.3f, 0.2f, 0.4f, 3.2f, 4f, 0.4f, CREAM), pr(2.2f, 2.8f, 0.8f, 0.9f, 0.9f, 0.5f, RED),
+    )
+    /** Brown bag, orange flap, gold clasp: held items. */
+    internal val bagPrisms = listOf(
+        pr(0f, 0f, 0f, 3.4f, 2.4f, 2.6f, BROWN), pr(0f, 0f, 2.6f, 3.4f, 2.4f, 0.5f, ORANGE), pr(1.4f, 2.4f, 1.9f, 0.6f, 0.1f, 0.8f, GOLD),
+    )
+    /** Cream page, red header, two steel rings: schedule. */
+    internal val calendarPrisms = listOf(
+        pr(0f, 0f, 0f, 3.6f, 0.8f, 3.6f, CREAM), pr(0f, 0f, 3.6f, 3.6f, 0.8f, 0.8f, RED),
+        pr(0.7f, 0.25f, 4.4f, 0.3f, 0.3f, 0.5f, STEEL), pr(2.6f, 0.25f, 4.4f, 0.3f, 0.3f, 0.5f, STEEL),
+    )
+
     val home: ImageVector by lazy { VoxelArt.icon("voxel-home", homePrisms, 24, INK) }
     val dex: ImageVector by lazy { VoxelArt.icon("voxel-dex", dexPrisms, 24, INK) }
     val calc: ImageVector by lazy { VoxelArt.icon("voxel-calc", calcPrisms, 24, INK) }
     val teams: ImageVector by lazy { VoxelArt.icon("voxel-teams", teamsPrisms, 24, INK) }
     val meta: ImageVector by lazy { VoxelArt.icon("voxel-meta", metaPrisms, 24, INK) }
+
+    val tiers: ImageVector by lazy { VoxelArt.icon("voxel-tiers", tiersPrisms, 24, INK) }
+    val types: ImageVector by lazy { VoxelArt.icon("voxel-types", typesPrisms, 24, INK) }
+    val shield: ImageVector by lazy { VoxelArt.icon("voxel-shield", shieldPrisms, 24, INK) }
+    val regulation: ImageVector by lazy { VoxelArt.icon("voxel-regulation", regulationPrisms, 24, INK) }
+    val settings: ImageVector by lazy { VoxelArt.icon("voxel-settings", settingsPrisms, 24, INK) }
+    val theme: ImageVector by lazy { VoxelArt.icon("voxel-theme", themePrisms, 24, INK) }
+    val data: ImageVector by lazy { VoxelArt.icon("voxel-data", dataPrisms, 24, INK) }
+    val app: ImageVector by lazy { VoxelArt.icon("voxel-app", appPrisms, 24, INK) }
+    val backup: ImageVector by lazy { VoxelArt.icon("voxel-backup", backupPrisms, 24, INK) }
+    val credits: ImageVector by lazy { VoxelArt.icon("voxel-credits", creditsPrisms, 24, INK) }
+    val bag: ImageVector by lazy { VoxelArt.icon("voxel-bag", bagPrisms, 24, INK) }
+    val calendar: ImageVector by lazy { VoxelArt.icon("voxel-calendar", calendarPrisms, 24, INK) }
+
+    /** Prism lists by contract name (tests rasterise these). */
+    internal val prisms: Map<String, List<Prism>> by lazy {
+        mapOf(
+            "home" to homePrisms, "dex" to dexPrisms, "calc" to calcPrisms, "teams" to teamsPrisms, "meta" to metaPrisms,
+            "tiers" to tiersPrisms, "types" to typesPrisms, "shield" to shieldPrisms, "regulation" to regulationPrisms,
+            "settings" to settingsPrisms, "theme" to themePrisms, "data" to dataPrisms, "app" to appPrisms,
+            "backup" to backupPrisms, "credits" to creditsPrisms, "bag" to bagPrisms, "calendar" to calendarPrisms,
+        )
+    }
+
+    /** Every voxel icon by contract name. */
+    val all: Map<String, ImageVector> by lazy {
+        mapOf(
+            "home" to home, "dex" to dex, "calc" to calc, "teams" to teams, "meta" to meta,
+            "tiers" to tiers, "types" to types, "shield" to shield, "regulation" to regulation,
+            "settings" to settings, "theme" to theme, "data" to data, "app" to app,
+            "backup" to backup, "credits" to credits, "bag" to bag, "calendar" to calendar,
+        )
+    }
 }

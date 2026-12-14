@@ -62,6 +62,10 @@ object PixelArt {
     fun integerScale(artPx: Int, targetDp: Float, density: Float): Int =
         maxOf(1, floor(targetDp * density / artPx + 1e-4f).toInt())
 
+    /** Nearest whole scale k = max(1, round(targetDp * density / artPx)): for glyphs that keep their layout size and may overhang into their own margin. */
+    fun nearestScale(artPx: Int, targetDp: Float, density: Float): Int =
+        maxOf(1, kotlin.math.round(targetDp * density / artPx).toInt())
+
     internal fun centered(rows: List<String>, size: Int): List<String> {
         val w = rows.firstOrNull()?.length ?: 0
         require(rows.all { it.length == w }) { "rows must all have the same length" }

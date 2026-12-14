@@ -1,7 +1,18 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.PixelArt
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,7 +33,21 @@ import app.pokihelp.core.designsystem.pokiType
 fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.pokiType.pixel16, color: Color = Color.Unspecified, maxLines: Int = 1, spokenText: String = text) =
     Text(text.uppercase(), modifier.semantics { contentDescription = spokenText }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
-/** Pixel icon on the 16x16 art grid: [size] must stay a whole multiple of 16dp (16 = 1x, 32 = 2x). */
+/**
+ * Flat pixel glyph at the nearest whole-number scale of its art, centred in a [size] box (spec §3.1). The layout size is
+ * always [size]; the art may overhang by under half a step into its own transparent margin, never clipped.
+ */
 @Composable
-internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = 16.dp, tint: Color = LocalContentColor.current) =
-    Icon(icon, contentDescription, modifier.size(size), tint = tint)
+internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.glyph, tint: Color = LocalContentColor.current) {
+    val density = LocalDensity.current
+    val artPx = icon.viewportWidth.toInt()
+    val side = with(density) { (PixelArt.nearestScale(artPx, size.value, density.density) * artPx).toDp() }
+    Box(
+        modifier.size(size).then(
+            if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image } else Modifier,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(rememberVectorPainter(icon), null, Modifier.requiredSize(side), colorFilter = if (tint.isSpecified) ColorFilter.tint(tint) else null)
+    }
+}

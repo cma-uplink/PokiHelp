@@ -8,7 +8,7 @@ import org.junit.Test
 
 class PixelArtTest {
     @Test fun allIconsAre16x16WithPaths() {
-        assertEquals(37, PixelIcons.all.size)
+        assertEquals(41, PixelIcons.all.size)
         PixelIcons.all.forEach { (name, v) ->
             assertEquals(name, 16f, v.viewportWidth, 0f)
             assertEquals(name, 16f, v.viewportHeight, 0f)
@@ -53,5 +53,18 @@ class PixelArtTest {
     @Test fun iconNamesMatchArtList() {
         assertEquals("star-filled", PixelIcons.starFilled.name)
         assertEquals("cloud-off", PixelIcons.cloudOff.name)
+    }
+
+    @Test fun nearestScaleRoundsToAWholeNumber() {
+        assertEquals(3, PixelArt.nearestScale(16, 16f, 2.625f)) // 42px -> 48px
+        assertEquals(2, PixelArt.nearestScale(16, 16f, 2f))
+        assertEquals(1, PixelArt.nearestScale(16, 16f, 1f))
+        assertEquals(4, PixelArt.nearestScale(16, 24f, 2.625f))
+        assertEquals(1, PixelArt.nearestScale(16, 4f, 1f)) // never 0
+    }
+
+    @Test fun newGlyphNames() {
+        assertEquals("chevron-up", PixelIcons.chevronUp.name)
+        assertEquals("eye-off", PixelIcons.eyeOff.name)
     }
 }

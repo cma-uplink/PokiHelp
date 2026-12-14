@@ -39,4 +39,21 @@ class VoxelArtTest {
             assertTrue(distinct.size >= 4)
         }
     }
+
+    @Test fun everyVoxelIconIs24ColourfulAndDistinct() {
+        assertEquals(17, VoxelIcons.all.size)
+        assertEquals(VoxelIcons.all.keys, VoxelIcons.prisms.keys)
+        VoxelIcons.all.forEach { (n, v) ->
+            assertEquals(n, 24f, v.viewportWidth, 0f)
+            assertEquals(n, 24f, v.viewportHeight, 0f)
+            assertTrue(n, v.root.size >= 4)
+        }
+        val grids = VoxelIcons.prisms.mapValues { (_, p) -> VoxelArt.rasterize(p, 24, VoxelIcons.INK) }
+        grids.forEach { (n, g) ->
+            val colours = g.flatten().filterNotNull().toSet()
+            assertTrue(n, colours.size >= 4)
+            assertTrue(n, VoxelIcons.INK in colours)
+        }
+        assertEquals("two icons rasterise to the same art", grids.size, grids.values.toSet().size)
+    }
 }

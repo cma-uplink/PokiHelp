@@ -6,6 +6,7 @@ import app.pokihelp.core.designsystem.art.PixelArt.shape
 import app.pokihelp.core.designsystem.art.PixelArt.transpose
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -102,6 +103,22 @@ object PixelIcons {
     val chevronRight by lazy {
         i("chevron-right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
     }
+    val chevronUp by lazy {
+        i("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
+    }
+    val download by lazy {
+        i("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
+            "....###....", ".....#.....", "...........", "#.........#", "#.........#", "###########")
+    }
+    val refresh by lazy {
+        i("refresh", "....#####.#..", "..##.....##..", ".#......###..", ".#...........", "#............", "#............",
+            "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####....")
+    }
+    val eyeOff by lazy {
+        val lens = outlineShape(13, 11) { x, y -> abs(y - 5.0) <= 3.6 * (1 - ((x - 6.0) / 6.5).pow(2)) }
+        val pupil = shape(13, 11) { x, y -> hypot(x - 6.0, y - 5.0) <= 1.6 }
+        i("eye-off", List(11) { y -> String(CharArray(13) { x -> if (lens[y][x] == '#' || pupil[y][x] == '#' || x == y + 1) '#' else '.' }) })
+    }
     val plus by lazy { i("plus", shape(11, 11) { x, y -> x == 5 || y == 5 }) }
     val minus by lazy { i("minus", "###########", "###########") }
     val sparkle by lazy {
@@ -174,7 +191,7 @@ object PixelIcons {
             "settings" to settings, "back" to back, "starFilled" to starFilled, "star" to star, "compare" to compare,
             "swap" to swap, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,
-            "chevronRight" to chevronRight, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
+            "chevronRight" to chevronRight, "chevronUp" to chevronUp, "download" to download, "refresh" to refresh, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars,
         )
