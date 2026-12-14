@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -75,7 +74,7 @@ private fun <T> PickSheet(
             if (searchHint != null) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
-        LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             items(shown, key = key) { row(it); DashedDivider() }
         }
     }
@@ -163,7 +162,7 @@ internal fun PickerField(label: String, value: String, onClick: () -> Unit, modi
 internal fun RenameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("RENAME TEAM", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
             TeamNameField(name, { name = it })
             PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = name.isNotBlank())

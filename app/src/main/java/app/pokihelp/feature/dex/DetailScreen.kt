@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,19 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,28 +122,28 @@ fun DetailContent(
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
-    // The shell gives this route zero insets, so pad the sides and bottom here (the hero pads the top itself).
-    val safe = WindowInsets.safeDrawing.asPaddingValues()
-    val dir = LocalLayoutDirection.current
-    LazyColumn(
-        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-        contentPadding = PaddingValues(start = safe.calculateLeftPadding(dir), end = safe.calculateRightPadding(dir), bottom = safe.calculateBottomPadding()),
-    ) {
+    // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
+    LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare) }
-        item { DetailTabRow(state.inputs.tab, actions::onTab) }
+        item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { StatsTab(state, actions, accent) }
-            DetailTab.USAGE -> item { UsageTab(state.usage, state.name) }
-            DetailTab.COUNTERS -> item { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } }
-            DetailTab.MATCHUPS -> item { MatchupsTab(state.matchups, state.name) }
+            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
+            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name) } }
+            DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } } }
+            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
             DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
-            DetailTab.ABILITIES -> item { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } }
+            DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } } }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+        item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
 }
+
+/** Left/right safe-area padding for an item's content; the item's own background is not padded. */
+@Composable
+internal fun SideInsets(content: @Composable () -> Unit) =
+    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { content() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,8 +165,8 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
     val c = LocalPokiTypeColors.current[s.types.first()]
     Column(
         Modifier.fillMaxWidth()
-            .background(c.tint, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .background(c.tint, PixelShapes.c8Bottom)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -207,7 +203,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                 Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
                 Text(
                     state.name, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true),
-                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, maxLines = 2,
+                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, // wraps fully, never clipped
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }
                 StatusBadge(s.isUpcoming)
@@ -239,7 +235,7 @@ private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeCol
 
 @Composable
 private fun StatusBadge(upcoming: Boolean) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+    Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),

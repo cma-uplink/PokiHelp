@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +52,7 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 56.dp),
             placeholder = { Text("Search Pokémon") },
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-            singleLine = true, shape = CircleShape,
+            singleLine = true, shape = PixelShapes.c4,
             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
         )
         LazyColumn(Modifier.fillMaxWidth().imePadding(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {

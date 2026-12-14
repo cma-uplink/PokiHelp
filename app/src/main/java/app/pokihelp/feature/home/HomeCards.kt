@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import androidx.compose.foundation.layout.widthIn
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -150,7 +151,7 @@ fun MetaCard(
             Text("Meta snapshot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text("Sample data", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // Own row at full width so "Tournament" is never ellipsized at 320dp or large font scale.
+        // Full width; the control stacks its segments when the labels would not fit side by side.
         SegmentedControl(
             listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
             Modifier.fillMaxWidth(), showCheck = false,
@@ -180,7 +181,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Daily quiz", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+                Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(R.drawable.ic_quiz), null, Modifier.size(16.dp))
                         Text("Today", style = MaterialTheme.typography.labelLarge)
@@ -208,7 +209,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     }
                     Surface(
                         onClick = { onAnswer(o) }, enabled = answer == null,
-                        modifier = Modifier.heightIn(min = 44.dp).width(60.dp).semantics {
+                        modifier = Modifier.heightIn(min = 44.dp).widthIn(min = 60.dp).semantics {
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
                         shape = MaterialTheme.shapes.small, color = container,

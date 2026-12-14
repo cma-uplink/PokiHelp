@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -109,13 +110,13 @@ private fun StatLine(row: StatRow, accent: Color) {
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(row.stat.short, Modifier.width(36.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(row.stat.short, Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "${row.value}", Modifier.width(40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            "${row.value}", Modifier.widthIn(min = 40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
         StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
-        Text("${row.base}", Modifier.width(36.dp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        Text("${row.base}", Modifier.widthIn(min = 36.dp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }
 
@@ -163,9 +164,9 @@ internal fun UsageTab(usage: UsageView?, name: String) {
             }
         }
         SampleNote()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(usage.regulation.uppercase(Locale.ROOT), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.width(232.dp), showCheck = false)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(usage.regulation.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
         }
         if (source == 1) {
             EmptyState(R.drawable.ic_trophy, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
@@ -205,7 +206,7 @@ private fun BuildMove(move: Move) {
             Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Box(Modifier.size(8.dp).background(dot, RectangleShape))
             Text(move.name, style = MaterialTheme.typography.labelLarge)
         }
     }

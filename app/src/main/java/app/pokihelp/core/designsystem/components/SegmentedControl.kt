@@ -1,5 +1,9 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +37,19 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 
-/** At least 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
+/**
+ * True when every segment (equal width) can show its whole label side by side.
+ * [extraPerSegmentPx] is the check icon, gap and inner padding; [trackPaddingPx] the border and padding of the track.
+ */
+internal fun segmentsFitSideBySide(availablePx: Float, labelWidthsPx: List<Float>, extraPerSegmentPx: Float, trackPaddingPx: Float): Boolean {
+    if (labelWidthsPx.isEmpty() || availablePx.isInfinite()) return true
+    return (labelWidthsPx.max() + extraPerSegmentPx) * labelWidthsPx.size + trackPaddingPx <= availablePx
+}
+
+/**
+ * At least 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone).
+ * When the labels cannot fit side by side (narrow width or large text) the segments stack vertically, so a label is never cut.
+ */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -47,18 +63,24 @@ fun SegmentedControl(
 ) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
-    Row(
-        modifier.heightIn(min = 52.dp).height(IntrinsicSize.Min).selectableGroup().pixelSurface(
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.pokiType.pixel16
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier) {
+        val widths = options.map { measurer.measure(it.uppercase(), labelStyle, maxLines = 1).size.width.toFloat() }
+        val extra = with(density) { (8.dp + if (showCheck) 20.dp else 0.dp).toPx() }
+        val track = with(density) { 8.dp.toPx() }
+        val sideBySide = segmentsFitSideBySide(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
+        val chrome = Modifier.selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerHighest),
-        ).padding(2.dp),
-    ) {
-        options.forEachIndexed { i, label ->
+        ).padding(2.dp)
+        @Composable
+        fun Segment(i: Int, label: String, m: Modifier) {
             val on = i == selected
             Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .then(if (on) Modifier.background(selectedContainerColor, PixelShapes.c2) else Modifier)
+                m.then(if (on) Modifier.background(selectedContainerColor, PixelShapes.c2) else Modifier)
                     .selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }),
                 contentAlignment = Alignment.Center,
             ) {
@@ -68,6 +90,15 @@ fun SegmentedControl(
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
                     PixelText(label, color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
+            }
+        }
+        if (sideBySide) {
+            Row(Modifier.then(if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier).heightIn(min = 52.dp).height(IntrinsicSize.Min).then(chrome)) {
+                options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight()) }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth().then(chrome)) {
+                options.forEachIndexed { i, label -> Segment(i, label, Modifier.fillMaxWidth().heightIn(min = 48.dp)) }
             }
         }
     }

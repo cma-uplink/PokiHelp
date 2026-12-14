@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,19 +76,19 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     if (state.moves.isEmpty()) {
         item {
             val upcoming = state.species.isUpcoming
-            EmptyState(
+            SideInsets { EmptyState(
                 R.drawable.ic_schedule,
                 if (upcoming) "Moves not announced yet" else "No moves in the data",
                 if (upcoming) "${state.name}'s moves haven't been announced. They'll appear here after a data update."
                 else "The game data lists no moves for ${state.name}.",
-            )
+            ) }
         }
         return
     }
-    item { MoveFilters(state, actions) }
-    item { MoveHeader() }
-    if (state.shownMoves.isEmpty()) item { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") }
-    items(state.shownMoves, key = { it.id }) { m -> MoveListRow(m) { onOpen(m.id) } }
+    item { SideInsets { MoveFilters(state, actions) } }
+    item { SideInsets { MoveHeader() } }
+    if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") } }
+    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MoveListRow(m) { onOpen(m.id) } } }
 }
 
 @Composable
@@ -161,7 +161,7 @@ private fun NumCell(text: String, spoken: String, bold: Boolean = false) = Text(
 
 @Composable
 private fun CategoryDisc(category: String) {
-    Box(Modifier.size(40.dp).background(categoryColor(category), CircleShape), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).background(categoryColor(category), PixelShapes.c6), contentAlignment = Alignment.Center) {
         Icon(painterResource(categoryIcon(category)), category, Modifier.size(22.dp), tint = MoveCategoryColors.OnTile)
     }
 }

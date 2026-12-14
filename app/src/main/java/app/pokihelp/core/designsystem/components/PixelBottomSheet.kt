@@ -1,5 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
@@ -59,7 +62,7 @@ fun PixelBottomSheet(
         Column(
             Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
             content()
