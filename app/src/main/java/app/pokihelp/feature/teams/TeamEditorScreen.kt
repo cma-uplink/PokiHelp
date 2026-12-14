@@ -156,12 +156,15 @@ fun TeamEditorContent(
     }
 }
 
+/** Six 64dp tiles plus five 6dp gaps: keeps the strip compact in landscape and on tablets. */
+private val SLOT_STRIP_MAX = 64.dp * 6 + 6.dp * 5
+
 /** Six slot tiles; the selected one is gold. */
 @Composable
 private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     // Capped at 64dp per tile so the strip stays compact in landscape and on tablets.
-    Row(modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 414.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = SLOT_STRIP_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         slots.forEachIndexed { i, v ->
             val on = i == selected
             PixelSurface(

@@ -37,6 +37,12 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 
+private val TRACK_BORDER = 2.dp
+private val TRACK_PADDING = 2.dp
+private val CHECK_ICON = 16.dp // PixelIcon default size
+private val CHECK_GAP = 4.dp // spacedBy gap between check and label
+private val SEGMENT_SLACK = 8.dp // breathing room around a label inside its segment
+
 /**
  * True when every segment (equal width) can show its whole label side by side.
  * [extraPerSegmentPx] is the check icon, gap and inner padding; [trackPaddingPx] the border and padding of the track.
@@ -60,6 +66,8 @@ fun SegmentedControl(
     selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     showCheck: Boolean = true,
     contentDescriptions: List<String>? = null,
+    /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
+    allowStack: Boolean = true,
 ) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
@@ -68,14 +76,14 @@ fun SegmentedControl(
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         val widths = options.map { measurer.measure(it.uppercase(), labelStyle, maxLines = 1).size.width.toFloat() }
-        val extra = with(density) { (8.dp + if (showCheck) 20.dp else 0.dp).toPx() }
-        val track = with(density) { 8.dp.toPx() }
-        val sideBySide = segmentsFitSideBySide(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
+        val extra = with(density) { (SEGMENT_SLACK + if (showCheck) CHECK_ICON + CHECK_GAP else 0.dp).toPx() }
+        val track = with(density) { ((TRACK_BORDER + TRACK_PADDING) * 2).toPx() }
+        val sideBySide = !allowStack || segmentsFitSideBySide(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, widths, extra, track)
         val chrome = Modifier.selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerHighest),
-        ).padding(2.dp)
+        ).padding(TRACK_PADDING)
         @Composable
         fun Segment(i: Int, label: String, m: Modifier) {
             val on = i == selected
@@ -84,7 +92,7 @@ fun SegmentedControl(
                     .selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
