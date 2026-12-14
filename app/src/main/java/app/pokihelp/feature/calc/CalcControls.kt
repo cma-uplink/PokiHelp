@@ -69,7 +69,7 @@ fun rollGroups(d: MoveDamage): List<RollGroup> = when {
 /** What the calc still does not model, under the Damage tab. */
 const val CALC_FOOTNOTE = "Not modelled: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon " +
     "are not applied; accuracy is not applied (multi-hit moves use the hit count you set). Knock Off, Hex and Acrobatics ignore their " +
-    "bonus conditions, and Facade doubles only from Burn."
+    "bonus conditions, and Facade doubles only from Burn. Moves whose power depends on weight or HP are not supported yet."
 
 /** Under the result card's speed line. */
-const val SPEED_FOOTNOTE = "Speed stages and paralysis not counted."
+const val SPEED_FOOTNOTE = "Speed stages, Choice Scarf and paralysis not counted."

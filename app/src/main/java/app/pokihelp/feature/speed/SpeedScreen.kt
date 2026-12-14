@@ -83,18 +83,18 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun SpeedScreen(data: GameData, modifier: Modifier = Modifier) {
+fun SpeedScreen(data: GameData, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val vm: SpeedViewModel = viewModel(key = "speed-${data.dataVersion}", factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams) } })
     val state by vm.state.collectAsStateWithLifecycle()
-    SpeedContent(state, vm, modifier)
+    SpeedContent(state, vm, modifier, onOpenTeams = onOpenTeams)
 }
 
 private val STAGES = listOf(-1, 0, 1, 2)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false) {
+fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false, onOpenTeams: () -> Unit = {}) {
     var picker by rememberSaveable { mutableStateOf(pickerOpen) }
     var adjust by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
@@ -104,16 +104,19 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
             SegmentedControl(listOf("All Pokémon", "My team"), if (i.teamMode) 1 else 0, { actions.onTeamMode(it == 1) }, Modifier.fillMaxWidth().padding(top = Spacing.md))
         }
         if (i.teamMode) {
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) })
-                    PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
-                    PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
-                }
-            }
+            // No team: the toggles would do nothing, so only the way to make one shows.
             if (state.teams.isEmpty()) item {
-                EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
+                EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
+                    PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+                }
             } else {
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) })
+                        PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
+                        PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+                    }
+                }
                 // Selection comes from the resolved team, so a deleted team never stays highlighted.
                 item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
                 stickyHeader {
@@ -343,7 +346,11 @@ private fun TeamSpeedRowView(r: TeamSpeedRow) {
                 }
             }
         }
-        Num(r.speed, bold = true)
+        // A visible label: the bare number alone does not say which stat it is.
+        Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
+            Text("Spe", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Num(r.speed, bold = true)
+        }
     }
 }
 

@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -299,9 +299,4 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
 }
 
 @Composable
-private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) {
-    FilterChip(
-        selected = burned, onClick = { onChange(!burned) }, label = { Text("Burned") },
-        leadingIcon = if (burned) ({ PixelIcon(PixelIcons.check, null) }) else null,
-    )
-}
+private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) = PixelFilterChip("Burned", burned, { onChange(!burned) })

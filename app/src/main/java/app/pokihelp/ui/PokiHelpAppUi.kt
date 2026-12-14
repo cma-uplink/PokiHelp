@@ -339,6 +339,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     CalcScreen(
                                         it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() }, snackbar,
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                        appScope = scope,
                                         onSpeedTiers = { nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                         onCounters = { nav.navigate(Routes.counters()) { launchSingleTop = true } },
                                     )
@@ -371,7 +372,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             } }
                             composable(Routes.META) { Dissolving { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") } }
                             composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
-                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -379,7 +380,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     navArgument("team") { type = NavType.StringType; nullable = true; defaultValue = null },
                                 ),
                             ) { entry -> Dissolving {
-                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team")) } ?: LoadingSkeleton()
+                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }

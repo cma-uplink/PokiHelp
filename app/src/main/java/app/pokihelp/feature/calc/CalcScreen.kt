@@ -14,9 +14,12 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -50,12 +52,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
 
 @Composable
 fun CalcScreen(
     data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, snackbar: SnackbarHostState, onMessage: (String) -> Unit,
+    appScope: CoroutineScope, // outlives this screen, so Undo still works after leaving Calc
     modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}, onCounters: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
@@ -82,13 +84,12 @@ fun CalcScreen(
     LaunchedEffect(vm) { vm.messages.collect(onMessage) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     state?.let {
         CalcContent(
-            it, vm, onMessage, modifier, onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            it, vm, modifier, onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
-                    scope.launch {
+                    appScope.launch {
                         val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
                         if (r == SnackbarResult.ActionPerformed) vm.restoreSaved(entry, index)
                     }
@@ -108,22 +109,16 @@ private val TOOL_ICONS = mapOf(
 )
 private val TOOL_VOXEL = 20.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
-    // One scrolling row: the end padding lets the next chip peek.
-    LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        items(CalcTool.entries) { t ->
-            FilterChip(
-                selected = t == selected,
-                onClick = { onSelect(t) },
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL)
-                        Text(t.label, maxLines = 1, softWrap = false)
-                    }
-                },
-                leadingIcon = if (t == selected) ({ PixelIcon(PixelIcons.check, null) }) else null,
-            )
+    // Wraps instead of scrolling, so no chip (the selected one included) is ever cut off on a narrow screen or at large text.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = screenPadding()),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        CalcTool.entries.forEach { t ->
+            PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
         }
     }
 }
@@ -134,7 +129,6 @@ private enum class Picker { ATTACKER, DEFENDER, MOVE }
 fun CalcContent(
     state: CalcUiState,
     actions: CalcActions,
-    onMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
     fieldOpen: Boolean = false,
     onSpeedTiers: () -> Unit = {},
@@ -147,20 +141,27 @@ fun CalcContent(
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
     val card = Modifier.padding(horizontal = screenPadding())
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    // A new tool starts at its top, not wherever the last one was scrolled to.
+    fun open(t: CalcTool) {
+        if (t != tool) scope.launch { scroll.scrollTo(0) }
+        tool = t
+    }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
+        modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         ToolsRow(tool) { t ->
             when (t) {
                 CalcTool.TIERS -> onSpeedTiers()
                 CalcTool.COUNTERS -> onCounters()
-                else -> tool = t
+                else -> open(t)
             }
         }
         when (tool) {
             CalcTool.REVERSE -> ReverseTab(state, actions, card)
-            CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); tool = CalcTool.DAMAGE }, onDeleteSaved, actions::onClearHistory, card)
+            CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
             else -> {
                 state.compare?.let { CompareCard(it, actions, card) }
                 ResultCard(state, card)
@@ -172,7 +173,13 @@ fun CalcContent(
                 }
                 FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
                 Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Compare", actions::onCompare, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.compare)
+                    // On: the selected look (gold, check); a tap closes Compare.
+                    val comparing = state.compare != null
+                    PixelButton(
+                        "Compare", actions::onCompare, Modifier.weight(1f).semantics { selected = comparing },
+                        style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
+                        icon = if (comparing) PixelIcons.check else PixelIcons.compare,
+                    )
                     PixelButton("Save", actions::onSave, Modifier.weight(1f), icon = PixelIcons.starFilled)
                 }
                 Text(
@@ -191,14 +198,14 @@ fun CalcContent(
 }
 
 @Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
 @Preview(showBackground = true, heightDp = 2800, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
 @Preview(showBackground = true, heightDp = 1200) @Composable private fun CalcReverseLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, initialTool = CalcTool.REVERSE) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialTool = CalcTool.REVERSE) } }
 @Preview(showBackground = true, heightDp = 1200, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcSavedDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, initialTool = CalcTool.SAVED) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialTool = CalcTool.SAVED) } }
 @Preview(showBackground = true, heightDp = 3000) @Composable private fun CalcFieldOpenLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }
 @Preview(showBackground = true, heightDp = 3000, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcFieldOpenDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }

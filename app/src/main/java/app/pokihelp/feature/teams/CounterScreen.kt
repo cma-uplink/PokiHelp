@@ -126,7 +126,7 @@ class CounterViewModel(
 }
 
 @Composable
-fun CounterScreen(data: GameData, threat: String?, team: String?, modifier: Modifier = Modifier) {
+fun CounterScreen(data: GameData, threat: String?, team: String?, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}) {
     val container = LocalAppContainer.current
     val vm: CounterViewModel = viewModel(
         key = "counters-$threat-$team-${data.dataVersion}",
@@ -134,11 +134,11 @@ fun CounterScreen(data: GameData, threat: String?, team: String?, modifier: Modi
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
-    if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)) else CounterContent(s, vm, modifier)
+    if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)) else CounterContent(s, vm, modifier, onOpenTeams = onOpenTeams)
 }
 
 @Composable
-fun CounterContent(state: CounterUiState, actions: CounterActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false) {
+fun CounterContent(state: CounterUiState, actions: CounterActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false, onOpenTeams: () -> Unit = {}) {
     var picker by rememberSaveable { mutableStateOf(pickerOpen) }
     val t = state.threat
     Column(
@@ -155,7 +155,9 @@ fun CounterContent(state: CounterUiState, actions: CounterActions, modifier: Mod
             Text(THREAT_NOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (state.teams.isEmpty()) {
-            EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
+            EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
+                PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+            }
         } else {
             TeamPickerRow(state.teams, state.team?.id, actions::onTeam)
             if (t != null && state.rows.isEmpty()) Text("This team has no Pokémon yet.", style = MaterialTheme.typography.bodyMedium)
