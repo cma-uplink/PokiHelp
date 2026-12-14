@@ -16,10 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
@@ -32,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -41,11 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.pokihelp.R
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -56,9 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -75,6 +66,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Rules
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -110,9 +113,9 @@ fun UpdateCard(
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
         Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_system_update), null, Modifier.size(24.dp))
+                VoxelIcon(VoxelIcons.app, null)
                 Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
-                IconButton(onDismiss, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_close), "Dismiss") }
+                IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (release.notes.isNotBlank() && (update is UpdateState.Available || update is UpdateState.Failed)) {
@@ -122,10 +125,10 @@ fun UpdateCard(
                 when (update) {
                     is UpdateState.Available -> Button(onUpdate, shape = PixelShapes.c4) { Text("Update") }
                     is UpdateState.Downloading -> {
-                        LinearProgressIndicator({ update.progress }, Modifier.fillMaxWidth(), strokeCap = StrokeCap.Butt)
+                        PixelProgressBar(update.progress, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerLowest)
                         Text("${(update.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                     }
-                    is UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth(), strokeCap = StrokeCap.Butt)
+                    is UpdateState.Installing -> PixelProgressBar(null, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerLowest)
                     is UpdateState.AwaitingConfirmation -> Button(onConfirmInstall, shape = PixelShapes.c4) { Text("Finish installing") }
                     is UpdateState.Failed -> {
                         Text(update.message, style = MaterialTheme.typography.bodyMedium)
@@ -173,8 +176,8 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         Row(Modifier.padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                            if (correct) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp))
-                            if (wrong) Icon(painterResource(R.drawable.ic_cancel), null, Modifier.size(16.dp))
+                            if (correct) PixelIcon(PixelIcons.check, null)
+                            if (wrong) PixelIcon(PixelIcons.cross, null)
                             Text(optionLabel(o), Modifier.padding(start = if (correct || wrong) 2.dp else 0.dp), style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -183,7 +186,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
             if (answer != null) {
                 val ok = answer == quiz.answer
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(if (ok) R.drawable.ic_check else R.drawable.ic_cancel), null, Modifier.size(20.dp))
+                    PixelIcon(if (ok) PixelIcons.check else PixelIcons.cross, null)
                     Text(if (ok) "Correct" else "Not quite", style = MaterialTheme.typography.titleMedium)
                 }
                 Text(quiz.explanation, style = MaterialTheme.typography.bodyMedium)
@@ -204,6 +207,7 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
             Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            VoxelIcon(VoxelIcons.regulation, null)
             Box(Modifier.background(c.tertiary, PixelShapes.c2).padding(horizontal = Spacing.sm, vertical = Spacing.xs)) {
                 PixelText(short, color = c.onTertiary, spokenText = "Regulation $short")
             }
@@ -217,20 +221,20 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modifier = Modifier) {
-    if (state is HomeLastCalc.Loading) { SkeletonBlock(modifier.fillMaxWidth().height(104.dp)); return }
+    if (state is HomeLastCalc.Loading) { SkeletonBlock(modifier.fillMaxWidth().height(88.dp)); return }
     val calc = (state as? HomeLastCalc.Some)?.summary
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     PixelCard(modifier, onClick = onOpenCalc) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (calc == null) {
-                PixelIcon(PixelIcons.calc, null, size = 32.dp)
+                VoxelIcon(VoxelIcons.calc, null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelText("Start a damage calc", maxLines = Int.MAX_VALUE)
                     Text("Pick an attacker and a target to see the damage.", style = t.body, color = c.onSurfaceVariant)
                 }
             } else {
-                SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), 56.dp, contentDescription = null)
+                SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), Dense.listSprite, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelText("Continue last calc", color = c.onSurfaceVariant, maxLines = Int.MAX_VALUE)
                     val line = "${calc.attacker.name} · ${calc.move}"
@@ -251,41 +255,60 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
     }
 }
 
-class QuickTool(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit)
 
-/** Tiles per row: a 2x2 grid on Compact, one row of four on Medium and Expanded. */
-fun quickToolColumns(width: WidthClass): Int = if (width == WidthClass.Compact) 2 else 4
+private val TOOL_GAP = 6.dp
+/** Tile chrome on each side of the label: 2dp border + 4dp padding. */
+private val TOOL_SIDE = 6.dp
 
-/** Equal tiles, icon + word; tiles in a row share the tallest height; labels wrap at whole words only. */
+/** Label style (0 = Silkscreen, 1 = Inter 14 bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
+internal fun quickToolFit(widestLabelPx: List<Int>, labelRoomPx: Int): Pair<Int, Boolean> {
+    val i = firstFitting(widestLabelPx, labelRoomPx)
+    return if (i >= 0) i to false else widestLabelPx.lastIndex to true
+}
+
+/** One row of equal tiles at every width (spec §7): voxel icon over a one-word label; never wraps, truncates or breaks a word. */
 @Composable
 fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
-    val columns = quickToolColumns(LocalWidthClass.current)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        tools.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEach { tool -> QuickToolTile(tool, Modifier.weight(1f).fillMaxHeight()) }
+    val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Biggest first; each label is measured exactly as it renders (Silkscreen upper-case, Inter as written).
+    val styles = remember(t) { listOf(t.pixel16, t.body.copy(fontWeight = FontWeight.Bold)) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val roomPx = with(density) {
+            (constraints.maxWidth - TOOL_GAP.roundToPx() * (tools.size - 1)) / tools.size - (TOOL_SIDE * 2).roundToPx()
+        }
+        val labels = tools.map { it.label }
+        val (styleIndex, scroll) = remember(labels, styles, roomPx, density, measurer) {
+            val widest = styles.mapIndexed { i, st ->
+                labels.maxOf { measurer.measure(if (i == 0) it.uppercase() else it, st, softWrap = false, maxLines = 1).size.width }
             }
+            quickToolFit(widest, roomPx)
+        }
+        Row(
+            if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(TOOL_GAP),
+        ) {
+            tools.forEach { tool -> QuickToolTile(tool, styles[styleIndex], upper = styleIndex == 0, if (scroll) Modifier else Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun QuickToolTile(tool: QuickTool, modifier: Modifier) {
-    val c = MaterialTheme.colorScheme
+private fun QuickToolTile(tool: QuickTool, style: TextStyle, upper: Boolean, modifier: Modifier) {
     PixelSurface(
-        modifier.heightIn(min = 72.dp), shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface,
-        shadow = 2.dp, onClick = tool.onClick,
+        modifier.semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
+        color = MaterialTheme.pokiColors.slabFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = tool.onClick,
     ) {
+        // Decorative accent band inside the top border, clear of the stepped corners; the label never sits on it.
+        Box(Modifier.align(Alignment.TopCenter).padding(start = 6.dp, end = 6.dp, top = 2.dp).fillMaxWidth().height(3.dp).background(tool.accent))
         Column(
-            Modifier.align(Alignment.Center).padding(Spacing.sm),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            Modifier.align(Alignment.Center).padding(start = TOOL_SIDE - 2.dp, end = TOOL_SIDE - 2.dp, top = 6.dp, bottom = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            PixelIcon(tool.icon, null, size = 32.dp)
-            // Upper-case on screen, the plain words for TalkBack; no maxLines, so a label wraps instead of truncating.
-            Text(
-                tool.label.uppercase(), Modifier.semantics { contentDescription = tool.label },
-                style = MaterialTheme.pokiType.pixel16, textAlign = TextAlign.Center,
-            )
+            VoxelIcon(tool.icon, null)
+            Text(if (upper) tool.label.uppercase() else tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -299,9 +322,9 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
     val h = Modifier.padding(horizontal = pad)
     when (teams) {
         HomeTeams.Loading -> SkeletonBlock(h.fillMaxWidth().height(96.dp))
-        HomeTeams.Error -> EmptyState(R.drawable.ic_warning, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
+        HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
         is HomeTeams.Loaded -> if (teams.teams.isEmpty()) {
-            EmptyState(R.drawable.ic_groups, "No teams yet", "Build a team to see it here.", h) {
+            EmptyState(BittoPose.NoTeams, "No teams yet", "Build a team to see it here.", h) {
                 PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
             }
         } else LazyRow(
@@ -357,7 +380,7 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
                         .padding(vertical = Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    SpriteSlot(s.spriteId, s.types.first(), 56.dp, contentDescription = null)
+                    SpriteSlot(s.spriteId, s.types.first(), Dense.listSprite, contentDescription = null)
                     Text(
                         breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start,
                     )

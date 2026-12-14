@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -45,7 +43,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.R
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -56,6 +53,12 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PokiNavAccents
+import app.pokihelp.core.designsystem.PokiToolAccents
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -155,7 +158,7 @@ fun HomeContent(
             if (searching) {
                 val r = state.results
                 if (r != null && r.isEmpty) item {
-                    EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
+                    EmptyState(BittoPose.NoResults, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
                 } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
                 return@LazyColumn
             }
@@ -164,30 +167,30 @@ fun HomeContent(
             item {
                 QuickTools(
                     listOf(
-                        QuickTool("Damage calc", PixelIcons.calc, onOpenCalc),
-                        QuickTool("Stat tiers", PixelIcons.bars, onOpenSpeed),
-                        QuickTool("Team builder", PixelIcons.teams, onOpenTeams),
-                        QuickTool("Type chart", PixelIcons.shield, onOpenTypeChart),
+                        QuickTool("Calc", "Damage calc", VoxelIcons.calc, PokiNavAccents.calc, onOpenCalc),
+                        QuickTool("Tiers", "Stat tiers", VoxelIcons.tiers, PokiToolAccents.tiers, onOpenSpeed),
+                        QuickTool("Teams", "Team builder", VoxelIcons.teams, PokiNavAccents.teams, onOpenTeams),
+                        QuickTool("Types", "Type chart", VoxelIcons.types, PokiToolAccents.types, onOpenTypeChart),
                     ),
                     h,
                 )
             }
             item {
                 Column {
-                    SectionHeader("My teams", h)
+                    SectionHeader("My teams", h, icon = VoxelIcons.teams)
                     TeamsRow(state.teams, onOpenTeam, onOpenTeams, pad)
                 }
             }
             item {
                 Column {
-                    SectionHeader("Recent & favourites", h)
+                    SectionHeader("Recent & favourites", h, icon = VoxelIcons.dex)
                     PokemonShelf(state.recent, state.favorites, onOpenPokemon, pad)
                 }
             }
             state.quiz?.let { q ->
                 item {
                     Column(h) {
-                        SectionHeader("Daily quiz")
+                        SectionHeader("Daily quiz", icon = VoxelIcons.types)
                         QuizCard(q, state.quizAnswer, onQuizAnswer)
                     }
                 }
@@ -217,9 +220,9 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
                 hint, maxLines = 1, softWrap = false,
             )
         },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+        leadingIcon = { PixelIcon(PixelIcons.search, null, size = Dense.glyphButton) },
         trailingIcon = if (query.isNotEmpty()) ({
-            IconButton({ onQuery("") }, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+            IconButton({ onQuery("") }, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Clear search", size = Dense.glyphButton) }
         }) else null,
         singleLine = true, shape = PixelShapes.c4,
         colors = TextFieldDefaults.colors(
