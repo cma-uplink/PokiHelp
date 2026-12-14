@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.damage.koChance
 import app.pokihelp.core.domain.damage.verdict
 import app.pokihelp.core.domain.damage.verdictKind
 import app.pokihelp.core.domain.statsAt50
+import kotlinx.serialization.Serializable
 import java.util.Locale
 
 /** shortcut: champions.json has no item effects, so the calc offers only the items the engine models; add ids here as the engine learns them. */
@@ -25,6 +26,7 @@ val CALC_ITEMS: List<String?> = listOf(null, "lifeorb", "expertbelt", "choiceban
 const val MAX_HITS = 5
 
 /** One Pokémon in the calc. Both sides carry every field so a swap is a plain exchange. */
+@Serializable
 data class Side(
     val speciesId: String,
     val nature: Nature,
@@ -36,6 +38,7 @@ data class Side(
     val intimidate: Boolean = false, // this Pokémon's Intimidate is active against the other side
 )
 
+@Serializable
 data class CalcInputs(
     val attacker: Side,
     val defender: Side,

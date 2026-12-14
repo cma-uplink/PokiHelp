@@ -12,12 +12,15 @@ import app.pokihelp.core.domain.damage.calcDamage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -225,5 +228,45 @@ class CalcViewModelTest {
         assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
         vm.onSpecies(CalcSide.ATTACKER, "zeraoramega") // upcoming: detail dims its calc button for this reason
         assertEquals("garchompmega", vm.state.value!!.inputs.attacker.speciesId)
+    }
+
+    @Test fun restoresTheSavedCalc() = runTest(dispatcher) {
+        val saved = swapSides(defaultInputs(data))
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(encodeLastCalc(saved)))
+        runCurrent()
+        assertEquals(saved, vm.state.value!!.inputs)
+    }
+
+    @Test fun restoreFollowsTheCurrentFormat() = runTest(dispatcher) {
+        val saved = defaultInputs(data) // saved in Doubles
+        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES), flowOf(encodeLastCalc(saved)))
+        runCurrent()
+        assertFalse(vm.state.value!!.inputs.field.doubles)
+        assertEquals(saved.attacker, vm.state.value!!.inputs.attacker)
+    }
+
+    @Test fun staleOrUnreadableSavedCalcStartsFromDefaults() = runTest(dispatcher) {
+        val stale = defaultInputs(data).let { it.copy(attacker = it.attacker.copy(speciesId = "missingno")) }
+        for (saved in listOf(flowOf(encodeLastCalc(stale)), flowOf("{oops"), flow<String?> { throw IOException("read failed") })) {
+            val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), saved)
+            runCurrent()
+            assertEquals(defaultInputs(data), vm.state.value!!.inputs)
+        }
+    }
+
+    @Test fun savesEditsAfterAPauseButNotTheOpeningState() = runTest(dispatcher) {
+        val saved = mutableListOf<String>()
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null)) { saved += it }
+        runCurrent()
+        advanceTimeBy(1_000); runCurrent()
+        assertTrue(saved.isEmpty()) // opening the calc is not an edit
+        vm.onBoost(1); runCurrent()
+        advanceTimeBy(400); runCurrent()
+        vm.onBoost(1); runCurrent()
+        advanceTimeBy(400); runCurrent()
+        assertTrue(saved.isEmpty()) // still editing
+        advanceTimeBy(200); runCurrent()
+        assertEquals(1, saved.size)
+        assertEquals(vm.state.value!!.inputs, decodeLastCalc(saved.single(), data))
     }
 }

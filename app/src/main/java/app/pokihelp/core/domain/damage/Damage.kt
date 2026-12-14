@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.multiplier
+import kotlinx.serialization.Serializable
 
 enum class Weather { NONE, SUN, RAIN, SAND, SNOW }
 enum class Terrain { NONE, GRASSY, ELECTRIC, PSYCHIC, MISTY }
@@ -18,6 +19,7 @@ data class Battler(
     val grounded: Boolean = true,
 )
 
+@Serializable
 data class Field(
     val doubles: Boolean = true,
     val weather: Weather = Weather.NONE,
