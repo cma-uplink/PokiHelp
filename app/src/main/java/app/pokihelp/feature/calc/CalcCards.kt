@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -55,6 +52,10 @@ import app.pokihelp.R
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpSlider
@@ -73,14 +74,10 @@ internal fun AttackerCard(
     SectionCard(title = null, modifier) {
         CardLabel("ATTACKER") {
             // Placeholder: no live meta data yet, so there are no sets to fill in.
-            FilledTonalButton(
-                onClick = {}, enabled = false,
-                modifier = Modifier.heightIn(min = 48.dp).semantics { stateDescription = "Arrives with live meta data" },
-            ) {
-                Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Auto-fill meta set")
-            }
+            PixelButton(
+                "Auto-fill meta set", {}, Modifier.semantics { stateDescription = "Arrives with live meta data" },
+                style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = false, maxLines = 2,
+            )
         }
         SpeciesRow(state.attacker, side, "${stat.short} ${state.attacker.stats[stat]}", onPickSpecies)
         MoveRow(state.move, onPickMove)
@@ -118,7 +115,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
 internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         FilledTonalIconButton(
-            onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp),
+            onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp), shape = PixelShapes.c4,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -185,6 +182,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveRow(move: Move, onClick: () -> Unit) {
     Surface(
@@ -195,31 +193,44 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
             Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TypeChip(move.type, size = ChipSize.Sm)
-            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            // The name gets the whole row width (no mid-word break); type chip and BP line flow below it.
+            Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(move.name, style = MaterialTheme.typography.titleMedium)
-                Text(moveLine(move), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TypeChip(move.type, size = ChipSize.Sm)
+                    Text(moveLine(move), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Icon(painterResource(R.drawable.ic_expand_more), "Change move")
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
     val shown = if (value > 0) "+$value" else "$value"
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // FlowRow: the controls drop below the label when narrow instead of touching it; weight(1f) keeps them end-aligned.
+    FlowRow(
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         // Label and value read as one: "Attack boost, +1".
         Text(
-            label, Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = shown },
+            label, Modifier.semantics(mergeDescendants = true) { stateDescription = shown },
             style = MaterialTheme.typography.bodyLarge,
         )
-        OutlinedIconButton(onClick = { onDelta(-1) }, Modifier.size(48.dp), enabled = value > -6) { Icon(painterResource(R.drawable.ic_remove), "Lower $label") }
-        Text(
-            shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {},
-            textAlign = TextAlign.Center, style = NumberStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
-        )
-        OutlinedIconButton(onClick = { onDelta(1) }, Modifier.size(48.dp), enabled = value < 6) { Icon(painterResource(R.drawable.ic_add), "Raise $label") }
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            OutlinedIconButton(onClick = { onDelta(-1) }, Modifier.size(48.dp), enabled = value > -6, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_remove), "Lower $label") }
+            Text(
+                shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {},
+                textAlign = TextAlign.Center, style = NumberStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+            )
+            OutlinedIconButton(onClick = { onDelta(1) }, Modifier.size(48.dp), enabled = value < 6, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_add), "Raise $label") }
+        }
     }
 }
 

@@ -36,6 +36,7 @@ fun PixelButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     pressed: Boolean = false,
+    maxLines: Int = 1,
 ) {
     val c = MaterialTheme.colorScheme
     val fill = if (style == PixelButtonStyle.Primary) c.primaryContainer else c.surfaceContainerLowest
@@ -49,7 +50,7 @@ fun PixelButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
-            PixelText(text)
+            PixelText(text, maxLines = maxLines)
         }
     }
 }
