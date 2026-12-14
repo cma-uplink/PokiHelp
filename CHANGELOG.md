@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+- Damage Calc handles every special move: multi-hit moves, Body Press, Foul Play, Weather Ball and the rest. Only moves whose power depends on weight or HP are still not supported.
+- Quick presets for weather, terrain and Trick Room, a speed line on every result (who moves first), and Compare to put two calcs side by side.
+- Save calcs and reopen them later; recent calcs are kept too. Undo a delete.
+- Reverse calc: pick a hit you want to survive and see the fewest HP and Defence Stat Points that do it.
+- Stat tiers now has My team: your team's Speed against any opponent, with Tailwind and Trick Room.
+- Counters: pick a threat and see which of your team beats it, with damage both ways and who moves first.
+- Team report on each team's Overview: things to fix, team weaknesses, coverage gaps and the top meta threats (sample usage data).
+
 ## 0.7.0
 - HD pixel art: every icon, Bitto the mascot, the app icon and the splash are redrawn at four times the detail, so they stay crisp on sharp phone screens instead of looking blocky.
 - Smoother scenery: the pixel scenes behind each tab and on each Pokémon's page have finer grass, softer sky bands and dithered edges, by day and by night.
