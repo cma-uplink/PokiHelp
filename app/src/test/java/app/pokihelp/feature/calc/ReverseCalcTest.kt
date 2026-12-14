@@ -9,8 +9,10 @@ import app.pokihelp.core.domain.damage.SURE_KO
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
 
 class ReverseCalcTest {
     private val data = RealData.data
@@ -57,9 +59,18 @@ class ReverseCalcTest {
         val hardy = hard.copy(defender = hard.defender.copy(nature = Nature.HARDY))
         val r = reverseCalc(data, hardy, ReverseGoal.SURVIVE, 1)
         assertEquals(Nature.HARDY, r.plans.first().nature)
-        r.plans.getOrNull(1)?.let { impish ->
-            assertEquals(Nature.IMPISH, impish.nature)
-            assertTrue(impish.sp.hp + impish.sp.def < r.plans.first().sp.hp + r.plans.first().sp.def)
+        assertEquals(2, r.plans.size)
+        val impish = r.plans[1]
+        assertEquals(Nature.IMPISH, impish.nature)
+        assertTrue(impish.sp.hp + impish.sp.def < r.plans.first().sp.hp + r.plans.first().sp.def)
+    }
+
+    @Test fun theSearchStopsWhenCancelled() {
+        var checks = 0
+        reverseCalc(data, hard, ReverseGoal.SURVIVE, 1) { checks++ }
+        assertTrue(checks > 0)
+        assertThrows(CancellationException::class.java) {
+            reverseCalc(data, hard, ReverseGoal.KO, 2) { throw CancellationException("newer input") }
         }
     }
 
@@ -111,8 +122,10 @@ class ReverseCalcTest {
 
     @Test fun textReadsPlainly() {
         val inc = species("incineroar").baseStats
-        assertEquals("Impish: 20 HP, 12 Def SP → 190 HP, 134 Def", planLine(SpPlan(Nature.IMPISH, Stats(20, 0, 12, 0, 0, 0)), Stat.DEF, ReverseGoal.SURVIVE, inc))
-        assertEquals("Adamant: 28 Atk SP → 195 Atk", planLine(SpPlan(Nature.ADAMANT, Stats(0, 28, 0, 0, 0, 0)), Stat.ATK, ReverseGoal.KO, species("garchomp").baseStats))
+        assertEquals("Impish: 20 HP, 12 Def SP → 190 HP, 134 Def", planLine(SpPlan(Nature.IMPISH, Stats(20, 0, 12, 0, 0, 0)), Stat.DEF, ReverseGoal.SURVIVE, inc, 32))
+        assertEquals("Adamant: 28 Atk SP → 195 Atk", planLine(SpPlan(Nature.ADAMANT, Stats(0, 28, 0, 0, 0, 0)), Stat.ATK, ReverseGoal.KO, species("garchomp").baseStats, 32))
+        // A rules update can raise the per-stat cap above 32: the line follows the rules instead of throwing.
+        assertTrue(planLine(SpPlan(Nature.ADAMANT, Stats(0, 40, 0, 0, 0, 0)), Stat.ATK, ReverseGoal.KO, species("garchomp").baseStats, maxSpPerStat = 40).startsWith("Adamant: 40 Atk SP → "))
         val none = ReverseResult(ReverseGoal.SURVIVE, 1, Stat.DEF, emptyList(), alreadyMet = false, immune = false)
         assertEquals("Not possible within 32 SP per stat and 66 in total.", reverseStatus(none, "Earthquake", 32, 66))
         assertEquals("Foul Play uses the target's Attack: your SP can't change it.", reverseStatus(none.copy(goal = ReverseGoal.KO, stat = null), "Foul Play", 32, 66))

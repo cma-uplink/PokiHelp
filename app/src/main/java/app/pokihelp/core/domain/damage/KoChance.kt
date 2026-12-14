@@ -40,8 +40,11 @@ fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = 
 }
 
 /** The first use count with a KO chance above 0, and that chance (certain within [SURE_KO]); null when none within [maxUses]. */
-fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult? {
-    val byUse = koByUse(hitRolls, hp, maxUses, sitrus)
+fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult? =
+    koResultOf(koByUse(hitRolls, hp, maxUses, sitrus))
+
+/** [koChanceHits] from a [koByUse] result already in hand. */
+fun koResultOf(byUse: List<Double>): KoResult? {
     val i = byUse.indexOfFirst { it > 0.0 }
     if (i < 0) return null
     return KoResult(i + 1, if (byUse[i] >= SURE_KO) 1.0 else byUse[i])

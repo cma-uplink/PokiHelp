@@ -25,6 +25,11 @@ fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
     return if (compare != null && (compare.moveId == null || !known(compare, data))) inputs.copy(compare = null) else inputs
 }
 
-/** [withKnownIds] plus a full build, which also rejects what ids can't show, such as SP outside the current rules. */
-fun knownInputs(inputs: CalcInputs, data: GameData): CalcInputs? =
-    withKnownIds(inputs, data)?.takeIf { runCatching { buildState(it, data) }.isSuccess }
+/**
+ * [withKnownIds] plus a full build, which also rejects what ids can't show, such as SP outside the current rules. A compare side
+ * that fails the build is dropped alone, as a gone one is.
+ */
+fun knownInputs(inputs: CalcInputs, data: GameData): CalcInputs? {
+    val known = withKnownIds(inputs, data) ?: return null
+    return listOf(known, known.copy(compare = null)).distinct().firstOrNull { runCatching { buildState(it, data) }.isSuccess }
+}

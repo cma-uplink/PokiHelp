@@ -9,6 +9,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.slotStats
 
 /** The tiers a player can rank by. BST has no level-50 form: it is the base stat total. */
@@ -123,13 +124,14 @@ fun teamRowSpoken(r: TeamSpeedRow): String =
     "${r.species.name}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
 
 /**
- * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held), doubled by [myTailwind],
+ * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held; the Mega's base Speed when it
+ * holds its Mega Stone, as the counter finder judges it), doubled by [myTailwind],
  * against [opponent]'s effective Speed. Turn order: fastest first, slowest first in Trick Room; ties keep team order.
  */
 fun teamSpeedRows(data: GameData, slots: List<TeamSlot>, opponent: Int?, myTailwind: Boolean, trickRoom: Boolean): List<TeamSpeedRow> {
     val rows = slots.mapNotNull { slot ->
-        val species = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
-        val stats = slotStats(data, slot) ?: return@mapNotNull null
+        val species = battleSpecies(data, slot) ?: return@mapNotNull null
+        val stats = slotStats(data, slot, species) ?: return@mapNotNull null
         val scarf = slot.item == "choicescarf"
         val speed = effectiveSpeed(stats.spe, SpeedMods(tailwind = myTailwind, scarf = scarf))
         TeamSpeedRow(species, speed, scarf, opponent?.let { orderOf(speed, it, trickRoom) })

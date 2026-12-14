@@ -314,6 +314,9 @@ class CalcViewModelTest {
         vm.onCloseCompare()
         assertNull(vm.state.value!!.inputs.compare)
         assertNull(vm.state.value!!.compare)
+        vm.onCompare()
+        vm.onCompare() // the button reads as on, so a second tap turns Compare off
+        assertNull(vm.state.value!!.inputs.compare)
     }
 
     /** An in-memory string store with the same read-change-write contract as Preferences.updateSavedCalcs. */
@@ -379,6 +382,17 @@ class CalcViewModelTest {
         vm.onSave(); runCurrent()
         assertEquals("not json", saved.flow.value)
         assertEquals(listOf(SAVE_CALC_FAILED), messages)
+    }
+
+    @Test fun aFailedDeleteSaysDelete() = runTest(dispatcher) {
+        val saved = FakeList("not json")
+        val vm = savingVm(saved)
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.deleteSaved("id0") { _, _ -> error("nothing was deleted") }; runCurrent()
+        assertEquals(listOf(DELETE_CALC_FAILED), messages)
+        assertEquals("Couldn't delete the calc. Try again.", DELETE_CALC_FAILED)
     }
 
     @Test fun applyBuildSetsNatureAndSpWithinTheRules() = runTest(dispatcher) {

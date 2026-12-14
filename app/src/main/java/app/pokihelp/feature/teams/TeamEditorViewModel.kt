@@ -18,6 +18,8 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.withSp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -112,7 +115,9 @@ interface TeamEditorActions {
  * Edits one team in memory so sliders and typing stay instant, and hands every change to the app-wide [TeamSaver],
  * which writes the newest copy, retries failures and keeps unsaved edits for the next editor that opens this team.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+private const val THREAT_DEBOUNCE_MS = 150L
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class TeamEditorViewModel(
     private val data: GameData,
     private val store: TeamsStore,
@@ -126,16 +131,19 @@ class TeamEditorViewModel(
     private val _state = MutableStateFlow<TeamEditorScreenState>(TeamEditorScreenState.Loading)
     val state: StateFlow<TeamEditorScreenState> = _state.asStateFlow()
 
+    /** False when the data has none of the threat ids: the report then hides the card rather than load forever. */
+    val hasThreats: Boolean = threatIds.any { it in data.speciesById }
+
     /**
-     * Meta threats for the report, recomputed on a background thread after each edit and on a Doubles/Singles change (many damage
-     * calcs, too slow for a slider tick on the main thread); a newer team replaces an older result.
+     * Meta threats for the report, null until the first result. Recomputed on a background thread once edits settle (a slider drag
+     * is one run, not one per tick) and on a Doubles/Singles change; a newer team cancels an older run between members.
      */
-    val threats: StateFlow<List<ThreatSummary>> = combine(
-        _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
+    val threats: StateFlow<List<ThreatSummary>?> = combine(
+        _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged().debounce(THREAT_DEBOUNCE_MS),
         format.catch { emit(BattleFormat.DOUBLES) },
     ) { slots, f -> slots to (f == BattleFormat.DOUBLES) }
-        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIds, doubles) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIds, doubles) { ensureActive() } } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val items = data.items.sortedBy { it.name }
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 

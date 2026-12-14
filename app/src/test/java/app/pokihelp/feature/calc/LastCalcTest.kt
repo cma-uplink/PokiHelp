@@ -52,4 +52,9 @@ class LastCalcTest {
         assertEquals(base, decodeLastCalc(encodeLastCalc(base.copy(compare = base.attacker.copy(speciesId = "notamon"))), data))
         assertNull(withKnownIds(base.copy(defender = base.defender.copy(item = "notanitem")), data))
     }
+
+    @Test fun aCompareSideThatNoLongerBuildsIsDroppedAlone() {
+        // Known ids but SP outside today's rules: only Compare fails, so the calc itself still opens.
+        assertEquals(base, roundTrip(base.copy(compare = base.attacker.copy(sp = Stats(99, 0, 0, 0, 0, 0)))))
+    }
 }

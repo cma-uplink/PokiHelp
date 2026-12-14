@@ -15,12 +15,21 @@ data class OffenseCoverage(val type: String, val best: Double, val superEffectiv
 }
 
 /**
- * Coverage by single defending type (spec ruling 18). Any damaging move counts, supported in the calc or not; move type only
- * (Weather Ball counts as Normal). Empty when no member has a damaging move. Gaps first, worst first; the rest keep type order.
+ * Power 0 in champions.json, but the damage is typed: power from weight, Speed or HP (Showdown basePowerCallback). Fixed-damage
+ * moves (Seismic Toss, Night Shade, Super Fang...) and OHKO moves ignore type matchups, so they stay out of coverage.
+ */
+private val VARIABLE_POWER = setOf(
+    "lowkick", "grassknot", "heavyslam", "heatcrash", "gyroball", "electroball", "flail", "reversal", "crushgrip", "hardpress",
+)
+
+/**
+ * Coverage by single defending type (spec ruling 18). Any damaging move counts, supported in the calc or not, [VARIABLE_POWER]
+ * included; move type only (Weather Ball counts as Normal). Empty when no member has a damaging move. Gaps first, worst first;
+ * the rest keep type order.
  */
 fun teamOffense(data: GameData, slots: List<TeamSlot>): List<OffenseCoverage> {
     val members = slots.filter { it.speciesId in data.speciesById }.map { s ->
-        s.moves.mapNotNull { id -> id?.let(data.movesById::get) }.filter { it.category != "Status" && it.power > 0 }
+        s.moves.mapNotNull { id -> id?.let(data.movesById::get) }.filter { it.category != "Status" && (it.power > 0 || it.id in VARIABLE_POWER) }
     }.filter { it.isNotEmpty() }
     if (members.isEmpty()) return emptyList()
     return ALL_TYPES.map { t ->
@@ -36,11 +45,12 @@ data class ThreatSummary(val species: Species, val answers: Int, val level: Thre
 
 const val MAX_META_THREATS = 6
 
-/** The top [MAX_META_THREATS] known threats run through [findCounters]; empty for an empty team. */
-fun threatSummaries(data: GameData, slots: List<TeamSlot>, threatIds: List<String>, doubles: Boolean): List<ThreatSummary> {
+/** The top [MAX_META_THREATS] known threats run through [findCounters]; empty for an empty team. [checkCancel] runs per threat and member. */
+fun threatSummaries(data: GameData, slots: List<TeamSlot>, threatIds: List<String>, doubles: Boolean, checkCancel: () -> Unit = {}): List<ThreatSummary> {
     if (slots.none { it.speciesId in data.speciesById }) return emptyList()
     return threatIds.mapNotNull(data.speciesById::get).take(MAX_META_THREATS).map { t ->
-        val n = findCounters(data, slots, t, doubles).count { it.matchup == Matchup.WINS }
+        checkCancel()
+        val n = findCounters(data, slots, t, doubles, checkCancel).count { it.matchup == Matchup.WINS }
         ThreatSummary(t, n, when (n) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED })
     }
 }

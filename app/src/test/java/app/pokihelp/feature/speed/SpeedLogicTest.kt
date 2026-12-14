@@ -1,6 +1,9 @@
 package app.pokihelp.feature.speed
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.teams.slotStats
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,6 +127,14 @@ class SpeedLogicTest {
         assertEquals(listOf(Order.FIRST, Order.LAST), tr.map { it.order })
         assertNull(teamSpeedRows(data, slots, opponent = null, myTailwind = false, trickRoom = false).first().order)
         assertEquals(Order.TIE, teamSpeedRows(data, slots, opponent = 194, myTailwind = false, trickRoom = false).first().order)
+    }
+
+    @Test fun aMemberHoldingItsMegaStoneUsesTheMegasSpeed() {
+        val slot = TeamSlot(speciesId = "garchomp", item = "garchompite")
+        val row = teamSpeedRows(data, teamOf(slot).slots, opponent = null, myTailwind = false, trickRoom = false).single()
+        assertEquals("garchompmega", row.species.id)
+        assertEquals(slotStats(data, slot.copy(speciesId = "garchompmega"))!!.spe, row.speed)
+        assertNotEquals(slotStats(data, slot)!!.spe, row.speed)
     }
 
     @Test fun verdictWords() {

@@ -55,7 +55,7 @@ private fun firstTrue(lo: Int, hi: Int, ok: (Int) -> Boolean): Int? {
  * Fewest HP + hit-stat SP for the defender to survive [hits] uses every time (KO chance 0), with [nature]. The other SP stay;
  * only what the budget leaves is spent; ties keep more HP. Damage only falls as the stat rises, so each HP value binary-searches.
  */
-fun bulkToSurvive(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature): Stats? {
+fun bulkToSurvive(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, checkCancel: () -> Unit = {}): Stats? {
     val stat = defenseStat(data.movesById.getValue(inputs.attacker.moveId!!))
     val r = data.rules
     fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
@@ -64,7 +64,10 @@ fun bulkToSurvive(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature)
     var best: Stats? = null
     for (hp in 0..minOf(r.maxSpPerStat, room)) {
         val withHp = set(bare, Stat.HP, hp)
-        fun survives(v: Int) = koWithin(data, inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, v))), hits) == 0.0
+        fun survives(v: Int): Boolean {
+            checkCancel()
+            return koWithin(data, inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, v))), hits) == 0.0
+        }
         val v = firstTrue(0, minOf(r.maxSpPerStat, room - hp), ::survives) ?: continue
         val now = best
         if (now == null || hp + v < now.hp + now[stat] || (hp + v == now.hp + now[stat] && hp > now.hp)) best = set(withHp, stat, v)
@@ -73,19 +76,21 @@ fun bulkToSurvive(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature)
 }
 
 /** Fewest SP in the attacking stat for a guaranteed KO within [hits] uses, with [nature]. The other SP stay. */
-fun powerToKo(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature): Stats? {
+fun powerToKo(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, checkCancel: () -> Unit = {}): Stats? {
     val stat = offenseStat(data.movesById.getValue(inputs.attacker.moveId!!))
     val r = data.rules
     val bare = withSp(inputs.attacker.sp, stat, 0, r.maxSpPerStat, r.maxSpTotal)
-    fun kos(v: Int) = koWithin(
-        data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = withSp(bare, stat, v, r.maxSpPerStat, r.maxSpTotal))), hits,
-    ) >= SURE_KO
+    fun kos(v: Int): Boolean {
+        checkCancel()
+        val sp = withSp(bare, stat, v, r.maxSpPerStat, r.maxSpTotal)
+        return koWithin(data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = sp)), hits) >= SURE_KO
+    }
     val v = firstTrue(0, minOf(r.maxSpPerStat, r.maxSpTotal - bare.total), ::kos) ?: return null
     return withSp(bare, stat, v, r.maxSpPerStat, r.maxSpTotal)
 }
 
-/** Reverse calc (spec 5) on the live calc: SURVIVE searches the defender, KO the attacker. */
-fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult {
+/** Reverse calc (spec 5) on the live calc: SURVIVE searches the defender, KO the attacker. [checkCancel] runs before every trial calc. */
+fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, checkCancel: () -> Unit = {}): ReverseResult {
     val move = data.movesById.getValue(inputs.attacker.moveId!!)
     val immune = damageOf(data, inputs).effectiveness == 0.0
     val side = if (goal == ReverseGoal.SURVIVE) inputs.defender else inputs.attacker
@@ -98,7 +103,8 @@ fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
     val chance = koWithin(data, inputs, hits)
     val alreadyMet = if (goal == ReverseGoal.SURVIVE) chance == 0.0 else chance >= SURE_KO
     if (stat == null) return ReverseResult(goal, hits, null, emptyList(), alreadyMet, immune)
-    fun search(n: Nature) = if (goal == ReverseGoal.SURVIVE) bulkToSurvive(data, inputs, hits, n) else powerToKo(data, inputs, hits, n)
+    fun search(n: Nature) =
+        if (goal == ReverseGoal.SURVIVE) bulkToSurvive(data, inputs, hits, n, checkCancel) else powerToKo(data, inputs, hits, n, checkCancel)
     fun cost(sp: Stats) = if (goal == ReverseGoal.SURVIVE) sp.hp + sp[stat] else sp[stat]
     val keep = search(side.nature)?.let { SpPlan(side.nature, it) }
     val boosting = boostingNature(data.speciesById.getValue(side.speciesId).baseStats, stat)
@@ -119,8 +125,8 @@ fun reverseStatus(r: ReverseResult, move: String, maxPer: Int, maxTotal: Int): S
 }
 
 /** "Impish: 20 HP, 12 Def SP → 190 HP, 134 Def" or "Adamant: 28 Atk SP → 195 Atk". */
-fun planLine(plan: SpPlan, stat: Stat, goal: ReverseGoal, base: Stats): String {
-    val s = statsAt50(base, plan.sp, plan.nature)
+fun planLine(plan: SpPlan, stat: Stat, goal: ReverseGoal, base: Stats, maxSpPerStat: Int): String {
+    val s = statsAt50(base, plan.sp, plan.nature, maxSpPerStat)
     return if (goal == ReverseGoal.SURVIVE) "${plan.nature.displayName}: ${plan.sp.hp} HP, ${plan.sp[stat]} ${stat.short} SP → ${s.hp} HP, ${s[stat]} ${stat.short}"
     else "${plan.nature.displayName}: ${plan.sp[stat]} ${stat.short} SP → ${s[stat]} ${stat.short}"
 }

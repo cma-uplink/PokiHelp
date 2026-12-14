@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 const val MAX_SAVED_CALCS = 100
 const val MAX_HISTORY = 30
 const val SAVE_CALC_FAILED = "Couldn't save the calc. Try again."
+const val DELETE_CALC_FAILED = "Couldn't delete the calc. Try again."
 
 /** One saved or recent calc (spec 2). No name: the title comes from the inputs, so a data update renames it correctly. */
 @Serializable

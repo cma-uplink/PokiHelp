@@ -106,12 +106,14 @@ fun moveOptions(data: GameData, species: Species): List<MoveOption> =
 
 /**
  * Strongest supported STAB move, preferring the category of the species' higher base attack stat (no preference on a tie); else the
- * strongest supported move. Special moves are never picked: their listed power does not rank them. Null when there is none (Ditto).
+ * strongest supported move. Special moves are picked only when the species has no other supported damaging move: their listed
+ * power does not rank them. Null when there is none (Ditto).
  */
 fun defaultMoveId(data: GameData, species: Species): String? {
     val b = species.baseStats
     val preferred = if (b.atk > b.spa) "Physical" else if (b.spa > b.atk) "Special" else null
-    return moveOptions(data, species).filter { it.supported && it.move.id !in SPECIAL_MOVES }.map { it.move }
+    val (special, plain) = moveOptions(data, species).filter { it.supported }.map { it.move }.partition { it.id in SPECIAL_MOVES }
+    return plain.ifEmpty { special }
         .sortedWith(compareBy({ it.type !in species.types }, { preferred != null && it.category != preferred }, { -it.power }, { it.name }))
         .firstOrNull()?.id
 }
@@ -254,8 +256,9 @@ fun defaultInputs(data: GameData): CalcInputs {
     )
 }
 
+/** Compare is closed: its pinned attacker was set up against the old defender. */
 fun swapSides(inputs: CalcInputs): CalcInputs =
-    if (inputs.defender.moveId == null) inputs else inputs.copy(attacker = inputs.defender, defender = inputs.attacker)
+    if (inputs.defender.moveId == null) inputs else inputs.copy(attacker = inputs.defender, defender = inputs.attacker, compare = null)
 
 private fun stripItems(physical: Boolean): List<String?> =
     listOf(null, "lifeorb", if (physical) "choiceband" else "choicespecs", "expertbelt")

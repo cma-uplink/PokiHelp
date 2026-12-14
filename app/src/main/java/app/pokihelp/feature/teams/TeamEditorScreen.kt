@@ -124,6 +124,7 @@ fun TeamEditorScreen(
             modifier = modifier,
             saveFailed = saveFailed,
             threats = threats,
+            showThreats = vm.hasThreats,
             onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
         )
     }
@@ -142,7 +143,8 @@ fun TeamEditorContent(
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
     saveFailed: Boolean = false,
-    threats: List<ThreatSummary> = emptyList(),
+    threats: List<ThreatSummary>? = emptyList(), // null while loading
+    showThreats: Boolean = true, // false when the data has no meta threat to show
     onOpenCounters: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
@@ -171,7 +173,7 @@ fun TeamEditorContent(
                     onOpenInCalc = { onOpenInCalc(slot.slot) })
             }
         } else {
-            Overview(state, threats, onOpenCounters, pad)
+            Overview(state, threats, showThreats, onOpenCounters, pad)
         }
     }
     val species = slot.species
@@ -307,7 +309,7 @@ private fun SlotEditor(
 }
 
 @Composable
-private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>, onOpenCounters: (String) -> Unit, modifier: Modifier) {
+private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -338,14 +340,14 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>, onO
                 else -> gaps.forEach { CoverageRow(it) }
             }
         }
-        PixelCard {
+        if (showThreats) PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
                 StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
             }
             Text("Top Pokémon by usage, run through the counter finder. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
             if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
-            else if (threats.isEmpty()) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
+            else if (threats == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }
         }
     }

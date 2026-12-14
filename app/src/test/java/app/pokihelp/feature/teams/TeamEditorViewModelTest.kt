@@ -22,7 +22,9 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -116,10 +118,20 @@ class TeamEditorViewModelTest {
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES))
+        assertNull(vm.threats.value) // loading
+        assertTrue(vm.hasThreats)
         assertEquals(18, ready(vm).offense.size)
-        val threats = withTimeout(5_000) { vm.threats.first { it.isNotEmpty() } }
+        val threats = withTimeout(5_000) { vm.threats.first { !it.isNullOrEmpty() } }!!
         assertEquals(ThreatLevel.WATCH, threats.single().level)
         vm.onClearSlot(0)
-        withTimeout(5_000) { vm.threats.first { it.isEmpty() } } // recomputed after the edit
+        withTimeout(5_000) { vm.threats.first { it != null && it.isEmpty() } } // recomputed after the edit
+    }
+
+    @Test fun noKnownThreatIdsHideTheCard() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
+        assertFalse(TeamEditorViewModel(data, store, saver, "a").hasThreats)
     }
 }

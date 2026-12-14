@@ -113,6 +113,13 @@ class CalcLogicTest {
         assertNull(defaultMoveId(data, species("ditto")))
     }
 
+    @Test fun aSpeciesWithOnlySpecialMovesFallsBackToTheStrongestOne() {
+        // Data can change over the air: such a species would otherwise drop out of the attacker roster.
+        val onlySpecial = species("umbreon").copy(learnset = listOf("foulplay", "bodypress", "protect"))
+        assertEquals("foulplay", defaultMoveId(data, onlySpecial)) // STAB first, as for any other move
+        assertEquals("bodypress", defaultMoveId(data, onlySpecial.copy(learnset = listOf("bodypress", "protect"))))
+    }
+
     @Test fun pickingSpeciesSetsMoveIntimidateAndMegaStone() {
         val i = defaultInputs(data)
         val mega = withSpecies(i.attacker, species("garchompmega"), data)
@@ -160,6 +167,7 @@ class CalcLogicTest {
         val ditto = i.copy(defender = withSpecies(i.defender, species("ditto"), data))
         assertFalse(buildState(ditto, data).canSwap)
         assertEquals(ditto, swapSides(ditto))
+        assertNull(swapSides(i.copy(compare = i.attacker)).compare) // A was pinned against the old defender
     }
 
     @Test fun spRespectsPerStatAndTotalCaps() {
@@ -238,6 +246,15 @@ class CalcLogicTest {
         val base = buildState(i, data)
         assertEquals(base.result.rolls, buildState(i.copy(defender = i.defender.copy(intimidate = !i.defender.intimidate)), data).result.rolls)
         assertTrue(buildState(i.copy(attacker = i.attacker.copy(boost = 2)), data).result.max > base.result.max)
+    }
+
+    @Test fun bodyPressFollowsDefSpNotAtkSpAndKeepsChoiceBand() {
+        val d = defaultInputs(data)
+        val i = d.copy(attacker = withSpecies(d.attacker, species("corviknight"), data).copy(moveId = "bodypress", item = null, sp = Stats.ZERO))
+        val base = buildState(i, data).result
+        assertEquals(base.rolls, buildState(i.copy(attacker = i.attacker.copy(sp = Stats(0, 32, 0, 0, 0, 0))), data).result.rolls)
+        assertTrue(buildState(i.copy(attacker = i.attacker.copy(sp = Stats(0, 0, 32, 0, 0, 0))), data).result.max > base.max)
+        assertTrue(buildState(i.copy(attacker = i.attacker.copy(item = "choiceband")), data).result.max > base.max)
     }
 
     @Test fun foulPlayStepperIsTheTargetsAttackStage() {

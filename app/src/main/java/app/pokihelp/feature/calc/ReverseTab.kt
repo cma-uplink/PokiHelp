@@ -69,7 +69,7 @@ private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcAct
         }
         val stat = r.stat ?: return@SectionCard
         r.plans.forEach { plan ->
-            Text(planLine(plan, stat, r.goal, species.baseStats), style = MaterialTheme.typography.bodyLarge)
+            Text(planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat), style = MaterialTheme.typography.bodyLarge)
             PixelButton("Use this build", { actions.onApplyBuild(side, plan) }, style = PixelButtonStyle.Secondary)
         }
     }

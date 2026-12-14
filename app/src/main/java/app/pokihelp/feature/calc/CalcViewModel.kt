@@ -11,6 +11,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -166,12 +167,13 @@ class CalcViewModel(
     override fun onPreset(p: FieldPreset) = edit { togglePreset(it, p) }
     override fun onClearField() = edit(::clearField)
     override fun onTrickRoom(on: Boolean) = edit { it.copy(trickRoom = on) }
-    override fun onCompare() = edit { it.copy(compare = it.attacker) }
+    /** The button reads as on while Compare is open, so a tap then closes it. */
+    override fun onCompare() = edit { it.copy(compare = if (it.compare == null) it.attacker else null) }
     override fun onSwapCompare() = edit { i -> i.compare?.let { i.copy(attacker = it, compare = i.attacker) } ?: i }
     override fun onCloseCompare() = edit { it.copy(compare = null) }
 
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
-        withContext(Dispatchers.Default) { reverseCalc(data, inputs, goal, hits) }
+        withContext(Dispatchers.Default) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
 
     override fun onApplyBuild(side: CalcSide, plan: SpPlan) {
         val r = data.rules
@@ -232,7 +234,7 @@ class CalcViewModel(
                 }
             }
             val r = removed
-            if (wrote && r != null) onDeleted(r.first, r.second) else _messages.trySend(SAVE_CALC_FAILED)
+            if (wrote && r != null) onDeleted(r.first, r.second) else _messages.trySend(DELETE_CALC_FAILED)
         }
     }
 

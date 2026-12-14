@@ -71,7 +71,7 @@ import kotlinx.coroutines.withContext
 const val THREAT_NOTE = "The threat is built to hit hard: a nature and 32 SP for its better attacking stat, 32 Speed SP, 2 HP SP, no item, " +
     "and the strongest move it learns against each member. Abilities other than Intimidate are not modelled."
 
-const val SPEED_NOTE = "Speed is raw Speed only: priority moves, Trick Room and Tailwind are not counted."
+const val SPEED_NOTE = "Speed counts a Choice Scarf; priority moves, Trick Room and Tailwind are not counted."
 
 data class CounterUiState(val threat: Species?, val teams: List<Team>, val team: Team?, val rows: List<CounterRow>, val roster: List<Species>)
 
@@ -115,7 +115,7 @@ interface CounterActions {
 class CounterViewModel(
     private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, threat: String?, team: String?,
 ) : ViewModel(), CounterActions {
-    private val roster = attackerRoster(data, calcRoster(data))
+    private val roster by lazy { attackerRoster(data, calcRoster(data)) } // first read inside the Default block below, off the main thread
     private val choice = MutableStateFlow(threat to team)
     val state: StateFlow<CounterUiState?> = combine(choice, teams, format.catch { emit(BattleFormat.DOUBLES) }) { c, t, f -> Triple(c, t.teams, f) }
         .mapLatest { (c, t, f) -> withContext(Dispatchers.Default) { buildCounterState(data, c.first, t, c.second, f == BattleFormat.DOUBLES, roster) } }
