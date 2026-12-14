@@ -1,6 +1,9 @@
 package app.pokihelp.feature.home
 
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -24,9 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +94,9 @@ import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.domain.QuizQuestion
 
+/** Cream track for the update bar: the card is gold in both themes, so a theme surface track would vanish at night. */
+internal val UpdateBarTrack = Color(0xFFFFF9EC)
+
 internal fun UpdateState.shownRelease(): AppRelease? = when (this) {
     is UpdateState.Available -> release
     is UpdateState.Downloading -> release
@@ -130,10 +134,10 @@ fun UpdateCard(
                 when (update) {
                     is UpdateState.Available -> Button(onUpdate, shape = PixelShapes.c4) { Text("Update") }
                     is UpdateState.Downloading -> {
-                        PixelProgressBar(update.progress, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+                        PixelProgressBar(update.progress, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = UpdateBarTrack)
                         Text("${(update.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                     }
-                    is UpdateState.Installing -> PixelProgressBar(null, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+                    is UpdateState.Installing -> PixelProgressBar(null, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = UpdateBarTrack)
                     is UpdateState.AwaitingConfirmation -> Button(onConfirmInstall, shape = PixelShapes.c4) { Text("Finish installing") }
                     is UpdateState.Failed -> {
                         Text(update.message, style = MaterialTheme.typography.bodyMedium)
@@ -160,7 +164,8 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(quiz.defender.name) }
                     append(" (${quiz.defender.types.joinToString("/")})?")
                 },
-                style = MaterialTheme.typography.titleMedium,
+                // One step smaller on narrow windows so the question stays within two lines.
+                style = if (LocalNarrowWindow.current) MaterialTheme.pokiType.bodyLarge.copy(fontWeight = FontWeight.SemiBold) else MaterialTheme.typography.titleMedium,
             )
             // Balanced equal rows: 2 + 2 on Compact, one row on wider screens.
             val cols = if (LocalWidthClass.current == WidthClass.Compact) 2 else quiz.options.size
@@ -225,10 +230,10 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val chipStyle = t.pixel16
+            val chipPx = remember(short, chipStyle, measurer) { measurer.measure(short.uppercase(), chipStyle, softWrap = false, maxLines = 1).size.width }
             // Room beside the voxel icon, code chip and chevron: three gaps, two paddings, the three fixed pieces.
             val roomPx = with(density) {
-                constraints.maxWidth - (Spacing.md * 5).roundToPx() - Dense.voxel.roundToPx() - Dense.glyph.roundToPx() - (Spacing.sm * 2).roundToPx() -
-                    measurer.measure(short.uppercase(), chipStyle, softWrap = false, maxLines = 1).size.width
+                constraints.maxWidth - (Spacing.md * 5).roundToPx() - Dense.voxel.roundToPx() - Dense.glyph.roundToPx() - (Spacing.sm * 2).roundToPx() - chipPx
             }
             val form = remember(forms, t.body, roomPx, measurer) {
                 val widths = forms.map { measurer.measure(it, t.body, softWrap = false, maxLines = 1).size.width }
@@ -249,9 +254,12 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
     }
 }
 
-/** Header wordings, longest first; paired with the pixel sizes the header steps down through. */
-internal fun calcHeaderForms() = listOf("Continue last calc", "Last calc")
-private val CALC_HEADER_STEPS = listOf(16, 12)
+/**
+ * Title and second line of the last-calc card: "Attacker · Move" / "vs Defender" when the title fits one line in
+ * [roomPx], else "Attacker" / "Move vs Defender", so the title never wraps when a shorter form fits.
+ */
+internal fun calcCardLines(attacker: String, move: String, defender: String, fullTitlePx: Int, roomPx: Int): Pair<String, String> =
+    if (fullTitlePx <= roomPx) "$attacker · $move" to "vs $defender" else attacker to "$move vs $defender"
 
 /** Saved calc: attacker, move, defender, range and KO badge (icon + word). None saved: a start card. Both open the Calc tab. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -275,27 +283,21 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
                     }
                 } else {
                     SpriteSlot(calc.attacker.spriteId, calc.attacker.types.first(), Dense.listSprite, contentDescription = null)
-                    // Header: biggest wording and size that fits on one line beside the sprite and chevron.
+                    // No header line (the card reads as the last calc by its content); title, matchup, then range + slim KO badge.
                     val roomPx = with(density) { maxW - Dense.listSprite.roundToPx() - Dense.glyph.roundToPx() - (Spacing.md * 2).roundToPx() }
-                    val headerStyles = remember(t.pixel16) { CALC_HEADER_STEPS.map { t.pixel16.scaledBy(it / 16f) } }
-                    val header = remember(headerStyles, roomPx, measurer) {
-                        val forms = calcHeaderForms()
-                        val options = headerStyles.flatMap { st -> forms.map { it to st } }
-                        val widths = options.map { (f, st) -> measurer.measure(f.uppercase(), st, softWrap = false, maxLines = 1).size.width }
-                        options[firstFitting(widths, roomPx).let { if (it >= 0) it else options.lastIndex }]
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        PixelText(header.first, style = header.second, color = c.onSurfaceVariant)
-                        val line = "${calc.attacker.name} · ${calc.move}"
-                        Text(breakAfterHyphen(line), Modifier.realName(line), style = t.cardTitle)
-                        val vs = "vs ${calc.defender.name}"
+                    val fullTitle = "${calc.attacker.name} · ${calc.move}"
+                    val fullPx = remember(fullTitle, t.cardTitle, measurer) { measurer.measure(fullTitle, t.cardTitle, softWrap = false, maxLines = 1).size.width }
+                    val (title, second) = calcCardLines(calc.attacker.name, calc.move, calc.defender.name, fullPx, roomPx)
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "Last calc: $fullTitle vs ${calc.defender.name}, ${calc.range}, ${calc.badge}" }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(breakAfterHyphen(title), Modifier.clearAndSetSemantics {}, style = t.cardTitle)
+                        Text(breakAfterHyphen(second), Modifier.clearAndSetSemantics {}, style = t.body, color = c.onSurfaceVariant)
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            Modifier.clearAndSetSemantics {},
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp),
                             itemVerticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(breakAfterHyphen(vs), Modifier.realName(vs), style = t.body)
                             Text(calc.range, style = t.table14)
-                            KoVerdictBadge(calc.badge, calc.kind)
+                            KoVerdictBadge(calc.badge, calc.kind, compact = true)
                         }
                     }
                 }

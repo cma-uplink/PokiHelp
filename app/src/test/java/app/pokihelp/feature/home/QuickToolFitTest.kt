@@ -16,7 +16,10 @@ class HomeFitFormsTest {
         org.junit.Assert.assertEquals("Champions · Level 50 · 66 SP", f.first())
         org.junit.Assert.assertEquals("Lv 50 · 66 SP", f.last())
     }
-    @org.junit.Test fun calcHeaderHasShortForm() = org.junit.Assert.assertEquals("Last calc", calcHeaderForms().last())
+    @org.junit.Test fun calcCardTitleKeepsMoveWhenItFits() =
+        org.junit.Assert.assertEquals("Garchomp · Earthquake" to "vs Incineroar", calcCardLines("Garchomp", "Earthquake", "Incineroar", 200, 200))
+    @org.junit.Test fun calcCardMoveDropsToSecondLineWhenTitleWouldWrap() =
+        org.junit.Assert.assertEquals("Garchomp" to "Earthquake vs Incineroar", calcCardLines("Garchomp", "Earthquake", "Incineroar", 201, 200))
     @org.junit.Test fun navLabelStepPicksFirstFitOrSmallest() {
         org.junit.Assert.assertEquals(1, app.pokihelp.core.designsystem.components.navLabelStep(listOf(90, 70, 50), 70))
         org.junit.Assert.assertEquals(2, app.pokihelp.core.designsystem.components.navLabelStep(listOf(90, 70, 50), 10))

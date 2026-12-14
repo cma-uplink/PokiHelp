@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.imePadding
 import app.pokihelp.ui.sharedPokemon
@@ -15,12 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +44,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.Spacing
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,12 +51,10 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiNavAccents
 import app.pokihelp.core.designsystem.PokiToolAccents
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.VoxelIcons
-import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -183,7 +179,7 @@ fun HomeContent(
             }
             item {
                 Column {
-                    SectionHeader("Recent & favourites", h, icon = VoxelIcons.dex)
+                    SectionHeader("Recent and favourites", h, icon = VoxelIcons.dex)
                     PokemonShelf(state.recent, state.favorites, onOpenPokemon, pad)
                 }
             }
@@ -212,26 +208,8 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
     val hint = remember(availablePx, style, density, measurer) {
         hints.firstOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= availablePx } ?: hints.last()
     }
-    TextField(
-        value = query, onValueChange = onQuery,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus),
-        placeholder = {
-            Text(
-                hint, maxLines = 1, softWrap = false,
-            )
-        },
-        leadingIcon = { PixelIcon(PixelIcons.search, null, size = Dense.glyphButton) },
-        trailingIcon = if (query.isNotEmpty()) ({
-            IconButton({ onQuery("") }, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Clear search", size = Dense.glyphButton) }
-        }) else null,
-        singleLine = true, shape = PixelShapes.c4,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-        ),
-    )
+    // Same 48dp pixel field as the Dex search.
+    PixelSearchBar(query, onQuery, hint, focusRequester = focus, onClear = { onQuery("") })
     }
 }
 
