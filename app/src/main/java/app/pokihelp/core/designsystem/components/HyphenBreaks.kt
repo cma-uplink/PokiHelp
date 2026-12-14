@@ -29,4 +29,4 @@ internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: 
 }
 
 /** The unbreakable pieces of a name as drawn: split at spaces and after each hyphen, the hyphen staying with the word before it. */
-internal fun nameWords(name: String): List<String> = name.split(Regex("(?<=-)|\\s+")).filter { it.isNotEmpty() }
+internal fun nameWords(name: String): List<String> = name.split(Regex("(?<=-)|\\s+")).filter { it.isNotEmpty() }.ifEmpty { listOf("") }
