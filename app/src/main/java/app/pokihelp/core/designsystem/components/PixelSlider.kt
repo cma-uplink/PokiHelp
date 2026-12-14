@@ -1,0 +1,93 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import kotlin.math.round
+import kotlin.math.roundToInt
+
+private val THUMB_W = 16.dp
+private val THUMB_H = 28.dp
+private val TRACK_H = 16.dp
+
+/** Whole value 0..[max] under a touch at [x] on a [widthPx] control whose thumb is [thumbPx] wide; mirrored in RTL. */
+internal fun sliderValueAt(x: Float, widthPx: Float, thumbPx: Float, max: Int, rtl: Boolean): Int {
+    val f = ((x - thumbPx / 2f) / (widthPx - thumbPx).coerceAtLeast(1f)).coerceIn(0f, 1f)
+    return spFromFraction(if (rtl) 1f - f else f, max)
+}
+
+/** The thumb's left edge in px for [value]. */
+internal fun sliderThumbX(value: Int, max: Int, widthPx: Float, thumbPx: Float, rtl: Boolean): Float {
+    val f = spFraction(value, max)
+    return (widthPx - thumbPx) * (if (rtl) 1f - f else f)
+}
+
+/**
+ * Pixel slider for whole values 0..[max] (spec §4): a 16dp block track with quarter notches and a square 16x28dp thumb
+ * that lands on whole steps. Tap or drag. Same semantics as the M3 slider it replaces: [label], [stateText], a stepped
+ * range and setProgress (TalkBack swipe-to-adjust). 48dp tall.
+ */
+@Composable
+internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val current by rememberUpdatedState(value)
+    val onChange by rememberUpdatedState(onValueChange)
+    fun emit(v: Int) { if (v != current) onChange(v) }
+    Canvas(
+        modifier.fillMaxWidth().height(48.dp)
+            .semantics {
+                contentDescription = label
+                stateDescription = stateText
+                progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), 0f..max.toFloat(), steps = (max - 1).coerceAtLeast(0))
+                setProgress { target -> emit(target.roundToInt().coerceIn(0, max)); true }
+            }
+            .pointerInput(max, rtl) { detectTapGestures { emit(sliderValueAt(it.x, size.width.toFloat(), THUMB_W.toPx(), max, rtl)) } }
+            .pointerInput(max, rtl) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    emit(sliderValueAt(change.position.x, size.width.toFloat(), THUMB_W.toPx(), max, rtl))
+                }
+            },
+    ) {
+        val thumbW = round(THUMB_W.toPx())
+        val thumbH = round(THUMB_H.toPx())
+        val trackH = round(TRACK_H.toPx())
+        val trackTop = round((size.height - trackH) / 2f)
+        val b = round(2.dp.toPx()).coerceAtLeast(1f)
+        val f = spFraction(value, max)
+        inset(0f, trackTop, 0f, size.height - trackTop - trackH) {
+            if (rtl) scale(-1f, 1f) { drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline) }
+            else drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline)
+        }
+        for (q in 1..3) { // quarter notches under the track
+            val x = round(thumbW / 2f + (size.width - thumbW) * q / 4f - b / 2f)
+            drawRect(c.outline, Offset(x, trackTop + trackH), Size(b, round(4.dp.toPx())))
+        }
+        val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
+        val y = round((size.height - thumbH) / 2f)
+        drawRect(c.outline, Offset(x, y), Size(thumbW, thumbH))
+        drawRect(c.surfaceContainerLowest, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
+    }
+}

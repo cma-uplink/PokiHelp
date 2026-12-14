@@ -33,6 +33,7 @@ object PokiMotion {
     const val backScaleStep = 0.02f
 
     const val barBlockMs = 30
+    const val progressFrameMs = 120
 
     const val sheetSteps = 4
     const val sheetStepDp = 16
