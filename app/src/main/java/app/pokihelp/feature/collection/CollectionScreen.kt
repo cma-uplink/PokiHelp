@@ -80,7 +80,7 @@ import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.LocalAppContainer
 
 /** Gates every My Pokémon entry point (H1-H5). */
-const val COLLECTION_READY = false
+const val COLLECTION_READY = true
 
 private val TABS = listOf("Pokémon", "Progress")
 
