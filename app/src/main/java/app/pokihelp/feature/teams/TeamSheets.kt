@@ -1,5 +1,11 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.Dense
+
+import app.pokihelp.core.designsystem.components.keepParensTogether
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +23,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -120,13 +124,13 @@ private fun TextRow(title: String, body: String, onClick: () -> Unit) {
     }
 }
 
-/** 56dp text field drawn like the search bar, for the team name. */
+/** 48dp text field drawn like the search bar, for the team name. */
 @Composable
 internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     BasicTextField(
         value, onValueChange,
-        modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = "Team name" }
+        modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Team name" }
             .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
         decorationBox = { inner ->
@@ -142,16 +146,17 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
 @Composable
 internal fun PickerField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    PixelSurface(modifier.fillMaxWidth().heightIn(min = 56.dp), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp, onClick = onClick) {
+    PixelSurface(modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp, onClick = onClick) {
         Row(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 PixelText(label, color = c.onSurfaceVariant)
-                Text(value, style = MaterialTheme.pokiType.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Wraps at word boundaries (a parenthetical stays whole); item and nature names are never cut.
+                Text(keepParensTogether(value), style = MaterialTheme.pokiType.bodyLarge)
             }
-            PixelIcon(PixelIcons.chevronDown, null, size = 32.dp)
+            PixelIcon(PixelIcons.chevronDown, null)
         }
     }
 }

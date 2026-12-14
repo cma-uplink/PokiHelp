@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.SectionHeader
+
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -160,10 +164,11 @@ fun TeamsContent(
     ) {
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
         item(span = { GridItemSpan(maxLineSpan) }) { actions() }
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("My teams", icon = VoxelIcons.teams) }
         items(items, key = { it.id }) { t ->
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     // TalkBack hears which team each button acts on.
                     PixelButton("Rename", { onRename(t.id) }, Modifier.semantics { contentDescription = "Rename ${t.name}" }, style = PixelButtonStyle.Secondary)
                     PixelButton("Duplicate", { onDuplicate(t.id) }, Modifier.semantics { contentDescription = "Duplicate ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)

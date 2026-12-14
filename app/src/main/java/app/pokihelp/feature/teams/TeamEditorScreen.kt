@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.realName
+
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
@@ -128,7 +132,7 @@ fun TeamEditorContent(
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
-            PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, maxLines = Int.MAX_VALUE)
+            PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())
@@ -200,14 +204,15 @@ private fun SlotEditor(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(species.name, style = t.cardTitle)
+                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
-                PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
                 PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
             }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

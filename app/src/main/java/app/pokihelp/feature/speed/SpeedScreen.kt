@@ -1,11 +1,16 @@
 package app.pokihelp.feature.speed
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.components.realName
+
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -31,11 +36,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -59,7 +62,6 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -239,7 +241,8 @@ private fun orderText(o: Order, kind: StatKind) = when {
 @Composable
 private fun ColumnHeader(labels: List<String>) = Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Spacer(Modifier.weight(1f))
-    labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.body, textAlign = TextAlign.End, maxLines = 1) }
+    // Caption size so "32 SP" stays on one line at large text; if it still cannot, it wraps at the space rather than clipping.
+    labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End) }
 }
 
 private fun verdictIcon(o: Order, kind: StatKind) = when {
@@ -276,7 +279,8 @@ private fun TierRow(e: SpeedEntry.Tier) {
     ) {
         SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) // full name is in the row semantics
+            // Wraps only at spaces and after hyphens, a short last segment kept glued ("Garchomp-" / "Mega-Z"); never cut.
+            Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.cardTitle)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             if (verdict != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(verdictIcon(e.vsPinned!!, r.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -299,7 +303,7 @@ private fun PinnedLine(e: SpeedEntry.Pinned) {
             SpriteSlot(e.species.spriteId, e.species.types.first(), 48.dp, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 PixelText("YOU", maxLines = 1)
-                Text(e.species.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1)
+                Text(breakAfterHyphen(e.species.name), Modifier.realName(e.species.name), style = MaterialTheme.pokiType.cardTitle)
             }
             Text(e.value.toString(), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Bold)
         }
