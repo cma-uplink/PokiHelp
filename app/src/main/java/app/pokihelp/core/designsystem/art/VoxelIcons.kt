@@ -56,13 +56,14 @@ object VoxelIcons {
     /** Four type-coloured cubes in a 2x2 checker on a cream base: type chart. */
     internal val typesPrisms = listOf(
         pr(0f, 0f, 0f, 4.4f, 4.4f, 0.6f, CREAM),
-        pr(0.2f, 0.2f, 0.6f, 1.9f, 1.9f, 1.4f, RED), pr(2.3f, 0.2f, 0.6f, 1.9f, 1.9f, 1.4f, BLUE),
-        pr(0.2f, 2.3f, 0.6f, 1.9f, 1.9f, 1.4f, GREEN), pr(2.3f, 2.3f, 0.6f, 1.9f, 1.9f, 1.4f, GOLD),
+        pr(0.2f, 0.2f, 0.6f, 1.9f, 1.9f, 1.6f, RED), pr(2.3f, 0.2f, 0.6f, 1.9f, 1.9f, 1.2f, BLUE),
+        pr(0.2f, 2.3f, 0.6f, 1.9f, 1.9f, 1.0f, GREEN), pr(2.3f, 2.3f, 0.6f, 1.9f, 1.9f, 0.5f, GOLD),
     )
     /** Blue upright plaque with a gold cross on its front face: damage taken / dealt. */
     internal val shieldPrisms = listOf(
-        pr(0f, 0f, 0f, 3.2f, 0.8f, 4f, BLUE),
-        pr(1.3f, 0.8f, 0.6f, 0.6f, 0.12f, 2.8f, GOLD), pr(0.5f, 0.8f, 2.2f, 2.2f, 0.12f, 0.6f, GOLD),
+        pr(0f, 0f, 2.7f, 1f, 3.2f, 0.9f, BLUE), pr(0f, 0f, 1.8f, 1f, 3.2f, 0.9f, BLUE),
+        pr(0f, 0.5f, 0.9f, 1f, 2.2f, 0.9f, BLUE), pr(0f, 1.1f, 0f, 1f, 1f, 0.9f, BLUE),
+        pr(1f, 0.9f, 1.6f, 0.12f, 1.4f, 1.6f, GOLD),
     )
     /** Red rule book, cream pages, gold ribbon: regulation. */
     internal val regulationPrisms = listOf(
@@ -88,11 +89,13 @@ object VoxelIcons {
     )
     /** Cream cloud with a blue block on top: backup. */
     internal val backupPrisms = listOf(
-        pr(0f, 1f, 0f, 4.4f, 2f, 1.4f, CREAM), pr(0.8f, 0.6f, 1.4f, 2.4f, 2.4f, 1f, CREAM), pr(1.5f, 1.3f, 2.4f, 0.9f, 0.9f, 1f, BLUE),
+        pr(0f, 0f, 0f, 4.4f, 2.8f, 0.9f, CREAM), pr(0.2f, 0.4f, 0.9f, 1.6f, 2f, 0.8f, CREAM), pr(1.6f, 0.2f, 0.9f, 2.6f, 2.4f, 1.1f, CREAM),
+        pr(2.5f, 1.1f, 2f, 0.6f, 0.6f, 1.5f, BLUE), pr(2f, 0.9f, 3.5f, 1.6f, 1f, 0.5f, BLUE), pr(2.3f, 1f, 4f, 1f, 0.8f, 0.5f, BLUE),
     )
     /** Two cream pages and a red seal: credits. */
     internal val creditsPrisms = listOf(
-        pr(0f, 0f, 0f, 3.2f, 4f, 0.4f, CREAM), pr(0.3f, 0.2f, 0.4f, 3.2f, 4f, 0.4f, CREAM), pr(2.2f, 2.8f, 0.8f, 0.9f, 0.9f, 0.5f, RED),
+        pr(0f, 1.6f, 0f, 0.8f, 0.8f, 1f, RED), pr(0f, 0.8f, 1f, 0.8f, 2.4f, 1f, RED),
+        pr(0f, 0f, 2f, 0.8f, 4f, 1f, RED), pr(0f, 0f, 3f, 0.8f, 1.6f, 1f, RED), pr(0f, 2.4f, 3f, 0.8f, 1.6f, 1f, RED),
     )
     /** Brown bag, orange flap, gold clasp: held items. */
     internal val bagPrisms = listOf(
