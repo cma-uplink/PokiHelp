@@ -13,7 +13,7 @@ class IconXmlTest {
     private fun farthestCornerDp(origin: Int, unitDp: Int, viewport: Int): Double {
         val c = viewport / 2.0
         var far = 0.0
-        Bitto.idleRows.forEachIndexed { y, row ->
+        BittoHd.idleRows.forEachIndexed { y, row ->
             row.forEachIndexed { x, ch ->
                 if (ch != '.') for (dx in 0..1) for (dy in 0..1) {
                     far = maxOf(far, hypot(origin + x + dx - c, origin + y + dy - c) * unitDp)
@@ -29,15 +29,25 @@ class IconXmlTest {
         assertEquals(24f, Bitto.idle.viewportWidth, 0f)
     }
 
-    /** The icon can never drift from the in-app Bitto (spec §3). */
-    @Test fun checkedInIconMatchesTheGenerator() = checkGolden(
-        res,
-        mapOf(
-            "drawable/ic_launcher_foreground.xml" to IconXml.foreground(),
-            "drawable/ic_launcher_background.xml" to IconXml.background(),
-            "drawable/ic_launcher_monochrome.xml" to IconXml.monochrome(),
-        ),
-    )
+    /** The icon can never drift from the in-app Bitto (spec §3); the background is never regenerated, so it stays byte-identical. */
+    @Test fun checkedInIconMatchesTheGenerator() {
+        checkGolden(
+            res,
+            mapOf(
+                "drawable/ic_launcher_foreground.xml" to IconXml.foreground(),
+                "drawable/ic_launcher_monochrome.xml" to IconXml.monochrome(),
+            ),
+        )
+        checkGolden(res, mapOf("drawable/ic_launcher_background.xml" to IconXml.background()), regen = false)
+    }
+
+    /** The Bitto files name the command that regenerates them; the background keeps its byte-identical header. */
+    @Test fun generatedFilesNameTheRegenCommand() {
+        for (xml in listOf(IconXml.foreground(), IconXml.monochrome(), IconXml.splash())) {
+            assertTrue(xml.lines()[1], xml.lines()[1].contains("from BittoHd.idle") && xml.lines()[1].contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
+        }
+        assertTrue(IconXml.background().lines()[1].contains("delete this file and run the unit tests to regenerate"))
+    }
 
     /** Spec §3: every opaque pixel lies inside the 66dp safe circle of the 108dp canvas. */
     @Test fun foregroundStaysInsideTheSafeCircle() {
@@ -45,9 +55,17 @@ class IconXmlTest {
         assertTrue("farthest Bitto corner is ${far}dp from the centre", far <= 33.0)
     }
 
-    @Test fun bittoIsCentredAtTwoDpPerPixel() {
-        assertEquals(15, IconXml.ICON_ORIGIN) // (108dp - 48dp) / 2 = 30dp = 15 units
+    @Test fun hdIdleGridIs48x48() {
+        assertEquals(48, BittoHd.idleRows.size)
+        assertTrue(BittoHd.idleRows.all { it.length == 48 })
+        assertEquals(48f, BittoHd.idle.viewportWidth, 0f)
+    }
+
+    /** Spec ruling 8: 1dp per art pixel, so Bitto stays 48dp on the 108dp canvas. */
+    @Test fun bittoIsCentredAtOneDpPerPixel() {
+        assertEquals(30, IconXml.ICON_ORIGIN) // (108dp - 48dp) / 2
         assertEquals(108, IconXml.ICON_VIEWPORT * IconXml.ICON_UNIT_DP)
+        assertEquals(108, IconXml.BG_VIEWPORT * IconXml.BG_UNIT_DP) // the background keeps its own 54-unit grid
     }
 
     @Test fun manifestUsesTheAdaptiveIcon() {
@@ -65,9 +83,10 @@ class IconXmlTest {
     /** Spec §4: the splash Bitto comes from the same generator. */
     @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_bitto.xml" to IconXml.splash()))
 
-    /** Spec §4: Bitto at 4dp per pixel (96dp) on the 288dp canvas, inside the 192dp circle. */
+    /** Spec ruling 8: Bitto at 2dp per pixel (96dp) on the 288dp canvas, inside the 192dp circle. */
     @Test fun splashStaysInsideItsCircle() {
         assertEquals(288, IconXml.SPLASH_VIEWPORT * IconXml.SPLASH_UNIT_DP)
+        assertEquals(96, BittoHd.SIZE * IconXml.SPLASH_UNIT_DP)
         val far = farthestCornerDp(IconXml.SPLASH_ORIGIN, IconXml.SPLASH_UNIT_DP, IconXml.SPLASH_VIEWPORT)
         assertTrue("farthest Bitto corner is ${far}dp from the centre", far <= 96.0)
     }

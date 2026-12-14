@@ -165,7 +165,7 @@ private fun Tokens() {
         ).forEach { (n, c, icon) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(40.dp).background(c).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2), contentAlignment = Alignment.Center) {
-                    PixelImage(icon, 16, 32.dp, n, tint = MoveCategoryColors.OnTile)
+                    PixelImage(icon, 32.dp, n, tint = MoveCategoryColors.OnTile)
                 }
                 Label(n); Label(c.hex())
             }
@@ -243,7 +243,7 @@ private fun Art() {
         PixelIcons.all.forEach { (n, v) ->
             Column(Modifier.width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    PixelImage(v, 16, 16.dp, n, tint = ink); Spacer(Modifier.width(4.dp)); PixelImage(v, 16, 32.dp, n, tint = ink)
+                    PixelImage(v, 16.dp, n, tint = ink); Spacer(Modifier.width(4.dp)); PixelImage(v, 32.dp, n, tint = ink)
                 }
                 Label(n)
             }
@@ -253,22 +253,22 @@ private fun Art() {
     val voxel = listOf("home" to VoxelIcons.home, "dex" to VoxelIcons.dex, "calc" to VoxelIcons.calc, "teams" to VoxelIcons.teams, "meta" to VoxelIcons.meta)
     listOf(Color(0xFF3A2414), Color(0xFF2E2560)).forEach { strip ->
         Row(Modifier.fillMaxWidth().background(strip).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            voxel.forEach { (n, v) -> PixelImage(v, 24, 48.dp, n) }
+            voxel.forEach { (n, v) -> PixelImage(v, 48.dp, n) }
         }
         Spacer(Modifier.height(8.dp))
     }
     H("Bitto 3x")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("idle", "happy", "thinking", "sleeping", "error", "celebrating").zip(Bitto.all).forEach { (n, v) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { PixelImage(v, 24, 72.dp, n); Label(n) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { PixelImage(v, 72.dp, n); Label(n) }
         }
     }
     H("Silhouette + pedestals")
     val bg = MaterialTheme.colorScheme.background
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-        PixelImage(SpriteSlotArt.silhouette, 24, 72.dp, "silhouette", tint = ink.copy(alpha = 0.45f))
+        PixelImage(SpriteSlotArt.silhouette, 72.dp, "silhouette", tint = ink.copy(alpha = 0.45f))
         PedestalSize.entries.forEach {
-            PixelImage(SpriteSlotArt.pedestal(it, Color(0xFF4C8DFF), Color(0xFF2F5FB8), bg), it.width, (it.width * 2).dp, it.name)
+            PixelImage(SpriteSlotArt.pedestal(it, Color(0xFF4C8DFF), Color(0xFF2F5FB8), bg), (it.width * 2).dp, it.name)
         }
     }
 }

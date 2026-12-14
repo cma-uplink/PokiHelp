@@ -1,9 +1,13 @@
 package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import app.pokihelp.core.designsystem.art.PixelArt
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SceneryTest {
     private val themes = listOf(false to PokiLightColors, true to PokiDarkColors)
@@ -31,11 +35,21 @@ class SceneryTest {
         }
     }
 
+    /** Ground tips ('a') are lighter than their bases ('b') by day and by night alike. */
+    @Test fun groundALighterThanGroundBInBothThemes() {
+        for ((dark, _) in themes) for (scene in BackdropScene.entries) {
+            val p = scene.palette(dark)
+            assertTrue("$scene dark=$dark", p.groundA.luminance() > p.groundB.luminance())
+        }
+    }
+
     @Test fun everySceneHasItsOwnSky() {
         for ((dark, _) in themes) assertEquals(BackdropScene.entries.size, BackdropScene.entries.map { it.palette(dark).sky }.toSet().size)
     }
 
-    @Test fun tilesAre16x8WithOnlyPaletteCharacters() {
+    @Test fun tilesAre32x16WithOnlyPaletteCharacters() {
+        assertEquals(32, TILE_W)
+        assertEquals(16, TILE_H)
         for (scene in BackdropScene.entries) {
             assertEquals("$scene rows", TILE_H, scene.tile.size)
             for (row in scene.tile) {
@@ -46,23 +60,67 @@ class SceneryTest {
         }
     }
 
-    /** An 8dp join on an even start covers 1, 1, 3, 3 of every 4 cells: 25%, 25%, 75%, 75%. */
+    /** HD spec H2 §3: the tiles use the 1dp grid, not today's art doubled. */
+    @Test fun tilesAreFinerThanAPlainUpscale() {
+        for (scene in BackdropScene.entries) {
+            val t = scene.tile
+            val doubled = (0 until TILE_H / 2).all { by -> (0 until TILE_W / 2).all { bx ->
+                val c = t[2 * by][2 * bx]
+                t[2 * by][2 * bx + 1] == c && t[2 * by + 1][2 * bx] == c && t[2 * by + 1][2 * bx + 1] == c
+            } }
+            assertTrue("$scene is a plain 2x upscale", !doubled)
+        }
+    }
+
+    /** Arena gravel is single pixels: no two darker pixels below the court line touch, across the wrap too. */
+    @Test fun arenaGravelNeverTouches() {
+        val t = BackdropScene.Arena.tile
+        fun gravel(x: Int, y: Int) = y in 3 until TILE_H && t[y][Math.floorMod(x, TILE_W)] == 'b'
+        for (y in 3 until TILE_H) for (x in 0 until TILE_W) if (gravel(x, y)) {
+            for (dy in -1..1) for (dx in -1..1) if (dx != 0 || dy != 0) assertTrue("($x,$y) touches", !gravel(x + dx, y + dy))
+        }
+        assertEquals("the court line's gap row", "a".repeat(TILE_W), t[2])
+    }
+
+    /** Spec ruling 10: an 8dp join of 1dp rows covers 1, 1, 2, 2, 2, 2, 3, 3 of every 4 cells, from any start row. */
     @Test fun joinCoversAQuarterThenThreeQuarters() {
-        for (start in listOf(0, 2, 6, 40)) {
-            val counts = (0 until 4).map { j -> (0 until 16).count { col -> joinShowsNext(col, start + j, start) } }
-            assertEquals("start=$start", listOf(4, 4, 12, 12), counts)
+        for (start in listOf(0, 1, 2, 6, 40)) {
+            val counts = (0 until JOIN_ROWS).map { j -> (0 until 16).count { col -> joinShowsNext(col, start + j, start) } }
+            assertEquals("start=$start", listOf(4, 4, 8, 8, 8, 8, 12, 12), counts)
         }
     }
 
     @Test fun skyDithersStepByStepIntoThePage() {
+        assertEquals(32, SKY_ROWS)
+        val perRow = listOf(4, 4, 8, 8, 8, 8, 12, 12)
         for (row in 0 until SKY_ROWS) {
-            val step = row / 4
+            val step = row / JOIN_ROWS
             val cells = (0 until 16).map { col -> skyStepAt(col, row) }
             assertTrue("row $row: $cells", cells.all { it == step || it == step + 1 })
-            assertEquals("row $row", listOf(4, 4, 12, 12)[row % 4], cells.count { it == step + 1 })
+            assertEquals("row $row", perRow[row % JOIN_ROWS], cells.count { it == step + 1 })
         }
-        for (row in SKY_ROWS until SKY_ROWS + 4) for (col in 0 until 16) assertEquals(SKY_STEPS, skyStepAt(col, row))
+        for (row in SKY_ROWS until SKY_ROWS + 8) for (col in 0 until 16) assertEquals(SKY_STEPS, skyStepAt(col, row))
         assertTrue("the first row is mostly scene sky", (0 until 16).count { skyStepAt(it, 0) == 0 } == 12)
+    }
+
+    @Test fun ditherRowShowsExactlyCountOfEveryFourCells() {
+        for (row in 0 until 4) for (count in 0..4) assertEquals("row $row count $count", count, (0 until 4).count { ditherRowShows(it, row, count) })
+    }
+
+    /** The 50% rows of a join form a true checkerboard. */
+    @Test fun halfRowsFormACheckerboard() {
+        for (row in 0 until 8) for (col in 0 until 16) assertNotEquals("($col,$row)", ditherRowShows(col, row, 2), ditherRowShows(col, row + 1, 2))
+    }
+
+    /** Spec ruling 9: 1dp cells at the nearest whole pixel, in both the backdrop and the hero. */
+    @Test fun sceneryCellsAreOneDpAtTheNearestWholePixel() {
+        assertEquals(1f, SCENERY_CELL_DP)
+        assertEquals(3, PixelArt.nearestScale(1, SCENERY_CELL_DP, 2.625f))
+        assertEquals(2, PixelArt.nearestScale(1, SCENERY_CELL_DP, 2f))
+        for (f in listOf("Scenery.kt", "HeroBands.kt")) {
+            assertTrue(f, File("src/main/java/app/pokihelp/core/designsystem/$f").readText().contains("PixelArt.nearestScale(1, SCENERY_CELL_DP, density)"))
+        }
+        assertTrue(!File("src/main/java/app/pokihelp/core/designsystem/Scenery.kt").readText().contains("GROUND_CELL_DP"))
     }
 
     @Test fun contrastRatioMatchesWcag() {

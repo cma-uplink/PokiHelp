@@ -512,7 +512,7 @@ private fun MainTopBar(
                 PixelSurface(
                     Modifier.size(profile).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
                     color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
-                ) { PixelImage(Bitto.idle, 24, 24.dp, null, Modifier.align(Alignment.Center)) }
+                ) { PixelImage(Bitto.idle, 24.dp, null, Modifier.align(Alignment.Center)) }
                 Spacer(Modifier.width(endSpacer))
             },
         )

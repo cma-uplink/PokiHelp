@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.HdTwins
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.art.PixelIcons
 import androidx.compose.ui.draw.alpha
@@ -42,7 +43,8 @@ fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = Ma
 @Composable
 internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.glyph, tint: Color = LocalContentColor.current) {
     val density = LocalDensity.current
-    val artPx = icon.viewportWidth.toInt()
+    val art = HdTwins.pick(icon, size.value, density.density, nearest = true) // HD spec H2 ruling 1: the twin only where it is not smaller
+    val artPx = art.viewportWidth.toInt()
     val side = with(density) { (PixelArt.nearestScale(artPx, size.value, density.density) * artPx).toDp() }
     Box(
         modifier.size(size).then(
@@ -53,7 +55,7 @@ internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier:
         // Coloured action glyphs keep their own fill; only the tint's alpha (e.g. a disabled 38%) applies to them.
         val coloured = PixelIcons.isColoured(icon)
         Image(
-            rememberVectorPainter(icon), null,
+            rememberVectorPainter(art), null,
             Modifier.requiredSize(side).then(if (coloured && tint.isSpecified && tint.alpha < 1f) Modifier.alpha(tint.alpha) else Modifier),
             colorFilter = if (!coloured && tint.isSpecified) ColorFilter.tint(tint) else null,
         )

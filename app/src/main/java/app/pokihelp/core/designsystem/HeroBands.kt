@@ -44,17 +44,18 @@ fun heroBandColors(first: TypeColor, second: TypeColor?): List<Color> {
  * centred on each edge. Edges round down to even rows, so every join starts on the same Bayer phase.
  */
 internal fun heroBandAt(col: Int, row: Int, rows: Int): Int {
+    val half = JOIN_ROWS / 2
     for (b in 1 until HERO_BANDS) {
         val edge = (rows * b / HERO_BANDS) and 1.inv()
-        if (row < edge - 2) return b - 1
-        if (row < edge + 2) return if (joinShowsNext(col, row, edge - 2)) b else b - 1
+        if (row < edge - half) return b - 1
+        if (row < edge + half) return if (joinShowsNext(col, row, edge - half)) b else b - 1
     }
     return HERO_BANDS - 1
 }
 
-/** Fills [shape] with [colors] as dithered bands ([heroBandAt]) in whole-pixel 2dp cells. Behind content; never clips it. */
+/** Fills [shape] with [colors] as dithered bands ([heroBandAt]) in whole-pixel 1dp cells. Behind content; never clips it. */
 fun Modifier.heroBands(colors: List<Color>, shape: Shape): Modifier = drawWithCache {
-    val cell = PixelArt.integerScale(1, SCENERY_CELL_DP, density).toFloat()
+    val cell = PixelArt.nearestScale(1, SCENERY_CELL_DP, density).toFloat()
     val rows = ceil(size.height / cell).toInt()
     val cols = ceil(size.width / cell).toInt()
     val paths = List(colors.size) { Path() }

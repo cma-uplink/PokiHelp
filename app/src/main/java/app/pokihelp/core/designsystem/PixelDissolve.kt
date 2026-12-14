@@ -28,6 +28,13 @@ private val BAYER_4 = intArrayOf(0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 
 fun ditherCellVisible(col: Int, row: Int, frame: Int, frames: Int): Boolean =
     BAYER_4[(row and 3) * 4 + (col and 3)] < frame * 16 / frames
 
+/** Whether cell ([col], [row]) is one of the [count] lowest Bayer levels of its row's 4-cell run: [count] of every 4 cells show. */
+internal fun ditherRowShows(col: Int, row: Int, count: Int): Boolean {
+    val base = (row and 3) * 4
+    val level = BAYER_4[base + (col and 3)]
+    return (0 until 4).count { BAYER_4[base + it] < level } < count
+}
+
 /** One hard dissolve frame: dither [frame], drawn as the revealed cells ([entering]) or as the not-yet-revealed rest. */
 internal data class DissolveMask(val frame: Int, val entering: Boolean) {
     fun shows(col: Int, row: Int, frames: Int): Boolean = ditherCellVisible(col, row, frame, frames) == entering

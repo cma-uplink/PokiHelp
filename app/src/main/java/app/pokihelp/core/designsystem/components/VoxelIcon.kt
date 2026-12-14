@@ -10,4 +10,4 @@ import app.pokihelp.core.designsystem.art.PixelImage
 /** A colourful voxel icon (24px art) at the largest whole-number scale that fits [size]. Decorative unless [contentDescription] is set. */
 @Composable
 fun VoxelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.voxel) =
-    PixelImage(icon, artPx = 24, targetDp = size, contentDescription = contentDescription, modifier = modifier)
+    PixelImage(icon, targetDp = size, contentDescription = contentDescription, modifier = modifier)

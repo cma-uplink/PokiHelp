@@ -23,20 +23,20 @@ private fun ArtSheet() {
         PixelIcons.all.entries.chunked(6).forEach { chunk ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 chunk.forEach { (name, v) ->
-                    PixelImage(v, 16, 16.dp, name, tint = ink)
-                    PixelImage(v, 16, 32.dp, name, tint = ink)
+                    PixelImage(v, 16.dp, name, tint = ink)
+                    PixelImage(v, 32.dp, name, tint = ink)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Bitto.all.forEach { PixelImage(it, 24, 72.dp, null) }
+            Bitto.all.forEach { PixelImage(it, 72.dp, null) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-            PixelImage(SpriteSlotArt.silhouette, 24, 48.dp, null, tint = ink.copy(alpha = 0.45f))
+            PixelImage(SpriteSlotArt.silhouette, 48.dp, null, tint = ink.copy(alpha = 0.45f))
             PedestalSize.entries.forEach {
                 PixelImage(
                     SpriteSlotArt.pedestal(it, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.outline, bg),
-                    it.width, it.width.dp, null,
+                    it.width.dp, null,
                 )
             }
         }
