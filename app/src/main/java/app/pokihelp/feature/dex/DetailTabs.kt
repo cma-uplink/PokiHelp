@@ -100,7 +100,11 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             },
         ) {
             if (info) Text(spInfo(state.maxSpPerStat, state.maxSpTotal), style = MaterialTheme.typography.bodyMedium)
-            StatPicker(state.inputs.spStat, actions::onSpStat)
+            // A compact segmented row (density pass; was six 48dp boxes); it splits into rows on its own when the width is short.
+            SegmentedControl(
+                Stat.entries.map { it.short }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
+                showCheck = false, contentDescriptions = Stat.entries.map(::statName),
+            )
             SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, max = state.maxSpPerStat)
             if (state.inputs.spStat == Stat.HP) {
                 Text("Natures never change HP.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -134,59 +138,6 @@ private fun StatLine(row: StatRow, accent: Color) {
         )
         StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
         Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
-    }
-}
-
-/** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
-private val STAT_PICKER_STEPS = listOf(13, 12)
-private val STAT_PICKER_GAP = 6.dp
-/** Inside each box: 1dp border and 4dp padding a side; the selected box draws its 1dp ink ring in the first 1dp of that padding. */
-private val STAT_PICKER_SIDE = 5.dp
-
-/** (label size index, columns): the biggest size whose widest label fits six across, else the biggest that fits three across. */
-internal fun statPickerFit(widestPx: List<Int>, sixCellPx: Int, threeCellPx: Int): Pair<Int, Int> {
-    val six = firstFitting(widestPx, sixCellPx)
-    if (six >= 0) return six to 6
-    return firstFitting(widestPx, threeCellPx).let { if (it >= 0) it else widestPx.lastIndex } to 3
-}
-
-/** Six equal boxes as in the mock; labels step down to stay whole, then the boxes go 3 + 3 (never a mid-word break). */
-@Composable
-private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
-    val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.typography.labelLarge
-    val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / LabelSp) } }
-    val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short, st, softWrap = false, maxLines = 1).size.width } } }
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val (styleIndex, cols) = with(density) {
-            fun cell(n: Int) = (constraints.maxWidth - STAT_PICKER_GAP.roundToPx() * (n - 1)) / n - (STAT_PICKER_SIDE * 2).roundToPx()
-            statPickerFit(widest, cell(6), cell(3))
-        }
-        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
-            Stat.entries.chunked(cols).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
-                    row.forEach { s ->
-                        val on = s == selected
-                        Surface(
-                            selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = MaterialTheme.shapes.small,
-                            color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(PixelLines.outline, MaterialTheme.colorScheme.outline),
-                        ) {
-                            // Selection is a second ink line inside the border, not colour alone; both states keep the same label room.
-                            Box(
-                                Modifier.padding(PixelLines.outline).then(if (on) Modifier.border(PixelLines.outline, MaterialTheme.colorScheme.outline) else Modifier).padding(horizontal = 4.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(s.short, style = styles[styleIndex], maxLines = 1, softWrap = false)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -72,13 +71,13 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
-import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
-import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -254,7 +253,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         val styles = MaterialTheme.pokiType.let { it.titleSteps + it.title.scaledBy(14f / TitleSp) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
-            val sidePx = with(LocalDensity.current) { (16 + 96 + 12 + 16).dp.toPx() } // padding, sprite, gap, padding
+            val sidePx = with(LocalDensity.current) { (screenPadding() * 2 + HERO_SPRITE + Spacing.md).toPx() } // padding, sprite, gap
             val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
             val below = placement.below
             val style = styles[placement.styleIndex]
@@ -262,7 +261,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Box {
                     SpriteDisc(
-                        s.spriteId, s.types.first(), 96.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                        s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                         shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                         containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                         contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
@@ -270,42 +269,47 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                     )
                     if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
-                    if (!below) HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(dexNumber(s.num), style = MaterialTheme.pokiType.table14, color = c.onTint.copy(alpha = 0.8f))
+                    if (!below) {
+                        HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                        HeroTags(state, actions, c)
+                    }
                 }
             }
-                if (below) HeroName(state.name, style, Modifier.padding(horizontal = screenPadding()).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                if (below) Column(Modifier.padding(horizontal = screenPadding())) {
+                    HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                    HeroTags(state, actions, c)
+                }
             }
         }
-        // Types and status sit below the sprite row at every width, so chips wrap whole and never ellipsize.
-        FlowRow(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            s.types.forEach { TypeChip(it) }
-            StatusBadge(s.isUpcoming)
-        }
-        if (LocalWidthClass.current != WidthClass.Compact) {
-            // One row off Compact; weights by segment count so every segment is the same width.
-            Row(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShinyControl(state, actions, c, Modifier.weight(2f))
-                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.weight(state.group.size.toFloat()))
-            }
-        } else { // Compact phones stack the controls, each at full width
-            Column(Modifier.padding(horizontal = screenPadding())) {
-                ShinyControl(state, actions, c, Modifier.fillMaxWidth())
-                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.fillMaxWidth())
-            }
-        }
+        // Only when there are forms to pick; a compact bar, capped so it does not stretch across a tablet.
+        if (state.group.size >= 2) FormControl(state, actions, c, Modifier.padding(horizontal = screenPadding()).widthIn(max = 480.dp).fillMaxWidth())
     } }
 }
+
+/** Hero sprite (density pass; was 96dp). */
+private val HERO_SPRITE = 80.dp
+
+/** One small row under the name: type chips, the legal badge and the Shiny toggle; pieces wrap whole, never ellipsize. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+        StatusBadge(state.species.isUpcoming)
+        ShinyToggle(state, actions, c)
+    }
 
 @Composable
 private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
     Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
+/** A small "Shiny" chip (icon and word) in place of the full-width Normal/Shiny bar; its check shows when it is on. */
 @Composable
-private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
-    listOf("Normal", "Shiny"), if (state.inputs.shiny) 1 else 0, { actions.onShiny(it == 1) }, modifier,
-    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
+private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeColor) = PixelFilterChip(
+    "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
+    leading = if (state.inputs.shiny) null else ({ PixelIcon(PixelIcons.sparkle, null) }),
 )
 
 @Composable
@@ -318,11 +322,12 @@ private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeCol
 private fun StatusBadge(upcoming: Boolean) {
     Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(
-            Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.heightIn(min = 20.dp).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)
-            Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.typography.labelLarge)
+            // Same small pixel label as the type chips beside it.
+            Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.pokiType.label.scaledBy(11f / LabelSp))
         }
     }
 }
