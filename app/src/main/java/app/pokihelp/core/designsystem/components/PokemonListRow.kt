@@ -3,6 +3,8 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +24,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiType
 
 /** 72dp row: sprite tile with pedestal, Departure Mono number, Inter Bold name, type chips, optional value (e.g. BST). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
@@ -39,7 +42,8 @@ fun PokemonListRow(
                 Text(number.toString(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            // FlowRow: a second type wraps to its own line instead of being ellipsized.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
         }
         if (trailingValue != null) Column(horizontalAlignment = Alignment.End) {
             Text(trailingValue, style = t.number22)
