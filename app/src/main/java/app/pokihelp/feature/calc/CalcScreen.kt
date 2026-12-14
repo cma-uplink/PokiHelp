@@ -71,6 +71,7 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flo
         vm.state.first { it != null }
         attackerSets.collect { vm.onAttackerSide(it) }
     }
+    LaunchedEffect(vm) { vm.messages.collect(onMessage) }
     state?.let { CalcContent(it, vm, onMessage, modifier, onSpeedTiers = onSpeedTiers) }
 }
 
@@ -110,6 +111,7 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         ToolsRow(onMessage, onSpeedTiers)
+        state.compare?.let { CompareCard(it, actions, card) }
         ResultCard(state, card)
         ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
         Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -117,15 +119,13 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
             SwapButton(state.canSwap, actions::onSwap)
             DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
         }
-        FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
+        FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
         Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // Placeholders until combo calcs and saved benchmarks exist.
-            // Each label is the longest wording that fits on one line, so a word never breaks ("Save benchmark" -> "Save").
-            PixelButton("Combo", { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
-            PixelButton("Save benchmark", { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f), shorter = listOf("Save"))
+            PixelButton("Compare", actions::onCompare, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.compare)
+            PixelButton("Save", actions::onSave, Modifier.weight(1f), icon = PixelIcons.starFilled)
         }
         Text(
-            "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",
+            CALC_FOOTNOTE,
             card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

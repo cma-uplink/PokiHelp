@@ -202,7 +202,7 @@ class CalcLogicTest {
         val umbreon = species("umbreon")
         assertEquals(true, moveOptions(data, umbreon).first { it.move.id == "foulplay" }.supported)
         assertNotEquals("foulplay", defaultMoveId(data, umbreon))
-        assertEquals("Not supported yet", moveLine(data.movesById.getValue("foulplay"), supported = false))
+        assertEquals("Not supported yet", moveLine(data.movesById.getValue("lowkick"), supported = false))
         for (id in SPECIAL_MOVES.filter { it in data.movesById }) {
             val learner = data.species.firstOrNull { id in it.learnset } ?: continue
             assertTrue(id, moveOptions(data, learner).first { it.move.id == id }.supported)

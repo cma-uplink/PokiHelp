@@ -3,10 +3,14 @@ package app.pokihelp.feature.calc
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 
@@ -41,3 +45,31 @@ fun fieldSummary(field: Field, tailwind: Boolean, trickRoom: Boolean = false): S
     if (tailwind) add("Tailwind")
     if (trickRoom) add("Trick Room")
 }.joinToString(" · ")
+
+/** The attacker stepper's label: the stat the move attacks with (Body Press: Defense; Foul Play: the target's Attack). */
+fun boostLabel(move: Move): String = when {
+    move.id in TARGET_ATTACK -> "Target's Attack boost"
+    else -> when (offenseStat(move)) {
+        Stat.DEF -> "Defense boost"
+        Stat.SPA -> "Sp. Atk boost"
+        else -> "Attack boost"
+    }
+}
+
+/** One line of the rolls panel: [label] null for a one-hit move. */
+data class RollGroup(val label: String?, val rolls: List<Int>)
+
+/** A one-hit move or identical hits list their 16 rolls once; otherwise (Triple Axel) each hit gets its own line. */
+fun rollGroups(d: MoveDamage): List<RollGroup> = when {
+    d.hits.size == 1 -> listOf(RollGroup(null, d.rolls))
+    d.sameHits -> listOf(RollGroup("Each of ${d.hits.size} hits", d.rolls))
+    else -> d.hits.mapIndexed { i, h -> RollGroup("Hit ${i + 1}", h.rolls) }
+}
+
+/** What the calc still does not model, under the Damage tab. */
+const val CALC_FOOTNOTE = "Not modelled: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon " +
+    "are not applied; accuracy is not applied (multi-hit moves use the hit count you set). Knock Off, Hex and Acrobatics ignore their " +
+    "bonus conditions, and Facade doubles only from Burn."
+
+/** Under the result card's speed line. */
+const val SPEED_FOOTNOTE = "Speed stages and paralysis not counted."
