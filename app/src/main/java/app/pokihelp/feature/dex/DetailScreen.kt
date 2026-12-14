@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
@@ -147,18 +148,16 @@ fun DetailContent(
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
 }
 
-/** Left/right safe-area padding for an item's content; the item's own background is not padded. */
+/** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
 @Composable
 internal fun SideInsets(content: @Composable () -> Unit) =
-    Box(Modifier.windowInsetsPadding(detailSideInsets())) { content() }
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) { content() }
+    }
 
-/** Side safe-area insets minus the margin the shell already leaves beside the centred, width-capped column. */
+/** Side safe-area insets (bars and cutouts); the shell gives the detail route none, so these apply once. */
 @Composable
-internal fun detailSideInsets(): WindowInsets {
-    val widthPx = LocalWindowInfo.current.containerSize.width
-    val margin = with(LocalDensity.current) { ((widthPx.toDp() - MaxContentWidth) / 2).coerceAtLeast(0.dp) }
-    return WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).exclude(WindowInsets(left = margin, right = margin))
-}
+internal fun detailSideInsets(): WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -183,8 +182,8 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             .background(c.tint, PixelShapes.c8Bottom)
             .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))
             .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onTint) }
             Spacer(Modifier.weight(1f))
@@ -233,7 +232,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             ShinyControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
             FormControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
         }
-    }
+    } }
 }
 
 @Composable
