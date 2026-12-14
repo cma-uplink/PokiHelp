@@ -16,12 +16,13 @@ data class HpSegments(val safe: Double, val rollEnd: Double)
 fun hpSegments(min: Int, max: Int, hp: Int): HpSegments =
     HpSegments((1.0 - max.toDouble() / hp).coerceIn(0.0, 1.0), (1.0 - min.toDouble() / hp).coerceIn(0.0, 1.0))
 
-const val PERCENT_BIG = 44
-const val PERCENT_SMALL = 22
+// Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
+const val PERCENT_BIG = 32
+const val PERCENT_SMALL = 18
 /** Headline size on Compact phones: one step under [PERCENT_BIG]. */
-const val PERCENT_COMPACT = 32
+const val PERCENT_COMPACT = 26
 /** Headline size on narrow windows (under 360dp): one more step down. */
-const val PERCENT_NARROW = 28
+const val PERCENT_NARROW = 22
 
-/** [big] (44sp, or 32sp on Compact) when the big text fits the available width (px), else 22sp. */
+/** [big] (32sp, or 26sp on Compact) when the big text fits the available width (px), else 18sp. */
 fun pickPercentSize(bigWidthPx: Int, availablePx: Int, big: Int = PERCENT_BIG): Int = if (bigWidthPx <= availablePx) big else PERCENT_SMALL

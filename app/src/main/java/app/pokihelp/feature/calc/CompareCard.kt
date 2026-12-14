@@ -10,9 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -39,11 +39,11 @@ internal fun CompareCard(lines: List<CompareLine>, actions: CalcActions, modifie
 
 @Composable
 private fun CompareSide(line: CompareLine, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PixelText(line.label, spokenText = "Side ${line.label}")
         Text(breakAfterHyphen(line.attacker), Modifier.realName(line.attacker), style = MaterialTheme.typography.titleMedium)
         Text(line.move, style = MaterialTheme.typography.bodyMedium)
-        Text(line.range, style = NumberStyle.copy(fontSize = 18.sp))
+        Text(line.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
         KoVerdictBadge(line.badge, line.kind, compact = true)
     }
 }
