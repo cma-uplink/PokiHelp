@@ -49,10 +49,9 @@ fun pillText(multiplier: Double): String = when (multiplier) {
 /** One WeaknessGroup card: 56×40 Departure Mono pill, Silkscreen word, type chips. An empty [types] list reads "None". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier) {
+fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
-    val word = weaknessLabel(multiplier).second
     val (bg, fg) = when (multiplier) {
         4.0 -> c.error to c.onError
         2.0 -> c.errorContainer to c.onErrorContainer

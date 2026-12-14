@@ -95,6 +95,7 @@ import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
 import app.pokihelp.feature.settings.SettingsScreen
 import app.pokihelp.feature.speed.SpeedScreen
+import app.pokihelp.feature.typechart.TypeChartScreen
 import app.pokihelp.feature.settings.SettingsViewModel
 import app.pokihelp.feature.teams.TeamEditorScreen
 import app.pokihelp.feature.teams.TeamsScreen
@@ -132,6 +133,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
     const val SPEED = "speed"
+    const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
     fun pokemon(id: String) = "pokemon/$id"
     const val TEAM = "team/{id}"
@@ -235,7 +237,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.TEAM -> "Team"; Routes.SPEED -> "Stat tiers"; else -> "Regulation" }) { nav.popBackStack() }
+                    ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.TEAM -> "Team"; Routes.SPEED -> "Stat tiers"; Routes.TYPE_CHART -> "Type chart"; else -> "Regulation" }) { nav.popBackStack() }
                 },
                 bottomBar = {
                     if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
@@ -312,6 +314,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             composable(Routes.META) { ComingSoonScreen(R.drawable.ic_insights, "Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
                             composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
                             composable(Routes.SPEED) { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() }
+                            composable(Routes.TYPE_CHART) { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() }
                             composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
                             composable(
                                 Routes.POKEMON,
