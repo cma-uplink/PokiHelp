@@ -11,10 +11,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,7 +106,7 @@ fun DetailScreen(
 
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
         IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
         EmptyState(R.drawable.ic_search, "Pokémon not found", "It isn't in the current game data.")
     }
@@ -120,7 +126,13 @@ fun DetailContent(
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
-    LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    // The shell gives this route zero insets, so pad the sides and bottom here (the hero pads the top itself).
+    val safe = WindowInsets.safeDrawing.asPaddingValues()
+    val dir = LocalLayoutDirection.current
+    LazyColumn(
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        contentPadding = PaddingValues(start = safe.calculateLeftPadding(dir), end = safe.calculateRightPadding(dir), bottom = safe.calculateBottomPadding()),
+    ) {
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare) }
         item { DetailTabRow(state.inputs.tab, actions::onTab) }
         when (state.inputs.tab) {
@@ -131,7 +143,7 @@ fun DetailContent(
             DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
             DetailTab.ABILITIES -> item { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } }
         }
-        item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
+        item { Spacer(Modifier.height(24.dp)) }
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
@@ -158,7 +170,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
     Column(
         Modifier.fillMaxWidth()
             .background(c.tint, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -1,5 +1,10 @@
 package app.pokihelp.feature.placeholder
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,8 +31,10 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 @Composable
 fun ComingSoonScreen(icon: Int, title: String, body: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
+    // Scrolls in landscape; the min height keeps the content centred when it fits.
+    BoxWithConstraints(modifier.fillMaxSize()) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = 32.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
@@ -42,6 +49,7 @@ fun ComingSoonScreen(icon: Int, title: String, body: String, modifier: Modifier 
         }
         Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
     }
 }
 

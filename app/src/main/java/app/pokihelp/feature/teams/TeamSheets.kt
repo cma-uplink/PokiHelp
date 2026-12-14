@@ -178,7 +178,7 @@ internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("IMPORTED WITH NOTES", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
-            LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(notes) { NoteRow(it) }
             }
             PixelButton("Open team", onOpen, Modifier.fillMaxWidth(), icon = PixelIcons.chevronRight)

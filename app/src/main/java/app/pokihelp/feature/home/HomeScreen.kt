@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import androidx.compose.foundation.layout.imePadding
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -127,7 +128,7 @@ fun HomeContent(
     }
     val searching = state.query.isNotBlank()
     val h = Modifier.padding(horizontal = 16.dp)
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().imePadding()) {
     Box(h.padding(top = 4.dp, bottom = 8.dp)) { SearchBar(state.query, onQuery, focus) }
     LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
