@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
@@ -198,19 +200,31 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                 )
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box {
-                SpriteDisc(
-                    s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                    shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
-                    containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
-                    contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
-                )
-                if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+        val measurer = rememberTextMeasurer()
+        val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val widest = styles.map { st -> state.name.split(' ', '-').maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+            val sidePx = with(LocalDensity.current) { (16 + 120 + 16 + 16).dp.toPx() } // padding, sprite, gap, padding
+            val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
+            val below = placement.below
+            val style = styles[placement.styleIndex]
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box {
+                    SpriteDisc(
+                        s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                        shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
+                        containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
+                        contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
+                    )
+                    if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
+                    if (!below) HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
-                HeroName(state.name, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                if (below) HeroName(state.name, style, Modifier.padding(horizontal = 16.dp).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
             }
         }
         // Types and status sit below the sprite row at every width, so chips wrap whole and never ellipsize.
@@ -232,21 +246,23 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
     } }
 }
 
-/** Largest name style (index into the candidates, biggest first) whose longest word fits [availablePx]; the smallest when none does. */
-internal fun pickNameStyleIndex(longestWordWidthsPx: List<Int>, availablePx: Int): Int =
-    longestWordWidthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) longestWordWidthsPx.lastIndex.coerceAtLeast(0) else it }
+/** Where the hero name goes: beside the sprite, or full width below it when no style fits beside. */
+internal data class NamePlacement(val below: Boolean, val styleIndex: Int)
+
+/**
+ * Widths are the widest single word per style, biggest style first. The biggest style that fits beside the sprite wins;
+ * otherwise the name drops below and the biggest style that fits the full width wins (the smallest if none does).
+ */
+internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: Int): NamePlacement {
+    val beside = widestWordPx.indexOfFirst { it <= besidePx }
+    if (beside >= 0) return NamePlacement(false, beside)
+    val below = widestWordPx.indexOfFirst { it <= belowPx }
+    return NamePlacement(true, if (below >= 0) below else widestWordPx.lastIndex.coerceAtLeast(0))
+}
 
 @Composable
-private fun HeroName(name: String, modifier: Modifier, color: Color) {
-    val measurer = rememberTextMeasurer()
-    val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
-    val longest = name.split(' ', '-').maxByOrNull { it.length } ?: name
-    BoxWithConstraints(modifier) {
-        val widths = styles.map { measurer.measure(longest, it, softWrap = false, maxLines = 1).size.width }
-        val style = styles[pickNameStyleIndex(widths, constraints.maxWidth)]
-        Text(breakAfterHyphen(name), Modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
-    }
-}
+private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
+    Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
 @Composable
 private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
