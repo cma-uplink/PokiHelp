@@ -15,3 +15,9 @@ data class HpSegments(val safe: Double, val rollEnd: Double)
 
 fun hpSegments(min: Int, max: Int, hp: Int): HpSegments =
     HpSegments((1.0 - max.toDouble() / hp).coerceIn(0.0, 1.0), (1.0 - min.toDouble() / hp).coerceIn(0.0, 1.0))
+
+const val PERCENT_BIG = 44
+const val PERCENT_SMALL = 22
+
+/** 44sp when the big text fits the available width (px), else 22sp. */
+fun pickPercentSize(bigWidthPx: Int, availablePx: Int): Int = if (bigWidthPx <= availablePx) PERCENT_BIG else PERCENT_SMALL

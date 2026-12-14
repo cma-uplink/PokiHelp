@@ -10,8 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -148,11 +152,12 @@ fun TeamsContent(
         }
         return
     }
-    LazyColumn(
-        modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
+    LazyVerticalGrid(
+        GridCells.Fixed(if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1), modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (unreadable > 0) item { unreadableNote() }
-        item { actions() }
+        if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
+        item(span = { GridItemSpan(maxLineSpan) }) { actions() }
         items(items, key = { it.id }) { t ->
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })

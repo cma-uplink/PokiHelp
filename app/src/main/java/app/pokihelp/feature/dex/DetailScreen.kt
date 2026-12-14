@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import app.pokihelp.core.designsystem.MaxContentWidth
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
@@ -102,7 +107,7 @@ fun DetailScreen(
 
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
         IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
         EmptyState(R.drawable.ic_search, "Pokémon not found", "It isn't in the current game data.")
     }
@@ -143,7 +148,15 @@ fun DetailContent(
 /** Left/right safe-area padding for an item's content; the item's own background is not padded. */
 @Composable
 internal fun SideInsets(content: @Composable () -> Unit) =
-    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { content() }
+    Box(Modifier.windowInsetsPadding(detailSideInsets())) { content() }
+
+/** Side safe-area insets minus the margin the shell already leaves beside the centred, width-capped column. */
+@Composable
+internal fun detailSideInsets(): WindowInsets {
+    val widthPx = LocalWindowInfo.current.containerSize.width
+    val margin = with(LocalDensity.current) { ((widthPx.toDp() - MaxContentWidth) / 2).coerceAtLeast(0.dp) }
+    return WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).exclude(WindowInsets(left = margin, right = margin))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,7 +179,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
     Column(
         Modifier.fillMaxWidth()
             .background(c.tint, PixelShapes.c8Bottom)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))
             .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

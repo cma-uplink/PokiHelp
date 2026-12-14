@@ -9,7 +9,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +79,7 @@ private fun countUp(target: Double): Double {
     return if (anim.value == target.toFloat()) target else anim.value.toDouble()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -88,19 +93,16 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
         Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The badge drops below the title when the row is too narrow, so words never break mid-word.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     headline(state.attacker.species.name, state.move.name, state.defender.species.name),
-                    Modifier.weight(1f).semantics { heading() },
+                    Modifier.semantics { heading() },
                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
             }
-            Text(
-                formatRange(min, max),
-                Modifier.semantics { contentDescription = "${formatRange(r.minPercent, r.maxPercent)} of HP" },
-                style = NumberStyle.copy(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold),
-            )
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent))
             Text(
                 "${r.min}–${r.max} of ${r.defenderHp} HP · 16 rolls",
                 style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer.copy(alpha = 0.8f),
@@ -118,6 +120,23 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
         }
+    }
+}
+
+/** The headline percentage: 44sp, or 22sp when the final text would not fit on one line. */
+@Composable
+private fun BigPercent(text: String, finalText: String) {
+    val measurer = rememberTextMeasurer()
+    val base = NumberStyle.copy(fontWeight = FontWeight.SemiBold)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val big = base.copy(fontSize = PERCENT_BIG.sp, lineHeight = 52.sp)
+        val fits = measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width
+        val size = pickPercentSize(fits, constraints.maxWidth)
+        Text(
+            text, Modifier.semantics { contentDescription = "$finalText of HP" },
+            style = if (size == PERCENT_BIG) big else base.copy(fontSize = size.sp, lineHeight = 28.sp),
+            softWrap = false, maxLines = 1,
+        )
     }
 }
 

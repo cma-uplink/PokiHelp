@@ -32,7 +32,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -182,7 +184,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
-                    Text(s.name, Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true), style = MaterialTheme.typography.bodyLarge)
+                    Text(breakAfterHyphen(s.name), Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true).semantics { contentDescription = s.name }, style = MaterialTheme.typography.bodyLarge)
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
             }
