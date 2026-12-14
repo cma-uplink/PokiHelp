@@ -1,6 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.input.key.Key
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PixelControlsTest {
@@ -33,5 +35,25 @@ class PixelControlsTest {
         assertEquals(7, progressChunkStart(7, 10))
         assertEquals(0, progressChunkStart(8, 10))
         assertEquals(0, progressChunkStart(5, 2))
+    }
+
+    @Test fun arrowsStepByOneAndPagesByFour() {
+        assertEquals(11, sliderKeyValue(Key.DirectionRight, 10, 32, rtl = false))
+        assertEquals(9, sliderKeyValue(Key.DirectionLeft, 10, 32, rtl = false))
+        assertEquals(14, sliderKeyValue(Key.PageUp, 10, 32, rtl = false))
+        assertEquals(6, sliderKeyValue(Key.PageDown, 10, 32, rtl = false))
+    }
+
+    @Test fun keysClampMirrorInRtlAndIgnoreOtherKeys() {
+        assertEquals(32, sliderKeyValue(Key.PageUp, 30, 32, rtl = false))
+        assertEquals(0, sliderKeyValue(Key.PageDown, 2, 32, rtl = false))
+        assertEquals(9, sliderKeyValue(Key.DirectionRight, 10, 32, rtl = true))
+        assertEquals(11, sliderKeyValue(Key.DirectionLeft, 10, 32, rtl = true))
+        assertNull(sliderKeyValue(Key.Enter, 10, 32, rtl = false))
+    }
+
+    @Test fun switchKnobMirrorsInRtl() {
+        assertEquals(20f, switchKnobX(false, 40f, 16f, 4f, rtl = true), 0f)
+        assertEquals(4f, switchKnobX(true, 40f, 16f, 4f, rtl = true), 0f)
     }
 }

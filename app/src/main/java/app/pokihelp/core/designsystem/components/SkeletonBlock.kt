@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -41,19 +46,48 @@ internal fun skeletonBandStart(frame: Int): Float = (frame % 4) / 4f
 /** The band is lighter than the block in both themes: at night the container steps get darker, so lift toward onSurface. */
 internal fun skeletonBand(block: Color, high: Color, onSurface: Color, dark: Boolean): Color = if (dark) lerp(block, onSurface, 0.12f) else high
 
+/** One 4-frame counter for every [SkeletonBlock] under [ProvideSkeletonClock], so all blocks on a screen step in phase (spec §6.3). */
+@Stable
+class SkeletonClock {
+    internal val frame = mutableIntStateOf(0)
+    internal var users by mutableIntStateOf(0)
+}
+
+/** Null (previews, tests) = each block runs its own frames, as before. */
+val LocalSkeletonClock: ProvidableCompositionLocal<SkeletonClock?> = staticCompositionLocalOf { null }
+
+/** App root: the shared skeleton clock. It ticks every [PokiMotion.skeletonFrameMs] only while a block is on screen and motion is on. */
+@Composable
+fun ProvideSkeletonClock(content: @Composable () -> Unit) {
+    val clock = remember { SkeletonClock() }
+    val reduced = rememberReducedMotion()
+    if (clock.users > 0 && !reduced) LaunchedEffect(clock) {
+        while (true) {
+            delay(PokiMotion.skeletonFrameMs.toLong())
+            clock.frame.intValue = (clock.frame.intValue + 1) % 4
+        }
+    }
+    CompositionLocalProvider(LocalSkeletonClock provides clock, content = content)
+}
+
 /** Size it with [modifier]. A surfaceContainerHighest block; a band a quarter wide steps across in 4 frames. Static under reduced motion. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    var frame by remember { mutableIntStateOf(0) }
-    if (!reduced) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); frame = (frame + 1) % 4 } }
+    val clock = LocalSkeletonClock.current
+    var own by remember { mutableIntStateOf(0) }
+    if (clock != null) DisposableEffect(clock) {
+        clock.users += 1
+        onDispose { clock.users -= 1 }
+    } else if (!reduced) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); own = (own + 1) % 4 } }
     val band = skeletonBand(c.surfaceContainerHighest, c.surfaceContainerHigh, c.onSurface, dark = c.surface.luminance() < 0.5f)
     Box(
         modifier.clip(shape).background(c.surfaceContainerHighest).drawBehind {
-            if (!reduced) drawRect(
-                band, Offset(round(skeletonBandStart(frame) * size.width), 0f), Size(round(size.width / 4f), size.height),
-            )
+            if (!reduced) {
+                val frame = clock?.frame?.intValue ?: own
+                drawRect(band, Offset(round(skeletonBandStart(frame) * size.width), 0f), Size(round(size.width / 4f), size.height))
+            }
         },
     )
 }

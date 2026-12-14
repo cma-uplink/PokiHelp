@@ -92,6 +92,7 @@ import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.ProvideSkeletonClock
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.feature.calc.CalcScreen
 import app.pokihelp.core.data.TeamSlot
@@ -217,7 +218,7 @@ fun PokiHelpAppUi(container: AppContainer) {
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         PokiHelpTheme(darkTheme = dark) {
-          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) {
+          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
             val tab = tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -375,7 +376,7 @@ fun PokiHelpAppUi(container: AppContainer) {
               }
               }
             }
-          } }
+          } } }
         }
     }
 }

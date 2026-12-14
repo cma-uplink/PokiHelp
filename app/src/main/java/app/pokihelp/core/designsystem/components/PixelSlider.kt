@@ -1,19 +1,28 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -46,8 +55,23 @@ internal fun sliderThumbX(value: Int, max: Int, widthPx: Float, thumbPx: Float, 
 }
 
 /**
+ * Value after a key press (spec §6.1): left/right arrows (and D-pad) -1/+1, mirrored in RTL so the thumb moves the way the
+ * arrow points; Page Up/Down +4/-4; clamped to 0..[max]. Null for any other key.
+ */
+internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? {
+    val delta = when (key) {
+        Key.DirectionRight -> if (rtl) -1 else 1
+        Key.DirectionLeft -> if (rtl) 1 else -1
+        Key.PageUp -> 4
+        Key.PageDown -> -4
+        else -> return null
+    }
+    return (value + delta).coerceIn(0, max)
+}
+
+/**
  * Pixel slider for whole values 0..[max] (spec §4): a 16dp block track with quarter notches and a square 16x28dp thumb
- * that lands on whole steps. Tap or drag. Same semantics as the M3 slider it replaces: [label], [stateText], a stepped
+ * that lands on whole steps. Tap, drag, or focus it and use the arrow and Page keys (a 2dp primary ring marks focus). Same semantics as the M3 slider it replaces: [label], [stateText], a stepped
  * range and setProgress (TalkBack swipe-to-adjust). 48dp tall.
  */
 @Composable
@@ -57,7 +81,9 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     val current by rememberUpdatedState(value)
     val onChange by rememberUpdatedState(onValueChange)
     val fire = rememberFeedback()
-    // One Step per value change from a user (drag, tap, TalkBack adjust); the player rate-limits the sound.
+    val focus = remember { MutableInteractionSource() }
+    val focused by focus.collectIsFocusedAsState()
+    // One Step per value change from a user (drag, tap, keys, TalkBack adjust); the player rate-limits the sound.
     fun emit(v: Int) { if (v != current) { fire(Feedback.Step); onChange(v) } }
     Canvas(
         modifier.fillMaxWidth().height(48.dp)
@@ -73,7 +99,15 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
                     change.consume()
                     emit(sliderValueAt(change.position.x, size.width.toFloat(), THUMB_W.toPx(), max, rtl))
                 }
-            },
+            }
+            // Before focusable, so it sees the key events of the focused slider.
+            .onKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val next = sliderKeyValue(e.key, current, max, rtl) ?: return@onKeyEvent false
+                emit(next)
+                true
+            }
+            .focusable(interactionSource = focus),
     ) {
         val thumbW = round(THUMB_W.toPx())
         val thumbH = round(THUMB_H.toPx())
@@ -91,6 +125,8 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         }
         val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
         val y = round((size.height - thumbH) / 2f)
+        // Keyboard focus: a hard 2dp primary ring around the thumb (a filled block under it, no stroke).
+        if (focused) drawRect(c.primary, Offset(x - 2 * b, y - 2 * b), Size(thumbW + 4 * b, thumbH + 4 * b))
         drawRect(c.outline, Offset(x, y), Size(thumbW, thumbH))
         drawRect(c.onSurface, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
     }

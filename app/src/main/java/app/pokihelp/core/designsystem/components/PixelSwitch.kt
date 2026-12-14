@@ -18,8 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
@@ -28,9 +30,11 @@ import kotlin.math.round
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
 
-/** Knob's left edge in px: [insetPx] from the start when off, [insetPx] from the end when on. */
-internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetPx: Float): Float =
-    if (checked) trackPx - insetPx - knobPx else insetPx
+/** Knob's left edge in px: [insetPx] from the start when off, [insetPx] from the end when on; start and end swap in RTL. */
+internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetPx: Float, rtl: Boolean = false): Float {
+    val x = if (checked) trackPx - insetPx - knobPx else insetPx
+    return if (rtl) trackPx - knobPx - x else x
+}
 
 /**
  * Square pixel switch (spec §4): ON / OFF word, then a 40x24dp track with a 2dp outline and a blocky 16dp knob that moves
@@ -42,6 +46,7 @@ fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val fire = rememberFeedback()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl // a Canvas never mirrors by itself
     val t by animateFloatAsState(
         if (checked) 1f else 0f,
         if (reduced) snap() else tween(PokiMotion.releaseMs, easing = PokiMotion.stepEasing(2)), label = "switchKnob",
@@ -64,8 +69,8 @@ fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
             val knob = size.height - 2 * inset
             drawRect(c.outline)
             drawRect(if (checked) c.primaryContainer else c.surfaceContainerHighest, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))
-            val off = switchKnobX(false, size.width, knob, inset)
-            val on = switchKnobX(true, size.width, knob, inset)
+            val off = switchKnobX(false, size.width, knob, inset, rtl)
+            val on = switchKnobX(true, size.width, knob, inset, rtl)
             drawRect(
                 if (checked) c.onPrimaryContainer else c.onSurfaceVariant,
                 Offset(round(off + (on - off) * t), inset), Size(knob, knob),
