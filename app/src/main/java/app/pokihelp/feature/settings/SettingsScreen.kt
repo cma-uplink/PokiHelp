@@ -49,6 +49,8 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.toggleFeedback
 
 private val themeLabels = listOf("System", "Light", "Dark")
 
@@ -161,8 +163,9 @@ private fun LazyListScope.section(title: String, icon: ImageVector) = item {
 /** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath. */
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val fire = rememberFeedback()
     Column(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) }
             .padding(horizontal = screenPadding(), vertical = Spacing.sm),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

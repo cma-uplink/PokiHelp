@@ -46,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import kotlin.math.round
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.selectFeedback
 
 private val TAB_PAD = 16.dp
 
@@ -66,6 +68,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(2.dp).background(c.outlineVariant)) }
+    val fire = rememberFeedback()
     val content: @Composable () -> Unit = {
         tabs.forEachIndexed { i, t ->
             val on = i == selected
@@ -75,7 +78,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                 label = "tabWipe",
             )
             Tab(
-                selected = on, onClick = { onSelect(i) }, modifier = Modifier.height(48.dp),
+                selected = on, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }, modifier = Modifier.height(48.dp),
                 selectedContentColor = c.onSurface, unselectedContentColor = c.onSurfaceVariant,
             ) {
                 // Underline is drawn, not a child: a fillMaxWidth child collapses in the scrollable row (unbounded width).
@@ -109,6 +112,7 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val requesters = remember(tabs.size) { List(tabs.size) { BringIntoViewRequester() } }
+    val fire = rememberFeedback()
     val scroll = rememberScrollState()
     LaunchedEffect(selected) {
         // Reduced motion: jump (no animated scroll) so the tab sits one 16dp edge from the left. The tab starts at
@@ -127,7 +131,7 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
                 )
                 Box(
                     Modifier.bringIntoViewRequester(requesters[i]).height(48.dp).widthIn(min = 48.dp)
-                        .selectable(on, role = Role.Tab, onClick = { onSelect(i) })
+                        .selectable(on, role = Role.Tab, onClick = { selectFeedback(on)?.let(fire); onSelect(i) })
                         .drawBehind {
                             val h = round(4.dp.toPx())
                             drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))

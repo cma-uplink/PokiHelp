@@ -10,6 +10,7 @@ import android.view.HapticFeedbackConstants.TOGGLE_OFF
 import android.view.HapticFeedbackConstants.TOGGLE_ON
 import android.view.HapticFeedbackConstants.VIRTUAL_KEY
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FeedbackTest {
@@ -34,5 +35,15 @@ class FeedbackTest {
     @Test fun outcomesFallBackToLongPressBefore30() {
         assertEquals(listOf(LONG_PRESS, LONG_PRESS, CONFIRM, CONFIRM, CONFIRM, CONFIRM), row(Feedback.Success))
         assertEquals(listOf(LONG_PRESS, LONG_PRESS, REJECT, REJECT, REJECT, REJECT), row(Feedback.Reject))
+    }
+
+    @Test fun selectFiresOnlyWhenTheChoiceChanges() {
+        assertNull(selectFeedback(alreadySelected = true))
+        assertEquals(Feedback.Select, selectFeedback(alreadySelected = false))
+    }
+
+    @Test fun toggleFollowsTheNewState() {
+        assertEquals(Feedback.ToggleOn, toggleFeedback(nowOn = true))
+        assertEquals(Feedback.ToggleOff, toggleFeedback(nowOn = false))
     }
 }

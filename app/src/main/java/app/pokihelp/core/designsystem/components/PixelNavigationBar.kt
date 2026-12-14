@@ -60,6 +60,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.round
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.selectFeedback
 
 /** Bar content height; the navigation-bar inset is added below it. */
 private val BAR_HEIGHT = 64.dp
@@ -204,6 +206,7 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int,
     val n = MaterialTheme.pokiColors
     val density = LocalDensity.current
     val reduced = rememberReducedMotion()
+    val fire = rememberFeedback()
     val spec = if (reduced) snap() else tween<Dp>(PokiMotion.navHopMs, easing = PokiMotion.stepEasing(PokiMotion.navHopSteps))
     val lift by animateDpAsState(if (on) PokiMotion.navLiftDp.dp else 0.dp, spec, label = "navLift")
     val top = if (on) item.accent else n.navPedestal
@@ -214,7 +217,9 @@ fun NavKey(item: PixelNavItem, on: Boolean, onClick: () -> Unit, iconScale: Int,
         )
     }
     Column(
-        modifier.heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab, onClick = onClick),
+        modifier.heightIn(min = MIN_TOUCH).selectable(selected = on, interactionSource = null, indication = null, role = Role.Tab) {
+            selectFeedback(on)?.let(fire); onClick()
+        },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
     ) {
         with(density) {

@@ -28,10 +28,33 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 
-/** Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label, slim padding (summary cards). */
+private val SURE_KO = setOf(VerdictKind.OHKO, VerdictKind.GUARANTEED)
+
+/** True when the verdict turns into a guaranteed KO (chance 1.0) from another kind; never for the first verdict shown. */
+internal fun koBecameSure(previous: VerdictKind?, now: VerdictKind): Boolean =
+    previous != null && previous !in SURE_KO && now in SURE_KO
+
+/**
+ * Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label,
+ * slim padding (summary cards). [announceKo]: fire Success when the verdict becomes a guaranteed KO (the live Calc card only).
+ */
 @Composable
-fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false, announceKo: Boolean = false) {
+    if (announceKo) {
+        val fire = rememberFeedback()
+        val last = remember { mutableStateOf<VerdictKind?>(null) }
+        // Keyed on the verdict the user's last edit produced; the first verdict only primes [last].
+        LaunchedEffect(kind) {
+            if (koBecameSure(last.value, kind)) fire(Feedback.Success)
+            last.value = kind
+        }
+    }
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val (bg, fg, icon) = when (kind) {

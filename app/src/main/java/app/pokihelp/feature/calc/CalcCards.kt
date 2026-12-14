@@ -69,6 +69,8 @@ import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.toggleFeedback
 
 @Composable
 internal fun AttackerCard(
@@ -127,8 +129,9 @@ internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifie
 /** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath, never beside the word. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val fire = rememberFeedback()
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
         verticalArrangement = Arrangement.Center,
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

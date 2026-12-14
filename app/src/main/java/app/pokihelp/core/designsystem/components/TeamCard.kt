@@ -29,6 +29,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
 import kotlin.math.floor
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 
 data class TeamMember(val spriteId: String?, val primaryType: String, val name: String)
 
@@ -38,11 +40,12 @@ fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Mod
     val c = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPixelPressed(interaction)
+    val fire = rememberFeedback()
     Column(
         modifier.fillMaxWidth().pixelSurface(
             shape = PixelShapes.c6, fill = MaterialTheme.pokiColors.slabFill, shadowColor = MaterialTheme.pokiColors.cardShadow,
             depth = depthForShadow(4.dp), edgeColor = MaterialTheme.pokiColors.cardEdge, pressProgress = if (onClick != null) press else 0f,
-        ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button, onClick = onClick) else Modifier)
+        ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button) { fire(Feedback.Tap); onClick() } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
             .padding(Dense.cardPad),
         verticalArrangement = Arrangement.spacedBy(Dense.cardGap),

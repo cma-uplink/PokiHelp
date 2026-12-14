@@ -58,3 +58,9 @@ fun ProvidePokiFeedback(haptics: Boolean, sound: (Feedback) -> Unit, content: @C
     }
     CompositionLocalProvider(LocalPokiFeedback provides feedback, content = content)
 }
+
+/** Select for a pick that changes the choice; null when the tapped option is already the selected one. */
+fun selectFeedback(alreadySelected: Boolean): Feedback? = if (alreadySelected) null else Feedback.Select
+
+/** ToggleOn or ToggleOff for the state a switch is moving to. */
+fun toggleFeedback(nowOn: Boolean): Feedback = if (nowOn) Feedback.ToggleOn else Feedback.ToggleOff

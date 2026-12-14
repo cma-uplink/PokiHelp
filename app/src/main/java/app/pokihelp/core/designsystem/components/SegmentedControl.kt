@@ -33,6 +33,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.selectFeedback
 
 private val TRACK_BORDER = 2.dp
 private val TRACK_PADDING = 2.dp
@@ -94,6 +96,7 @@ fun SegmentedControl(
     val measurer = rememberTextMeasurer()
     val base = MaterialTheme.pokiType.pixel16
     val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
+    val fire = rememberFeedback()
     val density = LocalDensity.current
     // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
     val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
@@ -114,7 +117,7 @@ fun SegmentedControl(
         @Composable
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
-            Box(m.selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
+            Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
                 if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2))
                 Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant

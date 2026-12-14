@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.round
 import kotlin.math.roundToInt
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 
 private val THUMB_W = 16.dp
 private val THUMB_H = 28.dp
@@ -54,7 +56,9 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(value)
     val onChange by rememberUpdatedState(onValueChange)
-    fun emit(v: Int) { if (v != current) onChange(v) }
+    val fire = rememberFeedback()
+    // One Step per value change from a user (drag, tap, TalkBack adjust); the player rate-limits the sound.
+    fun emit(v: Int) { if (v != current) { fire(Feedback.Step); onChange(v) } }
     Canvas(
         modifier.fillMaxWidth().height(48.dp)
             .semantics {

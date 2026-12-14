@@ -81,6 +81,8 @@ import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.toggleFeedback
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
 @Composable
@@ -195,6 +197,7 @@ private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
 @Composable
 private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
     val s = state.species
+    val fire = rememberFeedback()
     val c = LocalPokiTypeColors.current[s.types.first()]
     Column(
         Modifier.fillMaxWidth()
@@ -206,7 +209,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton, tint = c.onTint) }
             Spacer(Modifier.weight(1f))
-            IconButton(actions::onFavorite, shape = PixelShapes.c4) {
+            IconButton({ fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, shape = PixelShapes.c4) {
                 PixelIcon(
                     if (state.favorite) PixelIcons.starFilled else PixelIcons.star,
                     if (state.favorite) "Remove from favorites" else "Add to favorites", size = Dense.glyphButton, tint = c.onTint,

@@ -118,7 +118,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
                 Row(
                     Modifier.heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide all 16 rolls" else "Show all 16 rolls") { showRolls = !showRolls }

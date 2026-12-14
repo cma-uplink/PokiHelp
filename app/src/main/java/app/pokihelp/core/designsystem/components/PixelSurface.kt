@@ -44,11 +44,13 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
 
 /**
  * The one raised pixel element every control is made of: a stepped slab side (depth from [shadow]: 0 flat, up to 2dp Low, more High),
  * fill, top highlight and 2dp stepped border. [shadowColor] and [bevel] only matter on the flat (depth None) path.
- * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab.
+ * Clickable when [onClick] is set: no ripple; the press slides the surface down onto its slab, and [feedback] fires once per click.
  * [edge]: night-mode top-edge line (cards). [glow]: night-mode selected ring.
  */
 @Composable
@@ -72,6 +74,7 @@ fun PixelSurface(
     toggleState: androidx.compose.ui.state.ToggleableState? = null,
     edge: Boolean = false,
     glow: Boolean = false,
+    feedback: Feedback? = Feedback.Tap,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -87,7 +90,8 @@ fun PixelSurface(
         )
     }
     val inner: @Composable BoxScope.() -> Unit = { CompositionLocalProvider(LocalContentColor provides contentColor) { content() } }
-    val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role, onClick = onClick ?: {})
+    val fire = rememberFeedback()
+    val click = Modifier.clickable(interaction, indication = null, enabled = enabled, role = role) { feedback?.let(fire); onClick?.invoke() }
     val tiled = tileHeight != Dp.Unspecified
     if (tiled) {
         // The tile is the visual size (at least tileHeight, taller when its label wraps); the 48dp minimum is outermost so the

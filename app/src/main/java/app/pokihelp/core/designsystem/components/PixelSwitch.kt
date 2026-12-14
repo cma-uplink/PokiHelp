@@ -25,6 +25,8 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlin.math.round
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.toggleFeedback
 
 /** Knob's left edge in px: [insetPx] from the start when off, [insetPx] from the end when on. */
 internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetPx: Float): Float =
@@ -39,12 +41,13 @@ internal fun switchKnobX(checked: Boolean, trackPx: Float, knobPx: Float, insetP
 fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
+    val fire = rememberFeedback()
     val t by animateFloatAsState(
         if (checked) 1f else 0f,
         if (reduced) snap() else tween(PokiMotion.releaseMs, easing = PokiMotion.stepEasing(2)), label = "switchKnob",
     )
     val toggle = if (onCheckedChange != null) {
-        Modifier.minimumInteractiveComponentSize().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+        Modifier.minimumInteractiveComponentSize().toggleable(checked, enabled = enabled, role = Role.Switch) { fire(toggleFeedback(it)); onCheckedChange(it) }
     } else Modifier
     Row(
         modifier.then(toggle).alpha(if (enabled) 1f else 0.45f),
