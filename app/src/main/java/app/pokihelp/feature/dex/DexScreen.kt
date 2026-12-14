@@ -11,6 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.layout
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -93,8 +102,7 @@ fun DexContent(
     val rows = remember(data, f) { dexRows(data, f) }
     val (species, moves, abilities, items) = rows
 
-    Column(modifier.fillMaxSize().imePadding()) {
-        PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
+    val header: @Composable () -> Unit = {
         PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.padding(16.dp))
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, ROW_PAD,
@@ -105,25 +113,43 @@ fun DexContent(
             ROW_PAD.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
         if (f.tab == DexTab.MOVES) ChipRow(CATEGORIES, f.categories, onCategory, "category")
+    }
+    val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
 
-        if (rows.isEmpty) EmptyState(
-            BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
-            action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
-        ) else LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-            items(species, key = { it.id }) { s ->
-                PokemonListRow(
-                    s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
-                    trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
-                    trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
-                )
-                DashedDivider()
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+        // Short windows (landscape phones): the filters scroll away with the list instead of eating the screen.
+        val scrollHeader = maxHeight < 480.dp && !rows.isEmpty
+        Column(Modifier.fillMaxSize()) {
+            PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
+            if (!scrollHeader) header()
+
+            if (rows.isEmpty) EmptyState(
+                BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
+                action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
+            ) else LazyVerticalGrid(
+                GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(16.dp)) { header() } }
+                items(species, key = { it.id }) { s ->
+                    Column {
+                        PokemonListRow(
+                            s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
+                            trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
+                            trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
+                        )
+                        DashedDivider()
+                    }
+                }
+                items(moves, key = { it.id }) { m ->
+                    Column {
+                        MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveId = m.id })
+                        DashedDivider()
+                    }
+                }
+                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc)) { abilityId = a.id } }
+                items(items, key = { it.id }) { i -> TextRow(i.name, shortDesc(i.desc), null) }
             }
-            items(moves, key = { it.id }) { m ->
-                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveId = m.id })
-                DashedDivider()
-            }
-            items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc)) { abilityId = a.id } }
-            items(items, key = { it.id }) { i -> TextRow(i.name, shortDesc(i.desc), null) }
         }
     }
 
@@ -133,6 +159,14 @@ fun DexContent(
     data.abilitiesById[abilityId]?.let { a ->
         DexSheet(onDismiss = { abilityId = null }) { AbilitySheet(a, legalHolders(data, a.id), onOpenPokemon) }
     }
+}
+
+/** Cancels the list's own horizontal content padding so a header with its own padding lines up. */
+private fun Modifier.bleed(pad: Dp) = layout { m, c ->
+    val p = pad.roundToPx()
+    val w = c.maxWidth + 2 * p
+    val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, pl.height) { pl.place(-p, 0) }
 }
 
 @Composable
