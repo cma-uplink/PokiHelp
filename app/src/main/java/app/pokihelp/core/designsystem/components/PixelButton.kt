@@ -34,7 +34,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 enum class PixelButtonStyle { Primary, Secondary }
 
 /** Visible button height; the target stays 48dp. */
-private val BUTTON_TILE = 40.dp
+private val BUTTON_TILE = 36.dp
 
 /**
  * Index of the first label (longest first) whose one-line width fits [roomPx]; the last (shortest) when none does,
@@ -43,7 +43,7 @@ private val BUTTON_TILE = 40.dp
 internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitting(widthsPx, roomPx).let { if (it >= 0) it else widthsPx.lastIndex }
 
 /**
- * Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 2dp slab (Low), 40dp tile in a 48dp target.
+ * Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 2dp slab (Low), 36dp tile in a 48dp target.
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
  * shown, so a word never breaks; TalkBack always hears [spokenText] ([text] unless given, e.g. "Change Garchomp" for a
  * "Change" button). Without a fit the label wraps at spaces.
@@ -63,7 +63,7 @@ fun PixelButton(
 ) {
     val c = MaterialTheme.colorScheme
     val fill = if (style == PixelButtonStyle.Primary) c.primaryContainer else c.surfaceContainerLowest
-    val padH = narrowPad(12.dp, 8.dp)
+    val padH = narrowPad(10.dp, 8.dp)
     PixelSurface(
         modifier, shape = PixelShapes.c4, color = fill,
         contentColor = if (style == PixelButtonStyle.Primary) c.onPrimaryContainer else c.onSurface,
@@ -94,7 +94,7 @@ fun PixelButton(
     }
 }
 
-/** 40dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow). */
+/** 36dp c4 tile inside a 48dp target, 24dp glyph, 2dp slab depth (Low). Selected = gold (and the night glow). */
 @Composable
 fun PixelIconButton(
     icon: ImageVector,

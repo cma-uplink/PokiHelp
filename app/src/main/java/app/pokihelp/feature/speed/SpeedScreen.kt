@@ -262,7 +262,7 @@ private val NUM_W = 48.dp
 
 @Composable
 private fun Num(v: Int, bold: Boolean = false, small: Int? = null) = Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
-    Text(v.toString(), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End, maxLines = 1, fontWeight = if (bold) FontWeight.Bold else null)
+    Text(v.toString(), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End, maxLines = 1, fontWeight = if (bold) FontWeight.SemiBold else null)
     // Unmodified value, shown small when Tailwind doubles the list.
     if (small != null) Text(small.toString(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
@@ -366,7 +366,7 @@ private fun PinnedLine(e: SpeedEntry.Pinned) {
                 PixelText("YOU", maxLines = 1)
                 Text(breakAfterHyphen(e.species.name), Modifier.realName(e.species.name), style = MaterialTheme.pokiType.cardTitle)
             }
-            Text(e.value.toString(), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Bold)
+            Text(e.value.toString(), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold)
         }
     }
 }

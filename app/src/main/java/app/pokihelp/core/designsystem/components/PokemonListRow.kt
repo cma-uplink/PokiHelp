@@ -35,7 +35,7 @@ import app.pokihelp.core.data.Species
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
 
-/** 56dp row: sprite tile with pedestal, Departure Mono number, Inter Bold name, type chips, optional value (e.g. BST). */
+/** 56dp row: sprite tile with pedestal, Departure Mono number, Inter 600 name, type chips, optional value (e.g. BST). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
@@ -47,7 +47,7 @@ fun PokemonListRow(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Name styles, biggest first: the card title, then a 14sp bold body step.
-    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold)) }
+    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold)) }
     val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) { rowMeasure(name, number, types, trailingValue, trailingLabel, t, density, measurer) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
@@ -81,7 +81,7 @@ fun PokemonListRow(
 
 internal class RowMeasure(val widest: List<Int>, val numberPx: Int, val trailingPx: Int, val chipsPx: Int)
 
-internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold))
+internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
 
 internal fun rowMeasure(
     name: String, number: Int, types: List<String>, trailingValue: String?, trailingLabel: String?,

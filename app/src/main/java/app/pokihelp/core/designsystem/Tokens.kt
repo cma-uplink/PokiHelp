@@ -4,20 +4,21 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.dp
 
+/** Density pass: md, lg and xl one notch tighter (were 12, 16, 24); the screen edge stays 16. */
 object Spacing {
     val xs = 4.dp
     val sm = 8.dp
-    val md = 12.dp
-    val lg = 16.dp
-    val xl = 24.dp
+    val md = 10.dp
+    val lg = 14.dp
+    val xl = 20.dp
     val screen = 16.dp
 }
 
 /** Stage-2 compact density (spec §6): tighter chrome; touch targets stay 48dp and body text stays >= 14sp. */
 object Dense {
-    val cardPad = 12.dp
+    val cardPad = 10.dp
     val cardPadNarrow = 8.dp
-    val cardGap = 8.dp
+    val cardGap = 6.dp
     val headerGap = 4.dp
     val rowMin = 48.dp
     val spriteRowMin = 56.dp
@@ -25,7 +26,7 @@ object Dense {
     /** Visible filter-chip tile; minimumInteractiveComponentSize keeps the target at 48dp. */
     val chipTile = 32.dp
     /** Visible icon-button tile; the target stays 48dp. */
-    val iconTile = 40.dp
+    val iconTile = 36.dp
     val glyph = 16.dp
     val glyphButton = 24.dp
     val voxel = 28.dp

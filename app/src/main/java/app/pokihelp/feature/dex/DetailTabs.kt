@@ -86,7 +86,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Base stat total", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Text("${state.bst}", style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold))
+            Text("${state.bst}", style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold))
         }
         SectionCard(
             "Stat Points (SP)", Modifier.padding(top = 8.dp), icon = VoxelIcons.tiers,
@@ -129,7 +129,7 @@ private fun StatLine(row: StatRow, accent: Color) {
     ) {
         Text(row.stat.short, Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "${row.value}", Modifier.widthIn(min = 40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            "${row.value}", Modifier.widthIn(min = 40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
         StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
@@ -138,7 +138,7 @@ private fun StatLine(row: StatRow, accent: Color) {
 }
 
 /** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
-private val STAT_PICKER_STEPS = listOf(14, 13, 12)
+private val STAT_PICKER_STEPS = listOf(13, 12)
 private val STAT_PICKER_GAP = 6.dp
 /** Inside each box: 1dp border and 4dp padding a side; the selected box draws its 1dp ink ring in the first 1dp of that padding. */
 private val STAT_PICKER_SIDE = 5.dp

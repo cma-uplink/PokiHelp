@@ -40,7 +40,7 @@ fun PixelFilterChip(
         toggleState = androidx.compose.ui.state.ToggleableState(selected), feedback = Feedback.Select,
     ) {
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
             leading?.invoke()
             PixelText(label, maxLines = Int.MAX_VALUE)

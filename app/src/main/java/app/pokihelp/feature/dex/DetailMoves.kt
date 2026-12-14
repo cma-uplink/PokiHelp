@@ -159,7 +159,7 @@ internal fun rememberMoveCols(contentWidth: Dp, longWords: List<String>): MoveCo
     val density = LocalDensity.current
     val headStyle = MaterialTheme.typography.labelMedium
     val nameStyle = MaterialTheme.typography.titleMedium
-    val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     return remember(contentWidth, headStyle, nameStyle, numStyle, longWords, density, measurer) {
         fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
         val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
@@ -215,14 +215,14 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
 private fun InlineStat(label: String, value: String, spoken: String, bold: Boolean = false) {
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
-        Text(value, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal), softWrap = false)
+        Text(value, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal), softWrap = false)
     }
 }
 
 @Composable
 private fun NumCell(text: String, width: Dp, spoken: String, bold: Boolean = false) = Text(
     text, Modifier.width(width).semantics { contentDescription = spoken },
-    style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
+    style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal),
     textAlign = TextAlign.End, softWrap = false, maxLines = 1,
 )
 

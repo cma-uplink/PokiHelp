@@ -68,9 +68,9 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
+private val SEGMENT_LABEL_STEPS = listOf(13, 12)
 /** Visible track height; the row (and each segment's target) is 48dp. */
-private val TRACK_VISUAL = 40.dp
+private val TRACK_VISUAL = 36.dp
 private val TARGET = 48.dp
 
 /** Index of the first label size (biggest first) whose labels fit side by side, or -1 when even the smallest does not. */

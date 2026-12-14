@@ -284,7 +284,7 @@ private fun SlotEditor(
                 PixelText("Level ${state.level} stats")
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
-                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(18f / 22f), t.table14) }
+                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(15f / 18f), t.table14) }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val availablePx = with(density) { maxWidth.roundToPx() }
                     val gapPx = with(density) { Spacing.xs.roundToPx() }

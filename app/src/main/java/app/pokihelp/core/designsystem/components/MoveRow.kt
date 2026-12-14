@@ -62,7 +62,7 @@ fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: 
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
         Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val w = Modifier.width(36.dp)
-            Text(if (power > 0) power.toString() else "—", w, style = t.table14, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+            Text(if (power > 0) power.toString() else "—", w, style = t.table14, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
             Text(accuracy?.toString() ?: "—", w, style = t.table14, color = c.onSurfaceVariant, textAlign = TextAlign.End)
             Text(pp.toString(), w, style = t.table14, color = c.onSurfaceVariant, textAlign = TextAlign.End)
         }
