@@ -60,7 +60,7 @@ internal object PixelIconsHd {
     }
 
     /** Even-odd test of the point ([x], [y]) against a closed polygon. */
-    private fun inPolygon(pts: List<Pair<Double, Double>>, x: Double, y: Double): Boolean {
+    internal fun inPolygon(pts: List<Pair<Double, Double>>, x: Double, y: Double): Boolean {
         var inside = false
         var j = pts.lastIndex
         for (i in pts.indices) {
@@ -82,7 +82,7 @@ internal object PixelIconsHd {
     }
 
     /** Five-point star filling a [size] square (pixel centres), point up, symmetric about its vertical centre line. */
-    private fun starMask(size: Int): (Int, Int) -> Boolean {
+    internal fun starMask(size: Int): (Int, Int) -> Boolean {
         val o = (size - 1) / 2.0
         val outer = size / 2.0
         val inner = outer * 0.5 // tune
