@@ -27,6 +27,13 @@ class TeamCoverageGridTest {
         assertEquals(listOf("Neutral"), countWords(cov("Normal")))
     }
 
+    @Test fun neutralTypesLeaveTheGridAndKeepTypeOrder() {
+        val t = sortedForGrid(team(cov("Ice", weak = 2), cov("Fire", weak = 1, resist = 1), cov("Steel", resist = 1)))
+        assertEquals(listOf("Ice", "Fire", "Steel"), t.filterNot { it.neutral }.map { it.type })
+        assertEquals(ALL_TYPES - setOf("Ice", "Fire", "Steel"), neutralTypes(t))
+        assertEquals(ALL_TYPES, neutralTypes(neutral))
+    }
+
     @Test fun summaryForAnEmptyTeam() = assertEquals("Add Pokémon to see the summary.", defenseSummary(neutral))
 
     @Test fun summaryWhenEveryTypeIsAnswered() =

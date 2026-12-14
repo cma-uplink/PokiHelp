@@ -21,13 +21,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
 import app.pokihelp.core.domain.multiplierText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -45,10 +49,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,10 +66,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -75,15 +86,11 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.Stat
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -329,8 +336,15 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
         PixelCard {
             PixelText("Team weaknesses")
             Text(defenseSummary(state.defense), style = t.body)
+            if (state.defense.any { it.weakSpot }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.warn, null, tint = c.error)
+                Text("Weak spot: 2 or more members weak, few answers.", Modifier.weight(1f), style = t.body)
+            }
             Text("Types only: abilities like Levitate are not counted.", style = t.body, color = c.onSurfaceVariant)
-            if (state.defense.any { it.weak + it.resist + it.immune > 0 }) WeaknessGrid(state.defense)
+            if (state.defense.any { !it.neutral }) {
+                WeaknessGrid(state.defense.filterNot { it.neutral })
+                NeutralRow(neutralTypes(state.defense))
+            }
         }
         PixelCard {
             PixelText("Coverage gaps")
@@ -398,17 +412,17 @@ private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
 
 /** Smallest tile on a phone at font 1.0 (spec §4): 2-3 columns on phones, more on tablets. */
 private val MinWeaknessTile = 104.dp
-private val WeaknessTilePad = Spacing.sm
+private val WeaknessTilePad = 6.dp
 
-/** All 18 attacking types as equal-width tiles, as many per row as fit; tiles in a row share the tallest one's height. */
+/** The non-neutral types as equal-width tiles, as many per row as fit; tiles in a row share the tallest one's height. */
 @Composable
-private fun WeaknessGrid(defense: List<TypeCoverage>) {
+private fun WeaknessGrid(tiles: List<TypeCoverage>) {
     val label = MaterialTheme.pokiType.label
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val chipPad = narrowPad(8.dp, 6.dp) // TypeChip's own side padding
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = remember(label, density, maxWidth, chipPad) {
+        val cols = remember(measurer, label, density, maxWidth, chipPad) {
             with(density) {
                 // A tile is never narrower than the widest type name in its chip (plus 2dp for the chip's slab), so no name ellipsizes.
                 val chipPx = ALL_TYPES.maxOf { measurer.measure(it.uppercase(), label, softWrap = false, maxLines = 1).size.width } +
@@ -417,7 +431,7 @@ private fun WeaknessGrid(defense: List<TypeCoverage>) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            defense.chunked(cols).forEach { row ->
+            tiles.chunked(cols).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     row.forEach { WeaknessTile(it, Modifier.weight(1f).fillMaxHeight()) }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -427,29 +441,60 @@ private fun WeaknessGrid(defense: List<TypeCoverage>) {
     }
 }
 
-/** Type chip, then the counts as words; a weak spot adds the warn tag and an error border, net resist a success border. */
+/**
+ * Header (type chip, warn icon when a weak spot; success-tinted when the team resists it overall), then "2 weak · 1 resist"
+ * coloured by kind. Weak spot: error border; net resist: success border.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WeaknessTile(cov: TypeCoverage, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
+    val x = MaterialTheme.pokiColors
     val words = countWords(cov)
-    val neutral = cov.weak + cov.resist + cov.immune == 0
-    val border = when {
-        cov.weakSpot -> c.error
-        cov.resist + cov.immune > cov.weak -> MaterialTheme.pokiColors.success
-        neutral -> c.outlineVariant
-        else -> c.outline
+    val netResist = cov.resist + cov.immune > cov.weak
+    val inner = WeaknessTilePad - PixelLines.outline
+    // Non-breaking spaces inside each count, so the line only wraps after a "·".
+    val counts = buildAnnotatedString {
+        words.forEachIndexed { i, w ->
+            if (i > 0) append("\u00A0· ")
+            withStyle(SpanStyle(color = if (w.endsWith(" weak")) c.error else x.success)) { append(w.replace(' ', '\u00A0')) }
+        }
     }
     PixelSurface(
         modifier.clearAndSetSemantics {
-            contentDescription = "${cov.type}: ${words.joinToString(", ").lowercase()}" + if (cov.weakSpot) ", weak spot" else ""
+            contentDescription = "${cov.type}: ${words.joinToString(", ")}" + if (cov.weakSpot) ", weak spot" else ""
         },
-        shape = PixelShapes.c4, border = border,
+        shape = PixelShapes.c4, border = if (cov.weakSpot) c.error else if (netResist) x.success else c.outline,
     ) {
-        Column(Modifier.padding(WeaknessTilePad), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            TypeChip(cov.type)
-            Text(words.joinToString("\n"), style = MaterialTheme.pokiType.body, color = if (neutral) c.onSurfaceVariant else c.onSurface)
-            if (cov.weakSpot) StatusTag("Weak spot", PixelIcons.warn, StatusTone.BAD)
+        // Inside the 1dp border and clipped to the tile's corners, so the header tint never covers the border.
+        Column(Modifier.padding(PixelLines.outline).clip(PixelShapes.c4)) {
+            // FlowRow: the warn icon sits at the far end, and drops under a long type name rather than squeezing it.
+            FlowRow(
+                Modifier.fillMaxWidth().then(if (netResist) Modifier.background(x.successContainer) else Modifier)
+                    .padding(start = inner, end = inner, top = inner, bottom = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                TypeChip(cov.type, Modifier.padding(bottom = 2.dp)) // room for the chip's slab inside the tint
+                if (cov.weakSpot) PixelIcon(PixelIcons.warn, null, tint = c.error)
+            }
+            Text(counts, Modifier.padding(start = inner, end = inner, top = 2.dp, bottom = inner), style = MaterialTheme.pokiType.body)
         }
+    }
+}
+
+/** Types nobody is weak to, resists or is immune to: one wrapping row of small chips instead of tiles. Nothing when empty. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NeutralRow(types: List<String>) {
+    if (types.isEmpty()) return
+    FlowRow(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Neutral: ${types.joinToString(", ")}" },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Neutral", Modifier.padding(end = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        types.forEach { TypeChip(it, size = ChipSize.Sm) }
     }
 }
 
