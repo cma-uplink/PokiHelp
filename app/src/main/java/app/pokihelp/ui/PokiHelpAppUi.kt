@@ -234,6 +234,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
                         onSearch = { searchRequests.trySend(Unit); goTop(Routes.HOME) },
+                        showSearch = tab.route != Routes.HOME,
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
@@ -380,7 +381,7 @@ private val NoInsets = WindowInsets(0, 0, 0, 0)
 @Composable
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
-    onSearch: () -> Unit, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
+    onSearch: () -> Unit, showSearch: Boolean, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -394,17 +395,17 @@ private fun MainTopBar(
         val endSpacer = 16.dp
         val actionsEndPadding = 4.dp // M3 TopAppBar actions row end padding
         val core = 116.dp + chip + 10.dp + profile + endSpacer + actionsEndPadding // format toggle, regulation chip, profile, end
-        val search = 48.dp + 10.dp
+        val search = if (showSearch) 48.dp + 10.dp else 0.dp // Home has its own search bar, so the shell action goes
         val fit = topBarFit(
             maxWidth.value, core.value, search.value,
             (16.dp + textWidth(title, type.pixel24Bold) + 16.dp).value, (16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp).value,
         )
-        val showSearch = fit.showSearch
+        val searchShown = showSearch && fit.showSearch
         val showTitle = fit.showTitle
         PixelTopAppBar(
             title = if (showTitle) title else null,
             actions = {
-                if (showSearch) {
+                if (searchShown) {
                     PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
                     Spacer(Modifier.width(10.dp))
                 }
@@ -439,11 +440,11 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun TopBarDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, true, {}, {}, {}) } }
 @Preview(showBackground = true, widthDp = 360) @Composable private fun TopBarNarrow() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}) } }
 @Preview(showBackground = true) @Composable private fun NavBarLight() =
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 0, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun NavBarDark() =
@@ -451,6 +452,6 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun NavBarNarrowLargeText() =
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 3, {}) } }
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun TopBarNarrowLargeText() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}) } }
 @Preview(showBackground = true, heightDp = 480) @Composable private fun NavRailLight() =
     PokiHelpTheme(darkTheme = false) { Surface { Row { PixelNavigationRail(navItems, 1, {}) } } }
