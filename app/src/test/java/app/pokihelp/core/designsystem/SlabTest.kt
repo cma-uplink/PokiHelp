@@ -68,8 +68,8 @@ class SlabTest {
 
     @Test fun slabTokensMatchSpec() {
         with(PokiLightExtended) {
-            assertEquals(Color(0xFFFFF9EC), slabFill); assertEquals(Color(0xFFFFFFFF), slabHi)
-            assertEquals(Color(0xFFD8C49C), slabStep1); assertEquals(Color(0xFFB8A585), slabStep2)
+            assertEquals(Color(0xFFFFFDF7), slabFill); assertEquals(Color(0xFFFFFFFF), slabHi)
+            assertEquals(Color(0xFFE0D2B4), slabStep1); assertEquals(Color(0xFFC9B994), slabStep2)
         }
         with(PokiDarkExtended) {
             assertEquals(Color(0xFF262A58), slabFill); assertEquals(Color(0xFF363C78), slabHi)

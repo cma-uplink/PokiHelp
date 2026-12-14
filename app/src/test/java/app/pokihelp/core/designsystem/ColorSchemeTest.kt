@@ -10,7 +10,7 @@ import org.junit.Test
 class ColorSchemeTest {
     @Test fun lightSchemeMatchesHandoff() {
         assertEquals(Color(0xFFFFC83D), PokiLightColors.primaryContainer)
-        assertEquals(Color(0xFFF6ECD6), PokiLightColors.surface)
+        assertEquals(Color(0xFFFBF6EA), PokiLightColors.surface)
         assertEquals(Color(0xFF8F4400), PokiLightColors.primary)
         assertEquals(Color(0xFF2A1F35), PokiLightColors.outline)
     }
@@ -67,5 +67,31 @@ class ColorSchemeTest {
     @Test fun hdShadowsAreTranslucent() {
         for (e in listOf(PokiLightExtended.shadow, PokiLightExtended.cardShadow)) assertEquals(Color(0x382A1F35), e)
         for (e in listOf(PokiDarkExtended.shadow, PokiDarkExtended.cardShadow)) assertEquals(Color(0x73000000), e)
+    }
+
+    /** HD spec 4: cleaner bright cream, light theme only. */
+    @Test fun lightThemeIsTheCleanerBrightCream() {
+        with(PokiLightColors) {
+            for (c in listOf(background, surface, surfaceTint, inverseOnSurface)) assertEquals(Color(0xFFFBF6EA), c)
+            assertEquals(Color(0xFFFFFDF7), surfaceContainerLowest)
+            assertEquals(Color(0xFFF5EEDD), surfaceContainerLow)
+            assertEquals(Color(0xFFEFE6D0), surfaceContainer)
+            assertEquals(Color(0xFFE8DCC2), surfaceContainerHigh)
+            assertEquals(Color(0xFFE0D2B4), surfaceContainerHighest); assertEquals(Color(0xFFE0D2B4), surfaceVariant)
+            assertEquals(Color(0xFFC9B994), outlineVariant)
+        }
+        assertEquals(Color(0xFF0C0D26), PokiDarkColors.background) // dark unchanged
+    }
+
+    /** Every text role keeps AA on every light surface. */
+    @Test fun lightTextKeepsAaOnEveryCreamSurface() {
+        with(PokiLightColors) {
+            for (bg in listOf(background, surfaceContainerLowest, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)) {
+                for (fg in listOf(onSurface, onSurfaceVariant, primary)) {
+                    val r = contrastRatio(fg, bg)
+                    assertTrue("$fg on $bg is $r", r >= AA_CONTRAST)
+                }
+            }
+        }
     }
 }

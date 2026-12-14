@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem
 
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,5 +68,17 @@ class SceneryTest {
     @Test fun contrastRatioMatchesWcag() {
         assertEquals(21f, contrastRatio(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.White), 0.01f)
         assertEquals(1f, contrastRatio(PokiLightColors.background, PokiLightColors.background), 0.0001f)
+    }
+
+    /** HD spec 4: light scenes move with the page. */
+    @Test fun dayPalettesFollowTheBrighterCream() {
+        val expected = mapOf(
+            BackdropScene.Meadow to BackdropPalette(Color(0xFFE5F0F5), Color(0xFFDDEAC2), Color(0xFFCADDAC)),
+            BackdropScene.Lab to BackdropPalette(Color(0xFFE4F4EB), Color(0xFFF5F0E4), Color(0xFFE5DFCC)),
+            BackdropScene.Arena to BackdropPalette(Color(0xFFFAE5CF), Color(0xFFF0E5D1), Color(0xFFE3D2B4)),
+            BackdropScene.Camp to BackdropPalette(Color(0xFFF0ECF7), Color(0xFFF6DBD5), Color(0xFFE0D3B6)),
+            BackdropScene.Stadium to BackdropPalette(Color(0xFFFBE9BA), Color(0xFFEFE4C9), Color(0xFFDFD0AE)),
+        )
+        for (scene in BackdropScene.entries) assertEquals("$scene", expected[scene], scene.day)
     }
 }
