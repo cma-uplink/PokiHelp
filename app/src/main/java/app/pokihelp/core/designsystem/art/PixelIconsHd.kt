@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.PixelArt.shape
+import app.pokihelp.core.designsystem.art.PixelArt.transpose
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -40,6 +41,15 @@ internal object PixelIconsHd {
 
     private fun c(name: String, mask: List<String>, r: VoxelIcons.Ramp): ImageVector =
         colourise(mask, r.h, r.m, r.l).let { (rows, palette) -> PixelArt.grid("$name-hd", rows, palette) }
+
+    /** HD utility glyph: single colour on the 32 grid (spec H2 §1). */
+    private fun u(name: String, rows: List<String>): ImageVector = PixelArt.icon("$name-hd", rows, PixelArt.ICON_GRID)
+
+    /** HD utility glyph from a 1px skeleton, stroked 3 art px (spec ruling 5). */
+    private fun u3(name: String, skeleton: List<String>): ImageVector = u(name, PixelArt.dilate(skeleton, 3))
+
+    /** 1px V, 22 wide and 11 tall with a flat 2px bottom: mirror-exact. */
+    private val chevronSkeleton by lazy { shape(22, 11) { x, y -> (x <= 10 && y == x) || (x >= 11 && y == 21 - x) } }
 
     /** Pixels of a [size] square whose centre distance is in (inner, outer]. */
     private fun ring(size: Int, outer: Double, inner: Double): (Int, Int) -> Boolean {
@@ -149,11 +159,70 @@ internal object PixelIconsHd {
         PixelArt.grid("info-hd", detail, palette + ('w' to VoxelIcons.CRT))
     }
 
+    /** House: pitched roof, two walls, a floor with a 3px door gap and a door frame. */
+    val home by lazy {
+        u3("home", shape(25, 24) { x, y ->
+            val roof = x + y == 12 || x - y == 12
+            val walls = (x == 3 || x == 21) && y in 9..23
+            val floor = y == 23 && x in 3..21 && x !in 10..14
+            val door = ((x == 9 || x == 15) && y in 16..23) || (y == 16 && x in 9..15)
+            roof || walls || floor || door
+        })
+    }
+
+    /** Device: frame, screen and two keys, with 2px clear gaps between them. */
+    val dex by lazy {
+        u3("dex", shape(21, 26) { x, y ->
+            val frame = ((x == 0 || x == 20) && y in 0..25) || ((y == 0 || y == 25) && x in 0..20)
+            val screen = ((x == 5 || x == 15) && y in 5..13) || ((y == 5 || y == 13) && x in 5..15)
+            val keys = y == 20 && (x in 5..7 || x in 13..15)
+            frame || screen || keys
+        })
+    }
+
+    /** Four hollow squares, 2px apart. */
+    val teams by lazy {
+        u3("teams", shape(26, 26) { x, y ->
+            val cx = x % 15; val cy = y % 15
+            cx <= 10 && cy <= 10 && (cx == 0 || cx == 10 || cy == 0 || cy == 10)
+        })
+    }
+
+    /** Three rising bars on a baseline, 2px clear above the baseline. */
+    val meta by lazy {
+        u3("meta", shape(25, 25) { x, y ->
+            y == 24 || (y <= 19 && ((x in 2..3 && y >= 14) || (x in 10..11 && y >= 7) || x in 18..19))
+        })
+    }
+
+    /** Magnifier: a 3px lens ring and a 5px handle to the bottom right. */
+    val search by lazy {
+        val lens = ring(21, 10.4, 7.4) // tune: radii
+        u("search", shape(29, 29) { x, y -> lens(x, y) || (x in 16..27 && y in 16..27 && abs(x - y) <= 2) })
+    }
+
+    /** Three 3px slider rails, each with a 7x7 knob at a different place. */
+    val settings by lazy {
+        u("settings", shape(28, 28) { x, y ->
+            val knobX = listOf(7, 20, 12)[y / 10]
+            y % 10 in 3..5 || (y % 10 in 1..7 && abs(x - knobX) <= 3)
+        })
+    }
+
+    /** Left arrow: a shaft and two head strokes meeting at the tip. */
+    val back by lazy { u3("back", shape(25, 19) { x, y -> y == 9 || x + y == 9 || x - y == -9 }) }
+
+    val chevronDown by lazy { u3("chevron-down", chevronSkeleton) }
+    val chevronRight by lazy { u3("chevron-right", transpose(chevronSkeleton)) }
+    val chevronUp by lazy { u3("chevron-up", chevronSkeleton.reversed()) }
+
     /** Every twin by contract name. Tasks 3-5 add the other batches. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
             "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh,
             "copy" to copy, "cross" to cross, "plus" to plus, "minus" to minus, "info" to info,
+            "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "settings" to settings,
+            "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp,
         )
     }
 }

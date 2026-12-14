@@ -77,4 +77,17 @@ class HdIconsTest {
         listOf("starFilled", "swap", "cross", "plus", "minus", "info").forEach(::assertMirrored)
         listOf("swap", "cross", "plus", "minus").forEach(::assertFlippedY)
     }
+
+    @Test fun chromeGlyphsAreHd() {
+        listOf("home", "dex", "teams", "meta", "search", "settings", "back", "chevronDown", "chevronRight", "chevronUp").forEach(::checkUtility)
+        listOf("home", "dex", "teams", "chevronDown", "chevronUp").forEach(::assertMirrored)
+        listOf("back", "chevronRight").forEach(::assertFlippedY)
+    }
+
+    /** Up is down flipped, right is down turned on its side: one chevron. */
+    @Test fun chevronsShareOneShape() {
+        val down = hd("chevronDown").pixels().crop()
+        assertTrue(hd("chevronUp").pixels().crop().sameAs(down.flipY()))
+        assertTrue(hd("chevronRight").pixels().crop().sameAs(down.transposed()))
+    }
 }
