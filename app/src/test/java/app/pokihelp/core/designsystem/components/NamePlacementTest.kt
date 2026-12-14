@@ -14,4 +14,6 @@ class NamePlacementTest {
     @Test fun belowSmallestWhenNothingFits() = assertEquals(NamePlacement(true, 2), pickNamePlacement(w, 50, 60))
     @Test fun firstFittingIsMinusOneWhenNone() = assertEquals(-1, firstFitting(w, 10))
     @Test fun firstFittingTakesBiggestThatFits() = assertEquals(1, firstFitting(w, 190))
+    @Test fun nameWordsKeepTheHyphen() = assertEquals(listOf("Urshifu-", "Rapid-", "Strike"), nameWords("Urshifu-Rapid-Strike"))
+    @Test fun nameWordsSplitOnSpaces() = assertEquals(listOf("Tapu", "Koko"), nameWords("Tapu Koko"))
 }

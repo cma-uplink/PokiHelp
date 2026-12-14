@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -39,18 +40,30 @@ fun PokemonListRow(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Name styles, biggest first: the card title, then a 14sp bold body step.
-    val styles = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold))
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val widest = styles.map { st -> name.split(' ', '-').maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold)) }
+    val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) {
+        val widest = styles.map { st -> nameWords(name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
         val numberPx = measurer.measure(number.toString(), t.number22, softWrap = false, maxLines = 1).size.width
         val trailingPx = if (trailingValue == null) 0 else maxOf(
             measurer.measure(trailingValue, t.number22, softWrap = false, maxLines = 1).size.width,
             trailingLabel?.let { measurer.measure(it.uppercase(), t.pixel16, softWrap = false, maxLines = 1).size.width } ?: 0,
         )
+        // Chip: uppercase pixel label plus 6dp padding and a 2dp border each side (an honest upper bound); 6dp between chips.
+        val chipsPx = with(density) {
+            types.sumOf { measurer.measure(it.uppercase(), t.pixel16, softWrap = false, maxLines = 1).size.width + 16.dp.toPx().toInt() } + 6.dp.toPx().toInt() * (types.size - 1).coerceAtLeast(0)
+        }
+        RowMeasure(widest, numberPx, trailingPx, chipsPx)
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         // sprite 56 + gap 12 before the text column, gap 12 before the trailing column, gap 8 after the number.
-        val leftPx = with(density) { (56 + 12 + 8).dp.toPx() }.toInt() + numberPx
-        val belowPx = constraints.maxWidth - leftPx
-        val placement = pickNamePlacement(widest, belowPx - trailingPx - with(density) { 12.dp.toPx() }.toInt(), belowPx)
+        val spritePx = with(density) { (56 + 12).dp.toPx() }.toInt()
+        val gapPx = with(density) { 12.dp.toPx() }.toInt()
+        val textPx = constraints.maxWidth - spritePx
+        val numberGapPx = m.numberPx + with(density) { 8.dp.toPx() }.toInt()
+        val besideTextPx = textPx - m.trailingPx - gapPx
+        // The value drops under the name when the name or the chip row would not fit beside it.
+        val placement = if (m.trailingPx > 0 && m.chipsPx > besideTextPx) pickNamePlacement(m.widest, -1, textPx - numberGapPx)
+        else pickNamePlacement(m.widest, besideTextPx - numberGapPx, textPx - numberGapPx)
         val trailingBelow = placement.below && trailingValue != null
         Row(
             Modifier.fillMaxWidth().heightIn(min = 72.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
@@ -59,10 +72,10 @@ fun PokemonListRow(
         ) {
             SpriteSlot(spriteId, types.firstOrNull() ?: "normal", 56.dp, spriteModifier, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(number.toString(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen (2 lines max).
-                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start, maxLines = 2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(number.toString(), Modifier.alignByBaseline(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
+                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start)
                 }
                 // FlowRow: a second type wraps to its own line instead of being ellipsized.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
@@ -78,6 +91,8 @@ fun PokemonListRow(
         }
     }
 }
+
+private class RowMeasure(val widest: List<Int>, val numberPx: Int, val trailingPx: Int, val chipsPx: Int)
 
 @Composable
 internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {

@@ -27,3 +27,6 @@ internal fun pickNamePlacement(widestWordPx: List<Int>, besidePx: Int, belowPx: 
     val below = firstFitting(widestWordPx, belowPx)
     return NamePlacement(true, if (below >= 0) below else widestWordPx.lastIndex.coerceAtLeast(0))
 }
+
+/** The unbreakable pieces of a name as drawn: split at spaces and after each hyphen, the hyphen staying with the word before it. */
+internal fun nameWords(name: String): List<String> = name.split(Regex("(?<=-)|\\s+")).filter { it.isNotEmpty() }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import app.pokihelp.core.designsystem.components.NamePlacement
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.components.pickNamePlacement
 import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.foundation.layout.union
@@ -205,7 +206,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         val measurer = rememberTextMeasurer()
         val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val widest = styles.map { st -> state.name.split(' ', '-').maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+            val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
             val sidePx = with(LocalDensity.current) { (16 + 120 + 16 + 16).dp.toPx() } // padding, sprite, gap, padding
             val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
             val below = placement.below
