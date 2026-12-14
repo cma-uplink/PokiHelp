@@ -5,7 +5,7 @@ plugins {
 }
 
 // Bump this to publish an in-app update; the release tag must be "v" + this value.
-val appVersionName = "0.7.0"
+val appVersionName = "0.8.0"
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
     require(b in 0..99 && c in 0..99) { "minor and patch must be 0..99" }
     a * 10000 + b * 100 + c

@@ -32,10 +32,19 @@ fun slotWithSpecies(slot: TeamSlot, species: Species): TeamSlot =
 fun slotWithMove(slot: TeamSlot, index: Int, moveId: String?): TeamSlot =
     slot.copy(moves = List(MOVES_PER_SLOT) { i -> if (i == index) moveId else slot.moves.getOrNull(i) })
 
-/** Level-50 stats, or null for an empty slot or a species missing from the data. */
-fun slotStats(data: GameData, slot: TeamSlot): Stats? {
-    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+/** Level-50 stats of [species] (default: the slot's own) with the slot's build, or null for an empty slot or a species missing from the data. */
+fun slotStats(data: GameData, slot: TeamSlot, species: Species? = slot.speciesId?.let(data.speciesById::get)): Stats? {
+    species ?: return null
     return statsAt50(species.baseStats, legalSp(data, slot.sp), slot.nature, data.rules.maxSpPerStat)
+}
+
+/**
+ * The form [slot] battles as: its species' Mega when it holds that Mega's stone (the Mega's stats apply from the turn it evolves,
+ * as in Showdown), else its species. Null for an empty slot or a species missing from the data.
+ */
+fun battleSpecies(data: GameData, slot: TeamSlot): Species? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    return data.species.firstOrNull { it.isMega && it.baseSpecies == species.id && it.megaItem == slot.item } ?: species
 }
 
 /** [sp] clamped to the current rules; data updates can lower the limits under a saved team. */

@@ -22,9 +22,15 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.Feedback
 
-/** 32dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and the night glow. */
+/**
+ * 32dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
+ * the night glow. [leading] (an icon, decorative) sits before the label, after the check.
+ */
 @Composable
-fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false) {
+fun PixelFilterChip(
+    label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
@@ -36,6 +42,7 @@ fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modif
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
+            leading?.invoke()
             PixelText(label, maxLines = Int.MAX_VALUE)
         }
     }
@@ -47,6 +54,7 @@ internal fun PixelFilterChipSamples() = FlowRow(Modifier.padding(16.dp), horizon
     PixelFilterChip("Upcoming", false, {})
     PixelFilterChip("Pressed", false, {}, pressed = true)
     PixelFilterChip("Disabled", false, {}, enabled = false)
+    PixelFilterChip("With icon", true, {}, leading = { PixelIcon(PixelIcons.bolt, null) })
 }
 
 @Preview(showBackground = true) @Composable private fun ChipsLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelFilterChipSamples() } }

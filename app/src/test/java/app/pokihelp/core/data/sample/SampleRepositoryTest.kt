@@ -22,4 +22,8 @@ class SampleRepositoryTest {
         assertTrue(g.build.ability in d.abilitiesById)
         g.build.moves.forEach { assertTrue("$it not learned", it in d.speciesById.getValue("garchomp").learnset) }
     }
+
+    @Test fun threatIdsAreSortedByUsage() {
+        assertEquals(listOf("garchomp"), repo.threatIds())
+    }
 }

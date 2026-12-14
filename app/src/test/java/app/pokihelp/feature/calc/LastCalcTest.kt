@@ -42,4 +42,19 @@ class LastCalcTest {
     @Test fun spOutsideTheRulesIsNull() {
         assertNull(roundTrip(base.copy(attacker = base.attacker.copy(sp = Stats(99, 0, 0, 0, 0, 0)))))
     }
+
+    @Test fun trickRoomAndCompareRoundTrip() {
+        val i = base.copy(trickRoom = true, compare = base.attacker.copy(moveId = "dragonclaw"))
+        assertEquals(i, decodeLastCalc(encodeLastCalc(i), data))
+    }
+
+    @Test fun aCompareSideTheDataLostIsDroppedAlone() {
+        assertEquals(base, decodeLastCalc(encodeLastCalc(base.copy(compare = base.attacker.copy(speciesId = "notamon"))), data))
+        assertNull(withKnownIds(base.copy(defender = base.defender.copy(item = "notanitem")), data))
+    }
+
+    @Test fun aCompareSideThatNoLongerBuildsIsDroppedAlone() {
+        // Known ids but SP outside today's rules: only Compare fails, so the calc itself still opens.
+        assertEquals(base, roundTrip(base.copy(compare = base.attacker.copy(sp = Stats(99, 0, 0, 0, 0, 0)))))
+    }
 }

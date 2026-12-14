@@ -8,12 +8,14 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcDamage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -256,7 +258,7 @@ class CalcViewModelTest {
 
     @Test fun savesEditsAfterAPauseButNotTheOpeningState() = runTest(dispatcher) {
         val saved = mutableListOf<String>()
-        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null)) { saved += it }
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null), saveCalc = { saved += it })
         runCurrent()
         advanceTimeBy(1_000); runCurrent()
         assertTrue(saved.isEmpty()) // opening the calc is not an edit
@@ -268,5 +270,139 @@ class CalcViewModelTest {
         advanceTimeBy(200); runCurrent()
         assertEquals(1, saved.size)
         assertEquals(vm.state.value!!.inputs, decodeLastCalc(saved.single(), data))
+    }
+
+    @Test fun hitsStepperClampsAndAMoveChangeResetsIt() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onMove("scaleshot")
+        assertEquals(3, vm.state.value!!.hits)
+        repeat(5) { vm.onHits(1) }
+        assertEquals(5, vm.state.value!!.hits)
+        repeat(9) { vm.onHits(-1) }
+        assertEquals(2, vm.state.value!!.hits)
+        vm.onMove("earthquake")
+        assertNull(vm.state.value!!.inputs.attacker.hits)
+        vm.onHits(1) // a one-hit move has no hit count
+        assertNull(vm.state.value!!.inputs.attacker.hits)
+    }
+
+    @Test fun presetsKeepTheFormat() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onPreset(FieldPreset.SUN)
+        vm.onPreset(FieldPreset.TRICK_ROOM)
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertTrue(vm.state.value!!.inputs.trickRoom)
+        vm.onClearField()
+        assertEquals(Field(doubles = true), vm.state.value!!.inputs.field)
+        assertFalse(vm.state.value!!.inputs.trickRoom)
+        vm.onTrickRoom(true)
+        assertTrue(vm.state.value!!.inputs.trickRoom)
+    }
+
+    @Test fun compareSwapAndClose() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onCompare()
+        vm.onMove("dragonclaw")
+        assertEquals("earthquake", vm.state.value!!.inputs.compare!!.moveId)
+        assertEquals(2, vm.state.value!!.compare!!.size)
+        vm.onSwapCompare()
+        assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
+        assertEquals("dragonclaw", vm.state.value!!.inputs.compare!!.moveId)
+        vm.onCloseCompare()
+        assertNull(vm.state.value!!.inputs.compare)
+        assertNull(vm.state.value!!.compare)
+        vm.onCompare()
+        vm.onCompare() // the button reads as on, so a second tap turns Compare off
+        assertNull(vm.state.value!!.inputs.compare)
+    }
+
+    /** An in-memory string store with the same read-change-write contract as Preferences.updateSavedCalcs. */
+    private class FakeList(start: String? = null) {
+        val flow = MutableStateFlow(start)
+        suspend fun update(change: (String?) -> String?) { change(flow.value)?.let { flow.value = it } }
+    }
+
+    private var ids = 0
+    private fun savingVm(saved: FakeList, history: FakeList = FakeList()) = CalcViewModel(
+        data, flowOf(BattleFormat.DOUBLES),
+        savedCalcs = saved.flow, updateSavedCalcs = saved::update,
+        calcHistory = history.flow, updateCalcHistory = history::update,
+        now = { 42L }, newId = { "id${ids++}" },
+    )
+
+    @Test fun saveAddsOnceAndLoadKeepsTheFormat() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.onSave(); runCurrent()
+        vm.onSave(); runCurrent()
+        assertEquals(listOf("Calc saved", "Already saved"), messages)
+        val row = vm.saved.value.single()
+        assertEquals("Garchomp Earthquake vs Incineroar", row.title)
+        vm.onMove("dragonclaw")
+        vm.onLoad(row.inputs.copy(field = row.inputs.field.copy(doubles = false)))
+        assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
+        assertTrue(vm.state.value!!.inputs.field.doubles) // the app's format wins
+    }
+
+    @Test fun settledEditsGoToHistoryOncePerMatchup() = runTest(dispatcher) {
+        val vm = savingVm(FakeList(), FakeList())
+        runCurrent()
+        vm.onBoost(1); advanceTimeBy(600); runCurrent()
+        vm.onBoost(1); advanceTimeBy(600); runCurrent()
+        assertEquals(1, vm.history.value.size)
+        vm.onMove("dragonclaw"); advanceTimeBy(600); runCurrent()
+        assertEquals(listOf("Garchomp Dragon Claw vs Incineroar", "Garchomp Earthquake vs Incineroar"), vm.history.value.map { it.title })
+        vm.onClearHistory(); runCurrent()
+        assertTrue(vm.history.value.isEmpty())
+    }
+
+    @Test fun deleteThenUndo() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        runCurrent()
+        vm.onSave(); runCurrent()
+        var undo: Pair<SavedCalc, Int>? = null
+        vm.deleteSaved(vm.saved.value.single().id) { e, i -> undo = e to i }
+        runCurrent()
+        assertTrue(vm.saved.value.isEmpty())
+        vm.restoreSaved(undo!!.first, undo!!.second); runCurrent()
+        assertEquals(1, vm.saved.value.size)
+    }
+
+    @Test fun anUnreadableSavedListIsNeverOverwritten() = runTest(dispatcher) {
+        val saved = FakeList("not json")
+        val vm = savingVm(saved)
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.onSave(); runCurrent()
+        assertEquals("not json", saved.flow.value)
+        assertEquals(listOf(SAVE_CALC_FAILED), messages)
+    }
+
+    @Test fun aFailedDeleteSaysDelete() = runTest(dispatcher) {
+        val saved = FakeList("not json")
+        val vm = savingVm(saved)
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.deleteSaved("id0") { _, _ -> error("nothing was deleted") }; runCurrent()
+        assertEquals(listOf(DELETE_CALC_FAILED), messages)
+        assertEquals("Couldn't delete the calc. Try again.", DELETE_CALC_FAILED)
+    }
+
+    @Test fun applyBuildSetsNatureAndSpWithinTheRules() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onApplyBuild(CalcSide.DEFENDER, SpPlan(Nature.BOLD, Stats(10, 0, 20, 0, 0, 0)))
+        assertEquals(Nature.BOLD, vm.state.value!!.inputs.defender.nature)
+        assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
+        vm.onApplyBuild(CalcSide.DEFENDER, SpPlan(Nature.BOLD, Stats(40, 0, 0, 0, 0, 0))) // over the per-stat cap: ignored
+        assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
+        assertEquals(32, vm.state.value!!.maxSpPerStat)
     }
 }

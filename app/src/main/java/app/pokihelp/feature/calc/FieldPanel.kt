@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +37,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -42,10 +44,8 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FieldPanel(
-    field: Field, tailwind: Boolean, onField: (Field) -> Unit, onTailwind: (Boolean) -> Unit, modifier: Modifier = Modifier,
-    initiallyOpen: Boolean = false,
-) {
+internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modifier = Modifier, initiallyOpen: Boolean = false) {
+    val field = inputs.field
     var open by rememberSaveable { mutableStateOf(initiallyOpen) }
     SectionCard(title = null, modifier) {
         Row(
@@ -56,26 +56,32 @@ internal fun FieldPanel(
             VoxelIcon(VoxelIcons.types, null)
             Column(Modifier.weight(1f)) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text(fieldSummary(field, tailwind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(fieldSummary(field, inputs.tailwind, inputs.trickRoom), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
+        // Presets stay visible while the card is collapsed (spec 3).
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            items(FieldPreset.entries) { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }) }
+            item { PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary) }
+        }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ChoiceChips("Weather", Weather.entries, field.weather) { onField(field.copy(weather = it)) }
-                ChoiceChips("Terrain", Terrain.entries, field.terrain) { onField(field.copy(terrain = it)) }
+                ChoiceChips("Weather", Weather.entries, field.weather) { actions.onField(field.copy(weather = it)) }
+                ChoiceChips("Terrain", Terrain.entries, field.terrain) { actions.onField(field.copy(terrain = it)) }
                 Text("Screens", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToggleChip("Reflect", field.reflect) { onField(field.copy(reflect = it)) }
-                    ToggleChip("Light Screen", field.lightScreen) { onField(field.copy(lightScreen = it)) }
-                    ToggleChip("Aurora Veil", field.auroraVeil) { onField(field.copy(auroraVeil = it)) }
+                    ToggleChip("Reflect", field.reflect) { actions.onField(field.copy(reflect = it)) }
+                    ToggleChip("Light Screen", field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
+                    ToggleChip("Aurora Veil", field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) }
                 }
                 if (field.doubles) {
-                    SwitchRow("Helping Hand", "Ally raises this move's power by 50%", field.helpingHand) { onField(field.copy(helpingHand = it)) }
-                    SwitchRow("Friend Guard", "Defender's ally cuts the damage by 25%", field.friendGuard) { onField(field.copy(friendGuard = it)) }
+                    SwitchRow("Helping Hand", "Ally raises this move's power by 50%", field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }
+                    SwitchRow("Friend Guard", "Defender's ally cuts the damage by 25%", field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
                 }
-                SwitchRow("Critical hit", null, field.crit) { onField(field.copy(crit = it)) }
-                SwitchRow("Tailwind", "Speed only; doesn't change damage", tailwind, onTailwind)
+                SwitchRow("Critical hit", null, field.crit) { actions.onField(field.copy(crit = it)) }
+                SwitchRow("Tailwind", "Attacker's side doubles its Speed", inputs.tailwind, actions::onTailwind)
+                SwitchRow("Trick Room", "Slower Pokémon move first", inputs.trickRoom, actions::onTrickRoom)
             }
         }
     }
@@ -94,8 +100,5 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 
 @Composable
 private fun ToggleChip(text: String, selected: Boolean, onToggle: (Boolean) -> Unit) {
-    FilterChip(
-        selected = selected, onClick = { onToggle(!selected) }, label = { Text(text) },
-        leadingIcon = if (selected) ({ PixelIcon(PixelIcons.check, null) }) else null,
-    )
+    PixelFilterChip(text, selected, { onToggle(!selected) })
 }

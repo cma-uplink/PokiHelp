@@ -139,8 +139,8 @@ class DamageTest {
         assertEquals(46, calcDamage(belt, plainDefender, testMove, Field(doubles = false), chart).max)
         // Burn halves physical damage: pokeRound(46*0.5) = 23
         assertEquals(23, calcDamage(plainAttacker.copy(burned = true), plainDefender, testMove, Field(doubles = false), chart).max)
-        // Burn does not halve Facade.
-        assertEquals(46, calcDamage(plainAttacker.copy(burned = true), plainDefender, testMove.copy(id = "facade"), Field(doubles = false), chart).max)
+        // Burn does not halve Facade, and a status doubles its power: BP 200 -> base 22*200*100/100/50 + 2 = 90.
+        assertEquals(90, calcDamage(plainAttacker.copy(burned = true), plainDefender, testMove.copy(id = "facade"), Field(doubles = false), chart).max)
         // STAB: pokeRound(46*1.5) = 69
         assertEquals(69, calcDamage(plainAttacker.copy(types = listOf("Normal")), plainDefender, testMove, Field(doubles = false), chart).max)
     }

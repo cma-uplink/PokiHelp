@@ -35,4 +35,17 @@ class PreferencesHomeTest {
         p.setLastCalc("{\"a\":1}")
         assertEquals("{\"a\":1}", p.lastCalc.first())
     }
+
+    @Test fun savedCalcsAndHistoryUpdateInOneEdit() = runBlocking {
+        val p = Preferences(MemoryPrefsStore())
+        assertNull(p.savedCalcs.first())
+        p.updateSavedCalcs { (it ?: "") + "a" }
+        p.updateSavedCalcs { (it ?: "") + "b" }
+        assertEquals("ab", p.savedCalcs.first())
+        p.updateSavedCalcs { null } // null leaves the value alone
+        assertEquals("ab", p.savedCalcs.first())
+        assertNull(p.calcHistory.first())
+        p.updateCalcHistory { "[]" }
+        assertEquals("[]", p.calcHistory.first())
+    }
 }

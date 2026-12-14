@@ -1,11 +1,17 @@
 package app.pokihelp.feature.speed
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamsState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 interface SpeedActions {
     fun onQuery(q: String) {}
@@ -18,17 +24,28 @@ interface SpeedActions {
     fun onPinSp(sp: Int) {}
     fun onPinNature(n: SpeedNature) {}
     fun onPinMods(mods: SpeedMods) {}
+    fun onTeamMode(on: Boolean) {}
+    fun onTeam(id: String) {}
+    fun onMyTailwind(on: Boolean) {}
 }
 
-class SpeedViewModel(private val data: GameData) : ViewModel(), SpeedActions {
+class SpeedViewModel(private val data: GameData, teams: Flow<TeamsState> = emptyFlow()) : ViewModel(), SpeedActions {
     private val roster = speedRoster(data)
     private val inputs = MutableStateFlow(SpeedInputs())
+    private var teamList: List<Team> = emptyList()
     private val _state = MutableStateFlow(buildSpeedState(data, inputs.value, roster))
     val state: StateFlow<SpeedUiState> = _state.asStateFlow()
 
+    init {
+        // TeamsStore.teams already turns a read failure into an empty error state, so this never throws on disk errors.
+        viewModelScope.launch { teams.collect { teamList = it.teams; rebuild() } }
+    }
+
+    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList) }
+
     private fun edit(f: (SpeedInputs) -> SpeedInputs) {
         inputs.update(f)
-        _state.value = buildSpeedState(data, inputs.value, roster)
+        rebuild()
     }
     private fun editPin(f: (PinConfig) -> PinConfig) = edit { i -> i.copy(pin = i.pin?.let(f)) }
 
@@ -42,4 +59,9 @@ class SpeedViewModel(private val data: GameData) : ViewModel(), SpeedActions {
     override fun onPinSp(sp: Int) = editPin { it.copy(sp = sp.coerceIn(0, 32)) }
     override fun onPinNature(n: SpeedNature) = editPin { it.copy(nature = n) }
     override fun onPinMods(mods: SpeedMods) = editPin { it.copy(mods = mods) }
+
+    /** My team mode is Speed only (spec ruling 15). */
+    override fun onTeamMode(on: Boolean) = edit { it.copy(teamMode = on, kind = if (on) StatKind.SPE else it.kind) }
+    override fun onTeam(id: String) = edit { it.copy(teamId = id) }
+    override fun onMyTailwind(on: Boolean) = edit { it.copy(myTailwind = on) }
 }

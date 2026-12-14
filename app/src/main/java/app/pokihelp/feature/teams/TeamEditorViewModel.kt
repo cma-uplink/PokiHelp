@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.Ability
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
@@ -15,14 +16,27 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.withSp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SlotView(
     val slot: TeamSlot,
@@ -44,6 +58,7 @@ data class TeamEditorUiState(
     val level: Int,
     val maxSpPerStat: Int,
     val maxSpTotal: Int,
+    val offense: List<OffenseCoverage> = emptyList(),
 )
 
 sealed interface TeamEditorScreenState {
@@ -80,6 +95,7 @@ fun buildEditorState(
         level = data.rules.level,
         maxSpPerStat = data.rules.maxSpPerStat,
         maxSpTotal = data.rules.maxSpTotal,
+        offense = teamOffense(data, team.slots),
     )
 }
 
@@ -99,16 +115,35 @@ interface TeamEditorActions {
  * Edits one team in memory so sliders and typing stay instant, and hands every change to the app-wide [TeamSaver],
  * which writes the newest copy, retries failures and keeps unsaved edits for the next editor that opens this team.
  */
+private const val THREAT_DEBOUNCE_MS = 150L
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class TeamEditorViewModel(
     private val data: GameData,
     private val store: TeamsStore,
     private val saver: TeamSaver,
     private val teamId: String,
+    private val threatIds: List<String> = emptyList(),
+    format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
 ) : ViewModel(), TeamEditorActions {
     private val roster = teamRoster(data)
     private val rosterIds = roster.mapTo(HashSet()) { it.id }
     private val _state = MutableStateFlow<TeamEditorScreenState>(TeamEditorScreenState.Loading)
     val state: StateFlow<TeamEditorScreenState> = _state.asStateFlow()
+
+    /** False when the data has none of the threat ids: the report then hides the card rather than load forever. */
+    val hasThreats: Boolean = threatIds.any { it in data.speciesById }
+
+    /**
+     * Meta threats for the report, null until the first result. Recomputed on a background thread once edits settle (a slider drag
+     * is one run, not one per tick) and on a Doubles/Singles change; a newer team cancels an older run between members.
+     */
+    val threats: StateFlow<List<ThreatSummary>?> = combine(
+        _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged().debounce(THREAT_DEBOUNCE_MS),
+        format.catch { emit(BattleFormat.DOUBLES) },
+    ) { slots, f -> slots to (f == BattleFormat.DOUBLES) }
+        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIds, doubles) { ensureActive() } } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val items = data.items.sortedBy { it.name }
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 

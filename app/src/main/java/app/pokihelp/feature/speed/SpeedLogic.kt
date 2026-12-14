@@ -3,10 +3,14 @@ package app.pokihelp.feature.speed
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.slotStats
 
 /** The tiers a player can rank by. BST has no level-50 form: it is the base stat total. */
 enum class StatKind(val label: String, val stat: Stat?) {
@@ -105,6 +109,36 @@ fun orderOf(mine: Int, theirs: Int, reversed: Boolean): Order = when {
     else -> Order.LAST
 }
 
+/** The word beside a team member's verdict icon. */
+fun speedVerdict(o: Order): String = when (o) {
+    Order.FIRST -> "Moves first"
+    Order.LAST -> "Moves after"
+    Order.TIE -> "Speed tie"
+}
+
+/** One team member in My team mode. [order] is against the opponent; null until one is picked. */
+data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean, val order: Order?)
+
+/** What TalkBack reads for a team row: name, Speed, Scarf, verdict. */
+fun teamRowSpoken(r: TeamSpeedRow): String =
+    "${r.species.name}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
+
+/**
+ * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held; the Mega's base Speed when it
+ * holds its Mega Stone, as the counter finder judges it), doubled by [myTailwind],
+ * against [opponent]'s effective Speed. Turn order: fastest first, slowest first in Trick Room; ties keep team order.
+ */
+fun teamSpeedRows(data: GameData, slots: List<TeamSlot>, opponent: Int?, myTailwind: Boolean, trickRoom: Boolean): List<TeamSpeedRow> {
+    val rows = slots.mapNotNull { slot ->
+        val species = battleSpecies(data, slot) ?: return@mapNotNull null
+        val stats = slotStats(data, slot, species) ?: return@mapNotNull null
+        val scarf = slot.item == "choicescarf"
+        val speed = effectiveSpeed(stats.spe, SpeedMods(tailwind = myTailwind, scarf = scarf))
+        TeamSpeedRow(species, speed, scarf, opponent?.let { orderOf(speed, it, trickRoom) })
+    }
+    return if (trickRoom) rows.sortedBy { it.speed } else rows.sortedByDescending { it.speed }
+}
+
 /** A tie on any benchmark the row shows is reported as a tie; otherwise compared on its largest. */
 fun orderVsRow(pinned: Int, row: StatRow, reversed: Boolean): Order {
     val all = row.shownValues.map { orderOf(pinned, it, reversed) }
@@ -135,15 +169,18 @@ data class PinConfig(val speciesId: String, val sp: Int = 32, val nature: SpeedN
 data class SpeedInputs(
     val kind: StatKind = StatKind.SPE, val lowestFirst: Boolean = false, val tailwind: Boolean = false, val trickRoom: Boolean = false,
     val query: String = "", val types: Set<String> = emptySet(), val pin: PinConfig? = null,
+    /** My team mode (spec 6): the pin is the opponent; [tailwind] is "Their Tailwind" and [myTailwind] doubles the team. */
+    val teamMode: Boolean = false, val teamId: String? = null, val myTailwind: Boolean = false,
 )
 
 data class SpeedUiState(
     val inputs: SpeedInputs, val entries: List<SpeedEntry>, val roster: List<Species>,
     val pinned: Species?, val pinnedBase: Int, val pinnedValue: Int,
+    val teams: List<Team> = emptyList(), val team: Team? = null, val teamRows: List<TeamSpeedRow> = emptyList(),
 )
 
 /** Tailwind and Trick Room only mean something for Spe; they are ignored for every other stat. */
-fun buildSpeedState(data: GameData, inputs: SpeedInputs, roster: List<Species> = speedRoster(data)): SpeedUiState {
+fun buildSpeedState(data: GameData, inputs: SpeedInputs, roster: List<Species> = speedRoster(data), teams: List<Team> = emptyList()): SpeedUiState {
     val kind = inputs.kind
     val spe = kind == StatKind.SPE
     val tailwind = spe && inputs.tailwind
@@ -155,5 +192,7 @@ fun buildSpeedState(data: GameData, inputs: SpeedInputs, roster: List<Species> =
     val rows = filterRows(roster.map { statRow(it, kind, tailwind) }, inputs.query, inputs.types)
     // Trick Room forces turn order (slowest first), whatever the toggle says.
     val entries = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, pinned, kind, value)
-    return SpeedUiState(inputs, entries, roster, pinned, base, value)
+    val team = teams.firstOrNull { it.id == inputs.teamId } ?: teams.firstOrNull()
+    val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom) else emptyList()
+    return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows)
 }

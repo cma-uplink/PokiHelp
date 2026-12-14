@@ -1,0 +1,58 @@
+package app.pokihelp.feature.calc
+
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
+
+/** One-tap field setups (spec 3). Weathers replace each other, as do terrains; Screens is Reflect plus Light Screen. */
+enum class FieldPreset(val label: String) {
+    SUN("Sun"), RAIN("Rain"), SAND("Sand"), SNOW("Snow"),
+    ELECTRIC("Electric Terrain"), GRASSY("Grassy Terrain"), PSYCHIC("Psychic Terrain"), MISTY("Misty Terrain"),
+    TAILWIND("Tailwind"), TRICK_ROOM("Trick Room"), SCREENS("Screens"),
+}
+
+private fun weatherOf(p: FieldPreset): Weather? = when (p) {
+    FieldPreset.SUN -> Weather.SUN
+    FieldPreset.RAIN -> Weather.RAIN
+    FieldPreset.SAND -> Weather.SAND
+    FieldPreset.SNOW -> Weather.SNOW
+    else -> null
+}
+
+private fun terrainOf(p: FieldPreset): Terrain? = when (p) {
+    FieldPreset.ELECTRIC -> Terrain.ELECTRIC
+    FieldPreset.GRASSY -> Terrain.GRASSY
+    FieldPreset.PSYCHIC -> Terrain.PSYCHIC
+    FieldPreset.MISTY -> Terrain.MISTY
+    else -> null
+}
+
+/** The field already matches [p], so its chip shows as selected. */
+fun presetOn(inputs: CalcInputs, p: FieldPreset): Boolean {
+    val f = inputs.field
+    return when (p) {
+        FieldPreset.TAILWIND -> inputs.tailwind
+        FieldPreset.TRICK_ROOM -> inputs.trickRoom
+        FieldPreset.SCREENS -> f.reflect && f.lightScreen
+        else -> weatherOf(p)?.let { it == f.weather } ?: (terrainOf(p) == f.terrain)
+    }
+}
+
+/** Turns [p] on, or off when it is already on. */
+fun togglePreset(inputs: CalcInputs, p: FieldPreset): CalcInputs {
+    val on = presetOn(inputs, p)
+    val f = inputs.field
+    val weather = weatherOf(p)
+    val terrain = terrainOf(p)
+    return when {
+        p == FieldPreset.TAILWIND -> inputs.copy(tailwind = !on)
+        p == FieldPreset.TRICK_ROOM -> inputs.copy(trickRoom = !on)
+        p == FieldPreset.SCREENS -> inputs.copy(field = f.copy(reflect = !on, lightScreen = !on))
+        weather != null -> inputs.copy(field = f.copy(weather = if (on) Weather.NONE else weather))
+        terrain != null -> inputs.copy(field = f.copy(terrain = if (on) Terrain.NONE else terrain))
+        else -> inputs
+    }
+}
+
+/** "Clear all": a fresh field in the same format, no Tailwind, no Trick Room. */
+fun clearField(inputs: CalcInputs): CalcInputs = inputs.copy(field = Field(doubles = inputs.field.doubles), tailwind = false, trickRoom = false)

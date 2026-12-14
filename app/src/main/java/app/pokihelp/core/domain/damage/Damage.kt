@@ -65,10 +65,12 @@ private fun cap(type: String) = type.lowercase().replaceFirstChar { it.uppercase
 val SPREAD_TARGETS = setOf("allAdjacent", "allAdjacentFoes")
 
 /**
- * Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage).
- * Moves with basePower 0 (Low Kick, Heavy Slam and other weight-based moves) are not supported yet and return 0 damage.
+ * Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage). Special moves (see
+ * SpecialMoves.kt) pick other stats or change type and power. Moves with basePower 0 (Low Kick, Heavy Slam and other
+ * weight- or HP-based moves) are not supported yet and return 0 damage.
  */
-fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart): DamageResult {
+fun calcDamage(attacker: Battler, defender: Battler, dataMove: Move, field: Field, chart: TypeChart): DamageResult {
+    val move = resolveMove(dataMove, attacker, defender, field)
     val hp = defender.stats.hp
     val type = cap(move.type)
     val attackerTypes = attacker.types.map(::cap)
@@ -79,22 +81,25 @@ fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, c
     }
     val physical = move.category == "Physical"
 
-    // Attack and defense: stage first (floored), then stat modifiers.
-    val atkStat = if (physical) Stat.ATK else Stat.SPA
-    val defStat = if (physical) Stat.DEF else Stat.SPD
-    var atkStage = attacker.boosts[atkStat] ?: 0
+    // Attack and defense: stage first (floored), then stat modifiers. Body Press, Foul Play and Psyshock pick other stats.
+    val atkStat = offenseStat(move)
+    val defStat = defenseStat(move)
+    val source = if (move.id in TARGET_ATTACK) defender else attacker
+    var atkStage = source.boosts[atkStat] ?: 0
     var defStage = defender.boosts[defStat] ?: 0
     if (field.crit) {
         atkStage = maxOf(atkStage, 0)
         defStage = minOf(defStage, 0)
     }
-    var a = applyStage(attacker.stats[atkStat], atkStage)
+    var a = applyStage(source.stats[atkStat], atkStage)
+    // getDamage resets attackStat to atk/spa by category before the Modify event, so the user's Band also boosts Body Press and
+    // Foul Play, and Def modifiers on a Body Press user (Snow, Eviolite) do not apply (sim/battle-actions.ts, Showdown 24c80ee).
     if (attacker.item == if (physical) "choiceband" else "choicespecs") a = modify(a, 6144)
     var d = applyStage(defender.stats[defStat], defStage)
-    if (field.weather == Weather.SAND && !physical && "Rock" in defenderTypes) d = modify(d, 6144)
-    if (field.weather == Weather.SNOW && physical && "Ice" in defenderTypes) d = modify(d, 6144)
+    if (field.weather == Weather.SAND && defStat == Stat.SPD && "Rock" in defenderTypes) d = modify(d, 6144)
+    if (field.weather == Weather.SNOW && defStat == Stat.DEF && "Ice" in defenderTypes) d = modify(d, 6144)
 
-    // Base power modifiers, chained.
+    // Base power modifiers, chained in Showdown's priority order: Helping Hand (10), terrain (6), the move's own (0).
     val bpMods = buildList {
         if (field.helpingHand) add(6144)
         if (attacker.grounded) when (field.terrain) {
@@ -107,6 +112,8 @@ fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, c
             if (field.terrain == Terrain.MISTY && type == "Dragon") add(2048)
             if (field.terrain == Terrain.GRASSY && move.id in setOf("earthquake", "bulldoze")) add(2048)
         }
+        if (move.id == "facade" && attacker.burned) add(8192) // any status doubles it; Burn is the calc's only status
+        if (move.id == "expandingforce" && field.terrain == Terrain.PSYCHIC && attacker.grounded) add(6144)
     }
     val bp = maxOf(1, modify(move.power, chain(bpMods)))
 
@@ -140,3 +147,21 @@ fun calcDamage(attacker: Battler, defender: Battler, move: Move, field: Field, c
     }
     return DamageResult(rolls, hp, effectiveness)
 }
+
+/** One use of a move: one [DamageResult] per hit (a single hit for ordinary moves). */
+data class MoveDamage(val hits: List<DamageResult>) {
+    val defenderHp: Int get() = hits.first().defenderHp
+    val effectiveness: Double get() = hits.first().effectiveness
+    val min: Int get() = hits.sumOf { it.min }
+    val max: Int get() = hits.sumOf { it.max }
+    val minPercent: Double get() = min * 100.0 / defenderHp
+    val maxPercent: Double get() = max * 100.0 / defenderHp
+    /** The first hit's 16 rolls: every roll of a one-hit move. */
+    val rolls: List<Int> get() = hits.first().rolls
+    /** Every hit has the same rolls, so the screen can list them once. */
+    val sameHits: Boolean get() = hits.all { it.rolls == hits.first().rolls }
+}
+
+/** [move] as used: every hit through [calcDamage] at its own base power. [hits] null = the move's default count. */
+fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart, hits: Int? = null): MoveDamage =
+    MoveDamage(hitPowers(move, hits).map { calcDamage(attacker, defender, move.copy(power = it), field, chart) })

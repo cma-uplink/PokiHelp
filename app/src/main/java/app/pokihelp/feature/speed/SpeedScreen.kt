@@ -79,69 +79,104 @@ import app.pokihelp.feature.calc.filterRoster
 import app.pokihelp.feature.calc.previewCalcData
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.feature.teams.TeamPickerRow
+import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun SpeedScreen(data: GameData, modifier: Modifier = Modifier) {
-    val vm: SpeedViewModel = viewModel(key = "speed-${data.dataVersion}", factory = viewModelFactory { initializer { SpeedViewModel(data) } })
+fun SpeedScreen(data: GameData, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}) {
+    val container = LocalAppContainer.current
+    val vm: SpeedViewModel = viewModel(key = "speed-${data.dataVersion}", factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams) } })
     val state by vm.state.collectAsStateWithLifecycle()
-    SpeedContent(state, vm, modifier)
+    SpeedContent(state, vm, modifier, onOpenTeams = onOpenTeams)
 }
 
 private val STAGES = listOf(-1, 0, 1, 2)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false) {
+fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier = Modifier, pickerOpen: Boolean = false, onOpenTeams: () -> Unit = {}) {
     var picker by rememberSaveable { mutableStateOf(pickerOpen) }
     var adjust by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
     val spe = i.kind == StatKind.SPE
     LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         item {
-            FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
+            SegmentedControl(listOf("All Pokémon", "My team"), if (i.teamMode) 1 else 0, { actions.onTeamMode(it == 1) }, Modifier.fillMaxWidth().padding(top = Spacing.md))
+        }
+        if (i.teamMode) {
+            // No team: the toggles would do nothing, so only the way to make one shows.
+            if (state.teams.isEmpty()) item {
+                EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
+                    PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
+                }
+            } else {
+                item {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) })
+                        PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
+                        PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+                    }
+                }
+                // Selection comes from the resolved team, so a deleted team never stays highlighted.
+                item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
+                stickyHeader {
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 8.dp, bottom = 4.dp)) {
+                        PinSummary(state, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick the opponent")
+                    }
+                }
+                if (state.teamRows.isEmpty()) item {
+                    Text("This team has no Pokémon yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // No keys: a team may hold the same species twice.
+                items(state.teamRows) { TeamSpeedRowView(it) }
             }
-        }
-        item {
-            // Trick Room forces turn order (slowest first), so the toggle shows "Lowest first" and ignores taps until it is off.
-            val forced = spe && i.trickRoom
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SegmentedControl(
-                    listOf("Highest first", "Lowest first"), if (i.lowestFirst || forced) 1 else 0,
-                    { if (!forced) actions.onLowestFirst(it == 1) }, Modifier.fillMaxWidth(),
-                )
-                if (forced) Text("Trick Room is on: slowest first.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
+                }
             }
-        }
-        item {
-            Text(legend(i.kind), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item { PixelSearchBar(i.query, actions::onQuery, "Search Pokémon") }
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ALL_TYPES.forEach { t -> PixelFilterChip(t, t in i.types, { actions.onToggleType(t) }) }
+            item {
+                // Trick Room forces turn order (slowest first), so the toggle shows "Lowest first" and ignores taps until it is off.
+                val forced = spe && i.trickRoom
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SegmentedControl(
+                        listOf("Highest first", "Lowest first"), if (i.lowestFirst || forced) 1 else 0,
+                        { if (!forced) actions.onLowestFirst(it == 1) }, Modifier.fillMaxWidth(),
+                    )
+                    if (forced) Text("Trick Room is on: slowest first.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-        }
-        if (spe) item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PixelFilterChip("Tailwind (x2, all)", i.tailwind, { actions.onTailwind(!i.tailwind) })
-                PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+            item {
+                Text(legend(i.kind), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        stickyHeader {
-            // Opaque screen background, with the gap above/below inside it, so rows never show through.
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PinSummary(state, onAdjust = { adjust = true }, onPick = { picker = true })
-                ColumnHeader(state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList())
+            item { PixelSearchBar(i.query, actions::onQuery, "Search Pokémon") }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ALL_TYPES.forEach { t -> PixelFilterChip(t, t in i.types, { actions.onToggleType(t) }) }
+                }
             }
-        }
-        if (state.entries.isEmpty()) item {
-            EmptyState(BittoPose.NoResults, "No Pokémon match", "Try a different name or clear a type filter.")
-        }
-        items(state.entries, key = { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" }) { e ->
-            when (e) {
-                is SpeedEntry.Tier -> TierRow(e)
-                is SpeedEntry.Pinned -> PinnedLine(e)
+            if (spe) item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PixelFilterChip("Tailwind (x2, all)", i.tailwind, { actions.onTailwind(!i.tailwind) })
+                    PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+                }
+            }
+            stickyHeader {
+                // Opaque screen background, with the gap above/below inside it, so rows never show through.
+                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PinSummary(state, onAdjust = { adjust = true }, onPick = { picker = true })
+                    ColumnHeader(state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList())
+                }
+            }
+            if (state.entries.isEmpty()) item {
+                EmptyState(BittoPose.NoResults, "No Pokémon match", "Try a different name or clear a type filter.")
+            }
+            items(state.entries, key = { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" }) { e ->
+                when (e) {
+                    is SpeedEntry.Tier -> TierRow(e)
+                    is SpeedEntry.Pinned -> PinnedLine(e)
+                }
             }
         }
     }
@@ -172,11 +207,11 @@ internal fun pinSummary(name: String, kind: StatKind, pin: PinConfig, value: Int
 }
 
 @Composable
-private fun PinSummary(state: SpeedUiState, onAdjust: () -> Unit, onPick: () -> Unit) {
+private fun PinSummary(state: SpeedUiState, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare a Pokémon") {
     val pin = state.inputs.pin
     val sp = state.pinned
     if (pin == null || sp == null) {
-        PixelButton("Compare a Pokémon", onPick, Modifier.fillMaxWidth())
+        PixelButton(emptyLabel, onPick, Modifier.fillMaxWidth())
         return
     }
     val text = pinSummary(sp.name, state.inputs.kind, pin, state.pinnedValue)
@@ -290,6 +325,32 @@ private fun TierRow(e: SpeedEntry.Tier) {
         }
         if (beside) Numbers()
     }
+    }
+}
+
+@Composable
+private fun TeamSpeedRowView(r: TeamSpeedRow) {
+    val s = r.species
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.cardTitle)
+            if (r.scarf) Text("Choice Scarf", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            r.order?.let { o ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(verdictIcon(o, StatKind.SPE), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(speedVerdict(o), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        // A visible label: the bare number alone does not say which stat it is.
+        Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
+            Text("Spe", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Num(r.speed, bold = true)
+        }
     }
 }
 

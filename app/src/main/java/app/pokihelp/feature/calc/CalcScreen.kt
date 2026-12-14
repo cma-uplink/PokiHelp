@@ -14,9 +14,12 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,8 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +39,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,16 +52,22 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
-import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
 
 @Composable
-fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, onMessage: (String) -> Unit, modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}) {
+fun CalcScreen(
+    data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, snackbar: SnackbarHostState, onMessage: (String) -> Unit,
+    appScope: CoroutineScope, // outlives this screen, so Undo still works after leaving Calc
+    modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}, onCounters: () -> Unit = {},
+) {
     val container = LocalAppContainer.current
     val vm: CalcViewModel = viewModel(
         key = "calc-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { CalcViewModel(data, container.preferences.format, container.preferences.lastCalc, container.preferences::setLastCalc) }
+            initializer {
+                val p = container.preferences
+                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory)
+            }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
@@ -68,30 +81,44 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flo
         vm.state.first { it != null }
         attackerSets.collect { vm.onAttackerSide(it) }
     }
-    state?.let { CalcContent(it, vm, onMessage, modifier, onSpeedTiers = onSpeedTiers) }
+    LaunchedEffect(vm) { vm.messages.collect(onMessage) }
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    val history by vm.history.collectAsStateWithLifecycle()
+    state?.let {
+        CalcContent(
+            it, vm, modifier, onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            onDeleteSaved = { row ->
+                vm.deleteSaved(row.id) { entry, index ->
+                    appScope.launch {
+                        val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                        if (r == SnackbarResult.ActionPerformed) vm.restoreSaved(entry, index)
+                    }
+                }
+            },
+        )
+    }
 }
 
-private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matrix", "Benchmarks")
+/** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
+enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse calc"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
+
 /** Each tool's voxel identity, in the nav icon family. */
-private val TOOL_ICONS = listOf(VoxelIcons.calc, VoxelIcons.tiers, VoxelIcons.meta, VoxelIcons.shield, VoxelIcons.data)
+private val TOOL_ICONS = mapOf(
+    CalcTool.DAMAGE to VoxelIcons.calc, CalcTool.REVERSE to VoxelIcons.tiers, CalcTool.SAVED to VoxelIcons.data,
+    CalcTool.TIERS to VoxelIcons.meta, CalcTool.COUNTERS to VoxelIcons.shield,
+)
 private val TOOL_VOXEL = 20.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
-    // One scrolling row: the end padding lets the next chip peek. The selected chip (Damage) is the first, so it is already in view.
-    LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        itemsIndexed(TOOLS) { i, name ->
-            FilterChip(
-                selected = i == 0,
-                onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        VoxelIcon(TOOL_ICONS[i], null, size = TOOL_VOXEL)
-                        Text(name, maxLines = 1, softWrap = false)
-                    }
-                },
-                leadingIcon = if (i == 0) ({ PixelIcon(PixelIcons.check, null) }) else null,
-            )
+internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
+    // Wraps instead of scrolling, so no chip (the selected one included) is ever cut off on a narrow screen or at large text.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = screenPadding()),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        CalcTool.entries.forEach { t ->
+            PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
         }
     }
 }
@@ -99,32 +126,68 @@ internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}
 private enum class Picker { ATTACKER, DEFENDER, MOVE }
 
 @Composable
-fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false, onSpeedTiers: () -> Unit = {}) {
+fun CalcContent(
+    state: CalcUiState,
+    actions: CalcActions,
+    modifier: Modifier = Modifier,
+    fieldOpen: Boolean = false,
+    onSpeedTiers: () -> Unit = {},
+    onCounters: () -> Unit = {},
+    saved: List<SavedCalcRow> = emptyList(),
+    history: List<SavedCalcRow> = emptyList(),
+    onDeleteSaved: (SavedCalcRow) -> Unit = {},
+    initialTool: CalcTool = CalcTool.DAMAGE,
+) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
+    var tool by rememberSaveable { mutableStateOf(initialTool) }
     val card = Modifier.padding(horizontal = screenPadding())
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    // A new tool starts at its top, not wherever the last one was scrolled to.
+    fun open(t: CalcTool) {
+        if (t != tool) scope.launch { scroll.scrollTo(0) }
+        tool = t
+    }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
+        modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        ToolsRow(onMessage, onSpeedTiers)
-        ResultCard(state, card)
-        ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
-        Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
-            SwapButton(state.canSwap, actions::onSwap)
-            DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
+        ToolsRow(tool) { t ->
+            when (t) {
+                CalcTool.TIERS -> onSpeedTiers()
+                CalcTool.COUNTERS -> onCounters()
+                else -> open(t)
+            }
         }
-        FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
-        Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            // Placeholders until combo calcs and saved benchmarks exist.
-            // Each label is the longest wording that fits on one line, so a word never breaks ("Save benchmark" -> "Save").
-            PixelButton("Combo", { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
-            PixelButton("Save benchmark", { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f), shorter = listOf("Save"))
+        when (tool) {
+            CalcTool.REVERSE -> ReverseTab(state, actions, card)
+            CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
+            else -> {
+                state.compare?.let { CompareCard(it, actions, card) }
+                ResultCard(state, card)
+                ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
+                Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
+                    SwapButton(state.canSwap, actions::onSwap)
+                    DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
+                }
+                FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
+                Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // On: the selected look (gold, check); a tap closes Compare.
+                    val comparing = state.compare != null
+                    PixelButton(
+                        "Compare", actions::onCompare, Modifier.weight(1f).semantics { selected = comparing },
+                        style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
+                        icon = if (comparing) PixelIcons.check else PixelIcons.compare,
+                    )
+                    PixelButton("Save", actions::onSave, Modifier.weight(1f), icon = PixelIcons.starFilled)
+                }
+                Text(
+                    CALC_FOOTNOTE,
+                    card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        Text(
-            "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",
-            card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
     when (picker) {
         Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
@@ -135,10 +198,14 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
 }
 
 @Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
 @Preview(showBackground = true, heightDp = 2800, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
+@Preview(showBackground = true, heightDp = 1200) @Composable private fun CalcReverseLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialTool = CalcTool.REVERSE) } }
+@Preview(showBackground = true, heightDp = 1200, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcSavedDark() =
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialTool = CalcTool.SAVED) } }
 @Preview(showBackground = true, heightDp = 3000) @Composable private fun CalcFieldOpenLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }
 @Preview(showBackground = true, heightDp = 3000, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcFieldOpenDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, {}, fieldOpen = true) } }
+    PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }

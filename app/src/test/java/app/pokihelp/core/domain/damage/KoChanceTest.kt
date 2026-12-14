@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.damage
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KoChanceTest {
@@ -88,5 +89,26 @@ class KoChanceTest {
         assertEquals("87.5% OHKO", badgeText(KoResult(1, 0.875)))
         assertEquals("Safe", badgeText(null))
         assertEquals("99.9% 4HKO", badgeText(KoResult(4, 65535.0 / 65536)))
+    }
+
+    @Test fun twoHitsInOneUseEqualTwoSingleHits() {
+        val two = koChanceHits(listOf(rolls, rolls), 91, maxUses = 1)!!
+        assertEquals(1, two.hits)
+        assertEquals(koChance(rolls, 91)!!.chance, two.chance, 0.0)
+    }
+
+    @Test fun sitrusCanActivateBetweenHitsOfOneUse() {
+        val sixty = List(16) { 60 }
+        // Without the berry two 60s KO 100 HP in one use. With it: 100 -> 40, heals 25 -> 65, -> 5; the second use KOs.
+        assertEquals(KoResult(1, 1.0), koChanceHits(listOf(sixty, sixty), 100))
+        assertEquals(KoResult(2, 1.0), koChanceHits(listOf(sixty, sixty), 100, sitrus = true))
+    }
+
+    @Test fun koByUseIsCumulativeAndTenHitsStayCertain() {
+        assertEquals(listOf(1.0, 1.0), koByUse(List(10) { List(16) { 10 } }, 100, maxUses = 2))
+        val byUse = koByUse(listOf(rolls), 91, maxUses = 3)
+        assertEquals(0.0, byUse[0], 0.0)
+        assertTrue(byUse[1] > 0.0 && byUse[1] < 1.0)
+        assertEquals(1.0, byUse[2], 0.0) // three hits of at least 39 always reach 91
     }
 }

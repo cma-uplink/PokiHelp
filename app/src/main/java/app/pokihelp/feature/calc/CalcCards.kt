@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +62,9 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.defenseStat
+import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -78,7 +81,9 @@ internal fun AttackerCard(
 ) {
     val side = state.inputs.attacker
     val physical = state.move.category == "Physical"
-    val stat = if (physical) Stat.ATK else Stat.SPA
+    val stat = offenseStat(state.move) // Body Press attacks with Def: its stat, SP and stepper are Def's
+    // Foul Play uses the target's Attack, so the user's own Attack and its SP are not the numbers in play.
+    val targetAttack = state.move.id in TARGET_ATTACK
     SectionCard(title = null, modifier) {
         CardLabel("ATTACKER", VoxelIcons.calc) {
             // Placeholder: no live meta data yet, so there are no sets to fill in.
@@ -87,11 +92,13 @@ internal fun AttackerCard(
                 style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = false, maxLines = 2,
             )
         }
-        SpeciesRow(state.attacker, side, "${stat.short} ${state.attacker.stats[stat]}", onPickSpecies)
+        val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
+        SpeciesRow(state.attacker, side, statLine, onPickSpecies)
         MoveRow(state.move, onPickMove)
-        Stepper(if (physical) "Attack boost" else "Sp. Atk boost", side.boost, actions::onBoost)
+        Stepper(boostLabel(state.move), side.boost, actions::onBoost)
+        state.hitRange?.takeIf { it.min < it.max }?.let { r -> Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false) }
         MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.ATTACKER, Nature.entries[it]) }
-        SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.ATTACKER, stat, it) })
+        if (!targetAttack) SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.ATTACKER, stat, it) })
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }
         MenuField("Item", state.attacker.itemName, state.items.map { it.name }, enabled = !state.attacker.species.isMega) {
             actions.onItem(CalcSide.ATTACKER, state.items[it].id)
@@ -103,7 +110,7 @@ internal fun AttackerCard(
 @Composable
 internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecies: () -> Unit, modifier: Modifier = Modifier) {
     val side = state.inputs.defender
-    val stat = if (state.move.category == "Physical") Stat.DEF else Stat.SPD
+    val stat = defenseStat(state.move) // Psyshock: Def
     val stats = state.defender.stats
     SectionCard(title = null, modifier) {
         CardLabel("DEFENDER", VoxelIcons.shield)
@@ -111,6 +118,8 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
         MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.DEFENDER, Nature.entries[it]) }
         SpSlider("HP SP", side.sp.hp, { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) })
         SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.DEFENDER, stat, it) })
+        // Foul Play attacks with this Pokémon's Attack.
+        if (state.move.id in TARGET_ATTACK) SpSlider("${Stat.ATK.short} SP", side.sp.atk, { actions.onSp(CalcSide.DEFENDER, Stat.ATK, it) })
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.DEFENDER, stat, v) }
         MenuField("Item", state.defender.itemName, state.items.map { it.name }, enabled = !state.defender.species.isMega) {
             actions.onItem(CalcSide.DEFENDER, state.items[it].id)
@@ -215,8 +224,8 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
-    val shown = if (value > 0) "+$value" else "$value"
+internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: IntRange = -6..6, signed: Boolean = true) {
+    val shown = if (signed && value > 0) "+$value" else "$value"
     // FlowRow: the controls drop below the label when narrow instead of touching it; weight(1f) keeps them end-aligned.
     FlowRow(
         Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -228,12 +237,12 @@ private fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
         )
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > -6)
+            PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > range.first)
             Text(
                 shown, Modifier.widthIn(min = 40.dp).clearAndSetSemantics {},
                 textAlign = TextAlign.Center, style = NumberStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
             )
-            PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < 6)
+            PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < range.last)
         }
     }
 }
@@ -290,9 +299,4 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
 }
 
 @Composable
-private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) {
-    FilterChip(
-        selected = burned, onClick = { onChange(!burned) }, label = { Text("Burned") },
-        leadingIcon = if (burned) ({ PixelIcon(PixelIcons.check, null) }) else null,
-    )
-}
+private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) = PixelFilterChip("Burned", burned, { onChange(!burned) })

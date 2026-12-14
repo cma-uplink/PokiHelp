@@ -17,4 +17,7 @@ import kotlinx.serialization.Serializable
 class SampleRepository(private val readAsset: (String) -> String) {
     /** Per-Pokémon usage from handoff §5 (Garchomp only). Ids, not names, so names come from GameData. */
     fun pokemon(): List<PokemonSample> = GameJson.decodeFromString(readAsset("pokemon_sample.json"))
+
+    /** Species ids by ladder usage, most used first: the report's meta threats until real usage data arrives (Release D). */
+    fun threatIds(): List<String> = pokemon().sortedByDescending { it.ladderUsage }.map { it.speciesId }
 }

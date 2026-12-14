@@ -12,13 +12,24 @@ fun encodeLastCalc(inputs: CalcInputs): String = lastCalcJson.encodeToString(Cal
  * The saved calc, or null when there is none, it can't be read, or it names a species, move or item the current data no
  * longer has (data updates over the air). Null means "start from the defaults"; this never throws.
  */
-fun decodeLastCalc(json: String?, data: GameData): CalcInputs? {
-    val inputs = json?.let { runCatching { lastCalcJson.decodeFromString(CalcInputs.serializer(), it) }.getOrNull() } ?: return null
-    val idsKnown = inputs.attacker.moveId != null && listOf(inputs.attacker, inputs.defender).all { s ->
-        s.speciesId in data.speciesById &&
-            (s.moveId == null || s.moveId in data.movesById) &&
-            (s.item == null || s.item in data.itemsById)
-    }
-    // buildState also rejects what an id check can't see, such as SP outside the current rules.
-    return inputs.takeIf { idsKnown && runCatching { buildState(it, data) }.isSuccess }
+fun decodeLastCalc(json: String?, data: GameData): CalcInputs? =
+    json?.let { runCatching { lastCalcJson.decodeFromString(CalcInputs.serializer(), it) }.getOrNull() }?.let { knownInputs(it, data) }
+
+private fun known(s: Side, data: GameData) = s.speciesId in data.speciesById &&
+    (s.moveId == null || s.moveId in data.movesById) && (s.item == null || s.item in data.itemsById)
+
+/** [inputs] when every id the calc needs still exists (a gone compare side is dropped alone); else null. Ids only, so it is cheap. */
+fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
+    if (inputs.attacker.moveId == null || !known(inputs.attacker, data) || !known(inputs.defender, data)) return null
+    val compare = inputs.compare
+    return if (compare != null && (compare.moveId == null || !known(compare, data))) inputs.copy(compare = null) else inputs
+}
+
+/**
+ * [withKnownIds] plus a full build, which also rejects what ids can't show, such as SP outside the current rules. A compare side
+ * that fails the build is dropped alone, as a gone one is.
+ */
+fun knownInputs(inputs: CalcInputs, data: GameData): CalcInputs? {
+    val known = withKnownIds(inputs, data) ?: return null
+    return listOf(known, known.copy(compare = null)).distinct().firstOrNull { runCatching { buildState(it, data) }.isSuccess }
 }

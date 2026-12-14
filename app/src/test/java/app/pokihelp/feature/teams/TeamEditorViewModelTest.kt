@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
@@ -14,13 +15,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -107,5 +111,27 @@ class TeamEditorViewModelTest {
         kotlinx.coroutines.delay(100) // no stale retry may land afterwards
         assertEquals(saved, store.teams.first().teams.single())
         assertEquals(emptyMap<String, Team>(), saver.pending.value)
+    }
+
+    @Test fun reportShowsCoverageAndMetaThreats() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES))
+        assertNull(vm.threats.value) // loading
+        assertTrue(vm.hasThreats)
+        assertEquals(18, ready(vm).offense.size)
+        val threats = withTimeout(5_000) { vm.threats.first { !it.isNullOrEmpty() } }!!
+        assertEquals(ThreatLevel.WATCH, threats.single().level)
+        vm.onClearSlot(0)
+        withTimeout(5_000) { vm.threats.first { it != null && it.isEmpty() } } // recomputed after the edit
+    }
+
+    @Test fun noKnownThreatIdsHideTheCard() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
+        assertFalse(TeamEditorViewModel(data, store, saver, "a").hasThreats)
     }
 }

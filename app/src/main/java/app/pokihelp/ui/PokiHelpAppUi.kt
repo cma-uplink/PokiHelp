@@ -113,6 +113,7 @@ import app.pokihelp.feature.settings.SettingsScreen
 import app.pokihelp.feature.speed.SpeedScreen
 import app.pokihelp.feature.typechart.TypeChartScreen
 import app.pokihelp.feature.settings.SettingsViewModel
+import app.pokihelp.feature.teams.CounterScreen
 import app.pokihelp.feature.teams.TeamEditorScreen
 import app.pokihelp.feature.teams.TeamsScreen
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -153,6 +154,12 @@ object Routes {
     fun pokemon(id: String) = "pokemon/$id"
     const val TEAM = "team/{id}"
     fun team(id: String) = "team/$id"
+    const val COUNTERS = "counters?threat={threat}&team={team}"
+    fun counters(threat: String? = null, team: String? = null): String = buildString {
+        append("counters")
+        val args = listOfNotNull(threat?.let { "threat=$it" }, team?.let { "team=$it" })
+        if (args.isNotEmpty()) append("?").append(args.joinToString("&"))
+    }
 }
 
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
@@ -272,6 +279,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             Routes.SETTINGS -> "Settings" to VoxelIcons.settings
                             Routes.TEAM -> "Team" to VoxelIcons.teams
                             Routes.SPEED -> "Stat tiers" to VoxelIcons.tiers
+                            Routes.COUNTERS -> "Counters" to VoxelIcons.shield
                             Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
                             else -> "Regulation" to VoxelIcons.regulation
                         }
@@ -329,9 +337,11 @@ fun PokiHelpAppUi(container: AppContainer) {
                             composable(Routes.CALC) { Dissolving {
                                 data?.let {
                                     CalcScreen(
-                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() },
+                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() }, snackbar,
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                        appScope = scope,
                                         onSpeedTiers = { nav.navigate(Routes.SPEED) { launchSingleTop = true } },
+                                        onCounters = { nav.navigate(Routes.counters()) { launchSingleTop = true } },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -354,12 +364,24 @@ fun PokiHelpAppUi(container: AppContainer) {
                                                 scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
                                             } else { calcSets.trySend(side); goTop(Routes.CALC) }
                                         },
+                                        onOpenCounters = { threat, team ->
+                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(threat, team))
+                                        },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
                             composable(Routes.META) { Dissolving { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") } }
                             composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
-                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton() } }
+                            composable(
+                                Routes.COUNTERS,
+                                arguments = listOf(
+                                    navArgument("threat") { type = NavType.StringType; nullable = true; defaultValue = null },
+                                    navArgument("team") { type = NavType.StringType; nullable = true; defaultValue = null },
+                                ),
+                            ) { entry -> Dissolving {
+                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton()
+                            } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }
                             composable(

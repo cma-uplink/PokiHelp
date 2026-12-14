@@ -26,6 +26,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
+    private val savedCalcsKey = stringPreferencesKey("saved_calcs")
+    private val calcHistoryKey = stringPreferencesKey("calc_history")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -47,6 +49,10 @@ class Preferences(private val store: DataStore<Prefs>) {
     /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
     val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }.distinctUntilChanged()
 
+    /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
+    val savedCalcs: Flow<String?> = store.data.map { it[savedCalcsKey] }.distinctUntilChanged()
+    val calcHistory: Flow<String?> = store.data.map { it[calcHistoryKey] }.distinctUntilChanged()
+
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
 
@@ -66,6 +72,10 @@ class Preferences(private val store: DataStore<Prefs>) {
     }
 
     suspend fun setLastCalc(json: String) { store.edit { it[lastCalcKey] = json } }
+
+    /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
+    suspend fun updateSavedCalcs(change: (String?) -> String?) { store.edit { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
+    suspend fun updateCalcHistory(change: (String?) -> String?) { store.edit { p -> change(p[calcHistoryKey])?.let { p[calcHistoryKey] = it } } }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
