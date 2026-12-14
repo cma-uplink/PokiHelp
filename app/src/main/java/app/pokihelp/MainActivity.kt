@@ -30,8 +30,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as PokiHelpApp).container
-        // Only a fresh start: a recreated activity keeps its intent, and rotating must not jump tabs again.
-        if (savedInstanceState == null) Shortcut.from(intent?.action)?.let(shortcuts::trySend)
+        // Static shortcuts always arrive here (the system adds NEW_TASK and CLEAR_TASK). Only a fresh start: a recreated activity
+        // keeps its intent, and rotating must not jump tabs again.
+        if (savedInstanceState == null) intent?.let { Shortcut.fromLaunch(it.action, it.flags) }?.let(shortcuts::trySend)
         val shortcutFlow = shortcuts.receiveAsFlow()
         setContent { PokiHelpAppUi(container, shortcutFlow) }
         // Offline pictures download only while the app is on screen; stopping cancels the pass and the next start resumes it.
@@ -42,6 +43,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        Shortcut.from(intent.action)?.let(shortcuts::trySend)
+        Shortcut.fromLaunch(intent.action, intent.flags)?.let(shortcuts::trySend) // fallback: static shortcuts start fresh
     }
 }

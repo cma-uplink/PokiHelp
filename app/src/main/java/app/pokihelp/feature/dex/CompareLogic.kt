@@ -7,9 +7,12 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.speed.SpeedNature
 import app.pokihelp.feature.speed.StatKind
 import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.speed.statRow
+import app.pokihelp.feature.speed.statValue
+import app.pokihelp.feature.teams.abilityTypeModifier
 
 /** The two compared Pokémon: A is the first (top or left) side. */
 enum class CompareSide { A, B }
@@ -41,27 +44,51 @@ fun speedCompare(a: Species, b: Species): SpeedCompare {
         SpeedLine("32 SP", ra.n32, rb.n32, orderOf(ra.n32, rb.n32, false)),
         SpeedLine("Max", ra.max, rb.max, orderOf(ra.max, rb.max, false)),
     )
-    // "Always" means one side's slowest build still beats the other's fastest.
+    // "Always" means one side's slowest build (0 SP, -Speed nature) still beats the other's fastest; a tie there is not "always".
     val summary = when {
-        ra.zero > rb.max -> SpeedSummary.A_ALWAYS
-        rb.zero > ra.max -> SpeedSummary.B_ALWAYS
+        slowest(a) > rb.max -> SpeedSummary.A_ALWAYS
+        slowest(b) > ra.max -> SpeedSummary.B_ALWAYS
         else -> SpeedSummary.DEPENDS
     }
     return SpeedCompare(lines, summary)
 }
 
-data class MatchupRow(val type: String, val a: Double, val b: Double)
+private fun slowest(s: Species): Int = statValue(s.baseStats, StatKind.SPE, 0, SpeedNature.MINUS)
 
-/** Types only (abilities are not applied). [rows] leaves out types that hit both sides for normal damage; [neutral] counts them. */
+/**
+ * The factor below 1 an ability puts on [type] hits, only when every ability [s] can have gives it (Levitate on Rotom-Wash),
+ * so it holds whatever ability is chosen. Null otherwise (Bronzong: only one of its abilities is Levitate).
+ */
+fun sureAbilityFactor(s: Species, type: String): Double? = with(s.abilities) { listOfNotNull(slot0, slot1, hidden) }
+    .map { abilityTypeModifier(it, type) }.distinct().singleOrNull()?.takeIf { it < 1.0 }
+
+/** Damage taken from [type] by types, times [sureAbilityFactor]. */
+fun damageTaken(chart: TypeChart, s: Species, type: String): Double = multiplier(chart, type, s.types) * (sureAbilityFactor(s, type) ?: 1.0)
+
+/** The ability behind [sureAbilityFactor], by name ("Levitate"; "Volt Absorb or Lightning Rod" when they differ). */
+fun sureAbilityName(data: GameData, s: Species, type: String): String? = sureAbilityFactor(s, type)?.let {
+    with(s.abilities) { listOfNotNull(slot0, slot1, hidden) }.distinct().joinToString(" or ") { id -> data.abilitiesById[id]?.name ?: id }
+}
+
+/** The matchup footnote on the Pokémon page and in Compare, so the two never disagree. */
+const val ABILITY_RULE_NOTE = "Counts an ability only when every ability it can have does this, like Levitate on Rotom-Wash."
+
+/** [aAbility] / [bAbility] name the ability counted in [a] / [b], if any. */
+data class MatchupRow(val type: String, val a: Double, val b: Double, val aAbility: String? = null, val bAbility: String? = null)
+
+/** [rows] leaves out types that hit both sides for normal damage; [neutral] counts them. */
 data class MatchupTable(val rows: List<MatchupRow>, val neutral: Int)
 
-fun matchupTable(chart: TypeChart, a: Species, b: Species): MatchupTable {
-    val all = ALL_TYPES.map { MatchupRow(it, multiplier(chart, it, a.types), multiplier(chart, it, b.types)) }
+fun matchupTable(data: GameData, a: Species, b: Species): MatchupTable {
+    val chart = data.typeChart
+    val all = ALL_TYPES.map {
+        MatchupRow(it, damageTaken(chart, a, it), damageTaken(chart, b, it), sureAbilityName(data, a, it), sureAbilityName(data, b, it))
+    }
     val rows = all.filter { it.a != 1.0 || it.b != 1.0 }
     return MatchupTable(rows, all.size - rows.size)
 }
 
-/** ×2 -> ("×2", "Weak"); also ×1 "Neutral". */
+/** ×2 -> ("×2", "Weak"); also ×1 "Neutral". Any other factor reads as "×N" with the word for its side of 1. */
 fun matchupWord(m: Double): Pair<String, String> = when (m) {
     4.0 -> "×4" to "Weak"
     2.0 -> "×2" to "Weak"
@@ -69,7 +96,7 @@ fun matchupWord(m: Double): Pair<String, String> = when (m) {
     0.5 -> "×½" to "Resists"
     0.25 -> "×¼" to "Resists"
     0.0 -> "×0" to "Immune"
-    else -> throw IllegalArgumentException("Unsupported multiplier $m")
+    else -> "×${m.toBigDecimal().stripTrailingZeros().toPlainString()}" to when { m > 1.0 -> "Weak"; m > 0.0 -> "Resists"; else -> "Immune" }
 }
 
 /** The picker's list: every Dex Pokémon but battle-only formes (Megas and upcoming stay), without [exclude]. */

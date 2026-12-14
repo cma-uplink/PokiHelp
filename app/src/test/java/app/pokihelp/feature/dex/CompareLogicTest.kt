@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.speed.Order
@@ -45,6 +46,31 @@ class CompareLogicTest {
         assertEquals("Garchomp is faster in every build.", speedSummaryText(swapped.summary, "Snorlax", "Garchomp"))
     }
 
+    @Test fun slowestBuildTieIsNotAlways() { // -Speed Dragonite (0 SP) is 90, max Snorlax is 90
+        assertEquals(SpeedSummary.DEPENDS, speedCompare(sp("dragonite"), sp("snorlax")).summary)
+        assertEquals(SpeedSummary.DEPENDS, speedCompare(sp("snorlax"), sp("dragonite")).summary)
+    }
+
+    @Test fun abilitiesCountOnlyWhenEveryAbilityDoesIt() {
+        val ch = data.typeChart
+        assertEquals(0.0, damageTaken(ch, sp("rotomwash"), "Ground"), 0.0) // Levitate only
+        assertEquals(1.0, damageTaken(ch, sp("venusaurmega"), "Fire"), 0.0) // ×2 halved by Thick Fat
+        assertEquals(0.0, damageTaken(ch, sp("flygon"), "Ground"), 0.0)
+        // Bronzong isn't in the Champions data: built here with its real abilities. Only one of them is Levitate.
+        val bronzong = sp("rotomwash").copy(id = "bronzong", types = listOf("Steel", "Psychic"), abilities = Abilities("levitate", "heatproof", "heavymetal"))
+        assertNull(sureAbilityFactor(bronzong, "Ground"))
+        assertEquals(2.0, damageTaken(ch, bronzong, "Ground"), 0.0) // types only: Steel is weak to Ground
+        assertEquals("Levitate", sureAbilityName(data, sp("rotomwash"), "Ground"))
+        val row = matchupTable(data, sp("rotomwash"), bronzong).rows.first { it.type == "Ground" }
+        assertEquals(0.0, row.a, 0.0); assertEquals("Levitate", row.aAbility); assertNull(row.bAbility)
+        // The Pokémon page uses the same rule.
+        assertTrue("Ground" in matchupGroups(ch, sp("rotomwash")).first { it.first == 0.0 }.second)
+    }
+
+    @Test fun everyCountedMultiplierHasAGroup() = data.species.forEach { s ->
+        app.pokihelp.core.domain.ALL_TYPES.forEach { t -> assertTrue("${s.id} $t", damageTaken(data.typeChart, s, t) in app.pokihelp.core.domain.GROUP_ORDER + 1.0) }
+    }
+
     @Test fun mirrorIsAllTies() {
         val s = speedCompare(sp("garchomp"), sp("garchomp"))
         assertTrue(s.lines.all { it.order == Order.TIE })
@@ -54,7 +80,7 @@ class CompareLogicTest {
     }
 
     @Test fun matchupTableKeepsOnlyRowsThatDiffer() { // Dragon/Ground vs Dragon/Flying
-        val t = matchupTable(data.typeChart, sp("garchomp"), sp("dragonite"))
+        val t = matchupTable(data, sp("garchomp"), sp("dragonite"))
         val byType = t.rows.associateBy { it.type }
         assertEquals(4.0, byType.getValue("Ice").a, 0.0); assertEquals(4.0, byType.getValue("Ice").b, 0.0)
         assertEquals(0.0, byType.getValue("Electric").a, 0.0); assertEquals(1.0, byType.getValue("Electric").b, 0.0)
@@ -70,6 +96,8 @@ class CompareLogicTest {
         assertEquals("×½" to "Resists", matchupWord(0.5))
         assertEquals("×0" to "Immune", matchupWord(0.0))
         assertEquals("×1" to "Neutral", matchupWord(1.0))
+        assertEquals("×0.125" to "Resists", matchupWord(0.125)) // never throws
+        assertEquals("×1.25" to "Weak", matchupWord(1.25))
     }
 
     @Test fun rosterDropsBattleOnlyFormesAndTheExcluded() {

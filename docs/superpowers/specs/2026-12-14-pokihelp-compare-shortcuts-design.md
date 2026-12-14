@@ -13,27 +13,27 @@ Date: 2026-12-14. Release C, features A and B.
 ### Screen (top to bottom)
 1. **Sides**: each side is a card with sprite, name, type chips and a Change button. Compact width stacks the two cards with the Swap button between them; Medium and wider put them side by side.
 2. **Base stats**: one block per stat (HP to Speed) plus BST. Block = stat name and a verdict ("arrow-up icon + Garchomp +27", or "Equal"), then two bars in side order (first side on top), each with its value. The higher value is bold with the arrow icon; the verdict names the winner, so meaning never rests on colour. A legend (small sprite + name, in order) sits at the top of the card.
-3. **Speed at level 50**: three benchmarks per side, from the Stat tiers math (`statRow(..., StatKind.SPE)`): 0 SP neutral, 32 SP neutral, Max (32 SP and a +Speed nature). Each row shows both values and who moves first ("Garchomp moves first" / "Speed tie"). A summary line on top: "X is faster in every build" when X's slowest beats the other's fastest, else "Who is faster depends on the build". Note: no items or boosts; Trick Room reverses the order.
+3. **Speed at level 50**: three benchmarks per side, from the Stat tiers math (`statRow(..., StatKind.SPE)`): 0 SP neutral, 32 SP neutral, Max (32 SP and a +Speed nature). Each row shows both values and who moves first ("Garchomp moves first" / "Speed tie"). A summary line on top: "X is faster in every build" when X's slowest build (0 SP, -Speed nature) beats the other's Max (a tie is not "every build"), else "Who is faster depends on the build". Note: no items or boosts; Trick Room reverses the order.
 4. **Abilities**: each side's abilities with slot (Ability 1, Ability 2, Hidden) and description. Stacked on Compact, side by side wider.
-5. **Type matchups (damage taken)**: one row per attacking type where at least one side is not neutral, in type order: type chip, then a cell per side with icon + multiplier + word ("×2 Weak", "×½ Resists", "×0 Immune", "×1 Neutral"). A footnote gives the count of types neutral to both, and says abilities such as Levitate are not applied (same rule as the detail Matchups tab). When the type chip and two cells do not fit one line (measured), the chip sits above the two cells.
+5. **Type matchups (damage taken)**: one row per attacking type where at least one side is not neutral, in type order: type chip, then a cell per side with icon + multiplier + word ("×2 Weak", "×½ Resists", "×0 Immune", "×1 Neutral"). An ability counts only when every ability the species can have gives it ("×0 Immune (Levitate)" for Rotom-Wash; Bronzong is not, since only one of its abilities is Levitate), via `sureAbilityFactor` on the Teams ability table. A footnote gives the count of types neutral to both and states that rule; the Pokémon page's Matchups tab uses the same rule and note. When the type chip and two cells do not fit one line (measured), the chip sits above the two cells.
 
 ### Logic (pure, unit tested) — `feature/dex/CompareLogic.kt`
 - `statDiffs(a, b)`: six stats + BST, each with values, difference and winner (A, B or none).
 - `speedCompare(a, b)`: the three benchmarks with their order (reuses `orderOf`), and the summary (A always, B always, depends).
-- `matchupRows(chart, a, b)`: per-type multipliers for both sides, non-neutral rows only, plus the neutral count.
+- `matchupTable(data, a, b)`: per-type damage taken for both sides (types times `sureAbilityFactor`) with the counted ability's name, non-neutral rows only, plus the neutral count. `matchupWord` never throws: other factors read "×N".
 - `compareRoster(data, exclude)`: the picker list.
 
 ### Layout rules
 - Works at 320dp with font scale 1.3 (stacking as above; text wraps at words) and on tablets (shell caps the width at MaxContentWidth; side-by-side cards).
-- House components only: SectionCard, PixelButton, PixelIconButton, TypeChip, SpriteDisc, StatBar, PixelShapes. 48dp touch targets, content descriptions on icon-only buttons, merged TalkBack text per row.
+- House components only: SectionCard, PixelCard, PixelButton, PixelIconButton, TypeChip, SpriteSlot, StatBar, StatusTag, PixelShapes. Each Change button is spoken "Change <name>". 48dp touch targets, content descriptions on icon-only buttons, merged TalkBack text per row.
 
 ## B. App icon shortcuts
 
 - Static shortcuts (`res/xml/shortcuts.xml`, linked from the launcher activity by `android.app.shortcuts` meta-data): **Search** (opens the Dex with its search box focused), **Calc**, **Teams**. No new dependency.
 - Each shortcut fires an explicit intent to MainActivity with its own action (`app.pokihelp.action.SEARCH`, `.CALC`, `.TEAMS`).
-- MainActivity reads the action on a fresh start (not on recreation, so a rotation does not re-run it) and in `onNewIntent`, and hands it to the Compose shell through a conflated channel. The shell goes to the tab the same way the bottom bar does; Search also asks the Dex to focus its search field and show the keyboard.
+- Static shortcuts always start the activity with NEW_TASK and CLEAR_TASK, so MainActivity reads the action in onCreate on a fresh start (not on recreation, so a rotation does not re-run it; not when FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY is set, so reopening from Recents does not jump tabs). `onNewIntent` applies the same check only as a fallback. The action is handed to the Compose shell through a conflated channel. The shell goes to the tab the same way the bottom bar does; Search also asks the Dex to focus its search field and show the keyboard.
 - Icons: adaptive icons with the launcher's gold background and a foreground generated by the unit tests from the in-app art (the Search glyph in ink, the Calc and Teams voxel nav icons), whole-number scaled, inside the 66dp safe circle. A golden test keeps the checked-in XML in step with the art (`-PregenIcons` regenerates, as for the launcher icon).
 
 ## Tests
-- Compare logic: stat diffs and winners, BST, speed benchmarks and summary for real data (Garchomp vs others), ties, matchup rows (immunities, ×4), roster exclusions.
-- Shortcuts: action → target mapping, unknown actions ignored, shortcuts.xml and manifest wiring, icon goldens and safe circle.
+- Compare logic: stat diffs and winners, BST, speed benchmarks and summary for real data (Garchomp vs others; Dragonite vs Snorlax slowest-build tie), ties, matchup rows (immunities, ×4), abilities (Rotom-Wash, Mega Venusaur, Bronzong, Flygon), roster exclusions.
+- Shortcuts: action → target mapping, unknown actions and Recents relaunches ignored, shortcuts.xml and manifest wiring, icon goldens and safe circle.

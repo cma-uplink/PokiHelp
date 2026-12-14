@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -150,12 +149,12 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
             }
         }
 
-        val table = remember(data, a, b) { matchupTable(data.typeChart, a, b) }
+        val table = remember(data, a, b) { matchupTable(data, a, b) }
         SectionCard("Damage taken", icon = VoxelIcons.types) {
             Matchups(table, aName, bName)
             Note(
                 (if (table.neutral > 0) "Both take normal damage (×1) from the other ${table.neutral} types. " else "") +
-                    "Types only: abilities such as Levitate aren't applied.",
+                    ABILITY_RULE_NOTE,
             )
         }
     }
@@ -175,8 +174,7 @@ private fun SideCard(s: Species, name: String, onChange: () -> Unit, modifier: M
                 ) {
                     Text(breakAfterHyphen(name), Modifier.padding(end = Spacing.sm).realName(name), style = MaterialTheme.typography.titleMedium)
                     PixelButton(
-                        "Change", onChange, Modifier.semantics { onClick(label = "Change $name") { onChange(); true } },
-                        style = PixelButtonStyle.Secondary,
+                        "Change", onChange, style = PixelButtonStyle.Secondary, spokenText = "Change $name",
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -262,7 +260,8 @@ private fun Matchups(table: MatchupTable, aName: String, bName: String) {
     val density = LocalDensity.current
     val widths = remember(measurer, label, table) {
         val chip = table.rows.maxOfOrNull { measurer.measure(it.type.uppercase(), label, maxLines = 1).size.width } ?: 0
-        val cell = listOf("×¼ Resists", "×1 Neutral", "×0 Immune", "×4 Weak").maxOf { measurer.measure(it, label, maxLines = 1).size.width }
+        val texts = listOf("×¼ Resists", "×1 Neutral") + table.rows.flatMap { listOf(cellText(it.a, it.aAbility), cellText(it.b, it.bAbility)) }
+        val cell = texts.maxOf { measurer.measure(it, label, maxLines = 1).size.width }
         chip to cell
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -276,11 +275,11 @@ private fun Matchups(table: MatchupTable, aName: String, bName: String) {
                 Text(breakAfterHyphen(bName), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             }
             table.rows.forEach { r ->
-                val spoken = "${r.type}: $aName ${spokenMatchup(r.a)}, $bName ${spokenMatchup(r.b)}"
+                val spoken = "${r.type}: $aName ${spokenMatchup(r.a, r.aAbility)}, $bName ${spokenMatchup(r.b, r.bAbility)}"
                 val cells: @Composable (Modifier) -> Unit = { m ->
                     Row(m, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        MatchupCell(r.a, Modifier.weight(1f))
-                        MatchupCell(r.b, Modifier.weight(1f))
+                        MatchupCell(r.a, r.aAbility, Modifier.weight(1f))
+                        MatchupCell(r.b, r.bAbility, Modifier.weight(1f))
                     }
                 }
                 if (stacked) Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -298,16 +297,21 @@ private fun Matchups(table: MatchupTable, aName: String, bName: String) {
     }
 }
 
-private fun spokenMatchup(m: Double): String = matchupWord(m).let { (x, word) -> "$word, ${x.replace("×", "times ")}" }
+private fun spokenMatchup(m: Double, ability: String?): String =
+    matchupWord(m).let { (x, word) -> "$word, ${x.replace("×", "times ")}" + (ability?.let { " ($it)" } ?: "") }
 
+/** "×0 Immune (Levitate)": the ability in brackets when one is counted. */
+private fun cellText(m: Double, ability: String?): String = matchupWord(m).let { (x, word) -> "$x $word" } + (ability?.let { " ($it)" } ?: "")
+
+/** "×0 Immune (Levitate)": the ability in brackets when one is counted. */
 @Composable
-private fun MatchupCell(m: Double, modifier: Modifier) {
-    val (x, word) = matchupWord(m)
+private fun MatchupCell(m: Double, ability: String?, modifier: Modifier) {
+    val text = cellText(m, ability)
     Box(modifier) {
         when {
-            m > 1.0 -> StatusTag("$x $word", PixelIcons.warn, StatusTone.BAD)
-            m < 1.0 -> StatusTag("$x $word", PixelIcons.shield, StatusTone.GOOD)
-            else -> Text("$x $word", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            m > 1.0 -> StatusTag(text, PixelIcons.warn, StatusTone.BAD)
+            m < 1.0 -> StatusTag(text, PixelIcons.shield, StatusTone.GOOD)
+            else -> Text(text, style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

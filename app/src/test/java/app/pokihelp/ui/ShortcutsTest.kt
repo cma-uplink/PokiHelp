@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import android.content.Intent
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,6 +19,13 @@ class ShortcutsTest {
         assertNull(Shortcut.from(null))
         assertNull(Shortcut.from("android.intent.action.MAIN"))
         assertNull(Shortcut.from("app.pokihelp.action.search"))
+    }
+
+    @Test fun reopeningFromRecentsIsIgnored() {
+        val fresh = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        assertEquals(Shortcut.CALC, Shortcut.fromLaunch("app.pokihelp.action.CALC", fresh))
+        assertNull(Shortcut.fromLaunch("app.pokihelp.action.CALC", fresh or Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertNull(Shortcut.fromLaunch(null, 0))
     }
 
     /** Each shortcut sends its action explicitly to MainActivity, and the launcher activity links the file. */
