@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -36,7 +37,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
             shape = PixelShapes.c2, fill = c.chip, borderColor = outline, shadowColor = ext.shadow, shadowOffset = 2.dp,
             bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = SlabDepth.Low, ramp = SlabRamp(ext.bevelHi, c.accent, c.rim, outline),
-        ).padding(horizontal = if (size == ChipSize.Sm) 6.dp else 8.dp),
+        ).padding(horizontal = if (size == ChipSize.Sm) narrowPad(6.dp, 4.dp) else narrowPad(8.dp, 6.dp)),
         contentAlignment = Alignment.Center,
     ) {
         PixelText(type.replaceFirstChar { it.uppercase() }, color = c.onChip)

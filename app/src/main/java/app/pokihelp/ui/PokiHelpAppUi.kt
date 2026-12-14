@@ -1,5 +1,7 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.designsystem.isNarrowWindow
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import android.app.Activity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -210,7 +212,7 @@ fun PokiHelpAppUi(container: AppContainer) {
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
               val widthClass = widthClassFor(maxWidth)
               val rail = tab != null && widthClass != WidthClass.Compact
-              CompositionLocalProvider(LocalWidthClass provides widthClass) {
+              CompositionLocalProvider(LocalWidthClass provides widthClass, LocalNarrowWindow provides isNarrowWindow(maxWidth)) {
               Row(Modifier.fillMaxSize()) {
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 Box(

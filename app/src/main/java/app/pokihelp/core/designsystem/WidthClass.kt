@@ -18,6 +18,16 @@ fun widthClassFor(width: Dp): WidthClass = when {
     else -> WidthClass.Expanded
 }
 
+/** Under 360dp wide (320dp phones, large display size) padding takes one step less; touch targets stay 48dp. */
+fun isNarrowWindow(width: Dp): Boolean = width < 360.dp
+
+/** Provided by the app shell from the window width; see [isNarrowWindow]. */
+val LocalNarrowWindow = staticCompositionLocalOf { false }
+
+/** [normal] padding, or [narrow] (one step less) in a narrow window. */
+@Composable
+fun narrowPad(normal: Dp, narrow: Dp): Dp = if (LocalNarrowWindow.current) narrow else normal
+
 /** Provided by the app shell from the window width. */
 val LocalWidthClass = staticCompositionLocalOf { WidthClass.Compact }
 

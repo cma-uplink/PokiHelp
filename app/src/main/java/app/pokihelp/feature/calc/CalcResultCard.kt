@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.ui.graphics.RectangleShape
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.animation.AnimatedVisibility
@@ -92,7 +93,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
-        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
+        Column(Modifier.padding(start = narrowPad(20.dp, 14.dp), top = narrowPad(20.dp, 14.dp), end = narrowPad(20.dp, 14.dp), bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
             // The badge drops below the title when the row is too narrow, so words never break mid-word.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

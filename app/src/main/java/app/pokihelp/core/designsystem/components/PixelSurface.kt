@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -109,7 +110,7 @@ fun PixelCard(
         border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
         shadow = 4.dp, onClick = onClick,
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(narrowPad(16.dp, 12.dp)), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 

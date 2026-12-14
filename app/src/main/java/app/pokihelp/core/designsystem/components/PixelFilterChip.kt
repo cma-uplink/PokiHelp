@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -30,7 +31,7 @@ fun PixelFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modif
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = 40.dp,
         toggleState = androidx.compose.ui.state.ToggleableState(selected),
     ) {
-        Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
             PixelText(label)
         }
