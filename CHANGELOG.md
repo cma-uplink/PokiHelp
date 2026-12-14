@@ -15,6 +15,7 @@
 - 2–5 hit moves use Showdown's odds by default (or pick 2, 3, 4 or 5 hits); Skill Link and Loaded Dice change them.
 - Abilities that are in Scarlet and Violet but not in Champions yet can still be tried in the Damage Calc. They are greyed and marked "Not in Champions yet" in the ability picker and the Dex, sorted after the rest, and a team that has one gets a warning.
 - Damage Calc is tighter: slimmer stat-point rows, a side-by-side Compare with a small Swap, a one-line speed note, one scrolling row of tools, and smaller Compare and Save buttons.
+- New hand-drawn 3D pixel icons for weak (a gold warning sign, with "!!" for ×4), resists (a blue shield, two shields for ×¼) and immune (a purple shield with a null sign), plus matching checks, crosses, info marks and stat arrows. They are sharper on every screen. The ×2, ×½, ×¼ and ×0 numbers in Compare, the Matchups cards, the type chart and the Home quiz now use crisp pixel numbers instead of blurry font fractions.
 
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.

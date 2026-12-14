@@ -75,8 +75,8 @@ class HdIconsTest {
             "refresh" to VoxelIcons.GREEN, "copy" to VoxelIcons.PURPLE, "cross" to VoxelIcons.RED, "plus" to VoxelIcons.GREEN,
             "minus" to VoxelIcons.RED, "info" to VoxelIcons.BLUE,
         ).forEach { (n, r) -> checkColoured(n, r) }
-        listOf("starFilled", "swap", "cross", "plus", "minus", "info").forEach(::assertMirrored)
-        listOf("swap", "cross", "plus", "minus").forEach(::assertFlippedY)
+        listOf("starFilled", "swap", "plus", "minus").forEach(::assertMirrored)
+        listOf("swap", "plus", "minus").forEach(::assertFlippedY)
     }
 
     @Test fun chromeGlyphsAreHd() {
@@ -86,8 +86,8 @@ class HdIconsTest {
     }
 
     @Test fun statusGlyphsAreHd() {
-        listOf("star", "physical", "special", "status", "check", "warn", "sparkle", "bolt", "flame", "shield").forEach(::checkUtility)
-        listOf("star", "physical", "special", "warn", "sparkle", "shield").forEach(::assertMirrored)
+        listOf("star", "physical", "special", "status", "sparkle", "bolt", "flame").forEach(::checkUtility)
+        listOf("star", "physical", "special", "sparkle").forEach(::assertMirrored)
         listOf("physical", "special", "status", "sparkle").forEach(::assertFlippedY)
     }
 
@@ -105,11 +105,12 @@ class HdIconsTest {
         assertTrue("star outline leaves the filled star", drawn.all { it in inside })
     }
 
-    /** The "!" is a 3px bar on the triangle's centre column, so the glyph stays mirror-exact on an odd width. */
-    @Test fun warnHasAThreePixelBar() {
-        val px = silhouette("warn")
-        assertEquals(27, px[0].size)
-        assertEquals(listOf(false, true, true, true, false), (11..15).map { px[14][it] != 0 })
+    /** The 2.5D status marks: coloured, ink-ringed, every tone of their ramp (the cross and info are checked above). */
+    @Test fun statusMarksAreHd() {
+        mapOf(
+            "check" to VoxelIcons.GREEN, "warn" to VoxelIcons.GOLD, "warnDouble" to VoxelIcons.GOLD, "shield" to VoxelIcons.BLUE,
+            "shieldDouble" to VoxelIcons.BLUE, "immune" to VoxelIcons.PURPLE,
+        ).forEach { (n, r) -> checkColoured(n, r) }
     }
 
     /** The flame's side lick is on the same side as the small flame's: the far run of the first row that splits in two. */
@@ -137,9 +138,14 @@ class HdIconsTest {
         assertTrue(hd("chevronRight").pixels().crop().sameAs(down.transposed()))
     }
 
-    /** Nature raise and lower marks: one arrow shape, tinted by callers, the down arrow the up arrow flipped. */
+    /** Nature raise and lower marks: shaded greys (tinted by callers through a multiply) with an ink ring. */
     @Test fun statArrowsAreHd() {
-        listOf("arrowUp", "arrowDown").forEach { checkUtility(it); assertMirrored(it) }
-        assertTrue(hd("arrowDown").pixels().crop().sameAs(hd("arrowUp").pixels().crop().flipY()))
+        listOf("arrowUp", "arrowDown").forEach { n ->
+            val px = checkGrid(n)
+            assertTrue(n, PixelIcons.isShaded(PixelIcons.all.getValue(n)))
+            val shade = StatusArt.SHADE
+            assertTrue("$n: ink and all three greys", px.colours().containsAll(listOf(ink, shade.h.toArgb(), shade.m.toArgb(), shade.l.toArgb())))
+            assertEquals("$n: fill outside the ink outline", emptyList<Pair<Int, Int>>(), px.unoutlined(ink))
+        }
     }
 }
