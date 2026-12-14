@@ -72,8 +72,8 @@ The user picked these on 2026-12-14. Each release is a set of features. Every fe
 The rule is to ask before adding any library.
 - Home screen widget: `androidx.glance`. The user picked the option that named it.
 - Faster app start: `androidx.profileinstaller`. The user picked the option that named it.
-- Automated UI tests: Compose UI test (test-only). It was not named in the option, so confirm before adding.
-- QR scanning: needs a camera barcode library, so confirm before adding. QR showing can be drawn in our own code.
+- Automated UI tests: Compose UI test (test-only). Approved by the user on 2026-12-14.
+- QR scanning: a camera barcode library (ML Kit or ZXing). Approved by the user on 2026-12-14. QR showing is drawn in our own code.
 
 ## Data sources to research
-- Real usage stats, events, gift codes and patch notes need a public, allowed source for Pokémon Champions. Research comes first. Until a source is found, these keep the "Sample" label.
+- Real usage stats, events, gift codes and patch notes need a public, allowed source for Pokémon Champions. The user chose research first: find a source and report it before building. Until a source is found, these keep the "Sample" label.
