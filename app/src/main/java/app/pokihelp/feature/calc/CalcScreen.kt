@@ -2,8 +2,10 @@ package app.pokihelp.feature.calc
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,15 +66,15 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flo
 
 private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matrix", "Benchmarks")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
-    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TOOLS.forEachIndexed { i, name ->
+    // One scrolling row: the end padding lets the next chip peek. The selected chip (Damage) is the first, so it is already in view.
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        itemsIndexed(TOOLS) { i, name ->
             FilterChip(
                 selected = i == 0,
                 onClick = { if (name == "Stat tiers") onSpeedTiers() else if (i > 0) onMessage("$name is coming soon") },
-                label = { Text(name) },
+                label = { Text(name, maxLines = 1, softWrap = false) },
                 leadingIcon = if (i == 0) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
             )
         }
