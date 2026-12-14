@@ -20,6 +20,11 @@ class SegmentColumnsTest {
     @Test fun fourFitInOneRow() = org.junit.Assert.assertEquals(4, segmentColumns(500f, four, 20f, 8f))
     @Test fun fourFallToTwoColumns() = org.junit.Assert.assertEquals(2, segmentColumns(250f, four, 20f, 8f))
     @Test fun fourFallToOneColumn() = org.junit.Assert.assertEquals(1, segmentColumns(150f, four, 20f, 8f))
+    @Test fun threeSegmentsUseTwoColumnsWithSpacer() = org.junit.Assert.assertEquals(2, segmentColumns(200f, listOf(40f, 60f, 50f), 20f, 8f))
+    @Test fun twoColumnBoundaryExact() {
+        org.junit.Assert.assertEquals(2, segmentColumns(188f, four, 20f, 8f)) // (70+20)*2+8
+        org.junit.Assert.assertEquals(1, segmentColumns(187f, four, 20f, 8f))
+    }
     @Test fun twoSegmentsStackToOne() = org.junit.Assert.assertEquals(1, segmentColumns(100f, listOf(60f, 60f), 20f, 8f))
 }
 
