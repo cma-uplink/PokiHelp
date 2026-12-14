@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.PokiDarkColors
 import app.pokihelp.core.designsystem.PokiLightColors
+import kotlin.math.abs
+import kotlin.math.hypot
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -58,5 +60,13 @@ class ArtPreviewTest {
             n to sideBySide(at(48f), at(24f))
         }
         assertTrue(ArtPreview.sheet("bitto-device-420dpi.png", device, bg, columns = 7).exists())
+    }
+
+    /** The launcher foreground on its gold background with the 66dp safe circle in red, at 1dp per pixel, x4. */
+    @Test fun launcherSheet() {
+        val gold = 0xFFFFC83D.toInt(); val red = 0xFFFF0000.toInt()
+        val canvas = Array(108) { y -> IntArray(108) { x -> if (abs(hypot(x + 0.5 - 54, y + 0.5 - 54) - 33) < 0.5) red else gold } }
+        BittoHd.idle.pixels().forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c != 0) canvas[IconXml.ICON_ORIGIN + y][IconXml.ICON_ORIGIN + x] = c } }
+        assertTrue(ArtPreview.sheet("launcher-x4.png", listOf("foreground, 66dp safe circle" to canvas.scaled(4)), gold, columns = 1).exists())
     }
 }

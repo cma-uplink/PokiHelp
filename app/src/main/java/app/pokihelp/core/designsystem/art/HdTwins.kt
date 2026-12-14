@@ -3,11 +3,12 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.util.IdentityHashMap
 
-/** HD spec H2 rulings 1-2: finds the HD twin of a small vector, so callers keep passing [PixelIcons] and [Bitto] art. */
+/** HD spec H2 rulings 1-2: finds the HD twin of a small vector (icons by contract name, Bitto frames by [BittoHd.twins]). */
 internal object HdTwins {
     private val twins: Map<ImageVector, ImageVector> by lazy {
         IdentityHashMap<ImageVector, ImageVector>().apply {
             PixelIconsHd.all.forEach { (name, hd) -> put(PixelIcons.all.getValue(name), hd) }
+            BittoHd.twins.forEach { (small, hd) -> put(small, hd) }
         }
     }
 

@@ -7,19 +7,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
- * Spec §3–4: writes the launcher icon and splash vectors from [Bitto.idleRows], so they can never drift from the in-app
+ * Spec §3–4: writes the launcher icon and splash vectors from [BittoHd.idleRows], so they can never drift from the in-app
  * Bitto. One viewport unit is one art pixel; Bitto is centred. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
-    /** 108dp adaptive-icon canvas at 2dp per unit. */
-    const val ICON_VIEWPORT = 54
-    const val ICON_UNIT_DP = 2
-    const val ICON_ORIGIN = (ICON_VIEWPORT - 24) / 2
+    /** 108dp adaptive-icon canvas at 1dp per unit: the HD Bitto's 48 art px are 48dp (HD spec ruling 8). */
+    const val ICON_VIEWPORT = 108
+    const val ICON_UNIT_DP = 1
+    const val ICON_ORIGIN = (ICON_VIEWPORT - BittoHd.SIZE) / 2
 
-    /** 288dp Android 12 splash canvas at 4dp per unit (Bitto 96dp, inside the 192dp circle); no icon background. */
-    const val SPLASH_VIEWPORT = 72
-    const val SPLASH_UNIT_DP = 4
-    const val SPLASH_ORIGIN = (SPLASH_VIEWPORT - 24) / 2
+    /** The gold background keeps its own 54-unit grid at 2dp: it is not Bitto art and must not change. */
+    const val BG_VIEWPORT = 54
+    const val BG_UNIT_DP = 2
+
+    /** 288dp Android 12 splash canvas at 2dp per unit (Bitto 96dp, inside the 192dp circle); no icon background. */
+    const val SPLASH_VIEWPORT = 144
+    const val SPLASH_UNIT_DP = 2
+    const val SPLASH_ORIGIN = (SPLASH_VIEWPORT - BittoHd.SIZE) / 2
 
     private const val GOLD = "#FFC83D"
     private const val INK = "#1C1428"
@@ -37,23 +41,23 @@ internal object IconXml {
     /** Gold, full bleed, with a 2dp ink grid at 10% every 12dp, symmetric about the centre (lines centred on 3 + 6n). */
     fun background(): String {
         val lines = buildString {
-            for (n in 0 until ICON_VIEWPORT / 6) {
+            for (n in 0 until BG_VIEWPORT / 6) {
                 val a = "${6 * n + 2}.5"
-                append("M$a,0h1v${ICON_VIEWPORT}h-1z")
-                append("M0,${a}h${ICON_VIEWPORT}v1h-${ICON_VIEWPORT}z")
+                append("M$a,0h1v${BG_VIEWPORT}h-1z")
+                append("M0,${a}h${BG_VIEWPORT}v1h-${BG_VIEWPORT}z")
             }
         }
-        val full = "M0,0h${ICON_VIEWPORT}v${ICON_VIEWPORT}h-${ICON_VIEWPORT}z"
-        return vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P(GOLD, full), P(INK, lines, alpha = "0.1")))
+        val full = "M0,0h${BG_VIEWPORT}v${BG_VIEWPORT}h-${BG_VIEWPORT}z"
+        return vector(BG_VIEWPORT * BG_UNIT_DP, BG_VIEWPORT, listOf(P(GOLD, full), P(INK, lines, alpha = "0.1")))
     }
 
     /** One path per Bitto colour, in the order the colours first appear in the grid. */
     private fun bittoPaths(origin: Int): List<P> =
-        Bitto.idleRows.joinToString("").filter { it != '.' }.toSet().map { ch -> P(hex(Bitto.palette.getValue(ch)), runs(origin) { it == ch }) }
+        BittoHd.idleRows.joinToString("").filter { it != '.' }.toSet().map { ch -> P(hex(Bitto.palette.getValue(ch)), runs(origin) { it == ch }) }
 
     /** Horizontal runs of [take] cells as closed 1-unit-tall rects, offset by [origin] units. */
     private fun runs(origin: Int, take: (Char) -> Boolean): String = buildString {
-        Bitto.idleRows.forEachIndexed { y, row ->
+        BittoHd.idleRows.forEachIndexed { y, row ->
             var x = 0
             while (x < row.length) {
                 if (!take(row[x])) { x++; continue }
