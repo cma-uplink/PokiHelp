@@ -179,8 +179,8 @@ fun TeamEditorContent(
     val species = slot.species
     when (sheet) {
         Sheet.SPECIES -> SpeciesSheet(state.roster, { actions.onSpecies(selected, it); sheet = null }, { sheet = null })
-        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item != null, { actions.onItem(selected, it); sheet = null }, { sheet = null })
-        Sheet.NATURE -> NatureSheet({ actions.onNature(selected, it); sheet = null }, { sheet = null })
+        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item, state.megaTypes, { actions.onItem(selected, it); sheet = null }, { sheet = null })
+        Sheet.NATURE -> NatureSheet(slot.slot.nature, { actions.onNature(selected, it); sheet = null }, { sheet = null })
         Sheet.MOVE -> if (species != null) {
             MoveSheet(slot.learnable, slot.slot.moves.getOrNull(moveIndex) != null, { actions.onMove(selected, moveIndex, it); sheet = null }, { sheet = null })
         }
@@ -245,8 +245,8 @@ private fun SlotEditor(
                     PixelFilterChip(a.name, slot.ability == a.id, { actions.onAbility(index, a.id) })
                 }
             }
-            PickerField("Item", view.itemName ?: "No item", { onPick(Sheet.ITEM) })
-            PickerField("Nature", slot.nature.label, { onPick(Sheet.NATURE) })
+            ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { onPick(Sheet.ITEM) })
+            NatureField(slot.nature, { onPick(Sheet.NATURE) })
         }
         PixelCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

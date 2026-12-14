@@ -29,7 +29,7 @@ object ItemIcons {
 
     /** Art for item [id]; a Mega Stone takes its colours from [megaTypes], the Mega form's types (neutral without them). */
     fun forItem(id: String, megaTypes: List<String>? = null): ImageVector {
-        if (MEGA.matches(id)) {
+        if (isMegaStone(id)) {
             val types = megaTypes.orEmpty()
             return cache.getOrPut("$id:$types") { megaStone(types, z = id.endsWith("itez")) }
         }
@@ -38,6 +38,14 @@ object ItemIcons {
 
     /** Every Mega Stone id ends in -ite, or -ite plus X, Y or Z (checked against champions.json by the tests). */
     private val MEGA = Regex(".+ite[xyz]?")
+
+    fun isMegaStone(id: String): Boolean = MEGA.matches(id)
+
+    /** The competitive staples with their own drawing, in spec §1 order: the item picker's "Popular" order. */
+    val STAPLE_IDS: List<String> get() = STAPLES.keys.toList()
+
+    /** The 18 type boosters (Charcoal, Mystic Water...). */
+    val BOOSTER_IDS: Set<String> get() = BOOSTERS.keys
 
     private val RESIST = mapOf(
         "occa" to "fire", "passho" to "water", "wacan" to "electric", "rindo" to "grass", "yache" to "ice",

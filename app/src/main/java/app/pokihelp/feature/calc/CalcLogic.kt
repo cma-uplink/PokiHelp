@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -58,7 +59,6 @@ data class CalcInputs(
 
 data class SideView(val species: Species, val stats: Stats, val itemName: String)
 data class MoveOption(val move: Move, val supported: Boolean)
-data class ItemChoice(val id: String?, val name: String)
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
 data class Verdict(val text: String, val kind: VerdictKind)
 
@@ -77,7 +77,7 @@ data class CalcUiState(
     val sentence: String,
     val sitrus: Boolean,
     val itemStrip: List<ItemOption>,
-    val items: List<ItemChoice>,
+    val items: List<Item>, // what the item picker offers; no item is its clear action
     val roster: List<Species>,
     val attackerRoster: List<Species>,
     val canSwap: Boolean,
@@ -309,7 +309,7 @@ fun buildState(
         sentence = koSentence(dSpecies.name, move.name, ko, immune, sitrus),
         sitrus = sitrus,
         itemStrip = strip,
-        items = CALC_ITEMS.map { ItemChoice(it, itemName(data, it)) },
+        items = CALC_ITEMS.mapNotNull { it?.let(data.itemsById::get) },
         roster = roster,
         attackerRoster = attackers,
         canSwap = d.moveId != null,
