@@ -71,8 +71,9 @@ internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? 
 
 /**
  * Pixel slider for whole values 0..[max] (spec §4): a 16dp block track with quarter notches and a square 16x28dp thumb
- * that lands on whole steps. Tap, drag, or focus it and use the arrow and Page keys (a 2dp primary ring marks focus). Same semantics as the M3 slider it replaces: [label], [stateText], a stepped
- * range and setProgress (TalkBack swipe-to-adjust). 48dp tall.
+ * that lands on whole steps. Tap, drag, or focus it and use the arrow and Page keys (a 2dp primary ring marks focus).
+ * Same semantics as the M3 slider it replaces: [label], [stateText], a stepped range and setProgress (TalkBack
+ * swipe-to-adjust). 48dp tall.
  */
 @Composable
 internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier) {
@@ -126,7 +127,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
         val y = round((size.height - thumbH) / 2f)
         // Keyboard focus: a hard 2dp primary ring around the thumb (a filled block under it, no stroke).
-        if (focused) drawRect(c.primary, Offset(x - 2 * b, y - 2 * b), Size(thumbW + 4 * b, thumbH + 4 * b))
+        if (focused) drawRect(c.primary, Offset(x - b, y - b), Size(thumbW + 2 * b, thumbH + 2 * b))
         drawRect(c.outline, Offset(x, y), Size(thumbW, thumbH))
         drawRect(c.onSurface, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
     }
