@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Lighter, smaller text and tighter layouts across the app: headings are less bold, numbers are smaller, and buttons and chips are slimmer (still easy to tap).
+- The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
+- Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.
+- A Pokémon's Stats tab, the Matchups cards, the team editor and Stat tiers are more compact.
+
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
 - Move and ability pop-ups in the Dex now use the app's square-cornered sheet.
