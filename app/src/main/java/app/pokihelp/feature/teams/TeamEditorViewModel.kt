@@ -113,6 +113,7 @@ interface TeamEditorActions {
     fun onNature(slot: Int, nature: Nature) {}
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
+    fun onNote(text: String) {}
 }
 
 /**
@@ -161,7 +162,16 @@ class TeamEditorViewModel(
                 s.error -> TeamEditorScreenState.Unreadable
                 else -> TeamEditorScreenState.Missing
             }
+            // This editor can stay alive on another tab's back stack: a rename from the Teams list wins over the name it loaded.
+            store.teams.collect { s -> adoptListName(s.teams.firstOrNull { it.id == teamId } ?: return@collect) }
         }
+    }
+
+    /** The newest name is the saver's pending copy (list renames update it) or else the stored one; trimmed, as saved. */
+    private fun adoptListName(stored: Team) {
+        val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
+        val name = saver.pending.value[teamId]?.name ?: stored.name
+        if (name != now.name.trim()) _state.value = TeamEditorScreenState.Ready(build(now.copy(name = name)))
     }
 
     private fun build(team: Team) = buildEditorState(team, data, roster, rosterIds, items)
@@ -180,6 +190,8 @@ class TeamEditorViewModel(
     private fun species(s: TeamSlot) = s.speciesId?.let(data.speciesById::get)
 
     override fun onRename(name: String) = edit { it.copy(name = name) }
+
+    override fun onNote(text: String) = edit { it.copy(note = text.take(NOTE_MAX_CHARS)) }
 
     override fun onSpecies(slot: Int, id: String) {
         val species = data.speciesById[id]?.takeIf { it.id in rosterIds } ?: return

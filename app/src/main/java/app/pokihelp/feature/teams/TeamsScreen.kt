@@ -60,12 +60,12 @@ import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
 /** What a TeamCard needs: empty slots show as silhouettes. */
-data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>)
+data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
 
 fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
     TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
         s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name) } ?: TeamMember(null, "normal", "Empty slot")
-    })
+    }, t.folder)
 }
 
 @Composable
@@ -81,6 +81,8 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var moving by rememberSaveable { mutableStateOf<String?>(null) }
+    var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
     fun showUndo(message: String, removed: RemovedTeam) {
@@ -101,6 +103,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         return
     }
     val list = s.teams
+    val backup = rememberTeamBackup(vm, list.isNotEmpty())
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,
@@ -117,7 +120,24 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         onDuplicate = vm::duplicate,
         onDelete = { id -> vm.delete(id) { showUndo("Deleted ${it.team.name.ifBlank { "team" }}", it) } },
         modifier = modifier,
+        onMove = { moving = it },
+        onRenameFolder = { renamingFolder = it },
+        onDeleteFolder = { f ->
+            vm.deleteFolder(f) { ids ->
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showSnackbar("Deleted folder $f. Its teams are in No folder.", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) vm.undoDeleteFolder(f, ids)
+                }
+            }
+        },
+        onBackup = backup.backup,
+        onRestore = backup.restore,
     )
+    moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
+        MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
+    }
+    renamingFolder?.let { f -> FolderNameSheet(f, { vm.renameFolder(f, it); renamingFolder = null }, { renamingFolder = null }) }
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
@@ -139,12 +159,19 @@ fun TeamsContent(
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onMove: (String) -> Unit = {},
+    onRenameFolder: (String) -> Unit = {},
+    onDeleteFolder: (String) -> Unit = {},
+    onBackup: (() -> Unit)? = null,
+    onRestore: (() -> Unit)? = null,
 ) {
     val actions: @Composable () -> Unit = {
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("New team", onNew, icon = PixelIcons.plus)
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
+            onBackup?.let { PixelButton("Back up", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.download) }
+            onRestore?.let { PixelButton("Restore", it, style = PixelButtonStyle.Secondary) }
         }
     }
     // Icon + words: some saved teams were written by another app version; they stay on disk untouched.
@@ -165,7 +192,12 @@ fun TeamsContent(
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
         item(span = { GridItemSpan(maxLineSpan) }) { actions() }
         item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("My teams", icon = VoxelIcons.teams) }
-        items(items, key = { it.id }) { t ->
+        // Folder headings only once a folder exists; until then the list looks as it always did.
+        val groups = groupByFolder(items) { it.folder }.takeIf { g -> g.any { it.folder != null } } ?: listOf(TeamGroup(null, items))
+        groups.forEach { g -> if (groups.size > 1 || g.folder != null) item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
+            FolderHeader(g.folder, onRenameFolder, onDeleteFolder)
+        }
+        items(g.items, key = { it.id }) { t ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -173,9 +205,10 @@ fun TeamsContent(
                     PixelButton("Rename", { onRename(t.id) }, Modifier.semantics { contentDescription = "Rename ${t.name}" }, style = PixelButtonStyle.Secondary)
                     PixelButton("Duplicate", { onDuplicate(t.id) }, Modifier.semantics { contentDescription = "Duplicate ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
                     PixelButton("Delete", { onDelete(t.id) }, Modifier.semantics { contentDescription = "Delete ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                    PixelButton("Move", { onMove(t.id) }, Modifier.semantics { contentDescription = "Move ${t.name} to a folder" }, style = PixelButtonStyle.Secondary)
                 }
             }
-        }
+        } }
     }
 }
 

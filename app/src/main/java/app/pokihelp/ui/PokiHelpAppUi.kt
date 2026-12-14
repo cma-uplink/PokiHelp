@@ -119,6 +119,7 @@ import app.pokihelp.feature.settings.SettingsViewModel
 import app.pokihelp.feature.teams.CounterScreen
 import app.pokihelp.feature.teams.TeamEditorScreen
 import app.pokihelp.feature.teams.TeamsScreen
+import app.pokihelp.feature.teams.IncomingTeamHost
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -439,6 +440,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
               }
               }
             }
+            // A team shared into the app or a pokepast.es link: preview, then import and open it.
+            data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
           } } }
         }
     }
