@@ -189,16 +189,20 @@ class TeamEditorViewModelTest {
         saved(store, vm)
     }
 
-    @Test fun undoAndRedoDoNothingUntilTheHistoryArrives() = runBlocking {
+    @Test fun undoAndRedoGoThroughTheEditPath() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore())
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)
+        assertFalse(vm.canUndo.value)
         vm.onRename("B")
         vm.onUndo()
+        assertEquals("A", ready(vm).team.name)
+        assertFalse(vm.canUndo.value)
+        assertTrue(vm.canRedo.value)
         vm.onRedo()
         assertEquals("B", ready(vm).team.name)
-        assertFalse(vm.canUndo.value)
+        assertTrue(vm.canUndo.value)
         assertFalse(vm.canRedo.value)
         saved(store, vm)
     }

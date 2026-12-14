@@ -52,6 +52,9 @@ class TeamHistoryStore(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val debounceMs: Long = HISTORY_DEBOUNCE_MS,
 ) : TeamHistoryRecorder {
+    /** The app's store; lets AppContainer wire it in one line. */
+    constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope) : this(context.teamHistoryDataStore, teams, scope)
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val waiting = HashMap<String, Job>() // debounced edits by team id; guarded by itself
 

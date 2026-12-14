@@ -62,7 +62,7 @@ class AppContainer(context: Context) {
     val teamSaver = TeamSaver(teams, appScope)
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore)
-    val teamHistory: TeamHistoryRecorder = NoTeamHistory
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope)
     val teamEdits = TeamEditBus(teamSaver)
     // Read once, on first use; a broken sample file means no meta teams (BrainHub catches it).
     private val sampleMetaTeams by lazy { samples.metaTeams() }
