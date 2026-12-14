@@ -23,9 +23,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.R
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.Bitto
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.art
@@ -50,12 +51,12 @@ private fun BittoArt(pose: BittoPose) {
     val bob = pose == BittoPose.Idle && !rememberReducedMotion()
     if (bob) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.bobFrameMs.toLong()); up = !up } }
     val art = if (bob && up) Bitto.idleBob else pose.art
-    PixelImage(art, artPx = 24, targetDp = 72.dp, contentDescription = null)
+    PixelImage(art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null)
 }
 
 @Composable
 private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, title: String, body: String, action: (@Composable () -> Unit)?) {
-    Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         art()
         Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel16, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -66,7 +67,7 @@ private fun EmptyStateLayout(modifier: Modifier, art: @Composable () -> Unit, ti
 @Composable
 internal fun EmptyStateSamples() = Column {
     EmptyState(BittoPose.Thinking, "No Pokémon found", "Check the spelling or clear filters.")
-    EmptyState(R.drawable.ic_wifi_off, "You're offline", "Reconnect to load data.")
+    EmptyState(BittoPose.Offline, "You're offline", "Reconnect to load data.")
 }
 
 @Preview(showBackground = true) @Composable private fun EmptyLight() = PokiHelpTheme(darkTheme = false) { Surface { EmptyStateSamples() } }

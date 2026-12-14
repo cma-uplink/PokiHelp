@@ -98,11 +98,53 @@ object Bitto {
         }
     }
 
-    val all: List<ImageVector> by lazy { listOf(idle, happy, thinking, sleeping, error, celebrating) }
+    /** Eyes glance right; right arm up holding a magnifier (ink ring, cyan lens, gold handle). */
+    val searching: ImageVector by lazy {
+        make("searching") {
+            clearEyes(); rect(11, 12, 12, 14, 'e'); rect(15, 12, 16, 14, 'e')
+            pxs('s', 22 to 11)
+            rect(19, 0, 23, 4, 'o'); pxs('.', 19 to 0, 23 to 0, 19 to 4, 23 to 4); rect(20, 1, 22, 3, 'c'); px(20, 1, 'e')
+            rect(23, 5, 23, 9, 'g'); px(22, 10, 'g')
+        }
+    }
+
+    /** Flat eyes, a small frown, arms lowered, an empty magnifier by the feet. */
+    val noResults: ImageVector by lazy {
+        make("no_results") {
+            clearEyes(); rect(9, 13, 10, 13, 'e'); rect(14, 13, 15, 13, 'e'); pxs('e', 11 to 17, 12 to 16, 13 to 17)
+            clearArms(); pxs('s', 2 to 13, 1 to 14, 21 to 13, 22 to 14)
+            rect(0, 15, 4, 19, 'o'); pxs('.', 0 to 15, 4 to 15, 0 to 19); rect(1, 16, 3, 18, 'c'); px(1, 16, 'e')
+            pxs('g', 1 to 19, 1 to 20, 0 to 21, 0 to 22)
+        }
+    }
+
+    /** Antenna spark off, dim eyes, flat mouth, a cream cloud crossed by a red slash. */
+    val offline: ImageVector by lazy {
+        make("offline") {
+            rect(11, 1, 12, 1, '.'); rect(11, 2, 12, 2, 'o')
+            clearEyes(); rect(9, 13, 10, 14, 'e'); rect(14, 13, 15, 14, 'e'); rect(11, 16, 13, 16, 'e')
+            rect(16, 0, 23, 4, 'o'); pxs('.', 16 to 0, 23 to 0, 16 to 4, 23 to 4); rect(17, 1, 22, 3, 'e')
+            pxs('r', 17 to 3, 18 to 3, 18 to 2, 19 to 2, 19 to 1, 20 to 1, 20 to 0, 21 to 0)
+        }
+    }
+
+    /** Happy face, right arm out offering a red-and-cream ball. */
+    val noTeams: ImageVector by lazy {
+        make("no_teams") {
+            happyFace()
+            px(21, 13, 's')
+            rect(19, 14, 23, 18, 'o'); pxs('.', 19 to 14, 23 to 14, 19 to 18, 23 to 18)
+            rect(20, 15, 22, 15, 'r'); rect(20, 17, 22, 17, 'e'); rect(20, 16, 22, 16, 'o'); px(21, 16, 'e')
+        }
+    }
+
+    val all: List<ImageVector> by lazy {
+        listOf(idle, happy, thinking, sleeping, error, celebrating, searching, noResults, offline, noTeams)
+    }
 }
 
 /** Mascot poses, each mapped to its [Bitto] vector. */
-enum class BittoPose { Idle, Happy, Thinking, Sleeping, Error, Celebrating }
+enum class BittoPose { Idle, Happy, Thinking, Sleeping, Error, Celebrating, Searching, NoResults, Offline, NoTeams }
 
 val BittoPose.art: ImageVector
     get() = when (this) {
@@ -112,4 +154,8 @@ val BittoPose.art: ImageVector
         BittoPose.Sleeping -> Bitto.sleeping
         BittoPose.Error -> Bitto.error
         BittoPose.Celebrating -> Bitto.celebrating
+        BittoPose.Searching -> Bitto.searching
+        BittoPose.NoResults -> Bitto.noResults
+        BittoPose.Offline -> Bitto.offline
+        BittoPose.NoTeams -> Bitto.noTeams
     }

@@ -17,6 +17,7 @@ object PokiMotion {
     const val bobDp = 2
     const val bobFrameMs = 600
     const val bobLoopMs = 1200
+    const val skeletonFrameMs = 150
 
     const val countUpTickMs = 30
     const val countUpTotalMs = 450

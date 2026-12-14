@@ -1,10 +1,5 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +12,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -26,15 +29,26 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.rememberReducedMotion
+import kotlin.math.round
+import kotlinx.coroutines.delay
 
-/** Size it with [modifier]. Blocks in surfaceContainerHighest; a 2-step pulse, static with reduced motion. */
+/** Left edge, as a fraction of the width, of the lighter band in skeleton frame [frame]: one quarter per frame, wrapping after 4. */
+internal fun skeletonBandStart(frame: Int): Float = (frame % 4) / 4f
+
+/** Size it with [modifier]. A surfaceContainerHighest block; a band a quarter wide steps across in 4 frames. Static under reduced motion. */
 @Composable
 fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = PixelShapes.c4) {
-    val alpha = if (rememberReducedMotion()) 1f else rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0.6f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(PokiMotion.bobFrameMs, easing = PokiMotion.stepEasing(2)), RepeatMode.Reverse), label = "alpha",
-    ).value
-    Box(modifier.alpha(alpha).background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+    val c = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    var frame by remember { mutableIntStateOf(0) }
+    if (!reduced) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.skeletonFrameMs.toLong()); frame = (frame + 1) % 4 } }
+    Box(
+        modifier.clip(shape).background(c.surfaceContainerHighest).drawBehind {
+            if (!reduced) drawRect(
+                c.surfaceContainerHigh, Offset(round(skeletonBandStart(frame) * size.width), 0f), Size(round(size.width / 4f), size.height),
+            )
+        },
+    )
 }
 
 @Composable
