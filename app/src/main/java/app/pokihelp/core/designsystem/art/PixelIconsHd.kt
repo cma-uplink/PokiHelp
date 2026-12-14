@@ -158,18 +158,11 @@ internal object PixelIconsHd {
         }, VoxelIcons.PURPLE)
     }
 
-    val cross by lazy { c("cross", shape(24, 24) { x, y -> abs(x - y) <= 2 || abs(x + y - 23) <= 2 }, VoxelIcons.RED) }
+    val cross by lazy { StatusArt.cross(32) }
     val plus by lazy { c("plus", shape(26, 26) { x, y -> x in 10..15 || y in 10..15 }, VoxelIcons.GREEN) }
     val minus by lazy { c("minus", List(6) { "#".repeat(26) }, VoxelIcons.RED) }
 
-    /** Blue disc with a cream "i" (4px dot and stem), ink outline. */
-    val info by lazy {
-        val disc = ring(28, 13.9, -1.0)
-        val (rows, palette) = colourise(shape(28, 28) { x, y -> disc(x, y) }, VoxelIcons.BLUE.h, VoxelIcons.BLUE.m, VoxelIcons.BLUE.l)
-        // The disc spans 2..29 (centre 15.5).
-        val detail = rows.mapIndexed { y, row -> String(CharArray(32) { x -> if (x in 14..17 && (y in 7..10 || y in 13..24)) 'w' else row[x] }) }
-        PixelArt.grid("info-hd", detail, palette + ('w' to VoxelIcons.CRT))
-    }
+    val info by lazy { StatusArt.info(32) }
 
     /** House: pitched roof, two walls, a floor with a 3px door gap and a door frame. */
     val home by lazy {
@@ -228,10 +221,8 @@ internal object PixelIconsHd {
     val chevronRight by lazy { u3("chevron-right", transpose(chevronSkeleton)) }
     val chevronUp by lazy { u3("chevron-up", chevronSkeleton.reversed()) }
 
-    /** Solid up arrow: a 12px-long head and an 8px shaft (nature raise mark). */
-    private val arrowUpMask by lazy { val a = arrow(28, 24, 8, 12); shape(24, 28) { x, y -> a(27 - y, x) } }
-    val arrowUp by lazy { u("arrow-up", arrowUpMask) }
-    val arrowDown by lazy { u("arrow-down", arrowUpMask.reversed()) }
+    val arrowUp by lazy { StatusArt.arrowUp(32) }
+    val arrowDown by lazy { StatusArt.arrowDown(32) }
 
     val star by lazy { u("star", PixelArt.strokeShape(28, 28, 3, starMask(28))) }
 
@@ -250,16 +241,9 @@ internal object PixelIconsHd {
         u("status", shape(28, 28) { x, y -> hypot(x - 13.5, y - 13.5).let { it in 10.5..13.9 || (it <= 7.0 && x >= 14) } })
     }
 
-    val check by lazy { u3("check", shape(25, 17) { x, y -> (x in 0..8 && y == x + 8) || (x in 8..24 && y == 24 - x) }) }
-
-    /** Triangle outline on an odd width (centre x = 13) with a 3px "!", 2px clear of the sides. */
-    val warn by lazy {
-        u("warn", shape(27, 26) { x, y ->
-            val half = (y + 1) * 13.5 / 26
-            val edge = abs(x - 13) <= half && !(abs(x - 13) <= half - 3.6 && y in 5..22) // tune: 3.6 side weight
-            edge || (x in 12..14 && (y in 12..17 || y in 20..21))
-        })
-    }
+    val check by lazy { StatusArt.check(32) }
+    val warn by lazy { StatusArt.warn(32) }
+    val warnDouble by lazy { StatusArt.warnDouble(32) }
 
     /** Four-point twinkle with 2px points. */
     val sparkle by lazy {
@@ -289,10 +273,9 @@ internal object PixelIconsHd {
         })
     }
 
-    val shield by lazy {
-        val pts = listOf(0.5 to 0.5, 26.5 to 0.5, 26.5 to 14.0, 13.5 to 27.0, 0.5 to 14.0) // half-pixel corners: no pixel centre on an edge, so it mirrors exactly
-        u("shield", PixelArt.strokeShape(28, 28, 3) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
-    }
+    val shield by lazy { StatusArt.shield(32) }
+    val shieldDouble by lazy { StatusArt.shieldDouble(32) }
+    val immune by lazy { StatusArt.immune(32) }
 
     /** Box with a lid and a ribbon that runs up into the knot of a two-loop bow. */
     val gift by lazy {
@@ -386,7 +369,7 @@ internal object PixelIconsHd {
 
     val bars by lazy { u("bars", shape(28, 25) { x, y -> y % 7 < 4 && x < listOf(28, 21, 14, 7)[y / 7] }) }
 
-    /** Every twin by contract name: one for each of the 41 [PixelIcons]. */
+    /** Every twin by contract name: one for each of the [PixelIcons]. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
             "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh,
@@ -397,6 +380,7 @@ internal object PixelIconsHd {
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
             "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,
             "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars,
+            "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,
         )
     }
 }

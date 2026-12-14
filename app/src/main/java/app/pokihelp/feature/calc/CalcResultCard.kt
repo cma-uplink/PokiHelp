@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.rememberReducedMotion
@@ -117,13 +118,20 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            // The speed line and its footnote read as one statement.
-            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PixelIcon(PixelIcons.bolt, null)
-                Column {
-                    Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
-                    Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
+            state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
+            state.warning?.let { w ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.warn, null)
+                    Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
+            }
+            // One short line; what Speed counts sits with the rolls.
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.bolt, null)
+                Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
             }
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -134,22 +142,27 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                         .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer)
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, color = c.onPrimaryContainer)
                     PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
-            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsList(rollGroups(r)) }
+            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RollsList(rollGroups(r))
+                    Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }
 
-/** The headline percentage: [bigSp] (44, or 32 on Compact), or 22sp when the final text would not fit on one line. */
+/** The headline percentage: [bigSp] (32, or 26 on Compact), or 18sp when the final text would not fit on one line. */
 @Composable
 private fun BigPercent(text: String, finalText: String, bigSp: Int) {
     val measurer = rememberTextMeasurer()
-    val base = NumberStyle.copy(fontWeight = FontWeight.SemiBold)
+    val base = NumberStyle.copy(fontWeight = FontWeight.Medium)
     val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }
-    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 28.sp) }
+    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 24.sp) }
     val (bigPx, smallPx) = remember(finalText, big, small, measurer) {
         measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width to measurer.measure(finalText, small, softWrap = false, maxLines = 1).size.width
     }
@@ -158,7 +171,7 @@ private fun BigPercent(text: String, finalText: String, bigSp: Int) {
         Text(
             text, Modifier.semantics { contentDescription = "$finalText of HP" },
             style = if (size == bigSp) big else small,
-            // Last resort at 22sp: wrap at the range separator rather than clip.
+            // Last resort at 18sp: wrap at the range separator rather than clip.
             softWrap = size != bigSp && smallPx > constraints.maxWidth,
         )
     }
@@ -168,7 +181,7 @@ private fun BigPercent(text: String, finalText: String, bigSp: Int) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
-    val seg = hpSegments(r.min, r.max, r.defenderHp)
+    val seg = hpSegments(r)
     val types = LocalPokiTypeColors.current
     val safe = types["grass"].accent
     val hatch = types["electric"].chip
@@ -210,7 +223,7 @@ private fun RollsList(groups: List<RollGroup>) {
             g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
             // Each roll is its own item, so a line break can only fall between whole numbers.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.rolls.forEach { Text(it.toString(), style = NumberStyle.copy(fontSize = 14.sp), softWrap = false) }
+                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.table14, softWrap = false) }
             }
         }
     }
@@ -230,15 +243,15 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                 val on = o.id == selected
                 OutlinedCard(
                     onClick = { onSelect(o.id) },
-                    modifier = Modifier.widthIn(min = 120.dp).semantics { this.selected = on },
+                    modifier = Modifier.widthIn(min = 104.dp).semantics { this.selected = on },
                     shape = PixelShapes.c6,
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
-                            style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
                         )
                         Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                     }

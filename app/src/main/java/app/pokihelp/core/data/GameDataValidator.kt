@@ -4,7 +4,8 @@ import app.pokihelp.core.domain.ALL_TYPES
 
 /** Cheap mirror of the pipeline's integrity checks, run on downloaded data before use. */
 object GameDataValidator {
-    const val SUPPORTED_SCHEMA = 1
+    /** Schema 2 added the calc's move flags, weights and Fling power. Older files parse, but are refused so the bundled copy wins. */
+    const val SUPPORTED_SCHEMA = 2
 
     fun problems(d: GameData, minLegal: Int = 300, maxLegal: Int = 500): List<String> {
         val p = mutableListOf<String>()

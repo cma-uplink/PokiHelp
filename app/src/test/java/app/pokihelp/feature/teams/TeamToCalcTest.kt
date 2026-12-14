@@ -33,8 +33,10 @@ class TeamToCalcTest {
         assertEquals(Stats(32, 32, 2, 0, 0, 0), side.sp) // 32 per stat, 66 total
     }
 
-    @Test fun unsupportedItemIsDroppedAndEmptySlotIsNull() {
-        assertNull(slotToCalcSide(data, chomp.copy(item = "leftovers"))!!.item)
+    @Test fun itemsCarryOverButNotMegaStonesAndEmptySlotIsNull() {
+        assertEquals("leftovers", slotToCalcSide(data, chomp.copy(item = "leftovers"))!!.item)
+        assertNull(slotToCalcSide(data, chomp.copy(item = "garchompite"))!!.item)
+        assertEquals("roughskin", slotToCalcSide(data, chomp.copy(ability = "roughskin"))!!.ability)
         assertNull(slotToCalcSide(data, TeamSlot()))
     }
 }

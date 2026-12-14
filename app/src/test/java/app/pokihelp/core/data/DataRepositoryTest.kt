@@ -95,6 +95,14 @@ class DataRepositoryTest {
         assertEquals(100L, repo().load().dataVersion)
     }
 
+    @Test fun schemaOneFileParsesButBundledWins() {
+        // A file saved by an older app: schema 1, no weights or move flags. It must not crash, and must not replace the bundled copy.
+        val old = json(500).replace("\"schemaVersion\":2", "\"schemaVersion\":1").replace(Regex(",\"(weightkg|flags|recoil|secondary|willCrit|fling)\":[^,}]+"), "")
+        assertEquals(1, parseGameData(old).schemaVersion)
+        File(dir, "champions.json").writeText(old)
+        assertEquals(100L, repo().load().dataVersion)
+    }
+
     @Test fun fetcherExceptionFailsAndKeepsCurrent() = runTest {
         val r = DataRepository(
             bundled = { bundledV1 }, dir = dir,

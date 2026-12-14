@@ -33,15 +33,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.round
 import kotlin.math.roundToInt
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.rememberFeedback
 
-private val THUMB_W = 16.dp
-private val THUMB_H = 28.dp
-private val TRACK_H = 16.dp
+// Density pass: a slimmer track and thumb (were 16 / 16x28); the control itself stays 48dp tall for touch.
+private val THUMB_W = 12.dp
+private val THUMB_H = 22.dp
+private val TRACK_H = 10.dp
 
 /** Whole value 0..[max] under a touch at [x] on a [widthPx] control whose thumb is [thumbPx] wide; mirrored in RTL. */
 internal fun sliderValueAt(x: Float, widthPx: Float, thumbPx: Float, max: Int, rtl: Boolean): Int {
@@ -71,13 +73,14 @@ internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? 
 }
 
 /**
- * Pixel slider for whole values 0..[max] (spec §4): a 16dp block track with quarter notches and a square 16x28dp thumb
+ * Pixel slider for whole values 0..[max] (spec §4): a 10dp block track with quarter notches and a square 12x22dp thumb
  * that lands on whole steps. Tap, drag, or focus it and use the arrow and Page keys (a 2dp primary ring marks focus).
  * Same semantics as the M3 slider it replaces: [label], [stateText], a stepped range and setProgress (TalkBack
  * swipe-to-adjust). 48dp tall.
  */
 @Composable
-internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier) {
+// [height] below 48dp (the calc's compact rows): Compose's touch-target expansion still gives the pointer input 48dp.
+internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp) {
     val c = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(value)
@@ -88,7 +91,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     // One Step per value change from a user (drag, tap, keys, TalkBack adjust); the player rate-limits the sound.
     fun emit(v: Int) { if (v != current) { fire(Feedback.Step); onChange(v) } }
     Canvas(
-        modifier.fillMaxWidth().height(48.dp)
+        modifier.fillMaxWidth().height(height)
             .semantics {
                 contentDescription = label
                 stateDescription = stateText

@@ -54,7 +54,7 @@ class SpecialMovesTest {
         // The user's own Attack and stages do not matter...
         assertEquals(rolls(weak, target, foulPlay), rolls(weak.copy(stats = flat.copy(atk = 250), boosts = mapOf(Stat.ATK to 6)), target, foulPlay))
         // ...but the user's burn still halves it.
-        assertTrue(rolls(weak.copy(burned = true), target, foulPlay).max() < rolls(weak, target, foulPlay).max())
+        assertTrue(rolls(weak.copy(status = Status.BURN), target, foulPlay).max() < rolls(weak, target, foulPlay).max())
     }
 
     @Test fun psyshockHitsDefenseButStaysSpecial() {
@@ -70,7 +70,7 @@ class SpecialMovesTest {
     }
 
     @Test fun facadeDoublesWhenBurnedAndIgnoresTheBurnHalving() {
-        assertEquals(rolls(attacker, defender, plain(facade).copy(power = 140)), rolls(attacker.copy(burned = true), defender, facade))
+        assertEquals(rolls(attacker, defender, plain(facade).copy(power = 140)), rolls(attacker.copy(status = Status.BURN), defender, facade))
         assertEquals(rolls(attacker, defender, plain(facade)), rolls(attacker, defender, facade))
     }
 
@@ -118,43 +118,50 @@ class SpecialMovesTest {
         assertEquals(Stat.DEF, defenseStat(bodyPress))
     }
 
-    @Test fun specialMovesAreTheTwentyFour() {
+    @Test fun specialMovesAreTheTwentyFourPlusTheConditionalOnes() {
         // The plan listed 23; Tail Slap is also multihit [2, 5] in Showdown (data/moves.ts) and is in the Champions data.
+        // Since the mechanics pass, weight, HP and condition moves (Knock Off, Hex, Low Kick...) are special too.
         assertEquals(
-            setOf(
+            VARIABLE_POWER + CONDITIONAL_MOVES + setOf(
                 "scaleshot", "bulletseed", "rockblast", "iciclespear", "dualwingbeat", "tripleaxel", "doublehit", "dragondarts",
                 "populationbomb", "watershuriken", "pinmissile", "bonerush", "twinbeam", "tailslap", "bodypress", "foulplay", "psyshock",
                 "psystrike", "secretsword", "facade", "weatherball", "expandingforce", "risingvoltage", "terrainpulse",
             ),
             SPECIAL_MOVES,
         )
-        assertEquals(24, SPECIAL_MOVES.size)
+        assertTrue("knockoff" in SPECIAL_MOVES && "lowkick" in SPECIAL_MOVES && "eruption" in SPECIAL_MOVES)
     }
 
-    @Test fun hitPowersFollowTheTable() {
+    @Test fun hitCountsFollowTheTableAndShowdownsOdds() {
         val axel = move("tripleaxel", "Ice", "Physical", 20)
-        assertEquals(listOf(20, 40, 60), hitPowers(axel, null))
-        assertEquals(listOf(20, 40), hitPowers(axel, 2))
+        assertEquals(mapOf(3 to 1.0), hitCounts(axel, attacker, null)) // tries all three; accuracy decides how many land
+        assertEquals(mapOf(2 to 1.0), hitCounts(axel, attacker, 2))
         val seed = move("bulletseed", "Grass", "Physical", 25)
-        assertEquals(listOf(25, 25, 25), hitPowers(seed, null))
-        assertEquals(List(5) { 25 }, hitPowers(seed, 9)) // clamped to 5
-        assertEquals(listOf(25, 25), hitPowers(seed, 1)) // clamped to 2
-        assertEquals(List(10) { 20 }, hitPowers(move("populationbomb", "Normal", "Physical", 20), null))
-        assertEquals(listOf(50, 50), hitPowers(move("dragondarts", "Dragon", "Physical", 50), 5)) // fixed at 2
-        assertEquals(listOf(25, 25, 25), hitPowers(move("tailslap", "Normal", "Physical", 25), null))
-        assertEquals(listOf(100), hitPowers(move("plain", "Normal", "Physical", 100), 3))
+        assertEquals(mapOf(2 to 0.35, 3 to 0.35, 4 to 0.15, 5 to 0.15), hitCounts(seed, attacker, null))
+        assertEquals(mapOf(5 to 1.0), hitCounts(seed, attacker, 9)) // clamped to 5
+        assertEquals(mapOf(2 to 1.0), hitCounts(seed, attacker, 1)) // clamped to 2
+        assertEquals(mapOf(5 to 1.0), hitCounts(seed, attacker.copy(ability = "skilllink"), null))
+        assertEquals(mapOf(4 to 0.5, 5 to 0.5), hitCounts(seed, attacker.copy(item = "loadeddice"), null))
+        assertEquals(mapOf(10 to 1.0), hitCounts(move("populationbomb", "Normal", "Physical", 20), attacker, null))
+        assertEquals(mapOf(2 to 1.0), hitCounts(move("dragondarts", "Dragon", "Physical", 50), attacker, 5)) // fixed at 2
+        assertEquals(mapOf(1 to 1.0), hitCounts(move("plain", "Normal", "Physical", 100), attacker, 3))
     }
 
     @Test fun moveDamageSumsTheHits() {
         val seed = move("bulletseed", "Grass", "Physical", 25)
         val one = calcDamage(attacker, defender, seed, singles, chart)
-        val three = calcMoveDamage(attacker, defender, seed, singles, chart)
+        val three = calcMoveDamage(attacker, defender, seed, singles, chart, 3)
         assertEquals(3, three.hits.size)
+        // No count set: Showdown's odds, so the range runs from two hits to five.
+        val odds = calcMoveDamage(attacker, defender, seed, singles, chart)
+        assertEquals(mapOf(2 to 0.35, 3 to 0.35, 4 to 0.15, 5 to 0.15), odds.counts)
+        assertEquals(one.min * 2, odds.min)
+        assertEquals(one.max * 5, odds.max)
         assertEquals(one.min * 3, three.min)
         assertEquals(one.max * 3, three.max)
         assertTrue(three.sameHits)
         val axel = calcMoveDamage(attacker, defender, move("tripleaxel", "Ice", "Physical", 20), singles, chart)
-        val byHand = listOf(20, 40, 60).sumOf { calcDamage(attacker, defender, move("tripleaxel", "Ice", "Physical", it), singles, chart).max }
+        val byHand = listOf(20, 40, 60).sumOf { calcDamage(attacker, defender, move("plainaxel", "Ice", "Physical", it), singles, chart).max }
         assertEquals(byHand, axel.max)
         // An ordinary move is one hit, the same as calcDamage.
         assertEquals(rolls(attacker, defender, plain(facade)), calcMoveDamage(attacker, defender, plain(facade), singles, chart).rolls)

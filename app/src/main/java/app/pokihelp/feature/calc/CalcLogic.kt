@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
@@ -18,7 +19,16 @@ import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcMoveDamage
-import app.pokihelp.core.domain.damage.koChanceHits
+import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
+import app.pokihelp.core.domain.damage.MULTI_ACCURACY
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.calcSupports
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
+import app.pokihelp.core.domain.damage.finalSpeed
+import app.pokihelp.core.domain.damage.weatherFor
+import app.pokihelp.core.domain.damage.koByUse
+import app.pokihelp.core.domain.damage.koResultOf
 import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.damage.resolveMove
 import app.pokihelp.core.domain.damage.verdict
@@ -27,8 +37,17 @@ import app.pokihelp.core.domain.statsAt50
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
-/** shortcut: champions.json has no item effects, so the calc offers only the items the engine models; add ids here as the engine learns them. */
-val CALC_ITEMS: List<String?> = listOf(null, "lifeorb", "expertbelt", "choiceband", "choicespecs", "sitrusberry")
+/** Mega Stones: the calc gives each Mega its own stone and offers no stone otherwise. */
+fun megaStones(data: GameData): Set<String> = data.species.mapNotNullTo(HashSet()) { it.megaItem }
+
+/** Every item but Mega Stones can be held in the calc: Knock Off and Poltergeist care that there is one, whatever it is. */
+fun isCalcItem(data: GameData, id: String?): Boolean = id == null || id in data.itemsById && id !in megaStones(data)
+
+/** The items the calc's item picker offers, by name. */
+fun calcItems(data: GameData): List<Item> {
+    val stones = megaStones(data)
+    return data.items.filter { it.id !in stones }.sortedBy { it.name }
+}
 
 /** koChance looks this many hits ahead; past it the verdict is "Survives 5+ hits". */
 const val MAX_HITS = 5
@@ -44,8 +63,18 @@ data class Side(
     val boost: Int = 0,              // attack-stat stage from the stepper, -6..6
     val burned: Boolean = false,
     val intimidate: Boolean = false, // this Pokémon's Intimidate is active against the other side
-    val hits: Int? = null,           // multi-hit moves: the chosen hit count; null = the move's default
+    val hits: Int? = null,           // multi-hit moves: the chosen hit count; null = the move's default (2–5 hit moves: Showdown's odds)
+    val ability: String? = null,     // null = the species' default (see defaultAbility)
+    val status: Status = Status.NONE,
+    val hpPercent: Int = 100,        // current HP, 1..100
+    val abilityOn: Boolean = false,  // Analytic, Stakeout, Flash Fire, Slow Start: the condition the user says holds
+    val fainted: Int = 0,            // allies fainted: Supreme Overlord, Last Respects
+    val timesHit: Int = 0,           // Rage Fist
+    val otherRaises: Int = 0,        // Stored Power, Power Trip: raised stages besides the boost stepper
 )
+
+/** The status in force; older saved calcs only had the attacker's burn flag. */
+val Side.effectiveStatus: Status get() = if (status == Status.NONE && burned) Status.BURN else status
 
 @Serializable
 data class CalcInputs(
@@ -57,7 +86,10 @@ data class CalcInputs(
     val compare: Side? = null,      // Compare: the pinned attacker A; the live attacker is B
 )
 
-data class SideView(val species: Species, val stats: Stats, val itemName: String)
+data class SideView(
+    val species: Species, val stats: Stats, val itemName: String,
+    val ability: Ability, val abilities: List<Ability>, // the ability in use, and the species' own
+)
 data class MoveOption(val move: Move, val supported: Boolean)
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
 data class Verdict(val text: String, val kind: VerdictKind)
@@ -87,7 +119,20 @@ data class CalcUiState(
     val hits: Int,
     val speedLine: String,
     val compare: List<CompareLine>?, // A then B; null when Compare is off
+    val hitsRandom: Boolean = false,      // a 2–5 hit move left on Showdown's odds
+    val accuracyLine: String? = null,     // "With 90% accuracy: 63% to 2HKO"
+    val applied: String? = null,          // "Applied: Tough Claws ×1.3, Life Orb ×1.3"
+    val warning: String? = null,          // an ability Champions does not have
+    val attackerToggle: String? = null,   // label of the attacker's ability condition switch, when its ability has one
+    val counter: Counter? = null,         // the attacker's count input this move or ability uses
+    val allAbilities: List<Ability> = emptyList(), // the ability picker: every ability in the data
+    val setterNote: String? = null,       // "Drought sets Sun"
 )
+
+/** One count input under More conditions: Supreme Overlord and Last Respects count fainted allies, Rage Fist hits taken. */
+enum class Counter(val label: String, val max: Int) {
+    FAINTED("Fainted allies", 5), TIMES_HIT("Times hit", 6), RAISES("Other stat raises", 30);
+}
 
 fun itemName(data: GameData, id: String?): String = if (id == null) "No item" else data.itemsById[id]?.name ?: id
 
@@ -97,11 +142,11 @@ fun calcRoster(data: GameData): List<Species> =
 
 fun attackerRoster(data: GameData, roster: List<Species>): List<Species> = roster.filter { defaultMoveId(data, it) != null }
 
-/** Damaging moves the species learns. basePower-0 moves (Low Kick, Heavy Slam...) are listed but unsupported. */
+/** Damaging moves the species learns. The few the calc can't work out (Counter, Spit Up, Beat Up) are listed but unsupported. */
 fun moveOptions(data: GameData, species: Species): List<MoveOption> =
     species.learnset.mapNotNull(data.movesById::get)
         .filter { it.category != "Status" }
-        .map { MoveOption(it, supported = it.power > 0) }
+        .map { MoveOption(it, supported = calcSupports(it)) }
         .sortedWith(compareBy({ !it.supported }, { it.move.name }))
 
 /**
@@ -125,13 +170,75 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     moveId = defaultMoveId(data, species),
     item = when {
         species.isMega -> species.megaItem
-        side.item in CALC_ITEMS -> side.item
+        isCalcItem(data, side.item) -> side.item
         else -> null // leaving a Mega: its stone does not carry over
     },
     boost = 0,
     hits = null,
     intimidate = with(species.abilities) { "intimidate" in listOf(slot0, slot1, hidden) },
+    ability = null,
+    abilityOn = false,
 )
+
+/** The species' abilities, in slot order. */
+fun speciesAbilities(species: Species): List<String> = with(species.abilities) { listOfNotNull(slot0, slot1, hidden).distinct() }
+
+/** Default ability: Intimidate, else a weather or terrain setter, else the first one the calc models (Multiscale over Inner Focus), else the first. */
+fun defaultAbility(species: Species): String {
+    val own = speciesAbilities(species)
+    // A weather or terrain setter is why players bring these (Torkoal, Pelipper, Politoed, Rillaboom), even as a hidden ability.
+    return own.firstOrNull { it == "intimidate" } ?: own.firstOrNull { it in WEATHER_SETTERS || it in TERRAIN_SETTERS }
+        ?: own.firstOrNull { it in MODELLED_ABILITIES } ?: own.first()
+}
+
+fun abilityOf(side: Side, species: Species): String = side.ability ?: defaultAbility(species)
+
+/** The switch label for an attacker ability with a condition the calc can't see. */
+fun abilityToggle(ability: String): String? = when (ability) {
+    "analytic" -> "Analytic: moves after the target"
+    "stakeout" -> "Stakeout: target just switched in"
+    "flashfire" -> "Flash Fire is active"
+    "slowstart" -> "Slow Start is active"
+    "unburden" -> "Unburden: item used up"
+    else -> null
+}
+
+/** The field both Pokémon see: no ally in Singles, and no weather under Cloud Nine or Air Lock. */
+fun battleField(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker): Field =
+    weatherFor(calcField(inputs), abilityOf(attacker, data.speciesById.getValue(attacker.speciesId)), abilityOf(inputs.defender, data.speciesById.getValue(inputs.defender.speciesId)))
+
+/** [side]'s Speed this turn ([finalSpeed]: Tailwind, weather abilities, Scarf, paralysis...). Tailwind is the attacker's side only. */
+fun sideSpeed(data: GameData, inputs: CalcInputs, side: Side, tailwind: Boolean, attacker: Side = inputs.attacker): Int =
+    finalSpeed(battlerOf(data, side).copy(abilityOn = side.abilityOn), tailwind, battleField(data, inputs, attacker))
+
+/** Whether the attacker acts after the defender this turn: priority, then Speed (Trick Room reverses; a tie counts as last, as Showdown's calc). */
+fun attackerMovesLast(inputs: CalcInputs, data: GameData, attacker: Side = inputs.attacker): Boolean {
+    val move = attacker.moveId?.let(data.movesById::get) ?: return false
+    if (move.priority != 0) return move.priority < 0
+    val a = sideSpeed(data, inputs, attacker, inputs.tailwind, attacker)
+    val d = sideSpeed(data, inputs, inputs.defender, false, attacker)
+    return if (inputs.trickRoom) a >= d else a <= d
+}
+
+/** After [which]'s ability changes: a weather or terrain setter (Drought, Electric Surge...) sets the field, as on switching in. */
+fun withSetter(inputs: CalcInputs, data: GameData, which: CalcSide): CalcInputs {
+    val side = if (which == CalcSide.ATTACKER) inputs.attacker else inputs.defender
+    val ability = abilityOf(side, data.speciesById.getValue(side.speciesId))
+    val f = inputs.field
+    return inputs.copy(field = f.copy(weather = WEATHER_SETTERS[ability] ?: f.weather, terrain = TERRAIN_SETTERS[ability] ?: f.terrain))
+}
+
+/** "Drought sets Sun": each side's weather or terrain setter, and whether the field still shows what it set. */
+fun setterNote(data: GameData, inputs: CalcInputs): String? = listOf(inputs.attacker, inputs.defender).mapNotNull { side ->
+    val id = abilityOf(side, data.speciesById.getValue(side.speciesId))
+    val name = abilityById(data, id).name
+    WEATHER_SETTERS[id]?.let { w -> "$name ${if (inputs.field.weather == w) "sets" else "would set"} ${enumLabel(w)}" }
+        ?: TERRAIN_SETTERS[id]?.let { t -> "$name ${if (inputs.field.terrain == t) "sets" else "would set"} ${enumLabel(t)} Terrain" }
+}.distinct().takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
+/** True when [item] is the Mega Stone [species] uses (or its Mega uses): Knock Off cannot take it. */
+fun isOwnMegaStone(data: GameData, item: String?, species: Species): Boolean =
+    item != null && data.species.any { it.megaItem == item && (it.id == species.id || it.baseSpecies == species.id) }
 
 /** Sets one stat's SP, clamped to 0..[maxPer] and to what the [maxTotal] budget leaves. */
 fun withSp(sp: Stats, stat: Stat, value: Int, maxPer: Int, maxTotal: Int): Stats {
@@ -149,36 +256,40 @@ fun withSp(sp: Stats, stat: Stat, value: Int, maxPer: Int, maxTotal: Int): Stats
 
 private fun physical(move: Move) = move.category == "Physical"
 
-private fun statsOf(data: GameData, side: Side, species: Species) =
+internal fun statsOf(data: GameData, side: Side, species: Species) =
     statsAt50(species.baseStats, side.sp, side.nature, data.rules.maxSpPerStat)
 
-/** The stepper boosts the move's attack stat; the defender's Intimidate adds Atk -1 on top (Body Press and Foul Play ignore it). */
-fun attackerBattler(data: GameData, side: Side, move: Move, opponentIntimidate: Boolean): Battler {
+/** The parts of a [Battler] both sides share: stats, item, ability, status, HP, weight. Levitate and Air Balloon act in the engine. */
+private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
     val species = data.speciesById.getValue(side.speciesId)
+    val stats = statsOf(data, side, species)
+    return Battler(
+        types = species.types, stats = stats, item = side.item, status = side.effectiveStatus,
+        grounded = "Flying" !in species.types, ability = abilityOf(side, species), hpPercent = side.hpPercent.coerceIn(1, 100),
+        weightKg = species.weightkg, itemRemovable = !isOwnMegaStone(data, side.item, species), speciesId = species.id,
+        // A Mega Stone held by its own species cannot be Flung (Showdown: Fling fails).
+        flingPower = side.item?.takeUnless { isOwnMegaStone(data, it, species) }?.let { data.itemsById[it]?.fling } ?: 0, speed = speed ?: stats.spe,
+    )
+}
+
+/** The stepper boosts the move's attack stat; the defender's Intimidate adds Atk -1 on top (Body Press and Foul Play ignore it). */
+fun attackerBattler(
+    data: GameData, side: Side, move: Move, opponentIntimidate: Boolean, speed: Int? = null, movesLast: Boolean = false,
+): Battler {
     val boosts = HashMap<Stat, Int>()
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
     if (side.boost != 0 && move.id !in TARGET_ATTACK) boosts[offenseStat(move)] = side.boost
     if (opponentIntimidate) boosts.merge(Stat.ATK, -1, Int::plus)
-    return Battler(
-        types = species.types,
-        stats = statsOf(data, side, species),
-        boosts = boosts.mapValues { it.value.coerceIn(-6, 6) },
-        item = side.item,
-        burned = side.burned,
-        grounded = "Flying" !in species.types, // Levitate and Air Balloon are not modelled
+    return battlerOf(data, side, speed).copy(
+        boosts = boosts.mapValues { it.value.coerceIn(-6, 6) }, abilityOn = side.abilityOn, alliesFainted = side.fainted,
+        timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast,
     )
 }
 
-fun defenderBattler(data: GameData, side: Side): Battler {
-    val species = data.speciesById.getValue(side.speciesId)
-    return Battler(
-        types = species.types,
-        stats = statsOf(data, side, species),
-        item = side.item,
-        burned = side.burned,
-        grounded = "Flying" !in species.types,
-    )
-}
+fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = battlerOf(data, side, speed)
+
+/** The defender's Intimidate counts only while Intimidate is its ability. */
+fun intimidates(data: GameData, side: Side): Boolean = side.intimidate && abilityOf(side, data.speciesById.getValue(side.speciesId)) == "intimidate"
 
 /** No ally in Singles: Helping Hand and Friend Guard are off there. */
 fun calcField(inputs: CalcInputs): Field =
@@ -191,14 +302,53 @@ fun calcField(inputs: CalcInputs): Field =
 fun damageOf(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker): MoveDamage {
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
-    var defender = defenderBattler(data, d)
+    var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
     if (move.id in TARGET_ATTACK && attacker.boost != 0) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
-    return calcMoveDamage(attackerBattler(data, attacker, move, d.intimidate), defender, move, calcField(inputs), data.typeChart, attacker.hits)
+    val atk = attackerBattler(
+        data, attacker, move, intimidates(data, d), sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
+    )
+    return calcMoveDamage(atk, defender, move, calcField(inputs), data.typeChart, attacker.hits)
 }
 
 /** KO chance of one use of [damage], looking [maxUses] uses ahead. */
 fun koOf(damage: MoveDamage, sitrus: Boolean, maxUses: Int = MAX_HITS): KoResult? =
-    koChanceHits(damage.hits.map { it.rolls }, damage.defenderHp, maxUses, sitrus)
+    if (damage.effectiveness == 0.0) null else koResultOf(damage.koByUse(maxUses, sitrus)) // a blocked move never KOs
+
+/** "With 90% accuracy: 63% to 2HKO": the verdict's KO chance once misses count. Null when the move can't miss or nothing KOs. */
+fun accuracyLine(damage: MoveDamage, ko: KoResult?, sitrus: Boolean): String? {
+    val acc = damage.accuracy?.takeIf { it < 100 } ?: return null
+    if (ko == null || damage.effectiveness == 0.0) return null
+    val chance = damage.koByUse(ko.hits, sitrus, accuracy = true)[ko.hits - 1]
+    val n = if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"
+    val each = if (damage.multiAccuracy) " each hit" else ""
+    return "With $acc% accuracy$each: ${pct(chance)} to $n"
+}
+
+/** Weather and terrain effects read "Sun: Fire ×1.5". */
+private val FIELD_NAMES = mapOf(
+    "sun" to "Sun", "rain" to "Rain", "sand" to "Sand", "snow" to "Snow", "electricterrain" to "Electric Terrain",
+    "grassyterrain" to "Grassy Terrain", "psychicterrain" to "Psychic Terrain", "mistyterrain" to "Misty Terrain",
+)
+
+/** "Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3" from the effects that changed the result, by their names in the data. */
+fun appliedLine(data: GameData, damage: MoveDamage): String? {
+    val parts = damage.effects.map { e ->
+        FIELD_NAMES[e.id]?.let { return@map "$it: ${e.note}" }
+        val name = data.abilitiesById[e.id]?.name ?: data.itemsById[e.id]?.name ?: data.movesById[e.id]?.name ?: e.id.replaceFirstChar { it.uppercase() }
+        "$name ${e.note}"
+    }.distinct()
+    return if (parts.isEmpty()) null else parts.joinToString(", ", prefix = "Applied: ")
+}
+
+/** Why the move does nothing, when an ability, item or missing item (not the type) stops it. */
+fun blockedReason(data: GameData, damage: MoveDamage): String? {
+    val by = damage.hits.first().blockedBy ?: return null
+    return when (by) {
+        "fails" -> "fails"
+        "psychicterrain" -> "Psychic Terrain"
+        else -> data.abilitiesById[by]?.name ?: data.itemsById[by]?.name ?: by
+    }
+}
 
 fun verdictOf(ko: KoResult?, immune: Boolean): Verdict = when {
     immune -> Verdict("No effect", VerdictKind.SURVIVES)
@@ -213,9 +363,11 @@ private val WORDS = listOf("zero", "one", "two", "three", "four", "five")
 
 private fun pct(chance: Double) = String.format(Locale.ROOT, "%.1f%%", (chance * 100).coerceIn(0.1, 99.9))
 
-/** The plain-English line under the HP bar. */
-fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean): String {
+/** The plain-English line under the HP bar. [blocked]: what stops the move ("Levitate"; "fails" when the move itself fails). */
+fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, sitrus: Boolean, blocked: String? = null): String {
     val berry = if (sitrus) ", counting Sitrus Berry" else ""
+    if (blocked == "fails") return "$move fails here."
+    if (immune && blocked != null) return "$blocked makes $defender immune to $move."
     if (immune) return "$defender is immune to $move."
     if (ko == null) return "$defender survives ${WORDS[MAX_HITS]} hits$berry."
     if (ko.hits == 1) {
@@ -228,18 +380,19 @@ fun koSentence(defender: String, move: String, ko: KoResult?, immune: Boolean, s
 }
 
 /**
- * Who moves first, for the result card (spec ruling 12). Tailwind is the attacker's side and exactly x2, as Stat tiers'
- * effectiveSpeed; Trick Room reverses; a priority move always goes first; the defender's move is taken as priority 0.
+ * Who moves first, for the result card (spec ruling 12), kept to one short line beside the Speed icon. Tailwind is the
+ * attacker's side and exactly x2, as Stat tiers' effectiveSpeed; Trick Room reverses; a priority move always goes first; the
+ * defender's move is taken as priority 0.
  */
 fun speedLine(attacker: String, attackerSpe: Int, defender: String, defenderSpe: Int, priority: Int, tailwind: Boolean, trickRoom: Boolean): String {
-    if (priority > 0) return "$attacker moves first: priority move."
-    if (priority < 0) return "$attacker moves last: negative priority."
+    if (priority > 0) return "$attacker first · priority"
+    if (priority < 0) return "$attacker last · negative priority"
     val a = if (tailwind) attackerSpe * 2 else attackerSpe
-    val room = if (trickRoom) " in Trick Room" else ""
+    val room = if (trickRoom) " · Trick Room" else ""
     return when {
-        a == defenderSpe -> "Speed tie at $a$room."
-        (a > defenderSpe) != trickRoom -> "$attacker moves first: $a vs $defenderSpe Speed$room."
-        else -> "$defender moves first: $defenderSpe vs $a Speed$room."
+        a == defenderSpe -> "Speed tie at $a$room"
+        (a > defenderSpe) != trickRoom -> "$attacker first · $a vs $defenderSpe$room"
+        else -> "$defender first · $defenderSpe vs $a$room"
     }
 }
 
@@ -277,6 +430,8 @@ fun buildState(
     val raw = data.movesById.getValue(requireNotNull(a.moveId) { "the attacker always has a move" })
     val defender = defenderBattler(data, d)
     val sitrus = d.item == "sitrusberry"
+    val aAbility = abilityOf(a, aSpecies)
+    val dAbility = abilityOf(d, dSpecies)
     fun run(item: String?): Pair<MoveDamage, KoResult?> {
         val r = damageOf(data, inputs, a.copy(item = item))
         return r to koOf(r, sitrus)
@@ -288,7 +443,7 @@ fun buildState(
         ItemOption(id, itemName(data, id), r.minPercent, r.maxPercent, shortVerdict(k, immune))
     }
     // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
-    val move = resolveMove(raw, attackerBattler(data, a, raw, d.intimidate), defender, calcField(inputs))
+    val move = resolveMove(raw, attackerBattler(data, a, raw, intimidates(data, d)), defender, battleField(data, inputs))
     fun compareLine(label: String, side: Side): CompareLine {
         val r = damageOf(data, inputs, side)
         val k = koOf(r, sitrus)
@@ -299,17 +454,17 @@ fun buildState(
     }
     return CalcUiState(
         inputs = inputs,
-        attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item)),
-        defender = SideView(dSpecies, defender.stats, itemName(data, d.item)),
+        attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
+        defender = SideView(dSpecies, defender.stats, itemName(data, d.item), abilityById(data, dAbility), speciesAbilities(dSpecies).map { abilityById(data, it) }),
         move = move,
         moves = moveOptions(data, aSpecies),
         result = result,
         ko = ko,
         verdict = verdictOf(ko, immune),
-        sentence = koSentence(dSpecies.name, move.name, ko, immune, sitrus),
+        sentence = koSentence(dSpecies.name, move.name, ko, immune, sitrus, blockedReason(data, result)),
         sitrus = sitrus,
         itemStrip = strip,
-        items = CALC_ITEMS.mapNotNull { it?.let(data.itemsById::get) },
+        items = calcItems(data),
         roster = roster,
         attackerRoster = attackers,
         canSwap = d.moveId != null,
@@ -317,7 +472,43 @@ fun buildState(
         maxSpPerStat = data.rules.maxSpPerStat,
         hitRange = MULTI_HIT[raw.id],
         hits = result.hits.size,
-        speedLine = speedLine(aSpecies.name, statsOf(data, a, aSpecies).spe, dSpecies.name, defender.stats.spe, raw.priority, inputs.tailwind, inputs.trickRoom),
+        speedLine = speedLine(
+            // Tailwind is already in the attacker's Speed.
+            aSpecies.name, sideSpeed(data, inputs, a, inputs.tailwind), dSpecies.name, sideSpeed(data, inputs, d, false),
+            raw.priority, false, inputs.trickRoom,
+        ),
         compare = inputs.compare?.let { listOf(compareLine("A", it), compareLine("B", a)) },
+        hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,
+        accuracyLine = accuracyLine(result, ko, sitrus),
+        applied = appliedLine(data, result),
+        warning = listOf(aAbility, dAbility).distinct().filter { it in data.notInChampionsAbilities }
+            .takeIf { it.isNotEmpty() }?.joinToString(" and ") { abilityById(data, it).name }?.let { "$it: not in Champions yet" },
+        attackerToggle = abilityToggle(aAbility),
+        counter = when {
+            raw.id == "ragefist" -> Counter.TIMES_HIT
+            raw.id in setOf("storedpower", "powertrip") -> Counter.RAISES
+            raw.id == "lastrespects" || aAbility == "supremeoverlord" -> Counter.FAINTED
+            else -> null
+        },
+        allAbilities = data.abilities,
+        setterNote = setterNote(data, inputs),
     )
+}
+
+fun abilityById(data: GameData, id: String): Ability = data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, "")
+
+/** What the count input under More conditions reads for [counter]. */
+fun counterValue(side: Side, counter: Counter): Int = when (counter) {
+    Counter.FAINTED -> side.fainted
+    Counter.TIMES_HIT -> side.timesHit
+    Counter.RAISES -> side.otherRaises
+}
+
+fun withCounter(side: Side, counter: Counter, value: Int): Side {
+    val v = value.coerceIn(0, counter.max)
+    return when (counter) {
+        Counter.FAINTED -> side.copy(fainted = v)
+        Counter.TIMES_HIT -> side.copy(timesHit = v)
+        Counter.RAISES -> side.copy(otherRaises = v)
+    }
 }

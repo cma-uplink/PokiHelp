@@ -10,16 +10,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionCard
@@ -30,20 +28,25 @@ import app.pokihelp.core.designsystem.components.realName
 @Composable
 internal fun CompareCard(lines: List<CompareLine>, actions: CalcActions, modifier: Modifier = Modifier) {
     val wide = LocalWidthClass.current != WidthClass.Compact
-    SectionCard("Compare", modifier, icon = VoxelIcons.calc, trailing = { PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare) }) {
-        if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { lines.forEach { CompareSide(it, Modifier.weight(1f)) } }
-        else lines.forEach { CompareSide(it) }
-        PixelButton("Swap A and B", actions::onSwapCompare, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, shorter = listOf("Swap"))
+    SectionCard("Compare", modifier, icon = VoxelIcons.calc, trailing = {
+        // Swap sits beside Close in the header, so the card is just the two columns.
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
+            PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
+        }
+    }) {
+        // Density pass: A | B side by side at every width (was stacked on Compact).
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { lines.forEach { CompareSide(it, Modifier.weight(1f)) } }
     }
 }
 
 @Composable
 private fun CompareSide(line: CompareLine, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PixelText(line.label, spokenText = "Side ${line.label}")
-        Text(breakAfterHyphen(line.attacker), Modifier.realName(line.attacker), style = MaterialTheme.typography.titleMedium)
+        Text(breakAfterHyphen(line.attacker), Modifier.realName(line.attacker), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         Text(line.move, style = MaterialTheme.typography.bodyMedium)
-        Text(line.range, style = NumberStyle.copy(fontSize = 18.sp))
+        Text(line.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
         KoVerdictBadge(line.badge, line.kind, compact = true)
     }
 }

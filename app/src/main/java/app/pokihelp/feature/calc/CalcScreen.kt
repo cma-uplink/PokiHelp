@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.animation.AnimatedVisibility
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -112,10 +116,11 @@ private val TOOL_VOXEL = 20.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
-    // Wraps instead of scrolling, so no chip (the selected one included) is ever cut off on a narrow screen or at large text.
-    FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = screenPadding()),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
+    // here (Damage, Reverse calc, Saved) come first, so the selected chip is always in view.
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         CalcTool.entries.forEach { t ->
             PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
@@ -172,20 +177,18 @@ fun CalcContent(
                     DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
                 }
                 FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
+                // Density pass: both at their own width (were two half-screen tiles), Save stays the primary look.
                 Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // On: the selected look (gold, check); a tap closes Compare.
                     val comparing = state.compare != null
                     PixelButton(
-                        "Compare", actions::onCompare, Modifier.weight(1f).semantics { selected = comparing },
+                        "Compare", actions::onCompare, Modifier.semantics { selected = comparing },
                         style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
                         icon = if (comparing) PixelIcons.check else PixelIcons.compare,
                     )
-                    PixelButton("Save", actions::onSave, Modifier.weight(1f), icon = PixelIcons.starFilled)
+                    PixelButton("Save", actions::onSave, icon = PixelIcons.starFilled)
                 }
-                Text(
-                    CALC_FOOTNOTE,
-                    card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                CalcFootnote(card)
             }
         }
     }
@@ -194,6 +197,18 @@ fun CalcContent(
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
         Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null })
         null -> {}
+    }
+}
+
+/** The long "not modelled" note, folded into one row that opens on tap. */
+@Composable
+private fun CalcFootnote(modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        ExpandRow(FOOTNOTE_TITLE, open, { open = !open }, "what the calc doesn't count")
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+            Text(CALC_FOOTNOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

@@ -10,7 +10,7 @@ import app.pokihelp.core.data.Stats
 
 // Previews only. A unit test checks the default calc matches the bundled data.
 internal val previewCalcData = GameData(
-    schemaVersion = 1, dataVersion = 0, generatedAt = "", showdownCommit = "", regulation = "Reg M-D",
+    schemaVersion = 2, dataVersion = 0, generatedAt = "", showdownCommit = "", regulation = "Reg M-D",
     rules = Rules(50, 32, 66),
     species = listOf(
         Species(

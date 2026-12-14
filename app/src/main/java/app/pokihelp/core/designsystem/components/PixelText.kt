@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -57,7 +58,12 @@ internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier:
         Image(
             rememberVectorPainter(art), null,
             Modifier.requiredSize(side).then(if (coloured && tint.isSpecified && tint.alpha < 1f) Modifier.alpha(tint.alpha) else Modifier),
-            colorFilter = if (!coloured && tint.isSpecified) ColorFilter.tint(tint) else null,
+            // Shaded arrows keep their light and shade: the tint multiplies their greys instead of filling them flat.
+            colorFilter = when {
+                coloured || !tint.isSpecified -> null
+                PixelIcons.isShaded(icon) -> ColorFilter.tint(tint, BlendMode.Modulate)
+                else -> ColorFilter.tint(tint)
+            },
         )
     }
 }

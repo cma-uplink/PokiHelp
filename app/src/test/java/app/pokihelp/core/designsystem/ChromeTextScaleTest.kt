@@ -21,11 +21,11 @@ class ChromeTextScaleTest {
         val d = PokiTypography.Default
         val k = chromeTextScale(1.3f)
         val t = d.withChromeScale(k)
-        assertEquals(14f * k, t.label.fontSize.value, 1e-4f)
+        assertEquals(13f * k, t.label.fontSize.value, 1e-4f)
         assertEquals(16f * k, t.label.lineHeight.value, 1e-4f)
-        assertEquals(13f * k, t.eyebrow.fontSize.value, 1e-4f)
-        assertEquals(22f * k, t.title.fontSize.value, 1e-4f)
-        assertEquals(28f * k, t.title.lineHeight.value, 1e-4f)
+        assertEquals(12f * k, t.eyebrow.fontSize.value, 1e-4f)
+        assertEquals(19f * k, t.title.fontSize.value, 1e-4f)
+        assertEquals(24f * k, t.title.lineHeight.value, 1e-4f)
         assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
         assertEquals(d.headline, t.headline)
         assertEquals(d.display, t.display)

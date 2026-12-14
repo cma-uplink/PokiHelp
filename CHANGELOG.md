@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0
+- Damage Calc fixes: Sturdy and Focus Sash now survive a hit from full HP (and say so); Parental Bond no longer doubles Endeavor, Fling or Solar Beam; an Air Balloon blocks every hit of a multi-hit Ground move; Knock Off on a Sitrus Berry holder stops the berry's heal; the HP bar starts from current HP; Torkoal, Pelipper, Tyranitar and other weather setters start with their weather ability; Megas in Counters hold their stone. The "Champions legal" tag on a Pokémon's page is easier to read.
+- Lighter, smaller text and tighter layouts across the app: headings are less bold, numbers are smaller, and buttons and chips are slimmer (still easy to tap).
+- The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
+- Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.
+- A Pokémon's page gets to the stats sooner: a smaller picture beside the name, types and "Champions legal" in one small row, a small Shiny toggle, and the Mega form bar only when there are forms. The stat picker is a slim bar.
+- A Pokémon's Stats tab, the Matchups cards, the team editor and Stat tiers are more compact.
+- Stat tiers: all seven stats in one bar, a small Highest/Lowest first switch above the numbers, a one-line note, and one scrolling row of Tailwind and Trick Room. The Choose Pokémon list uses the same slim rows as the Dex.
+- Home: Recent and favourites always shows whole Pokémon, never one cut off at the edge.
+- Compare redesigned: a compact header, a mirrored stat table (the higher number is marked), a two-row Speed table, and a tight damage-taken grid that shows only the types that matter, worst first, with a one-line summary of shared weaknesses.
+- Damage Calc now counts abilities, items like Air Balloon and resist berries, Knock Off's item bonus, Hex, Acrobatics, Facade, weight- and HP-based moves (Low Kick, Heavy Slam, Eruption, Reversal), current HP, status and accuracy. Pick each side's ability and any held item; "More conditions" sets status, current HP and things like Analytic or fainted allies.
+- The result card shows what changed the number ("Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3"), the KO chance once misses count ("With 80% accuracy: ..."), and why a move does nothing ("Levitate makes Rotom immune to Earthquake.").
+- Weather counts fully: Solar Beam is halved in rain, sand and snow; Sand Force, Solar Power, Protosynthesis and Quark Drive apply; Cloud Nine cancels the weather; Chlorophyll, Swift Swim, Sand Rush and Slush Rush change who moves first. Picking a Pokémon with Drought, Drizzle, Sand Stream, Snow Warning or a terrain Surge sets the field for you, with a note on the result card.
+- 2–5 hit moves use Showdown's odds by default (or pick 2, 3, 4 or 5 hits); Skill Link and Loaded Dice change them.
+- Abilities that are in Scarlet and Violet but not in Champions yet can still be tried in the Damage Calc. They are greyed and marked "Not in Champions yet" in the ability picker and the Dex, sorted after the rest, and a team that has one gets a warning.
+- Damage Calc is tighter: slimmer stat-point rows, a side-by-side Compare with a small Swap, a one-line speed note, one scrolling row of tools, and smaller Compare and Save buttons.
+- New hand-drawn 3D pixel icons for weak (a gold warning sign, with "!!" for ×4), resists (a blue shield, two shields for ×¼) and immune (a purple shield with a null sign), plus matching checks, crosses, info marks and stat arrows. They are sharper on every screen. The ×2, ×½, ×¼ and ×0 numbers in Compare, the Matchups cards, the type chart and the Home quiz now use crisp pixel numbers instead of blurry font fractions.
+
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
 - Move and ability pop-ups in the Dex now use the app's square-cornered sheet.

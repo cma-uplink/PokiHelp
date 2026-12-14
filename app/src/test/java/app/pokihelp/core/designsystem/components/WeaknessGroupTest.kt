@@ -19,4 +19,8 @@ class WeaknessGroupTest {
     @Test fun pillsUseTheMockText() {
         assertEquals(listOf("4×", "2×", "½", "¼", "0"), listOf(4.0, 2.0, 0.5, 0.25, 0.0).map { pillText(it) })
     }
+
+    @Test fun multipliersAreSpokenAsWords() {
+        assertEquals(listOf("4 times", "2 times", "1 time", "half", "quarter", "0 times"), listOf(4.0, 2.0, 1.0, 0.5, 0.25, 0.0).map { multiplierSpoken(it) })
+    }
 }

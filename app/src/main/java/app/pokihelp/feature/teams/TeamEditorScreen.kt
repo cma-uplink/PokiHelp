@@ -249,10 +249,10 @@ private fun SlotEditor(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
@@ -267,6 +267,8 @@ private fun SlotEditor(
                     PixelFilterChip(a.name, slot.ability == a.id, { actions.onAbility(index, a.id) })
                 }
             }
+            // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
+            view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
             ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { onPick(Sheet.ITEM) })
             NatureField(slot.nature, { onPick(Sheet.NATURE) })
         }
@@ -284,7 +286,7 @@ private fun SlotEditor(
                 PixelText("Level ${state.level} stats")
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
-                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(18f / 22f), t.table14) }
+                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(15f / 18f), t.table14) }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val availablePx = with(density) { maxWidth.roundToPx() }
                     val gapPx = with(density) { Spacing.xs.roundToPx() }
@@ -371,7 +373,7 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
                 PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
                 StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
             }
-            Text("Top Pokémon by usage, run through the counter finder. Abilities other than Intimidate are not modelled. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
+            Text("Top Pokémon by usage, run through the counter finder, counting abilities and items. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
             if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
             else if (threats == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }
@@ -429,7 +431,7 @@ private fun DefenseSections(g: DefenseGroups) {
     }
     // The shield key shows once, above the first chip row that uses it.
     val keyIn = listOf(g.even, g.resisted).firstOrNull { list -> list.any { it.immune > 0 } }
-    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success) }
+    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.immune, null, tint = MaterialTheme.pokiColors.success) }
     if (g.even.isNotEmpty()) DefenseSection("Even") {
         Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
         if (keyIn === g.even) ImmuneKey()
@@ -446,7 +448,7 @@ private fun DefenseSections(g: DefenseGroups) {
 /** Shield + "A member is immune.": the key for the shield after a chip. */
 @Composable
 private fun ImmuneKey() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-    PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
+    PixelIcon(PixelIcons.immune, null, tint = MaterialTheme.pokiColors.success)
     Text("A member is immune.", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
