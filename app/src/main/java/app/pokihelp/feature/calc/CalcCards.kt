@@ -62,6 +62,7 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -78,7 +79,7 @@ internal fun AttackerCard(
 ) {
     val side = state.inputs.attacker
     val physical = state.move.category == "Physical"
-    val stat = if (physical) Stat.ATK else Stat.SPA
+    val stat = offenseStat(state.move) // Body Press attacks with Def: its stat, SP and stepper are Def's
     SectionCard(title = null, modifier) {
         CardLabel("ATTACKER", VoxelIcons.calc) {
             // Placeholder: no live meta data yet, so there are no sets to fill in.
@@ -89,7 +90,7 @@ internal fun AttackerCard(
         }
         SpeciesRow(state.attacker, side, "${stat.short} ${state.attacker.stats[stat]}", onPickSpecies)
         MoveRow(state.move, onPickMove)
-        Stepper(if (physical) "Attack boost" else "Sp. Atk boost", side.boost, actions::onBoost)
+        Stepper(when (stat) { Stat.DEF -> "Defense boost"; Stat.ATK -> "Attack boost"; else -> "Sp. Atk boost" }, side.boost, actions::onBoost)
         MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.ATTACKER, Nature.entries[it]) }
         SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.ATTACKER, stat, it) })
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }

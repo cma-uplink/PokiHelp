@@ -7,12 +7,18 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Battler
-import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.HitRange
 import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.MULTI_HIT
+import app.pokihelp.core.domain.damage.MoveDamage
+import app.pokihelp.core.domain.damage.SPECIAL_MOVES
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.damage.VerdictKind
-import app.pokihelp.core.domain.damage.calcDamage
-import app.pokihelp.core.domain.damage.koChance
+import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.damage.koChanceHits
+import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.core.domain.damage.resolveMove
 import app.pokihelp.core.domain.damage.verdict
 import app.pokihelp.core.domain.damage.verdictKind
 import app.pokihelp.core.domain.statsAt50
@@ -36,6 +42,7 @@ data class Side(
     val boost: Int = 0,              // attack-stat stage from the stepper, -6..6
     val burned: Boolean = false,
     val intimidate: Boolean = false, // this Pokémon's Intimidate is active against the other side
+    val hits: Int? = null,           // multi-hit moves: the chosen hit count; null = the move's default
 )
 
 @Serializable
@@ -58,7 +65,7 @@ data class CalcUiState(
     val defender: SideView,
     val move: Move,
     val moves: List<MoveOption>,
-    val result: DamageResult,
+    val result: MoveDamage,
     val ko: KoResult?,
     val verdict: Verdict,
     val sentence: String,
@@ -69,6 +76,8 @@ data class CalcUiState(
     val attackerRoster: List<Species>,
     val canSwap: Boolean,
     val maxSpTotal: Int,
+    val hitRange: HitRange?, // null for one-hit moves; fixed two-hit moves have min == max, so the stepper shows only when min < max
+    val hits: Int,
 )
 
 fun itemName(data: GameData, id: String?): String = if (id == null) "No item" else data.itemsById[id]?.name ?: id
@@ -79,27 +88,21 @@ fun calcRoster(data: GameData): List<Species> =
 
 fun attackerRoster(data: GameData, roster: List<Species>): List<Species> = roster.filter { defaultMoveId(data, it) != null }
 
-/** Moves with special damage rules the engine models as one plain hit; listed but unsupported. champions.json has no multihit marker, so ids are listed by hand. */
-private val FORMULA_MOVES = setOf(
-    "scaleshot", "bulletseed", "rockblast", "iciclespear", "dualwingbeat", "tripleaxel", "doublehit", "dragondarts",
-    "populationbomb", "watershuriken", "pinmissile", "bonerush", "twinbeam", // multi-hit
-    "bodypress", "foulplay", "psyshock", "psystrike", "secretsword", // other stat
-    "facade",
-    "weatherball", "expandingforce", "risingvoltage", "terrainpulse", // weather and terrain
-)
-
-/** Damaging moves the species learns. basePower-0 and [FORMULA_MOVES] are listed but unsupported. */
+/** Damaging moves the species learns. basePower-0 moves (Low Kick, Heavy Slam...) are listed but unsupported. */
 fun moveOptions(data: GameData, species: Species): List<MoveOption> =
     species.learnset.mapNotNull(data.movesById::get)
         .filter { it.category != "Status" }
-        .map { MoveOption(it, supported = it.power > 0 && it.id !in FORMULA_MOVES) }
+        .map { MoveOption(it, supported = it.power > 0) }
         .sortedWith(compareBy({ !it.supported }, { it.move.name }))
 
-/** Strongest supported STAB move, preferring the category of the species' higher base attack stat (no preference on a tie); else the strongest supported move. Null when there is none (Ditto). */
+/**
+ * Strongest supported STAB move, preferring the category of the species' higher base attack stat (no preference on a tie); else the
+ * strongest supported move. Special moves are never picked: their listed power does not rank them. Null when there is none (Ditto).
+ */
 fun defaultMoveId(data: GameData, species: Species): String? {
     val b = species.baseStats
     val preferred = if (b.atk > b.spa) "Physical" else if (b.spa > b.atk) "Special" else null
-    return moveOptions(data, species).filter { it.supported }.map { it.move }
+    return moveOptions(data, species).filter { it.supported && it.move.id !in SPECIAL_MOVES }.map { it.move }
         .sortedWith(compareBy({ it.type !in species.types }, { preferred != null && it.category != preferred }, { -it.power }, { it.name }))
         .firstOrNull()?.id
 }
@@ -115,6 +118,7 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
         else -> null // leaving a Mega: its stone does not carry over
     },
     boost = 0,
+    hits = null,
     intimidate = with(species.abilities) { "intimidate" in listOf(slot0, slot1, hidden) },
 )
 
@@ -137,11 +141,12 @@ private fun physical(move: Move) = move.category == "Physical"
 private fun statsOf(data: GameData, side: Side, species: Species) =
     statsAt50(species.baseStats, side.sp, side.nature, data.rules.maxSpPerStat)
 
-/** The stepper boosts the move's attack stat; the defender's Intimidate adds Atk -1 on top. */
+/** The stepper boosts the move's attack stat; the defender's Intimidate adds Atk -1 on top (Body Press and Foul Play ignore it). */
 fun attackerBattler(data: GameData, side: Side, move: Move, opponentIntimidate: Boolean): Battler {
     val species = data.speciesById.getValue(side.speciesId)
     val boosts = HashMap<Stat, Int>()
-    if (side.boost != 0) boosts[if (physical(move)) Stat.ATK else Stat.SPA] = side.boost
+    // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
+    if (side.boost != 0 && move.id !in TARGET_ATTACK) boosts[offenseStat(move)] = side.boost
     if (opponentIntimidate) boosts.merge(Stat.ATK, -1, Int::plus)
     return Battler(
         types = species.types,
@@ -163,6 +168,26 @@ fun defenderBattler(data: GameData, side: Side): Battler {
         grounded = "Flying" !in species.types,
     )
 }
+
+/** No ally in Singles: Helping Hand and Friend Guard are off there. */
+fun calcField(inputs: CalcInputs): Field =
+    if (inputs.field.doubles) inputs.field else inputs.field.copy(helpingHand = false, friendGuard = false)
+
+/**
+ * [attacker]'s move into the live defender, exactly as the result card shows it (one path for the card, the item strip, compare,
+ * reverse calc and counters). [attacker] defaults to the live one. Foul Play's stepper is the target's Attack stage.
+ */
+fun damageOf(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker): MoveDamage {
+    val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
+    val d = inputs.defender
+    var defender = defenderBattler(data, d)
+    if (move.id in TARGET_ATTACK && attacker.boost != 0) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    return calcMoveDamage(attackerBattler(data, attacker, move, d.intimidate), defender, move, calcField(inputs), data.typeChart, attacker.hits)
+}
+
+/** KO chance of one use of [damage], looking [maxUses] uses ahead. */
+fun koOf(damage: MoveDamage, sitrus: Boolean, maxUses: Int = MAX_HITS): KoResult? =
+    koChanceHits(damage.hits.map { it.rolls }, damage.defenderHp, maxUses, sitrus)
 
 fun verdictOf(ko: KoResult?, immune: Boolean): Verdict = when {
     immune -> Verdict("No effect", VerdictKind.SURVIVES)
@@ -221,20 +246,21 @@ fun buildState(
     val d = inputs.defender
     val aSpecies = data.speciesById.getValue(a.speciesId)
     val dSpecies = data.speciesById.getValue(d.speciesId)
-    val move = data.movesById.getValue(requireNotNull(a.moveId) { "the attacker always has a move" })
-    val field = if (inputs.field.doubles) inputs.field else inputs.field.copy(helpingHand = false, friendGuard = false) // no ally in Singles
+    val raw = data.movesById.getValue(requireNotNull(a.moveId) { "the attacker always has a move" })
     val defender = defenderBattler(data, d)
     val sitrus = d.item == "sitrusberry"
-    fun run(item: String?): Pair<DamageResult, KoResult?> {
-        val r = calcDamage(attackerBattler(data, a.copy(item = item), move, d.intimidate), defender, move, field, data.typeChart)
-        return r to koChance(r.rolls, r.defenderHp, MAX_HITS, sitrus)
+    fun run(item: String?): Pair<MoveDamage, KoResult?> {
+        val r = damageOf(data, inputs, a.copy(item = item))
+        return r to koOf(r, sitrus)
     }
     val (result, ko) = run(a.item)
     val immune = result.effectiveness == 0.0
-    val strip = if (aSpecies.isMega) emptyList() else stripItems(physical(move)).map { id ->
+    val strip = if (aSpecies.isMega) emptyList() else stripItems(physical(raw)).map { id ->
         val (r, k) = run(id)
         ItemOption(id, itemName(data, id), r.minPercent, r.maxPercent, shortVerdict(k, immune))
     }
+    // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
+    val move = resolveMove(raw, attackerBattler(data, a, raw, d.intimidate), defender, calcField(inputs))
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item)),
@@ -252,5 +278,7 @@ fun buildState(
         attackerRoster = attackers,
         canSwap = d.moveId != null,
         maxSpTotal = data.rules.maxSpTotal,
+        hitRange = MULTI_HIT[raw.id],
+        hits = result.hits.size,
     )
 }

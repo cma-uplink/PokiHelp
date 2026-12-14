@@ -269,4 +269,19 @@ class CalcViewModelTest {
         assertEquals(1, saved.size)
         assertEquals(vm.state.value!!.inputs, decodeLastCalc(saved.single(), data))
     }
+
+    @Test fun hitsStepperClampsAndAMoveChangeResetsIt() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onMove("scaleshot")
+        assertEquals(3, vm.state.value!!.hits)
+        repeat(5) { vm.onHits(1) }
+        assertEquals(5, vm.state.value!!.hits)
+        repeat(9) { vm.onHits(-1) }
+        assertEquals(2, vm.state.value!!.hits)
+        vm.onMove("earthquake")
+        assertNull(vm.state.value!!.inputs.attacker.hits)
+        vm.onHits(1) // a one-hit move has no hit count
+        assertNull(vm.state.value!!.inputs.attacker.hits)
+    }
 }

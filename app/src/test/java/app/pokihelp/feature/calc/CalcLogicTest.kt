@@ -5,6 +5,9 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.HitRange
+import app.pokihelp.core.domain.damage.SPECIAL_MOVES
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.calcDamage
@@ -195,13 +198,18 @@ class CalcLogicTest {
         assertEquals("Singles", fieldSummary(Field(doubles = false, helpingHand = true, friendGuard = true), false))
     }
 
-    @Test fun formulaMovesAreUnsupported() {
+    @Test fun everySpecialMoveIsSupportedButNeverTheDefault() {
         val umbreon = species("umbreon")
-        assertEquals(false, moveOptions(data, umbreon).first { it.move.id == "foulplay" }.supported)
+        assertEquals(true, moveOptions(data, umbreon).first { it.move.id == "foulplay" }.supported)
         assertNotEquals("foulplay", defaultMoveId(data, umbreon))
         assertEquals("Not supported yet", moveLine(data.movesById.getValue("foulplay"), supported = false))
-        for (id in listOf("bulletseed", "bodypress", "facade", "weatherball", "terrainpulse"))
-            assertFalse(id, moveOptions(data, data.species.first { id in it.learnset }).first { it.move.id == id }.supported)
+        for (id in SPECIAL_MOVES.filter { it in data.movesById }) {
+            val learner = data.species.firstOrNull { id in it.learnset } ?: continue
+            assertTrue(id, moveOptions(data, learner).first { it.move.id == id }.supported)
+            assertFalse(id, defaultMoveId(data, learner)?.let { it in SPECIAL_MOVES } == true)
+        }
+        // Base-power-0 moves are not among the 24 and stay unsupported.
+        assertFalse(moveOptions(data, species("incineroar")).first { it.move.id == "lowkick" }.supported)
     }
 
     @Test fun defaultsSurviveMissingOtaIds() {
@@ -222,5 +230,52 @@ class CalcLogicTest {
         assertEquals("OHKO", badgeText(KoResult(1, 1.0)))
         assertEquals("2HKO", badgeText(KoResult(2, 1.0)))
         assertEquals("Safe", badgeText(null))
+    }
+
+    @Test fun bodyPressIgnoresIntimidateAndUsesTheStepper() {
+        val d = defaultInputs(data)
+        val i = d.copy(attacker = withSpecies(d.attacker, species("corviknight"), data).copy(moveId = "bodypress"))
+        val base = buildState(i, data)
+        assertEquals(base.result.rolls, buildState(i.copy(defender = i.defender.copy(intimidate = !i.defender.intimidate)), data).result.rolls)
+        assertTrue(buildState(i.copy(attacker = i.attacker.copy(boost = 2)), data).result.max > base.result.max)
+    }
+
+    @Test fun foulPlayStepperIsTheTargetsAttackStage() {
+        val d = defaultInputs(data)
+        val i = d.copy(attacker = withSpecies(d.attacker, species("umbreon"), data).copy(moveId = "foulplay"))
+        val base = buildState(i, data)
+        // Umbreon's own Attack SP don't matter; the stepper (the target's Attack stage) does.
+        assertEquals(base.result.rolls, buildState(i.copy(attacker = i.attacker.copy(sp = Stats(0, 32, 0, 0, 0, 0))), data).result.rolls)
+        assertTrue(buildState(i.copy(attacker = i.attacker.copy(boost = 1)), data).result.max > base.result.max)
+    }
+
+    @Test fun multiHitUsesTheHitCount() {
+        val d = defaultInputs(data)
+        val i = d.copy(attacker = d.attacker.copy(moveId = "scaleshot"))
+        val s = buildState(i, data)
+        assertEquals(HitRange(2, 5, 3), s.hitRange)
+        assertEquals(3, s.hits)
+        assertEquals(3, s.result.hits.size)
+        val five = buildState(i.copy(attacker = i.attacker.copy(hits = 5)), data)
+        assertEquals(5, five.hits)
+        assertTrue(five.result.max > s.result.max)
+        assertNull(buildState(d, data).hitRange)
+        assertEquals(1, buildState(d, data).hits)
+    }
+
+    @Test fun weatherBallShowsItsResolvedTypeAndPower() {
+        val d = defaultInputs(data)
+        val i = d.copy(attacker = withSpecies(d.attacker, species("pelipper"), data).copy(moveId = "weatherball"), field = Field(weather = Weather.RAIN))
+        val s = buildState(i, data)
+        assertEquals("weatherball", s.move.id)
+        assertEquals("Water", s.move.type)
+        assertEquals(100, s.move.power)
+        assertEquals("Normal", buildState(i.copy(field = Field()), data).move.type)
+    }
+
+    @Test fun damageOfIsTheResultCardsPath() {
+        val d = defaultInputs(data)
+        assertEquals(buildState(d, data).result, damageOf(data, d))
+        assertEquals(buildState(d, data).ko, koOf(damageOf(data, d), sitrus = true))
     }
 }

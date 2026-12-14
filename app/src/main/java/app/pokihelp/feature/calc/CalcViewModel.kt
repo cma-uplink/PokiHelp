@@ -33,6 +33,7 @@ interface CalcActions {
     fun onSpecies(side: CalcSide, id: String) {}
     fun onMove(id: String) {}
     fun onBoost(delta: Int) {}
+    fun onHits(delta: Int) {}
     fun onNature(side: CalcSide, nature: Nature) {}
     fun onSp(side: CalcSide, stat: Stat, value: Int) {}
     fun onItem(side: CalcSide, id: String?) {}
@@ -99,7 +100,12 @@ class CalcViewModel(
 
     override fun onMove(id: String) {
         if (_state.value?.moves?.none { it.move.id == id && it.supported } != false) return
-        editSide(CalcSide.ATTACKER) { it.copy(moveId = id) }
+        editSide(CalcSide.ATTACKER) { it.copy(moveId = id, hits = null) }
+    }
+
+    override fun onHits(delta: Int) {
+        val range = _state.value?.hitRange ?: return
+        editSide(CalcSide.ATTACKER) { it.copy(hits = ((it.hits ?: range.default) + delta).coerceIn(range.min, range.max)) }
     }
 
     override fun onBoost(delta: Int) = editSide(CalcSide.ATTACKER) { it.copy(boost = (it.boost + delta).coerceIn(-6, 6)) }

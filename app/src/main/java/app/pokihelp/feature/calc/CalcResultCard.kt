@@ -75,7 +75,7 @@ import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.formatPercent
-import app.pokihelp.core.domain.damage.DamageResult
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -159,7 +159,7 @@ private fun BigPercent(text: String, finalText: String, bigSp: Int) {
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
+private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val seg = hpSegments(r.min, r.max, r.defenderHp)
     val types = LocalPokiTypeColors.current
     val safe = types["grass"].accent
