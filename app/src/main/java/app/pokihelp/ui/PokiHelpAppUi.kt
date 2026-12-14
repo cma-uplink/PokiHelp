@@ -68,6 +68,7 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.ProvidePokiFeedback
 import app.pokihelp.core.designsystem.ProvideReducedMotion
+import app.pokihelp.core.designsystem.rememberChipSounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.PixelShapes
@@ -166,6 +167,7 @@ fun PokiHelpAppUi(container: AppContainer) {
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
+    val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false)
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -209,7 +211,7 @@ fun PokiHelpAppUi(container: AppContainer) {
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         PokiHelpTheme(darkTheme = dark) {
-          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = {}) {
+          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) {
             val tab = tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
