@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,7 +104,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     val spe = i.kind == StatKind.SPE
     LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         item {
-            SegmentedControl(listOf("All Pokémon", "My team"), if (i.teamMode) 1 else 0, { actions.onTeamMode(it == 1) }, Modifier.fillMaxWidth().padding(top = Spacing.md))
+            SegmentedControl(listOf("All Pokémon", "My team"), if (i.teamMode) 1 else 0, { actions.onTeamMode(it == 1) }, Modifier.fillMaxWidth().padding(top = Spacing.sm))
         }
         if (i.teamMode) {
             // No team: the toggles would do nothing, so only the way to make one shows.
@@ -111,7 +114,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
                 }
             } else {
                 item {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) })
                         PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
                         PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
@@ -132,23 +135,14 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
             }
         } else {
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
-                }
-            }
-            item {
-                // Trick Room forces turn order (slowest first), so the toggle shows "Lowest first" and ignores taps until it is off.
-                val forced = spe && i.trickRoom
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // All seven stats in one bar (it splits into rows by itself only when the width is short), then a one-line legend.
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     SegmentedControl(
-                        listOf("Highest first", "Lowest first"), if (i.lowestFirst || forced) 1 else 0,
-                        { if (!forced) actions.onLowestFirst(it == 1) }, Modifier.fillMaxWidth(),
+                        StatKind.entries.map { it.label }, i.kind.ordinal, { actions.onKind(StatKind.entries[it]) }, Modifier.fillMaxWidth(),
+                        showCheck = false, contentDescriptions = StatKind.entries.map { "Rank by ${it.spoken}" },
                     )
-                    if (forced) Text("Trick Room is on: slowest first.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(legend(i.kind), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            item {
-                Text(legend(i.kind), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item { PixelSearchBar(i.query, actions::onQuery, "Search Pokémon") }
             item {
@@ -157,7 +151,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
                 }
             }
             if (spe) item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelFilterChip("Tailwind (x2, all)", i.tailwind, { actions.onTailwind(!i.tailwind) })
                     PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
                 }
@@ -166,7 +160,11 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
                 // Opaque screen background, with the gap above/below inside it, so rows never show through.
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PinSummary(state, onAdjust = { adjust = true }, onPick = { picker = true })
-                    ColumnHeader(state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList())
+                    // Trick Room forces turn order (slowest first), so the sort toggle then reads "Slowest first" and is off.
+                    val forced = spe && i.trickRoom
+                    ColumnHeader(
+                        state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList(),
+                    ) { SortToggle(i.lowestFirst || forced, forced) { actions.onLowestFirst(!i.lowestFirst) } }
                 }
             }
             if (state.entries.isEmpty()) item {
@@ -184,10 +182,31 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     if (picker) PickerSheet(state.roster, { actions.onPin(it); picker = false }, { picker = false })
 }
 
-private fun legend(k: StatKind) = when (k) {
-    StatKind.BST -> "Base stat total (sum of the six base stats)."
-    StatKind.HP -> "Level-50 HP at 0 SP and 32 SP. HP has no nature."
-    else -> "Level-50 ${k.label} at 0 SP, 32 SP, and Max (32 SP with a +10% nature)."
+/** One short line under the stat bar (density pass; the long form lives in each row's spoken text). */
+internal fun legend(k: StatKind) = when (k) {
+    StatKind.BST -> "Sum of the six base stats."
+    StatKind.HP -> "Level 50, at 0 and 32 SP."
+    else -> "Level 50, at 0 SP, 32 SP and Max (+10%)."
+}
+
+private val StatKind.spoken get() = when (this) {
+    StatKind.HP -> "HP"; StatKind.ATK -> "Attack"; StatKind.DEF -> "Defense"; StatKind.SPA -> "Special Attack"
+    StatKind.SPD -> "Special Defense"; StatKind.SPE -> "Speed"; StatKind.BST -> "base stat total"
+}
+
+/** "▼ Highest first" as a small 48dp text toggle at the start of the column header; [forced] (Trick Room) shows it fixed. */
+@Composable
+private fun SortToggle(lowest: Boolean, forced: Boolean, onToggle: () -> Unit) {
+    val label = if (forced) "Slowest first" else if (lowest) "Lowest first" else "Highest first"
+    Row(
+        Modifier.heightIn(min = 48.dp)
+            .clickable(enabled = !forced, role = Role.Button, onClickLabel = if (lowest) "Show highest first" else "Show lowest first", onClick = onToggle)
+            .padding(end = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        PixelIcon(if (lowest) PixelIcons.arrowUp else PixelIcons.arrowDown, null)
+        PixelText(label, maxLines = Int.MAX_VALUE)
+    }
 }
 
 /** Summary of the pinned config, so the compared number is never ambiguous: "Garchomp · 32 SP · +10% · Scarf → 253". */
@@ -211,7 +230,8 @@ private fun PinSummary(state: SpeedUiState, onAdjust: () -> Unit, onPick: () -> 
     val pin = state.inputs.pin
     val sp = state.pinned
     if (pin == null || sp == null) {
-        PixelButton(emptyLabel, onPick, Modifier.fillMaxWidth())
+        // A compact button, not a full-width slab.
+        PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
         return
     }
     val text = pinSummary(sp.name, state.inputs.kind, pin, state.pinnedValue)
@@ -276,10 +296,14 @@ private fun orderText(o: Order, kind: StatKind) = when {
 }
 
 @Composable
-private fun ColumnHeader(labels: List<String>) = Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Spacer(Modifier.weight(1f))
+private fun ColumnHeader(labels: List<String>, lead: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.weight(1f)) { lead() }
     // Caption size so "32 SP" stays on one line at large text; if it still cannot, it wraps at the space rather than clipping.
-    labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End) }
+    Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End) }
+    }
 }
 
 private fun verdictIcon(o: Order, kind: StatKind) = when {
