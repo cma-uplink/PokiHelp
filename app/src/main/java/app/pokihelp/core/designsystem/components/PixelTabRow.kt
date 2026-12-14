@@ -19,10 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -98,7 +95,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         val natural = tabs.map { with(density) { maxOf(48.dp.toPx(), measurer.measure(it.uppercase(), style, maxLines = 1).size.width + 2 * TAB_PAD.toPx()) } }
         val fits = tabsFit(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, natural, scrollable, with(density) { 16.dp.toPx() })
         CompositionLocalProvider(LocalRippleConfiguration provides null) { // no rounded ripple on pixel chrome
-            if (!fits) ScrollingTabs(tabs, selected, onSelect, divider)
+            if (!fits) ScrollingTabs(tabs, natural, selected, onSelect, divider)
             else if (scrollable) PrimaryScrollableTabRow(selected, Modifier, containerColor = c.background, edgePadding = 16.dp, indicator = {}, divider = divider, tabs = content)
             else PrimaryTabRow(selected, Modifier, containerColor = c.background, indicator = {}, divider = divider, tabs = content)
         }
@@ -108,19 +105,16 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
 /** Tabs at natural width in a horizontal scroll, the selected one kept in view; the underline is drawn per tab as in the M3 row. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ScrollingTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, divider: @Composable () -> Unit) {
+private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: Int, onSelect: (Int) -> Unit, divider: @Composable () -> Unit) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val requesters = remember(tabs.size) { List(tabs.size) { BringIntoViewRequester() } }
     val scroll = rememberScrollState()
-    val lefts = remember(tabs.size) { FloatArray(tabs.size) }
-    val edge = with(LocalDensity.current) { 16.dp.toPx() }
     LaunchedEffect(selected) {
-        // Reduced motion: jump (no animated scroll); otherwise bring the tab into view with the default scroll animation.
-        if (reduced) {
-            repeat(2) { withFrameNanos { } } // tab offsets are measured only after the first layout
-            scroll.scrollTo((lefts.getOrElse(selected) { 0f } - edge).toInt().coerceAtLeast(0))
-        } else requesters.getOrNull(selected)?.bringIntoView()
+        // Reduced motion: jump (no animated scroll) so the tab sits one 16dp edge from the left. The tab starts at
+        // 16dp + the widths before it, so the target comes from the measured widths, with no wait for layout.
+        if (reduced) scroll.scrollTo(naturalPx.take(selected).sum().toInt())
+        else requesters.getOrNull(selected)?.bringIntoView()
     }
     Column {
         Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp).selectableGroup()) {
@@ -132,7 +126,7 @@ private fun ScrollingTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
                     label = "tabWipe",
                 )
                 Box(
-                    Modifier.bringIntoViewRequester(requesters[i]).onGloballyPositioned { lefts[i] = it.positionInParent().x }.height(48.dp).widthIn(min = 48.dp)
+                    Modifier.bringIntoViewRequester(requesters[i]).height(48.dp).widthIn(min = 48.dp)
                         .selectable(on, role = Role.Tab, onClick = { onSelect(i) })
                         .drawBehind {
                             val h = round(4.dp.toPx())
