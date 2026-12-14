@@ -177,7 +177,8 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
+        // weight(1f): on one line the stats sit at the row end; when wrapped they fill the line and stay end-aligned.
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(statLine, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold))
         }
@@ -234,7 +235,7 @@ private fun MenuField(label: String, value: String, options: List<String>, enabl
             Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, Modifier.widthIn(min = 72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    value, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
                 if (enabled) Icon(painterResource(R.drawable.ic_expand_more), null)
