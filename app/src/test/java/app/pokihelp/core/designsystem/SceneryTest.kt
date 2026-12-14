@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import app.pokihelp.core.designsystem.art.PixelArt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -31,6 +32,14 @@ class SceneryTest {
             assertEquals(SKY_STEPS, steps.size)
             assertEquals("$scene dark=$dark", p.sky, steps[0])
             assertEquals("$scene dark=$dark steps must differ", SKY_STEPS, steps.toSet().size)
+        }
+    }
+
+    /** Ground tips ('a') are lighter than their bases ('b') by day and by night alike. */
+    @Test fun groundALighterThanGroundBInBothThemes() {
+        for ((dark, _) in themes) for (scene in BackdropScene.entries) {
+            val p = scene.palette(dark)
+            assertTrue("$scene dark=$dark", p.groundA.luminance() > p.groundB.luminance())
         }
     }
 

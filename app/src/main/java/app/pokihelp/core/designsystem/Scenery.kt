@@ -107,35 +107,35 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
     /** Home: sky blue over grass tufts. */
     Meadow(
         BackdropPalette(Color(0xFFE5F0F5), Color(0xFFDDEAC2), Color(0xFFCADDAC)),
-        BackdropPalette(Color(0xFF15284C), Color(0xFF172E2A), Color(0xFF1D3A33)),
+        BackdropPalette(Color(0xFF15284C), Color(0xFF1D3A33), Color(0xFF172E2A)),
         meadowTile(),
     ),
 
     /** Dex: mint over checker floor tiles. */
     Lab(
         BackdropPalette(Color(0xFFE4F4EB), Color(0xFFF5F0E4), Color(0xFFE5DFCC)),
-        BackdropPalette(Color(0xFF0F3036), Color(0xFF171B3E), Color(0xFF1F2450)),
+        BackdropPalette(Color(0xFF0F3036), Color(0xFF1F2450), Color(0xFF171B3E)),
         labTile(),
     ),
 
     /** Calc: warm orange over a court line and gravel. */
     Arena(
         BackdropPalette(Color(0xFFFAE5CF), Color(0xFFF0E5D1), Color(0xFFE3D2B4)),
-        BackdropPalette(Color(0xFF3A2318), Color(0xFF1F1A33), Color(0xFF2A2240)),
+        BackdropPalette(Color(0xFF3A2318), Color(0xFF2A2240), Color(0xFF1F1A33)),
         arenaTile(),
     ),
 
     /** Teams: lavender over pennant bunting on a rope. */
     Camp(
         BackdropPalette(Color(0xFFF0ECF7), Color(0xFFF6DBD5), Color(0xFFE0D3B6)),
-        BackdropPalette(Color(0xFF281E4E), Color(0xFF3A2148), Color(0xFF2C2A58)),
+        BackdropPalette(Color(0xFF281E4E), Color(0xFF2C2A58), Color(0xFF3A2148)),
         campTile(),
     ),
 
     /** Meta: gold over bleacher steps. */
     Stadium(
         BackdropPalette(Color(0xFFFBE9BA), Color(0xFFEFE4C9), Color(0xFFDFD0AE)),
-        BackdropPalette(Color(0xFF38300F), Color(0xFF1E2148), Color(0xFF282C58)),
+        BackdropPalette(Color(0xFF38300F), Color(0xFF282C58), Color(0xFF1E2148)),
         stadiumTile(),
     );
 
