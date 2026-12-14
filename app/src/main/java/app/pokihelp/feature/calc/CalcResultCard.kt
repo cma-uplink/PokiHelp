@@ -113,7 +113,8 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .clickable(role = Role.Button) { showRolls = !showRolls }
-                    .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
+                    .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" }
+                    .padding(vertical = 8.dp), // keeps a wrapped label off the card's bottom edge
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("All 16 damage rolls", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
