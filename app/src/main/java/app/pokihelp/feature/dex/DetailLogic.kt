@@ -10,7 +10,6 @@ import app.pokihelp.core.domain.GROUP_ORDER
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
-import app.pokihelp.core.domain.defensiveMatchups
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.core.domain.weaknessGroups
 import java.util.Locale
@@ -119,9 +118,12 @@ fun statRows(species: Species, sp: Stats, plus: Stat?, minus: Stat?, maxSpPerSta
     return Stat.entries.map { StatRow(it, now[it], zero[it], species.baseStats[it]) }
 }
 
-/** All five groups in [GROUP_ORDER], empty ones kept so the tab can say "None" (v1 matchups mock). */
-fun matchupGroups(chart: TypeChart, types: List<String>): List<Pair<Double, List<String>>> {
-    val found = weaknessGroups(defensiveMatchups(chart, types)).toMap()
+/**
+ * All five groups in [GROUP_ORDER], empty ones kept so the tab can say "None" (v1 matchups mock). Counts an ability only when
+ * every ability the species can have does it ([damageTaken]), the same rule as Compare.
+ */
+fun matchupGroups(chart: TypeChart, species: Species): List<Pair<Double, List<String>>> {
+    val found = weaknessGroups(ALL_TYPES.associateWith { damageTaken(chart, species, it) }).toMap()
     return GROUP_ORDER.map { it to found[it].orEmpty() }
 }
 
@@ -193,7 +195,7 @@ fun buildDetail(
         spLeft = data.rules.maxSpTotal - inputs.sp.total,
         maxSpPerStat = data.rules.maxSpPerStat,
         maxSpTotal = data.rules.maxSpTotal,
-        matchups = matchupGroups(data.typeChart, species.types),
+        matchups = matchupGroups(data.typeChart, species),
         moves = moves,
         shownMoves = filterMoves(moves, inputs.moveType, inputs.categories),
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },

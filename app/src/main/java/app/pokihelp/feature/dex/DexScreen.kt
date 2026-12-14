@@ -87,6 +87,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
@@ -96,15 +98,27 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
 
 @Composable
-fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier, searchRequests: Flow<String> = emptyFlow()) {
+fun DexScreen(
+    data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
+    searchRequests: Flow<String> = emptyFlow(), focusRequests: Flow<Unit> = emptyFlow(),
+) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
+    // The Search app shortcut focuses the box and raises the keyboard.
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequests) {
+        focusRequests.collect {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     val recents = rememberRecentSearches()
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
-        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear,
+        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focus = focus,
     )
 }
 
@@ -123,6 +137,7 @@ fun DexContent(
     recentSearches: List<String> = emptyList(),
     onSearchUsed: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
+    focus: FocusRequester? = null,
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -145,7 +160,7 @@ fun DexContent(
             VoxelIcon(VoxelIcons.dex, null)
             PixelSearchBar(
                 f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f), onSearch = { onSearchUsed(f.query) },
-                onFocusChange = { focused = it },
+                focusRequester = focus, onFocusChange = { focused = it },
             )
             // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
             DisposableEffect(Unit) { onDispose { focused = false } }

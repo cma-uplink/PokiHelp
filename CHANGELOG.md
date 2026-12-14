@@ -4,6 +4,9 @@
 - Smarter search on Home and in the Dex: small typos still find the right Pokémon ("garchmp", "charizrd", "pikchu"), with exact matches shown first. Type filters straight into the box, like "type:fire speed>100 move:protect ability:intimidate", or use the new Filters button in the Dex to add stat, move and ability filters. On Home, a filtered search shows the strongest matches first, says how many there are, and has an "Open in Dex" link for the full list. Active filters show as chips you can tap to remove, and the box remembers your last 8 searches (with Clear all).
 - The Pokémon, move, item and ability pickers in Teams and the Damage Calc, and the Stat tiers search, forgive small typos too.
 - Item picker: the four Mega Stones that are not in Champions yet (Darkranite, Magearnite, Zeraorite and Zygardite) are greyed out, marked "Not in Champions yet" and can't be picked. A team that holds one gets a warning.
+- Compare two Pokémon: on any Pokémon's page, tap Compare and pick a second one. See their base stats side by side (the higher one is marked), who is faster at level 50, their abilities and which attack types hurt each. Swap sides or change either Pokémon any time.
+- App icon shortcuts: press and hold the PokiHelp icon to jump straight to Search, the Damage Calc or your Teams.
+- A Pokémon's Matchups tab now counts an ability when every ability it can have does the same thing, like Levitate on Rotom-Wash or Flygon.
 
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.
