@@ -13,6 +13,27 @@ object Spacing {
     val screen = 16.dp
 }
 
+/** Stage-2 compact density (spec §6): tighter chrome; touch targets stay 48dp and body text stays >= 14sp. */
+object Dense {
+    val cardPad = 12.dp
+    val cardPadNarrow = 8.dp
+    val cardGap = 8.dp
+    val headerGap = 4.dp
+    val rowMin = 48.dp
+    val spriteRowMin = 56.dp
+    val listSprite = 48.dp
+    /** Visible filter-chip tile; minimumInteractiveComponentSize keeps the target at 48dp. */
+    val chipTile = 32.dp
+    /** Visible icon-button tile; the target stays 48dp. */
+    val iconTile = 40.dp
+    val glyph = 16.dp
+    val glyphButton = 24.dp
+    val voxel = 28.dp
+    val emptyArt = 48.dp
+    val searchHeight = 48.dp
+    val topBar = 56.dp
+}
+
 object Motion {
     val standard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     const val standardMs = 300

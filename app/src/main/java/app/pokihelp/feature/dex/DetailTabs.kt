@@ -1,5 +1,19 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,31 +28,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.NumberStyle
@@ -52,15 +60,22 @@ import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
-import java.util.Locale
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.components.VoxelIcon
+import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            VoxelIcon(VoxelIcons.meta, null)
             Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -71,11 +86,11 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             Text("${state.bst}", style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold))
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = 8.dp),
+            "Stat Points (SP)", Modifier.padding(top = 8.dp), icon = VoxelIcons.tiers,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ info = !info }) {
-                        Icon(painterResource(R.drawable.ic_info), if (info) "Hide what SP means" else "What are Stat Points?")
+                    IconButton({ info = !info }, shape = PixelShapes.c4) {
+                        PixelIcon(PixelIcons.info, if (info) "Hide what SP means" else "What are Stat Points?", size = Dense.glyphButton)
                     }
                     Text(spHeader(selected), style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
                 }
@@ -109,31 +124,59 @@ private fun StatLine(row: StatRow, accent: Color) {
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(row.stat.short, Modifier.width(36.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(row.stat.short, Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "${row.value}", Modifier.width(40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+            "${row.value}", Modifier.widthIn(min = 40.dp), style = NumberStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
         StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
-        Text("${row.base}", Modifier.width(36.dp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        Text("${row.base}", Modifier.widthIn(min = 36.dp), style = NumberStyle.copy(fontSize = 14.sp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }
 
-/** Six equal boxes as in the mock; a SegmentedControl ellipsizes "SpA" on 360dp phones. */
+/** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
+private val STAT_PICKER_STEPS = listOf(16, 14, 12)
+private val STAT_PICKER_GAP = 6.dp
+/** Inside each box: 1dp border and 4dp padding a side. */
+private val STAT_PICKER_SIDE = 5.dp
+
+/** (label size index, columns): the biggest size whose widest label fits six across, else the biggest that fits three across. */
+internal fun statPickerFit(widestPx: List<Int>, sixCellPx: Int, threeCellPx: Int): Pair<Int, Int> {
+    val six = firstFitting(widestPx, sixCellPx)
+    if (six >= 0) return six to 6
+    return firstFitting(widestPx, threeCellPx).let { if (it >= 0) it else widestPx.lastIndex } to 3
+}
+
+/** Six equal boxes as in the mock; labels step down to stay whole, then the boxes go 3 + 3 (never a mid-word break). */
 @Composable
 private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Stat.entries.forEach { s ->
-            val on = s == selected
-            Surface(
-                selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = MaterialTheme.shapes.small,
-                color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(s.short, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.Bold else null)
+    val measurer = rememberTextMeasurer()
+    val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) // the selected label is bold, so measure bold
+    val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / 16f) } }
+    val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short.uppercase(), st, softWrap = false, maxLines = 1).size.width } } }
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val (styleIndex, cols) = with(density) {
+            fun cell(n: Int) = (constraints.maxWidth - STAT_PICKER_GAP.roundToPx() * (n - 1)) / n - (STAT_PICKER_SIDE * 2).roundToPx()
+            statPickerFit(widest, cell(6), cell(3))
+        }
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
+            Stat.entries.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(STAT_PICKER_GAP)) {
+                    row.forEach { s ->
+                        val on = s == selected
+                        Surface(
+                            selected = on, onClick = { onSelect(s) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = MaterialTheme.shapes.small,
+                            color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                                Text(s.short, style = styles[styleIndex], fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -146,29 +189,29 @@ private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
 internal fun UsageTab(usage: UsageView?, name: String) {
     if (usage == null) {
         EmptyState(
-            R.drawable.ic_insights, "No usage stats for $name yet",
+            BittoPose.Sleeping, "No usage stats for $name yet",
             "Live ladder and tournament numbers arrive with Meta. The design's sample covers base Garchomp only.",
         )
         return
     }
     var source by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Surface(
             Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(usageHeadline(usage.ladderUsage), style = MaterialTheme.typography.titleMedium)
                 Text("When brought, it wins ${formatPercent(usage.winRate)} of its games.", style = MaterialTheme.typography.bodyMedium)
             }
         }
         SampleNote()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(usage.regulation.uppercase(Locale.ROOT), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.width(232.dp), showCheck = false)
+        Column {
+            SectionHeader(usage.regulation, icon = VoxelIcons.regulation)
+            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
         }
         if (source == 1) {
-            EmptyState(R.drawable.ic_trophy, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
+            EmptyState(BittoPose.Sleeping, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
         } else {
             UsageBar("Usage", usage.ladderUsage)
             UsageBar("Brought to battle when on a team", usage.brought)
@@ -183,17 +226,17 @@ internal fun UsageTab(usage: UsageView?, name: String) {
             }
         }
         SectionCard("Usage trend") {
-            EmptyState(R.drawable.ic_insights, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
+            EmptyState(BittoPose.Thinking, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
         }
         SectionCard("Common teammates") {
-            EmptyState(R.drawable.ic_groups, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
+            EmptyState(BittoPose.NoTeams, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
         }
     }
 }
 
 @Composable
 private fun SampleNote() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Sample numbers from the design handoff, not live data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -205,7 +248,7 @@ private fun BuildMove(move: Move) {
             Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Box(Modifier.size(8.dp).background(dot, RectangleShape))
             Text(move.name, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -215,16 +258,16 @@ private fun BuildMove(move: Move) {
 @Composable
 internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
     EmptyState(
-        R.drawable.ic_shield, "Counters arrive with Meta data",
+        BittoPose.Thinking, "Counters arrive with Meta data",
         "PokiHelp will rank the Pokémon that beat $name once live usage data is in. Until then, Matchups shows its type weaknesses.",
-        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp)) { Text("See matchups") } },
+        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("See matchups") } },
     )
 }
 
 /** Spec 6.2: type-only matchups, with a note that abilities aren't applied. */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text("Damage taken by $name", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         groups.forEach { (m, types) -> WeaknessGroup(m, types) }
         val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }

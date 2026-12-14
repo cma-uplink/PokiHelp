@@ -1,39 +1,166 @@
 package app.pokihelp.core.designsystem
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
+
 val PokiLightColors = lightColorScheme(
-    primary = Color(0xFF545A92), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE0E0FF), onPrimaryContainer = Color(0xFF3D4279),
-    secondary = Color(0xFF5C5D72), secondaryContainer = Color(0xFFE1E0F9), onSecondaryContainer = Color(0xFF444559),
-    tertiary = Color(0xFF78536B), onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFD7EF), onTertiaryContainer = Color(0xFF5E3C53),
-    error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF93000A),
-    background = Color(0xFFFBF8FF), onBackground = Color(0xFF1B1B21),
-    surface = Color(0xFFFBF8FF), onSurface = Color(0xFF1B1B21), onSurfaceVariant = Color(0xFF46464F),
-    outline = Color(0xFF777680), outlineVariant = Color(0xFFC7C5D0),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF5F2FA),
-    surfaceContainer = Color(0xFFEFEDF4), surfaceContainerHigh = Color(0xFFEAE7EF),
-    surfaceContainerHighest = Color(0xFFE4E1E9),
-    inverseSurface = Color(0xFF303036), inverseOnSurface = Color(0xFFF2EFF7), inversePrimary = Color(0xFFBDC2FF),
+    primary = Color(0xFF8F4400),
+    onPrimary = Color(0xFFFFF9EC),
+    primaryContainer = Color(0xFFFFC83D),
+    onPrimaryContainer = Color(0xFF2A1F35),
+    secondary = Color(0xFF00617F),
+    onSecondary = Color(0xFFFFF9EC),
+    secondaryContainer = Color(0xFF8FE0FA),
+    onSecondaryContainer = Color(0xFF062A38),
+    tertiary = Color(0xFFA3204F),
+    onTertiary = Color(0xFFFFF9EC),
+    tertiaryContainer = Color(0xFFFFC1D4),
+    onTertiaryContainer = Color(0xFF3D0A1E),
+    error = Color(0xFFB42318),
+    onError = Color(0xFFFFF9EC),
+    errorContainer = Color(0xFFFFC7BF),
+    onErrorContainer = Color(0xFF410603),
+    background = Color(0xFFF6ECD6),
+    surface = Color(0xFFF6ECD6),
+    onSurface = Color(0xFF2A1F35),
+    onBackground = Color(0xFF2A1F35),
+    surfaceVariant = Color(0xFFD8C49C),
+    surfaceTint = Color(0xFFF6ECD6),
+    onSurfaceVariant = Color(0xFF5A4C62),
+    outline = Color(0xFF2A1F35),
+    outlineVariant = Color(0xFFB8A585),
+    scrim = Color(0xFF2A1F35),
+    inverseSurface = Color(0xFF2A1F35),
+    inverseOnSurface = Color(0xFFF6ECD6),
+    inversePrimary = Color(0xFFFFC83D),
+    surfaceContainerLowest = Color(0xFFFFF9EC),
+    surfaceContainerLow = Color(0xFFF1E4C8),
+    surfaceContainer = Color(0xFFEADBBB),
+    surfaceContainerHigh = Color(0xFFE2D0AC),
+    surfaceContainerHighest = Color(0xFFD8C49C),
+)
+
+val PokiLightExtended = PokiExtendedColors(
+    success = Color(0xFF1C6E31),
+    onSuccess = Color(0xFFFFF9EC),
+    successContainer = Color(0xFFB6EBC1),
+    onSuccessContainer = Color(0xFF08300F),
+    warning = Color(0xFF7A5300),
+    onWarning = Color(0xFFFFF9EC),
+    warningContainer = Color(0xFFFFE07D),
+    onWarningContainer = Color(0xFF3A2900),
+    shadow = Color(0xFF2A1F35),
+    cardShadow = Color(0xFFC7B28A),
+    bevelHi = Color(0x8CFFFFFF),
+    bevelLo = Color(0x1F000000),
+    slabFill = Color(0xFFFFF9EC), slabHi = Color(0xFFFFFFFF), slabStep1 = Color(0xFFD8C49C), slabStep2 = Color(0xFFB8A585),
+    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
+    navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
+    cardEdge = Color.Unspecified, selectedGlow = Color.Unspecified,
 )
 
 val PokiDarkColors = darkColorScheme(
-    primary = Color(0xFFBDC2FF), onPrimary = Color(0xFF262B61),
-    primaryContainer = Color(0xFF3D4279), onPrimaryContainer = Color(0xFFE0E0FF),
-    secondary = Color(0xFFC4C4DD), secondaryContainer = Color(0xFF444559), onSecondaryContainer = Color(0xFFE1E0F9),
-    tertiary = Color(0xFFE7B9D5), onTertiary = Color(0xFF45263C),
-    tertiaryContainer = Color(0xFF5E3C53), onTertiaryContainer = Color(0xFFFFD7EF),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF131318), onBackground = Color(0xFFE4E1E9),
-    surface = Color(0xFF131318), onSurface = Color(0xFFE4E1E9), onSurfaceVariant = Color(0xFFC7C5D0),
-    outline = Color(0xFF91909A), outlineVariant = Color(0xFF46464F),
-    surfaceContainerLowest = Color(0xFF0D0E13), surfaceContainerLow = Color(0xFF1B1B21),
-    surfaceContainer = Color(0xFF1F1F25), surfaceContainerHigh = Color(0xFF2A292F),
-    surfaceContainerHighest = Color(0xFF34343A),
-    inverseSurface = Color(0xFFE4E1E9), inverseOnSurface = Color(0xFF303036), inversePrimary = Color(0xFF545A92),
+    primary = Color(0xFFFFC83D),
+    onPrimary = Color(0xFF1C1405),
+    primaryContainer = Color(0xFFFFC83D),
+    onPrimaryContainer = Color(0xFF1C1405),
+    secondary = Color(0xFF6EDAFF),
+    onSecondary = Color(0xFF04212C),
+    secondaryContainer = Color(0xFF16496A),
+    onSecondaryContainer = Color(0xFFC8F2FF),
+    tertiary = Color(0xFFFF86B0),
+    onTertiary = Color(0xFF330716),
+    tertiaryContainer = Color(0xFF5E2040),
+    onTertiaryContainer = Color(0xFFFFD9E6),
+    error = Color(0xFFFF7466),
+    onError = Color(0xFF2B0402),
+    errorContainer = Color(0xFF621A14),
+    onErrorContainer = Color(0xFFFFDAD4),
+    background = Color(0xFF0C0D26),
+    surface = Color(0xFF0C0D26),
+    onSurface = Color(0xFFF6EEDA),
+    onBackground = Color(0xFFF6EEDA),
+    surfaceVariant = Color(0xFF323866),
+    surfaceTint = Color(0xFF0C0D26),
+    onSurfaceVariant = Color(0xFFCACDEB),
+    outline = Color(0xFF04051A),
+    outlineVariant = Color(0xFF3E4580),
+    scrim = Color(0xFF04051A),
+    inverseSurface = Color(0xFFF6EEDA),
+    inverseOnSurface = Color(0xFF0C0D26),
+    inversePrimary = Color(0xFF8F4400),
+    surfaceContainerLowest = Color(0xFF07081C),
+    surfaceContainerLow = Color(0xFF1A1D40),
+    surfaceContainer = Color(0xFF20244B),
+    surfaceContainerHigh = Color(0xFF282D58),
+    surfaceContainerHighest = Color(0xFF323866),
 )
+
+val PokiDarkExtended = PokiExtendedColors(
+    success = Color(0xFF62E080),
+    onSuccess = Color(0xFF062B10),
+    successContainer = Color(0xFF17502A),
+    onSuccessContainer = Color(0xFFCFF7D7),
+    warning = Color(0xFFFFD447),
+    onWarning = Color(0xFF2A1F00),
+    warningContainer = Color(0xFF57440B),
+    onWarningContainer = Color(0xFFFFEFB5),
+    shadow = Color(0xFF04051A),
+    cardShadow = Color(0xFF04051A),
+    bevelHi = Color(0x24FFFFFF),
+    bevelLo = Color(0x59000000),
+    slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF0B0D26),
+    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
+    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
+    cardEdge = Color(0xFF5C64C0), selectedGlow = Color(0xFFFFE38A),
+)
+
+/** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
+@Immutable
+data class PokiExtendedColors(
+    val success: Color, val onSuccess: Color, val successContainer: Color, val onSuccessContainer: Color,
+    val warning: Color, val onWarning: Color, val warningContainer: Color, val onWarningContainer: Color,
+    val shadow: Color, val cardShadow: Color, val bevelHi: Color, val bevelLo: Color,
+    val slabFill: Color, val slabHi: Color, val slabStep1: Color, val slabStep2: Color,
+    val accentHi: Color, val accentStep1: Color, val accentStep2: Color,
+    val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
+    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
+    /** 1dp line inside a card's top border (night only); [selectedGlow]: 1dp hard ring outside a selected item (night only). */
+    val cardEdge: Color, val selectedGlow: Color,
+)
+
+val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
+
+val MaterialTheme.pokiColors: PokiExtendedColors @Composable get() = LocalPokiExtendedColors.current
+
+/** Fixed HP bar colors; the bar sits on the gold card in both themes. */
+object HpBarColors {
+    val Track = Color(0xFF3A2F4A)
+    val HpLeft = Color(0xFF4CC764)
+    val RollA = Color(0xFFFFD447)
+    val RollB = Color(0xFFB88A00)
+    val Ink = Color(0xFF1C1428)
+}
+
+/** Each bottom-bar tab's own colour: the active pedestal (spec §2.3). Same in both themes. */
+object PokiNavAccents {
+    val home = Color(0xFFFF5A5F)
+    val dex = Color(0xFF4C8DFF)
+    val calc = Color(0xFFFFC83D)
+    val teams = Color(0xFF4CC764)
+    val meta = Color(0xFFB07CFF)
+}
+
+/** Home quick-tool accents for the two tools that have no tab (Calc and Teams use PokiNavAccents). Same in both themes. */
+object PokiToolAccents {
+    val tiers = Color(0xFF2EC4B6)
+    val types = Color(0xFFFF8A3D)
+}

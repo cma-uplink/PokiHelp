@@ -1,5 +1,9 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.foundation.layout.imePadding
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,26 +17,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -40,15 +42,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.R
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.Spacing
+import androidx.compose.foundation.layout.PaddingValues
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.MetaSnapshot
-import app.pokihelp.core.data.sample.SampleRepository
-import app.pokihelp.core.data.sample.SampleTeam
-import app.pokihelp.core.data.sample.UsageEntry
+import app.pokihelp.core.designsystem.PokiNavAccents
+import app.pokihelp.core.designsystem.PokiToolAccents
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -71,15 +77,23 @@ fun HomeScreen(
     onOpenRegulation: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenPokemon: (String) -> Unit,
+    onOpenTeam: (String) -> Unit,
+    onOpenTeams: () -> Unit,
+    onOpenCalc: () -> Unit,
+    onOpenSpeed: () -> Unit,
+    onOpenTypeChart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val vm: HomeViewModel = viewModel(
         key = "home-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                HomeViewModel(data, SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }, container.updates)
+                HomeViewModel(
+                    data, container.updates, container.teams.teams,
+                    container.preferences.recentSpecies, container.preferences.favoriteSpecies, container.preferences.lastCalc,
+                    container.preferences.format,
+                )
             }
         },
     )
@@ -93,9 +107,10 @@ fun HomeScreen(
         }
     }
     HomeContent(
-        state, vm::onQuery, vm::onMetaSource, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
+        state, vm::onQuery, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
         onOpenRegulation, onMessage, focus, modifier,
-        onOpenPokemon = onOpenPokemon,
+        onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
+        onOpenCalc = onOpenCalc, onOpenSpeed = onOpenSpeed, onOpenTypeChart = onOpenTypeChart,
     )
 }
 
@@ -103,7 +118,6 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     onQuery: (String) -> Unit,
-    onMetaSource: (MetaSource) -> Unit,
     onQuizAnswer: (Double) -> Unit,
     onUpdate: () -> Unit,
     onConfirmInstall: () -> Unit,
@@ -113,63 +127,90 @@ fun HomeContent(
     focus: FocusRequester,
     modifier: Modifier = Modifier,
     onOpenPokemon: (String) -> Unit = {},
+    onOpenTeam: (String) -> Unit = {},
+    onOpenTeams: () -> Unit = {},
+    onOpenCalc: () -> Unit = {},
+    onOpenSpeed: () -> Unit = {},
+    onOpenTypeChart: () -> Unit = {},
 ) {
+    val pad = screenPadding()
     if (state.loading) {
-        Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), CircleShape)
+        Column(modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            SkeletonBlock(Modifier.fillMaxWidth().height(56.dp), PixelShapes.c4)
             SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
             SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
         }
         return
     }
     val searching = state.query.isNotBlank()
-    val h = Modifier.padding(horizontal = 16.dp)
-    Column(modifier.fillMaxSize()) {
-    Box(h.padding(top = 4.dp, bottom = 8.dp)) { SearchBar(state.query, onQuery, focus) }
-    LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
-        if (searching) {
-            val r = state.results
-            if (r != null && r.isEmpty) item {
-                EmptyState(R.drawable.ic_search, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
-            } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
-            return@LazyColumn
+    val h = Modifier.padding(horizontal = pad)
+    Column(modifier.fillMaxSize().imePadding()) {
+        Box(h.padding(top = Spacing.xs, bottom = Spacing.sm)) { SearchBar(state.query, onQuery, focus) }
+        LazyColumn(
+            Modifier.weight(1f), contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
+            if (searching) {
+                val r = state.results
+                if (r != null && r.isEmpty) item {
+                    EmptyState(BittoPose.NoResults, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
+                } else if (r != null) searchGroups(r, h, onOpenPokemon) { onMessage("Details arrive with the Dex") }
+                return@LazyColumn
+            }
+            item { RegulationStrip(state.regulation, state.rules, onOpenRegulation, h) }
+            item { ContinueCalcCard(state.lastCalc, onOpenCalc, h) }
+            item {
+                QuickTools(
+                    listOf(
+                        QuickTool("Calc", "Damage calc", VoxelIcons.calc, PokiNavAccents.calc, onOpenCalc),
+                        QuickTool("Tiers", "Stat tiers", VoxelIcons.tiers, PokiToolAccents.tiers, onOpenSpeed),
+                        QuickTool("Teams", "Team builder", VoxelIcons.teams, PokiNavAccents.teams, onOpenTeams),
+                        QuickTool("Types", "Type chart", VoxelIcons.types, PokiToolAccents.types, onOpenTypeChart),
+                    ),
+                    h,
+                )
+            }
+            item {
+                Column {
+                    SectionHeader("My teams", h, icon = VoxelIcons.teams)
+                    TeamsRow(state.teams, onOpenTeam, onOpenTeams, pad)
+                }
+            }
+            item {
+                Column {
+                    SectionHeader("Recent and favourites", h, icon = VoxelIcons.dex)
+                    PokemonShelf(state.recent, state.favorites, onOpenPokemon, pad)
+                }
+            }
+            state.quiz?.let { q ->
+                item {
+                    Column(h) {
+                        SectionHeader("Daily quiz", icon = VoxelIcons.types)
+                        QuizCard(q, state.quizAnswer, onQuizAnswer)
+                    }
+                }
+            }
         }
-        item { RegulationCard(state.regulation, state.rules, onOpenRegulation, h) }
-        state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById, h) } }
-        state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
-        item { SectionHeader("My teams", h) }
-        item { TeamsRow(state.sampleTeam, state.speciesById) { onMessage("Team builder arrives soon") } }
-        item { SectionHeader("Learn", h) }
-        item { Box(h) { LearnGrid { onMessage("Guides arrive soon") } } }
-        item { SectionHeader("Latest tournament", h) }
-        item { Box(h) { TournamentCard() } }
-    }
     }
 }
 
 @Composable
-private fun SectionHeader(text: String, modifier: Modifier) =
-    Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-
-@Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
-    TextField(
-        value = query, onValueChange = onQuery,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus),
-        placeholder = { Text("Search Pokémon, moves, abilities, items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-        trailingIcon = if (query.isNotEmpty()) ({
-            IconButton({ onQuery("") }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
-        }) else null,
-        singleLine = true, shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-        ),
-    )
+    // Never ellipsize or clip: measure the hints up front and use the longest that fits one line, "Search" as the floor.
+    val hints = listOf("Search Pokémon, moves, abilities, items", "Search Pokémon, moves, items", "Search")
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.bodyLarge
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // Field chrome around the placeholder: leading icon, its padding and the end padding (kept generous).
+    val availablePx = with(density) { (maxWidth - 88.dp).roundToPx() }
+    val hint = remember(availablePx, style, density, measurer) {
+        hints.firstOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= availablePx } ?: hints.last()
+    }
+    // Same 48dp pixel field as the Dex search.
+    PixelSearchBar(query, onQuery, hint, focusRequester = focus, onClear = { onQuery("") })
+    }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onTap: () -> Unit) {
@@ -178,7 +219,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
-                    Text(s.name, Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true), style = MaterialTheme.typography.bodyLarge)
+                    Text(breakAfterHyphen(s.name), Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
             }
@@ -211,7 +252,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: Searc
 private fun ResultRow(onTap: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onTap),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md), content = content,
     )
 }
 
@@ -235,30 +276,31 @@ private val previewSpecies = listOf(
     sp("pelipper", "Pelipper", "Water", "Flying"), sp("greninja", "Greninja", "Water", "Dark"),
 ).associateBy { it.id }
 
-private fun previewState(answer: Double? = null, update: UpdateState = UpdateState.Idle) = HomeUiState(
+private fun previewState(answer: Double? = null, update: UpdateState = UpdateState.Idle, lastCalc: LastCalcSummary? = null) = HomeUiState(
     loading = false, regulation = "Reg M-D",
-    meta = MetaSnapshot(
-        "Reg M-D",
-        listOf(UsageEntry("rillaboom", 63.8), UsageEntry("sneasler", 37.1), UsageEntry("heatran", 33.3)),
-        listOf(UsageEntry("rillaboom", 50.2), UsageEntry("sneasler", 33.2), UsageEntry("heatran", 33.0)),
-    ),
     quiz = QuizQuestion(
         "Water", previewSpecies.getValue("garchomp"), 2.0, listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0),
         "Water is 2× against Ground, and 1× against Dragon, so 2× total.",
     ),
     quizAnswer = answer,
-    sampleTeam = SampleTeam("Rain Balance", listOf("garchomp", "incineroar", "rillaboom", "sneasler", "pelipper", "greninja")),
-    update = update, speciesById = previewSpecies,
+    update = update,
+    recent = previewSpecies.values.take(4), favorites = listOf(previewSpecies.getValue("incineroar")),
+    lastCalc = lastCalc?.let { HomeLastCalc.Some(it) } ?: HomeLastCalc.None,
 )
 
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)
 
 @Composable
-private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkTheme = dark, dynamicColor = false) {
-    Surface { HomeContent(state, {}, {}, {}, {}, {}, {}, {}, {}, remember { FocusRequester() }) }
+private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkTheme = dark) {
+    Surface { HomeContent(state, {}, {}, {}, {}, {}, {}, {}, remember { FocusRequester() }) }
 }
 
 @Preview(showBackground = true, heightDp = 1500) @Composable private fun HomeLight() =
     PreviewHome(false, previewState(update = UpdateState.Available(previewRelease)))
 @Preview(showBackground = true, heightDp = 1500, backgroundColor = 0xFF1B1B1F) @Composable private fun HomeDark() =
-    PreviewHome(true, previewState(answer = 4.0, update = UpdateState.AwaitingConfirmation(previewRelease)))
+    PreviewHome(true, previewState(
+        answer = 4.0, update = UpdateState.AwaitingConfirmation(previewRelease),
+        lastCalc = LastCalcSummary(previewSpecies.getValue("garchomp"), "Earthquake", previewSpecies.getValue("incineroar"), "46.5–55.4%", "7.8% 2HKO", VerdictKind.CHANCE),
+    ))
+@Preview(showBackground = true, heightDp = 1500, widthDp = 320, fontScale = 1.3f) @Composable private fun HomeNarrowLargeText() =
+    PreviewHome(false, previewState())

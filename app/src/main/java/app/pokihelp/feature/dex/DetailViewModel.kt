@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 /** Everything the detail screen can ask for. Default bodies let previews pass `object : DetailActions {}`. */
 interface DetailActions {
@@ -36,6 +37,7 @@ class DetailViewModel(
     private val samples: List<PokemonSample>,
     favorites: Flow<Set<String>>,
     private val setFavorite: suspend (String, Boolean) -> Unit,
+    addRecent: suspend (String) -> Unit = {},
 ) : ViewModel(), DetailActions {
     // "Open in calc" works only for species the calc's own attacker picker accepts.
     private val calcAttackers = attackerRoster(data, calcRoster(data)).mapTo(HashSet()) { it.id }
@@ -45,6 +47,8 @@ class DetailViewModel(
 
     init {
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
+        // Home's Recent row. Once per opened id (the view model is keyed by it); a failed write only loses the shortcut.
+        viewModelScope.launch { try { addRecent(speciesId) } catch (e: IOException) { } }
     }
 
     private fun build(inputs: DetailInputs) = buildDetail(inputs, data, samples, favoriteIds, calcAttackers)

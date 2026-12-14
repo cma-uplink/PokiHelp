@@ -1,0 +1,45 @@
+package app.pokihelp.feature.calc
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Weather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LastCalcTest {
+    private val data = RealData.data
+    private val base = defaultInputs(data)
+    private fun roundTrip(i: CalcInputs) = decodeLastCalc(encodeLastCalc(i), data)
+
+    @Test fun roundTripKeepsEveryInput() {
+        val i = base.copy(
+            attacker = base.attacker.copy(boost = 2, burned = true),
+            field = Field(doubles = false, weather = Weather.RAIN, reflect = true),
+            tailwind = true,
+        )
+        assertEquals(i, roundTrip(i))
+        assertEquals(base, roundTrip(base))
+    }
+
+    @Test fun missingOrBrokenJsonIsNull() {
+        assertNull(decodeLastCalc(null, data))
+        assertNull(decodeLastCalc("{not json", data))
+        assertNull(decodeLastCalc("[]", data))
+        assertNull(decodeLastCalc("{}", data))
+    }
+
+    @Test fun staleIdsAreNull() {
+        assertNull(roundTrip(base.copy(attacker = base.attacker.copy(speciesId = "missingno"))))
+        assertNull(roundTrip(base.copy(defender = base.defender.copy(speciesId = "missingno"))))
+        assertNull(roundTrip(base.copy(attacker = base.attacker.copy(moveId = "notamove"))))
+        assertNull(roundTrip(base.copy(attacker = base.attacker.copy(moveId = null))))
+        assertNull(roundTrip(base.copy(defender = base.defender.copy(moveId = "notamove")))) // a swap would make it the attacker's move
+        assertNull(roundTrip(base.copy(attacker = base.attacker.copy(item = "notanitem"))))
+    }
+
+    @Test fun spOutsideTheRulesIsNull() {
+        assertNull(roundTrip(base.copy(attacker = base.attacker.copy(sp = Stats(99, 0, 0, 0, 0, 0)))))
+    }
+}

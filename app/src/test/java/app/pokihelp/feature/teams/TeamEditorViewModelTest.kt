@@ -1,0 +1,111 @@
+package app.pokihelp.feature.teams
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pokihelp.FlakyStore
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSaver
+import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.domain.Stat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TeamEditorViewModelTest {
+    private val data = RealData.data
+
+    @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined) // real dispatching: DataStore resumes on its own threads
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private suspend fun screen(vm: TeamEditorViewModel) = withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } }
+    private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
+
+    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }) =
+        TeamEditorViewModel(data, store, saver, id)
+
+    @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onSpecies(0, "garchompmega") // Megas come from the stone, not the picker
+        assertNull(ready(vm).team.slots[0].speciesId)
+        vm.onSpecies(0, "garchomp")
+        (0..32).forEach { vm.onSp(0, Stat.ATK, it) } // a slider drag
+        vm.onSp(0, Stat.SPE, 40) // over the per-stat cap
+        vm.onSp(0, Stat.HP, 32) // only 2 of 66 left
+        vm.onMove(0, 0, "earthquake")
+        vm.onMove(0, 1, "fakeout") // Garchomp can't learn it
+        val slot = ready(vm).team.slots[0]
+        assertEquals(Stats(2, 32, 0, 0, 0, 32), slot.sp)
+        assertEquals(listOf("earthquake", null, null, null), slot.moves)
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[0] == slot } }
+        assertEquals(slot, saved.teams.single().slots[0])
+    }
+
+    @Test fun failedSaveIsShownAndRetriedUntilTheLatestEditIsSaved() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        flaky.failWrites.set(Int.MAX_VALUE) // disk full
+        vm.onSpecies(0, "garchomp")
+        withTimeout(5_000) { vm.saveFailed.first { it } }
+        vm.onRename("Rain  ") // a newer edit while the old one is failing; trailing spaces are trimmed on save
+        flaky.failWrites.set(0) // space freed
+        withTimeout(5_000) { vm.saveFailed.first { !it } }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().name == "Rain" } }.teams.single()
+        assertEquals("garchomp", saved.slots[0].speciesId)
+        assertEquals("Rain  ", ready(vm).team.name) // the field keeps what was typed
+    }
+
+    @Test fun missingTeamSaysSo() = runBlocking {
+        assertEquals(TeamEditorScreenState.Missing, screen(vm(TeamsStore(MemoryPrefsStore()), "gone")))
+    }
+
+    @Test fun unreadableStoreSaysSo() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[stringPreferencesKey("teams_json")] = "{not json" }
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(ds))))
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(FlakyStore(failReads = true)))))
+    }
+
+    @Test fun reopeningDuringFailingSavesShowsTheUnsavedCopyAndTheNewestEditWins() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky)
+        store.update { listOf(Team("a", "A")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val first = vm(store, saver = saver)
+        ready(first)
+        flaky.failWrites.set(Int.MAX_VALUE) // disk full
+        first.onSpecies(0, "garchomp") // v1, not saved
+        withTimeout(5_000) { first.saveFailed.first { it } }
+        // The user leaves (first is abandoned) and opens the team again: the unsaved v1 is there, not the stored v0.
+        val second = vm(store, saver = saver)
+        assertEquals("garchomp", ready(second).team.slots[0].speciesId)
+        assertEquals(true, second.saveFailed.value)
+        second.onSpecies(1, "incineroar") // v2, built on v1
+        flaky.failWrites.set(0) // space freed
+        withTimeout(5_000) { second.saveFailed.first { !it } }
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[1].speciesId != null } }.teams.single()
+        assertEquals(listOf("garchomp", "incineroar"), saved.slots.take(2).map { it.speciesId })
+        kotlinx.coroutines.delay(100) // no stale retry may land afterwards
+        assertEquals(saved, store.teams.first().teams.single())
+        assertEquals(emptyMap<String, Team>(), saver.pending.value)
+    }
+}

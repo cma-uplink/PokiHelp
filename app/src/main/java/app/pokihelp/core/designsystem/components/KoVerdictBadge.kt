@@ -1,60 +1,87 @@
 package app.pokihelp.core.designsystem.components
 
-import androidx.compose.foundation.BorderStroke
+import app.pokihelp.core.designsystem.scaledBy
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.R
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.slabRampFor
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.rememberFeedback
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 
-/** Handoff: Guaranteed OHKO = error, Guaranteed nHKO = primary, % chance = tertiary, survives = neutral; always icon + text. */
+private val SURE_KO = setOf(VerdictKind.OHKO, VerdictKind.GUARANTEED)
+
+/** True when the verdict turns into a guaranteed KO (chance 1.0) from another kind; never for the first verdict shown. */
+internal fun koBecameSure(previous: VerdictKind?, now: VerdictKind): Boolean =
+    previous != null && previous !in SURE_KO && now in SURE_KO
+
+/**
+ * Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label,
+ * slim padding (summary cards). [announceKo]: fire Success when the verdict becomes a guaranteed KO (the live Calc card only).
+ */
 @Composable
-fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier) {
-    val c = MaterialTheme.colorScheme
-    val (bg, fg, icon) = when (kind) {
-        VerdictKind.OHKO -> Triple(c.error, c.onError, R.drawable.ic_warning)
-        VerdictKind.GUARANTEED -> Triple(c.primary, c.onPrimary, R.drawable.ic_check)
-        VerdictKind.CHANCE -> Triple(c.tertiary, c.onTertiary, R.drawable.ic_schedule)
-        VerdictKind.SURVIVES -> Triple(c.surface, c.onSurface, R.drawable.ic_shield)
-    }
-    Surface(
-        modifier, shape = CircleShape, color = bg, contentColor = fg,
-        border = if (kind == VerdictKind.SURVIVES) BorderStroke(1.dp, c.outline) else null, // neutral badge needs an edge on tinted cards
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(painterResource(icon), null, Modifier.size(16.dp))
-            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false, announceKo: Boolean = false) {
+    if (announceKo) {
+        val fire = rememberFeedback()
+        val last = remember { mutableStateOf<VerdictKind?>(null) }
+        // Keyed on the verdict the user's last edit produced; the first verdict only primes [last].
+        LaunchedEffect(kind) {
+            if (koBecameSure(last.value, kind)) fire(Feedback.Success)
+            last.value = kind
         }
     }
+    val c = MaterialTheme.colorScheme
+    val ext = MaterialTheme.pokiColors
+    val (bg, fg, icon) = when (kind) {
+        VerdictKind.OHKO -> Triple(c.error, c.onError, PixelIcons.warn)
+        VerdictKind.GUARANTEED, VerdictKind.CHANCE -> Triple(ext.warningContainer, ext.onWarningContainer, PixelIcons.clock)
+        VerdictKind.SURVIVES -> Triple(ext.successContainer, ext.onSuccessContainer, PixelIcons.shield)
+    }
+    Row(
+        modifier.semantics(mergeDescendants = true) { contentDescription = text }.pixelSurface(
+            shape = PixelShapes.c2, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
+            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
+            depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
+        ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        PixelImage(icon, 16, 16.dp, null, tint = fg)
+        Text(text.uppercase(), style = MaterialTheme.pokiType.pixel16.let { if (compact) it.scaledBy(12f / 16f) else it }, color = fg, maxLines = 1)
+    }
 }
 
 @Composable
-private fun BadgeSamples() = FlowRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    KoVerdictBadge("Guaranteed OHKO", VerdictKind.OHKO)
-    KoVerdictBadge("Guaranteed 2HKO", VerdictKind.GUARANTEED)
-    KoVerdictBadge("7.8% chance to 2HKO", VerdictKind.CHANCE)
-    KoVerdictBadge("Survives 5+ hits", VerdictKind.SURVIVES)
+internal fun BadgeSamples() = FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    KoVerdictBadge(badgeText(KoResult(1, 1.0)), VerdictKind.OHKO)
+    KoVerdictBadge(badgeText(KoResult(2, 1.0)), VerdictKind.GUARANTEED)
+    KoVerdictBadge(badgeText(KoResult(2, 0.078125)), VerdictKind.CHANCE)
+    KoVerdictBadge(badgeText(null), VerdictKind.SURVIVES)
 }
 
-@Preview(showBackground = true) @Composable private fun BadgeLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { BadgeSamples() } }
-@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun BadgeDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { BadgeSamples() } }
+@Preview(showBackground = true) @Composable private fun BadgeLight() = PokiHelpTheme(darkTheme = false) { Surface { BadgeSamples() } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun BadgeDark() = PokiHelpTheme(darkTheme = true) { Surface { BadgeSamples() } }

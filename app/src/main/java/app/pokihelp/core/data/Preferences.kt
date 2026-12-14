@@ -2,12 +2,13 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
 
@@ -19,19 +20,39 @@ val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "
 class Preferences(private val store: DataStore<Prefs>) {
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
-    private val dynamicKey = booleanPreferencesKey("dynamic_color")
+    private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
+    private val hapticsKey = booleanPreferencesKey("haptics")
+    private val soundsKey = booleanPreferencesKey("sounds")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
+    private val recentKey = stringPreferencesKey("recent_species")
+    private val lastCalcKey = stringPreferencesKey("last_calc")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
-    val dynamicColor: Flow<Boolean> = store.data.map { it[dynamicKey] ?: true }
+
+    val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
+
+    /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
+    val haptics: Flow<Boolean> = store.data.map { it[hapticsKey] ?: true }
+
+    /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
+    val sounds: Flow<Boolean> = store.data.map { it[soundsKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
-    val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }
+    val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
+
+    /** Recently opened Pokémon ids (form included), most recent first, at most 10. */
+    val recentSpecies: Flow<List<String>> = store.data.map { splitIds(it[recentKey]) }.distinctUntilChanged()
+
+    /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
+    val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }.distinctUntilChanged()
 
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
-    suspend fun setDynamicColor(v: Boolean) { store.edit { it[dynamicKey] = v } }
+
+    suspend fun setReducedMotion(v: Boolean) { store.edit { it[reducedMotionKey] = v } }
+    suspend fun setHaptics(v: Boolean) { store.edit { it[hapticsKey] = v } }
+    suspend fun setSounds(v: Boolean) { store.edit { it[soundsKey] = v } }
 
     suspend fun setFavorite(id: String, on: Boolean) {
         store.edit { p ->
@@ -40,6 +61,19 @@ class Preferences(private val store: DataStore<Prefs>) {
         }
     }
 
+    suspend fun addRecent(id: String) {
+        store.edit { p -> p[recentKey] = pushRecent(splitIds(p[recentKey]), id).joinToString(",") }
+    }
+
+    suspend fun setLastCalc(json: String) { store.edit { it[lastCalcKey] = json } }
+
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 }
+
+/** [id] first, any older copy of it removed, at most [cap] ids. */
+fun pushRecent(list: List<String>, id: String, cap: Int = 10): List<String> =
+    (listOf(id) + list.filter { it != id }).take(cap)
+
+// Showdown ids are lower-case letters and digits, so a comma can't occur inside one.
+private fun splitIds(raw: String?): List<String> = raw?.split(',')?.filter { it.isNotEmpty() }.orEmpty()

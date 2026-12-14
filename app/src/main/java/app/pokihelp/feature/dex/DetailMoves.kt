@@ -1,5 +1,16 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.VoxelIcon
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,12 +30,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -37,17 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -58,11 +64,18 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.nameWords
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 
-internal fun categoryIcon(category: String): Int = when (category) {
-    "Physical" -> R.drawable.ic_flare
-    "Special" -> R.drawable.ic_radio_button_checked
-    else -> R.drawable.ic_contrast
+internal fun categoryIcon(category: String): ImageVector = when (category) {
+    "Physical" -> PixelIcons.physical
+    "Special" -> PixelIcons.special
+    else -> PixelIcons.status
 }
 
 internal fun categoryColor(category: String): Color = when (category) {
@@ -72,23 +85,23 @@ internal fun categoryColor(category: String): Color = when (category) {
 }
 
 /** Moves tab rows inside the detail LazyColumn. Empty learnsets (Mega Zygarde, Mega Zeraora) get an empty state. */
-internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, onOpen: (String) -> Unit) {
+internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions, cols: MoveCols, onOpen: (String) -> Unit) {
     if (state.moves.isEmpty()) {
         item {
             val upcoming = state.species.isUpcoming
-            EmptyState(
-                R.drawable.ic_schedule,
+            SideInsets { EmptyState(
+                BittoPose.Sleeping,
                 if (upcoming) "Moves not announced yet" else "No moves in the data",
                 if (upcoming) "${state.name}'s moves haven't been announced. They'll appear here after a data update."
                 else "The game data lists no moves for ${state.name}.",
-            )
+            ) }
         }
         return
     }
-    item { MoveFilters(state, actions) }
-    item { MoveHeader() }
-    if (state.shownMoves.isEmpty()) item { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") }
-    items(state.shownMoves, key = { it.id }) { m -> MoveListRow(m) { onOpen(m.id) } }
+    item { SideInsets { MoveFilters(state, actions) } }
+    item { SideInsets { if (!cols.twoLine) MoveHeader(cols) } }
+    if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
+    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MoveListRow(m, cols) { onOpen(m.id) } } }
 }
 
 @Composable
@@ -98,11 +111,12 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        VoxelIcon(VoxelIcons.types, null) // section identity, as on the other tabs
         Box {
             FilterChip(
                 selected = state.inputs.moveType != null, onClick = { open = true },
                 label = { Text(state.inputs.moveType ?: "All types") },
-                trailingIcon = { Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp)) },
+                trailingIcon = { PixelIcon(PixelIcons.chevronDown, null) },
             )
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DropdownMenuItem(text = { Text("All types") }, onClick = { actions.onMoveType(null); open = false })
@@ -115,65 +129,118 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
             FilterChip(
                 selected = c in state.inputs.categories, onClick = { actions.onMoveCategory(c) },
                 label = { Text(c) },
-                leadingIcon = { Icon(painterResource(categoryIcon(c)), null, Modifier.size(18.dp), tint = categoryColor(c)) },
+                leadingIcon = { PixelIcon(categoryIcon(c), null, tint = MaterialTheme.colorScheme.onSurface) },
             )
         }
     }
 }
 
+/** Shared by the header and every row so they always agree: numeric column width, and whether rows use the two-line layout. */
+internal class MoveCols(val numWidth: Dp, val twoLine: Boolean)
+
+private val PREVIEW_COLS = MoveCols(36.dp, false)
+private val MOVE_ROW_SIDE = 16.dp
+private val MOVE_DISC = 32.dp
+private val MOVE_GAP = 12.dp
+private val MOVE_COL_SLACK = 6.dp
+
+/** Two-line rows when what is left for the name beside the three numeric columns is narrower than the widest word of any shown move name. */
+internal fun moveRowsTwoLine(availablePx: Int, fixedPx: Int, numColPx: Int, longNamePx: Int): Boolean =
+    availablePx - fixedPx - 3 * numColPx < longNamePx
+
+/** Longest candidates by length (cheap); [rememberMoveCols] measures them. */
+internal fun moveLongWords(state: DetailUiState): List<String> =
+    state.shownMoves.flatMap { nameWords(it.name) }.distinct().sortedByDescending { it.length }.take(3)
+
+/** One layout decision for the whole Moves tab, made at the list level from the width a row gets ([contentWidth]). */
 @Composable
-private fun MoveHeader() {
-    val style = MaterialTheme.typography.labelMedium
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    // 68dp = 16dp margin + 40dp category disc + 12dp gap, so MOVE lines up with the names.
-    Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("MOVE", Modifier.weight(1f), style = style, color = color)
-        listOf("PWR", "ACC", "PP").forEach { Text(it, Modifier.width(44.dp), style = style, color = color, textAlign = TextAlign.End) }
+internal fun rememberMoveCols(contentWidth: Dp, longWords: List<String>): MoveCols {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val headStyle = MaterialTheme.typography.labelMedium
+    val nameStyle = MaterialTheme.typography.titleMedium
+    val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    return remember(contentWidth, headStyle, nameStyle, numStyle, longWords, density, measurer) {
+        fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
+        val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
+        val fixedPx = with(density) { (MOVE_ROW_SIDE * 2 + MOVE_DISC + MOVE_GAP * 2).roundToPx() }
+        val two = moveRowsTwoLine(with(density) { contentWidth.roundToPx() }, fixedPx, colPx, (longWords.maxOfOrNull { w(it, nameStyle) } ?: 0))
+        MoveCols(with(density) { colPx.toDp() }, two)
     }
 }
 
 @Composable
-private fun MoveListRow(move: Move, onClick: () -> Unit) {
+private fun MoveHeader(cols: MoveCols) {
+    val style = MaterialTheme.typography.labelMedium
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    // Starts after the side margin, category disc and gap, so MOVE lines up with the names.
+    Row(Modifier.fillMaxWidth().padding(start = MOVE_ROW_SIDE + MOVE_DISC + MOVE_GAP, end = MOVE_ROW_SIDE, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("MOVE", Modifier.weight(1f), style = style, color = color)
+        listOf("PWR", "ACC", "PP").forEach { Text(it, Modifier.width(cols.numWidth), style = style, color = color, textAlign = TextAlign.End, softWrap = false, maxLines = 1) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
+    val power = powerText(move)
+    val acc = accuracyText(move)
+    val powerSpoken = if (move.power > 0) "power ${move.power}" else "no set power"
+    val accSpoken = move.accuracy?.let { "accuracy $it" } ?: "no accuracy check"
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Open move details", onClick = onClick)
-            .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .heightIn(min = Dense.rowMin).padding(horizontal = MOVE_ROW_SIDE, vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MOVE_GAP),
     ) {
         CategoryDisc(move.category)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(move.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            TypeChip(move.type, size = ChipSize.Sm)
+            // Wraps at spaces and after hyphens; never ellipsized.
+            Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = MaterialTheme.typography.titleMedium)
+            if (cols.twoLine) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                TypeChip(move.type, size = ChipSize.Sm)
+                InlineStat("PWR", power, powerSpoken, bold = true)
+                InlineStat("ACC", acc, accSpoken)
+                InlineStat("PP", "${move.pp}", "${move.pp} PP")
+            } else TypeChip(move.type, size = ChipSize.Sm)
         }
-        Row {
-            NumCell(powerText(move), if (move.power > 0) "power ${move.power}" else "no set power", bold = true)
-            NumCell(accuracyText(move), move.accuracy?.let { "accuracy $it" } ?: "no accuracy check")
-            NumCell("${move.pp}", "${move.pp} PP")
+        if (!cols.twoLine) Row {
+            NumCell(power, cols.numWidth, powerSpoken, bold = true)
+            NumCell(acc, cols.numWidth, accSpoken)
+            NumCell("${move.pp}", cols.numWidth, "${move.pp} PP")
         }
     }
 }
 
 @Composable
-private fun NumCell(text: String, spoken: String, bold: Boolean = false) = Text(
-    text, Modifier.width(44.dp).semantics { contentDescription = spoken },
+private fun InlineStat(label: String, value: String, spoken: String, bold: Boolean = false) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
+        Text(value, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal), softWrap = false)
+    }
+}
+
+@Composable
+private fun NumCell(text: String, width: Dp, spoken: String, bold: Boolean = false) = Text(
+    text, Modifier.width(width).semantics { contentDescription = spoken },
     style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
-    textAlign = TextAlign.End,
+    textAlign = TextAlign.End, softWrap = false, maxLines = 1,
 )
 
 @Composable
 private fun CategoryDisc(category: String) {
-    Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
-        Icon(painterResource(categoryIcon(category)), category, Modifier.size(22.dp), tint = categoryColor(category))
+    Box(Modifier.size(MOVE_DISC).background(categoryColor(category), PixelShapes.c4), contentAlignment = Alignment.Center) {
+        PixelIcon(categoryIcon(category), category, tint = MoveCategoryColors.OnTile)
     }
 }
 
 @Composable
 private fun CategoryChip(category: String) {
-    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(shape = MaterialTheme.shapes.extraSmall, color = categoryColor(category), contentColor = MoveCategoryColors.OnTile) {
         Row(
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(categoryIcon(category)), null, Modifier.size(16.dp), tint = categoryColor(category))
+            PixelIcon(categoryIcon(category), null, tint = MoveCategoryColors.OnTile)
             Text(category, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -189,7 +256,7 @@ private fun HiddenChip(text: String) {
             Modifier.heightIn(min = 24.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_visibility_off), null, Modifier.size(16.dp))
+            PixelIcon(PixelIcons.eyeOff, null)
             Text(text, style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -198,13 +265,13 @@ private fun HiddenChip(text: String) {
 /** Abilities tab: each ability opens its sheet; the hidden one is marked with icon + word. */
 @Composable
 internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         rows.forEach { r ->
             Surface(
                 onClick = { onOpen(r.id) }, modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                Row(Modifier.heightIn(min = 56.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = Dense.rowMin).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(r.name, style = MaterialTheme.typography.titleMedium)
@@ -212,7 +279,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
                         }
                         if (r.desc.isNotBlank()) Text(r.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(painterResource(R.drawable.ic_chevron_right), null)
+                    PixelIcon(PixelIcons.chevronRight, null)
                 }
             }
         }
@@ -227,7 +294,7 @@ internal fun InfoCallout(text: String) {
         color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp))
+            PixelIcon(PixelIcons.info, null)
             Text(text, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -348,17 +415,17 @@ internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, ho
 private val previewActions = object : DetailActions {}
 
 @Preview(showBackground = true, heightDp = 900) @Composable private fun MovesLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true, heightDp = 900, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true) @Composable private fun MovesUpcomingLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
+    PokiHelpTheme(darkTheme = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesUpcomingDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions) {} } } }
-@Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false, dynamicColor = false) {
+    PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
+@Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false) {
     Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
-@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true, dynamicColor = false) {
+@Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true) {
     Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 
@@ -367,10 +434,10 @@ private val previewRoughSkin get() = previewDetailData.abilitiesById.getValue("r
 private val previewChomp get() = previewDetailData.speciesById.getValue("garchomp")
 
 @Preview(showBackground = true, heightDp = 800) @Composable private fun MoveSheetLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 800, backgroundColor = 0xFF1B1B1F) @Composable private fun MoveSheetDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 600) @Composable private fun AbilitySheetLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
 @Preview(showBackground = true, heightDp = 600, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitySheetDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
+    PokiHelpTheme(darkTheme = true) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }

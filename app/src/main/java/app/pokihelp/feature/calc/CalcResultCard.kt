@@ -1,15 +1,35 @@
 package app.pokihelp.feature.calc
 
-import android.provider.Settings
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+
+import app.pokihelp.core.designsystem.Dense
+
+import app.pokihelp.core.designsystem.WidthClass
+
+import app.pokihelp.core.designsystem.LocalWidthClass
+
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.narrowPad
+import androidx.compose.ui.graphics.RectangleShape
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,23 +37,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,32 +54,36 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.DamageResult
+import app.pokihelp.core.domain.damage.badgeText
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
 private fun countUp(target: Double): Double {
-    val resolver = LocalContext.current.contentResolver
-    val reduced = remember { Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val reduced = rememberReducedMotion()
     if (LocalInspectionMode.current || reduced) return target
     val anim = remember { Animatable(0f) }
     LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.countUpMs, easing = Motion.emphasizedDecelerate)) }
@@ -74,6 +91,7 @@ private fun countUp(target: Double): Double {
     return if (anim.value == target.toFloat()) target else anim.value.toDouble()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -83,44 +101,62 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val max = countUp(r.maxPercent)
     Card(
         modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
-        Column(Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { // the button's own 48dp touch height supplies the rest
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    headline(state.attacker.species.name, state.move.name, state.defender.species.name),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                )
-                KoVerdictBadge(state.verdict.text, state.verdict.kind)
-            }
+        val compact = LocalWidthClass.current == WidthClass.Compact
+        val narrow = LocalNarrowWindow.current
+        val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
+        Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
             Text(
-                formatRange(min, max),
-                Modifier.semantics { contentDescription = "${formatRange(r.minPercent, r.maxPercent)} of HP" },
-                style = NumberStyle.copy(fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.SemiBold),
+                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f), fontWeight = FontWeight.SemiBold,
             )
-            Text(
-                "${r.min}–${r.max} of ${r.defenderHp} HP · 16 rolls",
-                style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer.copy(alpha = 0.8f),
-            )
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
-            Text(state.sentence, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            TextButton(
-                onClick = { showRolls = !showRolls },
-                modifier = Modifier.semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
-                contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = c.onPrimaryContainer),
-            ) {
-                Text("All 16 damage rolls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                Icon(painterResource(if (showRolls) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+            Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
+                Row(
+                    Modifier.heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide all 16 rolls" else "Show all 16 rolls") { showRolls = !showRolls }
+                        .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer)
+                    PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+                }
             }
-            AnimatedVisibility(showRolls) { RollsGrid(r.rolls) }
+            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
         }
     }
 }
 
+/** The headline percentage: [bigSp] (44, or 32 on Compact), or 22sp when the final text would not fit on one line. */
+@Composable
+private fun BigPercent(text: String, finalText: String, bigSp: Int) {
+    val measurer = rememberTextMeasurer()
+    val base = NumberStyle.copy(fontWeight = FontWeight.SemiBold)
+    val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }
+    val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 28.sp) }
+    val (bigPx, smallPx) = remember(finalText, big, small, measurer) {
+        measurer.measure(finalText, big, softWrap = false, maxLines = 1).size.width to measurer.measure(finalText, small, softWrap = false, maxLines = 1).size.width
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val size = pickPercentSize(bigPx, constraints.maxWidth, bigSp)
+        Text(
+            text, Modifier.semantics { contentDescription = "$finalText of HP" },
+            style = if (size == bigSp) big else small,
+            // Last resort at 22sp: wrap at the range separator rather than clip.
+            softWrap = size != bigSp && smallPx > constraints.maxWidth,
+        )
+    }
+}
+
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
     val seg = hpSegments(r.min, r.max, r.defenderHp)
@@ -132,7 +168,7 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
     val tick = MaterialTheme.colorScheme.onPrimaryContainer
     val desc = "HP left after the hit: ${formatPercent(seg.safe * 100)} to ${formatPercent(seg.rollEnd * 100)}"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).semantics { contentDescription = desc }) {
+        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
             val x0 = size.width * seg.safe.toFloat()
             val x1 = size.width * seg.rollEnd.toFloat()
             drawRect(track)
@@ -147,21 +183,22 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
             }
             if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("HP left after hit", style = MaterialTheme.typography.labelMedium)
-            if (sitrus) Text("Sitrus at 50%", style = MaterialTheme.typography.labelMedium)
+        // The second label drops below when there is no room, so words never break mid-word.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
+            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f)
+            Text("HP left after hit", style = label)
+            if (sitrus) Text("Sitrus at 50%", style = label)
         }
     }
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun RollsGrid(rolls: List<Int>) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        rolls.chunked(8).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                row.forEach { Text(it.toString(), Modifier.weight(1f), style = NumberStyle.copy(fontSize = 14.sp), textAlign = TextAlign.Center) }
-            }
-        }
+    // Each roll is its own item, so a line break can only fall between whole numbers.
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rolls.forEach { Text(it.toString(), style = NumberStyle.copy(fontSize = 14.sp), softWrap = false) }
     }
 }
 
@@ -169,21 +206,18 @@ private fun RollsGrid(rolls: List<Int>) {
 internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (String?) -> Unit) {
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "SAME HIT, DIFFERENT ITEM", Modifier.padding(horizontal = 16.dp).semantics { heading() },
-            style = MaterialTheme.typography.labelMedium,
-        )
+    Column {
+        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()), icon = VoxelIcons.bag)
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             options.forEach { o ->
                 val on = o.id == selected
                 OutlinedCard(
                     onClick = { onSelect(o.id) },
                     modifier = Modifier.widthIn(min = 120.dp).semantics { this.selected = on },
-                    shape = RoundedCornerShape(16.dp),
+                    shape = PixelShapes.c6,
                     border = BorderStroke(if (on) 2.dp else 1.dp, if (on) c.primary else c.outline),
                 ) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

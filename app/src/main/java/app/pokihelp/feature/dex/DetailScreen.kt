@@ -1,5 +1,12 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,33 +16,42 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import app.pokihelp.core.designsystem.components.NamePlacement
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.nameWords
+import app.pokihelp.core.designsystem.components.pickNamePlacement
+import app.pokihelp.core.designsystem.components.realName
+import androidx.compose.foundation.layout.union
+import app.pokihelp.core.designsystem.MaxContentWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import app.pokihelp.core.designsystem.components.PixelTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.heroBandColors
+import app.pokihelp.core.designsystem.heroBands
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,7 +59,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.R
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.sample.SampleRepository
@@ -54,9 +80,15 @@ import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteDisc
+import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.designsystem.rememberBobUp
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.ui.navEntrySettled
+import app.pokihelp.core.designsystem.toggleFeedback
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
 @Composable
@@ -81,7 +113,10 @@ fun DetailScreen(
                 val samples = runCatching {
                     SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }.pokemon()
                 }.getOrDefault(emptyList())
-                DetailViewModel(data, speciesId, samples, container.preferences.favoriteSpecies, container.preferences::setFavorite)
+                DetailViewModel(
+                    data, speciesId, samples, container.preferences.favoriteSpecies, container.preferences::setFavorite,
+                    container.preferences::addRecent,
+                )
             }
         },
     )
@@ -99,9 +134,9 @@ fun DetailScreen(
 
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding()) {
-        IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
-        EmptyState(R.drawable.ic_search, "Pokémon not found", "It isn't in the current game data.")
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
+        IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton) }
+        EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.")
     }
 }
 
@@ -119,126 +154,169 @@ fun DetailContent(
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
-    LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
+    // Measured once here (not per row): the width a row gets is the screen less side insets, capped at MaxContentWidth.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    val density = LocalDensity.current
+    val dir = LocalLayoutDirection.current
+    val insets = detailSideInsets()
+    val rowWidth = minOf(maxWidth - with(density) { (insets.getLeft(density, dir) + insets.getRight(density, dir)).toDp() }, MaxContentWidth)
+    val moveCols = if (state.inputs.tab == DetailTab.MOVES) rememberMoveCols(rowWidth, moveLongWords(state)) else null
+    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare) }
-        item { DetailTabRow(state.inputs.tab, actions::onTab) }
+        item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { StatsTab(state, actions, accent) }
-            DetailTab.USAGE -> item { UsageTab(state.usage, state.name) }
-            DetailTab.COUNTERS -> item { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } }
-            DetailTab.MATCHUPS -> item { MatchupsTab(state.matchups, state.name) }
-            DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
-            DetailTab.ABILITIES -> item { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } }
+            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
+            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name) } }
+            DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } } }
+            DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
+            DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
+            DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } } }
         }
-        item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
+        item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
+    }
+    // Solid status-bar scrim in the hero tint: scrolled content never draws under the clock, and at the top it matches the hero.
+    val heroTint = LocalPokiTypeColors.current[state.species.types.first()].tint
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(heroTint))
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
 @Composable
-private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
-    PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 8.dp) {
-        DetailTab.entries.forEach { t ->
-            Tab(
-                selected = t == selected, onClick = { onSelect(t) }, text = { Text(t.label, maxLines = 1) },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+internal fun SideInsets(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxWidth().windowInsetsPadding(detailSideInsets()), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()) { content() }
     }
-}
 
+/** Side safe-area insets (bars and cutouts); the shell gives the detail route none, so these apply once. */
+@Composable
+internal fun detailSideInsets(): WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+
+// PixelTabRow, not the stock row: its indicator is square and its scroll honours reduced motion.
+@Composable
+private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
+    PixelTabRow(DetailTab.entries.map { it.label }, selected.ordinal, { onSelect(DetailTab.entries[it]) }, scrollable = true)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
     val s = state.species
-    val c = LocalPokiTypeColors.current[s.types.first()]
+    val fire = rememberFeedback()
+    // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
+    val reduced = rememberReducedMotion()
+    val settled = navEntrySettled()
+    val bob = rememberBobUp(!reduced && settled)
+    val typeColors = LocalPokiTypeColors.current
+    val c = typeColors[s.types.first()]
+    val second = s.types.getOrNull(1)?.let { typeColors[it] }
+    val bands = remember(c, second) { heroBandColors(c, second) }
     Column(
         Modifier.fillMaxWidth()
-            .background(c.tint, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-            .statusBarsPadding()
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+            .heroBands(bands, PixelShapes.c8Bottom)
+            .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))
+            .padding(bottom = Spacing.md),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onTint) }
+            IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton, tint = c.onTint) }
             Spacer(Modifier.weight(1f))
-            IconButton(actions::onFavorite) {
-                Icon(
-                    painterResource(if (state.favorite) R.drawable.ic_star_fill1 else R.drawable.ic_star),
-                    if (state.favorite) "Remove from favorites" else "Add to favorites", tint = c.onTint,
+            IconButton({ fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, shape = PixelShapes.c4) {
+                PixelIcon(
+                    if (state.favorite) PixelIcons.starFilled else PixelIcons.star,
+                    if (state.favorite) "Remove from favorites" else "Add to favorites", size = Dense.glyphButton, tint = c.onTint,
                 )
             }
-            IconButton(onCompare) { Icon(painterResource(R.drawable.ic_compare_arrows), "Compare", tint = c.onTint) }
+            IconButton(onCompare, shape = PixelShapes.c4) { PixelIcon(PixelIcons.compare, "Compare", size = Dense.glyphButton, tint = c.onTint) }
             // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
-            IconButton(onOpenInCalc) {
-                Icon(
-                    painterResource(R.drawable.ic_calculate),
+            IconButton(onOpenInCalc, shape = PixelShapes.c4) {
+                PixelIcon(
+                    PixelIcons.calc,
                     if (state.canOpenInCalc) "Open in Damage Calc" else "Open in Damage Calc, unavailable",
-                    tint = c.onTint.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f),
+                    size = Dense.glyphButton, tint = c.onTint.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f),
                 )
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box {
-                SpriteDisc(
-                    s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
-                    shiny = state.inputs.shiny,
-                    containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
-                    contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
-                )
-                if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+        val measurer = rememberTextMeasurer()
+        val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+            val sidePx = with(LocalDensity.current) { (16 + 96 + 12 + 16).dp.toPx() } // padding, sprite, gap, padding
+            val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
+            val below = placement.below
+            val style = styles[placement.styleIndex]
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Box {
+                    SpriteDisc(
+                        s.spriteId, s.types.first(), 96.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                        shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
+                        containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
+                        contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
+                        bobUp = { bob.value },
+                    )
+                    if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
+                    if (!below) HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
-                Text(
-                    state.name, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true),
-                    style = MaterialTheme.typography.headlineMedium, color = c.onTint, maxLines = 2,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it) } }
-                StatusBadge(s.isUpcoming)
+                if (below) HeroName(state.name, style, Modifier.padding(horizontal = screenPadding()).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
             }
         }
-        if (state.group.size <= 2) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShinyControl(state, actions, c, Modifier.weight(1f))
-                if (state.group.size == 2) FormControl(state, actions, c, Modifier.weight(1f))
-            }
-        } else { // three or four forms (Charizard, Tatsugiri) need the full width
-            ShinyControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
-            FormControl(state, actions, c, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+        // Types and status sit below the sprite row at every width, so chips wrap whole and never ellipsize.
+        FlowRow(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            s.types.forEach { TypeChip(it) }
+            StatusBadge(s.isUpcoming)
         }
-    }
+        if (LocalWidthClass.current != WidthClass.Compact) {
+            // One row off Compact; weights by segment count so every segment is the same width.
+            Row(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShinyControl(state, actions, c, Modifier.weight(2f))
+                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.weight(state.group.size.toFloat()))
+            }
+        } else { // Compact phones stack the controls, each at full width
+            Column(Modifier.padding(horizontal = screenPadding())) {
+                ShinyControl(state, actions, c, Modifier.fillMaxWidth())
+                if (state.group.size >= 2) FormControl(state, actions, c, Modifier.fillMaxWidth())
+            }
+        }
+    } }
 }
+
+@Composable
+private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
+    Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
 @Composable
 private fun ShinyControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     listOf("Normal", "Shiny"), if (state.inputs.shiny) 1 else 0, { actions.onShiny(it == 1) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
 private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.accent, selectedContentColor = c.tint, showCheck = false,
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
 )
 
 @Composable
 private fun StatusBadge(upcoming: Boolean) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+    Surface(shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
         Row(
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(if (upcoming) R.drawable.ic_schedule else R.drawable.ic_check), null, Modifier.size(16.dp))
+            PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)
             Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
-private fun PreviewDetail(dark: Boolean, state: DetailUiState) = PokiHelpTheme(darkTheme = dark, dynamicColor = false) {
+private fun PreviewDetail(dark: Boolean, state: DetailUiState) = PokiHelpTheme(darkTheme = dark) {
     Surface { DetailContent(state, previewDetailData, object : DetailActions {}, {}, {}, {}) }
 }
 
@@ -260,6 +338,6 @@ private val atk32 = Stats(0, 32, 0, 0, 0, 0)
     PreviewDetail(true, previewDetailState(DetailTab.STATS, "garchompmega", shiny = true, sp = atk32, plus = Stat.ATK))
 
 @Preview(showBackground = true, heightDp = 400) @Composable private fun NotFoundLight() =
-    PokiHelpTheme(darkTheme = false, dynamicColor = false) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = false) { Surface { NotFound({}) } }
 @Preview(showBackground = true, heightDp = 400, backgroundColor = 0xFF1B1B1F) @Composable private fun NotFoundDark() =
-    PokiHelpTheme(darkTheme = true, dynamicColor = false) { Surface { NotFound({}) } }
+    PokiHelpTheme(darkTheme = true) { Surface { NotFound({}) } }

@@ -8,6 +8,7 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.calcDamage
+import app.pokihelp.core.domain.damage.badgeText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -214,4 +215,12 @@ class CalcLogicTest {
     }
 
     private fun spokenFor() = "HP 2, Atk 32, Def 0, SpA 0, SpD 0, Spe 32"
+
+    @Test fun badgeTextOnTheHandoffExample() {
+        val s = buildState(defaultInputs(data), data)
+        assertEquals("7.8% 2HKO", badgeText(s.ko))
+        assertEquals("OHKO", badgeText(KoResult(1, 1.0)))
+        assertEquals("2HKO", badgeText(KoResult(2, 1.0)))
+        assertEquals("Safe", badgeText(null))
+    }
 }

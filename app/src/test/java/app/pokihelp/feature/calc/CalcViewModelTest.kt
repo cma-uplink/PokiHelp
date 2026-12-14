@@ -2,18 +2,25 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcDamage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import java.io.IOException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +39,19 @@ class CalcViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES))
+
+    @Test fun teamSetHandoffShowsTheEditorStatsAndAppliesOnce() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+        vm.onAttackerSide(slotToCalcSide(data, slot)!!)
+        runCurrent()
+        assertEquals(Stats(185, 200, 115, 90, 105, 154), vm.state.value!!.attacker.stats)
+        assertFalse(vm.state.value!!.inputs.attacker.intimidate)
+        val applied = vm.state.value
+        runCurrent() // a later collection of the state does not re-apply it
+        assertEquals(applied, vm.state.value)
+    }
 
     @Test fun opensOnTheHandoffExample() = runTest(dispatcher) {
         val vm = vm()
@@ -208,5 +228,45 @@ class CalcViewModelTest {
         assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
         vm.onSpecies(CalcSide.ATTACKER, "zeraoramega") // upcoming: detail dims its calc button for this reason
         assertEquals("garchompmega", vm.state.value!!.inputs.attacker.speciesId)
+    }
+
+    @Test fun restoresTheSavedCalc() = runTest(dispatcher) {
+        val saved = swapSides(defaultInputs(data))
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(encodeLastCalc(saved)))
+        runCurrent()
+        assertEquals(saved, vm.state.value!!.inputs)
+    }
+
+    @Test fun restoreFollowsTheCurrentFormat() = runTest(dispatcher) {
+        val saved = defaultInputs(data) // saved in Doubles
+        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES), flowOf(encodeLastCalc(saved)))
+        runCurrent()
+        assertFalse(vm.state.value!!.inputs.field.doubles)
+        assertEquals(saved.attacker, vm.state.value!!.inputs.attacker)
+    }
+
+    @Test fun staleOrUnreadableSavedCalcStartsFromDefaults() = runTest(dispatcher) {
+        val stale = defaultInputs(data).let { it.copy(attacker = it.attacker.copy(speciesId = "missingno")) }
+        for (saved in listOf(flowOf(encodeLastCalc(stale)), flowOf("{oops"), flow<String?> { throw IOException("read failed") })) {
+            val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), saved)
+            runCurrent()
+            assertEquals(defaultInputs(data), vm.state.value!!.inputs)
+        }
+    }
+
+    @Test fun savesEditsAfterAPauseButNotTheOpeningState() = runTest(dispatcher) {
+        val saved = mutableListOf<String>()
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null)) { saved += it }
+        runCurrent()
+        advanceTimeBy(1_000); runCurrent()
+        assertTrue(saved.isEmpty()) // opening the calc is not an edit
+        vm.onBoost(1); runCurrent()
+        advanceTimeBy(400); runCurrent()
+        vm.onBoost(1); runCurrent()
+        advanceTimeBy(400); runCurrent()
+        assertTrue(saved.isEmpty()) // still editing
+        advanceTimeBy(200); runCurrent()
+        assertEquals(1, saved.size)
+        assertEquals(vm.state.value!!.inputs, decodeLastCalc(saved.single(), data))
     }
 }

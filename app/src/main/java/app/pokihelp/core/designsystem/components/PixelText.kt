@@ -1,0 +1,61 @@
+package app.pokihelp.core.designsystem.components
+
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.PixelArt
+import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pokiType
+
+/** Silkscreen label: upper-case on screen (as the mocks), the original string for TalkBack so short words aren't spelled out. */
+@Composable
+fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.pokiType.pixel16, color: Color = Color.Unspecified, maxLines: Int = 1, spokenText: String = text) =
+    Text(text.uppercase(), modifier.semantics { contentDescription = spokenText }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
+/**
+ * Pixel glyph at the nearest whole-number scale of its art, centred in a [size] box (spec §3.1). The layout size is
+ * always [size]; the art may overhang by under half a step into its own transparent margin, never clipped.
+ */
+@Composable
+internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, size: Dp = Dense.glyph, tint: Color = LocalContentColor.current) {
+    val density = LocalDensity.current
+    val artPx = icon.viewportWidth.toInt()
+    val side = with(density) { (PixelArt.nearestScale(artPx, size.value, density.density) * artPx).toDp() }
+    Box(
+        modifier.size(size).then(
+            if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image } else Modifier,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Coloured action glyphs keep their own fill; only the tint's alpha (e.g. a disabled 38%) applies to them.
+        val coloured = PixelIcons.isColoured(icon)
+        Image(
+            rememberVectorPainter(icon), null,
+            Modifier.requiredSize(side).then(if (coloured && tint.isSpecified && tint.alpha < 1f) Modifier.alpha(tint.alpha) else Modifier),
+            colorFilter = if (!coloured && tint.isSpecified) ColorFilter.tint(tint) else null,
+        )
+    }
+}

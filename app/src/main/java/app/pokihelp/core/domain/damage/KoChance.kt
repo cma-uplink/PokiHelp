@@ -41,6 +41,14 @@ fun verdict(ko: KoResult?, maxHits: Int = 4): String {
     else String.format(Locale.ROOT, "%.1f%% chance to %s", (ko.chance * 100).coerceIn(0.1, 99.9), n)
 }
 
+/** 14-bit badge text (handoff section 4): "OHKO", "2HKO", "7.8% 2HKO", or "Safe" when nothing KOs within the look-ahead (or immune). */
+fun badgeText(ko: KoResult?): String {
+    if (ko == null) return "Safe"
+    val n = if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"
+    return if (ko.chance >= 1.0) n
+    else String.format(Locale.ROOT, "%.1f%% %s", (ko.chance * 100).coerceIn(0.1, 99.9), n)
+}
+
 /** Badge style for a verdict: Guaranteed OHKO, Guaranteed nHKO, a % chance, or no KO. */
 enum class VerdictKind { OHKO, GUARANTEED, CHANCE, SURVIVES }
 

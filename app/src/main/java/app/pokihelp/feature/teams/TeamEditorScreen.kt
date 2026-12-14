@@ -1,0 +1,365 @@
+package app.pokihelp.feature.teams
+
+import app.pokihelp.core.designsystem.components.realName
+
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.components.segmentRowSizes
+import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.PixelTabRow
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.launch
+
+@Composable
+fun TeamEditorScreen(
+    data: GameData,
+    teamId: String,
+    onMessage: (String) -> Unit,
+    onOpenInCalc: (TeamSlot) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = LocalAppContainer.current
+    val vm: TeamEditorViewModel = viewModel(
+        key = "team-$teamId-${data.dataVersion}",
+        factory = viewModelFactory { initializer { TeamEditorViewModel(data, container.teams, container.teamSaver, teamId) } },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    when (val s = state) {
+        TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
+        TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
+        TeamEditorScreenState.Unreadable -> EmptyState(
+            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
+        )
+        is TeamEditorScreenState.Ready -> TeamEditorContent(
+            s.ui, vm,
+            onExport = {
+                scope.launch {
+                    copyText(clipboard, s.ui.team.name, formatShowdownTeam(s.ui.team, data))
+                    onMessage("Team copied as Showdown text")
+                }
+            },
+            onOpenInCalc = onOpenInCalc,
+            modifier = modifier,
+            saveFailed = saveFailed,
+        )
+    }
+}
+
+private enum class Sheet { SPECIES, ITEM, NATURE, MOVE }
+
+private val EDITOR_TABS = listOf("Pokémon", "Overview")
+
+@Composable
+fun TeamEditorContent(
+    state: TeamEditorUiState,
+    actions: TeamEditorActions,
+    onExport: () -> Unit,
+    onOpenInCalc: (TeamSlot) -> Unit,
+    modifier: Modifier = Modifier,
+    initialTab: Int = 0,
+    saveFailed: Boolean = false,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    var moveIndex by rememberSaveable { mutableIntStateOf(0) }
+    val slot = state.slots[selected]
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
+            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
+            TeamNameField(state.team.name, actions::onRename)
+            PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
+        }
+        PixelTabRow(EDITOR_TABS, tab, { tab = it })
+        val pad = Modifier.padding(horizontal = screenPadding())
+        if (tab == 0) {
+            SlotStrip(state.slots, selected, { selected = it }, pad)
+            if (slot.species == null) {
+                EmptyState(BittoPose.Searching, "Slot ${selected + 1} is empty", "Pick a Pokémon to start its build.", pad) {
+                    PixelButton("Choose Pokémon", { sheet = Sheet.SPECIES }, icon = PixelIcons.plus)
+                }
+            } else {
+                SlotEditor(state, selected, actions, pad,
+                    onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
+                    onOpenInCalc = { onOpenInCalc(slot.slot) })
+            }
+        } else {
+            Overview(state, pad)
+        }
+    }
+    val species = slot.species
+    when (sheet) {
+        Sheet.SPECIES -> SpeciesSheet(state.roster, { actions.onSpecies(selected, it); sheet = null }, { sheet = null })
+        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item != null, { actions.onItem(selected, it); sheet = null }, { sheet = null })
+        Sheet.NATURE -> NatureSheet({ actions.onNature(selected, it); sheet = null }, { sheet = null })
+        Sheet.MOVE -> if (species != null) {
+            MoveSheet(slot.learnable, slot.slot.moves.getOrNull(moveIndex) != null, { actions.onMove(selected, moveIndex, it); sheet = null }, { sheet = null })
+        }
+        null -> {}
+    }
+}
+
+/** Six 64dp tiles plus five 6dp gaps: keeps the strip compact in landscape and on tablets. */
+private val SLOT_STRIP_MAX = 64.dp * 6 + 6.dp * 5
+
+/** Six slot tiles; the selected one is gold. */
+@Composable
+private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    // Capped at 64dp per tile so the strip stays compact in landscape and on tablets.
+    Row(modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = SLOT_STRIP_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        slots.forEachIndexed { i, v ->
+            val on = i == selected
+            PixelSurface(
+                Modifier.weight(1f).aspectRatio(1f).semantics {
+                    this.selected = on
+                    contentDescription = "Slot ${i + 1}, ${v.species?.name ?: "empty"}"
+                },
+                shape = PixelShapes.c4, color = if (on) c.primaryContainer else c.surfaceContainerLowest,
+                contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = { onSelect(i) }, glow = on,
+            ) {
+                val sp = v.species
+                if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, Modifier.align(Alignment.Center), contentDescription = null)
+                else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotEditor(
+    state: TeamEditorUiState, index: Int, actions: TeamEditorActions, modifier: Modifier,
+    onPick: (Sheet) -> Unit, onPickMove: (Int) -> Unit, onOpenInCalc: () -> Unit,
+) {
+    val view = state.slots[index]
+    val species = view.species ?: return
+    val slot = view.slot
+    val t = MaterialTheme.pokiType
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        PixelCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
+                }
+            }
+            // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
+                PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
+            }
+            PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                view.abilities.forEach { a ->
+                    PixelFilterChip(a.name, slot.ability == a.id, { actions.onAbility(index, a.id) })
+                }
+            }
+            PickerField("Item", view.itemName ?: "No item", { onPick(Sheet.ITEM) })
+            PickerField("Nature", slot.nature.label, { onPick(Sheet.NATURE) })
+        }
+        PixelCard {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                PixelText("Stat Points")
+                Text("${slot.sp.total} of ${state.maxSpTotal} SP", style = t.table14)
+            }
+            Stat.entries.forEach { stat ->
+                SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.maxSpPerStat)
+            }
+        }
+        view.stats?.let { stats ->
+            PixelCard {
+                PixelText("Level ${state.level} stats")
+                val measurer = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(18f / 22f), t.table14) }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val availablePx = with(density) { maxWidth.roundToPx() }
+                    val gapPx = with(density) { Spacing.xs.roundToPx() }
+                    // Widest cell (label over value) per style, measured with the styles they render in.
+                    val fit = remember(stats, numberStyles, availablePx, gapPx, density, measurer) {
+                        val labelPx = Stat.entries.maxOf { measurer.measure(it.short + "+", t.table14, softWrap = false, maxLines = 1).size.width }
+                        statGridFit(
+                            numberStyles.map { st -> maxOf(labelPx, Stat.entries.maxOf { measurer.measure(stats[it].toString(), st, softWrap = false, maxLines = 1).size.width }) },
+                            availablePx, gapPx,
+                        )
+                    }
+                    val all = Stat.entries.toList()
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        var next = 0
+                        segmentRowSizes(all.size, fit.cols).forEach { n ->
+                            val rowStats = all.subList(next, next + n).also { next += n }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                rowStats.forEach { stat ->
+                                    val mark = when (stat) { slot.nature.plus -> "+"; slot.nature.minus -> "−"; else -> "" }
+                                    Column(
+                                        Modifier.weight(1f).semantics(mergeDescendants = true) {
+                                            contentDescription = "${stat.short} ${stats[stat]}" + when (mark) { "+" -> ", raised by nature"; "−" -> ", lowered by nature"; else -> "" }
+                                        },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(stat.short + mark, style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                                        Text(stats[stat].toString(), style = numberStyles[fit.styleIndex], maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        PixelCard {
+            PixelText("Moves")
+            view.moves.forEachIndexed { i, m ->
+                if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onPickMove(i) })
+                else PickerField("Move ${i + 1}", "Add a move", { onPickMove(i) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Overview(state: TeamEditorUiState, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        PixelCard {
+            PixelText(if (state.warnings.isEmpty()) "Ready" else "${state.warnings.size} to fix")
+            if (state.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.check, "OK", tint = MaterialTheme.pokiColors.success)
+                Text("Six legal Pokémon, no clause problems.", style = t.body)
+            } else state.warnings.forEach { NoteRow(it.text) }
+        }
+        PixelCard {
+            PixelText("Team weaknesses")
+            Text("How many members each attacking type hits hard, is resisted by, or can't touch. Types only: abilities like Levitate are not counted.",
+                style = t.body, color = c.onSurfaceVariant)
+            if (state.defense.all { it.weak + it.resist + it.immune == 0 }) Text("Add Pokémon to see the summary.", style = t.body)
+            else state.defense.filter { it.weak + it.resist + it.immune > 0 }.forEach { DefenseRow(it) }
+        }
+    }
+}
+
+/** "ICE  2 weak · 1 resist" with a WEAK SPOT badge (warn icon + word) when the team has no answer. */
+@Composable
+private fun DefenseRow(cov: TypeCoverage) {
+    val c = MaterialTheme.colorScheme
+    val t = MaterialTheme.pokiType
+    val parts = listOfNotNull(
+        cov.weak.takeIf { it > 0 }?.let { "$it weak" },
+        cov.resist.takeIf { it > 0 }?.let { "$it resist" },
+        cov.immune.takeIf { it > 0 }?.let { "$it immune" },
+    ).joinToString(" · ")
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = "${cov.type}: $parts" + if (cov.weakSpot) ", weak spot" else ""
+        },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        // The chip keeps its natural width (never ellipsized); the summary takes the rest and wraps.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            TypeChip(cov.type)
+            Text(parts, Modifier.weight(1f), style = t.body)
+        }
+        if (cov.weakSpot) Row(
+            Modifier.pixelSurface(shape = PixelShapes.c2, fill = c.errorContainer, shadowOffset = 2.dp).padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PixelIcon(PixelIcons.warn, null, tint = c.onErrorContainer)
+            PixelText("Weak spot", color = c.onErrorContainer, maxLines = Int.MAX_VALUE)
+        }
+    }
+}
+
+@Composable
+private fun EditorPreview(dark: Boolean, tab: Int) = PokiHelpTheme(darkTheme = dark) {
+    Surface { TeamEditorContent(previewEditorState, object : TeamEditorActions {}, {}, {}, initialTab = tab, saveFailed = tab == 0 && dark) }
+}
+
+@Preview(showBackground = true, heightDp = 1900) @Composable private fun EditorLight() = EditorPreview(dark = false, tab = 0)
+@Preview(showBackground = true, heightDp = 1900, backgroundColor = 0xFF121430) @Composable private fun EditorDark() = EditorPreview(dark = true, tab = 0)
+@Preview(showBackground = true, heightDp = 1100) @Composable private fun OverviewLight() = EditorPreview(dark = false, tab = 1)
+@Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF121430) @Composable private fun OverviewDark() = EditorPreview(dark = true, tab = 1)
+
+/** How the six level-stat cells lay out: [cols] per row (6, else 3+3) and the value style index (biggest first). */
+internal data class StatGridFit(val cols: Int, val styleIndex: Int)
+
+/** [cellPx] = widest cell per style, biggest first. Six columns in the biggest style that fits, else 3+3 likewise, else 3+3 smallest. */
+internal fun statGridFit(cellPx: List<Int>, availablePx: Int, gapPx: Int): StatGridFit {
+    for (cols in intArrayOf(6, 3)) {
+        val i = cellPx.indexOfFirst { cols * it + (cols - 1) * gapPx <= availablePx }
+        if (i >= 0) return StatGridFit(cols, i)
+    }
+    return StatGridFit(3, cellPx.lastIndex.coerceAtLeast(0))
+}

@@ -7,13 +7,24 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import java.io.IOException
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class CalcSide { ATTACKER, DEFENDER }
 
@@ -32,7 +43,15 @@ interface CalcActions {
     fun onSwap() {}
 }
 
-class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : ViewModel(), CalcActions {
+private const val SAVE_DEBOUNCE_MS = 500L
+
+@OptIn(FlowPreview::class)
+class CalcViewModel(
+    private val data: GameData,
+    format: Flow<BattleFormat>,
+    savedCalc: Flow<String?> = flowOf(null),
+    private val saveCalc: suspend (String) -> Unit = {},
+) : ViewModel(), CalcActions {
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -41,14 +60,24 @@ class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : Vi
     val state: StateFlow<CalcUiState?> = _state.asStateFlow()
 
     init {
-        // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
-        format.onEach { f ->
-            val doubles = f == BattleFormat.DOUBLES
-            _state.update { s ->
-                val i = s?.inputs ?: defaultInputs(data)
-                build(i.copy(field = i.field.copy(doubles = doubles)))
+        viewModelScope.launch {
+            // Read once, before the first state, so a restored calc never flashes the defaults first.
+            val restored = decodeLastCalc(savedCalc.catch { emit(null) }.firstOrNull(), data)
+            // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
+            format.collect { f ->
+                val doubles = f == BattleFormat.DOUBLES
+                _state.update { s ->
+                    val i = s?.inputs ?: restored ?: defaultInputs(data)
+                    build(i.copy(field = i.field.copy(doubles = doubles)))
+                }
             }
-        }.launchIn(viewModelScope)
+        }
+        // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
+        _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
+            .onEach { i ->
+                try { saveCalc(encodeLastCalc(i)) } catch (e: IOException) { /* only Home's shortcut is lost */ }
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun build(inputs: CalcInputs) = buildState(inputs, data, roster, attackers)
@@ -61,6 +90,11 @@ class CalcViewModel(private val data: GameData, format: Flow<BattleFormat>) : Vi
         val species = data.speciesById[id] ?: return
         if (side == CalcSide.ATTACKER && species !in attackers) return
         editSide(side) { withSpecies(it, species, data) }
+    }
+
+    /** A whole build from Teams; ignored unless the species can attack in the calc. */
+    fun onAttackerSide(side: Side) {
+        if (data.speciesById[side.speciesId] in attackers) editSide(CalcSide.ATTACKER) { side }
     }
 
     override fun onMove(id: String) {

@@ -2,6 +2,7 @@ package app.pokihelp.ui
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.Composable
@@ -32,4 +33,14 @@ fun Modifier.sharedPokemon(key: String, text: Boolean = false): Modifier {
             this@sharedPokemon.sharedElement(state, anim, boundsTransform = BoundsTransform { _, _ -> Motion.spriteSpring() })
         }
     }
+}
+
+/**
+ * False while this destination's nav transition runs (the shared-element flight rides on it, so this covers the flight too);
+ * true once it has settled, and always true outside a NavHost destination.
+ */
+@Composable
+fun navEntrySettled(): Boolean {
+    val t = LocalNavAnimatedScope.current?.transition ?: return true
+    return t.currentState == EnterExitState.Visible && t.targetState == EnterExitState.Visible
 }

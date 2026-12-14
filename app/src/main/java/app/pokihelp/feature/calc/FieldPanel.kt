@@ -1,5 +1,11 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Spacing
+
+import app.pokihelp.core.designsystem.art.VoxelIcons
+
+import app.pokihelp.core.designsystem.components.VoxelIcon
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,27 +17,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import app.pokihelp.R
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.art.PixelIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,15 +51,16 @@ internal fun FieldPanel(
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (open) "Collapse field" else "Expand field") { open = !open }
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
+            VoxelIcon(VoxelIcons.types, null)
             Column(Modifier.weight(1f)) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 Text(fieldSummary(field, tailwind), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(painterResource(if (open) R.drawable.ic_expand_less else R.drawable.ic_expand_more), null)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChoiceChips("Weather", Weather.entries, field.weather) { onField(field.copy(weather = it)) }
                 ChoiceChips("Terrain", Terrain.entries, field.terrain) { onField(field.copy(terrain = it)) }
@@ -88,6 +96,6 @@ private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected:
 private fun ToggleChip(text: String, selected: Boolean, onToggle: (Boolean) -> Unit) {
     FilterChip(
         selected = selected, onClick = { onToggle(!selected) }, label = { Text(text) },
-        leadingIcon = if (selected) ({ Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp)) }) else null,
+        leadingIcon = if (selected) ({ PixelIcon(PixelIcons.check, null) }) else null,
     )
 }
