@@ -14,7 +14,7 @@ The "HD pixel" direction keeps every pixel rule (hard edges, whole-pixel geometr
 
 ## Plan of stages
 
-- **H1, tokens (this spec):** type, lines, shadows, bevels and corners. It changes the whole app at once from a few design-system files.
+- **H1, tokens (this spec):** type, lines, shadows, bevels, corners and the cleaner light palette. It changes the whole app at once from a few design-system files.
 - **H2, HD art:**
   - Redraw the icon set on a 32×32 grid at 1dp per art pixel, with 3-tone shading.
   - Redraw Bitto on a 48×48 grid. The app icon and splash follow automatically through the existing generator.
@@ -59,9 +59,37 @@ The "HD pixel" direction keeps every pixel rule (hard edges, whole-pixel geometr
 
 `PixelCornerShape` keeps its overall size but uses 1dp steps: `c2` = 2 steps of 1dp, `c4` = 4 steps, `c6` = 6 steps, `c8` = 8 steps (and `c8Bottom`). The silhouette stays exactly as wide, but the stair is twice as fine, so it reads as a crisp pixel-rounded corner.
 
-## 4. What stays
+## 4. Cleaner bright cream (light theme only)
 
-Colours, spacing, sizes, layout, the voxel tool icons, the icon set, Bitto, scenery, the type-tinted hero, sprites, motion, haptics and sounds. All art changes are H2.
+The user picked "cleaner bright cream": a lighter, cleaner cream background with near-white cards. It is still warm, but less beige. The dark theme is unchanged.
+
+| Token | Today | HD |
+|---|---|---|
+| background, surface, surfaceTint, inverseOnSurface | `#F6ECD6` | `#FBF6EA` |
+| surfaceContainerLowest | `#FFF9EC` | `#FFFDF7` |
+| surfaceContainerLow | `#F1E4C8` | `#F5EEDD` |
+| surfaceContainer | `#EADBBB` | `#EFE6D0` |
+| surfaceContainerHigh | `#E2D0AC` | `#E8DCC2` |
+| surfaceContainerHighest, surfaceVariant | `#D8C49C` | `#E0D2B4` |
+| outlineVariant | `#B8A585` | `#C9B994` |
+
+- Every text and contrast test must still pass. If a pair drops below AA, darken the text colour, not the surface, and note it as a ruling.
+- `res/values/colors.xml` `window_background` follows the new background, because `WindowColorsTest` checks they match. The splash then uses the new cream automatically.
+- The stage 4 scene palettes are hand-picked steps off the old background. Retune each light scene colour by the same lightness shift, so they stay "a gentle step off the page", and keep `SceneryTest` AA green.
+
+## 5. What stays in H1
+
+Spacing, sizes, layout, the voxel tool icons, the icon set, Bitto, scenery art, the type-tinted hero, sprites, motion, haptics, sounds and the whole dark palette. All art changes are in H2.
+
+## H2 scope, confirmed by the user
+
+The user picked every H2 option:
+- HD icons;
+- HD Bitto (app icon and splash follow);
+- finer scenery and dither (1dp cells, including the hero bands);
+- HD Pokémon renders on big slots (detail hero, calc cards), with lists keeping crisp pixel sprites.
+
+H2 starts after H1 and the offline-pictures branch merge, because it touches `SpriteSlot.kt`.
 
 ## Testing
 
