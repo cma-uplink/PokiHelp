@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -12,8 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 
 /**
  * Plays [ChipSynth] blips (spec §3.3): one MODE_STATIC AudioTrack per event, built on its first play and kept until
- * [release]. Silent unless the ringer mode is normal. Every audio call is guarded: a device audio failure silences this
- * player for good (until it is released and rebuilt) and never crashes the app.
+ * [release]. Silent unless the ringer mode is normal. Every audio call is guarded: a device audio failure never crashes
+ * the app. A released or failed player stays silent for good; a new player is made when Sounds is switched on again.
  */
 class ChipSoundPlayer(context: Context) {
     private val audio: AudioManager? = context.getSystemService(AudioManager::class.java)
@@ -40,10 +42,13 @@ class ChipSoundPlayer(context: Context) {
         }
     }
 
-    fun release() {
+    /** Silences the player at once; frees its tracks [delayMs] later, so a blip still playing ends without a click. */
+    fun release(delayMs: Long = 0) {
         released = true
-        tracks.values.forEach { runCatching { it.release() } }
+        val held = tracks.values.toList()
         tracks.clear()
+        val free = Runnable { held.forEach { runCatching { it.release() } } }
+        if (delayMs > 0) Handler(Looper.getMainLooper()).postDelayed(free, delayMs) else free.run()
     }
 
     private fun build(event: Feedback): AudioTrack {
@@ -83,6 +88,6 @@ class ChipSoundPlayer(context: Context) {
 fun rememberChipSounds(enabled: Boolean): (Feedback) -> Unit {
     val context = LocalContext.current.applicationContext
     val player = remember(enabled, context) { if (enabled) ChipSoundPlayer(context) else null }
-    DisposableEffect(player) { onDispose { player?.release() } }
+    DisposableEffect(player) { onDispose { player?.release(delayMs = 200) } } // e.g. the ToggleOff blip of Sounds itself
     return remember(player) { { e: Feedback -> player?.play(e) } }
 }
