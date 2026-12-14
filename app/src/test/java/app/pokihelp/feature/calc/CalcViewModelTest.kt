@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -257,7 +258,7 @@ class CalcViewModelTest {
 
     @Test fun savesEditsAfterAPauseButNotTheOpeningState() = runTest(dispatcher) {
         val saved = mutableListOf<String>()
-        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null)) { saved += it }
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null), saveCalc = { saved += it })
         runCurrent()
         advanceTimeBy(1_000); runCurrent()
         assertTrue(saved.isEmpty()) // opening the calc is not an edit
@@ -313,5 +314,70 @@ class CalcViewModelTest {
         vm.onCloseCompare()
         assertNull(vm.state.value!!.inputs.compare)
         assertNull(vm.state.value!!.compare)
+    }
+
+    /** An in-memory string store with the same read-change-write contract as Preferences.updateSavedCalcs. */
+    private class FakeList(start: String? = null) {
+        val flow = MutableStateFlow(start)
+        suspend fun update(change: (String?) -> String?) { change(flow.value)?.let { flow.value = it } }
+    }
+
+    private var ids = 0
+    private fun savingVm(saved: FakeList, history: FakeList = FakeList()) = CalcViewModel(
+        data, flowOf(BattleFormat.DOUBLES),
+        savedCalcs = saved.flow, updateSavedCalcs = saved::update,
+        calcHistory = history.flow, updateCalcHistory = history::update,
+        now = { 42L }, newId = { "id${ids++}" },
+    )
+
+    @Test fun saveAddsOnceAndLoadKeepsTheFormat() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.onSave(); runCurrent()
+        vm.onSave(); runCurrent()
+        assertEquals(listOf("Calc saved", "Already saved"), messages)
+        val row = vm.saved.value.single()
+        assertEquals("Garchomp Earthquake vs Incineroar", row.title)
+        vm.onMove("dragonclaw")
+        vm.onLoad(row.inputs.copy(field = row.inputs.field.copy(doubles = false)))
+        assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
+        assertTrue(vm.state.value!!.inputs.field.doubles) // the app's format wins
+    }
+
+    @Test fun settledEditsGoToHistoryOncePerMatchup() = runTest(dispatcher) {
+        val vm = savingVm(FakeList(), FakeList())
+        runCurrent()
+        vm.onBoost(1); advanceTimeBy(600); runCurrent()
+        vm.onBoost(1); advanceTimeBy(600); runCurrent()
+        assertEquals(1, vm.history.value.size)
+        vm.onMove("dragonclaw"); advanceTimeBy(600); runCurrent()
+        assertEquals(listOf("Garchomp Dragon Claw vs Incineroar", "Garchomp Earthquake vs Incineroar"), vm.history.value.map { it.title })
+        vm.onClearHistory(); runCurrent()
+        assertTrue(vm.history.value.isEmpty())
+    }
+
+    @Test fun deleteThenUndo() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        runCurrent()
+        vm.onSave(); runCurrent()
+        var undo: Pair<SavedCalc, Int>? = null
+        vm.deleteSaved(vm.saved.value.single().id) { e, i -> undo = e to i }
+        runCurrent()
+        assertTrue(vm.saved.value.isEmpty())
+        vm.restoreSaved(undo!!.first, undo!!.second); runCurrent()
+        assertEquals(1, vm.saved.value.size)
+    }
+
+    @Test fun anUnreadableSavedListIsNeverOverwritten() = runTest(dispatcher) {
+        val saved = FakeList("not json")
+        val vm = savingVm(saved)
+        val messages = mutableListOf<String>()
+        backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.onSave(); runCurrent()
+        assertEquals("not json", saved.flow.value)
+        assertEquals(listOf(SAVE_CALC_FAILED), messages)
     }
 }

@@ -8,6 +8,8 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -48,6 +53,9 @@ interface CalcActions {
     fun onCompare() {}
     fun onSwapCompare() {}
     fun onCloseCompare() {}
+    fun onSave() {}
+    fun onLoad(inputs: CalcInputs) {}
+    fun onClearHistory() {}
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -58,6 +66,12 @@ class CalcViewModel(
     format: Flow<BattleFormat>,
     savedCalc: Flow<String?> = flowOf(null),
     private val saveCalc: suspend (String) -> Unit = {},
+    savedCalcs: Flow<String?> = flowOf(null),
+    private val updateSavedCalcs: suspend ((String?) -> String?) -> Unit = {},
+    calcHistory: Flow<String?> = flowOf(null),
+    private val updateCalcHistory: suspend ((String?) -> String?) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
+    private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel(), CalcActions {
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
@@ -65,6 +79,14 @@ class CalcViewModel(
 
     /** Null until the saved format is read, so a Singles user never sees a Doubles result first. */
     val state: StateFlow<CalcUiState?> = _state.asStateFlow()
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
+
+    val saved: StateFlow<List<SavedCalcRow>> = savedCalcs.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val history: StateFlow<List<SavedCalcRow>> = calcHistory.catch { emit(null) }.map { savedRows(decodeSavedCalcs(it), data) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         viewModelScope.launch {
@@ -83,6 +105,9 @@ class CalcViewModel(
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
                 try { saveCalc(encodeLastCalc(i)) } catch (e: IOException) { /* only Home's shortcut is lost */ }
+                try {
+                    updateCalcHistory { raw -> encodeSavedCalcs(pushHistory(decodeSavedCalcs(raw) ?: SavedCalcList(), SavedCalc(newId(), now(), i))) }
+                } catch (e: IOException) { /* history is a convenience; the next settled edit tries again */ }
             }
             .launchIn(viewModelScope)
     }
@@ -138,4 +163,74 @@ class CalcViewModel(
     override fun onCompare() = edit { it.copy(compare = it.attacker) }
     override fun onSwapCompare() = edit { i -> i.compare?.let { i.copy(attacker = it, compare = i.attacker) } ?: i }
     override fun onCloseCompare() = edit { it.copy(compare = null) }
+
+    /** Read-change-write of the saved list. [change] returns null to write nothing. False on a disk error, an unreadable list or no write. */
+    private suspend fun editSaved(change: (SavedCalcList) -> SavedCalcList?): Boolean {
+        var wrote = false
+        try {
+            updateSavedCalcs { raw -> decodeSavedCalcs(raw)?.let(change)?.let { wrote = true; encodeSavedCalcs(it) } }
+        } catch (e: IOException) {
+            return false
+        }
+        return wrote
+    }
+
+    override fun onSave() {
+        val i = _state.value?.inputs ?: return
+        viewModelScope.launch {
+            var outcome: SaveOutcome? = null
+            val wrote = editSaved { list ->
+                val (next, o) = addSaved(list, SavedCalc(newId(), now(), i))
+                outcome = o
+                next.takeIf { o == SaveOutcome.SAVED }
+            }
+            _messages.trySend(
+                when (outcome) {
+                    SaveOutcome.DUPLICATE -> "Already saved"
+                    SaveOutcome.FULL -> "Saved calcs are full ($MAX_SAVED_CALCS). Delete one first."
+                    SaveOutcome.SAVED -> if (wrote) "Calc saved" else SAVE_CALC_FAILED
+                    null -> SAVE_CALC_FAILED
+                },
+            )
+        }
+    }
+
+    /** Opens a saved or recent calc; the app's Doubles/Singles setting wins over the stored one. */
+    override fun onLoad(inputs: CalcInputs) {
+        val ok = knownInputs(inputs, data)
+        if (ok == null) {
+            _messages.trySend("This calc can't be opened with the current data.")
+            return
+        }
+        edit { cur -> ok.copy(field = ok.field.copy(doubles = cur.field.doubles)) }
+    }
+
+    /** Deletes a saved calc and hands [onDeleted] what Undo needs. */
+    fun deleteSaved(id: String, onDeleted: (SavedCalc, Int) -> Unit) {
+        viewModelScope.launch {
+            var removed: Pair<SavedCalc, Int>? = null
+            val wrote = editSaved { list ->
+                val at = list.entries.indexOfFirst { it.id == id }
+                if (at < 0) null else {
+                    removed = list.entries[at] to at
+                    list.copy(entries = list.entries.filterIndexed { j, _ -> j != at })
+                }
+            }
+            val r = removed
+            if (wrote && r != null) onDeleted(r.first, r.second) else _messages.trySend(SAVE_CALC_FAILED)
+        }
+    }
+
+    fun restoreSaved(entry: SavedCalc, index: Int) {
+        viewModelScope.launch {
+            val ok = editSaved { list -> list.copy(entries = list.entries.toMutableList().apply { add(index.coerceIn(0, size), entry) }) }
+            if (!ok) _messages.trySend(SAVE_CALC_FAILED)
+        }
+    }
+
+    override fun onClearHistory() {
+        viewModelScope.launch {
+            try { updateCalcHistory { encodeSavedCalcs(SavedCalcList()) } } catch (e: IOException) { _messages.trySend(SAVE_CALC_FAILED) }
+        }
+    }
 }

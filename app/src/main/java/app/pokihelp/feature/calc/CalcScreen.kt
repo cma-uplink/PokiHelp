@@ -54,7 +54,10 @@ fun CalcScreen(data: GameData, attackerRequests: Flow<String>, attackerSets: Flo
     val vm: CalcViewModel = viewModel(
         key = "calc-${data.dataVersion}",
         factory = viewModelFactory {
-            initializer { CalcViewModel(data, container.preferences.format, container.preferences.lastCalc, container.preferences::setLastCalc) }
+            initializer {
+                val p = container.preferences
+                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory)
+            }
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
