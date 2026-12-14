@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
@@ -198,11 +200,11 @@ private fun PickRow(
 /** Light in both themes, so the ink outline of dark art (Colbur Berry, Iron Ball) reads on a night sheet too. */
 private val ItemTileFill = PokiLightColors.surfaceContainerLowest
 
-/** The item's HD art on a 40dp light tile. Decorative: the item name always sits beside it. */
+/** The item's HD art on a light tile (40dp in lists, smaller in fields). Decorative: the item name always sits beside it. */
 @Composable
-internal fun ItemTile(id: String, megaTypes: List<String>?, modifier: Modifier = Modifier) {
-    PixelSurface(modifier.size(40.dp), shape = PixelShapes.c2, color = ItemTileFill, role = null) {
-        PixelImage(ItemIcons.forItem(id, megaTypes), 40.dp, null, Modifier.align(Alignment.Center))
+internal fun ItemTile(id: String, megaTypes: List<String>?, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    PixelSurface(modifier.size(size), shape = PixelShapes.c2, color = ItemTileFill, role = null) {
+        PixelImage(ItemIcons.forItem(id, megaTypes), size, null, Modifier.align(Alignment.Center))
     }
 }
 
@@ -249,28 +251,28 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
     )
 }
 
-/** Labelled value that opens a picker: "ITEM / Life Orb ▾". */
+/** Labelled value that opens a picker, on one row: "Item   Life Orb ▾". */
 @Composable
 internal fun PickerField(
     label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
 ) = PickerFrame(label, onClick, modifier, enabled, leading) { colour ->
     // Wraps at word boundaries (a parenthetical stays whole); item and nature names are never cut.
-    Text(keepParensTogether(value), style = MaterialTheme.pokiType.bodyLarge, color = colour)
+    Text(keepParensTogether(value), style = MaterialTheme.pokiType.body, color = colour)
 }
 
-/** "ITEM / [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. */
+/** "Item  [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. */
 @Composable
 internal fun ItemField(
     itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-) = PickerField("Item", name, onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes) } })
+) = PickerField("Item", name, onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes, size = 28.dp) } })
 
-/** "NATURE / Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
+/** "Nature  Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier) =
     PickerFrame("Nature", onClick, modifier) { colour ->
-        val style = MaterialTheme.pokiType.bodyLarge
+        val style = MaterialTheme.pokiType.body
         // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
         FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(nature.displayName, style = style, color = colour)
@@ -296,15 +298,15 @@ private fun PickerFrame(
         modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp,
         onClick = onClick, enabled = enabled,
     ) {
+        // Density pass: label left, value beside it on the same line (was label stacked over value). The label is measured
+        // first at its own width, so only the value wraps, at whole words.
         Row(
-            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            PixelText(label, Modifier.widthIn(min = 52.dp), color = c.onSurfaceVariant)
             leading?.invoke()
-            Column(Modifier.weight(1f)) {
-                PixelText(label, color = c.onSurfaceVariant)
-                value(if (enabled) c.onSurface else c.onSurfaceVariant)
-            }
+            Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelIcon(PixelIcons.chevronDown, null)
         }
     }
