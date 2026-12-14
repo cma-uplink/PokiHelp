@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Item picker: the four Mega Stones that are not in Champions yet (Darkranite, Magearnite, Zeraorite and Zygardite) are greyed out, marked "Not in Champions yet" and can't be picked. A team that holds one gets a warning.
+
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.
 - Nature picker that explains itself: natures are grouped by the stat they raise, with up and down arrows showing what each one changes. The chosen nature shows its effect too, for example "Adamant (Atk up, SpA down)".

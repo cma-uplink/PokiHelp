@@ -60,6 +60,7 @@ data class TeamEditorUiState(
     val maxSpTotal: Int,
     val offense: List<OffenseCoverage> = emptyList(),
     val megaTypes: Map<String, List<String>> = emptyMap(), // Mega Stone id to the Mega's types: the stone icon's colours
+    val notInChampionsItems: Set<String> = emptySet(), // greyed out in the item sheet
 )
 
 sealed interface TeamEditorScreenState {
@@ -98,6 +99,7 @@ fun buildEditorState(
         maxSpTotal = data.rules.maxSpTotal,
         offense = teamOffense(data, team.slots),
         megaTypes = megaTypesByItem(data.species),
+        notInChampionsItems = data.notInChampionsItems,
     )
 }
 

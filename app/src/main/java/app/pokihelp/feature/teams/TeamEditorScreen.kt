@@ -187,7 +187,7 @@ fun TeamEditorContent(
     val species = slot.species
     when (sheet) {
         Sheet.SPECIES -> SpeciesSheet(state.roster, { actions.onSpecies(selected, it); sheet = null }, { sheet = null })
-        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item, state.megaTypes, { actions.onItem(selected, it); sheet = null }, { sheet = null })
+        Sheet.ITEM -> ItemSheet(state.items, slot.slot.item, state.megaTypes, { actions.onItem(selected, it); sheet = null }, { sheet = null }, state.notInChampionsItems)
         Sheet.NATURE -> NatureSheet(slot.slot.nature, { actions.onNature(selected, it); sheet = null }, { sheet = null })
         Sheet.MOVE -> if (species != null) {
             MoveSheet(slot.learnable, slot.slot.moves.getOrNull(moveIndex) != null, { actions.onMove(selected, moveIndex, it); sheet = null }, { sheet = null })
