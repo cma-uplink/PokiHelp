@@ -8,7 +8,11 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.DexFilter
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.dexList
+import app.pokihelp.core.domain.isDirect
+import app.pokihelp.core.domain.matchRank
+import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.parseQuery
 
 enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
 
@@ -51,14 +55,20 @@ fun dexRows(data: GameData, f: DexFilters): DexRows = when (f.tab) {
     DexTab.ITEMS -> DexRows(items = filterItems(data.items, f.query))
 }
 
-/** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). */
-fun legalSpecies(data: GameData, f: DexFilters): List<Species> =
-    dexList(data, DexFilter(f.query, f.pokemonTypes.toSet()), f.sort).filter { it.status == "legal" && !it.isBattleOnly }
+/** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). The query may hold filters. */
+fun legalSpecies(data: GameData, f: DexFilters): List<Species> {
+    val sorted = dexList(data, DexFilter(types = f.pokemonTypes.toSet()), f.sort).filter { it.status == "legal" && !it.isBattleOnly }
+    // Direct matches keep the chosen sort; typo matches follow, closest first (sortedBy is stable).
+    return matchSpecies(sorted, parseQuery(f.query, data)).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
+}
 
-/** Normalizes each name once, then filters and sorts by it. */
+/** Normalizes each name once; direct matches by name, then typo matches closest first. */
 private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<T> {
     val q = normalizeForSearch(query)
-    return list.map { normalizeForSearch(name(it)) to it }.filter { q.isEmpty() || it.first.contains(q) }.sortedBy { it.first }.map { it.second }
+    return list.mapNotNull { item ->
+        val n = normalizeForSearch(name(item))
+        matchRank(n, q)?.let { r -> Triple(if (isDirect(r)) 0 else r, n, item) }
+    }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
 }
 
 fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> =

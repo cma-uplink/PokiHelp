@@ -17,29 +17,31 @@ data class SearchResults(
     val moves: List<Move>,
     val abilities: List<Ability>,
     val items: List<Item>,
+    /** Filters found in the query, for the chips above the results. */
+    val filters: List<QueryFilter> = emptyList(),
 ) {
     val isEmpty: Boolean get() = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
 }
 
+/** Exact, then prefix, then substring, then typo matches (fewest edits first); ties by name. */
 internal fun <T> rankByName(items: List<T>, q: String, limit: Int, name: (T) -> String): List<T> =
     items.mapNotNull { item ->
         val n = normalizeForSearch(name(item))
-        val score = when {
-            n == q -> 0
-            n.startsWith(q) -> 1
-            n.contains(q) -> 2
-            else -> return@mapNotNull null
-        }
-        Triple(score, n, item)
+        matchRank(n, q)?.let { Triple(it, n, item) }
     }.sortedWith(compareBy({ it.first }, { it.second })).take(limit).map { it.third }
 
+/** [query] may hold filters (see [parseQuery]); filters are about Pokémon, so a filtered search shows Pokémon only. */
 fun search(query: String, data: GameData, limitPerGroup: Int = 20): SearchResults {
-    val q = normalizeForSearch(query)
-    if (q.isEmpty()) return SearchResults(emptyList(), emptyList(), emptyList(), emptyList())
+    val parsed = parseQuery(query, data)
+    val q = normalizeForSearch(parsed.text)
+    if (q.isEmpty() && !parsed.hasFilters) return SearchResults(emptyList(), emptyList(), emptyList(), emptyList())
+    val species = rankByName(data.species.filter(parsed::matches), q, limitPerGroup) { it.name }
+    if (parsed.hasFilters) return SearchResults(species, emptyList(), emptyList(), emptyList(), parsed.filters)
     return SearchResults(
-        species = rankByName(data.species, q, limitPerGroup) { it.name },
+        species = species,
         moves = rankByName(data.moves, q, limitPerGroup) { it.name },
         abilities = rankByName(data.abilities, q, limitPerGroup) { it.name },
         items = rankByName(data.items, q, limitPerGroup) { it.name },
+        filters = parsed.filters,
     )
 }

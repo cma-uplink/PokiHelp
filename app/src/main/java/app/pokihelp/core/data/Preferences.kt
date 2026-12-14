@@ -28,6 +28,7 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val lastCalcKey = stringPreferencesKey("last_calc")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
+    private val recentSearchesKey = stringPreferencesKey("recent_searches")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -52,6 +53,17 @@ class Preferences(private val store: DataStore<Prefs>) {
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
     val savedCalcs: Flow<String?> = store.data.map { it[savedCalcsKey] }.distinctUntilChanged()
     val calcHistory: Flow<String?> = store.data.map { it[calcHistoryKey] }.distinctUntilChanged()
+
+    /** Last searches typed into Home or the Dex, newest first, at most 8 (newline-separated: the field is one line). */
+    val recentSearches: Flow<List<String>> = store.data.map { p -> p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty() }.distinctUntilChanged()
+
+    suspend fun addRecentSearch(query: String) {
+        val q = query.trim().replace(Regex("\\s+"), " ")
+        if (q.isEmpty()) return
+        store.edit { p -> p[recentSearchesKey] = pushRecent(p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(), q, cap = 8).joinToString("\n") }
+    }
+
+    suspend fun clearRecentSearches() { store.edit { it.remove(recentSearchesKey) } }
 
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }

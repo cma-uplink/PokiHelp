@@ -32,4 +32,21 @@ class SearchTest {
     @Test fun blankQueryIsEmpty() {
         assertTrue(search("  ", data).isEmpty)
     }
+
+    @Test fun typosRankAfterDirectMatches() {
+        assertEquals(listOf("garchomp", "garchompmega"), search("garchmp", data).species.map { it.id })
+        assertEquals(listOf("earthquake"), search("earthqake", data).moves.map { it.id })
+    }
+
+    @Test fun filteredSearchShowsPokemonOnlyWithItsFilters() {
+        val r = search("type:ground spe>100", data)
+        assertEquals(listOf("garchomp"), r.species.map { it.id })
+        assertTrue(r.moves.isEmpty() && r.abilities.isEmpty() && r.items.isEmpty())
+        assertEquals(2, r.filters.size)
+    }
+
+    @Test fun onlyUnknownFiltersAndNoTextFindNothing() {
+        val r = search("move:zzzzz", data)
+        assertTrue(r.isEmpty)
+    }
 }
