@@ -16,9 +16,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.components.segmentRowSizes
 import app.pokihelp.core.designsystem.scaledBy
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import app.pokihelp.core.domain.multiplierText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -69,7 +75,6 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
-import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Stat
@@ -83,6 +88,7 @@ fun TeamEditorScreen(
     onMessage: (String) -> Unit,
     onOpenInCalc: (TeamSlot) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCounters: (threat: String, team: String) -> Unit = { _, _ -> },
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -97,6 +103,7 @@ fun TeamEditorScreen(
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val threats by vm.threats.collectAsStateWithLifecycle() // WhileSubscribed: nothing is computed unless collected here
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     when (val s = state) {
@@ -116,6 +123,8 @@ fun TeamEditorScreen(
             onOpenInCalc = onOpenInCalc,
             modifier = modifier,
             saveFailed = saveFailed,
+            threats = threats,
+            onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
         )
     }
 }
@@ -133,6 +142,8 @@ fun TeamEditorContent(
     modifier: Modifier = Modifier,
     initialTab: Int = 0,
     saveFailed: Boolean = false,
+    threats: List<ThreatSummary> = emptyList(),
+    onOpenCounters: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -160,7 +171,7 @@ fun TeamEditorContent(
                     onOpenInCalc = { onOpenInCalc(slot.slot) })
             }
         } else {
-            Overview(state, pad)
+            Overview(state, threats, onOpenCounters, pad)
         }
     }
     val species = slot.species
@@ -296,7 +307,7 @@ private fun SlotEditor(
 }
 
 @Composable
-private fun Overview(state: TeamEditorUiState, modifier: Modifier) {
+private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>, onOpenCounters: (String) -> Unit, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -314,13 +325,73 @@ private fun Overview(state: TeamEditorUiState, modifier: Modifier) {
             if (state.defense.all { it.weak + it.resist + it.immune == 0 }) Text("Add Pokémon to see the summary.", style = t.body)
             else state.defense.filter { it.weak + it.resist + it.immune > 0 }.forEach { DefenseRow(it) }
         }
+        PixelCard {
+            PixelText("Coverage gaps")
+            Text("The best hit your team's damaging moves land on each single type. Move types only.", style = t.body, color = c.onSurfaceVariant)
+            val gaps = state.offense.filter { it.gap }
+            when {
+                state.offense.isEmpty() -> Text("Add damaging moves to see coverage.", style = t.body)
+                gaps.isEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.check, "OK", tint = MaterialTheme.pokiColors.success)
+                    Text("No gaps: every type is hit super-effectively.", style = t.body)
+                }
+                else -> gaps.forEach { CoverageRow(it) }
+            }
+        }
+        PixelCard {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
+                StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
+            }
+            Text("Top Pokémon by usage, run through the counter finder. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
+            if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
+            else if (threats.isEmpty()) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
+            else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }
+        }
+    }
+}
+
+@Composable
+private fun CoverageRow(cov: OffenseCoverage) {
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TypeChip(cov.type)
+        Text("Best ${multiplierText(cov.best)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        if (cov.resistsAll) StatusTag("Resists all", PixelIcons.warn, StatusTone.WARN)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
+    val (icon, tone) = when (s.level) {
+        ThreatLevel.DANGER -> PixelIcons.warn to StatusTone.BAD
+        ThreatLevel.WATCH -> PixelIcons.clock to StatusTone.WARN
+        ThreatLevel.HANDLED -> PixelIcons.check to StatusTone.GOOD
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open counters") { onOpen() }
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpriteSlot(s.species.spriteId, s.species.types.first(), 40.dp, contentDescription = null)
+        // FlowRow: the tag drops under a long name at narrow widths instead of squeezing it.
+        FlowRow(
+            Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(breakAfterHyphen(s.species.name), Modifier.realName(s.species.name), style = MaterialTheme.pokiType.body)
+            StatusTag(threatLabel(s), icon, tone)
+        }
+        PixelIcon(PixelIcons.chevronRight, null)
     }
 }
 
 /** "ICE  2 weak · 1 resist" with a WEAK SPOT badge (warn icon + word) when the team has no answer. */
 @Composable
 private fun DefenseRow(cov: TypeCoverage) {
-    val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val parts = listOfNotNull(
         cov.weak.takeIf { it > 0 }?.let { "$it weak" },
@@ -338,13 +409,7 @@ private fun DefenseRow(cov: TypeCoverage) {
             TypeChip(cov.type)
             Text(parts, Modifier.weight(1f), style = t.body)
         }
-        if (cov.weakSpot) Row(
-            Modifier.pixelSurface(shape = PixelShapes.c2, fill = c.errorContainer, shadowOffset = 2.dp).padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PixelIcon(PixelIcons.warn, null, tint = c.onErrorContainer)
-            PixelText("Weak spot", color = c.onErrorContainer, maxLines = Int.MAX_VALUE)
-        }
+        if (cov.weakSpot) StatusTag("Weak spot", PixelIcons.warn, StatusTone.BAD)
     }
 }
 
