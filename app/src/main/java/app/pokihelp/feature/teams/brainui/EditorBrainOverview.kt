@@ -41,7 +41,7 @@ import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
-const val EDITOR_BRAIN_READY = false
+const val EDITOR_BRAIN_READY = true
 
 /** H6, the editor's Overview after the note card: Team grade, checklist with fixes, score details (spec 8.1). */
 @Composable
