@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.nameWords
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -93,9 +94,11 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         return
     }
     item { SideInsets { MoveFilters(state, actions) } }
-    item { SideInsets { MovesLayout { cols -> if (!cols.twoLine) MoveHeader(cols) } } }
+    // Longest candidates by length (cheap); MovesLayout measures them, so header and rows share one decision.
+    val longWords = state.shownMoves.flatMap { nameWords(it.name) }.distinct().sortedByDescending { it.length }.take(3)
+    item { SideInsets { MovesLayout(longWords) { cols -> if (!cols.twoLine) MoveHeader(cols) } } }
     if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") } }
-    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MovesLayout { cols -> MoveListRow(m, cols) { onOpen(m.id) } } } }
+    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MovesLayout(longWords) { cols -> MoveListRow(m, cols) { onOpen(m.id) } } } }
 }
 
 @Composable
@@ -136,23 +139,23 @@ private val MOVE_DISC = 40.dp
 private val MOVE_GAP = 12.dp
 private val MOVE_COL_SLACK = 6.dp
 
-/** Two-line rows when what is left for the name beside the three numeric columns is narrower than a long single-word name. */
+/** Two-line rows when what is left for the name beside the three numeric columns is narrower than the widest word of any shown move name. */
 internal fun moveRowsTwoLine(availablePx: Int, fixedPx: Int, numColPx: Int, longNamePx: Int): Boolean =
     availablePx - fixedPx - 3 * numColPx < longNamePx
 
 @Composable
-private fun MovesLayout(content: @Composable (MoveCols) -> Unit) {
+private fun MovesLayout(longWords: List<String>, content: @Composable (MoveCols) -> Unit) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val headStyle = MaterialTheme.typography.labelMedium
     val nameStyle = MaterialTheme.typography.titleMedium
     val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cols = remember(maxWidth, headStyle, nameStyle, density, measurer) {
+        val cols = remember(maxWidth, headStyle, nameStyle, numStyle, longWords, density, measurer) {
             fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
             val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
             val fixedPx = with(density) { (MOVE_ROW_SIDE * 2 + MOVE_DISC + MOVE_GAP * 2).roundToPx() }
-            val two = moveRowsTwoLine(with(density) { maxWidth.roundToPx() }, fixedPx, colPx, w("Earthquake", nameStyle))
+            val two = moveRowsTwoLine(with(density) { maxWidth.roundToPx() }, fixedPx, colPx, (longWords.maxOfOrNull { w(it, nameStyle) } ?: 0))
             MoveCols(with(density) { colPx.toDp() }, two)
         }
         content(cols)

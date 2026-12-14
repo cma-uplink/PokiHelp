@@ -341,7 +341,7 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
             )
         } else LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             items(list, key = { it.id }) { s ->
-                val widest = styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+                val widest = remember(s.name, styles, density, measurer) { styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } }
                 val (styleIndex, widthPx) = shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
                 Column(
                     Modifier.width(with(density) { widthPx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
