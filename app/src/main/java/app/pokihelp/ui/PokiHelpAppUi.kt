@@ -222,7 +222,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                     contentAlignment = Alignment.TopCenter,
                 ) {
             Scaffold(
-                modifier = Modifier.widthIn(max = MaxContentWidth),
+                // Detail caps its own content so the hero and tab row can span the full width.
+                modifier = if (detail) Modifier else Modifier.widthIn(max = MaxContentWidth),
                 topBar = {
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
