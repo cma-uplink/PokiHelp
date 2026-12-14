@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+- New 14-bit pixel look across the whole app: pixel fonts, icons, buttons, switches and sliders, with no rounded corners. Light and dark themes.
+- New Home: search, your format and regulation, your last calc, quick tools, your teams, recent and favourite Pokémon, and the daily quiz, all on one screen.
+- Fits every screen, from small phones with large text to tablets, where the tabs move to a side rail.
+- Feel: short haptic taps when you press, switch or pick (Settings > Haptics), optional 8-bit sounds (Settings > Sounds, off by default, follows silent mode), and a pixel dissolve between screens. Reduce motion turns the animations off.
+- Living sprites: the Pokémon on its page bobs above a pixel shadow, and Bitto the mascot blinks on empty screens.
+- Scenery: quiet pixel scenes behind each tab, and each Pokémon's page is tinted with its type colours.
+- A new app icon and splash screen with Bitto.
+
 ## 0.4.0
 - Pokémon detail screen: tap a Pokémon in search to see its level-50 stats with a Stat Points preview, type matchups, moves and abilities (with detail sheets), Mega and Shiny forms, and sample usage for Garchomp.
 - Favourite star, saved on your phone. "Open in calc" sends the Pokémon straight to the Damage Calc as the attacker.
