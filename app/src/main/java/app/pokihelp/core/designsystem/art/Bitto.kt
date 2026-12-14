@@ -111,7 +111,7 @@ object Bitto {
     /** Flat eyes, a small frown, arms lowered, an empty magnifier by the feet. */
     val noResults: ImageVector by lazy {
         make("no_results") {
-            clearEyes(); rect(9, 13, 10, 13, 'e'); rect(14, 13, 15, 13, 'e'); pxs('e', 11 to 17, 12 to 16, 13 to 17)
+            clearEyes(); rect(9, 13, 10, 13, 'e'); rect(14, 13, 15, 13, 'e'); pxs('e', 10 to 17, 11 to 16, 12 to 16, 13 to 16, 14 to 17)
             clearArms(); pxs('s', 2 to 13, 1 to 14, 21 to 13, 22 to 14)
             rect(0, 15, 4, 19, 'o'); pxs('.', 0 to 15, 4 to 15, 0 to 19); rect(1, 16, 3, 18, 'c'); px(1, 16, 'e')
             pxs('g', 1 to 19, 1 to 20, 0 to 21, 0 to 22)
@@ -123,8 +123,9 @@ object Bitto {
         make("offline") {
             rect(11, 1, 12, 1, '.'); rect(11, 2, 12, 2, 'o')
             clearEyes(); rect(9, 13, 10, 14, 'e'); rect(14, 13, 15, 14, 'e'); rect(11, 16, 13, 16, 'e')
-            rect(16, 0, 23, 4, 'o'); pxs('.', 16 to 0, 23 to 0, 16 to 4, 23 to 4); rect(17, 1, 22, 3, 'e')
-            pxs('r', 17 to 3, 18 to 3, 18 to 2, 19 to 2, 19 to 1, 20 to 1, 20 to 0, 21 to 0)
+            rect(15, 0, 16, 0, 'o'); rect(19, 0, 21, 0, 'o'); pxs('o', 14 to 1, 17 to 1, 18 to 1, 22 to 1, 13 to 2, 23 to 2, 13 to 3, 23 to 3); rect(14, 4, 22, 4, 'o')
+            rect(15, 1, 16, 1, 'e'); rect(19, 1, 21, 1, 'e'); rect(14, 2, 22, 3, 'e')
+            pxs('r', 16 to 4, 17 to 3, 18 to 2, 19 to 1, 20 to 0)
         }
     }
 
@@ -133,8 +134,8 @@ object Bitto {
         make("no_teams") {
             happyFace()
             px(21, 13, 's')
-            rect(19, 14, 23, 18, 'o'); pxs('.', 19 to 14, 23 to 14, 19 to 18, 23 to 18)
-            rect(20, 15, 22, 15, 'r'); rect(20, 17, 22, 17, 'e'); rect(20, 16, 22, 16, 'o'); px(21, 16, 'e')
+            rect(18, 14, 22, 18, 'o'); pxs('.', 18 to 14, 22 to 14, 18 to 18, 22 to 18)
+            rect(19, 15, 21, 15, 'r'); rect(19, 17, 21, 17, 'e'); rect(19, 16, 21, 16, 'o'); px(20, 16, 'e')
         }
     }
 
