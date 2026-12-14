@@ -8,7 +8,7 @@ import app.pokihelp.core.domain.multiplier
 data class TypeCoverage(val type: String, val weak: Int, val resist: Int, val immune: Int) {
     /** Two or more members weak and fewer answers than that: the team's shared weak spot. */
     val weakSpot: Boolean get() = weak >= 2 && weak > resist + immune
-    /** Nobody is weak to, resists or is immune to this type: it gets no tile, only a chip in the Neutral row. */
+    /** Nobody is weak to, resists or is immune to this type: shown only as a chip in the Neutral row. */
     val neutral: Boolean get() = weak + resist + immune == 0
 }
 
@@ -32,7 +32,7 @@ fun countWords(cov: TypeCoverage): List<String> = listOfNotNull(
     cov.immune.takeIf { it > 0 }?.let { "$it immune" },
 ).ifEmpty { listOf("Neutral") }
 
-/** One line above the grid: the biggest risk, "No weak spots.", or a prompt when the team is empty. */
+/** One line at the top of the weaknesses card: the biggest risk, "No weak spots.", or a prompt when the team is empty. */
 fun defenseSummary(list: List<TypeCoverage>): String {
     if (list.all { it.neutral }) return "Add Pokémon to see the summary."
     val top = sortedForGrid(list).first()
@@ -41,8 +41,13 @@ fun defenseSummary(list: List<TypeCoverage>): String {
     return "Biggest risk: ${top.type}, " + (if (w.size == 1) w[0] else w.dropLast(1).joinToString(", ") + " and " + w.last()) + "."
 }
 
-/** The neutral types' names, in [list]'s order. */
-fun neutralTypes(list: List<TypeCoverage>): List<String> = list.filter { it.neutral }.map { it.type }
+/** The weaknesses card's sections, each in the order of the list they came from. */
+data class DefenseGroups(val weakTo: List<TypeCoverage>, val even: List<TypeCoverage>, val resisted: List<TypeCoverage>, val neutral: List<TypeCoverage>)
 
-/** Tiles per row: as many as fit at [minTilePx] wide with [gapPx] between them, at least one. */
-fun typeGridColumns(availablePx: Int, minTilePx: Int, gapPx: Int): Int = ((availablePx + gapPx) / (minTilePx + gapPx)).coerceAtLeast(1)
+/** Weak to: weak > answers. Even: weak == answers > 0. Resisted: answers > weak. Neutral: no counts at all. */
+fun defenseGroups(list: List<TypeCoverage>) = DefenseGroups(
+    weakTo = list.filter { it.net > 0 },
+    even = list.filter { it.net == 0 && !it.neutral },
+    resisted = list.filter { it.net < 0 },
+    neutral = list.filter { it.neutral },
+)
