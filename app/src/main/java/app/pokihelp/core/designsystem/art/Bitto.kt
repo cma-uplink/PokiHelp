@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Bitto the cartridge mascot, 24x24 px, multi-colour. */
 object Bitto {
-    private val palette = mapOf(
+    internal val palette = mapOf(
         'o' to Color(0xFF1C1428), // ink outline
         'b' to Color(0xFF7B6CF6), // body
         's' to Color(0xFF5A4BD1), // shade
@@ -52,7 +52,10 @@ object Bitto {
     private fun make(name: String, f: Canvas.() -> Unit): ImageVector =
         PixelArt.grid("bitto_$name", base().apply(f).rows(), palette)
 
-    val idle: ImageVector by lazy { make("idle") {} }
+    /** The idle grid, row by row ('.' clear): the in-app sprite and the one source of the launcher icon and splash. */
+    internal val idleRows: List<String> by lazy { base().rows() }
+
+    val idle: ImageVector by lazy { PixelArt.grid("bitto_idle", idleRows, palette) }
 
     val idleBlink: ImageVector by lazy {
         make("idle_blink") { clearEyes(); rect(9, 13, 10, 13, 'e'); rect(14, 13, 15, 13, 'e') }
