@@ -168,8 +168,7 @@ fun TeamEditorContent(
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
-            PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
-            PixelButton("Share as text", onShareText, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, shorter = listOf("Share"))
+            TeamExportRow(onExport, onShareText)
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())

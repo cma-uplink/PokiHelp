@@ -5,6 +5,9 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,18 +33,18 @@ class IncomingTeamTest {
     private fun classify(text: String?) = classifyIncoming(text) { readShowdownTeam(it, data) }
 
     @Test fun pasteLinksParse() {
-        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("https://pokepast.es/5c46f9ec443664cb"))
-        assertEquals("https://pokepast.es/abc123/raw", pokepasteRawUrl("https://pokepast.es/abc123/raw"))
-        assertEquals("https://pokepast.es/abc123/raw", pokepasteRawUrl("http://www.PokePast.es/abc123/"))
-        assertEquals("https://pokepast.es/abc123/raw", pokepasteRawUrl("My team: https://pokepast.es/abc123 good luck"))
-        assertEquals("https://pokepast.es/abc123/raw", pokepasteRawUrl("https://pokepast.es/abc123?x=1#top"))
+        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("https://pokepast.es/5c46f9ec443664cb/raw"))
+        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("http://www.PokePast.es/5c46f9ec443664cb/"))
+        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("My team: https://pokepast.es/5c46f9ec443664cb good luck"))
+        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", pokepasteRawUrl("https://pokepast.es/5c46f9ec443664cb?x=1#top"))
     }
 
     @Test fun lookAlikesAndOtherSitesAreNotPasteLinks() {
         listOf(
             "https://pokepast.es/", "https://pokepast.es.example.com/abc", "https://example.com/pokepast.es/abc",
             "https://evil.pokepast.es/abc", "https://pokepastes/abc", "pokepast.es/abc", "https://pokepast.es/../etc",
-            "https://pokepast.es/${"a".repeat(65)}", "ftp://pokepast.es/abc",
+            "https://pokepast.es/${"a".repeat(33)}", "ftp://pokepast.es/5c46f9ec443664cb", "https://pokepast.es/create",
+            "https://pokepast.es/about", "https://pokepast.es/abc", "https://pokepast.es/5c46f9ec443664zz",
         ).forEach { assertNull(it, pokepasteRawUrl(it)) }
     }
 
@@ -49,12 +52,28 @@ class IncomingTeamTest {
         val t = classify(team) as Incoming.TeamFound
         assertEquals("Rain", t.result.name)
         assertEquals(2, t.result.slots.size)
-        assertEquals(Incoming.PasteLink("https://pokepast.es/abc123/raw"), classify("https://pokepast.es/abc123"))
+        assertEquals(Incoming.PasteLink("https://pokepast.es/5c46f9ec443664cb/raw"), classify("https://pokepast.es/5c46f9ec443664cb"))
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("Hello, how are you?"))
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("https://example.com/team"))
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify("   "))
         assertEquals(Incoming.NotATeam(NOT_A_TEAM), classify(null))
         assertTrue((classify(team + "\n".repeat(INCOMING_MAX_CHARS)) as Incoming.NotATeam).message.contains("too long"))
+    }
+
+    @Test fun chattyTextAroundALinkIsTheLinkNotAMisreadTeam() {
+        val link = Incoming.PasteLink("https://pokepast.es/5c46f9ec443664cb/raw")
+        assertEquals(link, classify("my Garchomp team: https://pokepast.es/5c46f9ec443664cb"))
+        assertEquals(link, classify("Garchomp\nhttps://pokepast.es/5c46f9ec443664cb")) // would parse as a one-Pokémon team
+    }
+
+    @Test fun intentTextIsReadDefensively() {
+        val send = android.content.Intent.ACTION_SEND
+        val view = android.content.Intent.ACTION_VIEW
+        assertEquals("team", incomingText(send, 0, { "team" }, { null }))
+        assertEquals("https://pokepast.es/x", incomingText(view, 0, { null }, { "https://pokepast.es/x" }))
+        assertNull(incomingText("android.intent.action.MAIN", 0, { "x" }, { "y" }))
+        assertNull(incomingText(send, 0, { throw RuntimeException("bad parcel") }, { null }))
+        assertNull(incomingText(send, android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY, { "team" }, { null }))
     }
 
     @Test fun importedTeamsAreAlwaysSixSlotsWithAFreeName() {
@@ -65,8 +84,23 @@ class IncomingTeamTest {
         assertEquals("Team 1", teamFromImport(r.copy(name = null), "id", emptyList()).name)
     }
 
+    /** As the host wires it: [incoming] is consumed for the view model while the test runs. */
     private fun vm(incoming: MutableStateFlow<String?>, store: TeamsStore = TeamsStore(FlakyStore()), fetch: suspend (String) -> PasteFetch = { PasteFetch.Failed }) =
-        IncomingTeamViewModel(data, incoming, store, fetch)
+        IncomingTeamViewModel(store, fetch).also { vm -> CoroutineScope(Dispatchers.Unconfined).launch { withTimeoutOrNull(5_000) { consumeIncoming(incoming) { vm.handle(it, data) } } } }
+
+    @Test fun aRecreatedViewModelGetsTheShareAndTheOldOneNever() = runBlocking<Unit> {
+        val incoming = MutableStateFlow<String?>(null)
+        val old = IncomingTeamViewModel(TeamsStore(FlakyStore())) { PasteFetch.Failed }
+        val oldHost = launch(Dispatchers.Unconfined) { consumeIncoming(incoming) { old.handle(it, data) } }
+        oldHost.cancel() // a data update recomposes the host with a new view model; the old collector stops
+        val fresh = IncomingTeamViewModel(TeamsStore(FlakyStore())) { PasteFetch.Failed }
+        val host = launch(Dispatchers.Unconfined) { consumeIncoming(incoming) { fresh.handle(it, data) } }
+        incoming.value = team
+        assertTrue(fresh.settled() is IncomingState.Preview)
+        assertEquals(IncomingState.Idle, old.state.value)
+        assertNull(incoming.value)
+        host.cancel()
+    }
 
     private suspend fun IncomingTeamViewModel.settled() = withTimeout(5_000) { state.first { it !is IncomingState.Idle && it !is IncomingState.Loading } }
 
@@ -88,19 +122,19 @@ class IncomingTeamTest {
 
     @Test fun pasteLinkIsFetchedFromRawUrl() = runBlocking<Unit> {
         var asked: String? = null
-        val vm = vm(MutableStateFlow("https://pokepast.es/abc123")) { asked = it; PasteFetch.Text(team) }
+        val vm = vm(MutableStateFlow("https://pokepast.es/5c46f9ec443664cb")) { asked = it; PasteFetch.Text(team) }
         assertTrue(vm.settled() is IncomingState.Preview)
-        assertEquals("https://pokepast.es/abc123/raw", asked)
+        assertEquals("https://pokepast.es/5c46f9ec443664cb/raw", asked)
     }
 
     @Test fun offlineNotFoundAndNonTeamPastesExplainThemselves() = runBlocking<Unit> {
-        val offline = vm(MutableStateFlow("https://pokepast.es/abc")).settled() as IncomingState.Problem
-        assertEquals("https://pokepast.es/abc", offline.retry)
+        val offline = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")).settled() as IncomingState.Problem
+        assertEquals("https://pokepast.es/0123456789abcdef", offline.retry)
         assertTrue("connection" in offline.message)
-        val missing = vm(MutableStateFlow("https://pokepast.es/abc")) { PasteFetch.NotFound }.settled() as IncomingState.Problem
+        val missing = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")) { PasteFetch.NotFound }.settled() as IncomingState.Problem
         assertNull(missing.retry)
         assertTrue("wasn't found" in missing.message)
-        val notTeam = vm(MutableStateFlow("https://pokepast.es/abc")) { PasteFetch.Text("just words") }.settled() as IncomingState.Problem
+        val notTeam = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")) { PasteFetch.Text("just words") }.settled() as IncomingState.Problem
         assertTrue("isn't a Showdown team" in notTeam.message)
         val other = vm(MutableStateFlow("hello")).settled() as IncomingState.Problem
         assertEquals(NOT_A_TEAM, other.message)
@@ -108,7 +142,7 @@ class IncomingTeamTest {
 
     @Test fun retryRefetches() = runBlocking<Unit> {
         var calls = 0
-        val vm = vm(MutableStateFlow("https://pokepast.es/abc")) { if (calls++ == 0) PasteFetch.Failed else PasteFetch.Text(team) }
+        val vm = vm(MutableStateFlow("https://pokepast.es/0123456789abcdef")) { if (calls++ == 0) PasteFetch.Failed else PasteFetch.Text(team) }
         assertTrue(vm.settled() is IncomingState.Problem)
         vm.retry()
         assertTrue(withTimeout(5_000) { vm.state.first { it is IncomingState.Preview } } is IncomingState.Preview)

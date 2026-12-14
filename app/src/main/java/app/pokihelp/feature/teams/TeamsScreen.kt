@@ -122,7 +122,15 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         modifier = modifier,
         onMove = { moving = it },
         onRenameFolder = { renamingFolder = it },
-        onDeleteFolder = vm::deleteFolder,
+        onDeleteFolder = { f ->
+            vm.deleteFolder(f) { ids ->
+                scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showSnackbar("Deleted folder $f. Its teams are in No folder.", actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (r == SnackbarResult.ActionPerformed) vm.undoDeleteFolder(f, ids)
+                }
+            }
+        },
         onBackup = backup.backup,
         onRestore = backup.restore,
     )

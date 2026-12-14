@@ -72,6 +72,26 @@ class TeamBackupTest {
         assertEquals(1, m.added); assertEquals(1, m.copies); assertEquals(1, m.alreadyHere)
     }
 
+    @Test fun restoringAgainAfterAnEditAddsNoSecondCopy() {
+        var n = 0
+        val edited = listOf(rain.copy(note = "Edited"), sun)
+        val once = mergeRestored(edited, listOf(rain, sun)) { "new${n++}" }
+        assertEquals(1, once.copies)
+        val twice = mergeRestored(once.teams, listOf(rain, sun)) { "new${n++}" }
+        assertEquals(once.teams, twice.teams)
+        assertEquals(2, twice.alreadyHere)
+    }
+
+    @Test fun duplicatesTheUserKeptAreAllRestored() {
+        val dup = rain.copy(id = "a2", name = "Rain copy")
+        assertEquals(listOf(rain, dup), mergeRestored(emptyList(), listOf(rain, dup)) { "x" }.teams)
+    }
+
+    @Test fun backupMessageCountsUnreadableTeams() {
+        assertEquals("Teams backed up", backupMessage(0))
+        assertEquals("Teams backed up. 2 teams couldn't be backed up.", backupMessage(2))
+    }
+
     @Test fun mergeNeverDropsExistingTeams() {
         val existing = listOf(rain, sun)
         assertEquals(existing, mergeRestored(existing, emptyList()) { "x" }.teams)
@@ -79,7 +99,7 @@ class TeamBackupTest {
     }
 
     @Test fun clashWithAFreeNameKeepsTheName() {
-        val m = mergeRestored(listOf(rain), listOf(rain.copy(name = "Rain v2"))) { "z" }
+        val m = mergeRestored(listOf(rain), listOf(rain.copy(name = "Rain v2", note = "Changed"))) { "z" }
         assertEquals("Rain v2", m.teams[1].name)
     }
 

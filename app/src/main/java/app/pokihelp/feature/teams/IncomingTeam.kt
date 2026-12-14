@@ -16,9 +16,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import kotlin.coroutines.resume
 import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -38,17 +43,21 @@ sealed interface Incoming {
 }
 
 // Host must follow "://" directly (www. allowed) and end at "/", so look-alikes such as pokepast.es.example.com don't match.
-private val PASTE_LINK = Regex("""https?://(?:www\.)?pokepast\.es/([A-Za-z0-9]{1,64})(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE)
+// Paste ids are hex (16 characters today); 8 to 32 allows for others, and keeps pages like /create and /about out.
+private val PASTE_LINK = Regex("""https?://(?:www\.)?pokepast\.es/([0-9a-f]{8,32})(?![A-Za-z0-9])""", RegexOption.IGNORE_CASE)
 
 /** The raw-text URL of the first pokepast.es paste link in [text], or null. */
 fun pokepasteRawUrl(text: String): String? = PASTE_LINK.find(text)?.groupValues?.get(1)?.let { "https://pokepast.es/$it/raw" }
 
-/** [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: size, team text, then a paste link. */
+/**
+ * [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: size, a paste link, then team text:
+ * chatty text around a link ("my Garchomp team: <link>") is the link, never a misread team.
+ */
 fun classifyIncoming(text: String?, readTeam: (String) -> ImportResult?): Incoming {
     if (text.isNullOrBlank()) return Incoming.NotATeam(NOT_A_TEAM)
     if (text.length > INCOMING_MAX_CHARS) return Incoming.NotATeam("That text is too long to be one team.")
-    readTeam(text)?.let { return Incoming.TeamFound(it) }
     pokepasteRawUrl(text)?.let { return Incoming.PasteLink(it) }
+    readTeam(text)?.let { return Incoming.TeamFound(it) }
     return Incoming.NotATeam(NOT_A_TEAM)
 }
 
@@ -60,18 +69,25 @@ fun teamFromImport(result: ImportResult, id: String, names: List<String>): Team 
     return Team(id, name, result.slots.take(TEAM_SIZE) + List(TEAM_SIZE - result.slots.size.coerceAtMost(TEAM_SIZE)) { TeamSlot() })
 }
 
-/** The text of a share (ACTION_SEND) or link (ACTION_VIEW), or null. Another app's extras are read defensively. */
-fun incomingText(intent: Intent?): String? {
-    intent ?: return null
-    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null // reopened from Recents: already handled
+/** The text of a share (ACTION_SEND) or link (ACTION_VIEW), or null. */
+fun incomingText(intent: Intent?): String? =
+    intent?.let { incomingText(it.action, it.flags, { it.getCharSequenceExtra(Intent.EXTRA_TEXT) }, { it.dataString }) }
+
+/** Split from the Intent so it can be unit tested. Another app's extras are read defensively: a bad parcel throws. */
+internal fun incomingText(action: String?, flags: Int, extraText: () -> CharSequence?, dataString: () -> String?): String? {
+    if (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null // reopened from Recents: already handled
     return runCatching {
-        when (intent.action) {
-            Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-            Intent.ACTION_VIEW -> intent.dataString
+        when (action) {
+            Intent.ACTION_SEND -> extraText()?.toString()
+            Intent.ACTION_VIEW -> dataString()
             else -> null
         }
     }.getOrNull()
 }
+
+/** Hands each incoming text to [handle] once, clearing it so no other collector (or a later one) sees it again. */
+suspend fun consumeIncoming(incoming: MutableStateFlow<String?>, handle: (String) -> Unit) =
+    incoming.filterNotNull().collect { incoming.value = null; handle(it) }
 
 sealed interface PasteFetch {
     data class Text(val text: String) : PasteFetch
@@ -79,24 +95,34 @@ sealed interface PasteFetch {
     data object Failed : PasteFetch
 }
 
-/** GETs [url] on the IO dispatcher; the body is capped so a huge response can't fill memory. */
-suspend fun fetchPaste(http: OkHttpClient, url: String): PasteFetch = withContext(Dispatchers.IO) {
-    try {
-        http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            when {
-                r.code == 404 -> PasteFetch.NotFound
-                !r.isSuccessful -> PasteFetch.Failed
-                else -> {
-                    val src = r.body.source()
-                    src.request(PASTE_MAX_BYTES + 1)
-                    if (src.buffer.size > PASTE_MAX_BYTES) PasteFetch.Failed else PasteFetch.Text(src.buffer.readUtf8())
-                }
-            }
-        }
-    } catch (e: IOException) {
-        PasteFetch.Failed
+/**
+ * GETs [url] on OkHttp's own threads. Redirects are not followed, so only pokepast.es is ever read; cancelling the
+ * coroutine (Cancel, a newer share) cancels the call; the body is capped so a huge response can't fill memory.
+ */
+suspend fun fetchPaste(http: OkHttpClient, url: String): PasteFetch {
+    val call = try {
+        http.newBuilder().followRedirects(false).followSslRedirects(false).build().newCall(Request.Builder().url(url).build())
     } catch (e: IllegalArgumentException) {
-        PasteFetch.Failed
+        return PasteFetch.Failed
+    }
+    return suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = cont.resume(PasteFetch.Failed)
+            override fun onResponse(call: Call, response: Response) = cont.resume(
+                try { response.use(::readPaste) } catch (e: IOException) { PasteFetch.Failed },
+            )
+        })
+    }
+}
+
+private fun readPaste(r: Response): PasteFetch = when {
+    r.code == 404 -> PasteFetch.NotFound
+    !r.isSuccessful -> PasteFetch.Failed // a redirect lands here too
+    else -> {
+        val src = r.body.source()
+        src.request(PASTE_MAX_BYTES + 1)
+        if (src.buffer.size > PASTE_MAX_BYTES) PasteFetch.Failed else PasteFetch.Text(src.buffer.readUtf8())
     }
 }
 
@@ -108,10 +134,11 @@ sealed interface IncomingState {
     data class Problem(val title: String, val message: String, val retry: String? = null) : IncomingState
 }
 
-/** Turns shared text and pokepast.es links into an import preview. Activity-scoped, so a share arriving anywhere in the app lands here. */
+/**
+ * Turns shared text and pokepast.es links into an import preview. Activity-scoped with one fixed key, so a game-data
+ * update doesn't leave an older copy behind; the host feeds it through [consumeIncoming] while it is on screen.
+ */
 class IncomingTeamViewModel(
-    private val data: GameData,
-    private val incoming: MutableStateFlow<String?>,
     private val store: TeamsStore,
     private val fetch: suspend (String) -> PasteFetch,
 ) : ViewModel() {
@@ -119,17 +146,13 @@ class IncomingTeamViewModel(
     val state: StateFlow<IncomingState> = _state.asStateFlow()
     private var job: Job? = null
     private var importing = false
+    private var last: Pair<String, GameData>? = null // for Try again
 
-    init {
-        viewModelScope.launch { incoming.filterNotNull().collect { incoming.value = null; handle(it) } }
-    }
-
-    private fun readTeam(text: String) = readShowdownTeam(text, data)
-
-    private fun preview(r: ImportResult) =
-        IncomingState.Preview(r, r.slots.mapNotNull { s -> s.speciesId?.let(data.speciesById::get) })
-
-    private fun handle(text: String) {
+    /** Shows the preview, or why there is none, for [text] read against [data] (the newest game data). */
+    fun handle(text: String, data: GameData) {
+        last = text to data
+        fun readTeam(t: String) = readShowdownTeam(t, data)
+        fun preview(r: ImportResult) = IncomingState.Preview(r, r.slots.mapNotNull { s -> s.speciesId?.let(data.speciesById::get) })
         job?.cancel()
         job = viewModelScope.launch {
             _state.value = when (val c = withContext(Dispatchers.Default) { classifyIncoming(text, ::readTeam) }) {
@@ -150,7 +173,10 @@ class IncomingTeamViewModel(
         }
     }
 
-    fun retry() { (_state.value as? IncomingState.Problem)?.retry?.let(::handle) }
+    fun retry() {
+        if ((_state.value as? IncomingState.Problem)?.retry == null) return
+        last?.let { (text, data) -> handle(text, data) }
+    }
 
     fun dismiss() { job?.cancel(); _state.value = IncomingState.Idle }
 

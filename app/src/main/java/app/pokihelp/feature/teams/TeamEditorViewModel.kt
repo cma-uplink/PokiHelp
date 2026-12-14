@@ -160,7 +160,16 @@ class TeamEditorViewModel(
                 s.error -> TeamEditorScreenState.Unreadable
                 else -> TeamEditorScreenState.Missing
             }
+            // This editor can stay alive on another tab's back stack: a rename from the Teams list wins over the name it loaded.
+            store.teams.collect { s -> adoptListName(s.teams.firstOrNull { it.id == teamId } ?: return@collect) }
         }
+    }
+
+    /** The newest name is the saver's pending copy (list renames update it) or else the stored one; trimmed, as saved. */
+    private fun adoptListName(stored: Team) {
+        val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
+        val name = saver.pending.value[teamId]?.name ?: stored.name
+        if (name != now.name.trim()) _state.value = TeamEditorScreenState.Ready(build(now.copy(name = name)))
     }
 
     private fun build(team: Team) = buildEditorState(team, data, roster, rosterIds, items)

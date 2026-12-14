@@ -89,7 +89,7 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
         write(onSaved = { removed?.let(onDeleted) }) { list ->
             val i = list.indexOfFirst { it.id == id }
             // Undo brings back the newest copy, including edits still waiting to be saved.
-            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id] ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
+            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id]?.copy(folder = list[i].folder) ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
         }
     }
 
@@ -117,20 +117,32 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
         changeFolders { folderRenamed(it, from, name) }
     }
 
-    /** Its teams move to No folder; no team is deleted. */
-    fun deleteFolder(name: String) = changeFolders(onSaved = { _messages.trySend("Folder deleted. Its teams are in No folder.") }) { folderRenamed(it, name, null) }
+    /** Its teams move to No folder; no team is deleted. [onDeleted] gets the ids moved, for Undo. */
+    fun deleteFolder(name: String, onDeleted: (List<String>) -> Unit = {}) {
+        var moved = emptyList<String>()
+        write(onSaved = { onDeleted(moved) }) { list ->
+            moved = list.filter { it.folder == name }.map(Team::id)
+            list.map { folderRenamed(it, name, null) }
+        }
+    }
+
+    /** Undo for [deleteFolder]: puts those teams back, unless they were moved somewhere else meanwhile. */
+    fun undoDeleteFolder(name: String, ids: List<String>) =
+        changeFolders { if (it.id in ids && it.folder == null) it.copy(folder = name) else it }
 
     private fun changeFolders(onSaved: () -> Unit = {}, change: (Team) -> Team) {
-        saver.amend(change)
         write(onSaved = onSaved) { list -> list.map(change) }
     }
 
-    /** The backup file's text: every readable team with unsaved editor changes. Null when the store can't be read. */
-    suspend fun backupJson(): String? {
+    /** What a backup writes: the file's text, and how many saved teams couldn't be read and so are not in it. */
+    data class Backup(val json: String, val unreadable: Int)
+
+    /** Every readable team with unsaved editor changes (the stored folder wins). Null when the store can't be read. */
+    suspend fun backupJson(): Backup? {
         val s = store.teams.first()
         if (s.error) return null
         val pending = saver.pending.value
-        return withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id] ?: it }) }
+        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }) }, s.unreadable)
     }
 
     /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */

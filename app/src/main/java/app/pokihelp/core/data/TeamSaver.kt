@@ -55,17 +55,17 @@ class TeamSaver(
     /** A rename from the list also renames the pending copy, so an older unsaved copy can't put the old name back. */
     fun rename(id: String, name: String) = _pending.update { p -> p[id]?.let { p + (id to it.copy(name = name)) } ?: p }
 
-    /** A list-side change (folder move, rename, delete) applied to pending copies too, so an older copy can't undo it. */
-    fun amend(change: (Team) -> Team) = _pending.update { p -> p.mapValues { change(it.value) } }
-
     fun save(team: Team) {
         _pending.update { it + (team.id to team) }
         wake.trySend(Unit)
     }
 
-    /** One store write for every pending team. Teams deleted meanwhile are not brought back. Never throws but cancellation. */
+    /**
+     * One store write for every pending team. Teams deleted meanwhile are not brought back. Never throws but cancellation.
+     * The folder is set only from the Teams list, never by the editor, so the stored folder always wins over a copy's.
+     */
     private suspend fun write(batch: Map<String, Team>): Boolean = try {
-        store.update { list -> list.map { batch[it.id] ?: it } }
+        store.update { list -> list.map { cur -> batch[cur.id]?.copy(folder = cur.folder) ?: cur } }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

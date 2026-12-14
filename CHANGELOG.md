@@ -5,7 +5,7 @@
 - Folders: group your teams into folders. Tap Move on a team to put it in a folder or start a new one; rename or delete a folder (its teams are kept and go to No folder).
 - Share as text: send a team's Showdown text to any app from the team editor.
 - Back up and restore: save all your teams to one file, and bring them back later or on a new phone. Restoring only adds teams; it never deletes yours.
-- Open teams shared from other apps: share Showdown text or a pokepast.es link to PokiHelp (or open a pokepast.es link) to see the team and import it.
+- Open teams shared from other apps: share a team's Showdown text or a pokepast.es link to PokiHelp to see the team and import it.
 
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.

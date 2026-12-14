@@ -58,6 +58,45 @@ class TeamFoldersTest {
         folders(store, listOf(null, null, null, null))
     }
 
+    @Test fun aSaverWriteNeverChangesTheStoredFolder() = runBlocking<Unit> {
+        val store = TeamsStore(FlakyStore())
+        store.update { listOf(Team("a", "A", folder = "New")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default))
+        saver.save(Team("a", "A", note = "edit", folder = "Old"))
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().note == "edit" } }.teams.single()
+        assertEquals("New", saved.folder)
+    }
+
+    @Test fun aStaleEditorDoesNotUndoAMoveOrARename() = runBlocking<Unit> {
+        val store = TeamsStore(FlakyStore())
+        store.update { listOf(Team("a", "Old")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default))
+        val editor = TeamEditorViewModel(RealData.data, store, saver, "a")
+        withTimeout(5_000) { editor.state.first { it is TeamEditorScreenState.Ready } }
+        // Editor kept alive on another tab's stack while the list moves and renames the team.
+        val list = vm(store, saver)
+        list.moveToFolder("a", "Rain")
+        list.rename("a", "New")
+        withTimeout(5_000) { store.teams.first { it.teams.single().let { t -> t.folder == "Rain" && t.name == "New" } } }
+        withTimeout(5_000) { editor.state.first { (it as? TeamEditorScreenState.Ready)?.ui?.team?.name == "New" } }
+        editor.onNote("Back in the editor")
+        val saved = withTimeout(5_000) { store.teams.first { it.teams.single().note == "Back in the editor" } }.teams.single()
+        assertEquals("Rain", saved.folder)
+        assertEquals("New", saved.name)
+    }
+
+    @Test fun deleteFolderCanBeUndone() = runBlocking<Unit> {
+        val store = TeamsStore(FlakyStore())
+        store.update { teams }
+        val vm = vm(store)
+        val ids = kotlinx.coroutines.CompletableDeferred<List<String>>()
+        vm.deleteFolder("vgc") { ids.complete(it) }
+        assertEquals(listOf("1", "4"), withTimeout(5_000) { ids.await() })
+        folders(store, listOf(null, null, "Fun", null))
+        vm.undoDeleteFolder("vgc", ids.await())
+        folders(store, listOf("vgc", null, "Fun", "vgc"))
+    }
+
     @Test fun aMoveIsNotUndoneByAnOlderPendingEditorCopy() = runBlocking<Unit> {
         val flaky = FlakyStore()
         val store = TeamsStore(flaky)

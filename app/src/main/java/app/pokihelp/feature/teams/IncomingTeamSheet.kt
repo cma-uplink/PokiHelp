@@ -13,7 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -43,9 +45,11 @@ import app.pokihelp.ui.LocalAppContainer
 fun IncomingTeamHost(data: GameData, onOpenTeam: (String) -> Unit) {
     val container = LocalAppContainer.current
     val vm: IncomingTeamViewModel = viewModel(
-        key = "incoming-${data.dataVersion}",
-        factory = viewModelFactory { initializer { IncomingTeamViewModel(data, container.incoming, container.teams) { fetchPaste(container.http, it) } } },
+        key = "incoming", // fixed: a game-data update must not leave a second copy collecting shares
+        factory = viewModelFactory { initializer { IncomingTeamViewModel(container.teams) { fetchPaste(container.http, it) } } },
     )
+    val latest by rememberUpdatedState(data)
+    LaunchedEffect(vm) { consumeIncoming(container.incoming) { vm.handle(it, latest) } }
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
         IncomingState.Idle -> {}

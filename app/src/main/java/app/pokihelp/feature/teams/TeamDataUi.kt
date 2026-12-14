@@ -147,9 +147,9 @@ internal fun rememberTeamBackup(vm: TeamsViewModel, hasTeams: Boolean): TeamBack
     val scope = rememberCoroutineScope()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            val json = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
-            val ok = withContext(Dispatchers.IO) { writeText(context, uri, json) }
-            vm.say(if (ok) "Teams backed up" else "Couldn't write the backup file. Try another place.")
+            val b = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
+            val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
+            vm.say(if (ok) backupMessage(b.unreadable) else "Couldn't write the backup file. Try another place.")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -168,6 +168,22 @@ internal fun rememberTeamBackup(vm: TeamsViewModel, hasTeams: Boolean): TeamBack
         restore = { launch { open.launch(arrayOf("*/*")) } },
     )
 }
+
+internal fun backupMessage(unreadable: Int): String = when (unreadable) {
+    0 -> "Teams backed up"
+    1 -> "Teams backed up. 1 team couldn't be backed up."
+    else -> "Teams backed up. $unreadable teams couldn't be backed up."
+}
+
+/** "Copy as Showdown text" and "Share as text" as one wrapping row of compact buttons; more share buttons can join it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TeamExportRow(onCopy: () -> Unit, onShareText: () -> Unit, modifier: Modifier = Modifier, more: @Composable () -> Unit = {}) =
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        PixelButton("Copy as Showdown text", onCopy, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
+        PixelButton("Share as text", onShareText, style = PixelButtonStyle.Secondary, icon = PixelIcons.news, shorter = listOf("Share"))
+        more()
+    }
 
 private const val TOO_BIG = "\u0000too big"
 

@@ -68,8 +68,10 @@ internal fun normalizeTeam(t: Team): Team = t.copy(
 data class MergeResult(val teams: List<Team>, val added: Int, val copies: Int, val alreadyHere: Int)
 
 /**
- * Adds [restored] after [existing]; never removes or changes an existing team. Same id and same content: skipped.
- * Same id, different content: added as a copy with a new id (and a "copy" name when the name is taken).
+ * Adds [restored] after [existing]; never removes or changes an existing team. New id: added (duplicates the user kept
+ * stay duplicates). Same id and same content: skipped. Same id, different content (edited since the backup): added as a
+ * copy with a new id and a "copy" name when the name is taken, unless such a copy is already here from an earlier
+ * restore (equal apart from id and name), so restoring again adds nothing.
  */
 fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> String): MergeResult {
     val out = existing.toMutableList()
@@ -78,7 +80,7 @@ fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> Strin
         val clash = out.firstOrNull { it.id == r.id }
         when {
             clash == null -> { out += r; added++ }
-            clash == r -> already++
+            clash == r || out.any { it.copy(id = r.id, name = r.name) == r } -> already++
             else -> {
                 val names = out.map(Team::name)
                 out += r.copy(id = newId(), name = if (r.name in names) copyName(r.name, names) else r.name)
