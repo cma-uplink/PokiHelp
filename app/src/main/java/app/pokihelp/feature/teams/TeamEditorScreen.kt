@@ -86,7 +86,7 @@ import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.multiplierText
-import app.pokihelp.feature.teams.share.TeamShareButtons
+import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -122,7 +122,7 @@ fun TeamEditorScreen(
         TeamEditorScreenState.Unreadable -> EmptyState(
             BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
         )
-        is TeamEditorScreenState.Ready -> TeamEditorContent(
+        is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr -> TeamEditorContent(
             s.ui, vm,
             onExport = {
                 scope.launch {
@@ -137,8 +137,9 @@ fun TeamEditorScreen(
             showThreats = vm.hasThreats,
             onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) },
-            shareActions = { TeamShareButtons(s.ui.team, data, onMessage) },
-        )
+            onShareImage = onShareImage,
+            onShowQr = onShowQr,
+        ) }
     }
 }
 
@@ -159,7 +160,8 @@ fun TeamEditorContent(
     showThreats: Boolean = true, // false when the data has no meta threat to show
     onOpenCounters: (String) -> Unit = {},
     onShareText: () -> Unit = {},
-    shareActions: @Composable () -> Unit = {},
+    onShareImage: (() -> Unit)? = null,
+    onShowQr: (() -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -170,8 +172,11 @@ fun TeamEditorContent(
         Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
-            TeamNameField(state.team.name, actions::onRename)
-            TeamExportRow(onExport, onShareText, more = shareActions)
+            // One Share button beside the name keeps the header to a single row.
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                TeamNameField(state.team.name, actions::onRename, Modifier.weight(1f))
+                TeamExportRow(onExport, onShareText, onShareImage = onShareImage, onShowQr = onShowQr)
+            }
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())

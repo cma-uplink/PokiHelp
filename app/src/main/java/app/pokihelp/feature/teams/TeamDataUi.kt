@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -43,10 +44,12 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.teams.share.ShareIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,16 +97,20 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
     try { context.startActivity(Intent.createChooser(send, "Share team")) } catch (e: ActivityNotFoundException) { onMessage("No app can share text") }
 }
 
-/** A folder's heading in My teams; named folders get Rename and Delete. */
+/** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FolderHeader(folder: String?, onRename: (String) -> Unit, onDelete: (String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SectionHeader(folder ?: "No folder", Modifier.padding(top = Spacing.sm))
-        if (folder != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PixelButton("Rename folder", { onRename(folder) }, Modifier.semantics { contentDescription = "Rename folder $folder" }, style = PixelButtonStyle.Secondary, shorter = listOf("Rename"))
-            PixelButton("Delete folder", { onDelete(folder) }, Modifier.semantics { contentDescription = "Delete folder $folder" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Delete"))
+internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // The count drops under a long name instead of squeezing it.
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+            SectionHeader(folder ?: "No folder")
+            Text(
+                if (count == 1) "1 team" else "$count teams", Modifier.padding(bottom = Dense.headerGap),
+                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        if (folder != null) PixelIconButton(ShareIcons.more, "Options for folder $folder", { onOptions(folder) })
     }
 
 /** Pick a folder (or No folder) for [teamName], or type a new one. */
@@ -175,15 +182,23 @@ internal fun backupMessage(unreadable: Int): String = when (unreadable) {
     else -> "Teams backed up. $unreadable teams couldn't be backed up."
 }
 
-/** "Copy as Showdown text" and "Share as text" as one wrapping row of compact buttons; more share buttons can join it. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * One compact Share button; its sheet lists copy, share as text and, when given, share as image and QR. The sheet lives in
+ * the button's own box, so an open sheet adds nothing to the layout around it.
+ */
 @Composable
-internal fun TeamExportRow(onCopy: () -> Unit, onShareText: () -> Unit, modifier: Modifier = Modifier, more: @Composable () -> Unit = {}) =
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Copy as Showdown text", onCopy, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
-        PixelButton("Share as text", onShareText, style = PixelButtonStyle.Secondary, icon = PixelIcons.news, shorter = listOf("Share"))
-        more()
-    }
+internal fun TeamExportRow(
+    onCopy: () -> Unit, onShareText: () -> Unit, modifier: Modifier = Modifier, onShareImage: (() -> Unit)? = null, onShowQr: (() -> Unit)? = null,
+) = Box(modifier) {
+    var menu by rememberSaveable { mutableStateOf(false) }
+    PixelButton("Share", { menu = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.share, spokenText = "Share team")
+    if (menu) ActionSheet("Share team", listOfNotNull(
+        SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
+        SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
+        onShareImage?.let { SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", it) },
+        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in PokiHelp to get the team.", it) },
+    )) { menu = false }
+}
 
 private const val TOO_BIG = "\u0000too big"
 

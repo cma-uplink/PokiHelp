@@ -158,6 +158,20 @@ class ShareCardLayoutTest {
         java.io.File("build/art-preview").mkdirs()
         javax.imageio.ImageIO.write(img, "png", java.io.File("build/art-preview/share-card.png"))
         assertEquals(3, members.size)
+        // With the real font's widths: panels stack without overlapping, everything sits inside the card.
+        assertEquals(3, l.panels.size)
+        var prevBottom = l.header.bottom
+        for (p in l.panels) {
+            assertTrue(p.box.y >= prevBottom + CardSpec.SHADOW)
+            assertTrue(p.box.x >= CardSpec.MARGIN && p.box.right <= l.width - CardSpec.MARGIN)
+            for (r in listOfNotNull(p.sprite, p.item)) assertTrue(r.x >= p.box.x && r.right <= p.box.right && r.y >= p.box.y && r.bottom <= p.box.bottom)
+            prevBottom = p.box.bottom
+        }
+        for (line in l.lines) {
+            assertTrue(line.text, line.x >= CardSpec.MARGIN && line.x + measure(line.text, line.style) <= l.width - CardSpec.MARGIN - CardSpec.PAD)
+            assertTrue(line.text, line.y >= 0 && line.y + line.style.lineHeight <= l.height)
+        }
+        assertEquals(listOf("Garchomp", "Incineroar", "Whimsicott"), l.panels.map { members[it.member].name })
     }
 
     @Test fun everySharedPictureGetsItsOwnFileAndOldOnesGo() {

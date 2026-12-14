@@ -14,6 +14,11 @@
 - Open teams shared from other apps: share a team's Showdown text or a pokepast.es link to PokiHelp to see the team and import it.
 - Share a team as a picture: "Share as image" in the team editor makes a pixel-style card with each Pokémon, its item, ability, nature and moves, shows it to you first, then sends it to any app.
 - Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp, plain Showdown text or a pokepast.es link), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
+- Tidier team editor: one Share button beside the team name opens a list (Copy Showdown text, Share as text, Share as image, Show QR code), each with a short line on what it does.
+- Tidier My Teams: each team has one options button (Rename, Duplicate, Move to folder, Delete), folder headings show how many teams they hold with their own options button, and Back up and Restore sit behind a More button.
+- The Pokémon picker in the Damage Calc, Compare and Counters now has a title and the app's pixel search box, and the calc's move picker matches the other sheets.
+- Scan QR says right away when the scanner is still downloading, instead of showing nothing.
+- The Search shortcut on the app icon now puts the cursor in the Dex search box and opens the keyboard.
 
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.

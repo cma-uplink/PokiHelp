@@ -74,13 +74,15 @@ const val SCANNER_UNAVAILABLE = "Scanning needs Google Play services, which isn'
 const val SCANNER_DOWNLOADING = "The scanner is still downloading. Try again in a minute."
 const val SHARE_FAILED = "Couldn't share the picture. Try again."
 
-/** "Share as image" and "Show QR" for the team editor's export row; each opens its own sheet. */
+/**
+ * Hosts the image and QR sheets for the team editor and hands [content] their openers, for the Share menu. The sheets sit
+ * outside [content], so an open one adds nothing to the editor's layout.
+ */
 @Composable
-fun TeamShareButtons(team: Team, data: GameData, onMessage: (String) -> Unit) {
+fun TeamEditorWithShare(team: Team, data: GameData, onMessage: (String) -> Unit, content: @Composable (onShareImage: () -> Unit, onShowQr: () -> Unit) -> Unit) {
     var sheet by rememberSaveable { mutableStateOf<ShareSheet?>(null) }
     fun open(s: ShareSheet) { if (team.slots.any { it.speciesId != null }) sheet = s else onMessage(NEEDS_A_POKEMON) }
-    PixelButton("Share as image", { open(ShareSheet.IMAGE) }, style = PixelButtonStyle.Secondary, icon = ShareIcons.image)
-    PixelButton("Show QR", { open(ShareSheet.QR) }, style = PixelButtonStyle.Secondary, icon = ShareIcons.qr)
+    content({ open(ShareSheet.IMAGE) }, { open(ShareSheet.QR) })
     when (sheet) {
         ShareSheet.IMAGE -> CardPreviewSheet(team, data, onMessage) { sheet = null }
         ShareSheet.QR -> QrSheet(team, data) { sheet = null }
@@ -207,18 +209,29 @@ fun startTeamScan(activity: Activity, incoming: MutableStateFlow<String?>, onMes
         }
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
         val scanner = GmsBarcodeScanning.getClient(activity, options)
-        val app = activity.applicationContext
-        scanner.startScan()
-            // Not tied to the activity: the scanner is its own screen, so ours may stop or be recreated before the result.
-            .addOnSuccessListener { incoming.value = it.rawValue.orEmpty() }
-            // Tied to the activity: dropped when it stops, so a gone activity is never kept alive or messaged.
-            .addOnFailureListener(activity) { e ->
-                if ((e as? MlKitException)?.errorCode == MlKitException.UNAVAILABLE) {
-                    // The scanner is a Play services module fetched on first use: ask for it now so the next tap works.
-                    ModuleInstall.getClient(app).installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
-                    onMessage(SCANNER_DOWNLOADING)
-                } else onMessage(SCANNER_UNAVAILABLE)
+        val installer = ModuleInstall.getClient(activity.applicationContext)
+        // The scanner is a Play services module fetched on first use. Ask for it and say so, rather than starting a scan
+        // that silently waits on the download, so the next tap works.
+        fun download() {
+            installer.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+            onMessage(SCANNER_DOWNLOADING)
+        }
+        // Every listener that can message is tied to the activity: dropped when it stops, so a gone activity is never kept alive or messaged.
+        installer.areModulesAvailable(scanner)
+            .addOnSuccessListener(activity) { r ->
+                try {
+                    if (!r.areModulesAvailable()) return@addOnSuccessListener download()
+                    scanner.startScan()
+                        // Not tied to the activity: the scanner is its own screen, so ours may stop or be recreated before the result.
+                        .addOnSuccessListener { incoming.value = it.rawValue.orEmpty() }
+                        .addOnFailureListener(activity) { e ->
+                            if ((e as? MlKitException)?.errorCode == MlKitException.UNAVAILABLE) download() else onMessage(SCANNER_UNAVAILABLE)
+                        }
+                } catch (e: Exception) {
+                    onMessage(SCANNER_UNAVAILABLE) // runs later than the try below, so it needs its own
+                }
             }
+            .addOnFailureListener(activity) { onMessage(SCANNER_UNAVAILABLE) }
     } catch (e: Exception) {
         onMessage(SCANNER_UNAVAILABLE) // never crash on a phone with odd or missing Play services
     }
