@@ -329,7 +329,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             composable(Routes.CALC) { Dissolving {
                                 data?.let {
                                     CalcScreen(
-                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() },
+                                        it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() }, snackbar,
                                         onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                         onSpeedTiers = { nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                     )

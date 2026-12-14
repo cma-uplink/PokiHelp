@@ -123,4 +123,10 @@ class CalcControlsTest {
         assertFalse("not supported yet" in CALC_FOOTNOTE.lowercase())
         assertTrue("accuracy" in CALC_FOOTNOTE)
     }
+
+    @Test fun toolsAndReverseChoicesReadPlainly() {
+        assertEquals(listOf("Damage", "Reverse calc", "Saved", "Stat tiers", "Counters"), CalcTool.entries.map { it.label })
+        assertEquals(listOf("Survive 1 hit", "Survive 2 hits"), reverseChoices(ReverseGoal.SURVIVE))
+        assertEquals(listOf("OHKO", "2HKO"), reverseChoices(ReverseGoal.KO))
+    }
 }
