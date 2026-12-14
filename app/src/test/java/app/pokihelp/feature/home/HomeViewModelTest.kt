@@ -1,7 +1,10 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.RealData
-import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.calc.encodeLastCalc
+import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.core.data.update.UpdateController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,7 +26,6 @@ import app.pokihelp.core.data.TeamsState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -32,9 +34,14 @@ class HomeViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(teams: Flow<TeamsState> = emptyFlow()): HomeViewModel {
+    private fun vm(
+        teams: Flow<TeamsState> = emptyFlow(),
+        recent: Flow<List<String>> = emptyFlow(),
+        favorites: Flow<Set<String>> = emptyFlow(),
+        lastCalc: Flow<String?> = emptyFlow(),
+    ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, { _, _ -> error("unused") }, {}, TestScope(dispatcher), dispatcher)
-        return HomeViewModel(RealData.data, SampleRepository { File("src/main/assets/sample/$it").readText() }, updates, teams, epochDay = 20000)
+        return HomeViewModel(RealData.data, updates, teams, recent, favorites, lastCalc, epochDay = 20000)
     }
 
     @Test fun emptyQueryClearsResultsAtOnce() = runTest(dispatcher) {
@@ -57,14 +64,44 @@ class HomeViewModelTest {
         assertEquals(2.0, vm.state.value.quizAnswer!!, 0.0)
     }
 
-    @Test fun teamsLoadedShowsTheFirstThreeWithNames() = runTest(dispatcher) {
+    @Test fun teamsLoadedShowsEveryTeamWithNames() = runTest(dispatcher) {
         val teams = (1..5).map { Team("t$it", "Team $it", List(6) { i -> TeamSlot(if (i == 0) "garchomp" else null) }) }
         val vm = vm(flowOf(TeamsState(teams)))
         assertEquals(HomeTeams.Loading, vm.state.value.teams)
         dispatcher.scheduler.runCurrent()
         val loaded = vm.state.value.teams as HomeTeams.Loaded
-        assertEquals(listOf("Team 1", "Team 2", "Team 3"), loaded.teams.map { it.name })
+        assertEquals((1..5).map { "Team $it" }, loaded.teams.map { it.name })
         assertEquals("Garchomp", loaded.teams[0].members[0].name)
+    }
+
+    @Test fun recentsKeepOrderAndDropUnknownIds() = runTest(dispatcher) {
+        val vm = vm(recent = flowOf(listOf("incineroar", "missingno", "garchomp")))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf("Incineroar", "Garchomp"), vm.state.value.recent.map { it.name })
+    }
+
+    @Test fun favouritesAreSortedByDexNumber() = runTest(dispatcher) {
+        val vm = vm(favorites = flowOf(setOf("incineroar", "garchomp")))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(listOf("Garchomp", "Incineroar"), vm.state.value.favorites.map { it.name })
+    }
+
+    @Test fun lastCalcShowsRangeAndVerdict() = runTest(dispatcher) {
+        val vm = vm(lastCalc = flowOf(encodeLastCalc(defaultInputs(RealData.data))))
+        dispatcher.scheduler.runCurrent()
+        val c = vm.state.value.lastCalc!!
+        assertEquals("Garchomp", c.attacker.name)
+        assertEquals("Earthquake", c.move)
+        assertEquals("Incineroar", c.defender.name)
+        assertEquals(formatRange(94 * 100.0 / 202, 112 * 100.0 / 202), c.range) // the handoff example: 94-112 of 202 HP
+        assertEquals("7.8% 2HKO", c.badge)
+        assertEquals(VerdictKind.CHANCE, c.kind)
+    }
+
+    @Test fun unreadableLastCalcShowsTheStartCard() = runTest(dispatcher) {
+        val vm = vm(lastCalc = flowOf("{oops"))
+        dispatcher.scheduler.runCurrent()
+        assertNull(vm.state.value.lastCalc)
     }
 
     @Test fun teamsEmptyIsLoadedWithNothing() = runTest(dispatcher) {

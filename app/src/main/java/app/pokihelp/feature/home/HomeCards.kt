@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -46,8 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.R
 import app.pokihelp.core.data.Rules
-import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.sample.MetaSnapshot
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -56,12 +52,8 @@ import app.pokihelp.core.designsystem.components.TeamCard
 import androidx.compose.foundation.layout.height
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.SpriteDisc
-import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.domain.QuizQuestion
 
 internal fun UpdateState.shownRelease(): AppRelease? = when (this) {
@@ -139,37 +131,6 @@ fun RegulationCard(regulation: String, rules: Rules, onClick: () -> Unit, modifi
             }
             Icon(painterResource(R.drawable.ic_chevron_right), null)
         }
-    }
-}
-
-@Composable
-fun MetaCard(
-    meta: MetaSnapshot, source: MetaSource, onSource: (MetaSource) -> Unit,
-    speciesById: Map<String, Species>, modifier: Modifier = Modifier,
-) {
-    SectionCard(null, modifier) {
-        Column(Modifier.fillMaxWidth()) {
-            Text("Meta snapshot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Text("Sample data", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        // Full width; the control stacks its segments when the labels would not fit side by side.
-        SegmentedControl(
-            listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
-            Modifier.fillMaxWidth(), showCheck = false,
-        )
-        val rows = if (source == MetaSource.TOURNAMENT) meta.tournament else meta.ladder
-        rows.take(3).forEachIndexed { i, e ->
-            val sp = speciesById[e.speciesId] ?: return@forEachIndexed
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${i + 1}", Modifier.width(16.dp), style = MaterialTheme.typography.labelLarge)
-                SpriteDisc(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
-                UsageBar(sp.name, e.percent, Modifier.weight(1f), LocalPokiTypeColors.current[sp.types.first()].accent)
-            }
-        }
-        Text(
-            "Risers and fallers appear once live meta data is connected.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -253,39 +214,3 @@ fun TeamsCard(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () ->
     }
 }
 
-private class LearnTile(val title: String, val icon: Int)
-
-private val learnTiles = listOf(
-    LearnTile("Doubles basics", R.drawable.ic_groups), LearnTile("Stat Points (SP)", R.drawable.ic_calculate),
-    LearnTile("Natures", R.drawable.ic_school), LearnTile("Mega Evolution", R.drawable.ic_bolt),
-    LearnTile("Speed control", R.drawable.ic_insights), LearnTile("Reading a calc", R.drawable.ic_quiz),
-)
-
-@Composable
-fun LearnGrid(onTap: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        learnTiles.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { LearnTileCard(it, onTap, Modifier.weight(1f)) }
-            }
-        }
-        LearnTileCard(LearnTile("Glossary", R.drawable.ic_menu_book), onTap, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun LearnTileCard(t: LearnTile, onTap: () -> Unit, modifier: Modifier) {
-    Card(onTap, modifier, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(t.icon), null, tint = MaterialTheme.colorScheme.primary)
-            Text(t.title, style = MaterialTheme.typography.titleSmall)
-        }
-    }
-}
-
-@Composable
-fun TournamentCard() {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
-        EmptyState(R.drawable.ic_trophy, "No tournament results yet", "Live tournament results arrive with the Meta tab.")
-    }
-}

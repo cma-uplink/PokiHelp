@@ -49,9 +49,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.MetaSnapshot
-import app.pokihelp.core.data.sample.SampleRepository
-import app.pokihelp.core.data.sample.UsageEntry
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -79,12 +76,14 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val vm: HomeViewModel = viewModel(
         key = "home-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                HomeViewModel(data, SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }, container.updates, container.teams.teams)
+                HomeViewModel(
+                    data, container.updates, container.teams.teams,
+                    container.preferences.recentSpecies, container.preferences.favoriteSpecies, container.preferences.lastCalc,
+                )
             }
         },
     )
@@ -98,7 +97,7 @@ fun HomeScreen(
         }
     }
     HomeContent(
-        state, vm::onQuery, vm::onMetaSource, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
+        state, vm::onQuery, vm::onQuizAnswer, vm::onUpdate, vm::onConfirmInstall, vm::onDismissUpdate,
         onOpenRegulation, onMessage, focus, modifier,
         onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
     )
@@ -108,7 +107,6 @@ fun HomeScreen(
 fun HomeContent(
     state: HomeUiState,
     onQuery: (String) -> Unit,
-    onMetaSource: (MetaSource) -> Unit,
     onQuizAnswer: (Double) -> Unit,
     onUpdate: () -> Unit,
     onConfirmInstall: () -> Unit,
@@ -143,14 +141,9 @@ fun HomeContent(
             return@LazyColumn
         }
         item { RegulationCard(state.regulation, state.rules, onOpenRegulation, h) }
-        state.meta?.let { m -> item { MetaCard(m, state.metaSource, onMetaSource, state.speciesById, h) } }
         state.quiz?.let { q -> item { QuizCard(q, state.quizAnswer, onQuizAnswer, h) } }
         item { SectionHeader("My teams", h) }
         item { TeamsCard(state.teams, onOpenTeam, onOpenTeams, h) }
-        item { SectionHeader("Learn", h) }
-        item { Box(h) { LearnGrid { onMessage("Guides arrive soon") } } }
-        item { SectionHeader("Latest tournament", h) }
-        item { Box(h) { TournamentCard() } }
     }
     }
 }
@@ -244,24 +237,19 @@ private val previewSpecies = listOf(
 
 private fun previewState(answer: Double? = null, update: UpdateState = UpdateState.Idle) = HomeUiState(
     loading = false, regulation = "Reg M-D",
-    meta = MetaSnapshot(
-        "Reg M-D",
-        listOf(UsageEntry("rillaboom", 63.8), UsageEntry("sneasler", 37.1), UsageEntry("heatran", 33.3)),
-        listOf(UsageEntry("rillaboom", 50.2), UsageEntry("sneasler", 33.2), UsageEntry("heatran", 33.0)),
-    ),
     quiz = QuizQuestion(
         "Water", previewSpecies.getValue("garchomp"), 2.0, listOf(0.0, 0.25, 0.5, 1.0, 2.0, 4.0),
         "Water is 2× against Ground, and 1× against Dragon, so 2× total.",
     ),
     quizAnswer = answer,
-    update = update, speciesById = previewSpecies,
+    update = update,
 )
 
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)
 
 @Composable
 private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkTheme = dark) {
-    Surface { HomeContent(state, {}, {}, {}, {}, {}, {}, {}, {}, remember { FocusRequester() }) }
+    Surface { HomeContent(state, {}, {}, {}, {}, {}, {}, {}, remember { FocusRequester() }) }
 }
 
 @Preview(showBackground = true, heightDp = 1500) @Composable private fun HomeLight() =
