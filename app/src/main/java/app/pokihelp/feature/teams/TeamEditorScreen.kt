@@ -78,6 +78,12 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Stat
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -322,10 +328,9 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
         }
         PixelCard {
             PixelText("Team weaknesses")
-            Text("How many members each attacking type hits hard, is resisted by, or can't touch. Types only: abilities like Levitate are not counted.",
-                style = t.body, color = c.onSurfaceVariant)
-            if (state.defense.all { it.weak + it.resist + it.immune == 0 }) Text("Add Pokémon to see the summary.", style = t.body)
-            else state.defense.filter { it.weak + it.resist + it.immune > 0 }.forEach { DefenseRow(it) }
+            Text(defenseSummary(state.defense), style = t.body)
+            Text("Types only: abilities like Levitate are not counted.", style = t.body, color = c.onSurfaceVariant)
+            if (state.defense.any { it.weak + it.resist + it.immune > 0 }) WeaknessGrid(state.defense)
         }
         PixelCard {
             PixelText("Coverage gaps")
@@ -391,27 +396,60 @@ private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
     }
 }
 
-/** "ICE  2 weak · 1 resist" with a WEAK SPOT badge (warn icon + word) when the team has no answer. */
+/** Smallest tile on a phone at font 1.0 (spec §4): 2-3 columns on phones, more on tablets. */
+private val MinWeaknessTile = 104.dp
+private val WeaknessTilePad = Spacing.sm
+
+/** All 18 attacking types as equal-width tiles, as many per row as fit; tiles in a row share the tallest one's height. */
 @Composable
-private fun DefenseRow(cov: TypeCoverage) {
-    val t = MaterialTheme.pokiType
-    val parts = listOfNotNull(
-        cov.weak.takeIf { it > 0 }?.let { "$it weak" },
-        cov.resist.takeIf { it > 0 }?.let { "$it resist" },
-        cov.immune.takeIf { it > 0 }?.let { "$it immune" },
-    ).joinToString(" · ")
-    Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            contentDescription = "${cov.type}: $parts" + if (cov.weakSpot) ", weak spot" else ""
-        },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        // The chip keeps its natural width (never ellipsized); the summary takes the rest and wraps.
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TypeChip(cov.type)
-            Text(parts, Modifier.weight(1f), style = t.body)
+private fun WeaknessGrid(defense: List<TypeCoverage>) {
+    val label = MaterialTheme.pokiType.label
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val chipPad = narrowPad(8.dp, 6.dp) // TypeChip's own side padding
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = remember(label, density, maxWidth, chipPad) {
+            with(density) {
+                // A tile is never narrower than the widest type name in its chip (plus 2dp for the chip's slab), so no name ellipsizes.
+                val chipPx = ALL_TYPES.maxOf { measurer.measure(it.uppercase(), label, softWrap = false, maxLines = 1).size.width } +
+                    (chipPad * 2 + WeaknessTilePad * 2 + 2.dp).roundToPx()
+                typeGridColumns(maxWidth.roundToPx(), maxOf(MinWeaknessTile.roundToPx(), chipPx), Spacing.sm.roundToPx())
+            }
         }
-        if (cov.weakSpot) StatusTag("Weak spot", PixelIcons.warn, StatusTone.BAD)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            defense.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    row.forEach { WeaknessTile(it, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** Type chip, then the counts as words; a weak spot adds the warn tag and an error border, net resist a success border. */
+@Composable
+private fun WeaknessTile(cov: TypeCoverage, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val words = countWords(cov)
+    val neutral = cov.weak + cov.resist + cov.immune == 0
+    val border = when {
+        cov.weakSpot -> c.error
+        cov.resist + cov.immune > cov.weak -> MaterialTheme.pokiColors.success
+        neutral -> c.outlineVariant
+        else -> c.outline
+    }
+    PixelSurface(
+        modifier.clearAndSetSemantics {
+            contentDescription = "${cov.type}: ${words.joinToString(", ").lowercase()}" + if (cov.weakSpot) ", weak spot" else ""
+        },
+        shape = PixelShapes.c4, border = border,
+    ) {
+        Column(Modifier.padding(WeaknessTilePad), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            TypeChip(cov.type)
+            Text(words.joinToString("\n"), style = MaterialTheme.pokiType.body, color = if (neutral) c.onSurfaceVariant else c.onSurface)
+            if (cov.weakSpot) StatusTag("Weak spot", PixelIcons.warn, StatusTone.BAD)
+        }
     }
 }
 

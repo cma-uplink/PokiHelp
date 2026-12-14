@@ -10,9 +10,34 @@ data class TypeCoverage(val type: String, val weak: Int, val resist: Int, val im
     val weakSpot: Boolean get() = weak >= 2 && weak > resist + immune
 }
 
-/** Team defense by attacking type, most dangerous first. Types only: abilities (Levitate) and items (Air Balloon) are not counted. */
+/** Team defense by attacking type in [sortedForGrid] order. Types only: abilities (Levitate) and items (Air Balloon) are not counted. */
 fun teamDefense(chart: TypeChart, memberTypes: List<List<String>>): List<TypeCoverage> =
-    ALL_TYPES.map { attacking ->
+    sortedForGrid(ALL_TYPES.map { attacking ->
         val m = memberTypes.map { multiplier(chart, attacking, it) }
         TypeCoverage(attacking, m.count { it > 1.0 }, m.count { it > 0.0 && it < 1.0 }, m.count { it == 0.0 })
-    }.sortedByDescending { it.weak - it.resist - it.immune }
+    })
+
+private val TypeCoverage.net get() = weak - resist - immune
+
+/** Weak spots first, then most dangerous (weak minus answers), then type order. */
+fun sortedForGrid(list: List<TypeCoverage>): List<TypeCoverage> =
+    list.sortedWith(compareByDescending<TypeCoverage> { it.weakSpot }.thenByDescending { it.net }.thenBy { ALL_TYPES.indexOf(it.type) })
+
+/** "2 weak", "1 resist", "1 immune" (zeroes left out), or "Neutral". */
+fun countWords(cov: TypeCoverage): List<String> = listOfNotNull(
+    cov.weak.takeIf { it > 0 }?.let { "$it weak" },
+    cov.resist.takeIf { it > 0 }?.let { "$it resist" },
+    cov.immune.takeIf { it > 0 }?.let { "$it immune" },
+).ifEmpty { listOf("Neutral") }
+
+/** One line above the grid: the biggest risk, "No weak spots.", or a prompt when the team is empty. */
+fun defenseSummary(list: List<TypeCoverage>): String {
+    if (list.all { it.weak + it.resist + it.immune == 0 }) return "Add Pokémon to see the summary."
+    val top = sortedForGrid(list).first()
+    if (top.net <= 0) return "No weak spots."
+    val w = countWords(top)
+    return "Biggest risk: ${top.type}, " + (if (w.size == 1) w[0] else w.dropLast(1).joinToString(", ") + " and " + w.last()) + "."
+}
+
+/** Tiles per row: as many as fit at [minTilePx] wide with [gapPx] between them, at least one. */
+fun typeGridColumns(availablePx: Int, minTilePx: Int, gapPx: Int): Int = ((availablePx + gapPx) / (minTilePx + gapPx)).coerceAtLeast(1)
