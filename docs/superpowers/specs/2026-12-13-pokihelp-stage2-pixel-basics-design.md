@@ -271,11 +271,13 @@ they only get their icon swaps.
 - Height: about 60dp at font 1.0 on a 2.625x phone (never above 64dp at font 1.0); grows only by the label line at
   large text. Minimum 48dp touch target.
 - **Measure and fallback:** inside `remember` (keys: tools, styles, tile width, density, measurer) measure each label
-  in the style it renders with: Silkscreen 16 upper-case first, then Inter 14 bold sentence case. Use the first style
-  whose widest label fits the tile's inner width. If neither fits (extreme font scales), tiles take their natural
+  in the style it renders with, stepping down: Silkscreen upper-case at 16, 14, 12 and 11sp, then Inter 12 bold
+  sentence case. Use the first style whose widest label fits the tile's inner width; all four tiles share it. If neither fits (extreme font scales), tiles take their natural
   width and the row scrolls sideways: no wrap, no mid-word break, no ellipsis, still one row.
 - Pure helper `quickToolFit(widestLabelPx, labelRoomPx): Pair<Int, Boolean>` (style index, scroll) with unit tests;
   `quickToolColumns` and its test are deleted.
+- **Bottom-bar labels** step the same way: Silkscreen upper-case at 16, 14, 12 and 11sp (11sp is the floor), the
+  first size whose widest label fits a slot with a 4dp gap either side; all five labels share it.
 
 ## 8. Night-mode glow-up
 

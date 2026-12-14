@@ -102,7 +102,7 @@ private fun labelSizes(items: List<PixelNavItem>): List<IntSize> {
 }
 
 /** Bar label sizes in px, biggest first; the bar steps down until its widest word fits a slot with gaps either side. */
-private val NAV_LABEL_STEPS = listOf(16, 14, 12, 10)
+private val NAV_LABEL_STEPS = listOf(16, 14, 12, 11)
 private val NAV_LABEL_GAP = 4.dp
 
 /** Index of the first label size whose widest word fits [slotPx] (slot already less the gaps); the smallest when none does. */
