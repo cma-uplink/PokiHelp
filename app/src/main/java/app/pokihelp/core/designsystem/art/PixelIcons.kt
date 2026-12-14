@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.art
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.PixelArt.outlineShape
 import app.pokihelp.core.designsystem.art.PixelArt.shape
@@ -10,10 +11,44 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** 16x16 single-colour icons (black, tint at the call site). Original drawings. Names are the contract. */
+/**
+ * 16x16 icons, original drawings. Names are the contract. Utility glyphs are single colour (black, tinted at the call site)
+ * with 2-art-px strokes; the action glyphs in [coloured] carry their own voxel-ramp fill and a 1px ink outline (no tint).
+ */
 object PixelIcons {
     private fun i(name: String, vararg rows: String): ImageVector = PixelArt.icon(name, rows.toList())
     private fun i(name: String, rows: List<String>): ImageVector = PixelArt.icon(name, rows)
+
+    /** 2x2 dilation: a 1px line drawing becomes 2 art px thick (one px wider and taller). */
+    internal fun bold(rows: List<String>): List<String> {
+        val h = rows.size; val w = rows[0].length
+        fun on(x: Int, y: Int) = y in 0 until h && x in 0 until w && rows[y][x] == '#'
+        return List(h + 1) { y -> String(CharArray(w + 1) { x -> if (on(x, y) || on(x - 1, y) || on(x, y - 1) || on(x - 1, y - 1)) '#' else '.' }) }
+    }
+    private fun b(name: String, vararg rows: String): ImageVector = PixelArt.icon(name, bold(rows.toList()))
+    private fun b(name: String, rows: List<String>): ImageVector = PixelArt.icon(name, bold(rows))
+
+    /**
+     * Mask (at most 14x14) centred on 16x16: mask pixels take the ramp (light top edge, dark bottom edge, mid between),
+     * every empty pixel touching the mask side-on becomes ink, so the glyph reads on any background.
+     */
+    internal fun colourise(mask: List<String>, h: Color, m: Color, l: Color, ink: Color = VoxelIcons.INK): Pair<List<String>, Map<Char, Color>> {
+        require(mask.size <= 14 && mask[0].length <= 14) { "mask must leave room for the outline" }
+        val g = PixelArt.centered(mask, 16)
+        fun on(x: Int, y: Int) = y in 0 until 16 && x in 0 until 16 && g[y][x] == '#'
+        val rows = List(16) { y ->
+            String(CharArray(16) { x ->
+                when {
+                    on(x, y) -> if (!on(x, y - 1)) 'h' else if (!on(x, y + 1)) 'l' else 'm'
+                    on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1) -> 'k'
+                    else -> '.'
+                }
+            })
+        }
+        return rows to mapOf('k' to ink, 'h' to h, 'm' to m, 'l' to l)
+    }
+    private fun c(name: String, mask: List<String>, r: VoxelIcons.Ramp): ImageVector =
+        colourise(mask, r.h, r.m, r.l).let { (rows, palette) -> PixelArt.grid(name, rows, palette) }
 
     private fun ring(size: Int, outer: Double, inner: Double): (Int, Int) -> Boolean {
         val c = (size - 1) / 2.0
@@ -28,9 +63,21 @@ object PixelIcons {
         i("dex", "##########", "#........#", "#.######.#", "#.#....#.#", "#.#....#.#", "#.######.#", "#........#",
             "#...##...#", "#........#", "#.##..##.#", "#........#", "#........#", "##########")
     }
+    /** Gold calculator: dark screen, cream keys, one red key; ink outline. Coloured action glyph. */
     val calc by lazy {
-        i("calc", "##########", "#........#", "#.######.#", "#.######.#", "#........#", "#.#.#.#..#", "#........#",
-            "#.#.#.#..#", "#........#", "#.#.#.#..#", "#........#", "#.#.###..#", "##########")
+        val (rows, palette) = colourise(List(13) { "##########" }, VoxelIcons.GOLD.h, VoxelIcons.GOLD.m, VoxelIcons.GOLD.l)
+        // Body spans x 3..12, y 1..13 on the 16-grid; screen and a 3x3 block of 2x2 keys sit inside it.
+        val detail = rows.mapIndexed { y, row ->
+            String(CharArray(16) { x ->
+                val kx = x - 4; val ky = y - 5
+                when {
+                    y in 2..3 && x in 4..11 -> 's'
+                    ky in 0..7 && kx in 0..7 && kx % 3 != 2 && ky % 3 != 2 -> if (kx >= 6 && ky >= 6) 'r' else 'w'
+                    else -> row[x]
+                }
+            })
+        }
+        PixelArt.grid("calc", detail, palette + mapOf('s' to Color(0xFF1C2A2A), 'w' to VoxelIcons.CRT, 'r' to VoxelIcons.RED.m))
     }
     val teams by lazy {
         i("teams", "#####..#####", "#...#..#...#", "#...#..#...#", "#####..#####", "............",
@@ -41,7 +88,7 @@ object PixelIcons {
             "..##..##..##", "..##..##..##", "..##..##..##", "............", "############")
     }
     val search by lazy {
-        i("search", "..#####.....", ".#.....#....", "#.......#...", "#.......#...", "#.......#...", "#.......#...",
+        b("search", "..#####.....", ".#.....#....", "#.......#...", "#.......#...", "#.......#...", "#.......#...",
             ".#.....#....", "..#####.##..", "........###.", ".........###", "..........##")
     }
     val settings by lazy {
@@ -49,45 +96,49 @@ object PixelIcons {
             "############", "........##..", "............", "....##......", "############", "....##......")
     }
     val back by lazy {
-        i("back", "....#.......", "...#........", "..#.........", ".#..........", "############",
+        b("back", "....#.......", "...#........", "..#.........", ".#..........", "############",
             ".#..........", "..#.........", "...#........", "....#.......")
     }
     val starFilled by lazy {
-        i("star-filled", "......#......", "......#......", ".....###.....", ".....###.....", "#############",
-            ".###########.", "..#########..", "...#######...", "...#######...", "..####.####..", "..###...###..", ".##.......##.")
+        c("star-filled", bold(listOf("......#......", "......#......", ".....###.....", ".....###.....", "#############",
+            ".###########.", "..#########..", "...#######...", "...#######...", "..####.####..", "..###...###..", ".##.......##.")), VoxelIcons.GOLD)
     }
     val star by lazy {
-        i("star", "......#......", ".....#.#.....", ".....#.#.....", "#####...#####", ".#.........#.",
+        b("star", "......#......", ".....#.#.....", ".....#.#.....", "#####...#####", ".#.........#.",
             "..#.......#..", "...#.....#...", "...#.....#...", "..#...#...#..", "..#..#.#..#..", ".#..#...#..#.", ".###.....###.")
     }
     val compare by lazy {
-        i("compare", "........#...", "........##..", "############", "........##..", "........#...",
-            "...#........", "..##........", "############", "..##........", "...#........")
+        c("compare", bold(listOf("........#...", "........##..", "############", "........##..", "........#...",
+            "...#........", "..##........", "############", "..##........", "...#........")), VoxelIcons.BLUE)
     }
     val swap by lazy {
-        i("swap", "....#....", "...###...", "..#.#.#..", ".#..#..#.", "....#....", "....#....", "....#....",
-            "....#....", "....#....", "....#....", ".#..#..#.", "..#.#.#..", "...###...", "....#....")
+        c("swap", bold(listOf("....#....", "...###...", "..#.#.#..", ".#..#..#.", "....#....", "....#....", "....#....",
+            "....#....", "....#....", ".#..#..#.", "..#.#.#..", "...###...", "....#....")), VoxelIcons.BLUE)
     }
     val physical by lazy {
-        i("physical", "......#......", "..#...#...#..", "...#..#..#...", "....#.#.#....", ".....###.....",
+        b("physical", "......#......", "..#...#...#..", "...#..#..#...", "....#.#.#....", ".....###.....",
             "#############", ".....###.....", "....#.#.#....", "...#..#..#...", "..#...#...#..", "......#......")
     }
     val special by lazy {
-        val r1 = ring(13, 6.4, 5.2); val r2 = ring(13, 3.4, 2.2); val r3 = ring(13, 1.0, -1.0)
-        i("special", shape(13, 13) { x, y -> r1(x, y) || r2(x, y) || r3(x, y) })
+        val r1 = ring(14, 6.9, 4.9); val r3 = ring(14, 2.1, -1.0) // 2px ring around a 4px dot
+        i("special", shape(14, 14) { x, y -> r1(x, y) || r3(x, y) })
     }
     val status by lazy {
-        val r = ring(13, 6.4, 5.2); val d = ring(13, 4.4, -1.0)
-        i("status", shape(13, 13) { x, y -> r(x, y) || (d(x, y) && x >= 6) })
+        val r = ring(14, 6.9, 4.9); val d = ring(14, 3.6, -1.0)
+        i("status", shape(14, 14) { x, y -> r(x, y) || (d(x, y) && x >= 7) })
     }
     val check by lazy {
-        i("check", "..........#", ".........##", "........##.", "#......##..", "##....##...", ".##..##....",
+        b("check", "..........#", ".........##", "........##.", "#......##..", "##....##...", ".##..##....",
             "..####.....", "...##......")
     }
-    val cross by lazy { i("cross", shape(11, 11) { x, y -> x == y || x + y == 10 }) }
+    val cross by lazy { c("cross", bold(shape(11, 11) { x, y -> x == y || x + y == 10 }), VoxelIcons.RED) }
+    /** Blue disc with a cream "i", ink outline: a coloured action glyph. */
     val info by lazy {
-        val r = ring(13, 6.4, 5.2)
-        i("info", shape(13, 13) { x, y -> r(x, y) || (x == 6 && y in 5..9) || (x == 6 && y == 3) || (y == 9 && x in 5..7) })
+        val disc = ring(13, 6.5, -1.0)
+        val (rows, palette) = colourise(shape(13, 13) { x, y -> disc(x, y) }, VoxelIcons.BLUE.h, VoxelIcons.BLUE.m, VoxelIcons.BLUE.l)
+        // Disc spans 1..13 on the 16-grid (centre 7): a 2px-wide dot and stem.
+        val detail = rows.mapIndexed { y, row -> String(CharArray(16) { x -> if (x in 6..7 && (y in 3..4 || y in 6..11)) 'w' else row[x] }) }
+        PixelArt.grid("info", detail, palette + ('w' to VoxelIcons.CRT))
     }
     val gift by lazy {
         i("gift", "..###..###..", ".#..#..#..#.", "..###..###..", "############", "#....##....#",
@@ -98,34 +149,34 @@ object PixelIcons {
             "..###....", ".###.....", "###......")
     }
     val chevronDown by lazy {
-        i("chevron-down", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")
+        b("chevron-down", "##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")
     }
     val chevronRight by lazy {
-        i("chevron-right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
+        b("chevron-right", transpose(listOf("##.......##", ".##.....##.", "..##...##..", "...##.##...", "....###....")))
     }
     val chevronUp by lazy {
-        i("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
+        b("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
     }
     val download by lazy {
-        i("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
+        b("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
             "....###....", ".....#.....", "...........", "#.........#", "#.........#", "###########")
     }
     val refresh by lazy {
-        i("refresh", "....#####.#..", "..##.....##..", ".#......###..", ".#...........", "#............", "#............",
-            "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####....")
+        c("refresh", bold(listOf("....#####.#..", "..##.....##..", ".#......###..", ".#...........", "#............", "#............",
+            "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####....")), VoxelIcons.GREEN)
     }
     val eyeOff by lazy {
         val lens = outlineShape(13, 11) { x, y -> abs(y - 5.0) <= 3.6 * (1 - ((x - 6.0) / 6.5).pow(2)) }
         val pupil = shape(13, 11) { x, y -> hypot(x - 6.0, y - 5.0) <= 1.6 }
-        i("eye-off", List(11) { y -> String(CharArray(13) { x -> if (lens[y][x] == '#' || pupil[y][x] == '#' || x == y + 1) '#' else '.' }) })
+        b("eye-off", List(11) { y -> String(CharArray(13) { x -> if (lens[y][x] == '#' || pupil[y][x] == '#' || x == y + 1) '#' else '.' }) })
     }
-    val plus by lazy { i("plus", shape(11, 11) { x, y -> x == 5 || y == 5 }) }
-    val minus by lazy { i("minus", "###########", "###########") }
+    val plus by lazy { c("plus", shape(12, 12) { x, y -> x in 5..6 || y in 5..6 }, VoxelIcons.GREEN) }
+    val minus by lazy { c("minus", listOf("############", "############"), VoxelIcons.RED) }
     val sparkle by lazy {
-        i("sparkle", shape(11, 11) { x, y -> sqrt(abs(x - 5.0)) + sqrt(abs(y - 5.0)) <= 1.766 * 1.0 + 0.55 })
+        b("sparkle", shape(11, 11) { x, y -> sqrt(abs(x - 5.0)) + sqrt(abs(y - 5.0)) <= 1.766 * 1.0 + 0.55 })
     }
     val warn by lazy {
-        i("warn", shape(13, 11) { x, y ->
+        b("warn", shape(13, 11) { x, y ->
             val half = y * 0.6
             val l = (6 - half).roundToInt(); val r = (6 + half).roundToInt()
             x == l || x == r || y == 10 || (x == 6 && y in 3..6) || (x == 6 && y == 8)
@@ -157,11 +208,11 @@ object PixelIcons {
         i("cloud-off", List(10) { y -> String(CharArray(14) { x -> if (outline[y][x] == '#' || slash[y][x] == '#') '#' else '.' }) })
     }
     val copy by lazy {
-        i("copy", shape(12, 13) { x, y ->
+        c("copy", bold(shape(12, 13) { x, y ->
             val front = x in 0..8 && y in 4..12 && (x == 0 || x == 8 || y == 4 || y == 12)
             val back = x in 3..11 && y in 0..8 && (x == 3 || x == 11 || y == 0 || y == 8) && !(x <= 8 && y >= 4)
             front || back
-        })
+        }), VoxelIcons.PURPLE)
     }
     val calendar by lazy {
         i("calendar", "..#......#..", "############", "############", "#..........#", "#.##.##.##.#", "#..........#",
@@ -172,17 +223,22 @@ object PixelIcons {
             "#.####......#", "#.....####..#", "#...........#", "#############")
     }
     val shield by lazy {
-        i("shield", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#",
+        b("shield", "###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#",
             ".#.......#.", ".#.......#.", "..#.....#..", "...#...#...", "....#.#....", ".....#.....")
     }
     val clock by lazy {
         val r = ring(13, 6.4, 5.2)
-        i("clock", shape(13, 13) { x, y -> r(x, y) || (x == 6 && y in 2..6) || (y == 6 && x in 6..9) })
+        b("clock", shape(13, 13) { x, y -> r(x, y) || (x == 6 && y in 3..6) || (y == 6 && x in 6..8) })
     }
     val bars by lazy {
         i("bars", "############", "############", "............", "#########...", "#########...", "............",
             "######......", "######......", "............", "###.........", "###.........")
     }
+
+    /** Action glyphs with their own colour: [PixelIcon] skips the tint for these (keeping only its alpha). */
+    internal val coloured: List<ImageVector> by lazy { listOf(starFilled, calc, compare, swap, refresh, copy, cross, plus, minus, info) }
+
+    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon }
 
     /** Every icon by its contract name (camelCase). */
     val all: Map<String, ImageVector> by lazy {

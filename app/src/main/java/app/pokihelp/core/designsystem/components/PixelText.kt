@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.PixelArt
+import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,7 +36,7 @@ fun PixelText(text: String, modifier: Modifier = Modifier, style: TextStyle = Ma
     Text(text.uppercase(), modifier.semantics { contentDescription = spokenText }, color = color, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 /**
- * Flat pixel glyph at the nearest whole-number scale of its art, centred in a [size] box (spec §3.1). The layout size is
+ * Pixel glyph at the nearest whole-number scale of its art, centred in a [size] box (spec §3.1). The layout size is
  * always [size]; the art may overhang by under half a step into its own transparent margin, never clipped.
  */
 @Composable
@@ -48,6 +50,12 @@ internal fun PixelIcon(icon: ImageVector, contentDescription: String?, modifier:
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Image(rememberVectorPainter(icon), null, Modifier.requiredSize(side), colorFilter = if (tint.isSpecified) ColorFilter.tint(tint) else null)
+        // Coloured action glyphs keep their own fill; only the tint's alpha (e.g. a disabled 38%) applies to them.
+        val coloured = PixelIcons.isColoured(icon)
+        Image(
+            rememberVectorPainter(icon), null,
+            Modifier.requiredSize(side).then(if (coloured && tint.isSpecified && tint.alpha < 1f) Modifier.alpha(tint.alpha) else Modifier),
+            colorFilter = if (!coloured && tint.isSpecified) ColorFilter.tint(tint) else null,
+        )
     }
 }
