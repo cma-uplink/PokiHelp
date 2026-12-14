@@ -1,28 +1,9 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.components.realName
-
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-
-import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.screenPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
-import app.pokihelp.core.designsystem.components.segmentRowSizes
-import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.semantics.Role
-import app.pokihelp.core.domain.multiplierText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,8 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -42,12 +28,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,6 +44,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -65,8 +55,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
@@ -84,10 +76,16 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.segmentRowSizes
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.multiplierText
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 

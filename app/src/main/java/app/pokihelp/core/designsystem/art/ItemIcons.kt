@@ -27,22 +27,17 @@ object ItemIcons {
 
     private val cache = ConcurrentHashMap<String, ImageVector>()
 
-    /** Art for item [id]; a Mega Stone takes its colours from [megaTypes], the Mega form's types (neutral without them). */
+    /**
+     * Art for item [id]. [megaTypes] is non-null only for a Mega Stone: the Mega form's types, looked up in the id set built from
+     * species.megaItem (Z stones included), so the stone takes their colours. The name never decides it.
+     */
     fun forItem(id: String, megaTypes: List<String>? = null): ImageVector {
-        if (isMegaStone(id)) {
-            val types = megaTypes.orEmpty()
-            return cache.getOrPut("$id:$types") { megaStone(types, z = id.endsWith("itez")) }
-        }
+        if (megaTypes != null) return cache.getOrPut("$id:$megaTypes") { megaStone(megaTypes, z = isZStone(id)) }
         return cache.getOrPut(id) { draw(id) ?: FALLBACK }
     }
 
-    /** Every Mega Stone id ends in -ite, or -ite plus X, Y or Z (checked against champions.json by the tests). */
-    private val MEGA = Regex(".+ite[xyz]?")
-
-    fun isMegaStone(id: String): Boolean = MEGA.matches(id)
-
-    /** The competitive staples with their own drawing, in spec §1 order: the item picker's "Popular" order. */
-    val STAPLE_IDS: List<String> get() = STAPLES.keys.toList()
+    /** A known Mega Stone that is a Z stone (Absolite Z...): only the gold star depends on it (pinned to the Mega-Z forms by the tests). */
+    fun isZStone(stoneId: String): Boolean = stoneId.endsWith("itez")
 
     /** The 18 type boosters (Charcoal, Mystic Water...). */
     val BOOSTER_IDS: Set<String> get() = BOOSTERS.keys
@@ -667,6 +662,9 @@ object ItemIcons {
             })
         },
     )
+
+    /** The competitive staples with their own drawing, in spec §1 order (after [STAPLES], which it reads). */
+    val STAPLE_IDS: List<String> = STAPLES.keys.toList()
 
     /** Two lenses joined by a bridge: [lens] gives (in the frame, in the glass) for a lens centred at x. */
     private fun glasses(name: String, frame: Ramp, lens: (Int, Int, Double) -> Pair<Boolean, Boolean>) = art(

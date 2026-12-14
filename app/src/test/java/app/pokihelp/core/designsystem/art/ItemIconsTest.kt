@@ -25,8 +25,16 @@ class ItemIconsTest {
         for (item in items) assertNotSame(item.id, ItemIcons.FALLBACK, icon(item.id))
     }
 
-    @Test fun megaStonesResolveWithoutTheirTypes() {
-        for (id in megaTypes.keys) assertNotSame(id, ItemIcons.FALLBACK, ItemIcons.forItem(id))
+    /** A Mega Stone is known by the caller's id set (species.megaItem gives its types), never by its name. */
+    @Test fun megaStonesAreKnownByTheIdSetNotTheirName() {
+        for (id in megaTypes.keys) assertSame(id, ItemIcons.FALLBACK, ItemIcons.forItem(id))
+        assertNotSame(ItemIcons.FALLBACK, ItemIcons.forItem("newstone", listOf("Fire")))
+    }
+
+    /** The star goes on exactly the stones of the Mega-Z forms. */
+    @Test fun zMarkedStonesAreTheMegaZForms() {
+        val z = RealData.data.species.filter { it.forme == "Mega-Z" }.mapNotNull { it.megaItem }.toSet()
+        assertEquals(z, megaTypes.keys.filterTo(HashSet()) { ItemIcons.isZStone(it) })
     }
 
     @Test fun unknownIdsFallBack() {

@@ -12,17 +12,22 @@ internal fun megaTypesByItem(species: List<Species>): Map<String, List<String>> 
 
 private val BOOST_SUFFIXES = listOf("orb", "gem", "seed", "herb", "rock")
 
+private val POPULAR_EXTRAS = mapOf("choicespecs" to "lifeorb", "leftovers" to "sitrusberry")
+
+/** The Popular order: the staples, with Life Orb after Choice Specs and Sitrus Berry after Leftovers. */
+internal val POPULAR_IDS: List<String> = ItemIcons.STAPLE_IDS.flatMap { listOfNotNull(it, POPULAR_EXTRAS[it]) }
+
 /**
- * The item picker's sections before a search (pickers spec §2): Popular in the staples order, then Berries, Boosts and orbs,
- * Mega Stones and Other, each in [items] order. Every item sits in one section; empty sections are left out.
+ * The item picker's sections before a search (pickers spec §2): Popular in [POPULAR_IDS] order, then Berries, Boosts and orbs,
+ * Mega Stones (the ids in [megaStones]) and Other, each in [items] order. Every item sits in one section; empty ones are left out.
  */
-internal fun itemSections(items: List<Item>): List<Pair<String, List<Item>>> {
+internal fun itemSections(items: List<Item>, megaStones: Set<String>): List<Pair<String, List<Item>>> {
     val byId = items.associateBy { it.id }
-    val popular = ItemIcons.STAPLE_IDS.mapNotNull(byId::get)
+    val popular = POPULAR_IDS.mapNotNull(byId::get)
     val rest = items - popular.toSet()
     val (berries, a) = rest.partition { it.id.endsWith("berry") }
     val (boosts, b) = a.partition { it.id in ItemIcons.BOOSTER_IDS || BOOST_SUFFIXES.any(it.id::endsWith) }
-    val (megas, other) = b.partition { ItemIcons.isMegaStone(it.id) }
+    val (megas, other) = b.partition { it.id in megaStones }
     return listOf("Popular" to popular, "Berries" to berries, "Boosts and orbs" to boosts, "Mega Stones" to megas, "Other" to other)
         .filter { it.second.isNotEmpty() }
 }

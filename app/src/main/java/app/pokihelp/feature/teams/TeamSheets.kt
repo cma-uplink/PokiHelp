@@ -1,20 +1,18 @@
 package app.pokihelp.feature.teams
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import app.pokihelp.core.designsystem.Dense
-
-import app.pokihelp.core.designsystem.components.keepParensTogether
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -23,35 +21,32 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
-import app.pokihelp.core.designsystem.PokiLightColors
-import app.pokihelp.core.designsystem.art.ItemIcons
-import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.SectionHeader
-import app.pokihelp.core.designsystem.pokiColors
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -62,7 +57,10 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.keepParensTogether
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.normalizeForSearch
@@ -74,9 +72,19 @@ internal fun <T> filterByName(items: List<T>, query: String, name: (T) -> String
     return if (q.isEmpty()) items else rankByName(items, q, items.size, name)
 }
 
+/** Twelve rows or fewer (the calc's five items) fit without help: one flat list, no search bar, no section headers. */
+internal fun isShortPicker(size: Int) = size <= 12
+
+/** The sheet's rows: under [group]'s headers when the list is long and the search empty, else one list ranked by [query]. */
+internal fun <T> pickSections(
+    items: List<T>, query: String, name: (T) -> String, group: ((List<T>) -> List<Pair<String, List<T>>>)?,
+): List<Pair<String?, List<T>>> =
+    if (group != null && !isShortPicker(items.size) && normalizeForSearch(query).isEmpty()) group(items)
+    else listOf(null to filterByName(items, query, name))
+
 /**
- * Full-height pick-one sheet: title, optional search, optional [clear] action, then the rows. With [group], an empty search
- * shows the rows under section headers; a search shows one ranked list.
+ * Full-height pick-one sheet: title, optional search, optional [clear] action, then the rows ([pickSections]). A short list
+ * ([isShortPicker]) gets no search bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,14 +94,12 @@ private fun <T> PickSheet(
     group: ((List<T>) -> List<Pair<String, List<T>>>)? = null, row: @Composable (T) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val sections: List<Pair<String?, List<T>>> = remember(items, query) {
-        if (group != null && normalizeForSearch(query).isEmpty()) group(items) else listOf(null to filterByName(items, query, name))
-    }
+    val sections = remember(items, query) { pickSections(items, query, name, group) }
     // Full height from the start so the results stay visible above the keyboard.
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            if (searchHint != null) PixelSearchBar(query, { query = it }, searchHint)
+            if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
@@ -124,7 +130,7 @@ internal fun ItemSheet(
     items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
 ) = PickSheet(
     "Choose item", items, { it.id }, { it.name }, onDismiss, searchHint = "Search ${items.size} items",
-    clear = if (current != null) "No item" to { onPick(null) } else null, group = ::itemSections,
+    clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) },
 ) { item ->
     PickRow(item.id == current, { onPick(item.id) }, leading = { ItemTile(item.id, megaTypes[item.id]) }) { muted ->
         Text(item.name, style = MaterialTheme.pokiType.cardTitle)
@@ -166,9 +172,10 @@ private fun PickRow(
             if (selected) PixelIcon(PixelIcons.check, null)
         }
     }
+    // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
     val m = Modifier.fillMaxWidth().semantics { this.selected = selected }
     if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, glow = true) { body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { body() }
     } else {
         Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
     }
