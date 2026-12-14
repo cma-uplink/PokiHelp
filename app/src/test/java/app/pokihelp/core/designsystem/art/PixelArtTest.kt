@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorPath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -15,6 +16,19 @@ class PixelArtTest {
             assertEquals(name, 16f, v.viewportWidth, 0f)
             assertEquals(name, 16f, v.viewportHeight, 0f)
             assertTrue(name, v.root.size >= 1)
+        }
+    }
+
+    /** HD spec H2 ruling 1: every icon keeps its 16 grid for small boxes and has a 32-grid twin for the boxes where it is not smaller. */
+    @Test fun everyIconHasA16AndA32Grid() {
+        assertEquals(PixelIcons.all.keys, PixelIconsHd.all.keys)
+        PixelIcons.all.forEach { (name, small) ->
+            assertEquals(name, 16f, small.viewportWidth, 0f)
+            val hd = PixelIconsHd.all.getValue(name)
+            assertEquals(name, 32f, hd.viewportWidth, 0f)
+            assertEquals(name, 32f, hd.viewportHeight, 0f)
+            assertTrue(name, hd.root.size >= 1)
+            assertSame(name, hd, HdTwins.of(small))
         }
     }
 

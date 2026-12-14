@@ -71,6 +71,16 @@ internal object PixelIconsHd {
         return inside
     }
 
+    /**
+     * [art] crossed by a 3px slash along x - y == [off] with 2px of clear on each side (spec ruling 5). The cut keeps only
+     * pixels inside a 2x2 block of what is left, so it leaves no 1px slivers.
+     */
+    private fun slashed(w: Int, h: Int, off: Int, art: (Int, Int) -> Boolean): List<String> {
+        fun part(x: Int, y: Int) = x in 0 until w && y in 0 until h && abs(x - y - off) > 3 && art(x, y)
+        fun block(x: Int, y: Int) = part(x, y) && part(x + 1, y) && part(x, y + 1) && part(x + 1, y + 1)
+        return shape(w, h) { x, y -> abs(x - y - off) <= 1 || (part(x, y) && (block(x, y) || block(x - 1, y) || block(x, y - 1) || block(x - 1, y - 1))) }
+    }
+
     /** Five-point star filling a [size] square (pixel centres), point up, symmetric about its vertical centre line. */
     private fun starMask(size: Int): (Int, Int) -> Boolean {
         val o = (size - 1) / 2.0
@@ -279,7 +289,98 @@ internal object PixelIconsHd {
         u("shield", PixelArt.strokeShape(28, 28, 3) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
     }
 
-    /** Every twin by contract name. Tasks 3-5 add the other batches. */
+    /** Box with a lid and a ribbon that runs up into the knot of a two-loop bow. */
+    val gift by lazy {
+        u("gift", shape(28, 28) { x, y ->
+            val lid = y in 8..12
+            val box = y in 13..27 && x in 2..25 && (x <= 4 || x >= 23 || y >= 25)
+            val ribbon = x in 12..15 && y >= 3
+            val bow = y <= 7 && hypot(abs(x - 13.5) - 5.5, y - 4.0) in 1.5..4.5 // tune: loops
+            lid || box || ribbon || bow
+        })
+    }
+
+    val download by lazy {
+        u3("download", shape(25, 25) { x, y ->
+            (x == 12 && y in 0..15) || (x in 4..12 && y == x + 4) || (x in 12..20 && y == 28 - x) ||
+                (y == 24) || ((x == 0 || x == 24) && y in 18..24)
+        })
+    }
+
+    /** Eye outline and pupil, slashed corner to corner. */
+    val eyeOff by lazy {
+        val outline = PixelArt.strokeShape(28, 28, 3) { x, y -> abs(y - 13.5) <= 11.0 * (1 - ((x - 13.5) / 14.0).pow(2)) } // tune
+        u("eye-off", slashed(28, 28, 0) { x, y -> outline[y][x] == '#' || hypot(x - 13.5, y - 13.5) <= 5.5 })
+    }
+
+    /** Head ring over a shoulders arc closed by a flat base. */
+    val user by lazy {
+        u("user", shape(26, 28) { x, y ->
+            val head = hypot(x - 12.5, y - 7.5) in 4.0..7.4
+            val outer = hypot((x - 12.5) / 12.5, (y - 26.5) / 9.5) <= 1.0
+            val inner = hypot((x - 12.5) / 9.5, (y - 26.5) / 6.5) <= 1.0
+            head || (y >= 17 && outer && (!inner || y >= 25)) // tune: shoulder weight
+        })
+    }
+
+    val news by lazy {
+        u("news", shape(28, 26) { x, y ->
+            val frame = x <= 2 || x >= 25 || y <= 2 || y >= 23
+            val headline = y in 6..8 && x in 6..21
+            val lines = (y in 12..13 || y in 17..18) && (x in 6..12 || x in 15..21)
+            frame || headline || lines
+        })
+    }
+
+    /** Solid cup with rim-high handles around 2x4 holes, a stem and a two-step base. */
+    val trophy by lazy {
+        u("trophy", shape(28, 28) { x, y ->
+            val cx = abs(x - 13.5)
+            val cup = y in 0..15 && cx <= 8.5 * sqrt(1 - (maxOf(0, y - 9) / 6.5).pow(2)) // round bowl below the handles
+            val handles = y <= 9 && cx + maxOf(0, y - 7) <= 13.5 && !(y == 0 && cx > 12.5) && !(cx in 9.5..10.5 && y in 3..6)
+            val stem = y in 15..21 && cx <= 1.5
+            val base = y in 22..27 && cx <= (if (y < 24) 5.5 else 7.5)
+            cup || handles || stem || base
+        })
+    }
+
+    /** Cloud outline (a small bump on the left, a big one on the right, a round-ended base), slashed. */
+    val cloudOff by lazy {
+        fun cloud(x: Int, y: Int): Boolean {
+            val base = abs(y - 17) <= 5 && (x in 5..22 || hypot(x - 5.0, y - 17.0) <= 5.4 || hypot(x - 22.0, y - 17.0) <= 5.4)
+            return base || hypot(x - 17.5, y - 10.5) <= 8.5 || hypot(x - 7.5, y - 13.0) <= 6.0 // tune: bumps
+        }
+        val outline = PixelArt.strokeShape(28, 24, 3, ::cloud)
+        u("cloud-off", slashed(28, 24, 2) { x, y -> outline[y][x] == '#' })
+    }
+
+    val calendar by lazy {
+        u("calendar", shape(28, 27) { x, y ->
+            val frame = (y >= 3 && (x <= 2 || x >= 25)) || y in 3..8 || y >= 24
+            val rings = y in 0..4 && (x in 6..8 || x in 19..21)
+            val days = x in 5..22 && (x - 5) % 7 < 4 && y in 11..21 && (y - 11) % 7 < 4
+            frame || rings || days
+        })
+    }
+
+    val card by lazy {
+        u("card", shape(28, 22) { x, y ->
+            val frame = x <= 2 || x >= 25 || y <= 2 || y >= 19
+            val photo = x in 6..12 && y in 6..15
+            val lines = (x in 16..21 && (y in 6..7 || y in 10..11)) || (x in 16..19 && y in 14..15)
+            frame || photo || lines
+        })
+    }
+
+    val clock by lazy {
+        u("clock", shape(28, 28) { x, y ->
+            hypot(x - 13.5, y - 13.5) in 10.5..13.9 || (x in 13..14 && y in 6..14) || (y in 13..14 && x in 13..20)
+        })
+    }
+
+    val bars by lazy { u("bars", shape(28, 25) { x, y -> y % 7 < 4 && x < listOf(28, 21, 14, 7)[y / 7] }) }
+
+    /** Every twin by contract name: one for each of the 41 [PixelIcons]. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
             "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh,
@@ -288,6 +389,8 @@ internal object PixelIconsHd {
             "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp,
             "star" to star, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
+            "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,
+            "cloudOff" to cloudOff, "calendar" to calendar, "card" to card, "clock" to clock, "bars" to bars,
         )
     }
 }

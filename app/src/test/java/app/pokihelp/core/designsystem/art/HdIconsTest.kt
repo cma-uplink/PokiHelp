@@ -90,6 +90,11 @@ class HdIconsTest {
         listOf("physical", "special", "status", "sparkle").forEach(::assertFlippedY)
     }
 
+    @Test fun objectGlyphsAreHd() {
+        listOf("gift", "download", "eyeOff", "user", "news", "trophy", "cloudOff", "calendar", "card", "clock", "bars").forEach(::checkUtility)
+        listOf("gift", "download", "user", "news", "trophy").forEach(::assertMirrored)
+    }
+
     /** The outline star traces the filled star: every outline pixel is inside the filled star's fill. */
     @Test fun starOutlineMatchesTheFilledStar() {
         val outline = hd("star").pixels()
