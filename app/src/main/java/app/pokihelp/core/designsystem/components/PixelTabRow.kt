@@ -19,9 +19,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -116,8 +117,10 @@ private fun ScrollingTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> 
     val edge = with(LocalDensity.current) { 16.dp.toPx() }
     LaunchedEffect(selected) {
         // Reduced motion: jump (no animated scroll); otherwise bring the tab into view with the default scroll animation.
-        if (reduced) scroll.scrollTo((lefts.getOrElse(selected) { 0f } - edge).toInt().coerceAtLeast(0))
-        else requesters.getOrNull(selected)?.bringIntoView()
+        if (reduced) {
+            repeat(2) { withFrameNanos { } } // tab offsets are measured only after the first layout
+            scroll.scrollTo((lefts.getOrElse(selected) { 0f } - edge).toInt().coerceAtLeast(0))
+        } else requesters.getOrNull(selected)?.bringIntoView()
     }
     Column {
         Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp).selectableGroup()) {
