@@ -146,16 +146,15 @@ fun MetaCard(
     speciesById: Map<String, Species>, modifier: Modifier = Modifier,
 ) {
     SectionCard(null, modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text("Meta snapshot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                Text("Sample data", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            SegmentedControl(
-                listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
-                Modifier.width(200.dp), showCheck = false,
-            )
+        Column(Modifier.fillMaxWidth()) {
+            Text("Meta snapshot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Text("Sample data", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        // Own row at full width so "Tournament" is never ellipsized at 320dp or large font scale.
+        SegmentedControl(
+            listOf("Tournament", "Ladder"), source.ordinal, { onSource(MetaSource.entries[it]) },
+            Modifier.fillMaxWidth(), showCheck = false,
+        )
         val rows = if (source == MetaSource.TOURNAMENT) meta.tournament else meta.ladder
         rows.take(3).forEachIndexed { i, e ->
             val sp = speciesById[e.speciesId] ?: return@forEachIndexed

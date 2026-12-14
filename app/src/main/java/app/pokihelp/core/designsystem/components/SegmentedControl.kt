@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -31,7 +33,7 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
 
-/** 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
+/** At least 52dp track (2dp border + 2dp padding) so each segment is a full 48dp tall target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). */
 @Composable
 fun SegmentedControl(
     options: List<String>,
@@ -46,7 +48,7 @@ fun SegmentedControl(
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     Row(
-        modifier.height(52.dp).selectableGroup().pixelSurface(
+        modifier.heightIn(min = 52.dp).height(IntrinsicSize.Min).selectableGroup().pixelSurface(
             shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(c.surfaceContainerHighest),

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.speed
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -87,7 +88,7 @@ fun SpeedContent(state: SpeedUiState, actions: SpeedActions, modifier: Modifier 
     var adjust by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
     val spe = i.kind == StatKind.SPE
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatKind.entries.forEach { k -> PixelFilterChip(k.label, k == i.kind, { actions.onKind(k) }) }
@@ -256,7 +257,7 @@ private fun TierRow(e: SpeedEntry.Tier) {
     ) {
         SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 1)
+            Text(s.name, style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) // full name is in the row semantics
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             if (verdict != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(verdictIcon(e.vsPinned!!, r.kind), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

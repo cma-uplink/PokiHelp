@@ -3,6 +3,8 @@ package app.pokihelp.feature.calc
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -139,12 +141,18 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onCha
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+    // FlowRow: the action drops below the title when there is no room, so the title never breaks mid-word.
+    FlowRow(
+        Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
-            text, Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+            text, Modifier.semantics { heading() },
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false,
         )
         action?.invoke()
     }
