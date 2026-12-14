@@ -1,8 +1,23 @@
 package app.pokihelp.core.designsystem
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import app.pokihelp.core.designsystem.art.PixelArt
+import kotlin.math.ceil
 
 /** WCAG AA for body text. */
 internal const val AA_CONTRAST = 4.5f
@@ -136,4 +151,59 @@ internal fun skyStepAt(col: Int, row: Int): Int {
     if (row >= SKY_ROWS) return SKY_STEPS
     val step = row / 4
     return if (joinShowsNext(col, row, 4 * step)) step + 1 else step
+}
+
+/** A run of neighbouring cells with the same colour index; [to] is exclusive. */
+internal data class CellRun(val index: Int, val from: Int, val to: Int)
+
+/** Splits cells 0 until [cells] into runs of equal [indexAt], left to right, so each run is one rect. */
+internal fun cellRuns(cells: Int, indexAt: (Int) -> Int): List<CellRun> {
+    val runs = ArrayList<CellRun>()
+    var i = 0
+    while (i < cells) {
+        val index = indexAt(i)
+        var j = i + 1
+        while (j < cells && indexAt(j) == index) j++
+        runs += CellRun(index, i, j)
+        i = j
+    }
+    return runs
+}
+
+/** Adds one row of whole-pixel cells at [top] to [paths], a rect per run; an index outside [paths] stays undrawn. */
+internal fun List<Path>.addCellRow(cells: Int, cell: Float, top: Float, indexAt: (Int) -> Int) {
+    for (r in cellRuns(cells, indexAt)) if (r.index in indices) this[r.index].addRect(Rect(r.from * cell, top, r.to * cell, top + cell))
+}
+
+/**
+ * Spec §1: [scene]'s sky band along the top of [content] and its ground tile along the bottom, the full width of this
+ * node, still. [content] is the content area between the bars, in window px; nothing is drawn until it has been measured.
+ * A null [scene] draws nothing.
+ */
+@Composable
+fun Modifier.sceneBackdrop(scene: BackdropScene?, content: () -> Rect): Modifier {
+    val page = MaterialTheme.colorScheme.background
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    if (scene == null) return this
+    val palette = scene.palette(dark = page.luminance() < 0.5f)
+    return onGloballyPositioned { origin = it.positionInWindow() }.drawWithCache {
+        val area = content().translate(-origin)
+        val cell = PixelArt.integerScale(1, SCENERY_CELL_DP, density).toFloat()
+        val cols = ceil(size.width / cell).toInt()
+        val sky = List(SKY_STEPS) { Path() }
+        val ground = List(GROUND_CHARS.length) { Path() }
+        if (area.height > 0f) {
+            for (row in 0 until SKY_ROWS) sky.addCellRow(cols, cell, area.top + row * cell) { col -> skyStepAt(col, row) }
+            val groundTop = area.bottom - TILE_H * cell
+            scene.tile.forEachIndexed { r, line ->
+                ground.addCellRow(cols, cell, groundTop + r * cell) { col -> GROUND_CHARS.indexOf(line[col % TILE_W]) }
+            }
+        }
+        val steps = palette.skySteps(page)
+        val groundColors = listOf(palette.groundA, palette.groundB)
+        onDrawBehind {
+            sky.forEachIndexed { i, p -> drawPath(p, steps[i]) }
+            ground.forEachIndexed { i, p -> drawPath(p, groundColors[i]) }
+        }
+    }
 }
