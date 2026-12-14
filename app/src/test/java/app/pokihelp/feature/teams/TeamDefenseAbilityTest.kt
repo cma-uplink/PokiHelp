@@ -3,8 +3,10 @@ package app.pokihelp.feature.teams
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.ALL_TYPES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TeamDefenseAbilityTest {
@@ -62,6 +64,24 @@ class TeamDefenseAbilityTest {
         val mega = teamDefenders(data, listOf(TeamSlot("venusaur", ability = "overgrow", item = stone))).single()
         assertEquals("thickfat", mega.ability?.id)
         assertEquals(0, teamDefense(chart, listOf(mega)).first { it.type == "Fire" }.weak) // Grass/Poison x2, halved
+    }
+
+    @Test fun megaEelektrossKeepsItsGroundImmunity() {
+        val stone = data.species.first { it.id == "eelektrossmega" }.megaItem
+        val mega = teamDefenders(data, listOf(TeamSlot("eelektross", ability = "levitate", item = stone))).single()
+        assertEquals("eelevate", mega.ability?.id)
+        assertEquals(TypeCoverage("Ground", 0, 0, 1, immuneBy = listOf(mega.ability!!.name)), teamDefense(chart, listOf(mega)).first { it.type == "Ground" })
+    }
+
+    /** Every ability whose text grants a type immunity must be in the table, so the next new Champions ability is not missed. */
+    @Test fun everyTypeImmunityAbilityInTheDataIsCovered() {
+        val types = ALL_TYPES.joinToString("|")
+        val grant = Regex("immune to ($types)|($types) immunity|absorbs ($types)|not affected by ($types)", RegexOption.IGNORE_CASE)
+        // Not type immunities: Prankster ("Dark types are immune" to its status moves), Sand Force ("immunity to" sandstorm).
+        val found = data.abilities.flatMap { a -> grant.findAll(a.desc).map { m -> a.id to m.groupValues.drop(1).first { it.isNotEmpty() } } }
+        assertTrue("the pattern stopped matching the data: $found", found.size >= 9)
+        val missing = found.filter { (id, type) -> abilityTypeModifier(id, type.replaceFirstChar { it.uppercase() }) != 0.0 }
+        assertEquals(emptyList<Pair<String, String>>(), missing)
     }
 
     @Test fun immunityNoteNamesTheAbilities() {

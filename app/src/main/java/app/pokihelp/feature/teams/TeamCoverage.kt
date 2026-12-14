@@ -37,7 +37,7 @@ fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots
  * soften super-effective hits, so they stay weak; items (Air Balloon pops after one hit) are not counted.
  */
 fun abilityTypeModifier(abilityId: String?, attackType: String): Double? = when (abilityId to attackType) {
-    "levitate" to "Ground", "eartheater" to "Ground",
+    "levitate" to "Ground", "eelevate" to "Ground", "eartheater" to "Ground",
     "voltabsorb" to "Electric", "lightningrod" to "Electric", "motordrive" to "Electric",
     "waterabsorb" to "Water", "stormdrain" to "Water", "dryskin" to "Water",
     "flashfire" to "Fire", "sapsipper" to "Grass" -> 0.0
