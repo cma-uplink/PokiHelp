@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -59,7 +60,7 @@ internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boo
 }
 
 /**
- * M3 tab row restyled: Silkscreen 16 labels, a square 4dp gold block under the selected tab, a 2dp outlineVariant rule.
+ * M3 tab row restyled: label-style words as written, a square 4dp gold block under the selected tab, a 1dp outlineVariant rule.
  * The block wipes in over [PokiMotion.tabWipeFrames] hard frames (snaps under reduced motion); no sliding indicator.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +68,7 @@ internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boo
 fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, scrollable: Boolean = false) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(2.dp).background(c.outlineVariant)) }
+    val divider: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().height(PixelLines.outline).background(c.outlineVariant)) }
     val fire = rememberFeedback()
     val content: @Composable () -> Unit = {
         tabs.forEachIndexed { i, t ->
@@ -92,10 +93,10 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         }
     }
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.pokiType.pixel16
+    val style = MaterialTheme.pokiType.label
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        val natural = tabs.map { with(density) { maxOf(48.dp.toPx(), measurer.measure(it.uppercase(), style, maxLines = 1).size.width + 2 * TAB_PAD.toPx()) } }
+        val natural = tabs.map { with(density) { maxOf(48.dp.toPx(), measurer.measure(it, style, maxLines = 1).size.width + 2 * TAB_PAD.toPx()) } }
         val fits = tabsFit(if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY, natural, scrollable, with(density) { 16.dp.toPx() })
         CompositionLocalProvider(LocalRippleConfiguration provides null) { // no rounded ripple on pixel chrome
             if (!fits) ScrollingTabs(tabs, natural, selected, onSelect, divider)

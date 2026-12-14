@@ -16,13 +16,19 @@ class ChromeTextScaleTest {
         for (fs in listOf(1.3f, 1.5f, 2f)) assertEquals(ChromeMaxFontScale, fs * chromeTextScale(fs), 1e-5f)
     }
 
-    @Test fun scalesOnlyTheSilkscreenStyles() {
+    /** Spec §1: the 1.15 cap applies to label, eyebrow and title; headline, display and body follow the full user scale. */
+    @Test fun scalesOnlyTheChromeStyles() {
         val d = PokiTypography.Default
         val k = chromeTextScale(1.3f)
         val t = d.withChromeScale(k)
-        assertEquals(16f * k, t.pixel16.fontSize.value, 1e-4f)
-        assertEquals(32f * k, t.pixel24Bold.lineHeight.value, 1e-4f)
-        assertEquals(48f * k, t.pixel48.fontSize.value, 1e-4f)
+        assertEquals(14f * k, t.label.fontSize.value, 1e-4f)
+        assertEquals(16f * k, t.label.lineHeight.value, 1e-4f)
+        assertEquals(13f * k, t.eyebrow.fontSize.value, 1e-4f)
+        assertEquals(22f * k, t.title.fontSize.value, 1e-4f)
+        assertEquals(28f * k, t.title.lineHeight.value, 1e-4f)
+        assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
+        assertEquals(d.headline, t.headline)
+        assertEquals(d.display, t.display)
         assertEquals(d.body, t.body)
         assertEquals(d.number22, t.number22)
         assertEquals(d.cardTitle, t.cardTitle)

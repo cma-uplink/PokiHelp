@@ -45,3 +45,11 @@ object Motion {
     fun <T> chipSpring() = spring<T>(dampingRatio = 0.6f, stiffness = 1500f)
     fun <T> sheetSpring() = spring<T>(dampingRatio = 0.8f, stiffness = 380f)
 }
+
+/** HD line weights (spec H1 §2). */
+object PixelLines {
+    /** Every outline, bevel line and slab line. */
+    val outline = 1.dp
+    /** The keyboard focus ring stays 2dp: it is an accessibility indicator. */
+    val focus = 2.dp
+}

@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -114,7 +115,8 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val thumbH = round(THUMB_H.toPx())
         val trackH = round(TRACK_H.toPx())
         val trackTop = round((size.height - trackH) / 2f)
-        val b = round(2.dp.toPx()).coerceAtLeast(1f)
+        val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
+        val ring = round(PixelLines.focus.toPx()).coerceAtLeast(1f)
         val f = spFraction(value, max)
         inset(0f, trackTop, 0f, size.height - trackTop - trackH) {
             if (rtl) scale(-1f, 1f) { drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline) }
@@ -127,7 +129,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val x = round(sliderThumbX(value, max, size.width, thumbW, rtl))
         val y = round((size.height - thumbH) / 2f)
         // Keyboard focus: a hard 2dp primary ring around the thumb (a filled block under it, no stroke).
-        if (focused) drawRect(c.primary, Offset(x - b, y - b), Size(thumbW + 2 * b, thumbH + 2 * b))
+        if (focused) drawRect(c.primary, Offset(x - ring, y - ring), Size(thumbW + 2 * ring, thumbH + 2 * ring))
         drawRect(c.outline, Offset(x, y), Size(thumbW, thumbH))
         drawRect(c.onSurface, Offset(x + b, y + b), Size(thumbW - 2 * b, thumbH - 2 * b))
     }

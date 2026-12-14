@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.runtime.remember
@@ -32,11 +34,12 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
 
-private val TRACK_BORDER = 2.dp
+private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 2.dp
 private val CHECK_ICON = 16.dp // PixelIcon default size
 private val CHECK_GAP = 4.dp // spacedBy gap between check and label
@@ -65,7 +68,7 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(16, 14, 12)
+private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
 /** Visible track height; the row (and each segment's target) is 48dp. */
 private val TRACK_VISUAL = 40.dp
 private val TARGET = 48.dp
@@ -75,8 +78,8 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
     widthsPerStyle.indexOfFirst { segmentsFitSideBySide(availablePx, it, extraPerSegmentPx, trackPaddingPx) }
 
 /**
- * Compact segmented control: a 40dp flat track (2dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 16 -> 14 -> 12sp
+ * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
+ * target. The selected block has a 1dp ink outline and [showCheck] adds a check icon, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -94,14 +97,14 @@ fun SegmentedControl(
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.pixel16
-    val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / 16f) } }
+    val base = MaterialTheme.pokiType.label
+    val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current
     // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
     val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
         val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
-        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o.uppercase(), st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
+        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o, st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
@@ -118,7 +121,7 @@ fun SegmentedControl(
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
             Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2))
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
                 Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)

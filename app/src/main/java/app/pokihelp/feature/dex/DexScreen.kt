@@ -233,7 +233,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title.uppercase(), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.pixel24Bold)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 header()
                 Text(listTitle, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
                 if (list.isEmpty()) Text("No legal Pokémon.", style = MaterialTheme.pokiType.body)

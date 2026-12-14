@@ -5,7 +5,7 @@ import org.junit.Test
 
 /** Pure logic "given these widths" tests: the widths are invented, so nothing here claims a real 320/360/411dp outcome (verified on a device). */
 class TopBarFitTest {
-    // Approximate dp widths: Silkscreen Bold 24sp ~ 17dp per char, 16sp ~ 11dp per char, plus 32dp padding.
+    // Approximate dp widths: pixel-font 24sp ~ 17dp per char, 16sp ~ 11dp per char, plus 32dp padding.
     private fun fit(width: Float, title: String, chip: Boolean = true): TopBarFit {
         val core = 116f + (if (chip) 58f else 0f) + 10f + 44f + 16f + 4f
         return topBarFit(width, core, 58f, 32f + 17f * title.length, 32f + 11f * title.length)

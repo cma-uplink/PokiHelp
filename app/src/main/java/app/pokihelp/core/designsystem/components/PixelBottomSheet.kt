@@ -37,7 +37,7 @@ import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 
-/** M3 ModalBottomSheet restyled: c8 top corners, 2dp outline border, no shadow, 55% scrim, 3-dash handle. */
+/** M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelBottomSheet(
@@ -88,7 +88,7 @@ internal fun BottomSheetSamples() = Column(Modifier.padding(16.dp)) {
     ) {
         SheetHandle()
         Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ROUGH SKIN", style = MaterialTheme.pokiType.pixel24Bold)
+            Text("Rough Skin", style = MaterialTheme.pokiType.title)
             Text("Attackers that make contact lose 1/8 of their max HP.", style = MaterialTheme.pokiType.body)
         }
     }

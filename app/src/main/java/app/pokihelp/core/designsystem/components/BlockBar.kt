@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -16,9 +17,9 @@ internal fun wholeBlocks(fillPx: Float, trackPx: Float, blockPx: Float, gapPx: F
     return ((fillPx + gapPx + blockPx / 2f) / (blockPx + gapPx)).toInt().coerceIn(1, fit.coerceAtLeast(1))
 }
 
-/** Square-ended bar: 2dp border, track, fill in whole 6dp blocks with 2dp gaps; blocks past [fill] up to [gainEnd] use [gainColor]. */
+/** Square-ended bar: 1dp border, track, fill in whole 6dp blocks with 2dp gaps; blocks past [fill] up to [gainEnd] use [gainColor]. */
 fun DrawScope.drawBlockBar(fill: Float, gainEnd: Float, fillColor: Color, gainColor: Color, track: Color, border: Color) {
-    val b = 2.dp.toPx().let { kotlin.math.round(it).coerceAtLeast(1f) }
+    val b = PixelLines.outline.toPx().let { kotlin.math.round(it).coerceAtLeast(1f) }
     val block = kotlin.math.round(6.dp.toPx())
     val gap = kotlin.math.round(2.dp.toPx())
     drawRect(border)

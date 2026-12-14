@@ -50,7 +50,7 @@ data class BackdropPalette(val sky: Color, val groundA: Color, val groundB: Colo
 enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, val tile: List<String>) {
     /** Home: sky blue over grass tufts. */
     Meadow(
-        BackdropPalette(Color(0xFFD3E6EE), Color(0xFFD2E3B0), Color(0xFFBFD69A)),
+        BackdropPalette(Color(0xFFE5F0F5), Color(0xFFDDEAC2), Color(0xFFCADDAC)),
         BackdropPalette(Color(0xFF15284C), Color(0xFF172E2A), Color(0xFF1D3A33)),
         listOf(
             "................",
@@ -66,7 +66,7 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
 
     /** Dex: mint over checker floor tiles. */
     Lab(
-        BackdropPalette(Color(0xFFD2EDDE), Color(0xFFEEE6D2), Color(0xFFDCD4BC)),
+        BackdropPalette(Color(0xFFE4F4EB), Color(0xFFF5F0E4), Color(0xFFE5DFCC)),
         BackdropPalette(Color(0xFF0F3036), Color(0xFF171B3E), Color(0xFF1F2450)),
         listOf(
             "aaaabbbbaaaabbbb",
@@ -82,7 +82,7 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
 
     /** Calc: warm orange over a court line and gravel. */
     Arena(
-        BackdropPalette(Color(0xFFF8D9B8), Color(0xFFEADBBE), Color(0xFFDCC7A2)),
+        BackdropPalette(Color(0xFFFAE5CF), Color(0xFFF0E5D1), Color(0xFFE3D2B4)),
         BackdropPalette(Color(0xFF3A2318), Color(0xFF1F1A33), Color(0xFF2A2240)),
         listOf(
             "bbbbbbbbbbbbbbbb",
@@ -98,7 +98,7 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
 
     /** Teams: lavender over pennant bunting on a rope. */
     Camp(
-        BackdropPalette(Color(0xFFE3DAF0), Color(0xFFF2C9C0), Color(0xFFD9C8A4)),
+        BackdropPalette(Color(0xFFF0ECF7), Color(0xFFF6DBD5), Color(0xFFE0D3B6)),
         BackdropPalette(Color(0xFF281E4E), Color(0xFF3A2148), Color(0xFF2C2A58)),
         listOf(
             "................",
@@ -114,7 +114,7 @@ enum class BackdropScene(val day: BackdropPalette, val night: BackdropPalette, v
 
     /** Meta: gold over bleacher steps. */
     Stadium(
-        BackdropPalette(Color(0xFFFAE2A2), Color(0xFFE9DAB6), Color(0xFFD8C59C)),
+        BackdropPalette(Color(0xFFFBE9BA), Color(0xFFEFE4C9), Color(0xFFDFD0AE)),
         BackdropPalette(Color(0xFF38300F), Color(0xFF1E2148), Color(0xFF282C58)),
         listOf(
             "bbbbbbbbbbbbbbbb",

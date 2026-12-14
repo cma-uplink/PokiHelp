@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.scaledBy
@@ -111,7 +112,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             Text(
                 headline(state.attacker.species.name, state.move.name, state.defender.species.name),
                 Modifier.semantics { heading() },
-                style = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f), fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
             )
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
@@ -186,8 +187,8 @@ private fun HpRollBar(r: DamageResult, sitrus: Boolean) {
         // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
-            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f)
-            Text("HP left after hit", style = label)
+            val label = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp)
+            Text("HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)
         }
     }

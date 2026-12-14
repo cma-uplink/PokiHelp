@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +28,7 @@ import kotlin.math.round
 internal fun progressChunkStart(frame: Int, blocks: Int, chunk: Int = 3): Int = if (blocks <= chunk) 0 else frame % (blocks - chunk + 1)
 
 /**
- * Block progress bar, 12dp tall (spec §4): 2dp outline, fills whole 6dp blocks. [progress] null = indeterminate: a 3-block
+ * Block progress bar, 12dp tall (spec §4): 1dp outline, fills whole 6dp blocks. [progress] null = indeterminate: a 3-block
  * chunk steps across every PokiMotion.progressFrameMs; under reduced motion it sits still in the middle.
  */
 @Composable
@@ -47,7 +48,7 @@ fun PixelProgressBar(
         val p = progress ?: 0f
         drawBlockBar(p, p, color, color, trackColor, outline)
         if (progress == null) {
-            val b = round(2.dp.toPx()).coerceAtLeast(1f)
+            val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
             val block = round(6.dp.toPx())
             val gap = round(2.dp.toPx())
             val blocks = ((size.width - 2 * b + gap) / (block + gap)).toInt()

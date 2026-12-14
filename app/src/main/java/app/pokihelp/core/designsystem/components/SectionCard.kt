@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -19,7 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 
-/** Section header in Silkscreen 16 (handoff: section headers) on a PixelCard. */
+/** Section header in the eyebrow style (caps) on a PixelCard. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SectionCard(
@@ -41,7 +42,7 @@ fun SectionCard(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     if (icon != null) VoxelIcon(icon, null)
-                    PixelText(title, Modifier.weight(1f, fill = false), maxLines = Int.MAX_VALUE)
+                    PixelText(title.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrow, maxLines = Int.MAX_VALUE, spokenText = title)
                 }
                 trailing?.invoke()
             }

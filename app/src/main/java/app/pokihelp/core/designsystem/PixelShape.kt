@@ -56,11 +56,12 @@ class PixelCornerShape(
         Outline.Generic(path(size, density.density))
 }
 
+/** HD (spec H1 §3): the same corner sizes as before (2, 4, 6, 8dp), built from 1dp stairs. */
 object PixelShapes {
-    val c2 = PixelCornerShape(2.dp, 1)
-    val c4 = PixelCornerShape(2.dp, 2)
-    val c6 = PixelCornerShape(2.dp, 3)
-    val c8 = PixelCornerShape(4.dp, 2)
-    val c8Top = PixelCornerShape(4.dp, 2, PixelCorners.Top)
-    val c8Bottom = PixelCornerShape(4.dp, 2, PixelCorners.Bottom)
+    val c2 = PixelCornerShape(1.dp, 2)
+    val c4 = PixelCornerShape(1.dp, 4)
+    val c6 = PixelCornerShape(1.dp, 6)
+    val c8 = PixelCornerShape(1.dp, 8)
+    val c8Top = PixelCornerShape(1.dp, 8, PixelCorners.Top)
+    val c8Bottom = PixelCornerShape(1.dp, 8, PixelCorners.Bottom)
 }

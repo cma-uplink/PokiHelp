@@ -32,7 +32,7 @@ import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiType
 
-/** inverseSurface bar: icon + text + optional action (Silkscreen, inversePrimary). */
+/** inverseSurface bar: icon + text + optional action (label style, inversePrimary). */
 @Composable
 fun PixelSnackbar(message: String, modifier: Modifier = Modifier, icon: ImageVector = PixelIcons.info, actionLabel: String? = null, onAction: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
@@ -58,7 +58,7 @@ private fun SnackbarAction(label: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label.uppercase(), style = MaterialTheme.pokiType.pixel16, color = MaterialTheme.colorScheme.inversePrimary,
+            label, style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.inversePrimary,
             textDecoration = if (pressed) TextDecoration.Underline else TextDecoration.None,
         )
     }
