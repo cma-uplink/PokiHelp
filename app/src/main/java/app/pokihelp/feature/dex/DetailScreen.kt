@@ -100,7 +100,10 @@ fun DetailScreen(
                 val samples = runCatching {
                     SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }.pokemon()
                 }.getOrDefault(emptyList())
-                DetailViewModel(data, speciesId, samples, container.preferences.favoriteSpecies, container.preferences::setFavorite)
+                DetailViewModel(
+                    data, speciesId, samples, container.preferences.favoriteSpecies, container.preferences::setFavorite,
+                    container.preferences::addRecent,
+                )
             }
         },
     )

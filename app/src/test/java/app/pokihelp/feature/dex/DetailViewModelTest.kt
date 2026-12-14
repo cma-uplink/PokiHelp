@@ -30,9 +30,9 @@ class DetailViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(id: String = "garchomp") = DetailViewModel(data, id, samples, favorites) { sid, on ->
+    private fun vm(id: String = "garchomp") = DetailViewModel(data, id, samples, favorites, { sid, on ->
         favorites.value = if (on) favorites.value + sid else favorites.value - sid
-    }
+    })
 
     private fun atk(vm: DetailViewModel) = vm.state.value.stats.first { it.stat == Stat.ATK }
 
@@ -132,5 +132,12 @@ class DetailViewModelTest {
         assertTrue(s.species.isUpcoming)
         assertTrue(s.moves.isEmpty())
         assertEquals(listOf("zygardemega"), s.group.map { it.id })
+    }
+
+    @Test fun openingWritesTheOpenedIdToRecents() = runTest(dispatcher) {
+        val opened = mutableListOf<String>()
+        DetailViewModel(data, "garchompmega", samples, favorites, { _, _ -> }, addRecent = { opened += it })
+        runCurrent()
+        assertEquals(listOf("garchompmega"), opened) // the id as opened, form included
     }
 }
