@@ -1,5 +1,10 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
@@ -26,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -39,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +51,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -67,10 +69,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 
-internal fun categoryIcon(category: String): Int = when (category) {
-    "Physical" -> R.drawable.ic_flare
-    "Special" -> R.drawable.ic_radio_button_checked
-    else -> R.drawable.ic_contrast
+internal fun categoryIcon(category: String): ImageVector = when (category) {
+    "Physical" -> PixelIcons.physical
+    "Special" -> PixelIcons.special
+    else -> PixelIcons.status
 }
 
 internal fun categoryColor(category: String): Color = when (category) {
@@ -85,7 +87,7 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         item {
             val upcoming = state.species.isUpcoming
             SideInsets { EmptyState(
-                R.drawable.ic_schedule,
+                BittoPose.Sleeping,
                 if (upcoming) "Moves not announced yet" else "No moves in the data",
                 if (upcoming) "${state.name}'s moves haven't been announced. They'll appear here after a data update."
                 else "The game data lists no moves for ${state.name}.",
@@ -95,7 +97,7 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
     }
     item { SideInsets { MoveFilters(state, actions) } }
     item { SideInsets { if (!cols.twoLine) MoveHeader(cols) } }
-    if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") } }
+    if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(BittoPose.NoResults, "No moves match", "Clear a filter to see more moves.") } }
     items(state.shownMoves, key = { it.id }) { m -> SideInsets { MoveListRow(m, cols) { onOpen(m.id) } } }
 }
 
@@ -110,7 +112,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
             FilterChip(
                 selected = state.inputs.moveType != null, onClick = { open = true },
                 label = { Text(state.inputs.moveType ?: "All types") },
-                trailingIcon = { Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(18.dp)) },
+                trailingIcon = { PixelIcon(PixelIcons.chevronDown, null) },
             )
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 DropdownMenuItem(text = { Text("All types") }, onClick = { actions.onMoveType(null); open = false })
@@ -123,7 +125,7 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
             FilterChip(
                 selected = c in state.inputs.categories, onClick = { actions.onMoveCategory(c) },
                 label = { Text(c) },
-                leadingIcon = { Icon(painterResource(categoryIcon(c)), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) },
+                leadingIcon = { PixelIcon(categoryIcon(c), null, tint = MaterialTheme.colorScheme.onSurface) },
             )
         }
     }
@@ -134,7 +136,7 @@ internal class MoveCols(val numWidth: Dp, val twoLine: Boolean)
 
 private val PREVIEW_COLS = MoveCols(36.dp, false)
 private val MOVE_ROW_SIDE = 16.dp
-private val MOVE_DISC = 40.dp
+private val MOVE_DISC = 32.dp
 private val MOVE_GAP = 12.dp
 private val MOVE_COL_SLACK = 6.dp
 
@@ -183,7 +185,7 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
     val accSpoken = move.accuracy?.let { "accuracy $it" } ?: "no accuracy check"
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Open move details", onClick = onClick)
-            .heightIn(min = 60.dp).padding(horizontal = MOVE_ROW_SIDE, vertical = 6.dp),
+            .heightIn(min = Dense.rowMin).padding(horizontal = MOVE_ROW_SIDE, vertical = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MOVE_GAP),
     ) {
         CategoryDisc(move.category)
@@ -222,8 +224,8 @@ private fun NumCell(text: String, width: Dp, spoken: String, bold: Boolean = fal
 
 @Composable
 private fun CategoryDisc(category: String) {
-    Box(Modifier.size(40.dp).background(categoryColor(category), PixelShapes.c6), contentAlignment = Alignment.Center) {
-        Icon(painterResource(categoryIcon(category)), category, Modifier.size(22.dp), tint = MoveCategoryColors.OnTile)
+    Box(Modifier.size(MOVE_DISC).background(categoryColor(category), PixelShapes.c4), contentAlignment = Alignment.Center) {
+        PixelIcon(categoryIcon(category), category, tint = MoveCategoryColors.OnTile)
     }
 }
 
@@ -234,7 +236,7 @@ private fun CategoryChip(category: String) {
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(categoryIcon(category)), null, Modifier.size(16.dp), tint = MoveCategoryColors.OnTile)
+            PixelIcon(categoryIcon(category), null, tint = MoveCategoryColors.OnTile)
             Text(category, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -250,7 +252,7 @@ private fun HiddenChip(text: String) {
             Modifier.heightIn(min = 24.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_visibility_off), null, Modifier.size(16.dp))
+            PixelIcon(PixelIcons.eyeOff, null)
             Text(text, style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -265,7 +267,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
                 onClick = { onOpen(r.id) }, modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                Row(Modifier.heightIn(min = 56.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = Dense.rowMin).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(r.name, style = MaterialTheme.typography.titleMedium)
@@ -273,7 +275,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
                         }
                         if (r.desc.isNotBlank()) Text(r.desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(painterResource(R.drawable.ic_chevron_right), null)
+                    PixelIcon(PixelIcons.chevronRight, null)
                 }
             }
         }
@@ -288,7 +290,7 @@ internal fun InfoCallout(text: String) {
         color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(20.dp))
+            PixelIcon(PixelIcons.info, null)
             Text(text, style = MaterialTheme.typography.bodyMedium)
         }
     }

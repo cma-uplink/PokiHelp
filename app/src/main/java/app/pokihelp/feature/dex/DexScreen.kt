@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.imePadding
@@ -132,7 +133,7 @@ fun DexContent(
 
             val empty: @Composable () -> Unit = {
                 EmptyState(
-                    BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
+                    BittoPose.NoResults, "Nothing found", "Check the spelling or clear filters.",
                     action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
                 )
             }
@@ -182,16 +183,16 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 
 @Composable
 private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String) =
-    LazyRow(Modifier.padding(top = Spacing.md), contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    LazyRow(Modifier.padding(top = Spacing.sm), contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         items(options, key = { it }) { o -> PixelFilterChip(o, o in selected, { onToggle(o) }, Modifier.semantics { contentDescription = "Filter by $what $o" }) }
     }
 
 @Composable
 private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?) {
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
+            .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(name, style = MaterialTheme.pokiType.cardTitle)

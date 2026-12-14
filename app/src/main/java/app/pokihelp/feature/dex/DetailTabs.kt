@@ -1,5 +1,10 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
@@ -22,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,14 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.R
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.NumberStyle
@@ -80,7 +82,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
-                        Icon(painterResource(R.drawable.ic_info), if (info) "Hide what SP means" else "What are Stat Points?")
+                        PixelIcon(PixelIcons.info, if (info) "Hide what SP means" else "What are Stat Points?", size = Dense.glyphButton)
                     }
                     Text(spHeader(selected), style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
                 }
@@ -151,7 +153,7 @@ private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
 internal fun UsageTab(usage: UsageView?, name: String) {
     if (usage == null) {
         EmptyState(
-            R.drawable.ic_insights, "No usage stats for $name yet",
+            BittoPose.Sleeping, "No usage stats for $name yet",
             "Live ladder and tournament numbers arrive with Meta. The design's sample covers base Garchomp only.",
         )
         return
@@ -169,11 +171,11 @@ internal fun UsageTab(usage: UsageView?, name: String) {
         }
         SampleNote()
         Column {
-            SectionHeader(usage.regulation)
+            SectionHeader(usage.regulation, icon = VoxelIcons.regulation)
             SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
         }
         if (source == 1) {
-            EmptyState(R.drawable.ic_trophy, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
+            EmptyState(BittoPose.Sleeping, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
         } else {
             UsageBar("Usage", usage.ladderUsage)
             UsageBar("Brought to battle when on a team", usage.brought)
@@ -188,17 +190,17 @@ internal fun UsageTab(usage: UsageView?, name: String) {
             }
         }
         SectionCard("Usage trend") {
-            EmptyState(R.drawable.ic_insights, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
+            EmptyState(BittoPose.Thinking, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
         }
         SectionCard("Common teammates") {
-            EmptyState(R.drawable.ic_groups, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
+            EmptyState(BittoPose.NoTeams, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
         }
     }
 }
 
 @Composable
 private fun SampleNote() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Icon(painterResource(R.drawable.ic_info), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("Sample numbers from the design handoff, not live data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -220,7 +222,7 @@ private fun BuildMove(move: Move) {
 @Composable
 internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
     EmptyState(
-        R.drawable.ic_shield, "Counters arrive with Meta data",
+        BittoPose.Thinking, "Counters arrive with Meta data",
         "PokiHelp will rank the Pokémon that beat $name once live usage data is in. Until then, Matchups shows its type weaknesses.",
         action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("See matchups") } },
     )

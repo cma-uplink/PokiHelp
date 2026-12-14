@@ -138,7 +138,7 @@ fun TeamsContent(
 ) {
     val actions: @Composable () -> Unit = {
         @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("New team", onNew, icon = PixelIcons.plus)
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }
@@ -150,7 +150,7 @@ fun TeamsContent(
     if (items.isEmpty()) {
         Column(modifier.fillMaxSize().padding(screenPadding())) {
             unreadableNote()
-            EmptyState(BittoPose.Idle, "No teams yet", "Build a team of six, or paste one from Showdown, and see its weak spots.", action = actions)
+            EmptyState(BittoPose.NoTeams, "No teams yet", "Build a team of six, or paste one from Showdown, and see its weak spots.", action = actions)
         }
         return
     }
@@ -163,7 +163,7 @@ fun TeamsContent(
         items(items, key = { it.id }) { t ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // TalkBack hears which team each button acts on.
                     PixelButton("Rename", { onRename(t.id) }, Modifier.semantics { contentDescription = "Rename ${t.name}" }, style = PixelButtonStyle.Secondary)
                     PixelButton("Duplicate", { onDuplicate(t.id) }, Modifier.semantics { contentDescription = "Duplicate ${t.name}" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)

@@ -1,5 +1,10 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.ui.sharedPokemon
@@ -29,7 +34,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.components.PixelTabRow
@@ -44,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,7 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import app.pokihelp.R
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -124,8 +126,8 @@ fun DetailScreen(
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
-        IconButton(onBack, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
-        EmptyState(R.drawable.ic_search, "Pokémon not found", "It isn't in the current game data.")
+        IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton) }
+        EmptyState(BittoPose.NoResults, "Pokémon not found", "It isn't in the current game data.")
     }
 }
 
@@ -194,25 +196,25 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         Modifier.fillMaxWidth()
             .background(c.tint, PixelShapes.c8Bottom)
             .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))
-            .padding(bottom = 16.dp),
+            .padding(bottom = Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
-    ) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    ) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onTint) }
+            IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton, tint = c.onTint) }
             Spacer(Modifier.weight(1f))
             IconButton(actions::onFavorite, shape = PixelShapes.c4) {
-                Icon(
-                    painterResource(if (state.favorite) R.drawable.ic_star_fill1 else R.drawable.ic_star),
-                    if (state.favorite) "Remove from favorites" else "Add to favorites", tint = c.onTint,
+                PixelIcon(
+                    if (state.favorite) PixelIcons.starFilled else PixelIcons.star,
+                    if (state.favorite) "Remove from favorites" else "Add to favorites", size = Dense.glyphButton, tint = c.onTint,
                 )
             }
-            IconButton(onCompare, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_compare_arrows), "Compare", tint = c.onTint) }
+            IconButton(onCompare, shape = PixelShapes.c4) { PixelIcon(PixelIcons.compare, "Compare", size = Dense.glyphButton, tint = c.onTint) }
             // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
             IconButton(onOpenInCalc, shape = PixelShapes.c4) {
-                Icon(
-                    painterResource(R.drawable.ic_calculate),
+                PixelIcon(
+                    PixelIcons.calc,
                     if (state.canOpenInCalc) "Open in Damage Calc" else "Open in Damage Calc, unavailable",
-                    tint = c.onTint.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f),
+                    size = Dense.glyphButton, tint = c.onTint.copy(alpha = if (state.canOpenInCalc) 1f else 0.38f),
                 )
             }
         }
@@ -220,20 +222,20 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         val styles = listOf(MaterialTheme.typography.headlineMedium, MaterialTheme.typography.headlineSmall, MaterialTheme.typography.titleSmall)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
-            val sidePx = with(LocalDensity.current) { (16 + 120 + 16 + 16).dp.toPx() } // padding, sprite, gap, padding
+            val sidePx = with(LocalDensity.current) { (16 + 96 + 12 + 16).dp.toPx() } // padding, sprite, gap, padding
             val placement = pickNamePlacement(widest, constraints.maxWidth - sidePx.toInt(), constraints.maxWidth - with(LocalDensity.current) { 32.dp.toPx() }.toInt())
             val below = placement.below
             val style = styles[placement.styleIndex]
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Box {
                     SpriteDisc(
-                        s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
+                        s.spriteId, s.types.first(), 96.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                         shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                         containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                         contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
                     )
-                    if (state.inputs.shiny) Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.align(Alignment.TopEnd).size(24.dp), tint = c.accent)
+                    if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(dexNumber(s.num), style = NumberStyle.copy(fontSize = 14.sp), color = c.onTint)
@@ -285,7 +287,7 @@ private fun StatusBadge(upcoming: Boolean) {
             Modifier.heightIn(min = 28.dp).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(if (upcoming) R.drawable.ic_schedule else R.drawable.ic_check), null, Modifier.size(16.dp))
+            PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)
             Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.typography.labelLarge)
         }
     }

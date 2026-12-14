@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.widthIn
@@ -134,7 +135,7 @@ fun TeamEditorContent(
         if (tab == 0) {
             SlotStrip(state.slots, selected, { selected = it }, pad)
             if (slot.species == null) {
-                EmptyState(BittoPose.Thinking, "Slot ${selected + 1} is empty", "Pick a Pokémon to start its build.", pad) {
+                EmptyState(BittoPose.Searching, "Slot ${selected + 1} is empty", "Pick a Pokémon to start its build.", pad) {
                     PixelButton("Choose Pokémon", { sheet = Sheet.SPECIES }, icon = PixelIcons.plus)
                 }
             } else {
@@ -175,11 +176,11 @@ private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> U
                     contentDescription = "Slot ${i + 1}, ${v.species?.name ?: "empty"}"
                 },
                 shape = PixelShapes.c4, color = if (on) c.primaryContainer else c.surfaceContainerLowest,
-                contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = { onSelect(i) },
+                contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = { onSelect(i) }, glow = on,
             ) {
                 val sp = v.species
                 if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, Modifier.align(Alignment.Center), contentDescription = null)
-                else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 32.dp)
+                else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)
             }
         }
     }
@@ -197,19 +198,19 @@ private fun SlotEditor(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 64.dp, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(species.name, style = t.cardTitle)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
                 PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
                 PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
             }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 view.abilities.forEach { a ->
                     PixelFilterChip(a.name, slot.ability == a.id, { actions.onAbility(index, a.id) })
                 }
