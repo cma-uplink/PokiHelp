@@ -2,6 +2,7 @@ package app.pokihelp.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
@@ -29,7 +30,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
@@ -86,6 +89,7 @@ class HomeViewModel(
     recent: Flow<List<String>> = emptyFlow(),
     favorites: Flow<Set<String>> = emptyFlow(),
     lastCalc: Flow<String?> = emptyFlow(),
+    format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     epochDay: Long = LocalDate.now().toEpochDay(),
 ) : ViewModel() {
     private val _state = MutableStateFlow(
@@ -111,8 +115,14 @@ class HomeViewModel(
             val list = ids.mapNotNull(data.speciesById::get).sortedWith(compareBy({ s -> s.num }, { s -> s.name }))
             _state.update { it.copy(favorites = list) }
         }.catch { }.launchIn(viewModelScope)
-        lastCalc.onEach { json ->
-            _state.update { it.copy(lastCalc = decodeLastCalc(json, data)?.let { i -> lastCalcSummary(i, data) }) }
+        // Calc applies the current battle format when it restores a saved calc, so the card scores it the same way.
+        combine(lastCalc, format) { json, f -> json to f }.onEach { (json, f) ->
+            val summary = runCatching {
+                decodeLastCalc(json, data)?.let { i ->
+                    lastCalcSummary(i.copy(field = i.field.copy(doubles = f == BattleFormat.DOUBLES)), data)
+                }
+            }.getOrNull()
+            _state.update { it.copy(lastCalc = summary) }
         }.catch { }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
         queries.debounce(150)

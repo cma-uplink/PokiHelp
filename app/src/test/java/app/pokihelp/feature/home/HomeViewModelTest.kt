@@ -1,6 +1,7 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.feature.calc.defaultInputs
 import app.pokihelp.feature.calc.encodeLastCalc
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -39,9 +41,10 @@ class HomeViewModelTest {
         recent: Flow<List<String>> = emptyFlow(),
         favorites: Flow<Set<String>> = emptyFlow(),
         lastCalc: Flow<String?> = emptyFlow(),
+        format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, { _, _ -> error("unused") }, {}, TestScope(dispatcher), dispatcher)
-        return HomeViewModel(RealData.data, updates, teams, recent, favorites, lastCalc, epochDay = 20000)
+        return HomeViewModel(RealData.data, updates, teams, recent, favorites, lastCalc, format, epochDay = 20000)
     }
 
     @Test fun emptyQueryClearsResultsAtOnce() = runTest(dispatcher) {
@@ -96,6 +99,18 @@ class HomeViewModelTest {
         assertEquals(formatRange(94 * 100.0 / 202, 112 * 100.0 / 202), c.range) // the handoff example: 94-112 of 202 HP
         assertEquals("7.8% 2HKO", c.badge)
         assertEquals(VerdictKind.CHANCE, c.kind)
+    }
+
+    @Test fun lastCalcFollowsTheCurrentFormat() = runTest(dispatcher) {
+        val saved = defaultInputs(RealData.data) // saved in Doubles
+        val json = encodeLastCalc(saved)
+        val doubles = vm(lastCalc = flowOf(json)).also { dispatcher.scheduler.runCurrent() }.state.value.lastCalc!!
+        val singles = vm(lastCalc = flowOf(json), format = flowOf(BattleFormat.SINGLES))
+            .also { dispatcher.scheduler.runCurrent() }.state.value.lastCalc!!
+        val expected = lastCalcSummary(saved.copy(field = saved.field.copy(doubles = false)), RealData.data)
+        assertEquals(expected.range, singles.range)
+        assertEquals(expected.badge, singles.badge)
+        assertNotEquals(doubles.range, singles.range)
     }
 
     @Test fun unreadableLastCalcShowsTheStartCard() = runTest(dispatcher) {

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
 
@@ -30,13 +31,13 @@ class Preferences(private val store: DataStore<Prefs>) {
     val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
-    val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }
+    val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
 
     /** Recently opened Pokémon ids (form included), most recent first, at most 10. */
-    val recentSpecies: Flow<List<String>> = store.data.map { splitIds(it[recentKey]) }
+    val recentSpecies: Flow<List<String>> = store.data.map { splitIds(it[recentKey]) }.distinctUntilChanged()
 
     /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
-    val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }
+    val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }.distinctUntilChanged()
 
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }

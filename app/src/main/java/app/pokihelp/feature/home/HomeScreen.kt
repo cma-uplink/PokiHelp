@@ -25,6 +25,10 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +94,7 @@ fun HomeScreen(
                 HomeViewModel(
                     data, container.updates, container.teams.teams,
                     container.preferences.recentSpecies, container.preferences.favoriteSpecies, container.preferences.lastCalc,
+                    container.preferences.format,
                 )
             }
         },
@@ -194,10 +199,18 @@ fun HomeContent(
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
+    // Never ellipsize: step down to a shorter placeholder whenever the current one doesn't fit the width.
+    val hints = listOf("Search Pokémon, moves, abilities, items", "Search Pokémon, moves, items", "Search")
+    var hint by remember(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale) { mutableIntStateOf(0) }
     TextField(
         value = query, onValueChange = onQuery,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus),
-        placeholder = { Text("Search Pokémon, moves, abilities, items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = {
+            Text(
+                hints[hint], maxLines = 1, softWrap = false,
+                onTextLayout = { if (it.didOverflowWidth && hint < hints.lastIndex) hint++ },
+            )
+        },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
         trailingIcon = if (query.isNotEmpty()) ({
             IconButton({ onQuery("") }, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
