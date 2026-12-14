@@ -5,7 +5,7 @@ import type { GameData } from "../src/types.ts";
 
 function sample(): GameData {
   return {
-    schemaVersion: 1, dataVersion: 202612130, generatedAt: "2026-12-13T00:00:00Z",
+    schemaVersion: 2, dataVersion: 202612130, generatedAt: "2026-12-13T00:00:00Z",
     showdownCommit: "24c80eefdadc02bbcac1d3a3e69c9f89dad244f7",
     regulation: "Reg M-D",
     rules: { level: 50, maxSpPerStat: 32, maxSpTotal: 66 },
@@ -14,10 +14,11 @@ function sample(): GameData {
       baseStats: { hp: 108, atk: 130, def: 95, spa: 80, spd: 85, spe: 102 },
       abilities: { "0": "sandveil", "1": null, H: "roughskin" },
       baseSpecies: "garchomp", forme: null, megaItem: null, status: "legal",
-      learnset: ["earthquake"], spriteId: "garchomp",
+      learnset: ["earthquake"], spriteId: "garchomp", weightkg: 95,
     }],
     moves: [{ id: "earthquake", name: "Earthquake", type: "Ground", category: "Physical",
-      power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", desc: "Hits adjacent Pokémon." }],
+      power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", desc: "Hits adjacent Pokémon.",
+      flags: [], recoil: false, secondary: false, willCrit: false }],
     abilities: [{ id: "sandveil", name: "Sand Veil", desc: "" }, { id: "roughskin", name: "Rough Skin", desc: "" }],
     items: [],
     typeChart: { Ice: { Dragon: 2, Ground: 2 } },

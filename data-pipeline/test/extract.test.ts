@@ -48,3 +48,28 @@ test("extract fills move, ability and item desc from Showdown text data", () => 
   assert.equal(out.abilities[0].desc, "Long text.");
   assert.equal(out.items[0].desc, "1.3x damage.");
 });
+
+test("extract exports the damage calc's move flags, recoil, secondaries, weight and Fling power", () => {
+  const dex: any = fakeDex([sp("a", { weightkg: 95 })]);
+  const mod = dex.mod();
+  mod.moves.all = () => [
+    { id: "flareblitz", name: "Flare Blitz", type: "Fire", category: "Physical", basePower: 120, accuracy: 100, pp: 15, priority: 0,
+      target: "normal", flags: { contact: 1, protect: 1, defrost: 1 }, recoil: [33, 100], secondaries: [{ chance: 10, status: "brn" }] },
+    { id: "highjumpkick", name: "High Jump Kick", type: "Fighting", category: "Physical", basePower: 130, accuracy: 90, pp: 10, priority: 0,
+      target: "normal", flags: { contact: 1 }, hasCrashDamage: true },
+    { id: "frostbreath", name: "Frost Breath", type: "Ice", category: "Special", basePower: 60, accuracy: 90, pp: 10, priority: 0,
+      target: "normal", flags: {}, willCrit: true },
+  ];
+  mod.items.all = () => [{ id: "ironball", name: "Iron Ball", fling: { basePower: 130 } }, { id: "airballoon", name: "Air Balloon" }];
+  const out = extract(dex, []);
+  const [flare, hjk, frost] = out.moves;
+  assert.deepEqual(flare.flags, ["contact"]);
+  assert.equal(flare.recoil, true);
+  assert.equal(flare.secondary, true);
+  assert.equal(hjk.recoil, true);
+  assert.equal(hjk.secondary, false);
+  assert.equal(frost.willCrit, true);
+  assert.equal(out.species[0].weightkg, 95);
+  assert.deepEqual(out.items.map((i) => i.fling), [130, null]);
+  assert.equal(out.schemaVersion, 2);
+});

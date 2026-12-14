@@ -13,7 +13,7 @@ class GameDataTest {
     private val d = RealData.data
 
     @Test fun parsesHeader() {
-        assertEquals(1, d.schemaVersion)
+        assertEquals(2, d.schemaVersion)
         assertEquals(50, d.rules.level)
         assertEquals(32, d.rules.maxSpPerStat)
         assertTrue(d.dataVersion > 0)
@@ -28,6 +28,17 @@ class GameDataTest {
         assertFalse(d.speciesById.getValue("aegislash").isBattleOnly)
         assertFalse(d.speciesById.getValue("garchompmega").isBattleOnly)
         assertEquals(7, d.species.count { it.isBattleOnly })
+    }
+
+    @Test fun parsesCalcFields() {
+        assertEquals(95.0, d.speciesById.getValue("garchomp").weightkg, 0.0)
+        assertTrue(d.species.all { it.weightkg > 0 })
+        val m = d.movesById
+        assertEquals(listOf("contact", "punch"), m.getValue("drainpunch").flags)
+        assertTrue(m.getValue("flareblitz").recoil && m.getValue("flareblitz").secondary)
+        assertTrue(m.getValue("frostbreath").willCrit)
+        assertFalse(m.getValue("earthquake").has("contact"))
+        assertEquals(130, d.itemsById.getValue("ironball").fling)
     }
 
     @Test fun parsesGarchomp() {

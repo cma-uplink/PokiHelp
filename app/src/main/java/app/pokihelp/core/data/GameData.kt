@@ -68,6 +68,7 @@ data class Species(
     val learnset: List<String>,
     val spriteId: String,
     val battleOnly: String? = null,
+    val weightkg: Double = 0.0, // schema 2; 0 only in hand-made test data
 ) {
     val isMega: Boolean get() = forme?.contains("Mega") == true
     val isUpcoming: Boolean get() = status == "upcoming"
@@ -87,7 +88,14 @@ data class Move(
     val priority: Int,
     val target: String,
     val desc: String,
-)
+    // Schema 2, for the damage calc. Defaults keep hand-made data and older files readable.
+    val flags: List<String> = emptyList(), // contact, punch, bite, sound, pulse, slicing, bullet
+    val recoil: Boolean = false,           // recoil or crash damage (Reckless)
+    val secondary: Boolean = false,        // has effects Sheer Force removes
+    val willCrit: Boolean = false,
+) {
+    fun has(flag: String): Boolean = flag in flags
+}
 
 @Serializable data class Ability(val id: String, val name: String, val desc: String)
-@Serializable data class Item(val id: String, val name: String, val desc: String)
+@Serializable data class Item(val id: String, val name: String, val desc: String, val fling: Int? = null)
