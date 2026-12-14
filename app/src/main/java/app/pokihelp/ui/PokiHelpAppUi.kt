@@ -28,6 +28,9 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import app.pokihelp.feature.dex.DetailScreen
 import app.pokihelp.feature.dex.DexScreen
+import app.pokihelp.feature.dex.CompareScreen
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,6 +119,7 @@ import app.pokihelp.feature.settings.SettingsViewModel
 import app.pokihelp.feature.teams.CounterScreen
 import app.pokihelp.feature.teams.TeamEditorScreen
 import app.pokihelp.feature.teams.TeamsScreen
+import app.pokihelp.feature.teams.IncomingTeamHost
 import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -154,6 +158,8 @@ object Routes {
     fun pokemon(id: String) = "pokemon/$id"
     const val TEAM = "team/{id}"
     fun team(id: String) = "team/$id"
+    const val COMPARE = "compare/{a}/{b}"
+    fun compare(a: String, b: String) = "compare/$a/$b"
     const val COUNTERS = "counters?threat={threat}&team={team}"
     fun counters(threat: String? = null, team: String? = null): String = buildString {
         append("counters")
@@ -185,7 +191,7 @@ internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun PokiHelpAppUi(container: AppContainer) {
+fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow()) {
     val prefs = container.preferences
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
@@ -228,13 +234,20 @@ fun PokiHelpAppUi(container: AppContainer) {
     val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
     // Teams' "Open in calc" hands over the whole set the same way.
     val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
+    // Home's "Open in Dex" hands its search query to the Dex tab the same way.
+    val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
+    // A launcher shortcut's Search focuses the Dex search field once the Dex is composed.
+    val dexSearchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
 
     fun goTop(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+    LaunchedEffect(shortcuts) {
+        shortcuts.collect { s -> if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route) }
     }
 
     CompositionLocalProvider(LocalAppContainer provides container) {
@@ -281,6 +294,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                             Routes.SPEED -> "Stat tiers" to VoxelIcons.tiers
                             Routes.COUNTERS -> "Counters" to VoxelIcons.shield
                             Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
+                            Routes.COMPARE -> "Compare" to VoxelIcons.dex
                             else -> "Regulation" to VoxelIcons.regulation
                         }
                         SubTopBar(subTitle, subIcon) { nav.popBackStack() }
@@ -321,6 +335,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                             onOpenCalc = { goTop(Routes.CALC) }, // the Calc VM restores the saved calc itself
                                             onOpenSpeed = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                             onOpenTypeChart = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.TYPE_CHART) { launchSingleTop = true } },
+                                            onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -330,7 +345,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     data?.let {
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
-                                        })
+                                        }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
+                                            focusRequests = remember(dexSearchRequests) { dexSearchRequests.receiveAsFlow() })
                                     } ?: LoadingSkeleton()
                                 }
                             } }
@@ -405,10 +421,17 @@ fun PokiHelpAppUi(container: AppContainer) {
                                                 if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { calcRequests.trySend(sid); nav.popBackStack(); goTop(Routes.CALC) }
                                             },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                            onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
                             }
+                            composable(
+                                Routes.COMPARE,
+                                arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType }),
+                            ) { entry -> Dissolving {
+                                data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b").orEmpty()) } ?: LoadingSkeleton()
+                            } }
                         }
                     }
                 }
@@ -417,6 +440,8 @@ fun PokiHelpAppUi(container: AppContainer) {
               }
               }
             }
+            // A team shared into the app or a pokepast.es link: preview, then import and open it.
+            data?.let { IncomingTeamHost(it) { id -> nav.navigate(Routes.team(id)) { launchSingleTop = true } } }
           } } }
         }
     }

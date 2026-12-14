@@ -60,9 +60,12 @@ class TeamSaver(
         wake.trySend(Unit)
     }
 
-    /** One store write for every pending team. Teams deleted meanwhile are not brought back. Never throws but cancellation. */
+    /**
+     * One store write for every pending team. Teams deleted meanwhile are not brought back. Never throws but cancellation.
+     * The folder is set only from the Teams list, never by the editor, so the stored folder always wins over a copy's.
+     */
     private suspend fun write(batch: Map<String, Team>): Boolean = try {
-        store.update { list -> list.map { batch[it.id] ?: it } }
+        store.update { list -> list.map { cur -> batch[cur.id]?.copy(folder = cur.folder) ?: cur } }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

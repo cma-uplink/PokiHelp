@@ -6,7 +6,9 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.matchRank
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.normalizedName
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.teams.battleSpecies
@@ -97,7 +99,8 @@ fun sortTiers(rows: List<StatRow>, ascending: Boolean): List<StatRow> {
 
 fun filterRows(rows: List<StatRow>, query: String, types: Set<String>): List<StatRow> {
     val q = normalizeForSearch(query)
-    return rows.filter { (q.isEmpty() || normalizeForSearch(it.species.name).contains(q)) && it.species.types.containsAll(types) }
+    // Typo-tolerant like the other searches; the tier order stays as sorted.
+    return rows.filter { matchRank(normalizedName(it.species.name), q) != null && it.species.types.containsAll(types) }
 }
 
 /** FIRST = the pinned Pokemon is ahead (higher stat, or moves first in Speed). [reversed] is Trick Room. Equal is always TIE. */

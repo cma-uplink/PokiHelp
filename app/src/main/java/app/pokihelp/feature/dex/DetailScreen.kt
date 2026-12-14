@@ -87,6 +87,7 @@ import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
@@ -101,6 +102,7 @@ fun DetailScreen(
     onBack: () -> Unit,
     onOpenInCalc: (String) -> Unit,
     onMessage: (String) -> Unit,
+    onCompare: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (speciesId !in data.speciesById) {
@@ -124,15 +126,20 @@ fun DetailScreen(
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    var comparePicker by rememberSaveable { mutableStateOf(false) }
     DetailContent(
         state, data, vm, onBack,
         onOpenInCalc = {
             if (state.canOpenInCalc) onOpenInCalc(state.species.id)
             else onMessage("${state.name} can't be used in the Damage Calc yet.")
         },
-        onCompare = { onMessage("Compare arrives with the Dex") },
+        onCompare = { comparePicker = true },
         modifier = modifier,
     )
+    if (comparePicker) {
+        val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
+        SpeciesPickerSheet(roster, { comparePicker = false; onCompare(state.species.id, it) }, { comparePicker = false })
+    }
 }
 
 @Composable

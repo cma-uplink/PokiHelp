@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the launcher icon. MainActivity routes each action (ui/Shortcuts.kt). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search_short"
+        android:shortcutLongLabel="@string/shortcut_search_long">
+        <intent
+            android:action="app.pokihelp.action.SEARCH"
+            android:targetPackage="app.pokihelp"
+            android:targetClass="app.pokihelp.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="calc"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calc"
+        android:shortcutShortLabel="@string/shortcut_calc_short"
+        android:shortcutLongLabel="@string/shortcut_calc_long">
+        <intent
+            android:action="app.pokihelp.action.CALC"
+            android:targetPackage="app.pokihelp"
+            android:targetClass="app.pokihelp.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="teams"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_teams"
+        android:shortcutShortLabel="@string/shortcut_teams_short"
+        android:shortcutLongLabel="@string/shortcut_teams_long">
+        <intent
+            android:action="app.pokihelp.action.TEAMS"
+            android:targetPackage="app.pokihelp"
+            android:targetClass="app.pokihelp.MainActivity" />
+    </shortcut>
+</shortcuts>

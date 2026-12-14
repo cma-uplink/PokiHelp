@@ -79,6 +79,18 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
+import app.pokihelp.core.domain.ParsedQuery
+import app.pokihelp.core.domain.addToken
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import app.pokihelp.core.domain.parseQuery
+import app.pokihelp.core.domain.removeToken
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
@@ -88,11 +100,18 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
 
 @Composable
-fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
+fun DexScreen(
+    data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
+    searchRequests: Flow<String> = emptyFlow(), focusRequests: Flow<Unit> = emptyFlow(),
+) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
+    // Home's "Open in Dex" hands its query over here.
+    LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
+    val recents = rememberRecentSearches()
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
+        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
     )
 }
 
@@ -108,10 +127,39 @@ fun DexContent(
     onClear: () -> Unit,
     onOpenPokemon: (String) -> Unit,
     modifier: Modifier = Modifier,
+    recentSearches: List<String> = emptyList(),
+    onSearchUsed: (String) -> Unit = {},
+    onClearRecentSearches: () -> Unit = {},
+    focusRequests: Flow<Unit> = emptyFlow(),
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
-    val rows = remember(data, f) { dexRows(data, f) }
+    val pokemonTab = f.tab == DexTab.POKEMON
+    // Parsed once per keystroke; only the Pokémon tab understands filters.
+    val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
+    val rows = remember(data, f, parsed) { dexRows(data, f, parsed) }
+    val filters = parsed.filters
+    var focused by remember { mutableStateOf(false) }
+    val grid = rememberLazyGridState()
+    // The Search app shortcut focuses the box and raises the keyboard. The box may sit in the list's lazy header, which is
+    // composed a frame or more later (or scrolled away on a warm start), so go to the top and retry until it takes focus.
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequests) {
+        focusRequests.collect {
+            // Only a laid-out grid: scrolling one that isn't shown (empty state on tablets) would wait, then grab focus much later.
+            if (grid.layoutInfo.totalItemsCount > 0) runCatching { grid.scrollToItem(0) }
+            for (frame in 0 until 10) {
+                if (focused) break
+                runCatching { focus.requestFocus() }
+                withFrameNanos {}
+            }
+            if (focused) keyboard?.show()
+        }
+    }
+    var filterSheet by rememberSaveable { mutableStateOf(false) }
+    // A search counts as used when a Pokémon is opened from it.
+    val openFromList: (String) -> Unit = { id -> if (f.query.isNotBlank()) onSearchUsed(f.query); onOpenPokemon(id) }
     val (species, moves, abilities, items) = rows
     val pad = screenPadding()
     val rowPad = Modifier.padding(horizontal = pad)
@@ -120,13 +168,26 @@ fun DexContent(
         // Compact header: voxel identity beside the search field, tight vertical gaps, one-row sort and a scrolling chip row.
         Row(Modifier.padding(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             VoxelIcon(VoxelIcons.dex, null)
-            PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f))
+            PixelSearchBar(
+                f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f), onSearch = { onSearchUsed(f.query) },
+                focusRequester = focus, onFocusChange = { focused = it },
+            )
+            // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
+            DisposableEffect(Unit) { onDispose { focused = false } }
         }
+        if (pokemonTab && focused && f.query.isEmpty()) {
+            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
+        }
+        SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
-        if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type")
+        if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(
+            ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type",
+            // Stat, move and ability filters for people who do not know the typed syntax.
+            lead = if (pokemonTab) ({ PixelFilterChip("Filters", filters.isNotEmpty(), { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) }) }) else null,
+        )
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
             rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
@@ -159,7 +220,7 @@ fun DexContent(
                 )
             }
             if (rows.isEmpty && !scrollHeader) empty() else LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f),
+                GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f), state = grid,
                 contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(pad)) { header() } }
@@ -167,7 +228,7 @@ fun DexContent(
                 items(species, key = { it.id }) { s ->
                     Column {
                         PokemonListRow(
-                            s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
+                            s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST", forceTrailingBelow = trailingBelow,
                         )
@@ -186,6 +247,7 @@ fun DexContent(
         }
     }
 
+    if (filterSheet) SearchFilterSheet(data, { token -> onQuery(addToken(f.query, token)); filterSheet = false }, { filterSheet = false })
     data.movesById[moveId]?.let { m ->
         DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpenPokemon) }
     }
@@ -203,8 +265,9 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 }
 
 @Composable
-private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String) =
+private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String, lead: (@Composable () -> Unit)? = null) =
     LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (lead != null) item(key = "lead") { lead() }
         items(options, key = { it }) { o -> PixelFilterChip(o, o in selected, { onToggle(o) }, Modifier.semantics { contentDescription = "Filter by $what $o" }) }
     }
 

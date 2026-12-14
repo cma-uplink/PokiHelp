@@ -63,7 +63,7 @@ class DetailLogicTest {
     }
 
     @Test fun matchupsKeepAllFiveGroups() {
-        val g = matchupGroups(data.typeChart, sp("garchomp").types)
+        val g = matchupGroups(data.typeChart, sp("garchomp"))
         assertEquals(listOf(4.0, 2.0, 0.5, 0.25, 0.0), g.map { it.first })
         assertEquals(listOf("Ice"), g[0].second)
         assertEquals(listOf("Dragon", "Fairy"), g[1].second)
