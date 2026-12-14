@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 
@@ -60,7 +61,9 @@ fun PixelBottomSheet(
         contentWindowInsets = { WindowInsets(0) },
     ) {
         Column(
-            Modifier.fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
+            // Top inset first, outside the fill: the strip is transparent, so tall sheets stop below the status bar/cutout.
+            Modifier.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
+                .fillMaxWidth().background(c.surfaceContainerLow, PixelShapes.c8Top).pixelBorder(color = c.outline, shape = PixelShapes.c8Top)
                 // Nav bar and keyboard in one place; the union is consumed, so callers need no imePadding of their own.
                 .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))),
         ) {
