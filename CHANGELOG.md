@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- A team's Meta threats card now checks six Pokémon from six sample teams (Sun, Rain, Trick Room, Tailwind, Sand and Snow) instead of Garchomp alone. It is still marked Sample.
+
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
 - Move and ability pop-ups in the Dex now use the app's square-cornered sheet.
