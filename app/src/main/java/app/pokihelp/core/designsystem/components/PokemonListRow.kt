@@ -37,7 +37,7 @@ fun PokemonListRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 Text(number.toString(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
         }

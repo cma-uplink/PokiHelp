@@ -73,6 +73,9 @@ import app.pokihelp.core.domain.DexSort
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
 private val CATEGORIES = listOf("Physical", "Special", "Status")
+/** Short windows (under 480dp, e.g. landscape phones) scroll the filters with the list. Pass the height without the IME. */
+fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
+
 private val ROW_PAD = Modifier.padding(horizontal = 16.dp)
 
 @Composable
@@ -116,21 +119,26 @@ fun DexContent(
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
 
-    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+    // Measured outside imePadding so the keyboard never flips the layout (and disposes the search field) mid-typing.
+    BoxWithConstraints(modifier.fillMaxSize()) {
         // Short windows (landscape phones): the filters scroll away with the list instead of eating the screen.
-        val scrollHeader = maxHeight < 480.dp && !rows.isEmpty
-        Column(Modifier.fillMaxSize()) {
+        val scrollHeader = dexHeaderScrolls(maxHeight.value)
+        Column(Modifier.fillMaxSize().imePadding()) {
             PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
             if (!scrollHeader) header()
 
-            if (rows.isEmpty) EmptyState(
-                BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
-                action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
-            ) else LazyVerticalGrid(
+            val empty: @Composable () -> Unit = {
+                EmptyState(
+                    BittoPose.Thinking, "Nothing found", "Check the spelling or clear filters.",
+                    action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
+                )
+            }
+            if (rows.isEmpty && !scrollHeader) empty() else LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(16.dp)) { header() } }
+                if (rows.isEmpty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
                 items(species, key = { it.id }) { s ->
                     Column {
                         PokemonListRow(
