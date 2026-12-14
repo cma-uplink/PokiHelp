@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,8 +103,8 @@ fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) ->
         FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
         Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Placeholders until combo calcs and saved benchmarks exist.
-            OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Combo") }
-            Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save benchmark") }
+            OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Combo") }
+            Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Save benchmark") }
         }
         Text(
             "Not modelled yet: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon are not applied. Moves with special rules (multi-hit, Foul Play, Body Press, Weather Ball and similar) are not supported yet; Knock Off, Hex and Acrobatics ignore their bonus conditions.",

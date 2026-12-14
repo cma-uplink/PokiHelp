@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
@@ -90,24 +91,24 @@ fun UpdateCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ic_system_update), null, Modifier.size(24.dp))
                 Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
-                IconButton(onDismiss) { Icon(painterResource(R.drawable.ic_close), "Dismiss") }
+                IconButton(onDismiss, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_close), "Dismiss") }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (release.notes.isNotBlank() && (update is UpdateState.Available || update is UpdateState.Failed)) {
                     Text(release.notes, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-                    TextButton({ expanded = !expanded }) { Text(if (expanded) "Show less" else "What's new") }
+                    TextButton({ expanded = !expanded }, shape = PixelShapes.c4) { Text(if (expanded) "Show less" else "What's new") }
                 }
                 when (update) {
-                    is UpdateState.Available -> Button(onUpdate) { Text("Update") }
+                    is UpdateState.Available -> Button(onUpdate, shape = PixelShapes.c4) { Text("Update") }
                     is UpdateState.Downloading -> {
-                        LinearProgressIndicator({ update.progress }, Modifier.fillMaxWidth())
+                        LinearProgressIndicator({ update.progress }, Modifier.fillMaxWidth(), strokeCap = StrokeCap.Butt)
                         Text("${(update.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
                     }
-                    is UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    is UpdateState.AwaitingConfirmation -> Button(onConfirmInstall) { Text("Finish installing") }
+                    is UpdateState.Installing -> LinearProgressIndicator(Modifier.fillMaxWidth(), strokeCap = StrokeCap.Butt)
+                    is UpdateState.AwaitingConfirmation -> Button(onConfirmInstall, shape = PixelShapes.c4) { Text("Finish installing") }
                     is UpdateState.Failed -> {
                         Text(update.message, style = MaterialTheme.typography.bodyMedium)
-                        Button(onUpdate) { Text("Retry") }
+                        Button(onUpdate, shape = PixelShapes.c4) { Text("Retry") }
                     }
                     else -> {}
                 }

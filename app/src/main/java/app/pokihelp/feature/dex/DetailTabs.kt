@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.BorderStroke
@@ -75,7 +76,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             "Stat Points (SP)", Modifier.padding(top = 8.dp),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ info = !info }) {
+                    IconButton({ info = !info }, shape = PixelShapes.c4) {
                         Icon(painterResource(R.drawable.ic_info), if (info) "Hide what SP means" else "What are Stat Points?")
                     }
                     Text(spHeader(selected), style = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
@@ -218,7 +219,7 @@ internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
     EmptyState(
         R.drawable.ic_shield, "Counters arrive with Meta data",
         "PokiHelp will rank the Pokémon that beat $name once live usage data is in. Until then, Matchups shows its type weaknesses.",
-        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp)) { Text("See matchups") } },
+        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("See matchups") } },
     )
 }
 

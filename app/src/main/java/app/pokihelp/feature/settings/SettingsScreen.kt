@@ -93,7 +93,7 @@ fun SettingsContent(
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilledTonalButton(onClick = onCheckData, enabled = !checkingData) {
+                FilledTonalButton(onClick = onCheckData, enabled = !checkingData, shape = PixelShapes.c4) {
                     Icon(painterResource(R.drawable.ic_refresh), null, Modifier.size(18.dp))
                     Text(if (checkingData) "Checking…" else "Check for data update", Modifier.padding(start = 8.dp))
                 }
@@ -187,7 +187,7 @@ private fun AppUpdateRow(
             return@Column
         }
         val busy = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation
-        FilledTonalButton(onClick = onCheck, enabled = !busy) {
+        FilledTonalButton(onClick = onCheck, enabled = !busy, shape = PixelShapes.c4) {
             Icon(painterResource(R.drawable.ic_system_update), null, Modifier.size(18.dp))
             Text("Check for app update", Modifier.padding(start = 8.dp))
         }
@@ -202,7 +202,7 @@ private fun AppUpdateRow(
             is UpdateState.Failed -> ActionLine(state.message, "Retry", onUpdate)
         }
         if (state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation) {
-            TextButton(onDismiss) { Text("Cancel") }
+            TextButton(onDismiss, shape = PixelShapes.c4) { Text("Cancel") }
         }
     }
 }
@@ -216,7 +216,7 @@ private fun StatusLine(icon: Int, text: String) = Row(verticalAlignment = Alignm
 @Composable
 private fun ActionLine(text: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(text, Modifier.weight(1f))
-    Button(onClick) { Text(action) }
+    Button(onClick, shape = PixelShapes.c4) { Text(action) }
 }
 
 private val previewRelease = AppRelease("0.3.0", 300, "", "", 0, null)

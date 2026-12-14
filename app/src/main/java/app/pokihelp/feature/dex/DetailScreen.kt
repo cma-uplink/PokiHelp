@@ -25,13 +25,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import app.pokihelp.core.designsystem.components.PixelTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,7 +106,7 @@ fun DetailScreen(
 @Composable
 internal fun NotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))) {
-        IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+        IconButton(onBack, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
         EmptyState(R.drawable.ic_search, "Pokémon not found", "It isn't in the current game data.")
     }
 }
@@ -156,19 +154,10 @@ internal fun SideInsets(content: @Composable () -> Unit) =
 @Composable
 internal fun detailSideInsets(): WindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
-@OptIn(ExperimentalMaterial3Api::class)
+// PixelTabRow, not the stock row: its indicator is square and its scroll honours reduced motion.
 @Composable
-private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
-    PrimaryScrollableTabRow(selectedTabIndex = selected.ordinal, edgePadding = 8.dp) {
-        DetailTab.entries.forEach { t ->
-            Tab(
-                selected = t == selected, onClick = { onSelect(t) }, text = { Text(t.label, maxLines = 1) },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
+    PixelTabRow(DetailTab.entries.map { it.label }, selected.ordinal, { onSelect(DetailTab.entries[it]) }, scrollable = true)
 
 @Composable
 private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
@@ -182,17 +171,17 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onTint) }
+            IconButton(onBack, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_arrow_back), "Back", tint = c.onTint) }
             Spacer(Modifier.weight(1f))
-            IconButton(actions::onFavorite) {
+            IconButton(actions::onFavorite, shape = PixelShapes.c4) {
                 Icon(
                     painterResource(if (state.favorite) R.drawable.ic_star_fill1 else R.drawable.ic_star),
                     if (state.favorite) "Remove from favorites" else "Add to favorites", tint = c.onTint,
                 )
             }
-            IconButton(onCompare) { Icon(painterResource(R.drawable.ic_compare_arrows), "Compare", tint = c.onTint) }
+            IconButton(onCompare, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_compare_arrows), "Compare", tint = c.onTint) }
             // Stays tappable when the calc can't take this Pokémon, so the snackbar can say why.
-            IconButton(onOpenInCalc) {
+            IconButton(onOpenInCalc, shape = PixelShapes.c4) {
                 Icon(
                     painterResource(R.drawable.ic_calculate),
                     if (state.canOpenInCalc) "Open in Damage Calc" else "Open in Damage Calc, unavailable",

@@ -167,7 +167,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
         placeholder = { Text("Search Pokémon, moves, abilities, items", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
         trailingIcon = if (query.isNotEmpty()) ({
-            IconButton({ onQuery("") }) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
+            IconButton({ onQuery("") }, shape = PixelShapes.c4) { Icon(painterResource(R.drawable.ic_close), "Clear search") }
         }) else null,
         singleLine = true, shape = PixelShapes.c4,
         colors = TextFieldDefaults.colors(
