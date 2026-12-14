@@ -5,6 +5,12 @@
 - The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
 - Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.
 - A Pokémon's Stats tab, the Matchups cards, the team editor and Stat tiers are more compact.
+- Damage Calc now counts abilities, items like Air Balloon and resist berries, Knock Off's item bonus, Hex, Acrobatics, Facade, weight- and HP-based moves (Low Kick, Heavy Slam, Eruption, Reversal), current HP, status and accuracy. Pick each side's ability and any held item; "More conditions" sets status, current HP and things like Analytic or fainted allies.
+- The result card shows what changed the number ("Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3"), the KO chance once misses count ("With 80% accuracy: ..."), and why a move does nothing ("Levitate makes Rotom immune to Earthquake.").
+- Weather counts fully: Solar Beam is halved in rain, sand and snow; Sand Force, Solar Power, Protosynthesis and Quark Drive apply; Cloud Nine cancels the weather; Chlorophyll, Swift Swim, Sand Rush and Slush Rush change who moves first. Picking a Pokémon with Drought, Drizzle, Sand Stream, Snow Warning or a terrain Surge sets the field for you, with a note on the result card.
+- 2–5 hit moves use Showdown's odds by default (or pick 2, 3, 4 or 5 hits); Skill Link and Loaded Dice change them.
+- Abilities that are in Scarlet and Violet but not in Champions yet can still be tried in the Damage Calc. They are greyed and marked "Not in Champions yet" in the ability picker and the Dex, sorted after the rest, and a team that has one gets a warning.
+- Damage Calc is tighter: slimmer stat-point rows, a side-by-side Compare with a small Swap, a one-line speed note, one scrolling row of tools, and smaller Compare and Save buttons.
 
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.

@@ -40,7 +40,7 @@ fun abilityTypeModifier(abilityId: String?, attackType: String): Double? = when 
     "levitate" to "Ground", "eelevate" to "Ground", "eartheater" to "Ground",
     "voltabsorb" to "Electric", "lightningrod" to "Electric", "motordrive" to "Electric",
     "waterabsorb" to "Water", "stormdrain" to "Water", "dryskin" to "Water",
-    "flashfire" to "Fire", "sapsipper" to "Grass" -> 0.0
+    "flashfire" to "Fire", "wellbakedbody" to "Fire", "sapsipper" to "Grass" -> 0.0
     "thickfat" to "Fire", "thickfat" to "Ice", "heatproof" to "Fire", "waterbubble" to "Fire", "purifyingsalt" to "Ghost" -> 0.5
     "fluffy" to "Fire" -> 2.0
     "dryskin" to "Fire" -> 1.25

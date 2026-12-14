@@ -95,12 +95,15 @@ class CalcLogicTest {
         assertEquals(listOf("ditto"), calcRoster(data).filter { it.id !in attackers }.map { it.id })
     }
 
-    @Test fun moveListMarksVariablePowerMovesUnsupported() {
+    @Test fun moveListMarksCounterStyleMovesUnsupported() {
         val opts = moveOptions(data, species("incineroar"))
         assertTrue(opts.none { it.move.category == "Status" })
-        assertEquals(false, opts.first { it.move.id == "lowkick" }.supported)
-        assertEquals(false, opts.first { it.move.id == "heatcrash" }.supported)
+        assertEquals(true, opts.first { it.move.id == "lowkick" }.supported) // weight moves are supported now
+        assertEquals(true, opts.first { it.move.id == "heatcrash" }.supported)
         assertEquals(true, opts.first { it.move.id == "flareblitz" }.supported)
+        // Damage that depends on what the target did (Counter) or on stockpiles (Spit Up) is still out.
+        assertEquals(false, moveOptions(data, species("charizard")).first { it.move.id == "counter" }.supported)
+        assertEquals(false, moveOptions(data, species("arbok")).first { it.move.id == "spitup" }.supported)
         // supported moves come first
         assertEquals(opts.sortedBy { !it.supported }, opts)
     }
@@ -210,14 +213,14 @@ class CalcLogicTest {
         val umbreon = species("umbreon")
         assertEquals(true, moveOptions(data, umbreon).first { it.move.id == "foulplay" }.supported)
         assertNotEquals("foulplay", defaultMoveId(data, umbreon))
-        assertEquals("Not supported yet", moveLine(data.movesById.getValue("lowkick"), supported = false))
+        assertEquals("Not supported yet", moveLine(data.movesById.getValue("counter"), supported = false))
         for (id in SPECIAL_MOVES.filter { it in data.movesById }) {
             val learner = data.species.firstOrNull { id in it.learnset } ?: continue
             assertTrue(id, moveOptions(data, learner).first { it.move.id == id }.supported)
             assertFalse(id, defaultMoveId(data, learner)?.let { it in SPECIAL_MOVES } == true)
         }
-        // Base-power-0 moves are not among the 24 and stay unsupported.
-        assertFalse(moveOptions(data, species("incineroar")).first { it.move.id == "lowkick" }.supported)
+        // Counter and its kind stay unsupported.
+        assertFalse(moveOptions(data, species("machamp")).first { it.move.id == "counter" }.supported)
     }
 
     @Test fun defaultsSurviveMissingOtaIds() {
@@ -271,11 +274,14 @@ class CalcLogicTest {
         val i = d.copy(attacker = d.attacker.copy(moveId = "scaleshot"))
         val s = buildState(i, data)
         assertEquals(HitRange(2, 5, 3), s.hitRange)
-        assertEquals(3, s.hits)
-        assertEquals(3, s.result.hits.size)
+        assertTrue(s.hitsRandom) // no count set: Showdown's 35/35/15/15
+        val three = buildState(i.copy(attacker = i.attacker.copy(hits = 3)), data)
+        assertEquals(3, three.hits)
+        assertEquals(3, three.result.hits.size)
         val five = buildState(i.copy(attacker = i.attacker.copy(hits = 5)), data)
         assertEquals(5, five.hits)
-        assertTrue(five.result.max > s.result.max)
+        assertTrue(five.result.max > three.result.max)
+        assertEquals(five.result.max, s.result.max) // the odds range tops out at five hits
         assertNull(buildState(d, data).hitRange)
         assertEquals(1, buildState(d, data).hits)
     }
@@ -297,18 +303,18 @@ class CalcLogicTest {
     }
 
     @Test fun speedLineReadsTurnOrder() {
-        assertEquals("Garchomp moves first: 169 vs 80 Speed.", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, false))
-        assertEquals("Incineroar moves first: 80 vs 169 Speed in Trick Room.", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, true))
-        assertEquals("Garchomp moves first: 160 vs 100 Speed.", speedLine("Garchomp", 80, "Incineroar", 100, 0, true, false))
-        assertEquals("Speed tie at 100.", speedLine("Garchomp", 100, "Incineroar", 100, 0, false, false))
-        assertEquals("Garchomp moves first: priority move.", speedLine("Garchomp", 50, "Incineroar", 100, 1, false, true))
-        assertEquals("Garchomp moves last: negative priority.", speedLine("Garchomp", 200, "Incineroar", 100, -3, false, false))
+        assertEquals("Garchomp first · 169 vs 80", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, false))
+        assertEquals("Incineroar first · 80 vs 169 · Trick Room", speedLine("Garchomp", 169, "Incineroar", 80, 0, false, true))
+        assertEquals("Garchomp first · 160 vs 100", speedLine("Garchomp", 80, "Incineroar", 100, 0, true, false))
+        assertEquals("Speed tie at 100", speedLine("Garchomp", 100, "Incineroar", 100, 0, false, false))
+        assertEquals("Garchomp first · priority", speedLine("Garchomp", 50, "Incineroar", 100, 1, false, true))
+        assertEquals("Garchomp last · negative priority", speedLine("Garchomp", 200, "Incineroar", 100, -3, false, false))
     }
 
     @Test fun stateCarriesTheSpeedLine() {
         // Garchomp 32 Spe SP, Adamant (neutral Spe): 154. Incineroar 0 Spe SP, Impish: 80.
-        assertEquals("Garchomp moves first: 154 vs 80 Speed.", buildState(defaultInputs(data), data).speedLine)
-        assertEquals("Incineroar moves first: 80 vs 154 Speed in Trick Room.", buildState(defaultInputs(data).copy(trickRoom = true), data).speedLine)
+        assertEquals("Garchomp first · 154 vs 80", buildState(defaultInputs(data), data).speedLine)
+        assertEquals("Incineroar first · 80 vs 154 · Trick Room", buildState(defaultInputs(data).copy(trickRoom = true), data).speedLine)
     }
 
     @Test fun compareShowsThePinnedAttackerAndTheLiveOneAgainstTheSameDefender() {
@@ -330,14 +336,11 @@ class CalcLogicTest {
     /** The calc's item sheet passes no Mega types, so a Mega Stone here would draw as the bag. */
     @Test fun calcItemsHoldNoMegaStone() {
         val stones = data.species.mapNotNull { it.megaItem }.toSet()
-        assertEquals(emptyList<String>(), CALC_ITEMS.filter { it in stones })
-    }
-
-    /** The picker's flat-list rule counts these rows: every calc item, in order, with its description, and no null. */
-    @Test fun calcItemsAreTheFiveItemsWithDescriptions() {
-        val items = buildState(defaultInputs(data), data).items
-        assertEquals(CALC_ITEMS.filterNotNull(), items.map { it.id })
-        assertEquals(5, items.size)
-        assertTrue(items.all { it.desc.isNotBlank() })
+        val items = buildState(defaultInputs(data), data).items.map { it.id }
+        assertEquals(emptyList<String>(), items.filter { it in stones })
+        assertEquals(data.items.count { it.id !in stones }, items.size) // every other item: Knock Off cares about any item
+        assertEquals(items.sortedBy { id -> data.itemsById.getValue(id).name }, items)
+        assertTrue(isCalcItem(data, null))
+        assertFalse(isCalcItem(data, stones.first()))
     }
 }

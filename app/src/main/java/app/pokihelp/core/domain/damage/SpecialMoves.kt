@@ -29,22 +29,30 @@ fun defenseStat(move: Move): Stat = if (move.category == "Physical" || move.id i
  * Pass the data move only: resolving a resolved move would double its power twice.
  */
 fun resolveMove(move: Move, attacker: Battler, defender: Battler, field: Field): Move = when (move.id) {
-    "weatherball" -> when (field.weather) {
+    // Mega Sol: the user's moves act as if the sun were out.
+    "weatherball" -> if (attacker.ability == "megasol") move.copy(type = "Fire", power = move.power * 2) else when (field.weather) {
         Weather.SUN -> move.copy(type = "Fire", power = move.power * 2)
         Weather.RAIN -> move.copy(type = "Water", power = move.power * 2)
         Weather.SAND -> move.copy(type = "Rock", power = move.power * 2)
         Weather.SNOW -> move.copy(type = "Ice", power = move.power * 2)
         Weather.NONE -> move
     }
-    "terrainpulse" -> if (!attacker.grounded) move else when (field.terrain) {
+    "terrainpulse" -> if (!isGrounded(attacker, attacker.ability, attacker.item)) move else when (field.terrain) {
         Terrain.ELECTRIC -> move.copy(type = "Electric", power = move.power * 2)
         Terrain.GRASSY -> move.copy(type = "Grass", power = move.power * 2)
         Terrain.PSYCHIC -> move.copy(type = "Psychic", power = move.power * 2)
         Terrain.MISTY -> move.copy(type = "Fairy", power = move.power * 2)
         Terrain.NONE -> move
     }
-    "risingvoltage" -> if (field.terrain == Terrain.ELECTRIC && defender.grounded) move.copy(power = move.power * 2) else move
-    "expandingforce" -> if (field.terrain == Terrain.PSYCHIC && attacker.grounded) move.copy(target = "allAdjacentFoes") else move
+    "risingvoltage" -> if (field.terrain == Terrain.ELECTRIC && isGrounded(defender, defender.ability, defender.item)) move.copy(power = move.power * 2) else move
+    "expandingforce" -> if (field.terrain == Terrain.PSYCHIC && isGrounded(attacker, attacker.ability, attacker.item)) move.copy(target = "allAdjacentFoes") else move
+    // Raging Bull takes the type of the Paldean Tauros using it.
+    "ragingbull" -> when (attacker.speciesId) {
+        "taurospaldeacombat" -> move.copy(type = "Fighting")
+        "taurospaldeablaze" -> move.copy(type = "Fire")
+        "taurospaldeaaqua" -> move.copy(type = "Water")
+        else -> move
+    }
     else -> move
 }
 
@@ -62,13 +70,6 @@ val MULTI_HIT: Map<String, HitRange> = mapOf(
     "pinmissile" to TWO_TO_FIVE, "bonerush" to TWO_TO_FIVE, "watershuriken" to TWO_TO_FIVE, "tailslap" to TWO_TO_FIVE,
 )
 
-/** The 24 moves with special damage rules, in one set so the calc never ranks them by their listed power. */
-val SPECIAL_MOVES: Set<String> = DEF_AS_ATTACK + TARGET_ATTACK + HITS_DEFENSE + MULTI_HIT.keys +
+/** Moves with special damage rules, in one set so the calc never ranks them by their listed power. */
+val SPECIAL_MOVES: Set<String> = DEF_AS_ATTACK + TARGET_ATTACK + HITS_DEFENSE + MULTI_HIT.keys + VARIABLE_POWER + CONDITIONAL_MOVES +
     setOf("facade", "weatherball", "terrainpulse", "risingvoltage", "expandingforce")
-
-/** Base power of each hit: one hit for ordinary moves; Triple Axel climbs 20, 40, 60 (Showdown: 20 * move.hit). [hits] null = default; clamped. */
-fun hitPowers(move: Move, hits: Int?): List<Int> {
-    val range = MULTI_HIT[move.id] ?: return listOf(move.power)
-    val n = (hits ?: range.default).coerceIn(range.min, range.max)
-    return List(n) { if (move.id == "tripleaxel") move.power * (it + 1) else move.power }
-}

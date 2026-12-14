@@ -13,31 +13,77 @@ const val SURE_KO = 1.0 - 1e-9
  * [hitRolls], each hit with its own 16 equally likely rolls. Sitrus heals floor(hp/4) once, after a hit (even mid-move) leaves
  * the target alive at HP <= floor(hp/2). Probabilities are doubles: exact for single hits (powers of 1/16), no overflow at 10 hits.
  */
-fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = false): List<Double> {
-    require(hitRolls.isNotEmpty() && hitRolls.all { it.size == 16 }) { "expected 16 rolls per hit" }
+fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = false): List<Double> =
+    koByUse(hitRolls, hitRolls, hp, hp, maxUses, sitrus, mapOf(hitRolls.size to 1.0))
+
+/**
+ * [koByUse] in full: the first use rolls [first], each later one [later] (no Multiscale, no resist berry); [counts] gives the chance
+ * that a use lands exactly k of its hits (k = 0 is a miss), so a 2–5 hit move or accuracy spreads over several counts. The target
+ * starts at [startHp] of [maxHp].
+ */
+fun koByUse(
+    first: List<List<Int>>, later: List<List<Int>>, maxHp: Int, startHp: Int, maxUses: Int, sitrus: Boolean, counts: Map<Int, Double>,
+): List<Double> {
+    require(first.isNotEmpty() && (first + later).all { it.size == 16 }) { "expected 16 rolls per hit" }
     require(maxUses >= 1) { "maxUses must be at least 1" }
-    var states = mapOf((hp to sitrus) to 1.0) // (remaining HP, berry still held) -> probability
+    val total = counts.values.sum()
+    var states = mapOf((startHp to sitrus) to 1.0) // (remaining HP, berry still held) -> probability
     var ko = 0.0
     val out = ArrayList<Double>(maxUses)
-    repeat(maxUses) {
-        for (rolls in hitRolls) {
+    repeat(maxUses) { use ->
+        val rollsByHit = if (use == 0) first else later
+        val ended = HashMap<Pair<Int, Boolean>, Double>()
+        var going = states
+        var left = total // chance the use goes on to hit k+1
+        for (k in 0..rollsByHit.size) {
+            val stop = (counts[k] ?: 0.0)
+            if (stop > 0.0) {
+                val f = if (left <= 0.0) 1.0 else (stop / left).coerceAtMost(1.0)
+                going.forEach { (st, p) -> ended.merge(st, p * f, Double::plus) }
+                going = going.mapValues { it.value * (1 - f) }
+                left -= stop
+            }
+            if (k == rollsByHit.size || left <= 1e-15) break
+            val rolls = rollsByHit[k]
             val next = HashMap<Pair<Int, Boolean>, Double>()
-            for ((state, p) in states) {
+            for ((state, p) in going) {
+                if (p == 0.0) continue
                 val q = p / rolls.size
                 for (roll in rolls) {
-                    var left = state.first - roll
+                    var hpLeft = state.first - roll
                     var berry = state.second
-                    if (left <= 0) { ko += q; continue }
-                    if (berry && left <= hp / 2) { left += hp / 4; berry = false }
-                    next.merge(left to berry, q, Double::plus)
+                    if (hpLeft <= 0) { ko += q; continue }
+                    if (berry && hpLeft <= maxHp / 2) { hpLeft += maxHp / 4; berry = false }
+                    next.merge(hpLeft to berry, q, Double::plus)
                 }
             }
-            states = next
+            going = next
         }
+        states = ended
         out += ko
     }
     return out
 }
+
+/** The odds of each landed-hit count once [accuracy] (percent; null never misses) is rolled: a miss is 0 hits. */
+fun withAccuracy(counts: Map<Int, Double>, accuracy: Int?, multiAccuracy: Boolean): Map<Int, Double> {
+    if (accuracy == null || accuracy >= 100) return counts
+    val a = accuracy / 100.0
+    if (multiAccuracy) {
+        // Every hit rolls accuracy and the first miss ends the move (Triple Axel, Population Bomb).
+        val n = counts.keys.max()
+        return (0..n).associateWith { k -> if (k < n) Math.pow(a, k.toDouble()) * (1 - a) else Math.pow(a, n.toDouble()) }
+    }
+    return counts.mapValues { it.value * a } + (0 to 1 - a)
+}
+
+/** [koByUse] for a whole [MoveDamage]: its own first and later hits, hit odds, starting HP and (when [accuracy]) misses. */
+fun MoveDamage.koByUse(maxUses: Int, sitrus: Boolean, accuracy: Boolean = false): List<Double> = koByUse(
+    hits.map { it.rolls }, later.map { it.rolls }, defenderHp, startHp, maxUses,
+    // A target already at half HP or less has eaten its Sitrus Berry.
+    sitrus && startHp > defenderHp / 2,
+    if (accuracy) withAccuracy(counts, this.accuracy, multiAccuracy) else counts,
+)
 
 /** The first use count with a KO chance above 0, and that chance (certain within [SURE_KO]); null when none within [maxUses]. */
 fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult? =

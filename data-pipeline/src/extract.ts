@@ -73,9 +73,10 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const upcoming = species.filter((s) => s.status === "upcoming");
   const neededAbilities = new Set(upcoming.flatMap((s) => Object.values(s.abilities).filter(Boolean) as string[]));
   const neededItems = new Set(upcoming.map((s) => s.megaItem).filter(Boolean) as string[]);
+  // Every Gen 9 ability, so the calc can try one Champions lacks; `champions` is the Champions mod's own verdict (isNonstandard).
   const abilities: Ability[] = mod.abilities.all()
-    .filter((a: any) => (!a.isNonstandard || neededAbilities.has(a.id)) && a.id !== "noability")
-    .map((a: any) => ({ id: a.id, name: a.name, desc: descOf("Abilities", a.id) }));
+    .filter((a: any) => (!a.isNonstandard || !dex.abilities.get(a.id).isNonstandard || neededAbilities.has(a.id)) && a.id !== "noability")
+    .map((a: any) => ({ id: a.id, name: a.name, desc: descOf("Abilities", a.id), champions: !a.isNonstandard }));
 
   const items: Item[] = mod.items.all()
     .filter((i: any) => !i.isNonstandard || neededItems.has(i.id))

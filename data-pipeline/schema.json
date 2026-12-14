@@ -70,7 +70,10 @@
         }
       }
     },
-    "abilities": { "type": "array", "items": { "type": "object", "required": ["id", "name", "desc"] } },
+    "abilities": {
+      "type": "array",
+      "items": { "type": "object", "required": ["id", "name", "desc", "champions"], "properties": { "champions": { "type": "boolean" } } }
+    },
     "items": {
       "type": "array",
       "items": {

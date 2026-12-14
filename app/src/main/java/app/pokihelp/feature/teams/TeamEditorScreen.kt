@@ -267,6 +267,8 @@ private fun SlotEditor(
                     PixelFilterChip(a.name, slot.ability == a.id, { actions.onAbility(index, a.id) })
                 }
             }
+            // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
+            view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
             ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { onPick(Sheet.ITEM) })
             NatureField(slot.nature, { onPick(Sheet.NATURE) })
         }
@@ -371,7 +373,7 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
                 PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
                 StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
             }
-            Text("Top Pokémon by usage, run through the counter finder. Abilities other than Intimidate are not modelled. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
+            Text("Top Pokémon by usage, run through the counter finder, counting abilities and items. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
             if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
             else if (threats == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }

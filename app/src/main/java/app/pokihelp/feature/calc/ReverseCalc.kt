@@ -26,7 +26,7 @@ data class ReverseResult(val goal: ReverseGoal, val hits: Int, val stat: Stat?, 
 fun koWithin(data: GameData, inputs: CalcInputs, uses: Int): Double {
     val dmg = damageOf(data, inputs)
     if (dmg.effectiveness == 0.0) return 0.0
-    return koByUse(dmg.hits.map { it.rolls }, dmg.defenderHp, uses, inputs.defender.item == "sitrusberry").last()
+    return dmg.koByUse(uses, inputs.defender.item == "sitrusberry").last()
 }
 
 /** The +[stat] nature whose minus is the lower of base Atk and Sp. Atk (never [stat] itself), keeping the better attacking stat. */

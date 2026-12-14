@@ -17,7 +17,7 @@ function fakeDex(species: any[]) {
     species: { all: () => species, get: () => ({}), getMovePool: () => new Set() },
   };
   const format = { name: "[Gen 9 Champions] VGC 2026 Reg M-D", mod: "champions", gameType: "doubles" };
-  return { mod: () => mod, formats: { all: () => [format], getRuleTable: () => ({ evLimit: 66 }) } };
+  return { mod: () => mod, abilities: { get: (id: string) => mod.abilities.all().find((a: any) => a.id === id)?.base ?? {} }, formats: { all: () => [format], getRuleTable: () => ({ evLimit: 66 }) } };
 }
 
 test("extract maps battleOnly from Showdown species", () => {
@@ -72,4 +72,16 @@ test("extract exports the damage calc's move flags, recoil, secondaries, weight 
   assert.equal(out.species[0].weightkg, 95);
   assert.deepEqual(out.items.map((i) => i.fling), [130, null]);
   assert.equal(out.schemaVersion, 2);
+});
+
+test("extract keeps Gen 9 abilities Champions lacks, flagged, and drops past and fan-made ones", () => {
+  const dex: any = fakeDex([sp("a")]);
+  dex.mod().abilities.all = () => [
+    { id: "intimidate", name: "Intimidate" },
+    { id: "tintedlens", name: "Tinted Lens", isNonstandard: "Unobtainable", base: {} },
+    { id: "mountaineer", name: "Mountaineer", isNonstandard: "CAP", base: { isNonstandard: "CAP" } },
+    { id: "noability", name: "No Ability" },
+  ];
+  const out = extract(dex, []);
+  assert.deepEqual(out.abilities.map((a) => [a.id, a.champions]), [["intimidate", true], ["tintedlens", false]]);
 });

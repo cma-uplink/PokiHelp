@@ -78,7 +78,9 @@ private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<
 fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> =
     byName(moves.filter { (f.moveTypes.isEmpty() || it.type in f.moveTypes) && (f.categories.isEmpty() || it.category in f.categories) }, f.query) { it.name }
 
-fun filterAbilities(abilities: List<Ability>, query: String): List<Ability> = byName(abilities, query) { it.name }
+/** With no search, abilities Champions lacks sort after the rest; a search ranks by name only. */
+fun filterAbilities(abilities: List<Ability>, query: String): List<Ability> =
+    byName(abilities, query) { it.name }.let { if (normalizeForSearch(query).isEmpty()) it.sortedBy { a -> !a.champions } else it }
 
 fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, query) { it.name }
 

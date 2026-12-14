@@ -121,9 +121,11 @@ class CalcControlsTest {
 
     @Test fun footnoteNamesWhatIsStillNotModelled() {
         assertFalse("special rules" in CALC_FOOTNOTE.lowercase()) // the 23 special moves are supported now
-        assertTrue("accuracy" in CALC_FOOTNOTE)
-        assertTrue("Moves whose power depends on weight or HP are not supported yet." in CALC_FOOTNOTE) // spec 1
-        assertEquals("Speed stages, Choice Scarf and paralysis not counted.", SPEED_FOOTNOTE) // the calc has no Scarf item
+        // Abilities, items, HP, accuracy and weight are counted now; only stages and a few odd moves are left.
+        for (gone in listOf("full HP", "Intimidate", "Levitate", "Air Balloon", "weight")) assertFalse(gone, gone in CALC_FOOTNOTE)
+        assertTrue("stat stages" in CALC_FOOTNOTE)
+        assertTrue("Counter" in CALC_FOOTNOTE)
+        assertTrue("Choice Scarf" in SPEED_FOOTNOTE && "not Speed stages" in SPEED_FOOTNOTE)
     }
 
     @Test fun toolsAndReverseChoicesReadPlainly() {

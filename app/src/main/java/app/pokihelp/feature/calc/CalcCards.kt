@@ -45,6 +45,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Ability
+import app.pokihelp.core.designsystem.components.PixelSlider
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.feature.teams.AbilityField
+import app.pokihelp.feature.teams.AbilitySheet
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.NatureField
@@ -95,12 +100,20 @@ internal fun AttackerCard(
         SpeciesRow(state.attacker, side, statLine, onPickSpecies)
         MoveRow(state.move, onPickMove)
         Stepper(boostLabel(state.move), side.boost, actions::onBoost)
-        state.hitRange?.takeIf { it.min < it.max }?.let { r -> Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false) }
+        state.hitRange?.takeIf { it.min < it.max }?.let { r ->
+            // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
+            if (r.min == 2 && r.max == 5) HitChips(side.hits, actions::onHitsSet)
+            else Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false)
+        }
         NaturePicker(side.nature) { actions.onNature(CalcSide.ATTACKER, it) }
-        if (!targetAttack) SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.ATTACKER, stat, it) })
+        if (!targetAttack) CalcSpSlider("${stat.short} SP", side.sp[stat]) { actions.onSp(CalcSide.ATTACKER, stat, it) }
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }
         ItemPicker(state.attacker, side.item, state.items) { actions.onItem(CalcSide.ATTACKER, it) }
-        if (physical) BurnChip(side.burned) { actions.onBurned(CalcSide.ATTACKER, it) }
+        AbilityPicker(state.attacker, state.allAbilities) { actions.onAbility(CalcSide.ATTACKER, it) }
+        MoreConditions(side, CalcSide.ATTACKER, actions) {
+            state.attackerToggle?.let { SwitchRow(it, null, side.abilityOn, actions::onAbilityOn) }
+            state.counter?.let { k -> Stepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false) }
+        }
     }
 }
 
@@ -113,13 +126,16 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
         CardLabel("DEFENDER", VoxelIcons.shield)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
         NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
-        SpSlider("HP SP", side.sp.hp, { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) })
-        SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.DEFENDER, stat, it) })
+        CalcSpSlider("HP SP", side.sp.hp) { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) }
+        CalcSpSlider("${stat.short} SP", side.sp[stat]) { actions.onSp(CalcSide.DEFENDER, stat, it) }
         // Foul Play attacks with this Pokémon's Attack.
-        if (state.move.id in TARGET_ATTACK) SpSlider("${Stat.ATK.short} SP", side.sp.atk, { actions.onSp(CalcSide.DEFENDER, Stat.ATK, it) })
+        if (state.move.id in TARGET_ATTACK) CalcSpSlider("${Stat.ATK.short} SP", side.sp.atk) { actions.onSp(CalcSide.DEFENDER, Stat.ATK, it) }
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.DEFENDER, stat, v) }
         ItemPicker(state.defender, side.item, state.items) { actions.onItem(CalcSide.DEFENDER, it) }
-        SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, actions::onIntimidate)
+        AbilityPicker(state.defender, state.allAbilities) { actions.onAbility(CalcSide.DEFENDER, it) }
+        // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
+        if (state.defender.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, actions::onIntimidate)
+        MoreConditions(side, CalcSide.DEFENDER, actions)
     }
 }
 
@@ -268,8 +284,8 @@ private fun AllSpSection(sp: Stats, maxTotal: Int, onSp: (Stat, Int) -> Unit) {
     Column {
         ExpandRow("All SP", open, { open = !open }, "all SP", trailing = "${maxTotal - sp.total} SP left")
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            // The sliders are 48dp rows already; no extra gap between them.
-            Column { Stat.entries.forEach { stat -> SpSlider("${stat.short} SP", sp[stat], { onSp(stat, it) }) } }
+            // Compact 40dp rows with no gap; each slider's touch area still reaches 48dp (see CalcSpSlider).
+            Column { Stat.entries.forEach { stat -> CalcSpSlider("${stat.short} SP", sp[stat]) { onSp(stat, it) } } }
         }
     }
 }
@@ -293,5 +309,70 @@ internal fun ExpandRow(title: String, open: Boolean, onToggle: () -> Unit, what:
     }
 }
 
+/** A compact SP row: 40dp tall, so rows sit ~40dp apart; Compose widens the slider's touch area to 48dp past its bounds. */
 @Composable
-private fun BurnChip(burned: Boolean, onChange: (Boolean) -> Unit) = PixelFilterChip("Burned", burned, { onChange(!burned) })
+private fun CalcSpSlider(label: String, value: Int, onChange: (Int) -> Unit) = SpSlider(label, value, onChange, height = COMPACT_SLIDER)
+
+private val COMPACT_SLIDER = 40.dp
+
+/** "Hits  [2–5 odds] [2] [3] [4] [5]": null is Showdown's odds (35/35/15/15). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Hits", style = MaterialTheme.typography.bodyMedium)
+        PixelFilterChip("2–5 odds", hits == null, { onPick(null) })
+        (2..5).forEach { n -> PixelFilterChip("$n", hits == n, { onPick(n) }, Modifier.semantics { contentDescription = "$n hits" }) }
+    }
+}
+
+/** Ability field that opens the ability sheet: the species' own first, then every other, the ones Champions lacks marked. */
+@Composable
+private fun AbilityPicker(view: SideView, all: List<Ability>, onPick: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    AbilityField(view.ability, { open = true })
+    if (open) AbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
+}
+
+/** Status words for the chips; each chip carries its word, so no status rests on colour. */
+private val STATUS_ICONS = mapOf(Status.BURN to PixelIcons.flame, Status.PARALYSIS to PixelIcons.bolt)
+
+/**
+ * "More conditions": status and current HP for this side, plus [extra] (the attacker's ability switch and count input).
+ * Folded by default so the card stays short; the row's trailing text says what is set.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoreConditions(side: Side, which: CalcSide, actions: CalcActions, extra: @Composable () -> Unit = {}) {
+    var open by rememberSaveable(which) { mutableStateOf(false) }
+    val status = side.effectiveStatus
+    val summary = listOfNotNull(status.takeIf { it != Status.NONE }?.label, "${side.hpPercent}% HP".takeIf { side.hpPercent < 100 }).joinToString(" · ")
+    Column {
+        ExpandRow("More conditions", open, { open = !open }, "more conditions", trailing = summary.ifEmpty { null })
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text("Status", style = MaterialTheme.typography.bodyMedium)
+                    Status.entries.forEach { s ->
+                        PixelFilterChip(s.label, s == status, { actions.onStatus(which, s) }, leading = STATUS_ICONS[s]?.let { { PixelIcon(it, null) } })
+                    }
+                }
+                HpSlider(side.hpPercent) { actions.onHp(which, it) }
+                extra()
+            }
+        }
+    }
+}
+
+/** Current HP, 1–100%: Multiscale needs 100, Blaze and friends 33 or less, Eruption scales with it. */
+@Composable
+private fun HpSlider(percent: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("HP", Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodyMedium)
+        PixelSlider(percent, { onChange(it.coerceAtLeast(1)) }, 100, "Current HP", "$percent%", Modifier.weight(1f), height = COMPACT_SLIDER)
+        Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+    }
+}

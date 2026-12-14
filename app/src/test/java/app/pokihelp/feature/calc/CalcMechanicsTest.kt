@@ -1,0 +1,85 @@
+package app.pokihelp.feature.calc
+
+import app.pokihelp.RealData
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.Weather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The calc screen's view of the mechanics: abilities, the Applied line, warnings, accuracy and weather setters. */
+class CalcMechanicsTest {
+    private val data = RealData.data
+    private fun species(id: String) = data.speciesById.getValue(id)
+    private val d = defaultInputs(data)
+
+    @Test fun defaultAbilityPrefersIntimidateThenAModelledOne() {
+        assertEquals("intimidate", defaultAbility(species("incineroar")))
+        assertEquals("sandveil", defaultAbility(species("garchomp"))) // the first the calc models (Sand Veil: accuracy in sand)
+        assertEquals("blaze", defaultAbility(species("charizard"))) // both modelled: slot order wins
+        assertEquals(listOf("sandveil", "roughskin"), speciesAbilities(species("garchomp")))
+    }
+
+    @Test fun appliedLineNamesWhatChangedTheNumber() {
+        // Default: Garchomp (Life Orb) Earthquake into Intimidate Incineroar, Doubles.
+        val s = buildState(d, data)
+        assertEquals("Applied: Life Orb ×1.3", s.applied)
+        val sun = buildState(d.copy(attacker = withSpecies(d.attacker, species("charizard"), data).copy(moveId = "flamethrower"), field = d.field.copy(weather = Weather.SUN)), data)
+        assertTrue(sun.applied!!, "Sun: Fire ×1.5" in sun.applied!!)
+    }
+
+    @Test fun anAbilityChampionsLacksIsMarkedButCounted() {
+        val tinted = d.copy(attacker = d.attacker.copy(ability = "tintedlens"))
+        val s = buildState(tinted, data)
+        assertEquals("Tinted Lens: not in Champions yet", s.warning)
+        assertNull(buildState(d, data).warning)
+        assertTrue("tintedlens" in data.notInChampionsAbilities)
+        assertTrue(s.allAbilities.any { it.id == "tintedlens" && !it.champions })
+    }
+
+    @Test fun levitateBlocksEarthquakeWithAPlainSentence() {
+        val gengar = d.copy(defender = withSpecies(d.defender, species("rotom"), data).copy(ability = "levitate"))
+        val s = buildState(gengar, data)
+        assertEquals(0.0, s.result.effectiveness, 0.0)
+        assertEquals("Levitate makes Rotom immune to Earthquake.", s.sentence)
+    }
+
+    @Test fun lowHpAndStatusReachTheEngine() {
+        val blaze = d.copy(
+            attacker = withSpecies(d.attacker, species("charizard"), data).copy(moveId = "flamethrower", ability = "blaze", hpPercent = 33),
+            defender = d.defender.copy(status = Status.BURN),
+        )
+        val low = buildState(blaze, data)
+        val full = buildState(blaze.copy(attacker = blaze.attacker.copy(hpPercent = 34)), data)
+        assertTrue(low.result.max > full.result.max) // Blaze at a third of HP or less
+        assertTrue(low.applied!!.contains("Blaze ×1.5"))
+    }
+
+    @Test fun accuracyLineCombinesMissesWithTheKo() {
+        val stone = d.copy(attacker = d.attacker.copy(moveId = "stoneedge")) // 80% accurate
+        val s = buildState(stone, data)
+        val line = s.accuracyLine!!
+        assertTrue(line, line.startsWith("With 80% accuracy: "))
+        assertNull(buildState(d, data).accuracyLine) // Earthquake can't miss
+    }
+
+    @Test fun weatherSetterSetsTheFieldAndSaysSo() {
+        val zard = d.copy(attacker = withSpecies(d.attacker, species("charizardmegay"), data))
+        val set = withSetter(zard, data, CalcSide.ATTACKER)
+        assertEquals(Weather.SUN, set.field.weather)
+        assertEquals("Drought sets Sun", setterNote(data, set))
+        // The user can still change the weather; the note then says what the ability would do.
+        assertEquals("Drought would set Sun", setterNote(data, set.copy(field = set.field.copy(weather = Weather.RAIN))))
+        assertNull(setterNote(data, d))
+    }
+
+    @Test fun weatherSpeedAbilitiesChangeTheTurnOrder() {
+        // Venusaur with Chlorophyll in sun outspeeds Garchomp.
+        val saur = d.copy(defender = withSpecies(d.defender, species("venusaur"), data).copy(ability = "chlorophyll"))
+        val plain = buildState(saur, data).speedLine
+        val sun = buildState(saur.copy(field = saur.field.copy(weather = Weather.SUN)), data).speedLine
+        assertTrue(plain, plain.startsWith("Garchomp first"))
+        assertTrue(sun, sun.startsWith("Venusaur first"))
+    }
+}

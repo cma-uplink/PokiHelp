@@ -19,7 +19,7 @@ function sample(): GameData {
     moves: [{ id: "earthquake", name: "Earthquake", type: "Ground", category: "Physical",
       power: 100, accuracy: 100, pp: 10, priority: 0, target: "allAdjacent", desc: "Hits adjacent Pokémon.",
       flags: [], recoil: false, secondary: false, willCrit: false }],
-    abilities: [{ id: "sandveil", name: "Sand Veil", desc: "" }, { id: "roughskin", name: "Rough Skin", desc: "" }],
+    abilities: [{ id: "sandveil", name: "Sand Veil", desc: "", champions: true }, { id: "roughskin", name: "Rough Skin", desc: "", champions: true }],
     items: [],
     typeChart: { Ice: { Dragon: 2, Ground: 2 } },
   };

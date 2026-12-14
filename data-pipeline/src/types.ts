@@ -30,7 +30,8 @@ export interface Move {
   willCrit: boolean;
 }
 
-export interface Ability { id: string; name: string; desc: string }
+/** [champions] false: in Gen 9 but not (yet) in Champions; the calc still offers it, marked. */
+export interface Ability { id: string; name: string; desc: string; champions: boolean }
 export interface Item { id: string; name: string; desc: string; fling: number | null }
 export interface Rules { level: number; maxSpPerStat: number; maxSpTotal: number }
 

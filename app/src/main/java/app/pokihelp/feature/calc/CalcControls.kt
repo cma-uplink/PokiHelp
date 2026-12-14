@@ -70,9 +70,9 @@ fun rollGroups(d: MoveDamage): List<RollGroup> = when {
 const val FOOTNOTE_TITLE = "What the calc doesn't count"
 
 /** What the calc still does not model, under the Damage tab. */
-const val CALC_FOOTNOTE = "Not modelled: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon " +
-    "are not applied; accuracy is not applied (multi-hit moves use the hit count you set). Knock Off, Hex and Acrobatics ignore their " +
-    "bonus conditions, and Facade doubles only from Burn. Moves whose power depends on weight or HP are not supported yet."
+const val CALC_FOOTNOTE = "Not counted yet: Speed, accuracy and evasion stages, and the defender's stat stages; ally abilities other than " +
+    "Friend Guard; moves that depend on the last turn (Stomping Tantrum, Lash Out, Assurance); Rivalry. Counter, Mirror Coat, " +
+    "Metal Burst, Comeuppance, Spit Up and Beat Up are not supported."
 
-/** Under the result card's speed line. */
-const val SPEED_FOOTNOTE = "Speed stages, Choice Scarf and paralysis not counted."
+/** Under the rolls, with the speed line's details. */
+const val SPEED_FOOTNOTE = "Speed counts Choice Scarf, paralysis and Tailwind, not Speed stages."

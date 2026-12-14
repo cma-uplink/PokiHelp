@@ -4,20 +4,41 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.TypeChart
-import app.pokihelp.core.domain.multiplier
 import kotlinx.serialization.Serializable
 
 enum class Weather { NONE, SUN, RAIN, SAND, SNOW }
 enum class Terrain { NONE, GRASSY, ELECTRIC, PSYCHIC, MISTY }
+
+/** Non-volatile status. Toxic counts as poison: the calc does not track turns. */
+@Serializable
+enum class Status(val label: String) {
+    NONE("Healthy"), BURN("Burned"), POISON("Poisoned"), PARALYSIS("Paralyzed"), SLEEP("Asleep"), FREEZE("Frozen");
+}
 
 data class Battler(
     val types: List<String>,
     val stats: Stats,                        // final level-50 stats (from statsAt50)
     val boosts: Map<Stat, Int> = emptyMap(), // -6..+6, e.g. Intimidate = ATK to -1
     val item: String? = null,                // item id, e.g. "lifeorb", "choiceband", "sitrusberry"
-    val burned: Boolean = false,
-    val grounded: Boolean = true,
-)
+    val status: Status = Status.NONE,
+    val grounded: Boolean = true,            // false for Flying types; Levitate, Eelevate and Air Balloon are read from ability and item
+    val ability: String? = null,             // ability id; null = none that matters
+    val hpPercent: Int = 100,                // current HP, 1..100
+    val weightKg: Double = 0.0,
+    val itemRemovable: Boolean = true,       // false: the Mega Stone this Pokémon uses (Knock Off gets no bonus)
+    val abilityOn: Boolean = false,          // Analytic, Stakeout, Flash Fire or Slow Start switched on by the user
+    val alliesFainted: Int = 0,              // Supreme Overlord, Last Respects
+    val timesHit: Int = 0,                   // Rage Fist
+    val otherRaises: Int = 0,                // Stored Power and Power Trip: raised stages besides [boosts]
+    val speed: Int = stats.spe,              // effective Speed (Gyro Ball, Electro Ball)
+    val movesLast: Boolean = false,          // Payback, Analytic
+    val speciesId: String = "",              // Light Ball (Pikachu), Raging Bull (Tauros forms)
+    val flingPower: Int = 0,                 // Fling: the held item's power (0 = no item, Fling fails)
+    val hitBefore: Boolean = false,          // a later use: HP is no longer full and a used-up item is gone
+) {
+    val burned: Boolean get() = status == Status.BURN
+    val curHp: Int get() = if (hpPercent >= 100) stats.hp else maxOf(1, stats.hp * hpPercent / 100)
+}
 
 @Serializable
 data class Field(
@@ -33,10 +54,16 @@ data class Field(
     val spreadHitsMultiple: Boolean = true, // doubles: does the spread move hit 2+ targets
 )
 
+/** A modifier that changed the result: an ability, item or move id, and what it did ("×1.3", "120 BP"). */
+data class Effect(val id: String, val note: String)
+
 data class DamageResult(
     val rolls: List<Int>, // 16 values, rolls 85..100 in order
     val defenderHp: Int,
-    val effectiveness: Double,
+    val effectiveness: Double, // 0 when the move does nothing (type, ability, item, or a failed move)
+    val effects: List<Effect> = emptyList(),
+    val blockedBy: String? = null, // ability or item id (or "fails") when that, not the type, stops the move
+    val accuracy: Int? = null,     // the move's final accuracy, null = never misses
 ) {
     val min: Int get() = rolls.min()
     val max: Int get() = rolls.max()
@@ -48,111 +75,317 @@ data class DamageResult(
 fun stageMultiplier(stage: Int): Double =
     if (stage >= 0) (2 + stage) / 2.0 else 2.0 / (2 - stage)
 
-private fun applyStage(stat: Int, stage: Int): Int {
+internal fun applyStage(stat: Int, stage: Int): Int {
     val s = stage.coerceIn(-6, 6)
     return if (s >= 0) stat * (2 + s) / 2 else stat * 2 / (2 - s)
 }
 
 /** Showdown's battle.modify: x * mod/4096, rounded half down. */
-private fun modify(x: Int, mod4096: Int): Int = (x * mod4096 + 2047) / 4096
+internal fun modify(x: Int, mod4096: Int): Int = ((x.toLong() * mod4096 + 2047) / 4096).toInt()
 
 /** Showdown's chainModify: folds 4096-based modifiers into one. */
-private fun chain(mods: List<Int>): Int = mods.fold(4096) { c, m -> (c * m + 2048) shr 12 }
+internal fun chain(mods: List<Int>): Int = mods.fold(4096) { c, m -> (c * m + 2048) shr 12 }
 
-private fun cap(type: String) = type.lowercase().replaceFirstChar { it.uppercase() }
+internal fun cap(type: String) = type.lowercase().replaceFirstChar { it.uppercase() }
+
+/** "×1.3": a 4096-based modifier as the result card shows it. */
+internal fun times(mod4096: Int): String {
+    val r = Math.round(mod4096 * 100.0 / 4096) / 100.0
+    return "×" + if (r == Math.floor(r)) r.toInt().toString() else r.toString().trimEnd('0')
+}
 
 /** Move targets that hit more than one Pokémon (spread moves). */
 val SPREAD_TARGETS = setOf("allAdjacent", "allAdjacentFoes")
 
+/** Level 50 (Champions): fixed-damage moves deal this much. */
+const val LEVEL = 50
+
+/** Collects the modifiers that apply and, for the result card, what each one was. */
+private class Mods(private val effects: MutableList<Effect>?) {
+    val list = ArrayList<Int>()
+    fun add(mod: Int, id: String? = null) {
+        list += mod
+        if (id != null) effects?.add(Effect(id, times(mod)))
+    }
+}
+
 /**
- * Gen 9 damage, in Showdown's order (sim/battle-actions.ts getDamage + champions modifyDamage). Special moves (see
- * SpecialMoves.kt) pick other stats or change type and power. Moves with basePower 0 (Low Kick, Heavy Slam and other
- * weight- or HP-based moves) are not supported yet and return 0 damage.
+ * Gen 9 damage for one hit, in the order of the Smogon calc's Champions mechanics (calc/src/mechanics/champions.ts), which follows
+ * Showdown's champions mod. [hit] is the hit number within the move (Triple Axel's power, a resist berry or Multiscale on the first
+ * hit only); [child] is Parental Bond's second strike. Special moves (see SpecialMoves.kt, MoveConditions.kt) pick other stats or
+ * change type and power.
  */
-fun calcDamage(attacker: Battler, defender: Battler, dataMove: Move, field: Field, chart: TypeChart): DamageResult {
-    val move = resolveMove(dataMove, attacker, defender, field)
+fun calcDamage(
+    attacker: Battler, defender: Battler, dataMove: Move, rawField: Field, chart: TypeChart, hit: Int = 1, child: Boolean = false,
+): DamageResult {
+    val effects = if (hit == 1 && !child) ArrayList<Effect>() else null
+    // Cloud Nine and Air Lock on either side: the weather has no effect.
+    val field = weatherFor(rawField, attacker.ability, defender.ability)
+    if (field.weather != rawField.weather) effects?.add(Effect(listOf(attacker.ability, defender.ability).first { it in WEATHER_NEGATE }!!, "cancels weather"))
     val hp = defender.stats.hp
+    fun none(eff: Double, blocked: String? = null) = DamageResult(List(16) { 0 }, hp, eff, effects.orEmpty(), blocked)
+    if (dataMove.category == "Status") return none(0.0)
+
+    var move = resolveMove(dataMove, attacker, defender, field)
+    val atkAbility = attacker.ability
+    // Mold Breaker ignores the target's breakable abilities (Levitate, Multiscale, Fur Coat...).
+    val breaker = atkAbility in setOf("moldbreaker", "teravolt", "turboblaze")
+    val defAbility = defender.ability?.takeUnless { breaker && it in BREAKABLE }
+    if (defAbility != defender.ability) effects?.add(Effect(atkAbility!!, "ignores ${defender.ability}"))
+    val defItem = defender.item // after a hit, the caller passes the item that is left (see afterHit)
+    val groundedDef = isGrounded(defender, defAbility, defItem)
+    val groundedAtk = isGrounded(attacker, atkAbility, attacker.item)
+    val megaSol = atkAbility == "megasol"
+
+    val crit = (field.crit || move.willCrit || atkAbility == "merciless" && defender.status == Status.POISON) &&
+        defAbility !in setOf("battlearmor", "shellarmor")
+
+    // Type: -ate abilities turn Normal moves (not Weather Ball or Terrain Pulse), Liquid Voice turns sound moves into Water.
+    var ate = false
+    if (move.id !in NO_TYPE_CHANGE) {
+        val ateType = ATE[atkAbility]
+        if (ateType != null && cap(move.type) == "Normal") { move = move.copy(type = ateType); ate = true }
+        else if (atkAbility == "normalize") { move = move.copy(type = "Normal"); ate = true }
+        else if (atkAbility == "liquidvoice" && move.has("sound")) { move = move.copy(type = "Water"); effects?.add(Effect("liquidvoice", "Water")) }
+    }
     val type = cap(move.type)
     val attackerTypes = attacker.types.map(::cap)
     val defenderTypes = defender.types.map(::cap)
-    val effectiveness = multiplier(chart, type, defenderTypes)
-    if (move.category == "Status" || move.power <= 0 || effectiveness == 0.0) {
-        return DamageResult(List(16) { 0 }, hp, effectiveness)
+
+    var effectiveness = defenderTypes.fold(1.0) { acc, t ->
+        acc * when {
+            t == "Ghost" && type in setOf("Normal", "Fighting") && atkAbility in setOf("scrappy", "mindseye") -> 1.0
+            move.id == "freezedry" && t == "Water" -> 2.0
+            else -> chart[type]?.get(t) ?: 1.0
+        }
+    }
+    if (effectiveness == 0.0 && type == "Ground" && defItem == "ironball") effectiveness = 1.0
+    if (effectiveness == 0.0) return none(0.0)
+    if (move.id == "poltergeist" && defItem == null) return none(0.0, "fails")
+
+    // Abilities and items that make the target immune.
+    val immuneBy = when {
+        type == "Grass" && defAbility == "sapsipper" -> defAbility
+        type == "Fire" && defAbility in setOf("flashfire", "wellbakedbody") -> defAbility
+        type == "Water" && defAbility in setOf("dryskin", "stormdrain", "waterabsorb") -> defAbility
+        type == "Electric" && defAbility in setOf("lightningrod", "motordrive", "voltabsorb") -> defAbility
+        type == "Ground" && defItem != "ironball" && defAbility in setOf("levitate", "eelevate") -> defAbility
+        type == "Ground" && defAbility == "eartheater" -> defAbility
+        move.has("bullet") && defAbility == "bulletproof" -> defAbility
+        move.has("sound") && defAbility == "soundproof" -> defAbility
+        move.priority > 0 && defAbility in setOf("queenlymajesty", "armortail", "dazzling") -> defAbility
+        defAbility == "wonderguard" && effectiveness <= 1.0 -> defAbility
+        type == "Ground" && defItem == "airballoon" -> defItem
+        move.priority > 0 && field.terrain == Terrain.PSYCHIC && groundedDef -> "psychicterrain"
+        else -> null
+    }
+    if (immuneBy != null) return none(0.0, immuneBy)
+
+    if (move.id in OHKO_MOVES) {
+        if (defAbility == "sturdy" || move.id == "sheercold" && "Ice" in defenderTypes) return none(0.0, if (defAbility == "sturdy") "sturdy" else null)
+        return fixed(defender.curHp, hp, effectiveness, effects)
+    }
+    fixedDamage(move.id, attacker, defender)?.let { return fixed(it, hp, effectiveness, effects) }
+
+    // Base power: the move's own rule (weight, HP, status, item...), then the chained modifiers.
+    val power = basePower(move, attacker, defender, defAbility, hit, child)
+    if (power <= 0) return none(0.0, "fails")
+    if (power != dataMove.power && hit == 1 && !child) effects?.add(Effect(move.id, "$power BP"))
+    val bp = Mods(effects)
+    // Weather and terrain effects carry the field's name and what they touched, for the result card: "Sun: Fire ×1.5".
+    fun fieldEffect(id: String, what: String, mod: Int) { effects?.add(Effect(id, "$what ${times(mod)}")) }
+    moveBpMod(move, attacker, defender, defItem, defAbility, field, effectiveness, groundedAtk)?.let {
+        if (move.id in setOf("solarbeam", "solarblade")) { bp.add(it); fieldEffect(field.weather.name.lowercase(), dataMove.name, it) }
+        else bp.add(it, move.id)
+    }
+    if (field.helpingHand) bp.add(6144)
+    val terrainId = "${field.terrain.name.lowercase()}terrain"
+    if (groundedAtk && TERRAIN_TYPE[field.terrain] == type && field.terrain != Terrain.MISTY) { bp.add(5325); fieldEffect(terrainId, type, 5325) }
+    if (groundedDef) {
+        if (field.terrain == Terrain.MISTY && type == "Dragon") { bp.add(2048); fieldEffect(terrainId, type, 2048) }
+        if (field.terrain == Terrain.GRASSY && move.id in setOf("earthquake", "bulldoze")) { bp.add(2048); fieldEffect(terrainId, dataMove.name, 2048) }
     }
     val physical = move.category == "Physical"
+    when {
+        atkAbility == "technician" && power <= 60 || atkAbility == "megalauncher" && move.has("pulse") ||
+            atkAbility == "strongjaw" && move.has("bite") || atkAbility == "steelyspirit" && type == "Steel" ||
+            atkAbility == "sharpness" && move.has("slicing") -> bp.add(6144, atkAbility)
+        // Champions: Toxic Boost doubles base power (Showdown champions mod).
+        atkAbility == "toxicboost" && attacker.status == Status.POISON && physical -> bp.add(8192, atkAbility)
+        atkAbility == "flareboost" && attacker.burned && !physical -> bp.add(6144, atkAbility)
+    }
+    val aura = "${type.lowercase()}aura"
+    if (atkAbility == aura || defAbility == aura) {
+        if (atkAbility == "aurabreak" || defAbility == "aurabreak") bp.add(3072, "aurabreak") else bp.add(5448, aura)
+    }
+    if (atkAbility == "sheerforce" && (move.secondary || move.id in setOf("electroshot", "orderup")) ||
+        atkAbility == "sandforce" && field.weather == Weather.SAND && type in setOf("Rock", "Ground", "Steel") ||
+        atkAbility == "analytic" && (attacker.movesLast || attacker.abilityOn) ||
+        atkAbility == "toughclaws" && move.has("contact") ||
+        atkAbility == "punkrock" && move.has("sound")
+    ) bp.add(5325, atkAbility)
+    if (ate) bp.add(4915, atkAbility)
+    if (atkAbility == "reckless" && move.recoil || atkAbility == "ironfist" && move.has("punch")) bp.add(4915, atkAbility)
+    if (defAbility == "dryskin" && type == "Fire") bp.add(5120, defAbility)
+    if (atkAbility == "supremeoverlord" && attacker.alliesFainted > 0) {
+        bp.add(intArrayOf(4096, 4506, 4915, 5325, 5734, 6144)[minOf(5, attacker.alliesFainted)], atkAbility)
+    }
+    val atkItem = attacker.item
+    when {
+        atkItem != null && atkItem == "${type.lowercase()}gem" -> bp.add(5325, atkItem)
+        atkItem != null && BOOST_ITEMS[atkItem] == type -> bp.add(4915, atkItem)
+        atkItem == "muscleband" && physical || atkItem == "wiseglasses" && !physical -> bp.add(4505, atkItem)
+    }
+    val finalBp = maxOf(1, modify(power, chain(bp.list)))
 
-    // Attack and defense: stage first (floored), then stat modifiers. Body Press, Foul Play and Psyshock pick other stats.
+    // Attack: the stage (Unaware and crits ignore some), Hustle, then the chained modifiers. Body Press and Foul Play pick other stats.
     val atkStat = offenseStat(move)
-    val defStat = defenseStat(move)
     val source = if (move.id in TARGET_ATTACK) defender else attacker
     var atkStage = source.boosts[atkStat] ?: 0
-    var defStage = defender.boosts[defStat] ?: 0
-    if (field.crit) {
-        atkStage = maxOf(atkStage, 0)
-        defStage = minOf(defStage, 0)
-    }
+    if (atkStage != 0 && defAbility == "unaware") effects?.add(Effect("unaware", "ignores boosts"))
+    if (crit && atkStage < 0 || defAbility == "unaware") atkStage = 0
     var a = applyStage(source.stats[atkStat], atkStage)
+    if (atkAbility == "hustle" && physical) { a = a * 3 / 2; effects?.add(Effect("hustle", "×1.5")) } // pokeRound of x.5 rounds down
+    val at = Mods(effects)
+    val lowHp = attacker.curHp * 3 <= attacker.stats.hp
+    when {
+        atkAbility == "slowstart" && attacker.abilityOn || atkAbility == "defeatist" && attacker.curHp * 2 <= attacker.stats.hp -> at.add(2048, atkAbility)
+        atkAbility == "solarpower" && field.weather == Weather.SUN && !physical -> at.add(6144, atkAbility)
+        atkAbility == "gorillatactics" && physical -> at.add(6144, atkAbility)
+        atkAbility == "guts" && attacker.status != Status.NONE && physical ||
+            lowHp && PINCH[atkAbility] == type -> at.add(6144, atkAbility)
+        atkAbility == "flashfire" && attacker.abilityOn && type == "Fire" -> at.add(6144, atkAbility)
+        atkAbility == "dragonsmaw" && type == "Dragon" || atkAbility == "firemane" && type == "Fire" ||
+            atkAbility == "steelworker" && type == "Steel" || atkAbility == "rockypayload" && type == "Rock" -> at.add(6144, atkAbility)
+        atkAbility == "transistor" && type == "Electric" -> at.add(5325, atkAbility)
+        atkAbility == "waterbubble" && type == "Water" || atkAbility in setOf("hugepower", "purepower") && physical -> at.add(8192, atkAbility)
+        atkAbility == "stakeout" && attacker.abilityOn -> at.add(8192, atkAbility)
+    }
+    if (defAbility == "thickfat" && type in setOf("Fire", "Ice") || defAbility == "waterbubble" && type == "Fire" ||
+        defAbility == "purifyingsalt" && type == "Ghost"
+    ) at.add(2048, defAbility)
+    if (defAbility == "heatproof" && type == "Fire") at.add(2048, defAbility)
+    // Tablets and Vessel of Ruin on the target lower the attacker's Atk or Sp. Atk (not when the attacker has the same one).
+    val ruinAtk = if (physical) "tabletsofruin" else "vesselofruin"
+    if (defAbility == ruinAtk && atkAbility != ruinAtk) at.add(3072, ruinAtk)
+    if (paradoxStat(attacker, atkAbility, field) == (if (physical) Stat.ATK else Stat.SPA)) at.add(5325, atkAbility)
+    if (atkAbility == "hadronengine" && !physical && field.terrain == Terrain.ELECTRIC ||
+        atkAbility == "orichalcumpulse" && physical && field.weather == Weather.SUN
+    ) at.add(5461, atkAbility)
     // getDamage resets attackStat to atk/spa by category before the Modify event, so the user's Band also boosts Body Press and
     // Foul Play, and Def modifiers on a Body Press user (Snow, Eviolite) do not apply (sim/battle-actions.ts, Showdown 24c80ee).
-    if (attacker.item == if (physical) "choiceband" else "choicespecs") a = modify(a, 6144)
-    var d = applyStage(defender.stats[defStat], defStage)
-    if (field.weather == Weather.SAND && defStat == Stat.SPD && "Rock" in defenderTypes) d = modify(d, 6144)
-    if (field.weather == Weather.SNOW && defStat == Stat.DEF && "Ice" in defenderTypes) d = modify(d, 6144)
-
-    // Base power modifiers, chained in Showdown's priority order: Helping Hand (10), terrain (6), the move's own (0).
-    val bpMods = buildList {
-        if (field.helpingHand) add(6144)
-        if (attacker.grounded) when (field.terrain) {
-            Terrain.GRASSY -> if (type == "Grass") add(5325)
-            Terrain.ELECTRIC -> if (type == "Electric") add(5325)
-            Terrain.PSYCHIC -> if (type == "Psychic") add(5325)
-            else -> {}
-        }
-        if (defender.grounded) {
-            if (field.terrain == Terrain.MISTY && type == "Dragon") add(2048)
-            if (field.terrain == Terrain.GRASSY && move.id in setOf("earthquake", "bulldoze")) add(2048)
-        }
-        if (move.id == "facade" && attacker.burned) add(8192) // any status doubles it; Burn is the calc's only status
-        if (move.id == "expandingforce" && field.terrain == Terrain.PSYCHIC && attacker.grounded) add(6144)
+    when {
+        atkItem == "lightball" && attacker.speciesId.startsWith("pikachu") -> at.add(8192, atkItem)
+        atkItem == if (physical) "choiceband" else "choicespecs" -> at.add(6144, atkItem)
     }
-    val bp = maxOf(1, modify(move.power, chain(bpMods)))
+    a = maxOf(1, modify(a, chain(at.list)))
 
-    var base = 22 * bp * a / d / 50 + 2
+    // Defense: the stage (crits and Unaware ignore some), Sand or Snow (not against Mega Sol), then the chained modifiers.
+    val defStat = defenseStat(move)
+    val hitsPhysical = defStat == Stat.DEF
+    var defStage = defender.boosts[defStat] ?: 0
+    if (crit && defStage > 0 || atkAbility == "unaware") defStage = 0
+    var d = applyStage(defender.stats[defStat], defStage)
+    if (!megaSol) {
+        if (field.weather == Weather.SAND && !hitsPhysical && "Rock" in defenderTypes) { d = modify(d, 6144); fieldEffect("sand", "Rock Sp. Def", 6144) }
+        if (field.weather == Weather.SNOW && hitsPhysical && "Ice" in defenderTypes) { d = modify(d, 6144); fieldEffect("snow", "Ice Def", 6144) }
+    }
+    val df = Mods(effects)
+    when {
+        defAbility == "marvelscale" && defender.status != Status.NONE && hitsPhysical -> df.add(6144, defAbility)
+        defAbility == "grasspelt" && field.terrain == Terrain.GRASSY && hitsPhysical -> df.add(6144, defAbility)
+        defAbility == "furcoat" && hitsPhysical -> df.add(8192, defAbility)
+    }
+    val ruinDef = if (hitsPhysical) "swordofruin" else "beadsofruin"
+    if (atkAbility == ruinDef && defAbility != ruinDef) df.add(3072, ruinDef)
+    if (paradoxStat(defender, defAbility, field) == defStat) df.add(5324, defAbility)
+    if (defItem == "assaultvest" && !hitsPhysical) df.add(6144, defItem)
+    d = maxOf(1, modify(d, chain(df.list)))
+
+    var base = (2 * LEVEL / 5 + 2) * finalBp * a / d / 50 + 2
     if (field.doubles && field.spreadHitsMultiple && move.target in SPREAD_TARGETS) base = modify(base, 3072)
+    if (child) base = modify(base, 1024)
+    val sun = field.weather == Weather.SUN || megaSol
     val weatherMod = when {
-        field.weather == Weather.SUN && type == "Fire" || field.weather == Weather.RAIN && type == "Water" -> 6144
-        field.weather == Weather.SUN && type == "Water" || field.weather == Weather.RAIN && type == "Fire" -> 2048
+        sun && type == "Fire" || field.weather == Weather.RAIN && !megaSol && type == "Water" -> 6144
+        sun && type == "Water" || field.weather == Weather.RAIN && type == "Fire" -> 2048
         else -> 4096
     }
+    if (weatherMod != 4096) {
+        if (megaSol && field.weather != Weather.SUN) effects?.add(Effect("megasol", "$type ${times(weatherMod)}"))
+        else fieldEffect(field.weather.name.lowercase(), type, weatherMod)
+    }
     base = modify(base, weatherMod)
-    if (field.crit) base = base * 3 / 2 // Showdown truncates the crit multiplier, not pokeRound
+    if (crit) base = base * 3 / 2 // Showdown truncates the crit multiplier, not pokeRound
 
-    val screen = !field.crit && (field.auroraVeil || if (physical) field.reflect else field.lightScreen)
-    val finalMod = chain(buildList {
-        // Showdown / smogon-calc order: screen, Friend Guard, then Expert Belt or Life Orb
-        if (screen) add(if (field.doubles) 2732 else 2048)
-        if (field.friendGuard) add(3072)
-        if (attacker.item == "expertbelt" && effectiveness > 1) add(4915)
-        if (attacker.item == "lifeorb") add(5324)
-    })
-    val stab = type in attackerTypes
+    val breaksScreens = move.id in setOf("brickbreak", "psychicfangs", "ragingbull")
+    val screen = !crit && !breaksScreens && atkAbility != "infiltrator" &&
+        (field.auroraVeil || if (physical) field.reflect else field.lightScreen)
+    if (atkAbility == "infiltrator" && (field.auroraVeil || if (physical) field.reflect else field.lightScreen)) effects?.add(Effect("infiltrator", "ignores screens"))
+    val fm = Mods(effects)
+    if (screen) fm.add(if (field.doubles) 2732 else 2048)
+    when {
+        atkAbility == "neuroforce" && effectiveness > 1 -> fm.add(5120, atkAbility)
+        atkAbility == "sniper" && crit -> fm.add(6144, atkAbility)
+        atkAbility == "tintedlens" && effectiveness < 1 -> fm.add(8192, atkAbility)
+    }
+    val firstHit = hit == 1 && !child
+    if (defAbility in setOf("multiscale", "shadowshield") && defender.hpPercent >= 100 && !defender.hitBefore && firstHit) fm.add(2048, defAbility)
+    if (defAbility in setOf("fluffy", "auraguard") && move.has("contact") && atkAbility != "longreach") fm.add(2048, defAbility)
+    else if (defAbility == "punkrock" && move.has("sound") || defAbility == "icescales" && !physical) fm.add(2048, defAbility)
+    if (defAbility in setOf("solidrock", "filter", "prismarmor") && effectiveness > 1) fm.add(3072, defAbility)
+    if (field.friendGuard) fm.add(3072)
+    if (defAbility == "fluffy" && type == "Fire") fm.add(8192, defAbility)
+    when {
+        atkItem == "expertbelt" && effectiveness > 1 -> fm.add(4915, atkItem)
+        atkItem == "lifeorb" -> fm.add(5324, atkItem)
+    }
+    if (defItem != null && RESIST_BERRIES[defItem] == type && (effectiveness > 1 || type == "Normal") && firstHit &&
+        atkAbility != "unnerve"
+    ) fm.add(if (defAbility == "ripen") 1024 else 2048, defItem)
+    val finalMod = chain(fm.list)
+
+    val stab = 4096 + (if (type in attackerTypes || atkAbility in setOf("protean", "libero")) 2048 else 0) +
+        (if (atkAbility == "adaptability" && type in attackerTypes) 2048 else 0)
+    if (stab == 8192) effects?.add(Effect("adaptability", "×2 STAB"))
+    val burn = physical && attacker.burned && atkAbility != "guts" && move.id != "facade"
 
     val rolls = (85..100).map { r ->
         var x = base * r / 100
-        if (stab) x = modify(x, 6144)
+        if (stab != 4096) x = modify(x, stab)
         x = (x * effectiveness).toInt() // powers of two: same as Showdown's repeated *2 or floor(/2)
-        if (physical && attacker.burned && move.id != "facade") x = modify(x, 2048)
+        if (burn) x /= 2
         x = modify(x, finalMod)
         maxOf(1, x)
     }
-    return DamageResult(rolls, hp, effectiveness)
+    return DamageResult(rolls, hp, effectiveness, effects.orEmpty())
 }
 
+private fun fixed(damage: Int, hp: Int, effectiveness: Double, effects: List<Effect>?) =
+    DamageResult(List(16) { damage }, hp, effectiveness, effects.orEmpty())
+
+/** Showdown isGrounded: Flying types, Levitate, Eelevate and Air Balloon float; an Iron Ball grounds. */
+internal fun isGrounded(b: Battler, ability: String?, item: String?): Boolean =
+    item == "ironball" || b.grounded && ability !in setOf("levitate", "eelevate") && item != "airballoon"
+
 /** One use of a move: one [DamageResult] per hit (a single hit for ordinary moves). */
-data class MoveDamage(val hits: List<DamageResult>) {
+data class MoveDamage(
+    val hits: List<DamageResult>,
+    /** Every hit of a later use: HP is no longer full and a used-up item is gone. */
+    val later: List<DamageResult> = hits,
+    /** How many of [hits] land, by chance (one entry for a set count; 2–5 hit moves left on "random" have four). */
+    val counts: Map<Int, Double> = mapOf(hits.size to 1.0),
+    /** The move's accuracy after modifiers; null never misses. */
+    val accuracy: Int? = null,
+    /** Hits after the first each roll accuracy again (Triple Axel, Population Bomb). */
+    val multiAccuracy: Boolean = false,
+    /** The target's current HP, where KO counting starts. */
+    val startHp: Int = hits.first().defenderHp,
+) {
     val defenderHp: Int get() = hits.first().defenderHp
     val effectiveness: Double get() = hits.first().effectiveness
-    val min: Int get() = hits.sumOf { it.min }
+    private val fewest: Int get() = counts.keys.min()
+    val min: Int get() = hits.take(fewest).sumOf { it.min }
     val max: Int get() = hits.sumOf { it.max }
     val minPercent: Double get() = min * 100.0 / defenderHp
     val maxPercent: Double get() = max * 100.0 / defenderHp
@@ -160,8 +393,36 @@ data class MoveDamage(val hits: List<DamageResult>) {
     val rolls: List<Int> get() = hits.first().rolls
     /** Every hit has the same rolls, so the screen can list them once. */
     val sameHits: Boolean get() = hits.all { it.rolls == hits.first().rolls }
+    /** What changed the result, from the first hit, without repeats. */
+    val effects: List<Effect> get() = hits.flatMap { it.effects }.distinct()
 }
 
-/** [move] as used: every hit through [calcDamage] at its own base power. [hits] null = the move's default count. */
-fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart, hits: Int? = null): MoveDamage =
-    MoveDamage(hitPowers(move, hits).map { calcDamage(attacker, defender, move.copy(power = it), field, chart) })
+/**
+ * [move] as used: every hit through [calcDamage], and every hit of a later use. [hits] null = the move's default count (a 2–5 hit
+ * move then follows Showdown's odds). Skill Link always hits five times; Parental Bond adds a quarter-power second strike.
+ */
+fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart, hits: Int? = null): MoveDamage {
+    val counts = hitCounts(move, attacker, hits)
+    val spread = field.doubles && move.target in SPREAD_TARGETS
+    val parental = attacker.ability == "parentalbond" && move.id !in MULTI_HIT && !spread && move.id !in OHKO_MOVES
+    fun use(atk: Battler, def: Battler): Pair<List<DamageResult>, Battler> {
+        var d = def
+        val out = if (parental) listOf(
+            calcDamage(atk, d, move, field, chart).also { d = afterHit(d, move, atk.ability) },
+            calcDamage(atk, d, move, field, chart, hit = 2, child = true).also { d = afterHit(d, move, atk.ability) },
+        ) else List(counts.keys.max()) { i -> calcDamage(atk, d, move, field, chart, hit = i + 1).also { d = afterHit(d, move, atk.ability) } }
+        return out to d
+    }
+    val (first, left) = use(attacker, defender)
+    val landed = first.first().effectiveness > 0.0
+    // A later use: HP is no longer full, a resist berry that worked is eaten, and a Gem is used up.
+    val berryUsed = left.item in RESIST_BERRIES && first.any { r -> r.effects.any { it.id == left.item } }
+    val laterDef = if (landed) left.copy(hitBefore = true, item = left.item.takeUnless { berryUsed }) else defender.copy(hitBefore = true)
+    val laterAtk = if (attacker.item?.endsWith("gem") == true && first.any { r -> r.effects.any { it.id == attacker.item } }) attacker.copy(item = null) else attacker
+    val (later, _) = use(laterAtk, laterDef)
+    return MoveDamage(
+        first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),
+        multiAccuracy = move.id in MULTI_ACCURACY && attacker.ability != "skilllink" && attacker.item != "loadeddice",
+        startHp = defender.curHp,
+    )
+}

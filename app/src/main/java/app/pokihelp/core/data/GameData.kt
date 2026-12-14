@@ -28,6 +28,8 @@ data class GameData(
     @Transient val movesById: Map<String, Move> = moves.associateBy { it.id }
     @Transient val abilitiesById: Map<String, Ability> = abilities.associateBy { it.id }
     @Transient val itemsById: Map<String, Item> = items.associateBy { it.id }
+    /** Gen 9 abilities Champions does not have yet: the calc can still try them, marked. */
+    @Transient val notInChampionsAbilities: Set<String> = abilities.filterNot { it.champions }.mapTo(HashSet()) { it.id }
     /** Mega Stones kept only so upcoming Megas resolve: no Pokémon in Champions can use them yet. */
     @Transient val notInChampionsItems: Set<String> =
         species.filter { it.isUpcoming }.mapNotNullTo(HashSet()) { it.megaItem } - species.filterNot { it.isUpcoming }.mapNotNullTo(HashSet()) { it.megaItem }
@@ -97,5 +99,6 @@ data class Move(
     fun has(flag: String): Boolean = flag in flags
 }
 
-@Serializable data class Ability(val id: String, val name: String, val desc: String)
+/** [champions] false: a Gen 9 ability Champions does not have (yet). Pickers list it last, greyed but still choosable. */
+@Serializable data class Ability(val id: String, val name: String, val desc: String, val champions: Boolean = true)
 @Serializable data class Item(val id: String, val name: String, val desc: String, val fling: Int? = null)
