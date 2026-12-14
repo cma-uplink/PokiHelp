@@ -5,8 +5,9 @@ const toID = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 const CODE_TO_MULT: Record<number, number> = { 1: 2, 2: 0.5, 3: 0 };
 // Max SP per stat, from Showdown sim/team-validator.ts ("more than 32 Stat Points").
 const MAX_SP_PER_STAT = 32;
-// Showdown move flags the damage calc reads: Tough Claws, Iron Fist, Strong Jaw, Punk Rock, Mega Launcher, Sharpness, Bulletproof.
-export const MOVE_FLAGS = ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet"];
+// Showdown move flags the damage calc reads: Tough Claws, Iron Fist, Strong Jaw, Punk Rock, Mega Launcher, Sharpness, Bulletproof;
+// charge and noparentalbond: moves Parental Bond does not double.
+export const MOVE_FLAGS = ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet", "charge", "noparentalbond"];
 
 export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const mod = dex.mod("champions");

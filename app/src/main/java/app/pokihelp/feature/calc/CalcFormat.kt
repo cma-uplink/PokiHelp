@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.damage.MoveDamage
 import java.util.Locale
 
 /** "46.5–55.4%": one decimal each, en dash. */
@@ -15,6 +16,9 @@ data class HpSegments(val safe: Double, val rollEnd: Double)
 
 fun hpSegments(min: Int, max: Int, hp: Int, current: Int = hp): HpSegments =
     HpSegments(((current - max).toDouble() / hp).coerceIn(0.0, 1.0), ((current - min).toDouble() / hp).coerceIn(0.0, 1.0))
+
+/** The result card's bar: what is left of the target's current HP, not its full HP. */
+fun hpSegments(r: MoveDamage): HpSegments = hpSegments(r.min, r.max, r.defenderHp, r.startHp)
 
 // Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
 const val PERCENT_BIG = 32

@@ -129,7 +129,7 @@ fun calcDamage(
     var move = resolveMove(dataMove, attacker, defender, field)
     val atkAbility = attacker.ability
     // Mold Breaker ignores the target's breakable abilities (Levitate, Multiscale, Fur Coat...).
-    val breaker = atkAbility in setOf("moldbreaker", "teravolt", "turboblaze")
+    val breaker = atkAbility in MOLD_BREAKERS
     val defAbility = defender.ability?.takeUnless { breaker && it in BREAKABLE }
     if (defAbility != defender.ability) effects?.add(Effect(atkAbility!!, "ignores ${defender.ability}"))
     val defItem = defender.item // after a hit, the caller passes the item that is left (see afterHit)
@@ -381,6 +381,11 @@ data class MoveDamage(
     val multiAccuracy: Boolean = false,
     /** The target's current HP, where KO counting starts. */
     val startHp: Int = hits.first().defenderHp,
+    /** The hit (0-based, in any use) after which Knock Off has taken the target's item: no Sitrus heal or Focus Sash after it. */
+    val knockAt: Int? = null,
+    /** Sturdy (not ignored by Mold Breaker) or a Focus Sash: a hit from full HP leaves 1 HP. Multi-hit moves get through. */
+    val sturdy: Boolean = false,
+    val sash: Boolean = false,
 ) {
     val defenderHp: Int get() = hits.first().defenderHp
     val effectiveness: Double get() = hits.first().effectiveness
@@ -393,8 +398,13 @@ data class MoveDamage(
     val rolls: List<Int> get() = hits.first().rolls
     /** Every hit has the same rolls, so the screen can list them once. */
     val sameHits: Boolean get() = hits.all { it.rolls == hits.first().rolls }
-    /** What changed the result, from the first hit, without repeats. */
-    val effects: List<Effect> get() = hits.flatMap { it.effects }.distinct()
+    /** What changed the result, from the first hit, without repeats; plus Sturdy or Focus Sash when a hit from full HP would KO. */
+    val effects: List<Effect> get() {
+        val own = hits.flatMap { it.effects }.distinct()
+        val endure = if (sturdy) "sturdy" else if (sash) "focussash" else null
+        val bites = endure != null && startHp == defenderHp && hits.first().max >= defenderHp
+        return if (bites) own + Effect(endure!!, "holds on at 1 HP") else own
+    }
 }
 
 /**
@@ -403,17 +413,30 @@ data class MoveDamage(
  */
 fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Field, chart: TypeChart, hits: Int? = null): MoveDamage {
     val counts = hitCounts(move, attacker, hits)
-    val spread = field.doubles && move.target in SPREAD_TARGETS
-    val parental = attacker.ability == "parentalbond" && move.id !in MULTI_HIT && !spread && move.id !in OHKO_MOVES
+    // A spread move that hits only one target is not a spread hit (Showdown spreadHit), so Parental Bond applies.
+    val spread = field.doubles && field.spreadHitsMultiple && move.target in SPREAD_TARGETS
+    // Showdown parentalbond.onPrepareHit: not charge moves (Solar Beam) or noparentalbond ones (Endeavor, Fling, Explosion).
+    val parental = attacker.ability == "parentalbond" && move.id !in MULTI_HIT && !spread && move.id !in OHKO_MOVES &&
+        !move.has("charge") && !move.has("noparentalbond")
+    var knockAt: Int? = null
     fun use(atk: Battler, def: Battler): Pair<List<DamageResult>, Battler> {
         var d = def
+        // Only a hit that lands changes the target: a blocked hit (Air Balloon, Levitate) ends the move with the item kept.
+        fun after(r: DamageResult, i: Int) {
+            if (r.effectiveness <= 0.0) return
+            val before = d.item
+            d = afterHit(d, move, atk.ability)
+            if (move.id == "knockoff" && before != null && d.item == null && knockAt == null) knockAt = i
+        }
         val out = if (parental) listOf(
-            calcDamage(atk, d, move, field, chart).also { d = afterHit(d, move, atk.ability) },
-            calcDamage(atk, d, move, field, chart, hit = 2, child = true).also { d = afterHit(d, move, atk.ability) },
-        ) else List(counts.keys.max()) { i -> calcDamage(atk, d, move, field, chart, hit = i + 1).also { d = afterHit(d, move, atk.ability) } }
+            calcDamage(atk, d, move, field, chart).also { after(it, 0) },
+            calcDamage(atk, d, move, field, chart, hit = 2, child = true).also { after(it, 1) },
+        ) else List(counts.keys.max()) { i -> calcDamage(atk, d, move, field, chart, hit = i + 1).also { after(it, i) } }
         return out to d
     }
     val (first, left) = use(attacker, defender)
+    val sturdy = defender.ability == "sturdy" && attacker.ability !in MOLD_BREAKERS
+    val sash = defender.item == "focussash"
     val landed = first.first().effectiveness > 0.0
     // A later use: HP is no longer full, a resist berry that worked is eaten, and a Gem is used up.
     val berryUsed = left.item in RESIST_BERRIES && first.any { r -> r.effects.any { it.id == left.item } }
@@ -423,6 +446,6 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     return MoveDamage(
         first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),
         multiAccuracy = move.id in MULTI_ACCURACY && attacker.ability != "skilllink" && attacker.item != "loadeddice",
-        startHp = defender.curHp,
+        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash,
     )
 }

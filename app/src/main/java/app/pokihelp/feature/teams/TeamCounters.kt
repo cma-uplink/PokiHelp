@@ -33,12 +33,20 @@ data class CounterRow(
     val species: Species, val dealt: Hit?, val taken: Hit?, val speed: Int, val threatSpeed: Int, val order: Order, val matchup: Matchup,
 )
 
-/** Spec ruling 16: a +nature and 32 SP on the better attacking stat (Atk on a tie), 32 Speed SP, 2 HP SP, no item. */
+/** Spec ruling 16: a +nature and 32 SP on the better attacking stat (Atk on a tie), 32 Speed SP, 2 HP SP, no item (a Mega: its stone). */
 fun threatSide(data: GameData, species: Species): Side {
     val physical = species.baseStats.atk >= species.baseStats.spa
     val sp = if (physical) Stats(2, 32, 0, 0, 0, 32) else Stats(2, 0, 0, 32, 0, 32)
-    return Side(speciesId = species.id, nature = if (physical) Nature.ADAMANT else Nature.MODEST, sp = legalSp(data, sp), item = null, moveId = null)
+    // A Mega holds its stone (Acrobatics and Poltergeist see an item); others hold nothing.
+    return Side(speciesId = species.id, nature = if (physical) Nature.ADAMANT else Nature.MODEST, sp = legalSp(data, sp), item = species.megaItem.takeIf { species.isMega }, moveId = null)
 }
+
+/** A team member as the calc sees it, as [species] (its Mega when it holds the stone). A Mega battles holding its stone. */
+fun memberSide(data: GameData, slot: TeamSlot, species: Species): Side = Side(
+    speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
+    item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
+    moveId = null, intimidate = slot.ability == "intimidate", ability = slot.ability.takeUnless { species.isMega },
+)
 
 /** One move's [Hit]: a single KO program run gives both the first use with any KO chance and the first likely one. */
 private fun hitOf(move: Move, damage: MoveDamage, sitrus: Boolean): Hit {
@@ -85,10 +93,7 @@ fun findCounters(data: GameData, slots: List<TeamSlot>, threat: Species, doubles
         val species = battleSpecies(data, slot) ?: return@mapNotNull null
         val stats = slotStats(data, slot, species) ?: return@mapNotNull null
         checkCancel()
-        val member = Side(
-            speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp), item = slot.item?.takeIf { isCalcItem(data, it) },
-            moveId = null, intimidate = slot.ability == "intimidate", ability = slot.ability.takeUnless { species.isMega },
-        )
+        val member = memberSide(data, slot, species)
         val supported = supportedMoves(data, species)
         val dealt = bestHit(data, member, slot.moves.filterNotNull().filter { it in supported }.distinct(), t, doubles)
         val taken = bestHit(data, t, threatMoves, member, doubles)

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Damage Calc fixes: Sturdy and Focus Sash now survive a hit from full HP (and say so); Parental Bond no longer doubles Endeavor, Fling or Solar Beam; an Air Balloon blocks every hit of a multi-hit Ground move; Knock Off on a Sitrus Berry holder stops the berry's heal; the HP bar starts from current HP; Torkoal, Pelipper, Tyranitar and other weather setters start with their weather ability; Megas in Counters hold their stone. The "Champions legal" tag on a Pokémon's page is easier to read.
 - Lighter, smaller text and tighter layouts across the app: headings are less bold, numbers are smaller, and buttons and chips are slimmer (still easy to tap).
 - The Damage Calc fits more on screen: the result figure is smaller, each stat-point slider is one slim line, the move, item and nature fields each read on one line, and "All SP" is a single row. The long "not counted" note is now one tap-to-open line, "What the calc doesn't count".
 - Dex list rows are shorter: a smaller sprite, small type tags and the base stat total as a small number beside the name.

@@ -23,16 +23,17 @@ fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = 
  */
 fun koByUse(
     first: List<List<Int>>, later: List<List<Int>>, maxHp: Int, startHp: Int, maxUses: Int, sitrus: Boolean, counts: Map<Int, Double>,
+    knockAt: Int? = null, sturdy: Boolean = false, sash: Boolean = false,
 ): List<Double> {
     require(first.isNotEmpty() && (first + later).all { it.size == 16 }) { "expected 16 rolls per hit" }
     require(maxUses >= 1) { "maxUses must be at least 1" }
     val total = counts.values.sum()
-    var states = mapOf((startHp to sitrus) to 1.0) // (remaining HP, berry still held) -> probability
+    var states = mapOf(KoState(startHp, sitrus, sash) to 1.0) // remaining HP, Sitrus and Focus Sash still held -> probability
     var ko = 0.0
     val out = ArrayList<Double>(maxUses)
     repeat(maxUses) { use ->
         val rollsByHit = if (use == 0) first else later
-        val ended = HashMap<Pair<Int, Boolean>, Double>()
+        val ended = HashMap<KoState, Double>()
         var going = states
         var left = total // chance the use goes on to hit k+1
         for (k in 0..rollsByHit.size) {
@@ -45,16 +46,21 @@ fun koByUse(
             }
             if (k == rollsByHit.size || left <= 1e-15) break
             val rolls = rollsByHit[k]
-            val next = HashMap<Pair<Int, Boolean>, Double>()
+            val next = HashMap<KoState, Double>()
             for ((state, p) in going) {
                 if (p == 0.0) continue
                 val q = p / rolls.size
                 for (roll in rolls) {
-                    var hpLeft = state.first - roll
-                    var berry = state.second
+                    var hpLeft = state.hp - roll
+                    var berry = state.berry
+                    var sashLeft = state.sash
+                    // Sturdy and Focus Sash: a hit from full HP leaves 1 HP (the Sash is then used up).
+                    if (hpLeft <= 0 && state.hp == maxHp && (sturdy || sashLeft)) { hpLeft = 1; sashLeft = false }
                     if (hpLeft <= 0) { ko += q; continue }
                     if (berry && hpLeft <= maxHp / 2) { hpLeft += maxHp / 4; berry = false }
-                    next.merge(hpLeft to berry, q, Double::plus)
+                    // Knock Off takes the item after the hit (a Sitrus Berry that just triggered was eaten first).
+                    if (k == knockAt) { berry = false; sashLeft = false }
+                    next.merge(KoState(hpLeft, berry, sashLeft), q, Double::plus)
                 }
             }
             going = next
@@ -64,6 +70,8 @@ fun koByUse(
     }
     return out
 }
+
+private data class KoState(val hp: Int, val berry: Boolean, val sash: Boolean)
 
 /** The odds of each landed-hit count once [accuracy] (percent; null never misses) is rolled: a miss is 0 hits. */
 fun withAccuracy(counts: Map<Int, Double>, accuracy: Int?, multiAccuracy: Boolean): Map<Int, Double> {
@@ -83,6 +91,7 @@ fun MoveDamage.koByUse(maxUses: Int, sitrus: Boolean, accuracy: Boolean = false)
     // A target already at half HP or less has eaten its Sitrus Berry.
     sitrus && startHp > defenderHp / 2,
     if (accuracy) withAccuracy(counts, this.accuracy, multiAccuracy) else counts,
+    knockAt, sturdy, sash,
 )
 
 /** The first use count with a KO chance above 0, and that chance (certain within [SURE_KO]); null when none within [maxUses]. */

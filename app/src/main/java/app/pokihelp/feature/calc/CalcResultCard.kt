@@ -181,7 +181,7 @@ private fun BigPercent(text: String, finalText: String, bigSp: Int) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
-    val seg = hpSegments(r.min, r.max, r.defenderHp)
+    val seg = hpSegments(r)
     val types = LocalPokiTypeColors.current
     val safe = types["grass"].accent
     val hatch = types["electric"].chip

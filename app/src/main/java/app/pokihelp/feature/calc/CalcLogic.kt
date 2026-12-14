@@ -183,10 +183,12 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
 /** The species' abilities, in slot order. */
 fun speciesAbilities(species: Species): List<String> = with(species.abilities) { listOfNotNull(slot0, slot1, hidden).distinct() }
 
-/** Default ability: Intimidate when it has it, else the first one the calc models (Multiscale over Inner Focus), else the first. */
+/** Default ability: Intimidate, else a weather or terrain setter, else the first one the calc models (Multiscale over Inner Focus), else the first. */
 fun defaultAbility(species: Species): String {
     val own = speciesAbilities(species)
-    return own.firstOrNull { it == "intimidate" } ?: own.firstOrNull { it in MODELLED_ABILITIES } ?: own.first()
+    // A weather or terrain setter is why players bring these (Torkoal, Pelipper, Politoed, Rillaboom), even as a hidden ability.
+    return own.firstOrNull { it == "intimidate" } ?: own.firstOrNull { it in WEATHER_SETTERS || it in TERRAIN_SETTERS }
+        ?: own.firstOrNull { it in MODELLED_ABILITIES } ?: own.first()
 }
 
 fun abilityOf(side: Side, species: Species): String = side.ability ?: defaultAbility(species)
@@ -308,7 +310,8 @@ fun damageOf(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacke
 }
 
 /** KO chance of one use of [damage], looking [maxUses] uses ahead. */
-fun koOf(damage: MoveDamage, sitrus: Boolean, maxUses: Int = MAX_HITS): KoResult? = koResultOf(damage.koByUse(maxUses, sitrus))
+fun koOf(damage: MoveDamage, sitrus: Boolean, maxUses: Int = MAX_HITS): KoResult? =
+    if (damage.effectiveness == 0.0) null else koResultOf(damage.koByUse(maxUses, sitrus)) // a blocked move never KOs
 
 /** "With 90% accuracy: 63% to 2HKO": the verdict's KO chance once misses count. Null when the move can't miss or nothing KOs. */
 fun accuracyLine(damage: MoveDamage, ko: KoResult?, sitrus: Boolean): String? {

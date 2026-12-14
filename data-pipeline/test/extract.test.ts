@@ -59,11 +59,17 @@ test("extract exports the damage calc's move flags, recoil, secondaries, weight 
       target: "normal", flags: { contact: 1 }, hasCrashDamage: true },
     { id: "frostbreath", name: "Frost Breath", type: "Ice", category: "Special", basePower: 60, accuracy: 90, pp: 10, priority: 0,
       target: "normal", flags: {}, willCrit: true },
+    { id: "endeavor", name: "Endeavor", type: "Normal", category: "Physical", basePower: 0, accuracy: 100, pp: 5, priority: 0,
+      target: "normal", flags: { contact: 1, noparentalbond: 1 } },
+    { id: "solarbeam", name: "Solar Beam", type: "Grass", category: "Special", basePower: 120, accuracy: 100, pp: 10, priority: 0,
+      target: "normal", flags: { charge: 1, protect: 1 } },
   ];
   mod.items.all = () => [{ id: "ironball", name: "Iron Ball", fling: { basePower: 130 } }, { id: "airballoon", name: "Air Balloon" }];
   const out = extract(dex, []);
-  const [flare, hjk, frost] = out.moves;
+  const [flare, hjk, frost, endeavor, solarbeam] = out.moves;
   assert.deepEqual(flare.flags, ["contact"]);
+  assert.deepEqual(endeavor.flags, ["contact", "noparentalbond"]);
+  assert.deepEqual(solarbeam.flags, ["charge"]);
   assert.equal(flare.recoil, true);
   assert.equal(flare.secondary, true);
   assert.equal(hjk.recoil, true);

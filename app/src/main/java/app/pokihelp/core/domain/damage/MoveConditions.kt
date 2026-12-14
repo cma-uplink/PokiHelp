@@ -96,8 +96,10 @@ internal fun basePower(move: Move, attacker: Battler, defender: Battler, defAbil
         "hex", "infernalparade" -> if (defender.status != Status.NONE) p * 2 else p
         "barbbarrage" -> if (defender.status == Status.POISON) p * 2 else p
         "heavyslam", "heatcrash" -> {
-            val r = weightOf(attacker, attacker.ability) / weightOf(defender, defAbility)
-            if (r >= 5) 120 else if (r >= 4) 100 else if (r >= 3) 80 else if (r >= 2) 60 else 40
+            // Whole hectograms, as Showdown compares them: a float ratio can fall a hair short of an exact multiple.
+            val a = Math.round(weightOf(attacker, attacker.ability) * 10)
+            val d = Math.round(weightOf(defender, defAbility) * 10)
+            if (a >= 5 * d) 120 else if (a >= 4 * d) 100 else if (a >= 3 * d) 80 else if (a >= 2 * d) 60 else 40
         }
         "storedpower", "powertrip" -> 20 + 20 * positiveStages(attacker)
         "acrobatics" -> if (attacker.item == null) p * 2 else p
@@ -155,7 +157,8 @@ internal fun fixedDamage(id: String, attacker: Battler, defender: Battler): Int?
 internal fun afterHit(defender: Battler, move: Move, attackerAbility: String?): Battler {
     val item = when {
         defender.item == null -> null
-        move.id == "knockoff" && defender.itemRemovable && defender.ability != "stickyhold" -> null
+        // Mold Breaker ignores Sticky Hold, so Knock Off still takes the item.
+        move.id == "knockoff" && defender.itemRemovable && (defender.ability != "stickyhold" || attackerAbility in MOLD_BREAKERS) -> null
         defender.item == "airballoon" -> null
         else -> defender.item
     }
@@ -197,7 +200,7 @@ fun moveAccuracy(move: Move, attacker: Battler, defender: Battler, field: Field)
         "sheercold" -> if ("ice" !in attacker.types.map { it.lowercase() }) acc = 20
     }
     if (move.id in OHKO_MOVES) return acc // only level changes OHKO accuracy; both sides are level 50
-    val defAbility = defender.ability?.takeUnless { attacker.ability in setOf("moldbreaker", "teravolt", "turboblaze") && it in BREAKABLE }
+    val defAbility = defender.ability?.takeUnless { attacker.ability in MOLD_BREAKERS && it in BREAKABLE }
     val mods = buildList {
         if (attacker.ability == "compoundeyes") add(5325)
         if (attacker.ability == "hustle" && move.category == "Physical") add(3277)
@@ -262,7 +265,10 @@ internal fun paradoxStat(b: Battler, ability: String?, field: Field): Stat? {
 }
 
 /** Abilities the calc applies (damage, immunity, Intimidate, accuracy, weight, hits). A default ability is picked from these first. */
-val MODELLED_ABILITIES: Set<String> = setOf(
+/** Abilities that ignore the target's breakable abilities (Levitate, Multiscale, Sturdy, Sticky Hold...). */
+val MOLD_BREAKERS = setOf("moldbreaker", "teravolt", "turboblaze")
+
+val MODELLED_ABILITIES: Set<String> = WEATHER_SETTERS.keys + TERRAIN_SETTERS.keys + setOf(
     "intimidate", "adaptability", "aerilate", "analytic", "auraguard", "battlearmor", "blaze", "bulletproof", "compoundeyes",
     "darkaura", "defeatist", "dragonize", "dragonsmaw", "dryskin", "eartheater", "eelevate", "fairyaura", "filter", "firemane",
     "flareboost", "flashfire", "fluffy", "friendguard", "furcoat", "galvanize", "gorillatactics", "grasspelt", "guts", "heatproof",
