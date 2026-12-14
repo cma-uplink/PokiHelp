@@ -1,5 +1,8 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +26,8 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.ALL_TYPES
 
-/** Handoff TypeChip is 24dp for both sizes; Sm only tightens the side padding. Kept so existing callers compile. */
-enum class ChipSize(val height: Dp) { Sm(24.dp), Md(24.dp) }
+/** Md is the 24dp handoff chip; Sm (density pass) is a 20dp chip with an 11sp label for list rows and dense cards. */
+enum class ChipSize(val height: Dp) { Sm(20.dp), Md(24.dp) }
 
 /** Always shows the type name, so color is never the only signal. 2dp bottom bevel in the type's rim color. */
 @Composable
@@ -40,7 +43,11 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
         ).padding(horizontal = if (size == ChipSize.Sm) narrowPad(6.dp, 4.dp) else narrowPad(8.dp, 6.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        PixelText(type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() })
+        val label = MaterialTheme.pokiType.label
+        PixelText(
+            type.uppercase(), color = c.onChip, spokenText = type.replaceFirstChar { it.uppercase() },
+            style = if (size == ChipSize.Sm) label.scaledBy(11f / LabelSp) else label,
+        )
     }
 }
 

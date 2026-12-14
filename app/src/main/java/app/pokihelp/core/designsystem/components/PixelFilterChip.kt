@@ -23,7 +23,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.Feedback
 
 /**
- * 32dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
+ * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
  * the night glow. [leading] (an icon, decorative) sits before the label, after the check.
  */
 @Composable

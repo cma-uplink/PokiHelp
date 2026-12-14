@@ -22,9 +22,9 @@ object Dense {
     val headerGap = 4.dp
     val rowMin = 48.dp
     val spriteRowMin = 56.dp
-    val listSprite = 48.dp
+    val listSprite = 40.dp
     /** Visible filter-chip tile; minimumInteractiveComponentSize keeps the target at 48dp. */
-    val chipTile = 32.dp
+    val chipTile = 28.dp
     /** Visible icon-button tile; the target stays 48dp. */
     val iconTile = 36.dp
     val glyph = 16.dp
