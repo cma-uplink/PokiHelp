@@ -3,6 +3,7 @@ package app.pokihelp.feature.calc
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.scaledBy
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 
 import app.pokihelp.core.designsystem.Dense
 
@@ -104,33 +105,29 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
         val compact = LocalWidthClass.current == WidthClass.Compact
+        val narrow = LocalNarrowWindow.current
         val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
         Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
-            // The badge drops below the title when the row is too narrow, so words never break mid-word.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    headline(state.attacker.species.name, state.move.name, state.defender.species.name),
-                    Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
-                )
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
-            }
-            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (compact) PERCENT_COMPACT else PERCENT_BIG)
+            Text(
+                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.labelMedium.scaledBy(12f / 16f), fontWeight = FontWeight.SemiBold,
+            )
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            // The HP numbers and the rolls toggle share one row: plain row, not a clipped pill button; the text wraps at spaces.
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide all 16 rolls" else "Show all 16 rolls") { showRolls = !showRolls }
-                    .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" }
-                    .padding(vertical = 6.dp), // keeps a wrapped label off the card's bottom edge
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                Text(
-                    "${r.min}–${r.max} of ${r.defenderHp} HP · all 16 rolls", Modifier.weight(1f, fill = false),
-                    style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer,
-                )
-                PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+            // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind)
+                Row(
+                    Modifier.heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide all 16 rolls" else "Show all 16 rolls") { showRolls = !showRolls }
+                        .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = NumberStyle.copy(fontSize = 14.sp), color = c.onPrimaryContainer)
+                    PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+                }
             }
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsGrid(r.rolls) }
         }
