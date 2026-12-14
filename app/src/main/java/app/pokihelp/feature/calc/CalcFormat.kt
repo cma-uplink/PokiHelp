@@ -13,8 +13,8 @@ fun headline(attacker: String, move: String, defender: String): String =
 /** HP bar as fractions of max HP from the left: [0, safe) is left even after the top roll; [safe, rollEnd) is the roll range. */
 data class HpSegments(val safe: Double, val rollEnd: Double)
 
-fun hpSegments(min: Int, max: Int, hp: Int): HpSegments =
-    HpSegments((1.0 - max.toDouble() / hp).coerceIn(0.0, 1.0), (1.0 - min.toDouble() / hp).coerceIn(0.0, 1.0))
+fun hpSegments(min: Int, max: Int, hp: Int, current: Int = hp): HpSegments =
+    HpSegments(((current - max).toDouble() / hp).coerceIn(0.0, 1.0), ((current - min).toDouble() / hp).coerceIn(0.0, 1.0))
 
 // Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
 const val PERCENT_BIG = 32

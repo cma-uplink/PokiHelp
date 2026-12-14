@@ -11,7 +11,7 @@ import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
-import app.pokihelp.feature.calc.CALC_ITEMS
+import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
@@ -42,7 +42,7 @@ fun threatSide(data: GameData, species: Species): Side {
 
 /** One move's [Hit]: a single KO program run gives both the first use with any KO chance and the first likely one. */
 private fun hitOf(move: Move, damage: MoveDamage, sitrus: Boolean): Hit {
-    val byUse = koByUse(damage.hits.map { it.rolls }, damage.defenderHp, MAX_HITS, sitrus)
+    val byUse = damage.koByUse(MAX_HITS, sitrus)
     return Hit(move, damage, koResultOf(byUse), byUse.indexOfFirst { it >= 0.5 }.takeIf { it >= 0 }?.plus(1))
 }
 
@@ -86,8 +86,8 @@ fun findCounters(data: GameData, slots: List<TeamSlot>, threat: Species, doubles
         val stats = slotStats(data, slot, species) ?: return@mapNotNull null
         checkCancel()
         val member = Side(
-            speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp), item = slot.item?.takeIf { it in CALC_ITEMS },
-            moveId = null, intimidate = slot.ability == "intimidate",
+            speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp), item = slot.item?.takeIf { isCalcItem(data, it) },
+            moveId = null, intimidate = slot.ability == "intimidate", ability = slot.ability.takeUnless { species.isMega },
         )
         val supported = supportedMoves(data, species)
         val dealt = bestHit(data, member, slot.moves.filterNotNull().filter { it in supported }.distinct(), t, doubles)

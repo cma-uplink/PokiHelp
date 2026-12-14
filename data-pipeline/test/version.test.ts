@@ -14,7 +14,7 @@ test("second publish on the same day increments", () => {
   assert.equal(nextDataVersion(202612130, day), 202612131);
 });
 test("sameContent ignores nothing in the body and compares deeply", () => {
-  const a: any = { schemaVersion: 1, regulation: "Reg M-D", rules: {}, species: [], moves: [], abilities: [], items: [], typeChart: {} };
+  const a: any = { schemaVersion: 2, regulation: "Reg M-D", rules: {}, species: [], moves: [], abilities: [], items: [], typeChart: {} };
   assert.equal(sameContent(a, structuredClone(a)), true);
   assert.equal(sameContent(a, { ...a, regulation: "Reg M-E" }), false);
 });

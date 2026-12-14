@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -78,7 +79,8 @@ internal fun sliderKeyValue(key: Key, value: Int, max: Int, rtl: Boolean): Int? 
  * swipe-to-adjust). 48dp tall.
  */
 @Composable
-internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier) {
+// [height] below 48dp (the calc's compact rows): Compose's touch-target expansion still gives the pointer input 48dp.
+internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, label: String, stateText: String, modifier: Modifier = Modifier, height: Dp = 48.dp) {
     val c = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val current by rememberUpdatedState(value)
@@ -89,7 +91,7 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
     // One Step per value change from a user (drag, tap, keys, TalkBack adjust); the player rate-limits the sound.
     fun emit(v: Int) { if (v != current) { fire(Feedback.Step); onChange(v) } }
     Canvas(
-        modifier.fillMaxWidth().height(48.dp)
+        modifier.fillMaxWidth().height(height)
             .semantics {
                 contentDescription = label
                 stateDescription = stateText

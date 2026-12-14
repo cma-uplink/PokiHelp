@@ -16,7 +16,8 @@ fun decodeLastCalc(json: String?, data: GameData): CalcInputs? =
     json?.let { runCatching { lastCalcJson.decodeFromString(CalcInputs.serializer(), it) }.getOrNull() }?.let { knownInputs(it, data) }
 
 private fun known(s: Side, data: GameData) = s.speciesId in data.speciesById &&
-    (s.moveId == null || s.moveId in data.movesById) && (s.item == null || s.item in data.itemsById)
+    (s.moveId == null || s.moveId in data.movesById) && (s.item == null || s.item in data.itemsById) &&
+    (s.ability == null || s.ability in data.abilitiesById)
 
 /** [inputs] when every id the calc needs still exists (a gone compare side is dropped alone); else null. Ids only, so it is cheap. */
 fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {

@@ -118,13 +118,20 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            // The speed line and its footnote read as one statement.
-            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PixelIcon(PixelIcons.bolt, null)
-                Column {
-                    Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
-                    Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
+            state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
+            state.warning?.let { w ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.warn, null)
+                    Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
+            }
+            // One short line; what Speed counts sits with the rolls.
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.bolt, null)
+                Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
             }
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +146,12 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
-            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) { RollsList(rollGroups(r)) }
+            AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+                Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RollsList(rollGroups(r))
+                    Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
     }
 }

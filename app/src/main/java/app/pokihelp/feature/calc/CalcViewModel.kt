@@ -7,6 +7,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Status
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +46,12 @@ interface CalcActions {
     fun onNature(side: CalcSide, nature: Nature) {}
     fun onSp(side: CalcSide, stat: Stat, value: Int) {}
     fun onItem(side: CalcSide, id: String?) {}
-    fun onBurned(side: CalcSide, burned: Boolean) {}
+    fun onAbility(side: CalcSide, id: String) {}
+    fun onStatus(side: CalcSide, status: Status) {}
+    fun onHp(side: CalcSide, percent: Int) {}
+    fun onAbilityOn(on: Boolean) {}
+    fun onCounter(counter: Counter, value: Int) {}
+    fun onHitsSet(hits: Int?) {}
     fun onIntimidate(on: Boolean) {}
     fun onField(field: Field) {}
     fun onTailwind(on: Boolean) {}
@@ -129,6 +135,7 @@ class CalcViewModel(
         val species = data.speciesById[id] ?: return
         if (side == CalcSide.ATTACKER && species !in attackers) return
         editSide(side) { withSpecies(it, species, data) }
+        edit { withSetter(it, data, side) }
     }
 
     /** A whole build from Teams; ignored unless the species can attack in the calc. */
@@ -152,13 +159,26 @@ class CalcViewModel(
         editSide(side) { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onItem(side: CalcSide, id: String?) {
-        if (id !in CALC_ITEMS) return
+        if (!isCalcItem(data, id)) return
         editSide(side) { s -> if (data.speciesById[s.speciesId]?.isMega == true) s else s.copy(item = id) }
     }
 
-    // A burn only changes damage when its owner attacks, so the defender's burn is ignored.
-    override fun onBurned(side: CalcSide, burned: Boolean) {
-        if (side == CalcSide.ATTACKER) editSide(side) { it.copy(burned = burned) }
+    /** Any ability can be tried; one Champions lacks is flagged on the result card. Picking Intimidate switches it on. */
+    override fun onAbility(side: CalcSide, id: String) {
+        if (id !in data.abilitiesById) return
+        editSide(side) { it.copy(ability = id, abilityOn = false, intimidate = id == "intimidate") }
+        edit { withSetter(it, data, side) }
+    }
+    override fun onStatus(side: CalcSide, status: Status) = editSide(side) { it.copy(status = status, burned = false) }
+    override fun onHp(side: CalcSide, percent: Int) = editSide(side) { it.copy(hpPercent = percent.coerceIn(1, 100)) }
+    override fun onAbilityOn(on: Boolean) = editSide(CalcSide.ATTACKER) { it.copy(abilityOn = on) }
+    override fun onCounter(counter: Counter, value: Int) = editSide(CalcSide.ATTACKER) { withCounter(it, counter, value) }
+
+    /** A fixed hit count for a 2–5 hit move, or null for Showdown's odds. */
+    override fun onHitsSet(hits: Int?) {
+        val range = _state.value?.hitRange ?: return
+        if (hits != null && hits !in range.min..range.max) return
+        editSide(CalcSide.ATTACKER) { it.copy(hits = hits) }
     }
     override fun onIntimidate(on: Boolean) = editSide(CalcSide.DEFENDER) { it.copy(intimidate = on) }
     override fun onField(field: Field) = edit { it.copy(field = field.copy(doubles = it.field.doubles)) }

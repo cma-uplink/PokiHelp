@@ -69,7 +69,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
 const val THREAT_NOTE = "The threat is built to hit hard: a nature and 32 SP for its better attacking stat, 32 Speed SP, 2 HP SP, no item, " +
-    "and the strongest move it learns against each member. Abilities other than Intimidate are not modelled."
+    "and the strongest move it learns against each member, counting abilities and items."
 
 const val SPEED_NOTE = "Speed counts a Choice Scarf; priority moves, Trick Room and Tailwind are not counted."
 

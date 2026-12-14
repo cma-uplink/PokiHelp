@@ -67,11 +67,12 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             item { PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary) }
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            // Density pass: each label leads its own chip row (was a line of its own), so no blank band under the header.
+            Column {
                 ChoiceChips("Weather", Weather.entries, field.weather) { actions.onField(field.copy(weather = it)) }
                 ChoiceChips("Terrain", Terrain.entries, field.terrain) { actions.onField(field.copy(terrain = it)) }
-                Text("Screens", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    ChipLabel("Screens")
                     ToggleChip("Reflect", field.reflect) { actions.onField(field.copy(reflect = it)) }
                     ToggleChip("Light Screen", field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
                     ToggleChip("Aurora Veil", field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) }
@@ -91,13 +92,15 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, onSelect: (T) -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { o -> ToggleChip(enumLabel(o), o == selected) { onSelect(o) } }
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        ChipLabel(title)
+        options.forEach { o -> ToggleChip(enumLabel(o), o == selected) { onSelect(o) } }
     }
 }
+
+@Composable
+private fun ChipLabel(text: String) =
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun ToggleChip(text: String, selected: Boolean, onToggle: (Boolean) -> Unit) {

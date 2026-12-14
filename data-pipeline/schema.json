@@ -3,7 +3,7 @@
   "type": "object",
   "required": ["schemaVersion", "dataVersion", "generatedAt", "showdownCommit", "regulation", "rules", "species", "moves", "abilities", "items", "typeChart"],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "dataVersion": { "type": "integer", "minimum": 1 },
     "generatedAt": { "type": "string" },
     "showdownCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
@@ -21,7 +21,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "num", "name", "types", "baseStats", "abilities", "baseSpecies", "forme", "megaItem", "status", "learnset", "spriteId"],
+        "required": ["id", "num", "name", "types", "baseStats", "abilities", "baseSpecies", "forme", "megaItem", "status", "learnset", "spriteId", "weightkg"],
         "properties": {
           "id": { "type": "string", "pattern": "^[a-z0-9]+$" },
           "num": { "type": "integer" },
@@ -47,7 +47,8 @@
           "battleOnly": { "type": ["string", "null"], "minLength": 1 },
           "status": { "enum": ["legal", "upcoming"] },
           "learnset": { "type": "array", "items": { "type": "string" } },
-          "spriteId": { "type": "string", "minLength": 1 }
+          "spriteId": { "type": "string", "minLength": 1 },
+          "weightkg": { "type": "number", "exclusiveMinimum": 0 }
         }
       }
     },
@@ -55,18 +56,32 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "type", "category", "power", "accuracy", "pp", "priority", "target", "desc"],
+        "required": ["id", "name", "type", "category", "power", "accuracy", "pp", "priority", "target", "desc", "flags", "recoil", "secondary", "willCrit"],
         "properties": {
           "category": { "enum": ["Physical", "Special", "Status"] },
           "power": { "type": "integer", "minimum": 0 },
           "accuracy": { "type": ["integer", "null"] },
           "pp": { "type": "integer", "minimum": 1 },
-          "priority": { "type": "integer" }
+          "priority": { "type": "integer" },
+          "flags": { "type": "array", "items": { "enum": ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet"] } },
+          "recoil": { "type": "boolean" },
+          "secondary": { "type": "boolean" },
+          "willCrit": { "type": "boolean" }
         }
       }
     },
-    "abilities": { "type": "array", "items": { "type": "object", "required": ["id", "name", "desc"] } },
-    "items": { "type": "array", "items": { "type": "object", "required": ["id", "name", "desc"] } },
+    "abilities": {
+      "type": "array",
+      "items": { "type": "object", "required": ["id", "name", "desc", "champions"], "properties": { "champions": { "type": "boolean" } } }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "desc", "fling"],
+        "properties": { "fling": { "type": ["integer", "null"], "minimum": 1 } }
+      }
+    },
     "typeChart": {
       "type": "object",
       "additionalProperties": {

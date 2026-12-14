@@ -35,7 +35,8 @@ class MoveTextTest {
         assertTrue(spreadNote("allAdjacentFoes")!!.contains("both foes"))
         assertNull(spreadNote("normal"))
         assertNull(calcSupportNote(data, garchomp, move("scaleshot"))) // special moves are supported since Release B
-        assertEquals("The Damage Calc doesn't support this move yet.", calcSupportNote(data, data.speciesById.getValue("incineroar"), move("lowkick")))
+        assertEquals("The Damage Calc doesn't support this move yet.", calcSupportNote(data, data.speciesById.getValue("machamp"), move("counter")))
+        assertNull(calcSupportNote(data, data.speciesById.getValue("incineroar"), move("lowkick"))) // weight moves are supported now
         assertNull(calcSupportNote(data, garchomp, move("earthquake")))
         assertNull(calcSupportNote(data, garchomp, move("protect"))) // status moves never reach the calc
     }
