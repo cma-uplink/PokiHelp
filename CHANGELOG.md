@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
 - Move and ability pop-ups in the Dex now use the app's square-cornered sheet.
 - Smarter search on Home and in the Dex: small typos still find the right Pokémon ("garchmp", "charizrd", "pikchu"), with exact matches shown first. Type filters straight into the box, like "type:fire speed>100 move:protect ability:intimidate", or use the new Filters button in the Dex to add stat, move and ability filters. On Home, a filtered search shows the strongest matches first, says how many there are, and has an "Open in Dex" link for the full list. Active filters show as chips you can tap to remove, and the box remembers your last 8 searches (with Clear all).
