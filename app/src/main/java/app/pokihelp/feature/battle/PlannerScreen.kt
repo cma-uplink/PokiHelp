@@ -71,7 +71,7 @@ import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.ui.LocalAppContainer
 
 /** Gates the bring-4 planner and meta check (H13). SP5 sets it to true in its last commit. */
-const val BATTLE_READY = false
+const val BATTLE_READY = true
 
 const val BUILDS_NOTE = "Their builds: sample sets when known, otherwise a typical build."
 
