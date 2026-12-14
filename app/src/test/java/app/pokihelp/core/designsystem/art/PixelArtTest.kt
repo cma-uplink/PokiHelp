@@ -11,7 +11,7 @@ import org.junit.Test
 
 class PixelArtTest {
     @Test fun allIconsAre16x16WithPaths() {
-        assertEquals(41, PixelIcons.all.size)
+        assertEquals(43, PixelIcons.all.size) // 41 + the nature arrows
         PixelIcons.all.forEach { (name, v) ->
             assertEquals(name, 16f, v.viewportWidth, 0f)
             assertEquals(name, 16f, v.viewportHeight, 0f)

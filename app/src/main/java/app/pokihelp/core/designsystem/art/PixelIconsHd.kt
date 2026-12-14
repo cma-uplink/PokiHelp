@@ -228,6 +228,11 @@ internal object PixelIconsHd {
     val chevronRight by lazy { u3("chevron-right", transpose(chevronSkeleton)) }
     val chevronUp by lazy { u3("chevron-up", chevronSkeleton.reversed()) }
 
+    /** Solid up arrow: a 12px-long head and an 8px shaft (nature raise mark). */
+    private val arrowUpMask by lazy { val a = arrow(28, 24, 8, 12); shape(24, 28) { x, y -> a(27 - y, x) } }
+    val arrowUp by lazy { u("arrow-up", arrowUpMask) }
+    val arrowDown by lazy { u("arrow-down", arrowUpMask.reversed()) }
+
     val star by lazy { u("star", PixelArt.strokeShape(28, 28, 3, starMask(28))) }
 
     /** Eight 3px rays around a solid core. */
@@ -387,7 +392,7 @@ internal object PixelIconsHd {
             "starFilled" to starFilled, "calc" to calc, "compare" to compare, "swap" to swap, "refresh" to refresh,
             "copy" to copy, "cross" to cross, "plus" to plus, "minus" to minus, "info" to info,
             "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "settings" to settings,
-            "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp,
+            "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown,
             "star" to star, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
             "gift" to gift, "download" to download, "eyeOff" to eyeOff, "user" to user, "news" to news, "trophy" to trophy,

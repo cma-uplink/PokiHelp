@@ -157,6 +157,13 @@ object PixelIcons {
     val chevronUp by lazy {
         b("chevron-up", "....###....", "...##.##...", "..##...##..", ".##.....##.", "##.......##")
     }
+    /** Solid up arrow: the nature picker's raised-stat mark (tinted by callers, always beside the stat's name). */
+    val arrowUp by lazy { i("arrow-up", ARROW_UP) }
+    val arrowDown by lazy { i("arrow-down", ARROW_UP.reversed()) }
+    private val ARROW_UP = listOf(
+        ".....##.....", "....####....", "...######...", "..########..", ".##########.", "############",
+        "....####....", "....####....", "....####....", "....####....", "....####....", "....####....",
+    )
     val download by lazy {
         b("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
             "....###....", ".....#.....", "...........", "#.........#", "#.........#", "###########")
@@ -247,7 +254,7 @@ object PixelIcons {
             "settings" to settings, "back" to back, "starFilled" to starFilled, "star" to star, "compare" to compare,
             "swap" to swap, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,
-            "chevronRight" to chevronRight, "chevronUp" to chevronUp, "download" to download, "refresh" to refresh, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
+            "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars,
         )
