@@ -10,7 +10,9 @@ import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.TeamsState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -72,6 +74,7 @@ class HistoryViewModelTest {
         assertEquals(listOf(Team("t", "Old", listOf(TeamSlot("garchomp")), folder = "Rain")), applied)
         assertEquals(listOf("before-restore", "restore", "before-restore", "restore"), store.versions("t").first().versions.map { it.kind })
         collector.cancel()
+        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire on Main after resetMain
     }
 
     @Test fun restoringTheSameTeamChangesNothing() = runBlocking {
@@ -85,6 +88,7 @@ class HistoryViewModelTest {
         assertEquals("This version is the same as the team now.", message.await())
         assertEquals(emptyList<Team>(), applied)
         collector.cancel()
+        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire on Main after resetMain
     }
 
     /** state is WhileSubscribed: keep one subscriber so it stays up. */

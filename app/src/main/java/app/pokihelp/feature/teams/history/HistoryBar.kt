@@ -30,7 +30,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelSurface
 
 /** Gates undo, redo and team history (H14-H15). SP6 sets it to true in its last commit. */
-const val HISTORY_READY = false
+const val HISTORY_READY = true
 
 /** H14, the editor header: Undo and Redo icon buttons and a "History" button (clock + word), on their own line. */
 @Composable
