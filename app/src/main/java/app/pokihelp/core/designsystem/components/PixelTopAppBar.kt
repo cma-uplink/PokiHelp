@@ -38,7 +38,7 @@ import app.pokihelp.core.designsystem.pokiType
 fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
     widthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) widthsPx.lastIndex else it }
 
-/** M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 700 title as written (22sp, stepping down to 18sp). */
+/** M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 600 title as written (19sp, stepping down to 16sp). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: ImageVector? = null, navigationIcon: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {

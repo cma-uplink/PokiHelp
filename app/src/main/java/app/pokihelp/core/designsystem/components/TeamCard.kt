@@ -34,7 +34,7 @@ import app.pokihelp.core.designsystem.rememberFeedback
 
 data class TeamMember(val spriteId: String?, val primaryType: String, val name: String)
 
-/** Card with the team name (Inter Bold 17), score (Departure Mono 22) and six sprite slots. */
+/** Card with the team name (Inter 600 15), score (Departure Mono 18) and six sprite slots. */
 @Composable
 fun TeamCard(
     name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,

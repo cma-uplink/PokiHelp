@@ -23,7 +23,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.Feedback
 
 /**
- * 32dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
+ * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
  * the night glow. [leading] (an icon, decorative) sits before the label, after the check.
  */
 @Composable
@@ -40,7 +40,7 @@ fun PixelFilterChip(
         toggleState = androidx.compose.ui.state.ToggleableState(selected), feedback = Feedback.Select,
     ) {
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
-        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(12.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
             leading?.invoke()
             PixelText(label, maxLines = Int.MAX_VALUE)

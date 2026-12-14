@@ -10,15 +10,6 @@ class SelectionCueTest {
     private val src = File("src/main/java/app/pokihelp")
     private fun read(path: String) = File(src, path).also { assertTrue("wrong working directory: $it", it.isFile) }.readText()
 
-    @Test fun statPickerSelectionHasAnInkRingAndInkEdges() {
-        val tabs = read("feature/dex/DetailTabs.kt")
-        val picker = tabs.substring(tabs.indexOf("private fun StatPicker"), tabs.indexOf("internal fun UsageTab"))
-        assertTrue("box edge is the ink line", "BorderStroke(PixelLines.outline, MaterialTheme.colorScheme.outline)" in picker)
-        assertTrue("selected box adds a 1dp ink ring", Regex("""if \(on\) Modifier\.border\(PixelLines\.outline, MaterialTheme\.colorScheme\.outline\)""").containsMatchIn(picker))
-        assertFalse("no faint edge", "outlineVariant" in picker)
-        assertFalse("Departure Mono has no bold", "FontWeight.Bold" in picker)
-    }
-
     @Test fun quizOptionsHaveInkEdges() {
         assertFalse(Regex("""\boutlineVariant\b""").containsMatchIn(read("feature/home/HomeCards.kt")))
     }

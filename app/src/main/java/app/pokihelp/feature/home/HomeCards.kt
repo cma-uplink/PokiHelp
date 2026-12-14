@@ -1,5 +1,8 @@
 package app.pokihelp.feature.home
 
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.rememberLazyListState
 import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -160,9 +163,9 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
             Text(
                 buildAnnotatedString {
                     append("How effective is ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(quiz.attackType) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(quiz.attackType) }
                     append(" against ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(quiz.defender.name) }
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(quiz.defender.name) }
                     append(" (${quiz.defender.types.joinToString("/")})?")
                 },
                 // One step smaller on narrow windows so the question stays within two lines.
@@ -310,12 +313,12 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
 
 class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit)
 
-private val QUICK_PIXEL_STEPS = listOf(14, 13, 12, 11)
+private val QUICK_PIXEL_STEPS = listOf(13, 12, 11)
 private val TOOL_GAP = 6.dp
 /** Tile chrome on each side of the label: 1dp border + 4dp padding, plus 1dp spare. */
 private val TOOL_SIDE = 6.dp
 
-/** Label style (first = biggest label step, last = small Inter bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
+/** Label style (first = biggest label step, last = small Inter semibold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */
 internal fun quickToolFit(widestLabelPx: List<Int>, labelRoomPx: Int): Pair<Int, Boolean> {
     val i = firstFitting(widestLabelPx, labelRoomPx)
     return if (i >= 0) i to false else widestLabelPx.lastIndex to true
@@ -327,9 +330,9 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Biggest first: the label stepping 14 -> 13 -> 12 -> 11, then small Inter bold. Each label is measured as it renders.
+    // Biggest first: the label stepping 13 -> 12 -> 11, then small Inter semibold. Each label is measured as it renders.
     val styles = remember(t) {
-        QUICK_PIXEL_STEPS.map { t.label.scaledBy(it / LabelSp) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+        QUICK_PIXEL_STEPS.map { t.label.scaledBy(it / LabelSp) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val roomPx = with(density) {
@@ -410,7 +413,16 @@ private fun NewTeamTile(onClick: () -> Unit) {
     }
 }
 
-private val SHELF_ITEM_WIDTH = 104.dp
+private val SHELF_ITEM_WIDTH = 80.dp
+
+/**
+ * (tiles per view, tile width px): as many tiles of at least [minTilePx] as fit [availPx] with [gapPx] gaps, stretched to fill it
+ * exactly, so the shelf at rest never shows a tile cut at the edge. At least one tile.
+ */
+internal fun shelfColumns(availPx: Int, minTilePx: Int, gapPx: Int): Pair<Int, Int> {
+    val n = ((availPx + gapPx) / (minTilePx + gapPx).coerceAtLeast(1)).coerceAtLeast(1)
+    return n to (availPx - gapPx * (n - 1)) / n
+}
 
 /** Name style and item width for a shelf item: the biggest style whose widest word fits the base width, else the smallest style with the item widened to that word. */
 internal fun shelfNameFit(widestWordPx: List<Int>, basePx: Int): Pair<Int, Int> {
@@ -422,7 +434,10 @@ internal fun shelfNameFit(widestWordPx: List<Int>, basePx: Int): Pair<Int, Int> 
 internal fun shelfWidest(perNameWidestPx: List<List<Int>>): List<Int> =
     perNameWidestPx.first().indices.map { i -> perNameWidestPx.maxOf { it[i] } }
 
-/** Recent / Favourites switch, then a row of sprites with names (start-aligned, wrapping only at spaces and after hyphens, never truncated). */
+/**
+ * Recent / Favourites switch, then a row of sprites with names (start-aligned, wrapping only at spaces and after hyphens, never
+ * truncated). The row shows whole tiles only: equal tiles fill the width and a fling snaps to a tile.
+ */
 @Composable
 fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -430,8 +445,8 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Name styles, biggest first; 14sp bold body is the floor. One style for the whole list, so names look alike.
-    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold)) }
+    // Name styles, biggest first; 14sp medium body is the floor. One style for the whole list, so names look alike.
+    val styles = remember(t) { listOf(t.bodyLarge.copy(fontWeight = FontWeight.Medium), t.body.copy(fontWeight = FontWeight.Medium)) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SegmentedControl(listOf("Recent", "Favourites"), tab, { tab = it }, Modifier.padding(horizontal = pad).fillMaxWidth())
         if (list.isEmpty()) {
@@ -444,10 +459,17 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
                 val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
                 shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
             }
-            LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Whole tiles only: the visible width splits into equal tiles, and a fling snaps to a tile edge.
+            val (_, tilePx) = with(density) { shelfColumns((maxWidth - pad * 2).roundToPx(), widthPx, Spacing.sm.roundToPx()) }
+            val shelf = rememberLazyListState()
+            LazyRow(
+                state = shelf, flingBehavior = rememberSnapFlingBehavior(shelf, SnapPosition.Start),
+                contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
             items(list, key = { it.id }) { s ->
                 Column(
-                    Modifier.width(with(density) { widthPx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
+                    Modifier.width(with(density) { tilePx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
                         .padding(vertical = Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
@@ -456,6 +478,7 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
                         breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start,
                     )
                 }
+            }
             }
             }
         }

@@ -17,13 +17,13 @@ import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiColors
 
-/** Handoff StatBar: 12dp block bar, [base] in [color] (type accent at call sites), the SP gain up to [value] in success. */
+/** Handoff StatBar: 10dp block bar (density pass; was 12), [base] in [color] (type accent at call sites), the SP gain up to [value] in success. */
 @Composable
 fun StatBar(base: Int, value: Int, modifier: Modifier = Modifier, max: Int = 255, color: Color = MaterialTheme.colorScheme.primary) {
     require(max > 0)
     val c = MaterialTheme.colorScheme
     val gain = MaterialTheme.pokiColors.success
-    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+    Canvas(modifier.fillMaxWidth().height(10.dp)) {
         drawBlockBar(minOf(base, value).toFloat() / max, value.toFloat() / max, color, gain, c.surfaceContainerHighest, c.outline)
     }
 }

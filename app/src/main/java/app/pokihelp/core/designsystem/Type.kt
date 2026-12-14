@@ -23,7 +23,7 @@ private fun variable(res: Int, w: Int) =
 object PokiFonts {
     val DepartureMono = FontFamily(Font(R.font.departure_mono, FontWeight.Normal))
     val JetBrainsMono = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.jetbrains_mono, it) })
-    val Inter = FontFamily(listOf(400, 600, 700).map { variable(R.font.inter, it) })
+    val Inter = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.inter, it) })
 }
 
 private const val Tnum = "tnum"
@@ -40,7 +40,9 @@ private fun inter(w: Int, size: Int, lh: Int) = TextStyle(
 
 /**
  * HD type roles (spec H1 §1): [label] for buttons, chips, tabs, segmented, nav and badges; [eyebrow] for section headers
- * (callers show it in caps); [title] for top bar, sheet and screen headings; [headline] and [display]. Numbers, table and body unchanged.
+ * (callers show it in caps); [title] for top bar, sheet and screen headings; [headline] and [display].
+ * Density pass: headings are Inter 600 (not 700) and one size step smaller; [number22] and [number44] keep their names
+ * (many callers) but are now 18 and 30sp. Body stays 14sp.
  */
 @Immutable
 data class PokiTypography(
@@ -50,22 +52,22 @@ data class PokiTypography(
 ) {
     companion object {
         val Default = PokiTypography(
-            label = departure(14, lineHeight = 16).copy(letterSpacing = 0.02.em),
-            eyebrow = departure(13, lineHeight = 16).copy(letterSpacing = 0.08.em),
-            title = inter(700, 22, 28), headline = inter(700, 28, 34), display = inter(700, 40, 46),
-            number22 = departure(22), number44 = departure(44),
+            label = departure(LabelSp.toInt(), lineHeight = 16).copy(letterSpacing = 0.01.em),
+            eyebrow = departure(12, lineHeight = 16).copy(letterSpacing = 0.06.em),
+            title = inter(600, TitleSp.toInt(), 24), headline = inter(600, 23, 28), display = inter(600, 30, 36),
+            number22 = departure(18), number44 = departure(30),
             table14 = TextStyle(
                 fontFamily = PokiFonts.JetBrainsMono, fontSize = 14.sp, lineHeight = 20.sp,
                 fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
             ),
-            cardTitle = inter(700, 17, 24), bodyLarge = inter(400, 16, 24), body = inter(400, 14, 20),
-            caption = inter(600, 12, 16),
+            cardTitle = inter(600, 15, 20), bodyLarge = inter(400, 15, 22), body = inter(400, 14, 20),
+            caption = inter(500, 12, 16),
         )
     }
 }
 
 /** [PokiTypography.label]'s size at font 1.0. Label step-down lists are written in sp and divide by this. */
-const val LabelSp = 14f
+const val LabelSp = 13f
 
 /** Largest font scale the chrome roles (label, eyebrow, title) follow; everything else keeps the full user scale. */
 const val ChromeMaxFontScale = 1.15f
@@ -83,8 +85,11 @@ fun PokiTypography.withChromeScale(k: Float): PokiTypography {
     return copy(label = label.k(), eyebrow = eyebrow.k(), title = title.k())
 }
 
-/** Top bar title fit (spec §1): the title, then Inter 700 18sp when it does not fit. */
-val PokiTypography.titleSteps: List<TextStyle> get() = listOf(title, title.scaledBy(18f / 22f))
+/** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
+const val TitleSp = 19f
+
+/** Top bar title fit (spec §1): the title, then Inter 600 16sp when it does not fit. */
+val PokiTypography.titleSteps: List<TextStyle> get() = listOf(title, title.scaledBy(16f / TitleSp))
 
 val LocalPokiTypography = staticCompositionLocalOf { PokiTypography.Default }
 

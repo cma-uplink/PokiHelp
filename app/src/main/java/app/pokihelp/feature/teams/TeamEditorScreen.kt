@@ -303,10 +303,10 @@ private fun SlotEditor(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
@@ -340,7 +340,7 @@ private fun SlotEditor(
                 PixelText("Level ${state.level} stats")
                 val measurer = rememberTextMeasurer()
                 val density = LocalDensity.current
-                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(18f / 22f), t.table14) }
+                val numberStyles = remember(t) { listOf(t.number22, t.number22.scaledBy(15f / 18f), t.table14) }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val availablePx = with(density) { maxWidth.roundToPx() }
                     val gapPx = with(density) { Spacing.xs.roundToPx() }

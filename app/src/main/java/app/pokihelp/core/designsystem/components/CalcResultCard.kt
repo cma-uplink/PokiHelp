@@ -85,8 +85,8 @@ fun CalcResultCard(
             shape = PixelShapes.c6, fill = c.primaryContainer, borderColor = c.outline, shadowColor = ext.cardShadow,
             shadowOffset = 4.dp, bevel = true, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(4.dp), ramp = slabRampFor(c.primaryContainer),
-        ).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        ).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onPrimaryContainer)

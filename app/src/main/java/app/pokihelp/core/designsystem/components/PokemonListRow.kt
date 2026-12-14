@@ -46,7 +46,10 @@ import app.pokihelp.core.data.Species
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
 
-/** 56dp row: sprite tile with pedestal, Departure Mono number, Inter Bold name, type chips, optional value (e.g. BST). */
+/** Gap between the sprite, the text column and the value. */
+private val ROW_GAP = 10.dp
+
+/** 56dp row: 40dp sprite tile, small muted dex number, Inter 600 name, small type chips, optional inline value ("600 BST"). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
@@ -59,7 +62,7 @@ fun PokemonListRow(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Name styles, biggest first: the card title, then a 14sp bold body step.
-    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold)) }
+    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold)) }
     val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) { rowMeasure(name, number, types, trailingValue, trailingLabel, t, density, measurer) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
@@ -69,28 +72,22 @@ fun PokemonListRow(
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
             contentAlignment = Alignment.CenterStart,
         ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             Box {
                 SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, spriteModifier, contentDescription = null)
                 if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(number.toString(), Modifier.alignByBaseline(), style = t.number22, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(number.toString(), Modifier.alignByBaseline(), style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
                     Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start)
                 }
                 // FlowRow: a second type wraps to its own line instead of being ellipsized.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
-                if (trailingBelow) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(trailingValue!!, style = t.number22)
-                    if (trailingLabel != null) Text(trailingLabel, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel)
             }
-            if (trailingValue != null && !trailingBelow) Column(horizontalAlignment = Alignment.End) {
-                Text(trailingValue, style = t.number22)
-                if (trailingLabel != null) Text(trailingLabel, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel)
         }
         // Last in the merged row, so TalkBack reads "..., owned".
         if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
@@ -107,20 +104,29 @@ private fun OwnedBadge(modifier: Modifier) = Box(
 
 private val OWNED_GOLD = Color(0xFFFFC83D)
 
+/** "600 BST" on one baseline: a small tabular value and its muted pixel label. */
+@Composable
+private fun TrailingValue(value: String, label: String?) {
+    val t = MaterialTheme.pokiType
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(value, Modifier.alignByBaseline(), style = t.table14, fontWeight = FontWeight.Medium)
+        if (label != null) Text(label, Modifier.alignByBaseline(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 internal class RowMeasure(val widest: List<Int>, val numberPx: Int, val trailingPx: Int, val chipsPx: Int)
 
-internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.Bold))
+internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
 
 internal fun rowMeasure(
     name: String, number: Int, types: List<String>, trailingValue: String?, trailingLabel: String?,
     t: PokiTypography, density: Density, measurer: TextMeasurer,
 ): RowMeasure {
     val widest = rowStyles(t).map { st -> nameWords(name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
-    val numberPx = measurer.measure(number.toString(), t.number22, softWrap = false, maxLines = 1).size.width
-    val trailingPx = if (trailingValue == null) 0 else maxOf(
-        measurer.measure(trailingValue, t.number22, softWrap = false, maxLines = 1).size.width,
-        trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width } ?: 0,
-    )
+    val numberPx = measurer.measure(number.toString(), t.table14, softWrap = false, maxLines = 1).size.width
+    // Value and label sit side by side, 4dp apart.
+    val trailingPx = if (trailingValue == null) 0 else measurer.measure(trailingValue, t.table14.copy(fontWeight = FontWeight.Medium), softWrap = false, maxLines = 1).size.width +
+        (trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width + with(density) { 4.dp.toPx() }.toInt() } ?: 0)
     // Chip: uppercase pixel label plus 6dp padding, a 1dp border and 1dp spare each side (an honest upper bound); 6dp between chips.
     val chipsPx = with(density) {
         types.sumOf { measurer.measure(it.uppercase(), t.label, softWrap = false, maxLines = 1).size.width + 16.dp.toPx().toInt() } + 6.dp.toPx().toInt() * (types.size - 1).coerceAtLeast(0)
@@ -130,9 +136,9 @@ internal fun rowMeasure(
 
 /** Where the name and the value go in a row [rowPx] wide. [forceBelow] drops the value under the name for every row of a list. */
 internal fun rowPlacement(m: RowMeasure, rowPx: Int, density: Density, forceBelow: Boolean = false): NamePlacement {
-    // sprite 48 + gap 12 before the text column, gap 12 before the trailing column, gap 8 after the number.
-    val spritePx = with(density) { (Dense.listSprite + 12.dp).toPx() }.toInt()
-    val gapPx = with(density) { 12.dp.toPx() }.toInt()
+    // sprite + gap before the text column, gap before the trailing column, 8dp after the number.
+    val spritePx = with(density) { (Dense.listSprite + ROW_GAP).toPx() }.toInt()
+    val gapPx = with(density) { ROW_GAP.toPx() }.toInt()
     val textPx = rowPx - spritePx
     val numberGapPx = m.numberPx + with(density) { 8.dp.toPx() }.toInt()
     val besideTextPx = textPx - m.trailingPx - gapPx

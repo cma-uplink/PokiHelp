@@ -66,6 +66,9 @@ fun rollGroups(d: MoveDamage): List<RollGroup> = when {
     else -> d.hits.mapIndexed { i, h -> RollGroup("Hit ${i + 1}", h.rolls) }
 }
 
+/** The folded row that opens [CALC_FOOTNOTE]. */
+const val FOOTNOTE_TITLE = "What the calc doesn't count"
+
 /** What the calc still does not model, under the Damage tab. */
 const val CALC_FOOTNOTE = "Not modelled: damage assumes full HP; abilities other than Intimidate are not applied; Levitate and Air Balloon " +
     "are not applied; accuracy is not applied (multi-hit moves use the hit count you set). Knock Off, Hex and Acrobatics ignore their " +

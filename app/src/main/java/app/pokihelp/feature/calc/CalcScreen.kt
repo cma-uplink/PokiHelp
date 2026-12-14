@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.animation.AnimatedVisibility
+import app.pokihelp.core.designsystem.pokiExpandEnter
+import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -182,10 +185,7 @@ fun CalcContent(
                     )
                     PixelButton("Save", actions::onSave, Modifier.weight(1f), icon = PixelIcons.starFilled)
                 }
-                Text(
-                    CALC_FOOTNOTE,
-                    card.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                CalcFootnote(card)
             }
         }
     }
@@ -194,6 +194,18 @@ fun CalcContent(
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
         Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null })
         null -> {}
+    }
+}
+
+/** The long "not modelled" note, folded into one row that opens on tap. */
+@Composable
+private fun CalcFootnote(modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        ExpandRow(FOOTNOTE_TITLE, open, { open = !open }, "what the calc doesn't count")
+        AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
+            Text(CALC_FOOTNOTE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

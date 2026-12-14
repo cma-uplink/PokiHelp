@@ -54,22 +54,23 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             VoxelIcon(VoxelIcons.types, null)
-            Column(Modifier.weight(1f)) {
+            // "Field  Doubles · Sun" on one line when it fits; the summary drops below as a whole when it does not.
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 Text(fieldSummary(field, inputs.tailwind, inputs.trickRoom), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
         // Presets stay visible while the card is collapsed (spec 3).
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             items(FieldPreset.entries) { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }) }
             item { PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary) }
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ChoiceChips("Weather", Weather.entries, field.weather) { actions.onField(field.copy(weather = it)) }
                 ChoiceChips("Terrain", Terrain.entries, field.terrain) { actions.onField(field.copy(terrain = it)) }
-                Text("Screens", style = MaterialTheme.typography.labelLarge)
+                Text("Screens", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToggleChip("Reflect", field.reflect) { actions.onField(field.copy(reflect = it)) }
                     ToggleChip("Light Screen", field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
@@ -90,8 +91,8 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T : Enum<T>> ChoiceChips(title: String, options: List<T>, selected: T, onSelect: (T) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge)
+    Column {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { o -> ToggleChip(enumLabel(o), o == selected) { onSelect(o) } }
         }
