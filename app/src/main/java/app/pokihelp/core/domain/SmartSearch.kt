@@ -50,6 +50,15 @@ fun matchRank(name: String, q: String): Int? = when {
     else -> prefixDistance(q, name, maxEdits(q.length))?.let { 3 + it }
 }
 
+// shortcut: grows with every distinct game-data name (about 1,500 per data version), never with queries; fine for a session.
+private val NAME_CACHE = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/** [normalizeForSearch] for game-data names (species, moves, abilities, items, types), cached so a keystroke never redoes them. */
+fun normalizedName(name: String): String = NAME_CACHE.getOrPut(name) { normalizeForSearch(name) }
+
+/** Pokémon the Dex lists: legal, without battle-only formes (Megas stay). */
+val Species.inDex: Boolean get() = status == "legal" && !isBattleOnly
+
 /** True for exact, prefix and substring matches; false for typo matches. */
 fun isDirect(rank: Int): Boolean = rank <= 2
 
@@ -57,7 +66,7 @@ fun isDirect(rank: Int): Boolean = rank <= 2
 private fun <T> bestMatch(items: List<T>, value: String, name: (T) -> String): T? {
     val q = normalizeForSearch(value)
     if (q.isEmpty()) return null
-    return items.mapNotNull { item -> matchRank(normalizeForSearch(name(item)), q)?.let { Triple(it, name(item).length, item) } }
+    return items.mapNotNull { item -> matchRank(normalizedName(name(item)), q)?.let { Triple(it, name(item).length, item) } }
         .minWithOrNull(compareBy({ it.first }, { it.second }))?.third
 }
 
@@ -78,15 +87,18 @@ private val STAT_WORDS = mapOf(
     "spe" to SearchStat.SPE, "speed" to SearchStat.SPE, "bst" to SearchStat.BST, "total" to SearchStat.BST,
 )
 
-/** One filter found in the query. [raw] is its exact text, so removing its chip removes just that. */
+/** One filter found in the query. [raw] is its exact text and [range] where it sits, so removing its chip removes just that one. */
 sealed interface QueryFilter {
     val raw: String
-    data class Type(override val raw: String, val type: String) : QueryFilter
-    data class StatCompare(override val raw: String, val stat: SearchStat, val op: String, val value: Int) : QueryFilter
-    data class Learns(override val raw: String, val move: Move) : QueryFilter
-    data class HasAbility(override val raw: String, val ability: Ability) : QueryFilter
+    val range: IntRange
+    data class Type(override val raw: String, val type: String, override val range: IntRange = IntRange.EMPTY) : QueryFilter
+    data class StatCompare(
+        override val raw: String, val stat: SearchStat, val op: String, val value: Int, override val range: IntRange = IntRange.EMPTY,
+    ) : QueryFilter
+    data class Learns(override val raw: String, val move: Move, override val range: IntRange = IntRange.EMPTY) : QueryFilter
+    data class HasAbility(override val raw: String, val ability: Ability, override val range: IntRange = IntRange.EMPTY) : QueryFilter
     /** A value nothing matched: shown as a warning chip and ignored. */
-    data class Unknown(override val raw: String, val what: String, val value: String) : QueryFilter
+    data class Unknown(override val raw: String, val what: String, val value: String, override val range: IntRange = IntRange.EMPTY) : QueryFilter
 }
 
 fun QueryFilter.matches(s: Species): Boolean = when (this) {
@@ -108,45 +120,59 @@ val QueryFilter.label: String get() = when (this) {
     is QueryFilter.Unknown -> "Unknown $what: $value"
 }
 
-/** [text] is the name part (raw, not normalized); [filters] are in the order typed. */
-data class ParsedQuery(val text: String, val filters: List<QueryFilter>) {
+/**
+ * [text] is the name part (raw, not normalized); [filters] are in the order typed. [pending] is true when a filter is still
+ * being typed ("spe >" with no number, a bare "type:"); that part is left out until it is complete.
+ */
+data class ParsedQuery(val text: String, val filters: List<QueryFilter>, val pending: Boolean = false) {
     val hasFilters: Boolean get() = filters.any { it !is QueryFilter.Unknown }
     fun matches(s: Species): Boolean = filters.all { it.matches(s) }
 }
 
-// Stat comparison (spaces around the sign allowed), key:"quoted value", key:value, or a plain word.
+private val STAT_ALT = STAT_WORDS.keys.sortedByDescending { it.length }.joinToString("|")
+
+// Stat comparison (spaces around the sign allowed), a stat and sign still missing its number, key:"quoted value",
+// key:value, or a plain word. An unclosed quote takes one word, like no quote, so it never swallows the rest.
 private val TOKEN = Regex(
-    """(?i)(?<![\w])(${STAT_WORDS.keys.sortedByDescending { it.length }.joinToString("|")})\s*(>=|<=|>|<|=)\s*(\d+)(?![\w])""" +
-        """|\b(type|move|ability):("[^"]*"?|\S*)|\S+""",
+    """(?i)(?<![\w])($STAT_ALT)\s*(>=|<=|>|<|=)\s*(\d+)(?![\w])""" +
+        """|(?<![\w])($STAT_ALT)\s*(>=|<=|>|<|=)(?!\s*\d)""" +
+        """|\b(type|move|ability):("[^"]*"|"?\S*)|\S+""",
 )
 
 fun parseQuery(raw: String, data: GameData): ParsedQuery {
     val words = mutableListOf<String>()
     val filters = mutableListOf<QueryFilter>()
+    var pending = false
     for (m in TOKEN.findAll(raw)) {
         val g = m.groupValues
+        val r = m.range
         when {
-            g[1].isNotEmpty() -> filters += QueryFilter.StatCompare(m.value, STAT_WORDS.getValue(g[1].lowercase()), g[2], g[3].toInt())
-            g[4].isNotEmpty() -> {
-                val value = g[5].trim('"').trim()
-                if (value.isEmpty()) continue // still typing "move:"
-                filters += when (g[4].lowercase()) {
-                    "type" -> bestMatch(ALL_TYPES, value) { it }?.let { QueryFilter.Type(m.value, it) }
-                    "move" -> bestMatch(data.moves, value) { it.name }?.let { QueryFilter.Learns(m.value, it) }
-                    else -> bestMatch(data.abilities, value) { it.name }?.let { QueryFilter.HasAbility(m.value, it) }
-                } ?: QueryFilter.Unknown(m.value, g[4].lowercase(), value)
+            g[1].isNotEmpty() -> filters += QueryFilter.StatCompare(m.value, STAT_WORDS.getValue(g[1].lowercase()), g[2], g[3].toInt(), r)
+            g[4].isNotEmpty() -> pending = true // "spe >" with the number still to come
+            g[6].isNotEmpty() -> {
+                val value = g[7].trim('"').trim()
+                if (value.isEmpty()) { pending = true; continue } // still typing "move:"
+                filters += when (g[6].lowercase()) {
+                    "type" -> bestMatch(ALL_TYPES, value) { it }?.let { QueryFilter.Type(m.value, it, r) }
+                    "move" -> bestMatch(data.moves, value) { it.name }?.let { QueryFilter.Learns(m.value, it, r) }
+                    else -> bestMatch(data.abilities, value) { it.name }?.let { QueryFilter.HasAbility(m.value, it, r) }
+                } ?: QueryFilter.Unknown(m.value, g[6].lowercase(), value, r)
             }
             else -> words += m.value
         }
     }
-    return ParsedQuery(words.joinToString(" "), filters)
+    return ParsedQuery(words.joinToString(" "), filters, pending)
 }
 
-/** The query without one filter's text, spaces tidied. */
-fun removeToken(query: String, raw: String): String {
-    val i = query.indexOf(raw)
-    if (i < 0) return query
-    return (query.substring(0, i) + " " + query.substring(i + raw.length)).trim().replace(Regex("\\s+"), " ")
+/**
+ * The query without [filter]'s text, spaces tidied. Cuts at the filter's own place, so "spe>100 spe>10" loses the right one;
+ * if the query changed since it was parsed, falls back to the first copy of its text.
+ */
+fun removeToken(query: String, filter: QueryFilter): String {
+    val r = filter.range
+    val at = if (!r.isEmpty() && r.last < query.length && query.substring(r) == filter.raw) r.first else query.indexOf(filter.raw)
+    if (at < 0) return query
+    return (query.substring(0, at) + " " + query.substring(at + filter.raw.length)).trim().replace(Regex("\\s+"), " ")
 }
 
 /** Appends a filter token the sheet built. */
@@ -155,5 +181,5 @@ fun addToken(query: String, token: String): String = (query.trim() + " " + token
 /** Species matching [parsed]: filters first, then the name text; each paired with its match rank. */
 fun matchSpecies(species: List<Species>, parsed: ParsedQuery): List<Pair<Species, Int>> {
     val q = normalizeForSearch(parsed.text)
-    return species.filter(parsed::matches).mapNotNull { s -> matchRank(normalizeForSearch(s.name), q)?.let { s to it } }
+    return species.filter(parsed::matches).mapNotNull { s -> matchRank(normalizedName(s.name), q)?.let { s to it } }
 }

@@ -81,13 +81,13 @@ const val SEARCH_HINT = "Try: type:fire speed>100 move:protect ability:intimidat
 /** Filters found in the query as chips; tapping one removes its text. Unknown values get a warning icon and word. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SearchFilterChips(filters: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, modifier: Modifier = Modifier) {
     if (filters.isEmpty()) return
     FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         filters.forEach { f ->
             val unknown = f is QueryFilter.Unknown
             PixelFilterChip(
-                f.label, false, { onRemove(f.raw) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f.raw) },
+                f.label, false, { onRemove(f) }, Modifier.asButton("Remove filter: ${f.label}") { onRemove(f) },
                 leading = { PixelIcon(if (unknown) PixelIcons.warn else PixelIcons.cross, null) },
             )
         }
@@ -135,8 +135,10 @@ fun SearchFilterSheet(data: GameData, onAdd: (String) -> Unit, onDismiss: () -> 
             Text("Add a filter", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             Text("You can also type filters in the search box. $SEARCH_HINT", style = MaterialTheme.pokiType.body)
             StatFilter(onAdd)
-            NamePicker("Learns a move", "Move name", data.moves.map { it.id to it.name }, onAdd, "move")
-            NamePicker("Has an ability", "Ability name", data.abilities.map { it.id to it.name }, onAdd, "ability")
+            val moves = remember(data) { data.moves.map { it.id to it.name } }
+            val abilities = remember(data) { data.abilities.map { it.id to it.name } }
+            NamePicker("Learns a move", "Move name", moves, onAdd, "move")
+            NamePicker("Has an ability", "Ability name", abilities, onAdd, "ability")
         }
     }
 }
@@ -163,6 +165,12 @@ private fun StatFilter(onAdd: (String) -> Unit) {
     val step = if (bst) 10 else 5
     val range = if (bst) 0..800 else 0..255
     Stepper(stat.label, value, { value = (value + it * step).coerceIn(range) }, range, signed = false)
+    // Common cut-offs in one tap; the stepper fine-tunes.
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        (if (bst) listOf(500, 550, 600) else listOf(80, 100, 120)).forEach { v ->
+            PixelFilterChip(v.toString(), value == v, { value = v }, Modifier.semantics { contentDescription = "Set ${stat.label} to $v" })
+        }
+    }
     PixelButton(
         "Add ${stat.label} ${if (atLeast) "≥" else "≤"} $value",
         { onAdd("${stat.token}${if (atLeast) ">=" else "<="}$value") }, Modifier.fillMaxWidth(),

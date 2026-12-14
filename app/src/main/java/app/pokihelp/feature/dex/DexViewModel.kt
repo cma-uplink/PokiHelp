@@ -14,6 +14,8 @@ class DexViewModel : ViewModel() {
     // Each tab searches different things, so switching clears the query.
     fun onTab(t: DexTab) = _filters.update { it.copy(tab = t, query = "") }
     fun onQuery(q: String) = _filters.update { it.copy(query = q) }
+    /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
+    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList()) }
     fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
     // Each tab keeps its own type filter, so nothing invisible carries over.
     fun onType(t: String) = _filters.update {

@@ -79,7 +79,12 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
+import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.addToken
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 
@@ -91,9 +96,11 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
 
 @Composable
-fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
+fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier, searchRequests: Flow<String> = emptyFlow()) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
+    // Home's "Open in Dex" hands its query over here.
+    LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
     val recents = rememberRecentSearches()
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
@@ -119,9 +126,11 @@ fun DexContent(
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
-    val rows = remember(data, f) { dexRows(data, f) }
     val pokemonTab = f.tab == DexTab.POKEMON
-    val filters = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data).filters else emptyList() }
+    // Parsed once per keystroke; only the Pokémon tab understands filters.
+    val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
+    val rows = remember(data, f, parsed) { dexRows(data, f, parsed) }
+    val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
     var filterSheet by rememberSaveable { mutableStateOf(false) }
     // A search counts as used when a Pokémon is opened from it.
@@ -138,9 +147,11 @@ fun DexContent(
                 f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f), onSearch = { onSearchUsed(f.query) },
                 onFocusChange = { focused = it },
             )
+            // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
+            DisposableEffect(Unit) { onDispose { focused = false } }
         }
         if (pokemonTab && focused && f.query.isEmpty()) {
-            RecentSearches(recentSearches, onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
+            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
         if (f.tab == DexTab.POKEMON) SegmentedControl(
@@ -150,7 +161,7 @@ fun DexContent(
         if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(
             ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type",
             // Stat, move and ability filters for people who do not know the typed syntax.
-            lead = if (pokemonTab) ({ PixelFilterChip("Filters", false, { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) }) }) else null,
+            lead = if (pokemonTab) ({ PixelFilterChip("Filters", filters.isNotEmpty(), { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) }) }) else null,
         )
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
             rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,

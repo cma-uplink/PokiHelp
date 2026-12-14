@@ -14,7 +14,7 @@ import app.pokihelp.core.domain.damage.offenseStat
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 
-/** Same ranking as global search: exact, then prefix, then substring; accent-insensitive. */
+/** Same ranking as global search: exact, then prefix, then substring, then small typos; accent-insensitive. */
 fun filterRoster(roster: List<Species>, query: String): List<Species> {
     val q = normalizeForSearch(query)
     return if (q.isEmpty()) roster else rankByName(roster, q, roster.size) { it.name }

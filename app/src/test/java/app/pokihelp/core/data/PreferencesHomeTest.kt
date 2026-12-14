@@ -57,6 +57,9 @@ class PreferencesHomeTest {
         p.addRecentSearch("   ") // blank is ignored
         p.addRecentSearch("q9")
         assertEquals(listOf("q9", "type:fire spe>100", "q8", "q7", "q6", "q5", "q4", "q3"), p.recentSearches.first())
+        p.addRecentSearch("Q8") // same search, other case: moves up with the new spelling
+        assertEquals(listOf("Q8", "q9", "type:fire spe>100"), p.recentSearches.first().take(3))
+        assertEquals(1, p.recentSearches.first().count { it.equals("q8", ignoreCase = true) })
         p.clearRecentSearches()
         assertEquals(emptyList<String>(), p.recentSearches.first())
     }

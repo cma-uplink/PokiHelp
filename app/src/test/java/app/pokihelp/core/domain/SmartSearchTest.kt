@@ -80,7 +80,7 @@ class SmartSearchTest {
 
     @Test fun unknownValuesAreFlaggedAndIgnored() {
         val p = parseQuery("move:zzzzz garchomp", data)
-        assertEquals(listOf(QueryFilter.Unknown("move:zzzzz", "move", "zzzzz")), p.filters)
+        assertEquals(listOf(QueryFilter.Unknown("move:zzzzz", "move", "zzzzz", 0..9)), p.filters)
         assertFalse(p.hasFilters)
         assertTrue(p.matches(TestData.gardevoir))
     }
@@ -101,10 +101,36 @@ class SmartSearchTest {
     @Test fun tokensAreAddedAndRemovedCleanly() {
         assertEquals("garchomp spe>=100", addToken("garchomp ", "spe>=100"))
         assertEquals("spe>=100", addToken("", "spe>=100"))
-        assertEquals("garchomp move:protect", removeToken("garchomp speed > 100  move:protect", "speed > 100"))
-        assertEquals("abc", removeToken("abc", "zzz"))
-        // The raw text of a parsed filter removes exactly that filter.
-        val q = "type:fire speed > 100 char"
-        assertEquals("type:fire char", removeToken(q, parseQuery(q, real).filters[1].raw))
+        val q = "garchomp speed > 100  move:protect"
+        assertEquals("garchomp move:protect", removeToken(q, parseQuery(q, real).filters[0]))
+        // Not in the query at all: unchanged.
+        assertEquals("abc", removeToken("abc", QueryFilter.Unknown("zzz", "move", "zzz")))
+    }
+
+    @Test fun removingCutsTheFiltersOwnPlaceNotTheFirstLookAlike() {
+        val q = "spe>100 spe>10"
+        val f = parseQuery(q, data).filters
+        assertEquals("spe>100", removeToken(q, f[1]))
+        assertEquals("spe>10", removeToken(q, f[0]))
+        // The query changed since parsing: falls back to the first copy of the text.
+        assertEquals("garchomp", removeToken("garchomp spe>10", f[1]))
+    }
+
+    @Test fun anUnclosedQuoteTakesOneWordAndLeavesTheRest() {
+        val p = parseQuery("move:\"close com garchomp", real)
+        assertEquals(listOf("Learns Close Combat"), p.filters.map { it.label })
+        assertEquals("com garchomp", p.text)
+    }
+
+    @Test fun halfTypedFiltersArePendingAndLeftOut() {
+        for (q in listOf("spe >", "spe>=", "speed > ", "type:", "move:\"")) {
+            val p = parseQuery(q, data)
+            assertTrue(q, p.pending)
+            assertTrue(q, p.filters.isEmpty() && p.text.isEmpty())
+        }
+        val p = parseQuery("type:ground atk >", data)
+        assertTrue(p.pending)
+        assertEquals(listOf("Ground type"), p.filters.map { it.label })
+        assertFalse(parseQuery("spe>1", data).pending)
     }
 }

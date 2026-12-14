@@ -228,6 +228,8 @@ fun PokiHelpAppUi(container: AppContainer) {
     val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
     // Teams' "Open in calc" hands over the whole set the same way.
     val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
+    // Home's "Open in Dex" hands its search query to the Dex tab the same way.
+    val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
 
@@ -321,6 +323,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                             onOpenCalc = { goTop(Routes.CALC) }, // the Calc VM restores the saved calc itself
                                             onOpenSpeed = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                             onOpenTypeChart = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.TYPE_CHART) { launchSingleTop = true } },
+                                            onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -330,7 +333,7 @@ fun PokiHelpAppUi(container: AppContainer) {
                                     data?.let {
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
-                                        })
+                                        }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() })
                                     } ?: LoadingSkeleton()
                                 }
                             } }

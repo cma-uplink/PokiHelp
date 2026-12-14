@@ -29,7 +29,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.removeToken
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.feature.dex.RecentSearches
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.rememberRecentSearches
@@ -89,6 +92,7 @@ fun HomeScreen(
     onOpenSpeed: () -> Unit,
     onOpenTypeChart: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenDexSearch: (String) -> Unit = {},
 ) {
     val container = LocalAppContainer.current
     val vm: HomeViewModel = viewModel(
@@ -118,7 +122,7 @@ fun HomeScreen(
         onOpenRegulation, onMessage, focus, modifier,
         onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
         onOpenCalc = onOpenCalc, onOpenSpeed = onOpenSpeed, onOpenTypeChart = onOpenTypeChart,
-        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear,
+        recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
     )
 }
 
@@ -143,6 +147,7 @@ fun HomeContent(
     recentSearches: List<String> = emptyList(),
     onSearchUsed: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
+    onOpenDexSearch: (String) -> Unit = {},
 ) {
     val pad = screenPadding()
     var focused by remember { mutableStateOf(false) }
@@ -169,7 +174,10 @@ fun HomeContent(
                 if (r != null && r.filters.isNotEmpty()) item { SearchFilterChips(r.filters, { onQuery(removeToken(state.query, it)) }, h) }
                 if (r != null && r.isEmpty) item {
                     EmptyState(BittoPose.NoResults, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
-                } else if (r != null) searchGroups(r, h, { id -> onSearchUsed(state.query); onOpenPokemon(id) }) { onMessage("Details arrive with the Dex") }
+                } else if (r != null) searchGroups(
+                    r, h, { id -> onSearchUsed(state.query); onOpenPokemon(id) },
+                    onOpenDex = { onSearchUsed(state.query); onOpenDexSearch(state.query) },
+                ) { onMessage("Details arrive with the Dex") }
                 return@LazyColumn
             }
             item { RegulationStrip(state.regulation, state.rules, onOpenRegulation, h) }
@@ -227,15 +235,26 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onTap: () -> Unit) {
+/** "Pokémon · 20 of 64" when the group was cut to its limit. */
+internal fun speciesCountLabel(r: SearchResults): String =
+    "Pokémon · " + if (r.speciesTotal > r.species.size) "${r.species.size} of ${r.speciesTotal}" else "${r.species.size}"
+
+private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
+    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onTap: () -> Unit,
+) {
     if (r.species.isNotEmpty()) item {
-        SectionCard("Pokémon · ${r.species.size}", h) {
+        SectionCard(speciesCountLabel(r), h) {
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     Text(breakAfterHyphen(s.name), Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
+            }
+            // A filtered search lists every match in the Dex, with its sort and type chips.
+            if (r.filters.any { it !is QueryFilter.Unknown }) ResultRow(onOpenDex) {
+                PixelIcon(PixelIcons.chevronRight, null)
+                Text("Open in Dex", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

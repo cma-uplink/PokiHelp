@@ -72,5 +72,10 @@ class DexListLogicTest {
         assertEquals(listOf("garchomp"), legalSpecies(data, DexFilters(query = "move:earthquake")).map { it.id })
         assertEquals(listOf("gardevoir"), legalSpecies(data, DexFilters(query = "type:fairy spa>100")).map { it.id })
         assertEquals(listOf("earthquake"), filterMoves(data.moves, DexFilters(query = "earthqake")).map { it.id })
+        // A half-typed filter is left out, so the list stays whole instead of showing nothing.
+        assertEquals(4, legalSpecies(data, DexFilters(query = "spe >")).size)
+        val vm = DexViewModel()
+        vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
+        assertEquals(DexFilters(tab = DexTab.POKEMON, query = "type:fire"), vm.filters.value)
     }
 }

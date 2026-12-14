@@ -60,7 +60,11 @@ class Preferences(private val store: DataStore<Prefs>) {
     suspend fun addRecentSearch(query: String) {
         val q = query.trim().replace(Regex("\\s+"), " ")
         if (q.isEmpty()) return
-        store.edit { p -> p[recentSearchesKey] = pushRecent(p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(), q, cap = 8).joinToString("\n") }
+        store.edit { p ->
+            val old = p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+            // "Garchomp" and "garchomp" are one search: the newest spelling wins.
+            p[recentSearchesKey] = (listOf(q) + old.filter { !it.equals(q, ignoreCase = true) }).take(8).joinToString("\n")
+        }
     }
 
     suspend fun clearRecentSearches() { store.edit { it.remove(recentSearchesKey) } }
