@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Compare two Pokémon: on any Pokémon's page, tap Compare and pick a second one. See their base stats side by side (the higher one is marked), who is faster at level 50, their abilities and which attack types hurt each. Swap sides or change either Pokémon any time.
+- App icon shortcuts: press and hold the PokiHelp icon to jump straight to Search, the Damage Calc or your Teams.
+
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.
 - Nature picker that explains itself: natures are grouped by the stat they raise, with up and down arrows showing what each one changes. The chosen nature shows its effect too, for example "Adamant (Atk up, SpA down)".

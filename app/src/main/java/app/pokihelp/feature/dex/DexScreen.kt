@@ -79,6 +79,11 @@ import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
@@ -88,11 +93,19 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
 
 @Composable
-fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
+fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier, searchRequests: Flow<Unit> = emptyFlow()) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchRequests) {
+        searchRequests.collect {
+            focus.requestFocus()
+            keyboard?.show()
+        }
+    }
     DexContent(
-        data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
+        data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier, focus,
     )
 }
 
@@ -108,6 +121,7 @@ fun DexContent(
     onClear: () -> Unit,
     onOpenPokemon: (String) -> Unit,
     modifier: Modifier = Modifier,
+    focus: FocusRequester? = null,
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -120,7 +134,7 @@ fun DexContent(
         // Compact header: voxel identity beside the search field, tight vertical gaps, one-row sort and a scrolling chip row.
         Row(Modifier.padding(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             VoxelIcon(VoxelIcons.dex, null)
-            PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f))
+            PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f), focusRequester = focus)
         }
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
