@@ -29,15 +29,25 @@ class IconXmlTest {
         assertEquals(24f, Bitto.idle.viewportWidth, 0f)
     }
 
-    /** The icon can never drift from the in-app Bitto (spec §3). */
-    @Test fun checkedInIconMatchesTheGenerator() = checkGolden(
-        res,
-        mapOf(
-            "drawable/ic_launcher_foreground.xml" to IconXml.foreground(),
-            "drawable/ic_launcher_background.xml" to IconXml.background(),
-            "drawable/ic_launcher_monochrome.xml" to IconXml.monochrome(),
-        ),
-    )
+    /** The icon can never drift from the in-app Bitto (spec §3); the background is never regenerated, so it stays byte-identical. */
+    @Test fun checkedInIconMatchesTheGenerator() {
+        checkGolden(
+            res,
+            mapOf(
+                "drawable/ic_launcher_foreground.xml" to IconXml.foreground(),
+                "drawable/ic_launcher_monochrome.xml" to IconXml.monochrome(),
+            ),
+        )
+        checkGolden(res, mapOf("drawable/ic_launcher_background.xml" to IconXml.background()), regen = false)
+    }
+
+    /** The Bitto files name the command that regenerates them; the background keeps its byte-identical header. */
+    @Test fun generatedFilesNameTheRegenCommand() {
+        for (xml in listOf(IconXml.foreground(), IconXml.monochrome(), IconXml.splash())) {
+            assertTrue(xml.lines()[1], xml.lines()[1].contains("from BittoHd.idle") && xml.lines()[1].contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
+        }
+        assertTrue(IconXml.background().lines()[1].contains("delete this file and run the unit tests to regenerate"))
+    }
 
     /** Spec §3: every opaque pixel lies inside the 66dp safe circle of the 108dp canvas. */
     @Test fun foregroundStaysInsideTheSafeCircle() {

@@ -64,6 +64,9 @@ android {
     }
 }
 
+// ./gradlew testDebugUnitTest -PregenIcons rewrites the generated launcher and splash drawables (IconXmlTest).
+tasks.withType<Test>().configureEach { systemProperty("regenIcons", providers.gradleProperty("regenIcons").isPresent) }
+
 dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
