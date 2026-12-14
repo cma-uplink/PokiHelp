@@ -56,6 +56,9 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.TeamCard
 import app.pokihelp.core.designsystem.components.TeamMember
+import app.pokihelp.feature.teams.share.ScanPreviewSheet
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -81,6 +84,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var scanned by rememberSaveable { mutableStateOf<String?>(null) } // Showdown text of a scanned team, until Import or Cancel
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // One Undo at a time: a new snackbar replaces the old one instead of queueing behind its 10 seconds.
     fun showUndo(message: String, removed: RemovedTeam) {
@@ -112,6 +116,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
                 if (vm.import(text, onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
             }
         },
+        onScan = { startTeamScan(context, data, { scanned = it }) { m -> scope.launch { snackbar.showSnackbar(m) } } },
         onOpen = onOpenTeam,
         onRename = { renaming = it },
         onDuplicate = vm::duplicate,
@@ -121,6 +126,7 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
     renaming?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         RenameSheet(team.name, { vm.rename(team.id, it); renaming = null }, { renaming = null })
     }
+    scanned?.let { text -> ScanPreviewSheet(text, data, { scanned = null; vm.importReviewed(text, onOpenTeam) }, { scanned = null }) }
     imported?.let { i -> ImportNotesSheet(i.notes, { vm.dismissImported(); onOpenTeam(i.id) }, vm::dismissImported) }
 }
 
@@ -139,12 +145,14 @@ fun TeamsContent(
     onDuplicate: (String) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onScan: () -> Unit = {},
 ) {
     val actions: @Composable () -> Unit = {
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("New team", onNew, icon = PixelIcons.plus)
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
+            PixelButton("Scan QR", onScan, style = PixelButtonStyle.Secondary, icon = ShareIcons.qr)
         }
     }
     // Icon + words: some saved teams were written by another app version; they stay on disk untouched.

@@ -99,10 +99,15 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
     }
 
     /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
-    fun import(text: String, onOpen: (String) -> Unit): ImportResult? {
+    fun import(text: String, onOpen: (String) -> Unit): ImportResult? = importText(text, onOpen, reviewed = false)
+
+    /** [import] for a team whose notes the user already saw (scan preview): it opens straight away. */
+    fun importReviewed(text: String, onOpen: (String) -> Unit): ImportResult? = importText(text, onOpen, reviewed = true)
+
+    private fun importText(text: String, onOpen: (String) -> Unit, reviewed: Boolean): ImportResult? {
         val result = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() } ?: return null
         val id = newId()
-        write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
+        write(onSaved = { if (result.notes.isEmpty() || reviewed) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
             val names = list.map(Team::name)
             val name = result.name?.takeIf { it !in names } ?: result.name?.let { copyName(it, names) } ?: newTeamName(names)
             listOf(Team(id, name, result.slots + List(TEAM_SIZE - result.slots.size) { TeamSlot() })) + list

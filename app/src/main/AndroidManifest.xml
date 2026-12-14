@@ -19,5 +19,10 @@
             </intent-filter>
         </activity>
         <receiver android:name=".core.data.update.InstallResultReceiver" android:exported="false" />
+        <provider
+            android:name=".feature.teams.share.ShareFileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

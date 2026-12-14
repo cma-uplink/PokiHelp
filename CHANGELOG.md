@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Share a team as a picture: "Share as image" in the team editor makes a pixel-style card with each Pokémon, its item, ability, nature and moves, shows it to you first, then sends it to any app.
+- Share a team by QR code: "Show QR" in the team editor shows a code a friend can scan. "Scan QR" on My Teams reads a code (from PokiHelp or plain Showdown text), shows the team and any notes, and imports it when you tap Import. No camera permission is needed.
+
 ## 0.9.0
 - Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.
 - Nature picker that explains itself: natures are grouped by the stat they raise, with up and down arrows showing what each one changes. The chosen nature shows its effect too, for example "Adamant (Atk up, SpA down)".

@@ -86,6 +86,7 @@ import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.multiplierText
+import app.pokihelp.feature.teams.share.TeamShareButtons
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.launch
 
@@ -134,6 +135,7 @@ fun TeamEditorScreen(
             threats = threats,
             showThreats = vm.hasThreats,
             onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
+            shareActions = { TeamShareButtons(s.ui.team, data, onMessage) },
         )
     }
 }
@@ -154,6 +156,7 @@ fun TeamEditorContent(
     threats: List<ThreatSummary>? = emptyList(), // null while loading
     showThreats: Boolean = true, // false when the data has no meta threat to show
     onOpenCounters: (String) -> Unit = {},
+    shareActions: @Composable () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -166,6 +169,7 @@ fun TeamEditorContent(
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
             PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Copy Showdown", "Copy"))
+            shareActions()
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())
