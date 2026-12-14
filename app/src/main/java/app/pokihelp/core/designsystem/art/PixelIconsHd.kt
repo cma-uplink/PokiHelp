@@ -9,7 +9,9 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 32x32 HD twins of [PixelIcons] (HD spec H2), under the same contract names. Callers keep passing [PixelIcons]; [HdTwins]
@@ -216,6 +218,67 @@ internal object PixelIconsHd {
     val chevronRight by lazy { u3("chevron-right", transpose(chevronSkeleton)) }
     val chevronUp by lazy { u3("chevron-up", chevronSkeleton.reversed()) }
 
+    val star by lazy { u("star", PixelArt.strokeShape(28, 28, 3, starMask(28))) }
+
+    /** Eight 3px rays around a solid core. */
+    val physical by lazy {
+        u("physical", shape(28, 28) { x, y ->
+            val dx = x - 13.5; val dy = y - 13.5; val r = hypot(dx, dy)
+            val off = (Math.toDegrees(atan2(dy, dx)) + 360.0) % 45.0 // angle from the nearest ray, every 45 degrees from 0
+            r <= 6.0 || (r <= 13.9 && r * sin(Math.toRadians(minOf(off, 45.0 - off))) <= 1.6) // tune: core, ray half-width
+        })
+    }
+
+    val special by lazy { u("special", shape(28, 28) { x, y -> hypot(x - 13.5, y - 13.5).let { it in 10.5..13.9 || it <= 4.6 } }) }
+
+    val status by lazy {
+        u("status", shape(28, 28) { x, y -> hypot(x - 13.5, y - 13.5).let { it in 10.5..13.9 || (it <= 7.0 && x >= 14) } })
+    }
+
+    val check by lazy { u3("check", shape(25, 17) { x, y -> (x in 0..8 && y == x + 8) || (x in 8..24 && y == 24 - x) }) }
+
+    /** Triangle outline with a 2px "!". */
+    val warn by lazy {
+        u("warn", shape(28, 26) { x, y ->
+            val half = (y + 1) * 14.0 / 26
+            val edge = abs(x - 13.5) <= half && !(abs(x - 13.5) <= half - 3.6 && y in 5..22) // tune: 3.6 side weight
+            edge || (x in 13..14 && (y in 11..18 || y in 21..22))
+        })
+    }
+
+    /** Four-point twinkle with 2px points. */
+    val sparkle by lazy {
+        u("sparkle", shape(28, 28) { x, y ->
+            val s = sqrt(abs(x - 13.5)) + sqrt(abs(y - 13.5))
+            s <= 3.8 || (s <= 4.2 && (x in 13..14 || y in 13..14)) // tune: body and point length
+        })
+    }
+
+    val bolt by lazy {
+        val pts = listOf(16.0 to 0.0, 4.0 to 15.0, 12.0 to 15.0, 8.0 to 27.0, 24.0 to 11.0, 15.5 to 11.0, 21.0 to 0.0) // tune
+        u("bolt", shape(28, 28) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
+    }
+
+    /** Flame: tapered top leaning right, round base, a lick on the left and an inner tongue pointed like a small flame. */
+    val flame by lazy {
+        u("flame", shape(24, 28) { x, y ->
+            val t = (y + 0.5) / 28.0 // 0 at the tip, 1 at the base
+            val k = 0.68 // tune: where the flame is widest
+            val half = if (t <= k) 10.5 * (t / k).pow(0.8) else 10.5 * sqrt(1 - ((t - k) / (1 - k)).pow(2)) // convex flanks, round base
+            val cx = 11.5 + 4.0 * (1 - minOf(t / k, 1.0)).pow(2) // tune: tip lean
+            val lt = (y - 6.5) / 9.0 // the lick: a point at (2.5, 7) widening into the left flank
+            val lick = lt > 0 && lt <= 1 && abs(x - (2.5 + 2.0 * lt)) <= 2.4 * lt
+            val tt = (y - 12.0) / 11.5 // the tongue: pointed at the top, round at the bottom
+            val tongue = tt > 0 && tt <= 1 && abs(x - 12.5 + tt) <= 3.2 * sin(PI * tt.pow(1.6)) // tune: tongue size
+            (abs(x - cx) <= half || lick) && !tongue
+        })
+    }
+
+    val shield by lazy {
+        val pts = listOf(0.5 to 0.5, 26.5 to 0.5, 26.5 to 14.0, 13.5 to 27.0, 0.5 to 14.0) // half-pixel corners: no pixel centre on an edge, so it mirrors exactly
+        u("shield", PixelArt.strokeShape(28, 28, 3) { x, y -> inPolygon(pts, x.toDouble(), y.toDouble()) })
+    }
+
     /** Every twin by contract name. Tasks 3-5 add the other batches. */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
@@ -223,6 +286,8 @@ internal object PixelIconsHd {
             "copy" to copy, "cross" to cross, "plus" to plus, "minus" to minus, "info" to info,
             "home" to home, "dex" to dex, "teams" to teams, "meta" to meta, "search" to search, "settings" to settings,
             "back" to back, "chevronDown" to chevronDown, "chevronRight" to chevronRight, "chevronUp" to chevronUp,
+            "star" to star, "physical" to physical, "special" to special, "status" to status, "check" to check,
+            "warn" to warn, "sparkle" to sparkle, "bolt" to bolt, "flame" to flame, "shield" to shield,
         )
     }
 }

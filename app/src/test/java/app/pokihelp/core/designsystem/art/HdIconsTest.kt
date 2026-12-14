@@ -84,6 +84,21 @@ class HdIconsTest {
         listOf("back", "chevronRight").forEach(::assertFlippedY)
     }
 
+    @Test fun statusGlyphsAreHd() {
+        listOf("star", "physical", "special", "status", "check", "warn", "sparkle", "bolt", "flame", "shield").forEach(::checkUtility)
+        listOf("star", "physical", "special", "warn", "sparkle", "shield").forEach(::assertMirrored)
+        listOf("physical", "special", "status", "sparkle").forEach(::assertFlippedY)
+    }
+
+    /** The outline star traces the filled star: every outline pixel is inside the filled star's fill. */
+    @Test fun starOutlineMatchesTheFilledStar() {
+        val outline = hd("star").pixels()
+        val filled = hd("starFilled").pixels()
+        val inside = filled.indices.flatMap { y -> filled[y].indices.filter { x -> filled[y][x] != 0 && filled[y][x] != ink }.map { x -> x to y } }.toSet()
+        val drawn = outline.indices.flatMap { y -> outline[y].indices.filter { x -> outline[y][x] != 0 }.map { x -> x to y } }
+        assertTrue("star outline leaves the filled star", drawn.all { it in inside })
+    }
+
     /** Up is down flipped, right is down turned on its side: one chevron. */
     @Test fun chevronsShareOneShape() {
         val down = hd("chevronDown").pixels().crop()
