@@ -30,6 +30,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.pokiType
@@ -49,17 +50,8 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             items(shown, key = { it.id }) { s ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { onPick(s.id) }.heightIn(min = 64.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SpriteDisc(s.spriteId, s.types.first(), 40.dp, contentDescription = null)
-                    // Types sit under the name: beside it, two chips squeeze long names into mid-word breaks on narrow screens.
-                    Column(Modifier.weight(1f).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(s.name, style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
-                    }
-                }
+                // The Dex list's compact row (density pass): 40dp sprite, small chips, 56dp min.
+                PokemonListRow(s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) })
             }
         }
     }
