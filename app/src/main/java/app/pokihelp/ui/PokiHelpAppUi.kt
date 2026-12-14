@@ -5,6 +5,12 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import android.app.Activity
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.navigation.NavBackStackEntry
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.pixelDissolve
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -264,11 +270,15 @@ fun PokiHelpAppUi(container: AppContainer) {
                 // Consuming the padding lets a screen's imePadding add only the keyboard height above the bar and inset.
                 SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad)) {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                        val reduced = rememberReducedMotion()
                         NavHost(
                             nav, startDestination = Routes.HOME,
-                            enterTransition = { EnterTransition.None }, exitTransition = { ExitTransition.None },
+                            // Spec §4: each destination's Dissolving wrapper draws the dissolve; reduced motion swaps in a 100ms
+                            // cross-fade. Anything to or from Pokémon detail keeps None here (detail sets its own transitions).
+                            enterTransition = { if (reduced && dissolves()) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else EnterTransition.None },
+                            exitTransition = { if (reduced && dissolves()) fadeOut(tween(PokiMotion.reducedCrossfadeMs)) else ExitTransition.None },
                         ) {
-                            composable(Routes.HOME) { entry ->
+                            composable(Routes.HOME) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
                                         HomeScreen(
@@ -286,8 +296,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                                         )
                                     } ?: LoadingSkeleton()
                                 }
-                            }
-                            composable(Routes.DEX) { entry ->
+                            } }
+                            composable(Routes.DEX) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
@@ -295,8 +305,8 @@ fun PokiHelpAppUi(container: AppContainer) {
                                         })
                                     } ?: LoadingSkeleton()
                                 }
-                            }
-                            composable(Routes.CALC) {
+                            } }
+                            composable(Routes.CALC) { Dissolving {
                                 data?.let {
                                     CalcScreen(
                                         it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() },
@@ -304,15 +314,15 @@ fun PokiHelpAppUi(container: AppContainer) {
                                         onSpeedTiers = { nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                     )
                                 } ?: LoadingSkeleton()
-                            }
-                            composable(Routes.TEAMS) { entry ->
+                            } }
+                            composable(Routes.TEAMS) { entry -> Dissolving {
                                 data?.let {
                                     TeamsScreen(it, snackbar, onOpenTeam = { id -> // a double tap must not push two editors
                                         if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id))
                                     })
                                 } ?: LoadingSkeleton()
-                            }
-                            composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+                            } }
+                            composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let {
                                     TeamEditorScreen(
                                         it, entry.arguments?.getString("id").orEmpty(),
@@ -326,12 +336,12 @@ fun PokiHelpAppUi(container: AppContainer) {
                                         },
                                     )
                                 } ?: LoadingSkeleton()
-                            }
-                            composable(Routes.META) { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") }
-                            composable(Routes.SETTINGS) { SettingsScreen(settingsVm, data) }
-                            composable(Routes.SPEED) { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() }
-                            composable(Routes.TYPE_CHART) { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() }
-                            composable(Routes.REGULATION) { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() }
+                            } }
+                            composable(Routes.META) { Dissolving { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") } }
+                            composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
+                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
+                            composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.POKEMON,
                                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
@@ -368,6 +378,27 @@ fun PokiHelpAppUi(container: AppContainer) {
           } }
         }
     }
+}
+
+/** Spec §4: tab switches and the listed pushes and pops dissolve; anything to or from Pokémon detail keeps detail's own flight. */
+internal fun dissolveBetween(from: String?, to: String?): Boolean = from != Routes.POKEMON && to != Routes.POKEMON
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.dissolves(): Boolean =
+    dissolveBetween(initialState.destination.route, targetState.destination.route)
+
+/**
+ * One destination inside the pixel dissolve. The routes come from the NavHost transition this destination animates in
+ * (its parent transition's segment), so a navigation to or from Pokémon detail gets no mask. Min constraints pass through,
+ * so the screen measures exactly as it did unwrapped.
+ */
+@Composable
+private fun AnimatedContentScope.Dissolving(content: @Composable () -> Unit) {
+    val segment = transition.parentTransition?.segment
+    val on = dissolveBetween(
+        (segment?.initialState as? NavBackStackEntry)?.destination?.route,
+        (segment?.targetState as? NavBackStackEntry)?.destination?.route,
+    )
+    Box(Modifier.pixelDissolve(this, on), propagateMinConstraints = true) { content() }
 }
 
 @Composable
