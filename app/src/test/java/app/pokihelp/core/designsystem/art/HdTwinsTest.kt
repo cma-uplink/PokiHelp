@@ -21,4 +21,13 @@ class HdTwinsTest {
             assertSame(v.name, v, HdTwins.pick(v, 24f, 2.625f, nearest = false))
         }
     }
+
+    /** Spec ruling 1 on the check phone: the 24dp button box gets the twin, the 16dp inline box keeps today's art. */
+    @Test fun pickSwapsInTheTwinOnlyWhereItIsNotSmaller() {
+        val small = PixelIcons.starFilled
+        val hd = PixelIconsHd.all.getValue("starFilled")
+        assertSame(hd, HdTwins.pick(small, 24f, 2.625f, nearest = true)) // 64px either way, finer
+        assertSame(small, HdTwins.pick(small, 16f, 2.625f, nearest = true)) // the twin would be 32px, today is 48px
+        assertSame(hd, HdTwins.pick(small, 16f, 2f, nearest = true)) // 32px either way
+    }
 }

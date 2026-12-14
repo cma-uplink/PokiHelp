@@ -1,0 +1,80 @@
+package app.pokihelp.core.designsystem.art
+
+import androidx.compose.ui.graphics.toArgb
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** HD spec H2 §1: every icon twin is 32x32 with a 1px clear margin and is finer than a plain 2x upscale. */
+class HdIconsTest {
+    private val ink = VoxelIcons.INK.toArgb()
+
+    private fun hd(name: String) = PixelIconsHd.all[name] ?: throw AssertionError("$name has no HD twin")
+
+    private fun checkGrid(name: String): Pixels {
+        val v = hd(name)
+        assertEquals(name, 32f, v.viewportWidth, 0f)
+        assertEquals(name, 32f, v.viewportHeight, 0f)
+        val px = v.pixels()
+        val b = px.bounds() ?: throw AssertionError("$name is empty")
+        assertTrue("$name keeps a 1px clear margin: ${b.toList()}", b[0] >= 1 && b[1] >= 1 && b[2] <= 30 && b[3] <= 30)
+        assertFalse("$name is a plain 2x upscale", px.isPlainUpscale())
+        return px
+    }
+
+    /** Spec ruling 6 and plan ruling 10: the small icon is coloured; the twin has ink, all three tones, no fill touching the outside. */
+    private fun checkColoured(name: String, ramp: VoxelIcons.Ramp) {
+        val px = checkGrid(name)
+        assertTrue(name, PixelIcons.isColoured(PixelIcons.all.getValue(name)))
+        assertTrue("$name: ink and all three tones", px.colours().containsAll(listOf(ink, ramp.h.toArgb(), ramp.m.toArgb(), ramp.l.toArgb())))
+        assertEquals("$name: fill outside the ink outline", emptyList<Pair<Int, Int>>(), px.unoutlined(ink))
+    }
+
+    /** Spec ruling 5 and plan ruling 10: one colour (tinted by callers), strokes of at least 2 art px apart from pointed tips. */
+    private fun checkUtility(name: String) {
+        val px = checkGrid(name)
+        assertFalse(name, PixelIcons.isColoured(PixelIcons.all.getValue(name)))
+        assertEquals("$name is one colour", 1, px.colours().size)
+        val thin = px.hairlines()
+        assertTrue("$name: ${thin.size} hairline pixels $thin", thin.size <= 8)
+    }
+
+    /** The silhouette: top-left light is lopsided by design, so symmetry is checked on the shape, not the tones. */
+    private fun silhouette(name: String) = hd(name).pixels().crop().tinted(ink)
+
+    private fun assertMirrored(name: String) {
+        val px = silhouette(name)
+        assertTrue("$name is not left-right symmetric", px.sameAs(px.mirrorX()))
+    }
+
+    private fun assertFlippedY(name: String) {
+        val px = silhouette(name)
+        assertTrue("$name is not top-bottom symmetric", px.sameAs(px.flipY()))
+    }
+
+    /** Spec ruling 6: lit from the top left on the 32 grid, ink around. */
+    @Test fun colouriseLightsFromTheTopLeft() {
+        val (rows, palette) = PixelIconsHd.colourise(List(4) { "####" }, VoxelIcons.GOLD.h, VoxelIcons.GOLD.m, VoxelIcons.GOLD.l)
+        assertEquals(32, rows.size)
+        assertEquals(32, rows[0].length)
+        // A 4x4 mask centred at 14..17: light top row and left column, dark bottom row and right column, mid inside.
+        assertEquals(".kkkk.", rows[13].substring(13, 19))
+        assertEquals("khhhhk", rows[14].substring(13, 19))
+        assertEquals("khmmlk", rows[15].substring(13, 19))
+        assertEquals("khmmlk", rows[16].substring(13, 19))
+        assertEquals("khlllk", rows[17].substring(13, 19))
+        assertEquals(".kkkk.", rows[18].substring(13, 19))
+        assertEquals(VoxelIcons.INK, palette['k'])
+    }
+
+    @Test fun colouredGlyphsAreHd() {
+        mapOf(
+            "starFilled" to VoxelIcons.GOLD, "calc" to VoxelIcons.GOLD, "compare" to VoxelIcons.BLUE, "swap" to VoxelIcons.BLUE,
+            "refresh" to VoxelIcons.GREEN, "copy" to VoxelIcons.PURPLE, "cross" to VoxelIcons.RED, "plus" to VoxelIcons.GREEN,
+            "minus" to VoxelIcons.RED, "info" to VoxelIcons.BLUE,
+        ).forEach { (n, r) -> checkColoured(n, r) }
+        listOf("starFilled", "swap", "cross", "plus", "minus", "info").forEach(::assertMirrored)
+        listOf("swap", "cross", "plus", "minus").forEach(::assertFlippedY)
+    }
+}
