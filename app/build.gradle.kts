@@ -5,7 +5,7 @@ plugins {
 }
 
 // Bump this to publish an in-app update; the release tag must be "v" + this value.
-val appVersionName = "0.9.0"
+val appVersionName = "0.10.0"
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
     require(b in 0..99 && c in 0..99) { "minor and patch must be 0..99" }
     a * 10000 + b * 100 + c
@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.datastore.preferences)
+    implementation(libs.play.services.code.scanner) // approved: QR scanning without the camera permission
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(libs.junit)

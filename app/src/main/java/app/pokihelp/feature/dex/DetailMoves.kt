@@ -35,7 +35,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -352,7 +352,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
 internal fun MoveSheet(move: Move, data: GameData, species: Species, onDismiss: () -> Unit) {
     val learners = remember(move.id, data) { moveLearners(data, move.id) }
     val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    ModalBottomSheet(onDismissRequest = onDismiss) { MoveSheetBody(move, notes, learners) }
+    PixelBottomSheet(onDismiss) { MoveSheetBody(move, notes, learners) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -391,7 +391,7 @@ internal fun AbilitySheet(abilityId: String, data: GameData, species: Species, o
     val ability = data.abilitiesById[abilityId]
     val holders = remember(abilityId, data) { abilityHolders(data, abilityId).sortedByDescending { it.first.id == species.id } } // stable: the opening species first
     val hiddenFor = if (abilitySlot(species, abilityId) == AbilitySlot.HIDDEN) displayName(species) else null
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    PixelBottomSheet(onDismiss) {
         AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), hiddenFor, holders)
     }
 }

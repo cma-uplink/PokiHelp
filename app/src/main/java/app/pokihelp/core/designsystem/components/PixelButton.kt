@@ -45,7 +45,8 @@ internal fun pickButtonLabel(widthsPx: List<Int>, roomPx: Int): Int = firstFitti
 /**
  * Primary = gold primaryContainer, secondary = surfaceContainerLowest; c4, 2dp slab (Low), 40dp tile in a 48dp target.
  * [shorter] are fallback wordings, longest first: the first label (of [text] then [shorter]) that fits on one line is
- * shown, so a word never breaks; TalkBack always hears [text]. Without a fit the label wraps at spaces.
+ * shown, so a word never breaks; TalkBack always hears [spokenText] ([text] unless given, e.g. "Change Garchomp" for a
+ * "Change" button). Without a fit the label wraps at spaces.
  */
 @Composable
 fun PixelButton(
@@ -58,6 +59,7 @@ fun PixelButton(
     pressed: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
     shorter: List<String> = emptyList(),
+    spokenText: String = text,
 ) {
     val c = MaterialTheme.colorScheme
     val fill = if (style == PixelButtonStyle.Primary) c.primaryContainer else c.surfaceContainerLowest
@@ -73,7 +75,7 @@ fun PixelButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
-            PixelText(label, maxLines = maxLines, spokenText = text)
+            PixelText(label, maxLines = maxLines, spokenText = spokenText)
         }
         if (shorter.isEmpty()) Label(text)
         else {

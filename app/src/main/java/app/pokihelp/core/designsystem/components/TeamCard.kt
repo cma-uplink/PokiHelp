@@ -36,7 +36,10 @@ data class TeamMember(val spriteId: String?, val primaryType: String, val name: 
 
 /** Card with the team name (Inter Bold 17), score (Departure Mono 22) and six sprite slots. */
 @Composable
-fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun TeamCard(
+    name: String, score: Int?, members: List<TeamMember>, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, // e.g. an options button at the end of the title row
+) {
     val c = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val press = rememberPixelPressed(interaction)
@@ -51,8 +54,9 @@ fun TeamCard(name: String, score: Int?, members: List<TeamMember>, modifier: Mod
         verticalArrangement = Arrangement.spacedBy(Dense.cardGap),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, style = MaterialTheme.pokiType.cardTitle)
+            Text(name, if (trailing != null) Modifier.weight(1f) else Modifier, style = MaterialTheme.pokiType.cardTitle)
             if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.number22)
+            trailing?.invoke()
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Square slots: whole dp, at most 48, so six always fit (card interior is about 300dp on a 360dp phone).

@@ -8,7 +8,14 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.DexFilter
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.dexList
+import app.pokihelp.core.domain.isDirect
+import app.pokihelp.core.domain.matchRank
+import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.core.domain.normalizeForSearch
+import app.pokihelp.core.domain.ParsedQuery
+import app.pokihelp.core.domain.inDex
+import app.pokihelp.core.domain.normalizedName
+import app.pokihelp.core.domain.parseQuery
 
 enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
 
@@ -44,21 +51,28 @@ data class DexRows(
     val isEmpty: Boolean get() = species.isEmpty() && moves.isEmpty() && abilities.isEmpty() && items.isEmpty()
 }
 
-fun dexRows(data: GameData, f: DexFilters): DexRows = when (f.tab) {
-    DexTab.POKEMON -> DexRows(species = legalSpecies(data, f))
+/** [parsed] is [f]'s query, parsed once per keystroke by the caller. */
+fun dexRows(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data)): DexRows = when (f.tab) {
+    DexTab.POKEMON -> DexRows(species = legalSpecies(data, f, parsed))
     DexTab.MOVES -> DexRows(moves = filterMoves(data.moves, f))
     DexTab.ABILITIES -> DexRows(abilities = filterAbilities(data.abilities, f.query))
     DexTab.ITEMS -> DexRows(items = filterItems(data.items, f.query))
 }
 
-/** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). */
-fun legalSpecies(data: GameData, f: DexFilters): List<Species> =
-    dexList(data, DexFilter(f.query, f.pokemonTypes.toSet()), f.sort).filter { it.status == "legal" && !it.isBattleOnly }
+/** Legal species only: upcoming ones and battle-only formes are hidden (Megas stay, as in Calc). The query may hold filters. */
+fun legalSpecies(data: GameData, f: DexFilters, parsed: ParsedQuery = parseQuery(f.query, data)): List<Species> {
+    val sorted = dexList(data, DexFilter(types = f.pokemonTypes.toSet()), f.sort).filter { it.inDex }
+    // Direct matches keep the chosen sort; typo matches follow, closest first (sortedBy is stable).
+    return matchSpecies(sorted, parsed).sortedBy { (_, r) -> if (isDirect(r)) 0 else r }.map { it.first }
+}
 
-/** Normalizes each name once, then filters and sorts by it. */
+/** Normalizes each name once; direct matches by name, then typo matches closest first. */
 private fun <T> byName(list: List<T>, query: String, name: (T) -> String): List<T> {
     val q = normalizeForSearch(query)
-    return list.map { normalizeForSearch(name(it)) to it }.filter { q.isEmpty() || it.first.contains(q) }.sortedBy { it.first }.map { it.second }
+    return list.mapNotNull { item ->
+        val n = normalizedName(name(item))
+        matchRank(n, q)?.let { r -> Triple(if (isDirect(r)) 0 else r, n, item) }
+    }.sortedWith(compareBy({ it.first }, { it.second })).map { it.third }
 }
 
 fun filterMoves(moves: List<Move>, f: DexFilters): List<Move> =

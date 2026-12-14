@@ -30,8 +30,15 @@ data class TeamSlot(
     val moves: List<String?> = List(MOVES_PER_SLOT) { null },
 )
 
+/** [note] and [folder] have defaults so teams saved before they existed still load. A null [folder] is "No folder". */
 @Serializable
-data class Team(val id: String, val name: String, val slots: List<TeamSlot> = List(TEAM_SIZE) { TeamSlot() })
+data class Team(
+    val id: String,
+    val name: String,
+    val slots: List<TeamSlot> = List(TEAM_SIZE) { TeamSlot() },
+    val note: String = "",
+    val folder: String? = null,
+)
 
 val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "teams")
 
