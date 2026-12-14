@@ -280,7 +280,8 @@ private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species
     SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
-        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }) {
+        // Gap between the two rows so the sprites don't touch.
+        Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(SIDE_TAG))
                 speed.lines.forEach {
