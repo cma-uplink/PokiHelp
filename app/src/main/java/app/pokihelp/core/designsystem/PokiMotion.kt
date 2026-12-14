@@ -42,7 +42,7 @@ object PokiMotion {
 
     const val navHopMs = 180
     const val navHopSteps = 3
-    const val navLiftDp = 6
+    const val navLiftDp = 4
 
     const val reducedCrossfadeMs = 100
 }

@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.VoxelArt.Prism
 
-/** The five bottom-bar voxel icons (spec §2.3), 24×24, original drawings. Draw at 24, 48 or 72dp only. */
+/** The five bottom-bar voxel icons (spec §2.3), 24×24, original drawings. Draw at whole physical-pixel scales only. */
 object VoxelIcons {
     val INK = Color(0xFF04051A)
     private val CRT = Color(0xFFFFF4D8); private val CRM = Color(0xFFE2CFA0); private val CRL = Color(0xFFB8A57A)

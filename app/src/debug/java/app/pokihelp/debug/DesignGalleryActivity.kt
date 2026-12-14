@@ -231,6 +231,8 @@ private fun Chrome() {
     H("Disabled")
     PressBox("Disabled", 0f, enabled = false)
     Label("6dp block bar: no shared helper, skipped")
+    H("Navigation: bar (compact) / rail (medium+)")
+    NavigationSamples()
 }
 
 @Composable
