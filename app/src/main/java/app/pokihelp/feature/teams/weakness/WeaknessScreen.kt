@@ -76,7 +76,7 @@ import app.pokihelp.ui.LocalAppContainer
 import java.util.Locale
 
 /** Gates the weakness drill-down and matchup finder (H11-H12). SP3 sets it to true in its last commit. */
-const val WEAKNESS_READY = false
+const val WEAKNESS_READY = true
 
 /** Rows per "How to fix" sub-section (spec 7.2). */
 private const val FIX_ROWS = 3
