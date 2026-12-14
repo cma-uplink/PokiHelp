@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +59,12 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 
 internal fun categoryIcon(category: String): Int = when (category) {
     "Physical" -> R.drawable.ic_flare
@@ -88,9 +93,9 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
         return
     }
     item { SideInsets { MoveFilters(state, actions) } }
-    item { SideInsets { MoveHeader() } }
+    item { SideInsets { MovesLayout { cols -> if (!cols.twoLine) MoveHeader(cols) } } }
     if (state.shownMoves.isEmpty()) item { SideInsets { EmptyState(R.drawable.ic_search, "No moves match", "Clear a filter to see more moves.") } }
-    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MoveListRow(m) { onOpen(m.id) } } }
+    items(state.shownMoves, key = { it.id }) { m -> SideInsets { MovesLayout { cols -> MoveListRow(m, cols) { onOpen(m.id) } } } }
 }
 
 @Composable
@@ -123,42 +128,92 @@ private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
     }
 }
 
+/** Shared by the header and every row so they always agree: numeric column width, and whether rows use the two-line layout. */
+internal class MoveCols(val numWidth: Dp, val twoLine: Boolean)
+
+private val MOVE_ROW_SIDE = 16.dp
+private val MOVE_DISC = 40.dp
+private val MOVE_GAP = 12.dp
+private val MOVE_COL_SLACK = 6.dp
+
+/** Two-line rows when what is left for the name beside the three numeric columns is narrower than a long single-word name. */
+internal fun moveRowsTwoLine(availablePx: Int, fixedPx: Int, numColPx: Int, longNamePx: Int): Boolean =
+    availablePx - fixedPx - 3 * numColPx < longNamePx
+
 @Composable
-private fun MoveHeader() {
-    val style = MaterialTheme.typography.labelMedium
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    // 68dp = 16dp margin + 40dp category disc + 12dp gap, so MOVE lines up with the names.
-    Row(Modifier.fillMaxWidth().padding(start = 68.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("MOVE", Modifier.weight(1f), style = style, color = color)
-        listOf("PWR", "ACC", "PP").forEach { Text(it, Modifier.width(44.dp), style = style, color = color, textAlign = TextAlign.End) }
+private fun MovesLayout(content: @Composable (MoveCols) -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val headStyle = MaterialTheme.typography.labelMedium
+    val nameStyle = MaterialTheme.typography.titleMedium
+    val numStyle = NumberStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = remember(maxWidth, headStyle, nameStyle, density, measurer) {
+            fun w(t: String, st: androidx.compose.ui.text.TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
+            val colPx = maxOf(listOf("PWR", "ACC", "PP").maxOf { w(it, headStyle) }, listOf("100", "\u2014").maxOf { w(it, numStyle) }) + with(density) { MOVE_COL_SLACK.roundToPx() }
+            val fixedPx = with(density) { (MOVE_ROW_SIDE * 2 + MOVE_DISC + MOVE_GAP * 2).roundToPx() }
+            val two = moveRowsTwoLine(with(density) { maxWidth.roundToPx() }, fixedPx, colPx, w("Earthquake", nameStyle))
+            MoveCols(with(density) { colPx.toDp() }, two)
+        }
+        content(cols)
     }
 }
 
 @Composable
-private fun MoveListRow(move: Move, onClick: () -> Unit) {
+private fun MoveHeader(cols: MoveCols) {
+    val style = MaterialTheme.typography.labelMedium
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    // Starts after the side margin, category disc and gap, so MOVE lines up with the names.
+    Row(Modifier.fillMaxWidth().padding(start = MOVE_ROW_SIDE + MOVE_DISC + MOVE_GAP, end = MOVE_ROW_SIDE, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("MOVE", Modifier.weight(1f), style = style, color = color)
+        listOf("PWR", "ACC", "PP").forEach { Text(it, Modifier.width(cols.numWidth), style = style, color = color, textAlign = TextAlign.End, softWrap = false, maxLines = 1) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
+    val power = powerText(move)
+    val acc = accuracyText(move)
+    val powerSpoken = if (move.power > 0) "power ${move.power}" else "no set power"
+    val accSpoken = move.accuracy?.let { "accuracy $it" } ?: "no accuracy check"
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Open move details", onClick = onClick)
-            .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .heightIn(min = 60.dp).padding(horizontal = MOVE_ROW_SIDE, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(MOVE_GAP),
     ) {
         CategoryDisc(move.category)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(move.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            TypeChip(move.type, size = ChipSize.Sm)
+            // Wraps at spaces and after hyphens; never ellipsized.
+            Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = MaterialTheme.typography.titleMedium)
+            if (cols.twoLine) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                TypeChip(move.type, size = ChipSize.Sm)
+                InlineStat("PWR", power, powerSpoken, bold = true)
+                InlineStat("ACC", acc, accSpoken)
+                InlineStat("PP", "${move.pp}", "${move.pp} PP")
+            } else TypeChip(move.type, size = ChipSize.Sm)
         }
-        Row {
-            NumCell(powerText(move), if (move.power > 0) "power ${move.power}" else "no set power", bold = true)
-            NumCell(accuracyText(move), move.accuracy?.let { "accuracy $it" } ?: "no accuracy check")
-            NumCell("${move.pp}", "${move.pp} PP")
+        if (!cols.twoLine) Row {
+            NumCell(power, cols.numWidth, powerSpoken, bold = true)
+            NumCell(acc, cols.numWidth, accSpoken)
+            NumCell("${move.pp}", cols.numWidth, "${move.pp} PP")
         }
     }
 }
 
 @Composable
-private fun NumCell(text: String, spoken: String, bold: Boolean = false) = Text(
-    text, Modifier.width(44.dp).semantics { contentDescription = spoken },
+private fun InlineStat(label: String, value: String, spoken: String, bold: Boolean = false) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
+        Text(value, style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal), softWrap = false)
+    }
+}
+
+@Composable
+private fun NumCell(text: String, width: Dp, spoken: String, bold: Boolean = false) = Text(
+    text, Modifier.width(width).semantics { contentDescription = spoken },
     style = NumberStyle.copy(fontSize = 14.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
-    textAlign = TextAlign.End,
+    textAlign = TextAlign.End, softWrap = false, maxLines = 1,
 )
 
 @Composable

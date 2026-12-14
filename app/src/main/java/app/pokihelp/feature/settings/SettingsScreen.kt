@@ -3,6 +3,10 @@ package app.pokihelp.feature.settings
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.LocalWidthClass
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -163,16 +167,22 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @Composable
 private fun DisabledRow(title: String, subtitle: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
+    val status: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(PixelIcons.clock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Coming later", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val text: @Composable (Modifier) -> Unit = { m ->
+        Column(m) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
         }
-        Text("Coming later", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    val pad = Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm)
+    // Compact: the status sits under the text so the description keeps the full width.
+    if (LocalWidthClass.current == WidthClass.Compact) Column(pad, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { text(Modifier); status() }
+    else Row(pad, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { text(Modifier.weight(1f)); status() }
 }
 
 @Composable

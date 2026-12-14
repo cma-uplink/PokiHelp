@@ -127,7 +127,7 @@ fun TeamEditorContent(
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
-            PixelButton("Copy as Showdown text", onExport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
+            PixelButton("Copy as Showdown text", onExport, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, maxLines = Int.MAX_VALUE)
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
         val pad = Modifier.padding(horizontal = screenPadding())
@@ -200,7 +200,7 @@ private fun SlotEditor(
                 SpriteSlot(species.spriteId, species.types.first(), 64.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(species.name, style = t.cardTitle)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -287,20 +287,23 @@ private fun DefenseRow(cov: TypeCoverage) {
         cov.resist.takeIf { it > 0 }?.let { "$it resist" },
         cov.immune.takeIf { it > 0 }?.let { "$it immune" },
     ).joinToString(" · ")
-    Row(
+    Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
             contentDescription = "${cov.type}: $parts" + if (cov.weakSpot) ", weak spot" else ""
         },
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.weight(0.38f)) { TypeChip(cov.type) }
-        Text(parts, Modifier.weight(0.62f), style = t.body)
+        // The chip keeps its natural width (never ellipsized); the summary takes the rest and wraps.
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            TypeChip(cov.type)
+            Text(parts, Modifier.weight(1f), style = t.body)
+        }
         if (cov.weakSpot) Row(
             Modifier.pixelSurface(shape = PixelShapes.c2, fill = c.errorContainer, shadowOffset = 2.dp).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             PixelIcon(PixelIcons.warn, null, tint = c.onErrorContainer)
-            PixelText("Weak spot", color = c.onErrorContainer)
+            PixelText("Weak spot", color = c.onErrorContainer, maxLines = Int.MAX_VALUE)
         }
     }
 }
