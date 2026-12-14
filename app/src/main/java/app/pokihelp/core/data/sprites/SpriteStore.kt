@@ -25,7 +25,10 @@ private val PNG_SIGNATURE = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0
 
 /** Saved Pokémon pictures under [dir] (`filesDir/sprites`, which the system never clears): `<set>/<id>.png` plus `<set>/missing.txt`. */
 class SpriteStore(private val dir: File) {
-    fun file(set: SpriteSet, id: String): File = File(dir, "${set.folder}/$id.png")
+    fun file(set: SpriteSet, id: String): File {
+        require(isSafeSpriteId(id)) { "unsafe sprite id" }
+        return File(dir, "${set.folder}/$id.png")
+    }
 
     /** The saved file for a Showdown sprite URL ([SpriteSet.url]); null when it isn't saved or isn't a sprite URL. */
     fun localFile(url: String): File? {
@@ -50,6 +53,7 @@ class SpriteStore(private val dir: File) {
 
     /** Writes `<id>.png.part`, then renames it. False, with nothing saved, when [bytes] is not a PNG or the disk write fails. */
     fun save(set: SpriteSet, id: String, bytes: ByteArray): Boolean {
+        if (!isSafeSpriteId(id)) return false
         if (bytes.size < PNG_SIGNATURE.size || !bytes.copyOf(PNG_SIGNATURE.size).contentEquals(PNG_SIGNATURE)) return false
         val target = file(set, id)
         val part = File(target.path + ".part")
@@ -66,6 +70,7 @@ class SpriteStore(private val dir: File) {
     /** A 404: never asked for again. Gen5 ids also join [Sprites.isGen5Missing] at once. */
     @Synchronized
     fun recordMissing(set: SpriteSet, id: String) {
+        if (!isSafeSpriteId(id)) return
         try {
             missingFile(set).apply { parentFile?.mkdirs() }.appendText("$id\n")
         } catch (e: IOException) {
@@ -88,9 +93,12 @@ class SpriteStore(private val dir: File) {
         folder(set).listFiles { f -> f.name.endsWith(".png") }?.sumOf { it.length() } ?: 0L
     }
 
-    /** What is still to fetch for [ids], in download order. Saved and recorded-missing pictures are done. */
-    fun wanted(ids: List<String>): List<Pair<SpriteSet, String>> = SpriteSet.entries.flatMap { set ->
-        val done = savedIds(set) + missingIds(set)
-        ids.filterNot { it in done }.map { set to it }
+    /** What is still to fetch for [ids] (once each, unsafe ids dropped), in download order. Saved and recorded-missing pictures are done. */
+    fun wanted(ids: List<String>): List<Pair<SpriteSet, String>> {
+        val safe = ids.filter(::isSafeSpriteId).distinct()
+        return SpriteSet.entries.flatMap { set ->
+            val done = savedIds(set) + missingIds(set)
+            safe.filterNot { it in done }.map { set to it }
+        }
     }
 }

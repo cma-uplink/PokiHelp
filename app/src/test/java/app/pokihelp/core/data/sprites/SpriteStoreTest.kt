@@ -90,6 +90,23 @@ class SpriteStoreTest {
         assertTrue(Sprites.isGen5Missing(Sprites.gen5("zz-seed-test", shiny = true)))
     }
 
+    @Test fun unsafeIdsAreNeverWritten() {
+        assertFalse(store.save(SpriteSet.Gen5, "../evil", PNG))
+        assertFalse(store.save(SpriteSet.Gen5, "Garchomp", PNG))
+        store.recordMissing(SpriteSet.Home, "a\nb")
+        store.recordMissing(SpriteSet.Gen5, "../x")
+        assertTrue(tmp.root.walk().none { it.isFile })
+        assertFalse(Sprites.isGen5Missing(SpriteSet.Gen5.url("../x")))
+        assertTrue(runCatching { store.file(SpriteSet.Gen5, "../evil") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test fun wantedDropsDuplicateAndUnsafeIds() {
+        assertEquals(
+            listOf(SpriteSet.Gen5 to "a", SpriteSet.Gen5Shiny to "a", SpriteSet.Home to "a", SpriteSet.HomeShiny to "a"),
+            store.wanted(listOf("a", "a", "../evil", "")),
+        )
+    }
+
     @Test fun bytesCountSavedPicturesOnly() {
         store.save(SpriteSet.Gen5, "a", PNG)
         store.save(SpriteSet.HomeShiny, "b", PNG)
