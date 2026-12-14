@@ -61,4 +61,14 @@ class IconXmlTest {
             }
         }
     }
+
+    /** Spec §4: the splash Bitto comes from the same generator. */
+    @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_bitto.xml" to IconXml.splash()))
+
+    /** Spec §4: Bitto at 4dp per pixel (96dp) on the 288dp canvas, inside the 192dp circle. */
+    @Test fun splashStaysInsideItsCircle() {
+        assertEquals(288, IconXml.SPLASH_VIEWPORT * IconXml.SPLASH_UNIT_DP)
+        val far = farthestCornerDp(IconXml.SPLASH_ORIGIN, IconXml.SPLASH_UNIT_DP, IconXml.SPLASH_VIEWPORT)
+        assertTrue("farthest Bitto corner is ${far}dp from the centre", far <= 96.0)
+    }
 }

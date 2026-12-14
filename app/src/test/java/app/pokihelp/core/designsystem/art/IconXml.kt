@@ -16,12 +16,19 @@ internal object IconXml {
     const val ICON_UNIT_DP = 2
     const val ICON_ORIGIN = (ICON_VIEWPORT - 24) / 2
 
+    /** 288dp Android 12 splash canvas at 4dp per unit (Bitto 96dp, inside the 192dp circle); no icon background. */
+    const val SPLASH_VIEWPORT = 72
+    const val SPLASH_UNIT_DP = 4
+    const val SPLASH_ORIGIN = (SPLASH_VIEWPORT - 24) / 2
+
     private const val GOLD = "#FFC83D"
     private const val INK = "#1C1428"
 
     private class P(val color: String, val data: String, val alpha: String? = null)
 
     fun foreground(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, bittoPaths(ICON_ORIGIN))
+
+    fun splash(): String = vector(SPLASH_VIEWPORT * SPLASH_UNIT_DP, SPLASH_VIEWPORT, bittoPaths(SPLASH_ORIGIN))
 
     /** Bitto's silhouette in one colour; the system recolours it from alpha. */
     fun monochrome(): String =
