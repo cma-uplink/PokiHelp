@@ -33,7 +33,7 @@ The user chose: download **every** picture automatically, meaning the small pixe
 
 - `SpriteDownloader` builds the wanted list from the current `GameData`: every species' `spriteId` × the four sets, without duplicates and minus ids already saved or recorded as missing.
 - It runs from `MainActivity` while the activity is at least STARTED (`repeatOnLifecycle`). It stops when the app goes to the background and resumes on the next start.
-- Automatic runs need an unmetered, validated network (`ConnectivityManager` `NET_CAPABILITY_NOT_METERED` and `NET_CAPABILITY_VALIDATED`). If the network becomes metered or drops, it stops quietly.
+- Automatic runs need an unmetered network with internet (`NET_CAPABILITY_NOT_METERED` and `NET_CAPABILITY_INTERNET`; not VALIDATED, which emulators never report). If the network becomes metered or drops, it stops quietly.
 - Downloads run 2 at a time over the app's existing `OkHttpClient`. Order: gen5 normal, gen5 shiny, home normal, home shiny, so the small pixel set is complete first.
 - When a data update adds species, the next run downloads their pictures.
 - A run started from "Download now" ignores the unmetered rule for that run only.

@@ -122,6 +122,7 @@ class SpriteDownloaderTest {
         answer = { SpriteFetch.Failed }
         val d = downloader()
         d.pass(five, manual = false)
+        assertTrue("${urls.size} requests", urls.size >= MAX_FAILURES_IN_A_ROW)
         assertTrue("${urls.size} requests", urls.size <= MAX_FAILURES_IN_A_ROW + 1)
         assertFalse(d.progress.value.running)
     }
