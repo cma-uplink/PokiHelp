@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -23,26 +25,42 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.Bitto
+import app.pokihelp.core.designsystem.blinkGapMs
+import app.pokihelp.core.designsystem.rememberBobUp
+import app.pokihelp.core.designsystem.snapPx
+import app.pokihelp.core.designsystem.art.blinkArt
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.art
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
+import kotlin.random.Random
 
-/** Handoff EmptyState: Bitto pose at 3x + Silkscreen title + body + one button. Idle bobs 2dp every 600ms unless reduced motion. */
+/** Handoff EmptyState: Bitto pose at 3x + Silkscreen title + body + one button. Bitto bobs 2dp and blinks unless reduced motion. */
 @Composable
 fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { BittoArt(pose) }, title, body, action)
 
+/** Spec §5: a stepped 2dp bob (a whole-pixel translation, so the layout never moves) and a blink at random gaps. Still under reduced motion. */
 @Composable
 private fun BittoArt(pose: BittoPose) {
-    var up by remember { mutableStateOf(false) }
-    val bob = pose == BittoPose.Idle && !rememberReducedMotion()
-    if (bob) LaunchedEffect(Unit) { while (true) { delay(PokiMotion.bobFrameMs.toLong()); up = !up } }
-    val art = if (bob && up) Bitto.idleBob else pose.art
-    PixelImage(art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null)
+    val reduced = rememberReducedMotion()
+    val up = rememberBobUp(!reduced)
+    val blinkArt = pose.blinkArt
+    var blink by remember { mutableStateOf(false) }
+    if (!reduced && blinkArt != null) LaunchedEffect(pose) {
+        while (true) {
+            delay(blinkGapMs(Random.Default))
+            blink = true
+            delay(PokiMotion.blinkMs.toLong())
+            blink = false
+        }
+    }
+    PixelImage(
+        if (blink && !reduced && blinkArt != null) blinkArt else pose.art, artPx = 24, targetDp = Dense.emptyArt, contentDescription = null,
+        modifier = Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+    )
 }
 
 @Composable

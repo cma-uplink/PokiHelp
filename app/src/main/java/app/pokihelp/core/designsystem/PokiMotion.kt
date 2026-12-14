@@ -45,6 +45,9 @@ object PokiMotion {
     const val dissolveFrames = 4
     const val dissolveFrameMs = 40
     const val dissolveCellDp = 8
+    const val blinkMs = 120
+    const val blinkGapMinMs = 2500
+    const val blinkGapMaxMs = 5000
 
     const val navHopMs = 180
     const val navHopSteps = 3

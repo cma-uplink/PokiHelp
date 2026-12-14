@@ -21,6 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.TransformOrigin
@@ -36,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.groundShadowSpan
+import app.pokihelp.core.designsystem.snapPx
 import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.SlabRamp
 import app.pokihelp.core.designsystem.pixelSurface
@@ -52,7 +59,11 @@ import coil3.compose.SubcomposeAsyncImage
 /** Pixel = Showdown gen5 pixel sprites, integer-scaled and unfiltered (HOME fallback); Smooth = HOME renders. */
 enum class SpriteStyle { Pixel, Smooth }
 
-/** Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot). */
+/**
+ * Type-tinted tile + sprite with a cast shadow, or the silhouette while it loads or isn't cached (handoff §1 SpriteSlot).
+ * [bobUp] set (the detail hero only): the sprite lifts 2dp whenever it returns true, over a flat pixel ground shadow that
+ * replaces the cast shadow. A graphicsLayer translation in whole pixels, so the layout never moves.
+ */
 @Composable
 fun SpriteSlot(
     spriteId: String?,
@@ -63,6 +74,7 @@ fun SpriteSlot(
     contentDescription: String?,
     containerColor: Color? = null,
     style: SpriteStyle = SpriteStyle.Pixel,
+    bobUp: (() -> Boolean)? = null,
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -80,12 +92,18 @@ fun SpriteSlot(
         val silhouette: @Composable () -> Unit = {
             PixelImage(SpriteSlotArt.silhouette, 24, size * 0.5f, null, tint = t.onTint.copy(alpha = 0.45f))
         }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
+        val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+        // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
+        val living = if (bobUp == null) Modifier else Modifier
+            .drawBehind { groundShadow(ground, bobUp()) }
+            .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null) { silhouette(); return@Box }
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
                     Sprites.home(spriteId, shiny), Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
-                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, onLoaded = {}, onError = {}, loadingContent = { silhouette() },
+                    dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
+                    onLoaded = {}, onError = {}, loadingContent = { silhouette() },
                 )
             }
             val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
@@ -100,7 +118,7 @@ fun SpriteSlot(
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 SpriteLayers(
                     url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
-                    dxPx = (2 * scale).toFloat(), onLoaded = { loaded = true }, loadingContent = {},
+                    dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, onLoaded = { loaded = true }, loadingContent = {},
                     onError = {
                         // Only a 404 means "no gen5 art"; offline/transient errors still fall back but aren't remembered.
                         if ((it.result.throwable as? HttpException)?.response?.code == 404) Sprites.markGen5Missing(url)
@@ -115,17 +133,17 @@ fun SpriteSlot(
 /** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */
 @Composable
 private fun SpriteLayers(
-    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float,
+    model: String, modifier: Modifier, contentScale: ContentScale, filterQuality: FilterQuality, shadow: Color, dxPx: Float, castShadow: Boolean,
     onLoaded: () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit, loadingContent: @Composable () -> Unit,
 ) {
     var loaded by remember(model) { mutableStateOf(false) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        if (loaded) AsyncImage(
+        if (loaded && castShadow) AsyncImage(
             model = model, contentDescription = null,
             modifier = modifier.graphicsLayer { scaleY = 0.25f; translationX = dxPx; transformOrigin = TransformOrigin(0.5f, 1f) },
             contentScale = contentScale, alignment = Alignment.BottomCenter, filterQuality = filterQuality,
             colorFilter = ColorFilter.tint(shadow, BlendMode.SrcIn),
-        ) else loadingContent()
+        ) else if (!loaded) loadingContent()
         AsyncImage(
             model = model, contentDescription = null, modifier = modifier, contentScale = contentScale,
             alignment = Alignment.BottomCenter, filterQuality = filterQuality,
@@ -135,6 +153,15 @@ private fun SpriteLayers(
             },
         )
     }
+}
+
+/** Flat pixel ground shadow (spec §5): two 2dp rows on the box's ground line, the top row stepped in one pixel at each end. */
+private fun DrawScope.groundShadow(color: Color, up: Boolean) {
+    val px = 2.dp.snapPx(density)
+    val (left, w) = groundShadowSpan(size.width, px, up)
+    val top = size.height - 2 * px
+    drawRect(color, Offset(left + px, top), Size(w - 2 * px, px))
+    drawRect(color, Offset(left, top + px), Size(w, px))
 }
 
 @Composable

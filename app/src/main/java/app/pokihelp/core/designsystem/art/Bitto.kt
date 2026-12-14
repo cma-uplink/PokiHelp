@@ -54,11 +54,6 @@ object Bitto {
 
     val idle: ImageVector by lazy { make("idle") {} }
 
-    /** Second bob frame: everything 2px up. */
-    val idleBob: ImageVector by lazy {
-        PixelArt.grid("bitto_idle_bob", base().rows().let { it.drop(2) + List(2) { ".".repeat(24) } }, palette)
-    }
-
     val idleBlink: ImageVector by lazy {
         make("idle_blink") { clearEyes(); rect(9, 13, 10, 13, 'e'); rect(14, 13, 15, 13, 'e') }
     }
@@ -67,11 +62,15 @@ object Bitto {
         make("happy") { happyFace(); pxs('s', 0 to 11, 23 to 11) }
     }
 
+    private fun Canvas.thoughtDots() { rect(19, 0, 21, 0, 'g'); pxs('g', 21 to 1, 20 to 2, 20 to 4) }
+
     val thinking: ImageVector by lazy {
-        make("thinking") {
-            clearEyes(); rect(10, 11, 11, 13, 'e'); rect(15, 11, 16, 13, 'e'); rect(11, 16, 12, 16, 'e')
-            rect(19, 0, 21, 0, 'g'); pxs('g', 21 to 1, 20 to 2, 20 to 4)
-        }
+        make("thinking") { clearEyes(); rect(10, 11, 11, 13, 'e'); rect(15, 11, 16, 13, 'e'); rect(11, 16, 12, 16, 'e'); thoughtDots() }
+    }
+
+    /** Thinking with the eyes shut to their middle row: the blink frame. */
+    val thinkingBlink: ImageVector by lazy {
+        make("thinking_blink") { clearEyes(); rect(10, 12, 11, 12, 'e'); rect(15, 12, 16, 12, 'e'); rect(11, 16, 12, 16, 'e'); thoughtDots() }
     }
 
     val sleeping: ImageVector by lazy {
@@ -98,14 +97,20 @@ object Bitto {
         }
     }
 
+    private fun Canvas.magnifierUp() {
+        pxs('s', 22 to 11)
+        rect(19, 0, 23, 4, 'o'); pxs('.', 19 to 0, 23 to 0, 19 to 4, 23 to 4); rect(20, 1, 22, 3, 'c'); px(20, 1, 'e')
+        rect(23, 5, 23, 9, 'g'); px(22, 10, 'g')
+    }
+
     /** Eyes glance right; right arm up holding a magnifier (ink ring, cyan lens, gold handle). */
     val searching: ImageVector by lazy {
-        make("searching") {
-            clearEyes(); rect(11, 12, 12, 14, 'e'); rect(15, 12, 16, 14, 'e')
-            pxs('s', 22 to 11)
-            rect(19, 0, 23, 4, 'o'); pxs('.', 19 to 0, 23 to 0, 19 to 4, 23 to 4); rect(20, 1, 22, 3, 'c'); px(20, 1, 'e')
-            rect(23, 5, 23, 9, 'g'); px(22, 10, 'g')
-        }
+        make("searching") { clearEyes(); rect(11, 12, 12, 14, 'e'); rect(15, 12, 16, 14, 'e'); magnifierUp() }
+    }
+
+    /** Searching with the eyes shut to their middle row: the blink frame. */
+    val searchingBlink: ImageVector by lazy {
+        make("searching_blink") { clearEyes(); rect(11, 13, 12, 13, 'e'); rect(15, 13, 16, 13, 'e'); magnifierUp() }
     }
 
     /** Flat eyes, a small frown, arms lowered, an empty magnifier by the feet. */
@@ -159,4 +164,16 @@ val BittoPose.art: ImageVector
         BittoPose.NoResults -> Bitto.noResults
         BittoPose.Offline -> Bitto.offline
         BittoPose.NoTeams -> Bitto.noTeams
+    }
+
+/**
+ * The 120ms blink frame for poses drawn with open eyes; null for the rest. Happy and NoTeams already have arched eyes and
+ * NoResults flat ones, so a blink would be the same picture; Sleeping, Error, Celebrating and Offline never blink.
+ */
+val BittoPose.blinkArt: ImageVector?
+    get() = when (this) {
+        BittoPose.Idle -> Bitto.idleBlink
+        BittoPose.Thinking -> Bitto.thinkingBlink
+        BittoPose.Searching -> Bitto.searchingBlink
+        else -> null
     }

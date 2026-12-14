@@ -20,7 +20,7 @@ class PixelArtTest {
 
     @Test fun bittoPosesAre24x24() {
         assertEquals(10, Bitto.all.size)
-        (Bitto.all + Bitto.idleBob + Bitto.idleBlink).forEach {
+        (Bitto.all + Bitto.idleBlink + Bitto.thinkingBlink + Bitto.searchingBlink).forEach {
             assertEquals(24f, it.viewportWidth, 0f)
             assertEquals(24f, it.viewportHeight, 0f)
             assertTrue(it.root.size >= 1)
@@ -29,7 +29,7 @@ class PixelArtTest {
 
     @Test fun bittoPosesAreAllDifferent() {
         fun sig(v: ImageVector) = v.root.filterIsInstance<VectorPath>().map { it.pathData }
-        val sigs = (Bitto.all + Bitto.idleBob + Bitto.idleBlink).map(::sig)
+        val sigs = (Bitto.all + Bitto.idleBlink + Bitto.thinkingBlink + Bitto.searchingBlink).map(::sig)
         assertEquals(sigs.size, sigs.toSet().size)
     }
 

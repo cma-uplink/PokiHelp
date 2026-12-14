@@ -16,4 +16,5 @@ fun SpriteDisc(
     contentDescription: String?,
     containerColor: Color? = null,
     style: SpriteStyle = SpriteStyle.Pixel,
-) = SpriteSlot(spriteId, primaryType, size, modifier, shiny, contentDescription, containerColor, style)
+    bobUp: (() -> Boolean)? = null,
+) = SpriteSlot(spriteId, primaryType, size, modifier, shiny, contentDescription, containerColor, style, bobUp)

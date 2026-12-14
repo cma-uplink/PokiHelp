@@ -81,7 +81,10 @@ import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.ui.navEntrySettled
 import app.pokihelp.core.designsystem.toggleFeedback
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
@@ -198,6 +201,10 @@ private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
 private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
     val s = state.species
     val fire = rememberFeedback()
+    // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
+    val reduced = rememberReducedMotion()
+    val settled = navEntrySettled()
+    val bob = rememberBobUp(!reduced && settled)
     val c = LocalPokiTypeColors.current[s.types.first()]
     Column(
         Modifier.fillMaxWidth()
@@ -241,6 +248,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                         shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                         containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
                         contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
+                        bobUp = { bob.value },
                     )
                     if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
                 }
