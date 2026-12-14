@@ -24,6 +24,7 @@ import app.pokihelp.core.domain.multiplierText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +48,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -61,6 +69,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -75,6 +84,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Stat
@@ -322,10 +332,13 @@ private fun Overview(state: TeamEditorUiState, threats: List<ThreatSummary>?, sh
         }
         PixelCard {
             PixelText("Team weaknesses")
-            Text("How many members each attacking type hits hard, is resisted by, or can't touch. Types only: abilities like Levitate are not counted.",
-                style = t.body, color = c.onSurfaceVariant)
-            if (state.defense.all { it.weak + it.resist + it.immune == 0 }) Text("Add Pokémon to see the summary.", style = t.body)
-            else state.defense.filter { it.weak + it.resist + it.immune > 0 }.forEach { DefenseRow(it) }
+            Text(defenseSummary(state.defense), style = t.body)
+            if (state.defense.any { it.weakSpot }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.warn, null, tint = c.error)
+                Text("Weak spot: 2 or more members weak, few answers.", Modifier.weight(1f), style = t.body)
+            }
+            Text("Counts types and abilities like Levitate. Items are not counted.", style = t.body, color = c.onSurfaceVariant)
+            if (state.defense.any { !it.neutral }) DefenseSections(defenseGroups(state.defense))
         }
         PixelCard {
             PixelText("Coverage gaps")
@@ -391,27 +404,120 @@ private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
     }
 }
 
-/** "ICE  2 weak · 1 resist" with a WEAK SPOT badge (warn icon + word) when the team has no answer. */
+/** Weak to (one row each), Even and Resisted (chip rows), then Neutral; empty sections are left out. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DefenseRow(cov: TypeCoverage) {
+private fun DefenseSections(g: DefenseGroups) {
+    val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
-    val parts = listOfNotNull(
-        cov.weak.takeIf { it > 0 }?.let { "$it weak" },
-        cov.resist.takeIf { it > 0 }?.let { "$it resist" },
-        cov.immune.takeIf { it > 0 }?.let { "$it immune" },
-    ).joinToString(" · ")
-    Column(
-        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            contentDescription = "${cov.type}: $parts" + if (cov.weakSpot) ", weak spot" else ""
-        },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        // The chip keeps its natural width (never ellipsized); the summary takes the rest and wraps.
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            TypeChip(cov.type)
-            Text(parts, Modifier.weight(1f), style = t.body)
+    if (g.weakTo.isNotEmpty()) DefenseSection("Weak to") {
+        val chipWidth = typeChipWidth(g.weakTo.map { it.type })
+        g.weakTo.forEach { WeakToRow(it, chipWidth) }
+    }
+    // The shield key shows once, above the first chip row that uses it.
+    val keyIn = listOf(g.even, g.resisted).firstOrNull { list -> list.any { it.immune > 0 } }
+    val shield: @Composable (TypeCoverage) -> Unit = { if (it.immune > 0) PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success) }
+    if (g.even.isNotEmpty()) DefenseSection("Even") {
+        Text("Hit as many members hard as they resist.", style = t.body, color = c.onSurfaceVariant)
+        if (keyIn === g.even) ImmuneKey()
+        ChipFlow(g.even, ::coverageSentence, shield)
+    }
+    if (g.resisted.isNotEmpty()) DefenseSection("Resisted") {
+        if (keyIn === g.resisted) ImmuneKey()
+        ChipFlow(g.resisted, ::coverageSentence, shield)
+    }
+    abilityImmunityNote(g.weakTo + g.even + g.resisted)?.let { Text(it, style = t.body, color = c.onSurfaceVariant) }
+    NeutralRow(g.neutral.map { it.type })
+}
+
+/** Shield + "A member is immune.": the key for the shield after a chip. */
+@Composable
+private fun ImmuneKey() = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    PixelIcon(PixelIcons.shield, null, tint = MaterialTheme.pokiColors.success)
+    Text("A member is immune.", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** A small heading over its rows, which sit closer together than the card's sections. */
+@Composable
+private fun DefenseSection(title: String, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        PixelText(title, Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+
+/** Width of the widest chip among [types], so the chips in a column line up (2dp extra for the chip's slab). */
+@Composable
+private fun typeChipWidth(types: List<String>): Dp {
+    val label = MaterialTheme.pokiType.label
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val chipPad = narrowPad(8.dp, 6.dp) // TypeChip's own side padding
+    val key = types.joinToString(",") // a String key: the caller's list is rebuilt every recomposition
+    return remember(key, measurer, label, density, chipPad) {
+        with(density) { types.maxOf { measurer.measure(it.uppercase(), label, softWrap = false, maxLines = 1).size.width }.toDp() } + chipPad * 2 + 2.dp
+    }
+}
+
+/** Chip, then "2 weak · 1 resist" coloured by kind; a weak spot adds the warn icon and word, which wrap under the counts when short of room. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp) {
+    val c = MaterialTheme.colorScheme
+    val x = MaterialTheme.pokiColors
+    val words = countWords(cov)
+    // Non-breaking spaces inside each count, so the line only wraps after a "·".
+    val counts = buildAnnotatedString {
+        words.forEachIndexed { i, w ->
+            if (i > 0) append("\u00A0· ")
+            withStyle(SpanStyle(color = if (w.endsWith(" weak")) c.error else x.success)) { append(w.replace(' ', '\u00A0')) }
         }
-        if (cov.weakSpot) StatusTag("Weak spot", PixelIcons.warn, StatusTone.BAD)
+    }
+    Row(
+        Modifier.fillMaxWidth().clearAndSetSemantics {
+            contentDescription = coverageSentence(cov) + if (cov.weakSpot) ", weak spot" else ""
+        },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(chipWidth)) { TypeChip(cov.type) }
+        FlowRow(
+            Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(counts, style = MaterialTheme.pokiType.body)
+            if (cov.weakSpot) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.warn, null, tint = c.error)
+                Text("Weak\u00A0spot", style = MaterialTheme.pokiType.body, color = c.error)
+            }
+        }
+    }
+}
+
+/** Wrapping chips for [list]; [spoken] names each for TalkBack (the row reads as one sentence), [after] draws a mark after a chip. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String, after: @Composable (TypeCoverage) -> Unit = {}) =
+    FlowRow(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = list.joinToString("; ") { spoken(it) } },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        list.forEach {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) { TypeChip(it.type); after(it) }
+        }
+    }
+
+/** Types nobody is weak to, resists or is immune to: one wrapping row of small chips instead of tiles. Nothing when empty. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NeutralRow(types: List<String>) {
+    if (types.isEmpty()) return
+    FlowRow(
+        Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Neutral: ${types.joinToString(", ")}" },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Neutral", Modifier.padding(end = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        types.forEach { TypeChip(it, size = ChipSize.Sm) }
     }
 }
 
