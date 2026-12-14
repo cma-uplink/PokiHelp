@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
 
@@ -53,6 +56,8 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, navigationIcon
         modifier = modifier,
         navigationIcon = { navigationIcon?.invoke() },
         actions = actions,
+        // Status bar plus side cutouts and side nav bars (the M3 default ignores cutouts).
+        windowInsets = SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background, scrolledContainerColor = c.background, titleContentColor = c.onSurface),
     )
 }

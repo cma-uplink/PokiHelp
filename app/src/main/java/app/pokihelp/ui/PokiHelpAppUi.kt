@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.lifecycle.Lifecycle
-import androidx.compose.material3.ScaffoldDefaults
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
@@ -101,7 +100,26 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.SafeBarsInsets
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.components.PixelNavigationRail
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.widthClassFor
 
 object Routes {
     const val HOME = "home"
@@ -188,7 +206,23 @@ fun PokiHelpAppUi(container: AppContainer) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) {
             val tab = tabs.firstOrNull { it.route == route }
+            val detail = route == Routes.POKEMON
+            BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+              val widthClass = widthClassFor(maxWidth)
+              val rail = tab != null && widthClass != WidthClass.Compact
+              CompositionLocalProvider(LocalWidthClass provides widthClass) {
+              Row(Modifier.fillMaxSize()) {
+                if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        // The rail already padded the start-side bars and cutout.
+                        .then(if (rail) Modifier.consumeWindowInsets(SafeBarsInsets.only(WindowInsetsSides.Start)) else Modifier)
+                        // Side bars and cutouts are padded here so wide content centres inside the safe area. Detail pads its own.
+                        .then(if (detail) Modifier else Modifier.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal))),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
             Scaffold(
+                modifier = Modifier.widthIn(max = MaxContentWidth),
                 topBar = {
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
@@ -199,15 +233,16 @@ fun PokiHelpAppUi(container: AppContainer) {
                     ) else if (route != Routes.POKEMON) SubTopBar(when (route) { Routes.SETTINGS -> "Settings"; Routes.TEAM -> "Team"; Routes.SPEED -> "Stat tiers"; else -> "Regulation" }) { nav.popBackStack() }
                 },
                 bottomBar = {
-                    if (tab != null) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
+                    if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 },
                 snackbarHost = {
-                    SnackbarHost(snackbar, if (route == Routes.POKEMON) Modifier.navigationBarsPadding() else Modifier) { PixelSnackbar(it) }
+                    SnackbarHost(snackbar, if (detail) Modifier.navigationBarsPadding() else Modifier) { PixelSnackbar(it) }
                 },
-                // The detail hero runs under the status bar and pads itself.
-                contentWindowInsets = if (route == Routes.POKEMON) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                // The detail hero runs under the status bar and pads itself (top and sides). No IME here: screens add imePadding.
+                contentWindowInsets = if (detail) WindowInsets(0, 0, 0, 0) else SafeBarsInsets,
             ) { pad ->
-                SharedTransitionLayout(Modifier.padding(pad)) {
+                // Consuming the padding lets a screen's imePadding add only the keyboard height above the bar and inset.
+                SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad)) {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                         NavHost(
                             nav, startDestination = Routes.HOME,
@@ -302,6 +337,10 @@ fun PokiHelpAppUi(container: AppContainer) {
                     }
                 }
             }
+                }
+              }
+              }
+            }
           }
         }
     }
@@ -322,33 +361,47 @@ private fun MainTopBar(
     onSearch: () -> Unit, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    // The bottom nav already names the tab; on narrow phones the title would only ellipsize.
-    PixelTopAppBar(
-        title = if (LocalConfiguration.current.screenWidthDp >= 400) title else null,
-        actions = {
-            PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
-            Spacer(Modifier.width(10.dp))
-            SegmentedControl(
-                FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(116.dp),
-                showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
-            )
-            if (regulation != null) {
+    val type = MaterialTheme.pokiType
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text.uppercase(), style, maxLines = 1).size.width.toDp() }
+    BoxWithConstraints {
+        // Measured fit, narrowest first to go: the title (the nav already names the tab), then search (Home keeps its search bar).
+        val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.pixel16) + 20.dp) } ?: 0.dp
+        val core = 116.dp + chip + 10.dp + 48.dp + 16.dp // format toggle, regulation chip, profile, end padding
+        val search = 48.dp + 10.dp
+        val showSearch = maxWidth >= core + search
+        val titleRoom = 16.dp + textWidth(title, type.pixel16.copy(fontWeight = FontWeight.Bold)) + 16.dp
+        val showTitle = maxWidth >= core + (if (showSearch) search else 0.dp) + titleRoom
+        PixelTopAppBar(
+            title = if (showTitle) title else null,
+            actions = {
+                if (showSearch) {
+                    PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
+                    Spacer(Modifier.width(10.dp))
+                }
+                SegmentedControl(
+                    FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(116.dp),
+                    showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
+                )
+                if (regulation != null) {
+                    Spacer(Modifier.width(10.dp))
+                    PixelSurface(
+                        Modifier.heightIn(min = 44.dp).semantics { onClick(label = "Open regulation") { onRegulation(); true } },
+                        shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
+                        shadow = 2.dp, onClick = onRegulation,
+                    ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
+                }
                 Spacer(Modifier.width(10.dp))
+                // Profile button: Bitto at 1x; it opens Settings as before.
                 PixelSurface(
-                    Modifier.heightIn(min = 44.dp).semantics { onClick(label = "Open regulation") { onRegulation(); true } },
-                    shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
-                    shadow = 2.dp, onClick = onRegulation,
-                ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
-            }
-            Spacer(Modifier.width(10.dp))
-            // Profile button: Bitto at 1×; it opens Settings as before.
-            PixelSurface(
-                Modifier.size(44.dp).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
-                color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
-            ) { PixelImage(Bitto.idle, 24, 24.dp, null, Modifier.align(Alignment.Center)) }
-            Spacer(Modifier.width(16.dp))
-        },
-    )
+                    Modifier.size(44.dp).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
+                    color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
+                ) { PixelImage(Bitto.idle, 24, 24.dp, null, Modifier.align(Alignment.Center)) }
+                Spacer(Modifier.width(16.dp))
+            },
+        )
+    }
 }
 
 @Composable
@@ -366,3 +419,9 @@ private fun SubTopBar(title: String, onBack: () -> Unit) {
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 0, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun NavBarDark() =
     PokiHelpTheme(darkTheme = true) { Surface { PixelNavigationBar(navItems, 2, {}) } }
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun NavBarNarrowLargeText() =
+    PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 3, {}) } }
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun TopBarNarrowLargeText() =
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, {}, {}, {}) } }
+@Preview(showBackground = true, heightDp = 480) @Composable private fun NavRailLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { Row { PixelNavigationRail(navItems, 1, {}) } } }
