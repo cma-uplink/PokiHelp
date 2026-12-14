@@ -60,6 +60,30 @@ class HomeViewModelTest {
         assertEquals("", vm.state.value.query)
     }
 
+    @Test fun halfTypedFilterKeepsTheLastResults() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onQuery("char")
+        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
+        var tries = 0
+        while (vm.state.value.results == null && tries++ < 100) Thread.sleep(20).also { dispatcher.scheduler.runCurrent() }
+        val before = vm.state.value.results
+        assertNotNull(before)
+        vm.onQuery("spe >")
+        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
+        repeat(10) { Thread.sleep(20); dispatcher.scheduler.runCurrent() }
+        assertEquals(before, vm.state.value.results)
+    }
+
+    @Test fun filteredCountShowsHowManyWereCut() {
+        val r = app.pokihelp.core.domain.search("type:fire", RealData.data)
+        assertEquals("Pokémon · 20 of ${r.speciesTotal}", speciesCountLabel(r))
+        assertEquals("Pokémon · 1", speciesCountLabel(app.pokihelp.core.domain.search("garchomp", RealData.data).let { it.copy(species = it.species.take(1), speciesTotal = 1) }))
+        // Only an unknown filter: no Pokémon, but the chip is still there to explain.
+        val unknown = app.pokihelp.core.domain.search("move:zzzzz", RealData.data)
+        assertEquals(true, unknown.isEmpty)
+        assertEquals(1, unknown.filters.size)
+    }
+
     @Test fun secondQuizAnswerIsIgnored() = runTest(dispatcher) {
         val vm = vm()
         vm.onQuizAnswer(2.0)

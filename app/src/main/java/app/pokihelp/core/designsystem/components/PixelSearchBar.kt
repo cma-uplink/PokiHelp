@@ -23,6 +23,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,12 +40,12 @@ import app.pokihelp.core.designsystem.pokiType
 
 /**
  * 48dp (grows with large text) field on surfaceContainerLowest, c4, 1dp border and 2dp slab depth, 2× search icon, Inter 16 text.
- * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query.
+ * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query; [onFocusChange] reports focus.
  */
 @Composable
 fun PixelSearchBar(
     query: String, onQueryChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {},
-    focusRequester: FocusRequester? = null, onClear: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null, onClear: (() -> Unit)? = null, onFocusChange: ((Boolean) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
@@ -62,7 +63,7 @@ fun PixelSearchBar(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(placeholder, style = text, color = c.onSurfaceVariant, maxLines = 1)
             BasicTextField(
-                query, onQueryChange, Modifier.fillMaxWidth().focusRequester(focus),
+                query, onQueryChange, Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocusChange?.invoke(it.isFocused) },
                 textStyle = text, singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { onSearch() }),
             )

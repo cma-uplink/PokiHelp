@@ -134,7 +134,8 @@ class HomeViewModel(
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
         queries.debounce(150)
             .mapLatest { q -> if (q.isBlank()) null else withContext(Dispatchers.Default) { search(q, data) } }
-            .onEach { r -> _state.update { it.copy(results = r) } }
+            // A half-typed filter keeps the last results instead of flashing "No results".
+            .onEach { r -> _state.update { if (r?.incomplete == true) it else it.copy(results = r) } }
             .launchIn(viewModelScope)
     }
 
