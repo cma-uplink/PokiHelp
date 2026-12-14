@@ -1,20 +1,18 @@
 package app.pokihelp.feature.teams
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import app.pokihelp.core.designsystem.Dense
-
-import app.pokihelp.core.designsystem.components.keepParensTogether
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
@@ -23,23 +21,32 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiLightColors
+import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -50,7 +57,10 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.keepParensTogether
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.normalizeForSearch
@@ -62,24 +72,41 @@ internal fun <T> filterByName(items: List<T>, query: String, name: (T) -> String
     return if (q.isEmpty()) items else rankByName(items, q, items.size, name)
 }
 
-/** Full-height pick-one sheet: title, optional search, optional [clear] action, then the rows. */
+/** Twelve rows or fewer (the calc's five items) fit without help: one flat list, no search bar, no section headers. */
+internal fun isShortPicker(size: Int) = size <= 12
+
+/** The sheet's rows: under [group]'s headers when the list is long and the search empty, else one list ranked by [query]. */
+internal fun <T> pickSections(
+    items: List<T>, query: String, name: (T) -> String, group: ((List<T>) -> List<Pair<String, List<T>>>)?,
+): List<Pair<String?, List<T>>> =
+    if (group != null && !isShortPicker(items.size) && normalizeForSearch(query).isEmpty()) group(items)
+    else listOf(null to filterByName(items, query, name))
+
+/**
+ * Full-height pick-one sheet: title, optional search, optional [clear] action, then the rows ([pickSections]). A short list
+ * ([isShortPicker]) gets no search bar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> PickSheet(
     title: String, items: List<T>, key: (T) -> String, name: (T) -> String, onDismiss: () -> Unit,
-    searchHint: String? = null, clear: Pair<String, () -> Unit>? = null, row: @Composable (T) -> Unit,
+    searchHint: String? = null, clear: Pair<String, () -> Unit>? = null,
+    group: ((List<T>) -> List<Pair<String, List<T>>>)? = null, row: @Composable (T) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(items, query) { filterByName(items, query, name) }
+    val sections = remember(items, query) { pickSections(items, query, name, group) }
     // Full height from the start so the results stay visible above the keyboard.
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            if (searchHint != null) PixelSearchBar(query, { query = it }, searchHint)
+            if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
-            items(shown, key = key) { row(it); DashedDivider() }
+            sections.forEach { (header, list) ->
+                if (header != null) item(key = "header:$header") { SectionHeader(header, Modifier.padding(top = 16.dp)) }
+                items(list, key = key) { row(it); DashedDivider() }
+            }
         }
     }
 }
@@ -97,32 +124,98 @@ internal fun MoveSheet(moves: List<Move>, hasMove: Boolean, onPick: (String?) ->
         clear = if (hasMove) "Remove move" to { onPick(null) } else null,
     ) { m -> MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { onPick(m.id) }) }
 
+/** Shared by the team editor and the calc. [current] gets the selected look; [megaTypes] colours the Mega Stones. */
 @Composable
-internal fun ItemSheet(items: List<Item>, hasItem: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit) =
-    PickSheet(
-        "Choose item", items, { it.id }, { it.name }, onDismiss, searchHint = "Search ${items.size} items",
-        clear = if (hasItem) "No item" to { onPick(null) } else null,
-    ) { item -> TextRow(item.name, item.desc) { onPick(item.id) } }
-
-@Composable
-internal fun NatureSheet(onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
-    PickSheet("Choose nature", Nature.entries, { it.name }, { it.displayName }, onDismiss) { n ->
-        TextRow(n.displayName, n.plus?.let { p -> n.minus?.let { m -> "+10% ${p.short}, −10% ${m.short}" } } ?: "No stat change") { onPick(n) }
-    }
-
-@Composable
-private fun TextRow(title: String, body: String, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(title, style = MaterialTheme.pokiType.cardTitle)
-        if (body.isNotEmpty()) Text(
-            body, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+internal fun ItemSheet(
+    items: List<Item>, current: String?, megaTypes: Map<String, List<String>>, onPick: (String?) -> Unit, onDismiss: () -> Unit,
+) = PickSheet(
+    "Choose item", items, { it.id }, { it.name }, onDismiss, searchHint = "Search ${items.size} items",
+    clear = if (current != null) "No item" to { onPick(null) } else null, group = { itemSections(it, megaTypes.keys) },
+) { item ->
+    PickRow(item.id == current, { onPick(item.id) }, leading = { ItemTile(item.id, megaTypes[item.id]) }) { muted ->
+        Text(item.name, style = MaterialTheme.pokiType.cardTitle)
+        // The whole description wraps: it is how the player tells items apart.
+        if (item.desc.isNotEmpty()) Text(item.desc, style = MaterialTheme.pokiType.body, color = muted)
     }
 }
+
+/** Shared by the team editor and the calc: natures by the stat they raise, each with its stat change and a plain hint. */
+@Composable
+internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: () -> Unit) =
+    PickSheet("Choose nature", Nature.entries, { it.name }, { it.displayName }, onDismiss, group = { natureGroups() }) { n ->
+        val selected = n == current
+        PickRow(selected, { onPick(n) }) { muted ->
+            Text(n.displayName, style = MaterialTheme.pokiType.cardTitle)
+            if (n.plus != null) StatChangeLine(n, if (selected) muted else null)
+            Text(natureHint(n), style = MaterialTheme.pokiType.body, color = muted)
+        }
+    }
+
+/**
+ * One pick-sheet row, at least 56dp. Selected: the gold selected surface (night glow) and a check, like a selected chip;
+ * [content] gets the secondary text colour that reads on the row.
+ */
+@Composable
+private fun PickRow(
+    selected: Boolean, onClick: () -> Unit, leading: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.(muted: Color) -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val body: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
+            }
+            if (selected) PixelIcon(PixelIcons.check, null)
+        }
+    }
+    // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
+    val m = Modifier.fillMaxWidth().semantics { this.selected = selected }
+    if (selected) {
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { body() }
+    } else {
+        Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
+    }
+}
+
+/** Light in both themes, so the ink outline of dark art (Colbur Berry, Iron Ball) reads on a night sheet too. */
+private val ItemTileFill = PokiLightColors.surfaceContainerLowest
+
+/** The item's HD art on a 40dp light tile. Decorative: the item name always sits beside it. */
+@Composable
+internal fun ItemTile(id: String, megaTypes: List<String>?, modifier: Modifier = Modifier) {
+    PixelSurface(modifier.size(40.dp), shape = PixelShapes.c2, color = ItemTileFill, role = null) {
+        PixelImage(ItemIcons.forItem(id, megaTypes), 40.dp, null, Modifier.align(Alignment.Center))
+    }
+}
+
+/**
+ * "▲ Attack  ▼ Sp. Atk": pixel arrows and words; raise in the success colour, lower in the error colour, or both in [tint] on
+ * a selected row. Read aloud as "Raises Attack, lowers Sp. Atk".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StatChangeLine(n: Nature, tint: Color?) {
+    val plus = n.plus ?: return
+    val minus = n.minus!!
+    FlowRow(
+        Modifier.clearAndSetSemantics { contentDescription = "Raises ${statName(plus)}, lowers ${statName(minus)}" },
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        StatMark(PixelIcons.arrowUp, statName(plus), tint ?: MaterialTheme.pokiColors.success)
+        StatMark(PixelIcons.arrowDown, statName(minus), tint ?: MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun StatMark(arrow: ImageVector, word: String, colour: Color) =
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelIcon(arrow, null, tint = colour)
+        Text(word, style = MaterialTheme.pokiType.body, color = colour)
+    }
 
 /** 48dp text field drawn like the search bar, for the team name. */
 @Composable
@@ -144,19 +237,61 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
 
 /** Labelled value that opens a picker: "ITEM / Life Orb ▾". */
 @Composable
-internal fun PickerField(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PickerField(
+    label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+) = PickerFrame(label, onClick, modifier, enabled, leading) { colour ->
+    // Wraps at word boundaries (a parenthetical stays whole); item and nature names are never cut.
+    Text(keepParensTogether(value), style = MaterialTheme.pokiType.bodyLarge, color = colour)
+}
+
+/** "ITEM / [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. */
+@Composable
+internal fun ItemField(
+    itemId: String?, name: String, megaTypes: List<String>?, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+) = PickerField("Item", name, onClick, modifier, enabled, leading = itemId?.let { id -> { ItemTile(id, megaTypes) } })
+
+/** "NATURE / Adamant (▲Atk ▼SpA)" with pixel arrows; read aloud as "Adamant, raises Attack, lowers Sp. Atk". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    PickerFrame("Nature", onClick, modifier) { colour ->
+        val style = MaterialTheme.pokiType.bodyLarge
+        // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
+        FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(nature.displayName, style = style, color = colour)
+            nature.plus?.let { plus ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("(", style = style, color = colour)
+                    PixelIcon(PixelIcons.arrowUp, null, tint = MaterialTheme.pokiColors.success)
+                    Text("${plus.short} ", style = style, color = colour)
+                    PixelIcon(PixelIcons.arrowDown, null, tint = MaterialTheme.colorScheme.error)
+                    Text("${nature.minus!!.short})", style = style, color = colour)
+                }
+            }
+        }
+    }
+
+@Composable
+private fun PickerFrame(
+    label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null, value: @Composable (colour: Color) -> Unit,
+) {
     val c = MaterialTheme.colorScheme
-    PixelSurface(modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp, onClick = onClick) {
+    PixelSurface(
+        modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp,
+        onClick = onClick, enabled = enabled,
+    ) {
         Row(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            leading?.invoke()
             Column(Modifier.weight(1f)) {
                 PixelText(label, color = c.onSurfaceVariant)
-                // Wraps at word boundaries (a parenthetical stays whole); item and nature names are never cut.
-                Text(keepParensTogether(value), style = MaterialTheme.pokiType.bodyLarge)
+                value(if (enabled) c.onSurface else c.onSurfaceVariant)
             }
-            PixelIcon(PixelIcons.chevronDown, null)
+            if (enabled) PixelIcon(PixelIcons.chevronDown, null)
         }
     }
 }

@@ -136,4 +136,10 @@ class HdIconsTest {
         assertTrue(hd("chevronUp").pixels().crop().sameAs(down.flipY()))
         assertTrue(hd("chevronRight").pixels().crop().sameAs(down.transposed()))
     }
+
+    /** Nature raise and lower marks: one arrow shape, tinted by callers, the down arrow the up arrow flipped. */
+    @Test fun statArrowsAreHd() {
+        listOf("arrowUp", "arrowDown").forEach { checkUtility(it); assertMirrored(it) }
+        assertTrue(hd("arrowDown").pixels().crop().sameAs(hd("arrowUp").pixels().crop().flipY()))
+    }
 }

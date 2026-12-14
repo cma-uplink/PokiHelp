@@ -1,0 +1,65 @@
+package app.pokihelp.feature.teams
+
+import app.pokihelp.core.data.Item
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+
+/** Mega Stone id to its Mega form's types, for the stone's icon colours. */
+internal fun megaTypesByItem(species: List<Species>): Map<String, List<String>> =
+    species.filter { it.megaItem != null }.associate { it.megaItem!! to it.types }
+
+private val BOOST_SUFFIXES = listOf("orb", "gem", "seed", "herb", "rock")
+
+private val POPULAR_EXTRAS = mapOf("choicespecs" to "lifeorb", "leftovers" to "sitrusberry")
+
+/** The Popular order: the staples, with Life Orb after Choice Specs and Sitrus Berry after Leftovers. */
+internal val POPULAR_IDS: List<String> = ItemIcons.STAPLE_IDS.flatMap { listOfNotNull(it, POPULAR_EXTRAS[it]) }
+
+/**
+ * The item picker's sections before a search (pickers spec §2): Popular in [POPULAR_IDS] order, then Berries, Boosts and orbs,
+ * Mega Stones (the ids in [megaStones]) and Other, each in [items] order. Every item sits in one section; empty ones are left out.
+ */
+internal fun itemSections(items: List<Item>, megaStones: Set<String>): List<Pair<String, List<Item>>> {
+    val byId = items.associateBy { it.id }
+    val popular = POPULAR_IDS.mapNotNull(byId::get)
+    val rest = items - popular.toSet()
+    val (berries, a) = rest.partition { it.id.endsWith("berry") }
+    val (boosts, b) = a.partition { it.id in ItemIcons.BOOSTER_IDS || BOOST_SUFFIXES.any(it.id::endsWith) }
+    val (megas, other) = b.partition { it.id in megaStones }
+    return listOf("Popular" to popular, "Berries" to berries, "Boosts and orbs" to boosts, "Mega Stones" to megas, "Other" to other)
+        .filter { it.second.isNotEmpty() }
+}
+
+internal fun statName(stat: Stat): String = when (stat) {
+    Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"; Stat.SPA -> "Sp. Atk"; Stat.SPD -> "Sp. Def"; Stat.SPE -> "Speed"
+}
+
+private val GROUP_ORDER = listOf(Stat.ATK, Stat.SPA, Stat.SPE, Stat.DEF, Stat.SPD)
+
+/** Natures grouped by the stat they raise (pickers spec §3), then "No change". */
+internal fun natureGroups(): List<Pair<String, List<Nature>>> =
+    GROUP_ORDER.map { s -> statName(s) to Nature.entries.filter { it.plus == s } } + ("No change" to Nature.entries.filter { it.plus == null })
+
+/** What the raised stat is for. */
+private val ROLE = mapOf(
+    Stat.ATK to "Physical attacker", Stat.SPA to "Special attacker", Stat.SPE to "Moves first more often",
+    Stat.DEF to "Takes physical hits better", Stat.SPD to "Takes special hits better",
+)
+
+/** What the lowered stat costs. */
+private val COST = mapOf(
+    Stat.ATK to "best with no physical moves", Stat.SPA to "best with no special moves", Stat.SPE to "best when slow is fine (Trick Room)",
+    Stat.DEF to "takes physical hits worse", Stat.SPD to "takes special hits worse",
+)
+
+/** One plain line on when to pick [n]: the raised stat's role, then what the lowered stat costs. */
+internal fun natureHint(n: Nature): String {
+    val plus = n.plus ?: return "No stat change"
+    return "${ROLE.getValue(plus)}; ${COST.getValue(n.minus!!)}"
+}
+
+/** The nature field read aloud: words for the arrows. */
+internal fun natureSpoken(n: Nature): String =
+    if (n.plus == null) "${n.displayName}, no stat change" else "${n.displayName}, raises ${statName(n.plus)}, lowers ${statName(n.minus!!)}"

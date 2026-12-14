@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+- Item picker with pictures: every item has its own HD pixel-art icon, and the list shows what each item does. Popular items come first, then berries, boosts, Mega Stones and the rest, with search.
+- Nature picker that explains itself: natures are grouped by the stat they raise, with up and down arrows showing what each one changes. The chosen nature shows its effect too, for example "Adamant (Atk up, SpA down)".
+- Both pickers work in the team editor and the Damage Calc.
+- Cleaner team weaknesses card: a one-line summary of the biggest risk, then Weak to, Even and Resisted groups, with weak spots marked.
+- Team weaknesses now count abilities: Levitate and Earth Eater ignore Ground, Volt Absorb and Lightning Rod ignore Electric, Water Absorb and Storm Drain ignore Water, Flash Fire ignores Fire, Thick Fat halves Fire and Ice, and more. Mega Stone holders use their Mega form.
+
 ## 0.8.0
 - Damage Calc handles every special move: multi-hit moves, Body Press, Foul Play, Weather Ball and the rest. Only moves whose power depends on weight or HP are still not supported.
 - Quick presets for weather, terrain and Trick Room, a speed line on every result (who moves first), and Compare to put two calcs side by side.

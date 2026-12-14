@@ -4,8 +4,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 
-import app.pokihelp.core.designsystem.components.keepParensTogether
-
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 import app.pokihelp.core.designsystem.components.VoxelIcon
@@ -24,15 +22,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,7 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
+import app.pokihelp.feature.teams.ItemField
+import app.pokihelp.feature.teams.ItemSheet
+import app.pokihelp.feature.teams.NatureField
+import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -97,12 +97,10 @@ internal fun AttackerCard(
         MoveRow(state.move, onPickMove)
         Stepper(boostLabel(state.move), side.boost, actions::onBoost)
         state.hitRange?.takeIf { it.min < it.max }?.let { r -> Stepper("Hits", state.hits, actions::onHits, range = r.min..r.max, signed = false) }
-        MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.ATTACKER, Nature.entries[it]) }
+        NaturePicker(side.nature) { actions.onNature(CalcSide.ATTACKER, it) }
         if (!targetAttack) SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.ATTACKER, stat, it) })
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }
-        MenuField("Item", state.attacker.itemName, state.items.map { it.name }, enabled = !state.attacker.species.isMega) {
-            actions.onItem(CalcSide.ATTACKER, state.items[it].id)
-        }
+        ItemPicker(state.attacker, side.item, state.items) { actions.onItem(CalcSide.ATTACKER, it) }
         if (physical) BurnChip(side.burned) { actions.onBurned(CalcSide.ATTACKER, it) }
     }
 }
@@ -115,15 +113,13 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     SectionCard(title = null, modifier) {
         CardLabel("DEFENDER", VoxelIcons.shield)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
-        MenuField("Nature", side.nature.label, Nature.entries.map { it.label }) { actions.onNature(CalcSide.DEFENDER, Nature.entries[it]) }
+        NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
         SpSlider("HP SP", side.sp.hp, { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) })
         SpSlider("${stat.short} SP", side.sp[stat], { actions.onSp(CalcSide.DEFENDER, stat, it) })
         // Foul Play attacks with this Pokémon's Attack.
         if (state.move.id in TARGET_ATTACK) SpSlider("${Stat.ATK.short} SP", side.sp.atk, { actions.onSp(CalcSide.DEFENDER, Stat.ATK, it) })
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.DEFENDER, stat, v) }
-        MenuField("Item", state.defender.itemName, state.items.map { it.name }, enabled = !state.defender.species.isMega) {
-            actions.onItem(CalcSide.DEFENDER, state.items[it].id)
-        }
+        ItemPicker(state.defender, side.item, state.items) { actions.onItem(CalcSide.DEFENDER, it) }
         SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, actions::onIntimidate)
     }
 }
@@ -247,31 +243,25 @@ internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: I
     }
 }
 
+/** Nature field that opens the shared nature sheet (the one the team editor uses). */
 @Composable
-private fun MenuField(label: String, value: String, options: List<String>, enabled: Boolean = true, onSelect: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun NaturePicker(nature: Nature, onPick: (Nature) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    NatureField(nature, { open = true })
+    if (open) NatureSheet(nature, { onPick(it); open = false }, { open = false })
+}
+
+/** Item field that opens the shared item sheet. A Mega holds its stone: the field shows it, locked, and does not open. */
+@Composable
+private fun ItemPicker(view: SideView, item: String?, items: List<Item>, onPick: (String?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val mega = view.species.isMega
     Column {
-    Box {
-        Surface(
-            onClick = { open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(label, Modifier.widthIn(min = 72.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Wraps at spaces with a parenthetical kept whole ("Adamant" / "(+Atk −SpA)"); never cut.
-                Text(
-                    keepParensTogether(value), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                )
-                if (enabled) PixelIcon(PixelIcons.chevronDown, null)
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEachIndexed { i, o -> DropdownMenuItem(text = { Text(o) }, onClick = { open = false; onSelect(i) }) }
-        }
+        // A Mega's own types are its stone's colours.
+        ItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega)
+        if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (!enabled) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
 }
 
 @Composable

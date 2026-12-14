@@ -326,4 +326,18 @@ class CalcLogicTest {
             b,
         )
     }
+
+    /** The calc's item sheet passes no Mega types, so a Mega Stone here would draw as the bag. */
+    @Test fun calcItemsHoldNoMegaStone() {
+        val stones = data.species.mapNotNull { it.megaItem }.toSet()
+        assertEquals(emptyList<String>(), CALC_ITEMS.filter { it in stones })
+    }
+
+    /** The picker's flat-list rule counts these rows: every calc item, in order, with its description, and no null. */
+    @Test fun calcItemsAreTheFiveItemsWithDescriptions() {
+        val items = buildState(defaultInputs(data), data).items
+        assertEquals(CALC_ITEMS.filterNotNull(), items.map { it.id })
+        assertEquals(5, items.size)
+        assertTrue(items.all { it.desc.isNotBlank() })
+    }
 }
