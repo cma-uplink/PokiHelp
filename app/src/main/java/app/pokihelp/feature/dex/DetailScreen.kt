@@ -43,6 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import app.pokihelp.core.designsystem.heroBandColors
+import app.pokihelp.core.designsystem.heroBands
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -205,10 +208,13 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
     val reduced = rememberReducedMotion()
     val settled = navEntrySettled()
     val bob = rememberBobUp(!reduced && settled)
-    val c = LocalPokiTypeColors.current[s.types.first()]
+    val typeColors = LocalPokiTypeColors.current
+    val c = typeColors[s.types.first()]
+    val second = s.types.getOrNull(1)?.let { typeColors[it] }
+    val bands = remember(c, second) { heroBandColors(c, second) }
     Column(
         Modifier.fillMaxWidth()
-            .background(c.tint, PixelShapes.c8Bottom)
+            .heroBands(bands, PixelShapes.c8Bottom)
             .windowInsetsPadding(detailSideInsets().union(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)))
             .padding(bottom = Spacing.md),
         horizontalAlignment = Alignment.CenterHorizontally,
