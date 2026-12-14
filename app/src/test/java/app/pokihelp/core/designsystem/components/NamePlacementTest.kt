@@ -22,3 +22,9 @@ class NamePlacementTest {
         assertEquals(listOf(""), nameWords("  "))
     }
 }
+
+class ShelfNameFitTest {
+    @Test fun biggestStyleThatFits() = assertEquals(0 to 300, app.pokihelp.feature.home.shelfNameFit(listOf(250, 200), 300))
+    @Test fun smallerStyleWhenNeeded() = assertEquals(1 to 300, app.pokihelp.feature.home.shelfNameFit(listOf(350, 280), 300))
+    @Test fun widensItemWhenNothingFits() = assertEquals(1 to 330, app.pokihelp.feature.home.shelfNameFit(listOf(400, 330), 300))
+}

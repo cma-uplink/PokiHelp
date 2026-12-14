@@ -26,15 +26,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -60,7 +59,6 @@ import androidx.compose.ui.unit.Dp
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -71,18 +69,20 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.firstFitting
+import app.pokihelp.core.designsystem.components.nameWords
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TeamCard
 import androidx.compose.foundation.layout.height
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.domain.QuizQuestion
 
 internal fun UpdateState.shownRelease(): AppRelease? = when (this) {
@@ -143,8 +143,7 @@ private fun optionLabel(m: Double) = "×" + when (m) { 0.25 -> "¼"; 0.5 -> "½"
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)) {
-        Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    PixelCard(modifier) {
             Text(
                 buildAnnotatedString {
                     append("How effective is ")
@@ -169,7 +168,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 60.dp).semantics {
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
-                        shape = MaterialTheme.shapes.small, color = container,
+                        shape = PixelShapes.c4, color = container,
                         contentColor = if (correct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     ) {
@@ -189,7 +188,6 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                 }
                 Text(quiz.explanation, style = MaterialTheme.typography.bodyMedium)
             }
-        }
     }
 }
 
@@ -316,13 +314,24 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
     }
 }
 
-private val SHELF_ITEM_WIDTH = 88.dp
+private val SHELF_ITEM_WIDTH = 104.dp
 
-/** Recent / Favourites switch, then a row of sprites with names (two lines, start-aligned, wrapping after hyphens). */
+/** Name style and item width for a shelf item: the biggest style whose widest word fits the base width, else the smallest style with the item widened to that word. */
+internal fun shelfNameFit(widestWordPx: List<Int>, basePx: Int): Pair<Int, Int> {
+    val i = firstFitting(widestWordPx, basePx)
+    return if (i >= 0) i to basePx else widestWordPx.lastIndex to widestWordPx.last()
+}
+
+/** Recent / Favourites switch, then a row of sprites with names (start-aligned, wrapping only at spaces and after hyphens, never truncated). */
 @Composable
 fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val list = if (tab == 0) recent else favorites
+    val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // Name styles, biggest first; 14sp body is the floor.
+    val styles = remember(t) { listOf(t.cardTitle, t.body) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SegmentedControl(listOf("Recent", "Favourites"), tab, { tab = it }, Modifier.padding(horizontal = pad).fillMaxWidth())
         if (list.isEmpty()) {
@@ -332,15 +341,16 @@ fun PokemonShelf(recent: List<Species>, favorites: List<Species>, onOpenPokemon:
             )
         } else LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             items(list, key = { it.id }) { s ->
+                val widest = styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
+                val (styleIndex, widthPx) = shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
                 Column(
-                    Modifier.width(SHELF_ITEM_WIDTH).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
+                    Modifier.width(with(density) { widthPx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
                         .padding(vertical = Spacing.xs),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     SpriteSlot(s.spriteId, s.types.first(), 56.dp, contentDescription = null)
                     Text(
-                        breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.body,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start,
+                        breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start,
                     )
                 }
             }
