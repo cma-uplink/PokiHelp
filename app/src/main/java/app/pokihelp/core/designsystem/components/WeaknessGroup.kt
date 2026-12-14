@@ -46,7 +46,7 @@ fun pillText(multiplier: Double): String = when (multiplier) {
     else -> throw IllegalArgumentException("Unsupported multiplier $multiplier")
 }
 
-/** One WeaknessGroup card: 56×40 Departure Mono pill, label word, type chips. An empty [types] list reads "None". */
+/** One WeaknessGroup card: 48×32 Departure Mono pill (density pass; was 56×40), label word, type chips. An empty [types] list reads "None". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
@@ -64,21 +64,21 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             shape = PixelShapes.c6, fill = ext.slabFill, borderColor = c.outline, shadowColor = ext.cardShadow,
             shadowOffset = 4.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(4.dp), ramp = slabRampFor(ext.slabFill),
-        ).padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp, 40.dp).pixelSurface(
+        Box(Modifier.size(48.dp, 32.dp).pixelSurface(
             shape = PixelShapes.c4, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
             shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
             depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ), contentAlignment = Alignment.Center) {
             Text(pillText(multiplier), style = MaterialTheme.pokiType.number22, color = fg)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
-            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                types.forEach { TypeChip(it) }
+            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                types.forEach { TypeChip(it, size = ChipSize.Sm) }
             }
         }
     }

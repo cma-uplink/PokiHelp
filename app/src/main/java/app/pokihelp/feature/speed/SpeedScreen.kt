@@ -259,6 +259,8 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
 }
 
 private val NUM_W = 48.dp
+/** Row sprite (density pass; was 48). */
+private val TIER_SPRITE = 40.dp
 
 @Composable
 private fun Num(v: Int, bold: Boolean = false, small: Int? = null) = Column(Modifier.width(NUM_W), horizontalAlignment = Alignment.End) {
@@ -288,7 +290,7 @@ private fun verdictIcon(o: Order, kind: StatKind) = when {
 
 /** True when the name column keeps room for a whole word beside [valueCount] number columns; otherwise the numbers drop below the name. */
 internal fun tierNumbersBeside(widthDp: Float, valueCount: Int, fontScale: Float): Boolean {
-    val nameRoom = widthDp - 48f - valueCount * NUM_W.value - (valueCount + 1) * 8f
+    val nameRoom = widthDp - TIER_SPRITE.value - valueCount * NUM_W.value - (valueCount + 1) * 8f
     return nameRoom >= 120f * fontScale
 }
 
@@ -312,7 +314,7 @@ private fun TierRow(e: SpeedEntry.Tier) {
         Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) { contentDescription = spoken },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
+        SpriteSlot(s.spriteId, s.types.first(), TIER_SPRITE, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Wraps only at spaces and after hyphens, a short last segment kept glued ("Garchomp-" / "Mega-Z"); never cut.
             Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.cardTitle)
@@ -335,7 +337,7 @@ private fun TeamSpeedRowView(r: TeamSpeedRow) {
         Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SpriteSlot(s.spriteId, s.types.first(), 48.dp, contentDescription = null)
+        SpriteSlot(s.spriteId, s.types.first(), TIER_SPRITE, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.cardTitle)
             if (r.scarf) Text("Choice Scarf", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -358,10 +360,10 @@ private fun TeamSpeedRowView(r: TeamSpeedRow) {
 private fun PinnedLine(e: SpeedEntry.Pinned) {
     PixelSurface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer, shadow = 4.dp) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp).semantics(mergeDescendants = true) { contentDescription = "Your Pokémon ${e.species.name}, ${e.kind.label} ${e.value}" },
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = "Your Pokémon ${e.species.name}, ${e.kind.label} ${e.value}" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SpriteSlot(e.species.spriteId, e.species.types.first(), 48.dp, contentDescription = null)
+            SpriteSlot(e.species.spriteId, e.species.types.first(), TIER_SPRITE, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 PixelText("YOU", maxLines = 1)
                 Text(breakAfterHyphen(e.species.name), Modifier.realName(e.species.name), style = MaterialTheme.pokiType.cardTitle)

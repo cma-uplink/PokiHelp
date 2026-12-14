@@ -249,10 +249,10 @@ private fun SlotEditor(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 56.dp, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
