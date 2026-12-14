@@ -47,6 +47,13 @@ sealed interface HomeTeams {
     data object Error : HomeTeams
 }
 
+/** The "Continue last calc" card's data: [Loading] until the first read, so a saved calc never flashes the start card. */
+sealed interface HomeLastCalc {
+    data object Loading : HomeLastCalc
+    data object None : HomeLastCalc
+    data class Some(val summary: LastCalcSummary) : HomeLastCalc
+}
+
 data class HomeUiState(
     val loading: Boolean = true,
     val query: String = "",
@@ -59,7 +66,7 @@ data class HomeUiState(
     val update: UpdateState = UpdateState.Idle,
     val recent: List<Species> = emptyList(),
     val favorites: List<Species> = emptyList(),
-    val lastCalc: LastCalcSummary? = null,
+    val lastCalc: HomeLastCalc = HomeLastCalc.Loading,
 )
 
 /** The "Continue last calc" card. [range] reads like the Calc screen; [badge] and [kind] feed KoVerdictBadge. */
@@ -117,11 +124,11 @@ class HomeViewModel(
         }.catch { }.launchIn(viewModelScope)
         // Calc applies the current battle format when it restores a saved calc, so the card scores it the same way.
         combine(lastCalc, format) { json, f -> json to f }.onEach { (json, f) ->
-            val summary = runCatching {
+            val summary = runCatching<HomeLastCalc> {
                 decodeLastCalc(json, data)?.let { i ->
-                    lastCalcSummary(i.copy(field = i.field.copy(doubles = f == BattleFormat.DOUBLES)), data)
-                }
-            }.getOrNull()
+                    HomeLastCalc.Some(lastCalcSummary(i.copy(field = i.field.copy(doubles = f == BattleFormat.DOUBLES)), data))
+                } ?: HomeLastCalc.None
+            }.getOrDefault(HomeLastCalc.None)
             _state.update { it.copy(lastCalc = summary) }
         }.catch { }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)

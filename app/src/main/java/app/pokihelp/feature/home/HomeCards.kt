@@ -216,7 +216,9 @@ fun RegulationStrip(regulation: String, rules: Rules, onClick: () -> Unit, modif
 /** Saved calc: attacker, move, defender, range and KO badge (icon + word). None saved: a start card. Both open the Calc tab. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ContinueCalcCard(calc: LastCalcSummary?, onOpenCalc: () -> Unit, modifier: Modifier = Modifier) {
+fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modifier = Modifier) {
+    if (state is HomeLastCalc.Loading) { SkeletonBlock(modifier.fillMaxWidth().height(104.dp)); return }
+    val calc = (state as? HomeLastCalc.Some)?.summary
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     PixelCard(modifier, onClick = onOpenCalc) {

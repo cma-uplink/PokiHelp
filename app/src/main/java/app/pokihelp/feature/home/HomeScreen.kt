@@ -304,7 +304,7 @@ private fun previewState(answer: Double? = null, update: UpdateState = UpdateSta
     quizAnswer = answer,
     update = update,
     recent = previewSpecies.values.take(4), favorites = listOf(previewSpecies.getValue("incineroar")),
-    lastCalc = lastCalc,
+    lastCalc = lastCalc?.let { HomeLastCalc.Some(it) } ?: HomeLastCalc.None,
 )
 
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)

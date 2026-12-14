@@ -89,10 +89,22 @@ class HomeViewModelTest {
         assertEquals(listOf("Garchomp", "Incineroar"), vm.state.value.favorites.map { it.name })
     }
 
+    private fun HomeUiState.summary() = (lastCalc as HomeLastCalc.Some).summary
+
+    @Test fun lastCalcIsLoadingUntilTheFirstRead() = runTest(dispatcher) {
+        assertEquals(HomeLastCalc.Loading, vm(lastCalc = flowOf(null)).state.value.lastCalc)
+    }
+
+    @Test fun emptyPreferenceBecomesNone() = runTest(dispatcher) {
+        val vm = vm(lastCalc = flowOf(null))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(HomeLastCalc.None, vm.state.value.lastCalc)
+    }
+
     @Test fun lastCalcShowsRangeAndVerdict() = runTest(dispatcher) {
         val vm = vm(lastCalc = flowOf(encodeLastCalc(defaultInputs(RealData.data))))
         dispatcher.scheduler.runCurrent()
-        val c = vm.state.value.lastCalc!!
+        val c = vm.state.value.summary()
         assertEquals("Garchomp", c.attacker.name)
         assertEquals("Earthquake", c.move)
         assertEquals("Incineroar", c.defender.name)
@@ -104,9 +116,9 @@ class HomeViewModelTest {
     @Test fun lastCalcFollowsTheCurrentFormat() = runTest(dispatcher) {
         val saved = defaultInputs(RealData.data) // saved in Doubles
         val json = encodeLastCalc(saved)
-        val doubles = vm(lastCalc = flowOf(json)).also { dispatcher.scheduler.runCurrent() }.state.value.lastCalc!!
+        val doubles = vm(lastCalc = flowOf(json)).also { dispatcher.scheduler.runCurrent() }.state.value.summary()
         val singles = vm(lastCalc = flowOf(json), format = flowOf(BattleFormat.SINGLES))
-            .also { dispatcher.scheduler.runCurrent() }.state.value.lastCalc!!
+            .also { dispatcher.scheduler.runCurrent() }.state.value.summary()
         val expected = lastCalcSummary(saved.copy(field = saved.field.copy(doubles = false)), RealData.data)
         assertEquals(expected.range, singles.range)
         assertEquals(expected.badge, singles.badge)
@@ -116,7 +128,7 @@ class HomeViewModelTest {
     @Test fun unreadableLastCalcShowsTheStartCard() = runTest(dispatcher) {
         val vm = vm(lastCalc = flowOf("{oops"))
         dispatcher.scheduler.runCurrent()
-        assertNull(vm.state.value.lastCalc)
+        assertEquals(HomeLastCalc.None, vm.state.value.lastCalc)
     }
 
     @Test fun teamsEmptyIsLoadedWithNothing() = runTest(dispatcher) {
