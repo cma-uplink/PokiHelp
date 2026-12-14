@@ -88,7 +88,40 @@ class CompareLogicTest {
         assertFalse("Normal" in byType) // neutral for both
         assertTrue(t.rows.none { it.a == 1.0 && it.b == 1.0 })
         assertEquals(ALL_TYPES.size, t.rows.size + t.neutral)
-        assertEquals(ALL_TYPES.filter { it in byType }, t.rows.map { it.type }) // type order
+    }
+
+    @Test fun matchupRowsReadWorstFirst() { // bigger multiplier first, then the smaller one, then type order
+        val t = matchupTable(data, sp("garchomp"), sp("dragonite"))
+        assertEquals(
+            listOf("Ice", "Dragon", "Fairy", "Rock", "Water", "Fighting", "Poison", "Bug", "Grass", "Electric", "Ground", "Fire"),
+            t.rows.map { it.type },
+        )
+    }
+
+    @Test fun matchupSummaryCountsWeaknessesAndSharedOnes() {
+        val s = matchupSummary(matchupTable(data, sp("garchomp"), sp("dragonite")))
+        assertEquals(listOf("Ice", "Dragon", "Fairy"), s.shared)
+        assertEquals(3, s.aWeak); assertEquals(4, s.bWeak) // Dragonite is also weak to Rock
+        assertEquals("Both weak to Ice, Dragon, Fairy · Garchomp: 3 weaknesses · Dragonite: 4 weaknesses", matchupSummaryText(s, "Garchomp", "Dragonite"))
+        val r = matchupSummary(matchupTable(data, sp("rotomwash"), sp("garchomp"))) // Levitate: only Grass hurts Rotom-Wash
+        assertEquals("No shared weakness · Rotom-Wash: 1 weakness · Garchomp: 3 weaknesses", matchupSummaryText(r, "Rotom-Wash", "Garchomp"))
+    }
+
+    @Test fun cellsSayTheWordForTalkBack() {
+        assertEquals("Rotom-Wash: immune to Ground (Levitate)", matchupSpoken("Rotom-Wash", "Ground", 0.0, "Levitate"))
+        assertEquals("Garchomp: weak to Ice, 4 times damage", matchupSpoken("Garchomp", "Ice", 4.0, null))
+        assertEquals("Garchomp: weak to Dragon, 2 times damage", matchupSpoken("Garchomp", "Dragon", 2.0, null))
+        assertEquals("Dragonite: resists Fire, half damage", matchupSpoken("Dragonite", "Fire", 0.5, null))
+        assertEquals("Dragonite: resists Grass, quarter damage", matchupSpoken("Dragonite", "Grass", 0.25, null))
+        assertEquals("Garchomp: normal damage from Water", matchupSpoken("Garchomp", "Water", 1.0, null))
+    }
+
+    @Test fun abilityFootnoteNamesEachCountedAbilityOnce() {
+        val t = matchupTable(data, sp("rotomwash"), sp("garchomp"))
+        assertEquals("* Rotom-Wash: Levitate.", abilityFootnote(t, "Rotom-Wash", "Garchomp"))
+        assertNull(abilityFootnote(matchupTable(data, sp("garchomp"), sp("dragonite")), "Garchomp", "Dragonite"))
+        val both = matchupTable(data, sp("rotomwash"), sp("flygon"))
+        assertEquals("* Rotom-Wash: Levitate. Flygon: Levitate.", abilityFootnote(both, "Rotom-Wash", "Flygon"))
     }
 
     @Test fun matchupWords() {

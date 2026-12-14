@@ -79,13 +79,46 @@ data class MatchupRow(val type: String, val a: Double, val b: Double, val aAbili
 /** [rows] leaves out types that hit both sides for normal damage; [neutral] counts them. */
 data class MatchupTable(val rows: List<MatchupRow>, val neutral: Int)
 
+/** Rows read worst first for the pair: the bigger multiplier, then the smaller one, then type order. */
 fun matchupTable(data: GameData, a: Species, b: Species): MatchupTable {
     val chart = data.typeChart
     val all = ALL_TYPES.map {
         MatchupRow(it, damageTaken(chart, a, it), damageTaken(chart, b, it), sureAbilityName(data, a, it), sureAbilityName(data, b, it))
     }
     val rows = all.filter { it.a != 1.0 || it.b != 1.0 }
+        .sortedWith(compareByDescending<MatchupRow> { maxOf(it.a, it.b) }.thenByDescending { minOf(it.a, it.b) })
     return MatchupTable(rows, all.size - rows.size)
+}
+
+/** [shared]: types both are weak to, in row order; [aWeak] / [bWeak]: how many types each is weak to. */
+data class MatchupSummary(val shared: List<String>, val aWeak: Int, val bWeak: Int)
+
+fun matchupSummary(t: MatchupTable): MatchupSummary =
+    MatchupSummary(t.rows.filter { it.a > 1.0 && it.b > 1.0 }.map { it.type }, t.rows.count { it.a > 1.0 }, t.rows.count { it.b > 1.0 })
+
+/** "Both weak to Ice, Dragon · Garchomp: 3 weaknesses · Dragonite: 1 weakness". */
+fun matchupSummaryText(s: MatchupSummary, aName: String, bName: String): String {
+    fun n(k: Int) = "$k " + if (k == 1) "weakness" else "weaknesses"
+    val shared = if (s.shared.isEmpty()) "No shared weakness" else "Both weak to " + s.shared.joinToString(", ")
+    return "$shared · $aName: ${n(s.aWeak)} · $bName: ${n(s.bWeak)}"
+}
+
+/** TalkBack for one cell: "Rotom-Wash: immune to Ground (Levitate)", "Garchomp: weak to Ice, 4 times damage". */
+fun matchupSpoken(name: String, type: String, m: Double, ability: String?): String {
+    val what = when {
+        m > 1.0 -> "weak to $type, ${m.toBigDecimal().stripTrailingZeros().toPlainString()} times damage"
+        m == 1.0 -> "normal damage from $type"
+        m == 0.0 -> "immune to $type"
+        else -> "resists $type, " + when (m) { 0.5 -> "half damage"; 0.25 -> "quarter damage"; else -> "${matchupWord(m).first.drop(1)} damage" }
+    }
+    return "$name: $what" + (ability?.let { " ($it)" } ?: "")
+}
+
+/** "* Rotom-Wash: Levitate." for the cells marked with *; null when no ability is counted. */
+fun abilityFootnote(t: MatchupTable, aName: String, bName: String): String? {
+    val parts = listOf(aName to t.rows.mapNotNull { it.aAbility }, bName to t.rows.mapNotNull { it.bAbility })
+        .filter { it.second.isNotEmpty() }.map { (name, abilities) -> "$name: ${abilities.distinct().joinToString(", ")}." }
+    return if (parts.isEmpty()) null else "* " + parts.joinToString(" ")
 }
 
 /** ×2 -> ("×2", "Weak"); also ×1 "Neutral". Any other factor reads as "×N" with the word for its side of 1. */
