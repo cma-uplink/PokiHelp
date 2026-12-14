@@ -1,5 +1,6 @@
 package app.pokihelp.ui
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.designsystem.LocalNarrowWindow
@@ -348,7 +349,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.TEAM_DIFF -> "Compare versions" to VoxelIcons.teams
                             else -> "Regulation" to VoxelIcons.regulation
                         }
-                        SubTopBar(subTitle, subIcon) { nav.popBackStack() }
+                        // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
+                        val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+                        SubTopBar(subTitle, subIcon) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
