@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.Ability
@@ -71,6 +73,7 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.listNeedsTrailingBelow
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
@@ -80,7 +83,7 @@ import app.pokihelp.core.domain.DexSort
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
 private val CATEGORIES = listOf("Physical", "Special", "Status")
-/** Short windows (under 480dp, e.g. landscape phones) scroll the filters with the list. Pass the height without the IME. */
+/** Short windows (under 480dp, e.g. landscape phones) and Compact widths scroll the filters with the list. Pass the height without the IME. */
 fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
 
@@ -130,11 +133,21 @@ fun DexContent(
         if (f.tab == DexTab.MOVES) ChipRow(CATEGORIES, f.categories, onCategory, "category")
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
 
     // Measured outside imePadding so the keyboard never flips the layout (and disposes the search field) mid-typing.
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Short windows (landscape phones): the filters scroll away with the list instead of eating the screen.
-        val scrollHeader = dexHeaderScrolls(maxHeight.value)
+        val compact = LocalWidthClass.current == WidthClass.Compact
+        val scrollHeader = dexHeaderScrolls(maxHeight.value) || compact
+        // One value placement for the whole list, decided from its widest rows.
+        val sortSpeed = f.sort == DexSort.SPEED
+        val rowPx = with(density) { ((maxWidth - pad * 2 - if (columns == 2) Spacing.lg else 0.dp) / columns).roundToPx() }
+        val trailingBelow = remember(species, rowPx, sortSpeed, t, density, measurer) {
+            listNeedsTrailingBelow(species, rowPx, if (sortSpeed) "SPE" else "BST", t, density, measurer) { (if (sortSpeed) it.baseStats.spe else it.baseStats.total).toString() }
+        }
         Column(Modifier.fillMaxSize().imePadding()) {
             PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
             if (!scrollHeader) header()
@@ -156,7 +169,7 @@ fun DexContent(
                         PokemonListRow(
                             s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
-                            trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
+                            trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST", forceTrailingBelow = trailingBelow,
                         )
                         DashedDivider()
                     }
