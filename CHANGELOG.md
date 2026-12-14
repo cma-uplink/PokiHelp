@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Compare redesigned: a compact header, a mirrored stat table (the higher number is marked), a two-row Speed table, and a tight damage-taken grid that shows only the types that matter, worst first, with a one-line summary of shared weaknesses.
+
 ## 0.10.0
 - Importing a team whose Pokémon are all outside Champions now names them ("None of these Pokémon are in Champions yet: ...") instead of saying it isn't a team.
 - Move and ability pop-ups in the Dex now use the app's square-cornered sheet.
