@@ -43,16 +43,17 @@ The design rulings (where each tool lives, caps, scoring, semantics) are in the 
 1. **`calcDamage` resolves the move itself** (`resolveMove` at its top), so every caller gets Weather Ball, Terrain Pulse, Rising Voltage and Expanding Force for free. `resolveMove` must only ever see a data move: `CalcUiState.move` is the resolved move for display and is never passed back to the engine. *If wrong:* callers resolve instead; one line each.
 2. **`koChance` keeps its signature** and delegates to the new `koChanceHits`, so every existing caller and test is untouched. *If wrong:* nothing to undo.
 3. **One damage path, `damageOf(data, inputs, attacker)`,** serves the result card, the item strip, compare, reverse calc and the counter finder. *If wrong:* each tool would drift from the result card.
-4. **Special moves are never a species' default move** (`defaultMoveId` skips `SPECIAL_MOVES`), so every existing default and its tests stay as they are. *If wrong:* one filter.
-5. **The saved-calc list and history are strings in the settings DataStore**, encoded and decoded in `feature/calc/SavedCalcs.kt`, as the last calc already is. `core/data` stays free of `feature` types. *If wrong:* a store class like `TeamsStore`.
-6. **The Saved tab checks ids only** (`withKnownIds`, cheap); a full build happens when a row is opened (`knownInputs`), which reports "This calc can't be opened with the current data." if it fails. *If wrong:* build every row on Default.
-7. **Reverse calc runs on `Dispatchers.Default`** through `CalcActions.reverse`, a suspend action with a null default, so previews still pass `object : CalcActions {}`. *If wrong:* compute in the view model state.
-8. **`FieldPanel` takes `(inputs, actions)`** instead of six separate callbacks, because presets touch field, Tailwind and Trick Room at once. *If wrong:* one signature.
-9. **The Calc screen takes the app's `SnackbarHostState`** (as Teams does) for the Undo after deleting a saved calc. *If wrong:* one parameter.
-10. **Counters is a route with optional `threat` and `team` arguments** (`counters?threat={threat}&team={team}`), so the report opens it on a given threat with the edited team chosen. *If wrong:* path arguments.
+4. **Showdown is checked, not remembered.** Tasks 1, 2, 3, 6 and 8 start with a Step 0 that names the Showdown files and functions to read in the local checkout before any expected number is written. *If wrong:* nothing; it only costs reading time.
+5. **Special moves are never a species' default move** (`defaultMoveId` skips `SPECIAL_MOVES`), so every existing default and its tests stay as they are. *If wrong:* one filter.
+6. **The saved-calc list and history are strings in the settings DataStore**, encoded and decoded in `feature/calc/SavedCalcs.kt`, as the last calc already is. `core/data` stays free of `feature` types. *If wrong:* a store class like `TeamsStore`.
+7. **The Saved tab checks ids only** (`withKnownIds`, cheap); a full build happens when a row is opened (`knownInputs`), which reports "This calc can't be opened with the current data." if it fails. *If wrong:* build every row on Default.
+8. **Reverse calc runs on `Dispatchers.Default`** through `CalcActions.reverse`, a suspend action with a null default, so previews still pass `object : CalcActions {}`. *If wrong:* compute in the view model state.
+9. **`FieldPanel` takes `(inputs, actions)`** instead of six separate callbacks, because presets touch field, Tailwind and Trick Room at once. *If wrong:* one signature.
+10. **The Calc screen takes the app's `SnackbarHostState`** (as Teams does) for the Undo after deleting a saved calc. *If wrong:* one parameter.
+11. **Counters is a route with optional `threat` and `team` arguments** (`counters?threat={threat}&team={team}`), so the report opens it on a given threat with the edited team chosen. *If wrong:* path arguments.
 12. **Meta threat rows are computed in their own flow on `Dispatchers.Default`** (`TeamEditorViewModel.threats`), after each edit and on a format change, because the counter finder runs many damage calcs; coverage stays in the editor state (cheap). *If wrong:* fold them into `buildEditorState` and accept slower slider ticks.
 13. **Counters' view model builds its state on `Dispatchers.Default` with `mapLatest`**, for the same reason. *If wrong:* build on the main thread.
-11. **A small `StatusTag` composable** (icon + word on a container colour, the shape of today's "Weak spot" tag) is added in `feature/teams` for the counter and report verdicts, so the three-colour verdicts look the same everywhere. *If wrong:* inline it.
+14. **A small `StatusTag` composable** (icon + word on a container colour, the shape of today's "Weak spot" tag) is added in `feature/teams` for the counter and report verdicts, so the three-colour verdicts look the same everywhere. *If wrong:* inline it.
 
 ## File Structure
 
@@ -95,6 +96,16 @@ The design rulings (where each tool lives, caps, scoring, semantics) are in the 
 **Interfaces:**
 - Consumes: `Battler`, `Field`, `Weather`, `Terrain`, `calcDamage` (existing).
 - Produces: `val DEF_AS_ATTACK: Set<String>`, `val TARGET_ATTACK: Set<String>`, `val HITS_DEFENSE: Set<String>`, `fun offenseStat(move: Move): Stat`, `fun defenseStat(move: Move): Stat`, `fun resolveMove(move: Move, attacker: Battler, defender: Battler, field: Field): Move`. `calcDamage` keeps its signature and now applies Body Press, Foul Play, Psyshock/Psystrike/Secret Sword, Facade, Weather Ball, Terrain Pulse, Rising Voltage and Expanding Force.
+
+- [ ] **Step 0: Check the rules against the Showdown source before writing any expected number**
+
+The local Showdown checkout is `C:/Claude Projects/PokiHelp/data-pipeline/.cache/pokemon-showdown` (the cache of `ensureShowdown` in `data-pipeline/src/showdown.ts`, in the main checkout, not this worktree; commit 24c80ee at planning time). If it is missing, read the same files on GitHub at smogon/pokemon-showdown. Read these and confirm each rule this task's code and tests assume; if one differs, follow Showdown and note the change in the commit message:
+
+- `sim/battle-actions.ts`, `getDamage`: the offensive stat is `move.overrideOffensiveStat || atk/spa` and its boosts are read from it, then `attackStat` is reset to `atk`/`spa` by category before `runEvent('Modify' + statTable[attackStat], …)`. So Body Press reads Def and Def stages but runs `ModifyAtk` (Choice Band applies; Eviolite and Snow's `onModifyDef` on the user do not). `overrideOffensivePokemon: 'target'` (Foul Play) reads the target's stat and stages, while the Modify event still runs on the user. `overrideDefensiveStat` (Psyshock) selects `def` and runs `ModifyDef` on the target.
+- `data/moves.ts`: `bodypress`, `foulplay`, `psyshock` (and `psystrike`, `secretsword` if present), `facade` (`onBasePower`), `weatherball` (`onModifyType`, `onModifyMove`), `terrainpulse` (`onModifyType`, `onModifyMove`), `risingvoltage` (`basePowerCallback`), `expandingforce` (`onBasePower`, `onModifyMove`).
+- `data/conditions.ts`: `sandstorm` `onModifySpD`, `snowscape` `onModifyDef`, and the terrains' `onBasePower` (with their `onBasePowerPriority`) for the base power order.
+- `data/items.ts`: `choiceband` `onModifyAtk`, `choicespecs` `onModifySpA`, `lifeorb` `onModifyDamage`.
+- `data/mods/champions/scripts.ts`: `actions.modifyDamage` (Champions' own damage steps, which the existing engine already follows).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -140,7 +151,8 @@ class SpecialMovesTest {
             rolls(strong.copy(boosts = mapOf(Stat.ATK to 2)), defender, plain(bodyPress)),
             rolls(bulky.copy(boosts = mapOf(Stat.DEF to 2)), defender, bodyPress),
         )
-        // Intimidate (Attack -1) does not touch it; Choice Band still boosts it (ModifyAtk runs by category).
+        // Intimidate (Attack -1) does not touch it. Choice Band still boosts it: getDamage resets attackStat to 'atk' by category
+        // before runEvent('Modify' + statTable[attackStat]), so ModifyAtk runs, not ModifyDef (sim/battle-actions.ts, Showdown 24c80ee).
         assertEquals(rolls(bulky, defender, bodyPress), rolls(bulky.copy(boosts = mapOf(Stat.ATK to -1)), defender, bodyPress))
         assertEquals(
             rolls(strong.copy(item = "choiceband"), defender, plain(bodyPress)),
@@ -321,7 +333,8 @@ fun calcDamage(attacker: Battler, defender: Battler, dataMove: Move, field: Fiel
         defStage = minOf(defStage, 0)
     }
     var a = applyStage(source.stats[atkStat], atkStage)
-    // Showdown runs ModifyAtk/ModifySpA by category after reading the stat, so the user's Band also boosts Body Press and Foul Play.
+    // getDamage resets attackStat to atk/spa by category before the Modify event, so the user's Band also boosts Body Press and
+    // Foul Play, and Def modifiers on a Body Press user (Snow, Eviolite) do not apply (sim/battle-actions.ts, Showdown 24c80ee).
     if (attacker.item == if (physical) "choiceband" else "choicespecs") a = modify(a, 6144)
     var d = applyStage(defender.stats[defStat], defStage)
     if (field.weather == Weather.SAND && defStat == Stat.SPD && "Rock" in defenderTypes) d = modify(d, 6144)
@@ -376,6 +389,15 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 **Interfaces:**
 - Consumes: Task 1's `DEF_AS_ATTACK`, `TARGET_ATTACK`, `HITS_DEFENSE`, `calcDamage`.
 - Produces: `data class HitRange(val min: Int, val max: Int, val default: Int)`, `val MULTI_HIT: Map<String, HitRange>`, `val SPECIAL_MOVES: Set<String>` (the 23), `fun hitPowers(move: Move, hits: Int?): List<Int>`, `data class MoveDamage(val hits: List<DamageResult>)` with `defenderHp`, `effectiveness`, `min`, `max`, `minPercent`, `maxPercent`, `rolls`, `sameHits`, `fun calcMoveDamage(attacker, defender, move, field, chart, hits: Int? = null): MoveDamage`, `const val SURE_KO`, `fun koByUse(hitRolls: List<List<Int>>, hp: Int, maxUses: Int, sitrus: Boolean = false): List<Double>`, `fun koChanceHits(hitRolls: List<List<Int>>, hp: Int, maxUses: Int = 4, sitrus: Boolean = false): KoResult?`.
+
+- [ ] **Step 0: Check the rules against the Showdown source before writing any expected number**
+
+The local Showdown checkout is `C:/Claude Projects/PokiHelp/data-pipeline/.cache/pokemon-showdown` (the cache of `ensureShowdown` in `data-pipeline/src/showdown.ts`, in the main checkout, not this worktree; commit 24c80ee at planning time). If it is missing, read the same files on GitHub at smogon/pokemon-showdown. Read these and confirm each rule this task's code and tests assume; if one differs, follow Showdown and note the change in the commit message:
+
+- `data/moves.ts`: the `multihit` field of every multi-hit move in `MULTI_HIT`, `tripleaxel` (`basePowerCallback`, `multiaccuracy`) and `populationbomb` (`multihit: 10`).
+- `data/mods/champions/scripts.ts`: `actions.hitStepMoveHitLoop` (Champions overrides the hit loop: check how it picks the hit count and that each hit rolls damage separately) and `actions.modifyDamage`.
+- `data/items.ts`: `sitrusberry` (`onUpdate`/`onTryEatItem`/`onEat`: heals 1/4 max HP at or below 1/2, once, and can trigger between hits).
+- The defaults 3 (2–5 hits) and 3 (Triple Axel) are the Smogon calc's choice, not Showdown's (spec ruling 5); keep them.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -591,6 +613,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `CalcUiState.result: MoveDamage` (was `DamageResult`; same member names), `CalcUiState.move` is the resolved move (display only), `CalcUiState.hitRange: HitRange?`, `CalcUiState.hits: Int`.
   - `fun calcField(inputs: CalcInputs): Field`, `fun damageOf(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker): MoveDamage`, `fun koOf(damage: MoveDamage, sitrus: Boolean, maxUses: Int = MAX_HITS): KoResult?`.
   - `CalcActions.onHits(delta: Int)`.
+
+- [ ] **Step 0: Check the rules against the Showdown source before writing any expected number**
+
+The local Showdown checkout is `C:/Claude Projects/PokiHelp/data-pipeline/.cache/pokemon-showdown` (the cache of `ensureShowdown` in `data-pipeline/src/showdown.ts`, in the main checkout, not this worktree; commit 24c80ee at planning time). If it is missing, read the same files on GitHub at smogon/pokemon-showdown. Read these and confirm each rule this task's code and tests assume; if one differs, follow Showdown and note the change in the commit message:
+
+- `sim/battle-actions.ts`, `getDamage`: `atkBoosts = attacker.boosts[attackStat]` (Body Press uses Def stages, so Intimidate's Attack drop does not touch it; Foul Play uses the target's Attack stages).
+- `data/abilities.ts`, `intimidate` (`onStart`: boosts the foe's `atk` by -1), to confirm Intimidate is only an Attack stage.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1659,6 +1688,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `CalcUiState.maxSpPerStat: Int`.
   - `CalcActions.reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult?` (suspend, default null) and `CalcActions.onApplyBuild(side: CalcSide, plan: SpPlan)`.
 
+- [ ] **Step 0: Check the rules against the Showdown source before writing any expected number**
+
+The local Showdown checkout is `C:/Claude Projects/PokiHelp/data-pipeline/.cache/pokemon-showdown` (the cache of `ensureShowdown` in `data-pipeline/src/showdown.ts`, in the main checkout, not this worktree; commit 24c80ee at planning time). If it is missing, read the same files on GitHub at smogon/pokemon-showdown. Read these and confirm each rule this task's code and tests assume; if one differs, follow Showdown and note the change in the commit message:
+
+- Reverse calc adds no game rule: it reuses Task 3's `damageOf` and Task 2's `koByUse`. Before trusting the damage numbers in the test comments, recompute them from `data/mods/champions/scripts.ts` `statModify` (level-50 stats with SP) and `actions.modifyDamage`, plus `sim/battle-actions.ts` `getDamage`; the assertions themselves check minimality by brute force and need no hand numbers.
+
 - [ ] **Step 1: Write the failing tests**
 
 Create `feature/calc/ReverseCalcTest.kt`:
@@ -2242,6 +2277,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `data class Hit(val move: Move, val damage: MoveDamage, val ko: KoResult?, val uses: Int?)`.
   - `data class CounterRow(val species: Species, val dealt: Hit?, val taken: Hit?, val speed: Int, val threatSpeed: Int, val order: Order, val matchup: Matchup)`.
   - `fun threatSide(data: GameData, species: Species): Side`, `fun usesToKo(damage: MoveDamage, sitrus: Boolean): Int?`, `fun matchupOf(mine: Int?, theirs: Int?, order: Order): Matchup`, `fun bestHit(data: GameData, attacker: Side, moveIds: List<String>, defender: Side, doubles: Boolean): Hit?`, `fun findCounters(data: GameData, slots: List<TeamSlot>, threat: Species, doubles: Boolean): List<CounterRow>`.
+
+- [ ] **Step 0: Check the rules against the Showdown source before writing any expected number**
+
+The local Showdown checkout is `C:/Claude Projects/PokiHelp/data-pipeline/.cache/pokemon-showdown` (the cache of `ensureShowdown` in `data-pipeline/src/showdown.ts`, in the main checkout, not this worktree; commit 24c80ee at planning time). If it is missing, read the same files on GitHub at smogon/pokemon-showdown. Read these and confirm each rule this task's code and tests assume; if one differs, follow Showdown and note the change in the commit message:
+
+- `data/abilities.ts`, `intimidate` (`onStart`): the member's Intimidate lowers the threat's Attack by one stage.
+- `data/mods/champions/scripts.ts`, `pokemon.getActionSpeed`, and `sim/battle.ts`, `comparePriority`/`speedSort`: equal Speed is a random tie, which is why `Matchup.SPEED_TIE` exists.
+- `data/mods/champions/scripts.ts`, `statModify`: the level-50 Speed values the test expects (Jolly 32 Spe Weavile 194, Adamant 32 Spe Garchomp 154).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -3211,6 +3254,9 @@ In `composable(Routes.CALC)`, pass `snackbar` after the two flows: `CalcScreen(i
 Run: `JAVA_HOME=C:/Java/jdk-17 ./gradlew testDebugUnitTest assembleDebug`
 Expected: BUILD SUCCESSFUL.
 
+Run: `grep -rniE "coming soon|coming with" app/src/main/java/app/pokihelp/feature/calc`
+Expected: no output. Every tool in the row now exists, and Task 10 replaced the Combo and Save benchmark placeholders with Compare and Save (spec 2 and 4).
+
 - [ ] **Step 9: Commit**
 
 ```bash
@@ -3475,7 +3521,7 @@ import app.pokihelp.core.designsystem.pokiColors
 
 enum class StatusTone { GOOD, WARN, BAD, NEUTRAL }
 
-/** Icon + word on a container colour (plan ruling 11): the shape of the "Weak spot" tag, for every verdict in the team tools. */
+/** Icon + word on a container colour (plan ruling 14): the shape of the "Weak spot" tag, for every verdict in the team tools. */
 @Composable
 fun StatusTag(text: String, icon: ImageVector, tone: StatusTone, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -3795,6 +3841,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ## Acceptance (after Task 13)
 
 - [ ] `JAVA_HOME=C:/Java/jdk-17 ./gradlew testDebugUnitTest assembleDebug` is green; the test count is 593 plus the new tests, with no test deleted (`git diff --stat main -- app/src/test` shows no removed test file).
+- [ ] `grep -rniE "coming soon|coming with" app/src/main/java/app/pokihelp/feature/calc` finds nothing (no placeholder message for a tool that now exists).
 - [ ] Install on the emulator and check, at 411dp/font 1.0 and 320dp/font 1.3, light and dark, portrait with the bottom bar and landscape with the nav rail:
   - Damage tab: Garchomp Scale Shot shows the Hits stepper (2–5, default 3) and per-hit rolls; Umbreon Foul Play reads "Target's Attack boost"; Corviknight Body Press reads "Defense boost" and its Def; Pelipper Weather Ball in Rain reads Water and 100 BP; the speed line flips with Trick Room; presets scroll in one row with the card collapsed and "Clear all" keeps Doubles/Singles.
   - Compare: pin, change B's move, Swap A and B, Close compare; two rows on a phone, two columns on a tablet or in landscape.

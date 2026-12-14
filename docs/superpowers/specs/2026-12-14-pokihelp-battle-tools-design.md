@@ -35,7 +35,7 @@ The rules live in a new `core/domain/damage/SpecialMoves.kt` and in `calcDamage`
 
 | Moves | Rule (Showdown) |
 |---|---|
-| Body Press | Uses the user's Defense and Defense stages in place of Attack (`overrideOffensiveStat: 'def'`). Attack modifiers still apply, because Showdown runs `ModifyAtk` by category after the stat is read: Choice Band boosts it. Intimidate (Attack −1) does not change it. |
+| Body Press | Uses the user's Defense and Defense stages in place of Attack (`overrideOffensiveStat: 'def'`). Attack modifiers still apply and Defense modifiers on the user do not: `getDamage` in `sim/battle-actions.ts` reads Def, then resets `attackStat` to `atk` by category before `runEvent('Modify' + statTable[attackStat])`, so `ModifyAtk` runs. Choice Band boosts it; Eviolite and Snow's Ice Defense boost on the user do not. Intimidate (Attack −1) does not change it. |
 | Foul Play | Uses the target's Attack and the target's Attack stages (`overrideOffensivePokemon: 'target'`). The user's Choice Band, burn and crit rules still apply. |
 | Psyshock (and Psystrike, Secret Sword) | Special, but hits the target's Defense (`overrideDefensiveStat: 'def'`). Light Screen applies (category). Sand's Rock Sp. Def boost does not; Snow's Ice Defense boost does. |
 | Facade | Base power ×2 (chained, `onBasePower`) when the user has a status. The calc's only status is Burn, so Burned doubles it. Burn already doesn't halve Facade. |
@@ -125,7 +125,7 @@ Each ruling is a decision the user can undo; the cost of undoing it is given.
 1. **Where each tool lives.** Damage, Reverse calc and Saved are Calc tabs (they work on the live calc). Stat tiers and Counters are their own screens opened from the same tools row, as Stat tiers is today. Speed check is a mode of Stat tiers. The weakness report is the team editor's Overview tab. No Home quick tool changes. *If wrong:* moving a composable to another host; the logic does not move.
 2. **Tools row labels.** "SP Optimizer" → "Reverse calc", "Benchmarks" → "Saved", "Threat matrix" → "Counters". Order: Damage, Reverse calc, Saved, Stat tiers, Counters. *If wrong:* one list.
 3. **All 23 special moves are supported**, because each has an exact Showdown rule the engine can follow. Base-power-0 moves stay unsupported (not in the 23). *If wrong:* put ids back in an unsupported set.
-4. **Body Press takes Choice Band** (Showdown applies `ModifyAtk` by category after reading Def). *If wrong:* one condition in `calcDamage`.
+4. **Body Press takes Choice Band and ignores Def modifiers on the user.** Checked in the local Showdown source (commit 24c80ee, `sim/battle-actions.ts` `getDamage`): after reading the Def stat and its stages, the line `attackStat = (category === 'Physical' ? 'atk' : 'spa');` runs before the Modify event, so the event is `ModifyAtk`. The Champions mod does not override `getDamage`. *If wrong:* one condition in `calcDamage`.
 5. **Multi-hit defaults** are 3 for 2–5 moves, 10 for Population Bomb and 3 for Triple Axel, as the Smogon calc does; accuracy is not modelled. *If wrong:* one table.
 6. **Facade doubles only from Burn**, because Burn is the calc's only status. *If wrong:* add a status picker to the calc.
 7. **KO probabilities move from exact counts to doubles**, so multi-hit moves cannot overflow. Single-hit results are unchanged (dyadic fractions are exact). *If wrong:* a BigInteger count, slower.
