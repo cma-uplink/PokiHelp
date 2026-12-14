@@ -12,17 +12,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import app.pokihelp.R
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SectionHeader
 
 @Composable
 fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(regulation, style = MaterialTheme.typography.headlineSmall)
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        SectionHeader(regulation)
         SectionCard("Schedule") {
             EmptyState(R.drawable.ic_info, "End date not announced yet", "We will show it here once it is published.")
         }

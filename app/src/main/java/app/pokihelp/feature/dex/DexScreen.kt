@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +78,6 @@ private val CATEGORIES = listOf("Physical", "Special", "Status")
 /** Short windows (under 480dp, e.g. landscape phones) scroll the filters with the list. Pass the height without the IME. */
 fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 
-private val ROW_PAD = Modifier.padding(horizontal = 16.dp)
 
 @Composable
 fun DexScreen(data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -104,16 +105,18 @@ fun DexContent(
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
     val rows = remember(data, f) { dexRows(data, f) }
     val (species, moves, abilities, items) = rows
+    val pad = screenPadding()
+    val rowPad = Modifier.padding(horizontal = pad)
 
     val header: @Composable () -> Unit = {
-        PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.padding(16.dp))
+        PixelSearchBar(f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.padding(pad))
         if (f.tab == DexTab.POKEMON) SegmentedControl(
-            SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, ROW_PAD,
+            SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
         if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type")
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
-            ROW_PAD.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
         if (f.tab == DexTab.MOVES) ChipRow(CATEGORIES, f.categories, onCategory, "category")
     }
@@ -135,9 +138,9 @@ fun DexContent(
             }
             if (rows.isEmpty && !scrollHeader) empty() else LazyVerticalGrid(
                 GridCells.Fixed(columns), Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(horizontal = pad, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
-                if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(16.dp)) { header() } }
+                if (scrollHeader) item(key = "header", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.bleed(pad)) { header() } }
                 if (rows.isEmpty) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { empty() }
                 items(species, key = { it.id }) { s ->
                     Column {
@@ -179,7 +182,7 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 
 @Composable
 private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String) =
-    LazyRow(Modifier.padding(top = 12.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.padding(top = Spacing.md), contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         items(options, key = { it }) { o -> PixelFilterChip(o, o in selected, { onToggle(o) }, Modifier.semantics { contentDescription = "Filter by $what $o" }) }
     }
 

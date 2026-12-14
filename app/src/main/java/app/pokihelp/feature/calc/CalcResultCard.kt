@@ -1,5 +1,8 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.ui.graphics.RectangleShape
 import app.pokihelp.core.designsystem.PixelShapes
@@ -194,14 +197,11 @@ private fun RollsGrid(rolls: List<Int>) {
 internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (String?) -> Unit) {
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "SAME HIT, DIFFERENT ITEM", Modifier.padding(horizontal = 16.dp).semantics { heading() },
-            style = MaterialTheme.typography.labelMedium,
-        )
+    Column {
+        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()))
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             options.forEach { o ->
                 val on = o.id == selected

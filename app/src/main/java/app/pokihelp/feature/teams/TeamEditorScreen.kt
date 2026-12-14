@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.imePadding
@@ -81,7 +83,7 @@ fun TeamEditorScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     when (val s = state) {
-        TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(16.dp).aspectRatio(1f))
+        TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
         TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
         TeamEditorScreenState.Unreadable -> EmptyState(
             BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
@@ -120,15 +122,15 @@ fun TeamEditorContent(
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     val slot = state.slots[selected]
-    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             TeamNameField(state.team.name, actions::onRename)
             PixelButton("Copy as Showdown text", onExport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
         }
         PixelTabRow(EDITOR_TABS, tab, { tab = it })
-        val pad = Modifier.padding(horizontal = 16.dp)
+        val pad = Modifier.padding(horizontal = screenPadding())
         if (tab == 0) {
             SlotStrip(state.slots, selected, { selected = it }, pad)
             if (slot.species == null) {
@@ -192,7 +194,7 @@ private fun SlotEditor(
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 64.dp, contentDescription = null)
@@ -257,7 +259,7 @@ private fun SlotEditor(
 private fun Overview(state: TeamEditorUiState, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         PixelCard {
             PixelText(if (state.warnings.isEmpty()) "Ready" else "${state.warnings.size} to fix")
             if (state.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

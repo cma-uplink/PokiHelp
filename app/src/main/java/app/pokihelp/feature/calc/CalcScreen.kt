@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,7 +74,7 @@ private val TOOLS = listOf("Damage", "SP Optimizer", "Stat tiers", "Threat matri
 @Composable
 internal fun ToolsRow(onMessage: (String) -> Unit, onSpeedTiers: () -> Unit = {}) {
     // One scrolling row: the end padding lets the next chip peek. The selected chip (Damage) is the first, so it is already in view.
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         itemsIndexed(TOOLS) { i, name ->
             FilterChip(
                 selected = i == 0,
@@ -89,21 +91,21 @@ private enum class Picker { ATTACKER, DEFENDER, MOVE }
 @Composable
 fun CalcContent(state: CalcUiState, actions: CalcActions, onMessage: (String) -> Unit, modifier: Modifier = Modifier, fieldOpen: Boolean = false, onSpeedTiers: () -> Unit = {}) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
-    val card = Modifier.padding(horizontal = 16.dp)
+    val card = Modifier.padding(horizontal = screenPadding())
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         ToolsRow(onMessage, onSpeedTiers)
         ResultCard(state, card)
         ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
-        Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
             SwapButton(state.canSwap, actions::onSwap)
             DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
         }
         FieldPanel(state.inputs.field, state.inputs.tailwind, actions::onField, actions::onTailwind, card, initiallyOpen = fieldOpen)
-        Row(card, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             // Placeholders until combo calcs and saved benchmarks exist.
             OutlinedButton(onClick = { onMessage("Combo calcs are coming soon") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Combo") }
             Button(onClick = { onMessage("Saved benchmarks are coming with Teams") }, Modifier.weight(1f).heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("Save benchmark") }

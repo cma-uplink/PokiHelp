@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -198,7 +200,7 @@ private fun HiddenChip(text: String) {
 /** Abilities tab: each ability opens its sheet; the hidden one is marked with icon + word. */
 @Composable
 internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         rows.forEach { r ->
             Surface(
                 onClick = { onOpen(r.id) }, modifier = Modifier.fillMaxWidth(),

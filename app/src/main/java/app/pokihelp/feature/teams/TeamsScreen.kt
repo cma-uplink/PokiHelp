@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
@@ -146,20 +148,20 @@ fun TeamsContent(
         if (unreadable > 0) NoteRow("$unreadable saved ${if (unreadable == 1) "team" else "teams"} couldn't be read. They are kept and not changed.")
     }
     if (items.isEmpty()) {
-        Column(modifier.fillMaxSize().padding(16.dp)) {
+        Column(modifier.fillMaxSize().padding(screenPadding())) {
             unreadableNote()
             EmptyState(BittoPose.Idle, "No teams yet", "Build a team of six, or paste one from Showdown, and see its weak spots.", action = actions)
         }
         return
     }
     LazyVerticalGrid(
-        GridCells.Fixed(if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1), modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp),
+        GridCells.Fixed(if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
         item(span = { GridItemSpan(maxLineSpan) }) { actions() }
         items(items, key = { it.id }) { t ->
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // TalkBack hears which team each button acts on.

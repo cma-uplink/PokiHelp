@@ -37,6 +37,10 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
 
 private val themeLabels = listOf("System", "Light", "Dark")
@@ -69,16 +73,16 @@ fun SettingsContent(
     reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         section("Appearance")
         item {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
                 SegmentedControl(themeLabels, theme.ordinal, { onTheme(ThemeMode.entries[it]) }, Modifier.fillMaxWidth())
             }
         }
         item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Default format", style = MaterialTheme.typography.bodyLarge)
                 SegmentedControl(listOf("Doubles", "Singles"), format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.fillMaxWidth())
             }
@@ -86,11 +90,11 @@ fun SettingsContent(
         item {
             SwitchRow("Reduce motion", "Off: animations on. On: no bobbing, count-up or slides", reducedMotion, onReducedMotion)
         }
-        item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Data")
         item {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FilledTonalButton(onClick = onCheckData, enabled = !checkingData, shape = PixelShapes.c4) {
@@ -99,20 +103,20 @@ fun SettingsContent(
                 }
             }
         }
-        item { HorizontalDivider(Modifier.padding(vertical = 16.dp)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
 
         section("About")
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
-        item { HorizontalDivider(Modifier.padding(vertical = 16.dp)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
 
         section("Notifications & backup")
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
-        item { HorizontalDivider(Modifier.padding(vertical = 16.dp)) }
+        item { HorizontalDivider(Modifier.padding(vertical = Spacing.lg)) }
 
         section("Credits & licenses")
         item {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Pokémon Showdown data (MIT)")
                 Text("Silkscreen, Copyright 2001 The Silkscreen Project Authors (SIL OFL 1.1)")
                 Text("Departure Mono, Copyright 2022-2024 Helena Zhang (SIL OFL 1.1)")
@@ -123,10 +127,10 @@ fun SettingsContent(
         }
         item {
             Surface(
-                Modifier.fillMaxWidth().padding(16.dp), shape = PixelShapes.c8,
+                Modifier.fillMaxWidth().padding(screenPadding()), shape = PixelShapes.c8,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text("Fan-made app", style = MaterialTheme.typography.titleSmall)
                     Text(
                         "Not affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company.",
@@ -139,17 +143,14 @@ fun SettingsContent(
 }
 
 private fun LazyListScope.section(title: String) = item {
-    Text(
-        title, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-    )
+    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md))
 }
 
 @Composable
 private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = screenPadding(), vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -163,7 +164,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 @Composable
 private fun DisabledRow(title: String, subtitle: String) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -179,7 +180,7 @@ private fun AppUpdateRow(
     versionName: String, updaterEnabled: Boolean, state: UpdateState,
     onCheck: () -> Unit, onUpdate: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("App version", style = MaterialTheme.typography.bodyLarge)
         Text(versionName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!updaterEnabled) {
@@ -208,7 +209,7 @@ private fun AppUpdateRow(
 }
 
 @Composable
-private fun StatusLine(icon: Int, text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun StatusLine(icon: Int, text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     Icon(painterResource(icon), null, Modifier.size(18.dp))
     Text(text)
 }

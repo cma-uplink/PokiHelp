@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.ui.sharedPokemon
 import androidx.compose.foundation.background
@@ -215,7 +216,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             val below = placement.below
             val style = styles[placement.styleIndex]
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box {
                     SpriteDisc(
                         s.spriteId, s.types.first(), 120.dp, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
@@ -230,21 +231,21 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                     if (!below) HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
                 }
             }
-                if (below) HeroName(state.name, style, Modifier.padding(horizontal = 16.dp).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
+                if (below) HeroName(state.name, style, Modifier.padding(horizontal = screenPadding()).sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
             }
         }
         // Types and status sit below the sprite row at every width, so chips wrap whole and never ellipsize.
-        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             s.types.forEach { TypeChip(it) }
             StatusBadge(s.isUpcoming)
         }
         if (state.group.size <= 2 && LocalWidthClass.current != WidthClass.Compact) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShinyControl(state, actions, c, Modifier.weight(1f))
                 if (state.group.size == 2) FormControl(state, actions, c, Modifier.weight(1f))
             }
         } else { // Compact phones (and three or four forms) stack the controls, each at full width
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ShinyControl(state, actions, c, Modifier.fillMaxWidth())
                 if (state.group.size >= 2) FormControl(state, actions, c, Modifier.fillMaxWidth())
             }

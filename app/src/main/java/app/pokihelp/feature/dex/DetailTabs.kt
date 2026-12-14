@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.RectangleShape
@@ -54,14 +58,13 @@ import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Stat
-import java.util.Locale
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(Modifier.fillMaxWidth()) {
             Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -154,19 +157,19 @@ internal fun UsageTab(usage: UsageView?, name: String) {
         return
     }
     var source by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Surface(
             Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(usageHeadline(usage.ladderUsage), style = MaterialTheme.typography.titleMedium)
                 Text("When brought, it wins ${formatPercent(usage.winRate)} of its games.", style = MaterialTheme.typography.bodyMedium)
             }
         }
         SampleNote()
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(usage.regulation.uppercase(Locale.ROOT), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            SectionHeader(usage.regulation)
             SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
         }
         if (source == 1) {
@@ -226,7 +229,7 @@ internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
 /** Spec 6.2: type-only matchups, with a note that abilities aren't applied. */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
-    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Text("Damage taken by $name", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         groups.forEach { (m, types) -> WeaknessGroup(m, types) }
         val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }

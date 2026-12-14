@@ -37,3 +37,7 @@ val MaxContentWidth = 840.dp
 /** System bars plus cutouts, without the IME: chrome stays put when the keyboard opens; screens add imePadding. */
 val SafeBarsInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
+/** Screen side padding: [Spacing.screen], one step less ([Spacing.md]) in a narrow window. */
+@Composable
+fun screenPadding(): Dp = narrowPad(Spacing.screen, Spacing.md)

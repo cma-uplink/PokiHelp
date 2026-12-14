@@ -1,5 +1,6 @@
 package app.pokihelp.feature.placeholder
 
+import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -36,7 +37,7 @@ fun ComingSoonScreen(icon: Int, title: String, body: String, modifier: Modifier 
     Column(
         Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(Spacing.lg, Alignment.CenterVertically),
     ) {
         Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(170.dp).rotate(8f).background(colors.tertiaryContainer, PixelShapes.c8))
