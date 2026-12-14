@@ -37,7 +37,7 @@ class SlabTest {
         )
     }
 
-    /** HD spec ง2: same depths, but the ink outline shows as a 1dp line beyond the layer in front of it. */
+    /** HD spec ยง2: same depths, but the ink outline shows as a 1dp line beyond the layer in front of it. */
     @Test fun everySlabLineIsOneDp() {
         for (d in listOf(SlabDepth.Low, SlabDepth.High)) {
             val (outline, next) = slabLayers(d, 0f)

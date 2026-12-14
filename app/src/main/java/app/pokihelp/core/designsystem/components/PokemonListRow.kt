@@ -93,7 +93,7 @@ internal fun rowMeasure(
         measurer.measure(trailingValue, t.number22, softWrap = false, maxLines = 1).size.width,
         trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width } ?: 0,
     )
-    // Chip: uppercase pixel label plus 6dp padding and a 2dp border each side (an honest upper bound); 6dp between chips.
+    // Chip: uppercase pixel label plus 6dp padding, a 1dp border and 1dp spare each side (an honest upper bound); 6dp between chips.
     val chipsPx = with(density) {
         types.sumOf { measurer.measure(it.uppercase(), t.label, softWrap = false, maxLines = 1).size.width + 16.dp.toPx().toInt() } + 6.dp.toPx().toInt() * (types.size - 1).coerceAtLeast(0)
     }

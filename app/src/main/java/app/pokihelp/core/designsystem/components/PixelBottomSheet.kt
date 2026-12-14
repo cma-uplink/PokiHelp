@@ -37,7 +37,7 @@ import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 
-/** M3 ModalBottomSheet restyled: c8 top corners, 2dp outline border, no shadow, 55% scrim, 3-dash handle. */
+/** M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelBottomSheet(

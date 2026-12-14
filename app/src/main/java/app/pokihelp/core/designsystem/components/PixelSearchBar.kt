@@ -38,7 +38,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * 48dp (grows with large text) field on surfaceContainerLowest, c4, 2dp border and 2dp slab depth, 2× search icon, Inter 16 text.
+ * 48dp (grows with large text) field on surfaceContainerLowest, c4, 1dp border and 2dp slab depth, 2× search icon, Inter 16 text.
  * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query.
  */
 @Composable

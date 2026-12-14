@@ -16,6 +16,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +140,7 @@ private fun StatLine(row: StatRow, accent: Color) {
 /** Picker label sizes (sp at font 1.0), biggest first; below the last the six boxes go 3 + 3. */
 private val STAT_PICKER_STEPS = listOf(14, 13, 12)
 private val STAT_PICKER_GAP = 6.dp
-/** Inside each box: 1dp border and 4dp padding a side. */
+/** Inside each box: 1dp border and 4dp padding a side; the selected box draws its 1dp ink ring in the first 1dp of that padding. */
 private val STAT_PICKER_SIDE = 5.dp
 
 /** (label size index, columns): the biggest size whose widest label fits six across, else the biggest that fits three across. */
@@ -152,7 +154,7 @@ internal fun statPickerFit(widestPx: List<Int>, sixCellPx: Int, threeCellPx: Int
 @Composable
 private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold) // the selected label is bold, so measure bold
+    val base = MaterialTheme.typography.labelLarge
     val styles = remember(base) { STAT_PICKER_STEPS.map { base.scaledBy(it / LabelSp) } }
     val widest = remember(styles, measurer) { styles.map { st -> Stat.entries.maxOf { measurer.measure(it.short, st, softWrap = false, maxLines = 1).size.width } } }
     val density = LocalDensity.current
@@ -171,10 +173,14 @@ private fun StatPicker(selected: Stat, onSelect: (Stat) -> Unit) {
                             shape = MaterialTheme.shapes.small,
                             color = if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
                             contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            border = BorderStroke(PixelLines.outline, MaterialTheme.colorScheme.outline),
                         ) {
-                            Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-                                Text(s.short, style = styles[styleIndex], fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                            // Selection is a second ink line inside the border, not colour alone; both states keep the same label room.
+                            Box(
+                                Modifier.padding(PixelLines.outline).then(if (on) Modifier.border(PixelLines.outline, MaterialTheme.colorScheme.outline) else Modifier).padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(s.short, style = styles[styleIndex], maxLines = 1, softWrap = false)
                             }
                         }
                     }

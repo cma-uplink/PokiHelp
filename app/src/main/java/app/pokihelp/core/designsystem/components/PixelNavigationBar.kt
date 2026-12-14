@@ -132,7 +132,7 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
             drawRect(n.navTrimDark, Offset(0f, 2 * b), Size(size.width, b))
         }.windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
-        // Same style as rendered (PixelText upper-cases); measured in remember with every input as a key.
+        // Same style and text as rendered; measured in remember with every input as a key.
         val sizes = remember(items, styles, measurer) { styles.map { st -> items.map { measurer.measure(it.label, st, maxLines = 1).size } } }
         val slotPx = constraints.maxWidth / items.size - with(density) { (NAV_LABEL_GAP * 2).roundToPx() }
         val step = navLabelStep(sizes.map { s -> s.maxOf { it.width } }, slotPx)

@@ -19,6 +19,7 @@ data class SlabRamp(val hi: Color, val step1: Color, val step2: Color, val outli
 /** One copy of the surface's shape drawn behind it, offset by ([dx], [dy]) dp. */
 data class SlabLayer(val dx: Float, val dy: Float, val role: SlabRole)
 
+/** HD (spec §2): each outline sits 1dp beyond the layer in front of it, so it shows as a 1dp ink line. */
 private val HIGH = listOf(
     SlabLayer(4f, 8f, SlabRole.Outline), SlabLayer(4f, 7f, SlabRole.Step2),
     SlabLayer(2f, 4f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1),

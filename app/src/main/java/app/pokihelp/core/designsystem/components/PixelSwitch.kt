@@ -66,7 +66,7 @@ fun PixelSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
         }
         Canvas(Modifier.size(40.dp, 24.dp)) {
             val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
-            val inset = b + round(2.dp.toPx())
+            val inset = b + round(3.dp.toPx())
             val knob = size.height - 2 * inset
             drawRect(c.outline)
             drawRect(if (checked) c.primaryContainer else c.surfaceContainerHighest, Offset(b, b), Size(size.width - 2 * b, size.height - 2 * b))

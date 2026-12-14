@@ -91,7 +91,7 @@ private fun DrawScope.drawBevel(shape: PixelCornerShape, hi: Color, lo: Color, i
     clipPath(hiRegion) { drawPath(band, hi) }
 }
 
-/** 2dp border that follows the stepped outline exactly (a filled ring, no stroke joins). */
+/** 1dp ([PixelLines.outline]) border that follows the stepped outline exactly (a filled ring, no stroke joins). */
 fun Modifier.pixelBorder(width: Dp = PixelLines.outline, color: Color, shape: PixelCornerShape): Modifier =
     drawBehind { drawBorder(shape, width, color) }
 

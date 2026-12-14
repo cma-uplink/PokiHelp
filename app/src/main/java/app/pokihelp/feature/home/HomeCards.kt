@@ -190,7 +190,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                         },
                         shape = PixelShapes.c4, color = container,
                         contentColor = if (correct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                        border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                     ) {
                         Row(Modifier.padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             if (correct) PixelIcon(PixelIcons.check, null)
@@ -312,7 +312,7 @@ class QuickTool(val label: String, val spoken: String, val icon: ImageVector, va
 
 private val QUICK_PIXEL_STEPS = listOf(14, 13, 12, 11)
 private val TOOL_GAP = 6.dp
-/** Tile chrome on each side of the label: 2dp border + 4dp padding. */
+/** Tile chrome on each side of the label: 1dp border + 4dp padding, plus 1dp spare. */
 private val TOOL_SIDE = 6.dp
 
 /** Label style (first = biggest label step, last = small Inter bold) whose widest label fits [labelRoomPx], and whether the row must scroll because none fits. */

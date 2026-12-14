@@ -102,7 +102,7 @@ private fun Color.hex(): String {
 @Composable
 private fun Swatch(name: String, c: Color) {
     Column(Modifier.width(104.dp)) {
-        Box(Modifier.fillMaxWidth().height(36.dp).background(c).pixelBorder(2.dp, MaterialTheme.colorScheme.outline, PixelShapes.c2))
+        Box(Modifier.fillMaxWidth().height(36.dp).background(c).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2))
         Label(name); Label(c.hex())
     }
 }
@@ -149,7 +149,7 @@ private fun Tokens() {
             val c = tc[t]
             Column(Modifier.width(104.dp)) {
                 Box(
-                    Modifier.fillMaxWidth().height(24.dp).background(c.chip).pixelBorder(2.dp, c.rim, PixelShapes.c2),
+                    Modifier.fillMaxWidth().height(24.dp).background(c.chip).pixelBorder(color = c.rim, shape = PixelShapes.c2),
                     contentAlignment = Alignment.Center,
                 ) { Text(t, style = MaterialTheme.pokiType.caption, color = c.onChip) }
                 Label("chip " + c.chip.hex()); Label("on " + c.onChip.hex()); Label("rim " + c.rim.hex())
@@ -164,7 +164,7 @@ private fun Tokens() {
             Triple("Status", MoveCategoryColors.Status, PixelIcons.status),
         ).forEach { (n, c, icon) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(40.dp).background(c).pixelBorder(2.dp, MaterialTheme.colorScheme.outline, PixelShapes.c2), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).background(c).pixelBorder(color = MaterialTheme.colorScheme.outline, shape = PixelShapes.c2), contentAlignment = Alignment.Center) {
                     PixelImage(icon, 16, 32.dp, n, tint = MoveCategoryColors.OnTile)
                 }
                 Label(n); Label(c.hex())
@@ -197,7 +197,7 @@ private fun Sample(name: String, shape: PixelCornerShape, offset: Dp = 4.dp, w: 
         Box(
             Modifier.padding(end = 4.dp, bottom = 4.dp).size(w, h)
                 .hardShadow(offset, x.cardShadow, shape).background(s.surfaceContainerLowest, shape)
-                .pixelBevel(x.bevelHi, x.bevelLo, shape).pixelBorder(2.dp, s.outline, shape),
+                .pixelBevel(x.bevelHi, x.bevelLo, shape).pixelBorder(color = s.outline, shape = shape),
             contentAlignment = Alignment.Center,
         ) { Label(name) }
     }

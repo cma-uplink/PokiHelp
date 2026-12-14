@@ -70,7 +70,7 @@ class SceneryTest {
         assertEquals(1f, contrastRatio(PokiLightColors.background, PokiLightColors.background), 0.0001f)
     }
 
-    /** HD spec 4: light scenes move with the page. */
+    /** HD spec §4: light scenes move with the page. */
     @Test fun dayPalettesFollowTheBrighterCream() {
         val expected = mapOf(
             BackdropScene.Meadow to BackdropPalette(Color(0xFFE5F0F5), Color(0xFFDDEAC2), Color(0xFFCADDAC)),

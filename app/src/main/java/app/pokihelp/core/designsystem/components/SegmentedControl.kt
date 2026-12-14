@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.selectFeedback
@@ -78,7 +79,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 
 /**
  * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. [showCheck] adds a check icon to the selected segment (icon + word, not color alone). Labels step 14 -> 13 -> 12sp
+ * target. The selected block has a 1dp ink outline and [showCheck] adds a check icon, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -120,7 +121,7 @@ fun SegmentedControl(
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
             Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2))
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
                 Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)

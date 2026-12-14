@@ -46,7 +46,7 @@ object Motion {
     fun <T> sheetSpring() = spring<T>(dampingRatio = 0.8f, stiffness = 380f)
 }
 
-/** HD line weights (spec H1 ง2). */
+/** HD line weights (spec H1 ยง2). */
 object PixelLines {
     /** Every outline, bevel line and slab line. */
     val outline = 1.dp

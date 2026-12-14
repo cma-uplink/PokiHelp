@@ -69,7 +69,7 @@ class ColorSchemeTest {
         for (e in listOf(PokiDarkExtended.shadow, PokiDarkExtended.cardShadow)) assertEquals(Color(0x73000000), e)
     }
 
-    /** HD spec 4: cleaner bright cream, light theme only. */
+    /** HD spec §4: cleaner bright cream, light theme only. */
     @Test fun lightThemeIsTheCleanerBrightCream() {
         with(PokiLightColors) {
             for (c in listOf(background, surface, surfaceTint, inverseOnSurface)) assertEquals(Color(0xFFFBF6EA), c)
