@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import app.pokihelp.feature.teams.snorlaxSlot
+import app.pokihelp.feature.teams.teamOf
+import app.pokihelp.feature.teams.weavileSlot
 import org.junit.Test
 
 class SpeedLogicTest {
@@ -106,5 +109,41 @@ class SpeedLogicTest {
         val rows = speedRoster(data).map { statRow(it, StatKind.SPE) }
         assertTrue(filterRows(rows, "garch", setOf("Dragon")).isNotEmpty())
         assertFalse(filterRows(rows, "garch", setOf("Water")).isNotEmpty())
+    }
+
+    @Test fun teamRowsUseEachBuildAndScarf() {
+        val slots = teamOf(snorlaxSlot, weavileSlot).slots
+        val rows = teamSpeedRows(data, slots, opponent = 169, myTailwind = false, trickRoom = false)
+        assertEquals(listOf("weavile" to 194, "snorlax" to 75), rows.map { it.species.id to it.speed }) // fastest first
+        assertEquals(listOf(Order.FIRST, Order.LAST), rows.map { it.order })
+        assertTrue(rows[1].scarf)
+        val tw = teamSpeedRows(data, slots, opponent = 169, myTailwind = true, trickRoom = false)
+        assertEquals(listOf(388, 150), tw.map { it.speed })
+        val tr = teamSpeedRows(data, slots, opponent = 169, myTailwind = false, trickRoom = true)
+        assertEquals(listOf("snorlax", "weavile"), tr.map { it.species.id }) // slowest first
+        assertEquals(listOf(Order.FIRST, Order.LAST), tr.map { it.order })
+        assertNull(teamSpeedRows(data, slots, opponent = null, myTailwind = false, trickRoom = false).first().order)
+        assertEquals(Order.TIE, teamSpeedRows(data, slots, opponent = 194, myTailwind = false, trickRoom = false).first().order)
+    }
+
+    @Test fun verdictWords() {
+        assertEquals("Moves first", speedVerdict(Order.FIRST))
+        assertEquals("Moves after", speedVerdict(Order.LAST))
+        assertEquals("Speed tie", speedVerdict(Order.TIE))
+    }
+
+    @Test fun teamModeStateUsesThePinAsTheOpponent() {
+        val team = teamOf(weavileSlot)
+        val i = SpeedInputs(teamMode = true, pin = PinConfig("garchomp"))
+        val s = buildSpeedState(data, i, teams = listOf(team))
+        assertEquals(team, s.team) // the first team by default
+        assertEquals(169, s.pinnedValue)
+        assertEquals(listOf(194), s.teamRows.map { it.speed })
+        // Their Tailwind doubles the opponent only.
+        val theirs = buildSpeedState(data, i.copy(tailwind = true), teams = listOf(team))
+        assertEquals(338, theirs.pinnedValue)
+        assertEquals(listOf(Order.LAST), theirs.teamRows.map { it.order })
+        assertTrue(buildSpeedState(data, i.copy(teamId = "gone"), teams = listOf(team)).teamRows.isNotEmpty()) // a gone id falls back
+        assertTrue(buildSpeedState(data, i.copy(teamMode = false), teams = listOf(team)).teamRows.isEmpty())
     }
 }
