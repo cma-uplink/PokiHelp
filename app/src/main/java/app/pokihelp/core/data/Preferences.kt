@@ -21,6 +21,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val themeKey = stringPreferencesKey("theme_mode")
     private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
+    private val recentKey = stringPreferencesKey("recent_species")
+    private val lastCalcKey = stringPreferencesKey("last_calc")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -29,6 +31,12 @@ class Preferences(private val store: DataStore<Prefs>) {
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }
+
+    /** Recently opened Pokémon ids (form included), most recent first, at most 10. */
+    val recentSpecies: Flow<List<String>> = store.data.map { splitIds(it[recentKey]) }
+
+    /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
+    val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }
 
     suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
@@ -42,6 +50,19 @@ class Preferences(private val store: DataStore<Prefs>) {
         }
     }
 
+    suspend fun addRecent(id: String) {
+        store.edit { p -> p[recentKey] = pushRecent(splitIds(p[recentKey]), id).joinToString(",") }
+    }
+
+    suspend fun setLastCalc(json: String) { store.edit { it[lastCalcKey] = json } }
+
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default
 }
+
+/** [id] first, any older copy of it removed, at most [cap] ids. */
+fun pushRecent(list: List<String>, id: String, cap: Int = 10): List<String> =
+    (listOf(id) + list.filter { it != id }).take(cap)
+
+// Showdown ids are lower-case letters and digits, so a comma can't occur inside one.
+private fun splitIds(raw: String?): List<String> = raw?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
