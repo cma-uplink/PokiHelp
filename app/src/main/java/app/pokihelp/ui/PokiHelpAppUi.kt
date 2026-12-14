@@ -66,6 +66,7 @@ import app.pokihelp.AppContainer
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.ProvidePokiFeedback
 import app.pokihelp.core.designsystem.ProvideReducedMotion
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -164,6 +165,7 @@ fun PokiHelpAppUi(container: AppContainer) {
     val themeMode by prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
+    val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -207,7 +209,7 @@ fun PokiHelpAppUi(container: AppContainer) {
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         PokiHelpTheme(darkTheme = dark) {
-          ProvideReducedMotion(reducedMotionPref) {
+          ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = {}) {
             val tab = tabs.firstOrNull { it.route == route }
             val detail = route == Routes.POKEMON
             BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -361,7 +363,7 @@ fun PokiHelpAppUi(container: AppContainer) {
               }
               }
             }
-          }
+          } }
         }
     }
 }

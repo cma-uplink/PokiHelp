@@ -21,6 +21,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
+    private val hapticsKey = booleanPreferencesKey("haptics")
+    private val soundsKey = booleanPreferencesKey("sounds")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
@@ -29,6 +31,12 @@ class Preferences(private val store: DataStore<Prefs>) {
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
 
     val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
+
+    /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
+    val haptics: Flow<Boolean> = store.data.map { it[hapticsKey] ?: true }
+
+    /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
+    val sounds: Flow<Boolean> = store.data.map { it[soundsKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
@@ -43,6 +51,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
 
     suspend fun setReducedMotion(v: Boolean) { store.edit { it[reducedMotionKey] = v } }
+    suspend fun setHaptics(v: Boolean) { store.edit { it[hapticsKey] = v } }
+    suspend fun setSounds(v: Boolean) { store.edit { it[soundsKey] = v } }
 
     suspend fun setFavorite(id: String, on: Boolean) {
         store.edit { p ->

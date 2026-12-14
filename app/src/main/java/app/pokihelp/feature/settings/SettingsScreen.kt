@@ -57,6 +57,8 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
+    val haptics by vm.prefs.haptics.collectAsStateWithLifecycle(true)
+    val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     SettingsContent(
@@ -68,6 +70,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
         onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
+        haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
     )
 }
 
@@ -78,6 +81,7 @@ fun SettingsContent(
     onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
     onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
     reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
+    haptics: Boolean, onHaptics: (Boolean) -> Unit, sounds: Boolean, onSounds: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
@@ -97,6 +101,8 @@ fun SettingsContent(
         item {
             SwitchRow("Reduce motion", "Off: animations on. On: no bobbing, count-up or slides", reducedMotion, onReducedMotion)
         }
+        item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
+        item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Data", VoxelIcons.data)
@@ -241,6 +247,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
             ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
             {}, {}, {}, {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
+            haptics = true, onHaptics = {}, sounds = false, onSounds = {},
         )
     }
 }

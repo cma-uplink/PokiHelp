@@ -29,6 +29,8 @@ class SettingsViewModel(
 
     fun setTheme(v: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(v) } }
     fun setReducedMotion(v: Boolean) { viewModelScope.launch { prefs.setReducedMotion(v) } }
+    fun setHaptics(v: Boolean) { viewModelScope.launch { prefs.setHaptics(v) } }
+    fun setSounds(v: Boolean) { viewModelScope.launch { prefs.setSounds(v) } }
     fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
 
     /** Forced check from the Settings button; the outcome goes out on [messages]. */
