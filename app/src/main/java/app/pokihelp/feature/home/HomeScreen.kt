@@ -78,6 +78,8 @@ import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.Flow
+import app.pokihelp.core.designsystem.components.VoxelIcon
+import app.pokihelp.ui.Routes
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. */
 @Composable
@@ -96,6 +98,7 @@ fun HomeScreen(
     onOpenDexSearch: (String) -> Unit = {},
     onOpenPro: (() -> Unit)? = null,    // the Pro tools hub; null hides its tile
     onOpenDrills: (() -> Unit)? = null, // pro drills; null hides the quiz card's button
+    onOpenRoute: (String) -> Unit = {}, // search results: tools, teams' tools, ability, item and move pages
 ) {
     val container = LocalAppContainer.current
     val vm: HomeViewModel = viewModel(
@@ -126,7 +129,7 @@ fun HomeScreen(
         onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
         onOpenCalc = onOpenCalc, onOpenSpeed = onOpenSpeed, onOpenTypeChart = onOpenTypeChart,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
-        onOpenPro = onOpenPro, onOpenDrills = onOpenDrills,
+        onOpenPro = onOpenPro, onOpenDrills = onOpenDrills, onOpenRoute = onOpenRoute,
     )
 }
 
@@ -154,8 +157,11 @@ fun HomeContent(
     onOpenDexSearch: (String) -> Unit = {},
     onOpenPro: (() -> Unit)? = null,
     onOpenDrills: (() -> Unit)? = null,
+    onOpenRoute: (String) -> Unit = {},
 ) {
     val pad = screenPadding()
+    val foundTools = state.foundTools
+    val foundTeams = state.foundTeams
     var focused by remember { mutableStateOf(false) }
     if (state.loading) {
         Column(modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -178,12 +184,36 @@ fun HomeContent(
             if (searching) {
                 val r = state.results
                 if (r != null && r.filters.isNotEmpty()) item { SearchFilterChips(r.filters, { onQuery(removeToken(state.query, it)) }, h) }
-                if (r != null && r.isEmpty) item {
+                if (r != null && r.isEmpty && foundTools.isEmpty() && foundTeams.isEmpty()) item {
                     EmptyState(BittoPose.NoResults, "No results for “${state.query.trim()}”", "Check the spelling or try a shorter name.", h)
-                } else if (r != null) searchGroups(
-                    r, h, { id -> onSearchUsed(state.query); onOpenPokemon(id) },
-                    onOpenDex = { onSearchUsed(state.query); onOpenDexSearch(state.query) },
-                ) { onMessage("Details arrive with the Dex") }
+                } else {
+                    val used: (() -> Unit) -> Unit = { go -> onSearchUsed(state.query); go() }
+                    // Tools and teams first: short lists, and a name typed in full is usually the place to go.
+                    if (foundTools.isNotEmpty()) item {
+                        SectionCard("Tools · ${foundTools.size}", h) {
+                            foundTools.forEach { t ->
+                                ResultRow({ used { onOpenRoute(t.route) } }) {
+                                    VoxelIcon(t.icon, null)
+                                    NamedDesc(t.name, t.line, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    if (foundTeams.isNotEmpty()) item {
+                        SectionCard("Teams · ${foundTeams.size}", h) {
+                            foundTeams.forEach { t ->
+                                ResultRow({ used { onOpenTeam(t.id) } }) {
+                                    VoxelIcon(VoxelIcons.teams, null)
+                                    Text(breakAfterHyphen(t.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                }
+                            }
+                        }
+                    }
+                    if (r != null) searchGroups(
+                        r, h, { id -> used { onOpenPokemon(id) } },
+                        onOpenDex = { used { onOpenDexSearch(state.query) } },
+                    ) { route -> used { onOpenRoute(route) } }
+                }
                 return@LazyColumn
             }
             item { RegulationStrip(state.regulation, state.rules, onOpenRegulation, h) }
@@ -247,7 +277,7 @@ internal fun speciesCountLabel(r: SearchResults): String =
     "Pokémon · " + if (r.speciesTotal > r.species.size) "${r.species.size} of ${r.speciesTotal}" else "${r.species.size}"
 
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
-    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onTap: () -> Unit,
+    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onOpen: (String) -> Unit,
 ) {
     if (r.species.isNotEmpty()) item {
         SectionCard(speciesCountLabel(r), h) {
@@ -272,7 +302,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
     if (r.moves.isNotEmpty()) item {
         SectionCard("Moves · ${r.moves.size}", h) {
             r.moves.forEach { m ->
-                ResultRow(onTap) {
+                ResultRow({ onOpen(Routes.move(m.id)) }) {
                     TypeChip(m.type, size = ChipSize.Sm)
                     Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -282,12 +312,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
     }
     if (r.abilities.isNotEmpty()) item {
         SectionCard("Abilities · ${r.abilities.size}", h) {
-            r.abilities.forEach { a -> NamedDescRow(a.name, a.desc, onTap) }
+            r.abilities.forEach { a -> NamedDescRow(a.name, a.desc) { onOpen(Routes.ability(a.id)) } }
         }
     }
     if (r.items.isNotEmpty()) item {
         SectionCard("Items · ${r.items.size}", h) {
-            r.items.forEach { i -> NamedDescRow(i.name, i.desc, onTap) }
+            r.items.forEach { i -> NamedDescRow(i.name, i.desc) { onOpen(Routes.item(i.id)) } }
         }
     }
 }
@@ -301,8 +331,12 @@ private fun ResultRow(onTap: () -> Unit, content: @Composable androidx.compose.f
 }
 
 @Composable
-private fun NamedDescRow(name: String, desc: String, onTap: () -> Unit) {
-    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onTap), verticalArrangement = Arrangement.Center) {
+private fun NamedDescRow(name: String, desc: String, onTap: () -> Unit) =
+    NamedDesc(name, desc, Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onTap))
+
+@Composable
+private fun NamedDesc(name: String, desc: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.Center) {
         Text(name, style = MaterialTheme.typography.bodyLarge)
         Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

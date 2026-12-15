@@ -17,6 +17,10 @@ import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.dailyQuiz
 import app.pokihelp.core.domain.search
+import app.pokihelp.feature.search.SearchTool
+import app.pokihelp.feature.search.matchTeams
+import app.pokihelp.feature.search.matchTools
+import app.pokihelp.feature.search.searchTools
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.buildState
 import app.pokihelp.feature.calc.decodeLastCalc
@@ -58,6 +62,8 @@ data class HomeUiState(
     val loading: Boolean = true,
     val query: String = "",
     val results: SearchResults? = null,
+    val foundTools: List<SearchTool> = emptyList(), // with results: same debounce, so every group shows the same query
+    val foundTeams: List<TeamListItem> = emptyList(),
     val regulation: String = "",
     val rules: Rules = Rules(50, 32, 66),
     val quiz: QuizQuestion? = null,
@@ -108,6 +114,7 @@ class HomeViewModel(
     )
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
     private val queries = MutableStateFlow("")
+    private val tools by lazy { searchTools() }
 
     init {
         teams.onEach { t ->
@@ -133,15 +140,25 @@ class HomeViewModel(
         }.catch { }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
         queries.debounce(150)
-            .mapLatest { q -> if (q.isBlank()) null else withContext(Dispatchers.Default) { search(q, data) } }
+            .mapLatest { q ->
+                if (q.isBlank()) null else withContext(Dispatchers.Default) {
+                    val teams = (_state.value.teams as? HomeTeams.Loaded)?.teams.orEmpty()
+                    Triple(search(q, data), matchTools(q, tools), matchTeams(q, teams))
+                }
+            }
             // A half-typed filter keeps the last results instead of flashing "No results".
-            .onEach { r -> _state.update { if (r?.incomplete == true) it else it.copy(results = r) } }
+            .onEach { r ->
+                _state.update {
+                    if (r?.first?.incomplete == true) it
+                    else it.copy(results = r?.first, foundTools = r?.second.orEmpty(), foundTeams = r?.third.orEmpty())
+                }
+            }
             .launchIn(viewModelScope)
     }
 
     fun onQuery(q: String) {
         queries.value = q
-        _state.update { it.copy(query = q, results = if (q.isBlank()) null else it.results) }
+        _state.update { if (q.isBlank()) it.copy(query = q, results = null, foundTools = emptyList(), foundTeams = emptyList()) else it.copy(query = q) }
     }
 
     fun onQuizAnswer(a: Double) = _state.update { if (it.quizAnswer == null) it.copy(quizAnswer = a) else it }

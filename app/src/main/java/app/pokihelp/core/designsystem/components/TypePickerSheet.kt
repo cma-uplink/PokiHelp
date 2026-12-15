@@ -3,7 +3,9 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -126,7 +128,9 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
         contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
     ) {
         Row(
-            Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp),
+            // Intrinsic width first: in a lazy or scrolling row the width is unbounded, and a weighted label would get 0dp
+            // (one letter per line). Bounded parents still cap it, and then the label wraps at spaces.
+            Modifier.align(Alignment.Center).width(IntrinsicSize.Max).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(typeFilterLabel(selected), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label)

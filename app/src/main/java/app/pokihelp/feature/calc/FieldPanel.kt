@@ -77,9 +77,21 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                     ToggleChip("Light Screen", field.lightScreen) { actions.onField(field.copy(lightScreen = it)) }
                     ToggleChip("Aurora Veil", field.auroraVeil) { actions.onField(field.copy(auroraVeil = it)) }
                 }
+                // Doubles only: in Singles the only abilities in play are the two Pokémon's own, which already count.
                 if (field.doubles) {
-                    SwitchRow("Helping Hand", "Ally raises this move's power by 50%", field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }
-                    SwitchRow("Friend Guard", "Defender's ally cuts the damage by 25%", field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        ChipLabel("Attacker's ally")
+                        ToggleChip("Helping Hand", field.helpingHand) { actions.onField(field.copy(helpingHand = it)) }
+                        ALLY_ABILITIES.forEach { (id, name) -> ToggleChip(name, id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        ChipLabel("Defender's ally")
+                        ToggleChip("Friend Guard", field.friendGuard) { actions.onField(field.copy(friendGuard = it)) }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        ChipLabel("On the field")
+                        FIELD_WIDE_ABILITIES.forEach { (id, name) -> ToggleChip(name, id in field.fieldAbilities) { actions.onField(withFieldAbility(field, id, it)) } }
+                    }
                 }
                 SwitchRow("Critical hit", null, field.crit) { actions.onField(field.copy(crit = it)) }
                 SwitchRow("Tailwind", "Attacker's side doubles its Speed", inputs.tailwind, actions::onTailwind)

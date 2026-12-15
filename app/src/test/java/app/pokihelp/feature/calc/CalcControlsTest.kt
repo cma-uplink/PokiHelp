@@ -130,7 +130,6 @@ class CalcControlsTest {
 
     @Test fun toolsAndReverseChoicesReadPlainly() {
         assertEquals(listOf("Damage", "Reverse calc", "Saved", "Stat tiers", "Counters"), CalcTool.entries.map { it.label })
-        assertEquals(listOf("Survive 1 hit", "Survive 2 hits"), reverseChoices(ReverseGoal.SURVIVE))
-        assertEquals(listOf("OHKO", "2HKO"), reverseChoices(ReverseGoal.KO))
+        assertEquals(listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 2, ReverseGoal.KO to 1, ReverseGoal.KO to 2), REVERSE_QUESTIONS)
     }
 }
