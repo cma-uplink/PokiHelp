@@ -153,7 +153,13 @@ internal class State {
  * situation, because the same hits come up in almost every line.
  */
 internal class Arena(private val data: GameData, mine: List<Member>, foes: List<Member>) {
-    val units: List<Fielded?> = List(8) { i -> (if (i < FOUR) mine.getOrNull(i) else foes.getOrNull(i - FOUR))?.let { Fielded(data, it) } }
+    val units: List<Fielded?> = (oneMega(mine) + oneMega(foes)).map { it?.let { m -> Fielded(data, m) } }
+
+    /** Four places; only the first Mega Stone holder evolves, the others battle as they are. */
+    private fun oneMega(side: List<Member>): List<Member?> {
+        val mega = side.indexOfFirst { it.isMega }
+        return List(FOUR) { i -> side.getOrNull(i)?.let { m -> if (m.isMega && i != mega) memberFacts(data, m.slot.copy(item = null)) else m } }
+    }
     private val hits = HashMap<Long, Hit>()
     private val speeds = HashMap<Int, Int>()
 

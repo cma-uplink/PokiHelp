@@ -44,6 +44,12 @@ class OpeningRulesTest {
         assertTrue(venu.stats.spe < chomp.stats.spe)
     }
 
+    @Test fun onlyOneMegaPerSide() {
+        val two = Played(listOf(zard, m("garchomp", "earthquake", item = "garchompite")), listOf(chomp, incin))
+        assertEquals(1, two.log.count { it.act == Act.MEGA })
+        assertFalse(two.arena.unit(1).m.isMega)
+    }
+
     @Test fun theSlowerSettersWeatherStaysAndAMegaComesAfterEntry() {
         val pelipper = m("pelipper", "hurricane", ability = "drizzle")
         val tales = m("ninetalesalola", "blizzard", ability = "snowwarning")

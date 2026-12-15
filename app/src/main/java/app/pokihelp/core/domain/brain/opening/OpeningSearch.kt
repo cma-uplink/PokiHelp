@@ -4,7 +4,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.Member
 
 /** How many turns are played with every choice weighed; one more is played with plain attacks to see where things stand. */
-const val OPENING_TURNS = 3
+const val OPENING_TURNS = 2
 
 /** Choices kept per side when both sides' pairs are weighed against each other. */
 private const val MY_PAIRS = 7
