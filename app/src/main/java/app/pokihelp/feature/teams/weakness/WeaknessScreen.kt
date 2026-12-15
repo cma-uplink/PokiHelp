@@ -226,10 +226,14 @@ private fun gainText(gain: Double) = String.format(Locale.ROOT, "%+.0f", gain)
 
 /** One fix: the title (wraps by words) with its compact button at the row's end, then up to two before → after reasons. */
 @Composable
-private fun FixRow(title: String, reasons: List<Reason>, button: String, spokenButton: String, onClick: () -> Unit, lead: (@Composable () -> Unit)? = null) =
-    ActionRow(button, onClick, spokenButton = spokenButton, below = { ReasonList(reasons, max = 2) }) {
-        if (lead != null) lead() else Text(title, style = MaterialTheme.pokiType.cardTitle)
+private fun FixRow(
+    title: String, reasons: List<Reason>, button: String, spokenButton: String, onClick: () -> Unit, sub: String? = null, lead: (@Composable () -> Unit)? = null,
+) = ActionRow(button, onClick, spokenButton = spokenButton, below = { ReasonList(reasons, max = 2) }) {
+    if (lead != null) lead() else Column {
+        Text(title, style = MaterialTheme.pokiType.cardTitle)
+        if (sub != null) Body(sub)
     }
+}
 
 @Composable
 private fun ColumnScope.Fixes(data: GameData, s: WeaknessUi.Ready, onFix: (Fix) -> Unit, onOpenPokemon: (String) -> Unit) {
@@ -272,8 +276,8 @@ private fun ColumnScope.Fixes(data: GameData, s: WeaknessUi.Ready, onFix: (Fix) 
             val incoming = data.name(swap.incoming.candidate.speciesId)
             val out = member(swap.outSlot)
             FixRow(
-                "Swap $out for $incoming: ${gainText(swap.incoming.gain)} team score", swap.incoming.reasons, "Swap", "Swap $out for $incoming",
-                { onFix(Fix.AddPokemon(swap.incoming, swap.outSlot, swap.incoming.reasons.firstOrNull() ?: why)) },
+                "Swap $out for $incoming", swap.incoming.reasons, "Swap", "Swap $out for $incoming, ${gainText(swap.incoming.gain)} team score",
+                { onFix(Fix.AddPokemon(swap.incoming, swap.outSlot, swap.incoming.reasons.firstOrNull() ?: why)) }, sub = "${gainText(swap.incoming.gain)} team score",
             )
         }
     }

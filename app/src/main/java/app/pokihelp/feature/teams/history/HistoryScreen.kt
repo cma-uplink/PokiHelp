@@ -113,21 +113,21 @@ fun HistoryContent(
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // the first version chosen for Compare
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val first = state.versions.firstOrNull { it.id == picking }
+    Column(Modifier.fillMaxSize()) {
+    // The compare banner stays above the list: picking a version far down must still show "Compare with now" and Cancel.
+    if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md)) {
+        Text("Pick a version to compare with, or compare with now", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Compare with now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"))
+            PixelButton("Cancel", { picking = null }, style = PixelButtonStyle.Secondary)
+        }
+    }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl + 64.dp), // room for the snackbar
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Dense.cardGap), // a list of versions: the tight card gap (density pass)
     ) {
         if (state.historyError) item { InfoLine("Some earlier versions couldn't be read. New versions are still saved.") }
-        if (first != null) item {
-            PixelCard {
-                Text("Pick a version to compare with, or compare with now", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelButton("Compare with now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"))
-                    PixelButton("Cancel", { picking = null }, style = PixelButtonStyle.Secondary)
-                }
-            }
-        }
         if (state.versions.isEmpty()) item {
             EmptyState(BittoPose.Searching, "No versions yet", "Changes are saved here a few seconds after you stop editing.")
         }
@@ -144,6 +144,7 @@ fun HistoryContent(
                 onName = { naming = v.id },
             )
         }
+    }
     }
     state.versions.firstOrNull { it.id == naming }?.let { v ->
         NameSheet(v.label.orEmpty(), onSave = { onName(v, it); naming = null }, onDismiss = { naming = null })
@@ -178,7 +179,7 @@ private fun VersionRow(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (picking != null) {
-                PixelButton("Compare with this", onPick, icon = PixelIcons.compare, spokenText = "Compare with the version from $time", shorter = listOf("Pick"))
+                PixelButton("Compare with this", onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare with the version from $time", shorter = listOf("Pick"))
             } else {
                 PixelButton("Restore", onRestore, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Restore the version from $time")
                 PixelButton("Compare", onCompare, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare the version from $time")

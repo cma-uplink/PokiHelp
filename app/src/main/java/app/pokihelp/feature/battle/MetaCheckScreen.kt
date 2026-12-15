@@ -1,6 +1,7 @@
 package app.pokihelp.feature.battle
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +29,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.VoxelIcons
-import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -39,6 +39,7 @@ import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
@@ -98,21 +99,26 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
         MatchVerdict.BAD -> PixelIcons.warn to StatusTone.BAD
     }
     SectionCard(null, modifier) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(m.team.name, style = MaterialTheme.typography.titleMedium)
-            SampleTag()
-            StatusTag(m.verdict.label, icon, tone)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            m.team.slots.forEach { s ->
-                val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = sp.name)
+        // The action sits on the name row as a compact button (density pass: six big primary buttons were heavy).
+        ActionRow("Plan", { onPlan(m.index) }, spokenButton = "Plan this battle against ${m.team.name}, sample", below = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    m.team.slots.forEach { s ->
+                        val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
+                        SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = sp.name)
+                    }
+                }
+                ReasonList(m.reasons, max = 2)
+            }
+        }) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(m.team.name, style = MaterialTheme.typography.titleMedium)
+                SampleTag()
+                StatusTag(m.verdict.label, icon, tone)
             }
         }
-        ReasonList(m.reasons, max = 2)
-        PixelButton("Plan this battle", { onPlan(m.index) }, spokenText = "Plan this battle against ${m.team.name}, sample", shorter = listOf("Plan"))
     }
 }

@@ -94,13 +94,20 @@ fun planView(data: GameData, plan: BringPlan, mine: List<TeamSlot>): PlanView {
         val lines = slots.associateWith { mutableListOf<Reason>() }
         bySection[section].orEmpty().forEach { r ->
             val owner = slots.firstOrNull { names(data, r, mine[it], section) }
-            if (owner != null) lines.getValue(owner) += r else other += r
+            if (owner != null) lines.getValue(owner) += r.withoutWho() else other += r
         }
         return slots.map { MemberLine(it, lines.getValue(it)) }
     }
     val bring = attach(Section.BRING, plan.bring)
     val left = attach(Section.LEAVE, leave)
-    return PlanView(bring, plan.lead, plan.back, left, bySection[Section.LEAD].orEmpty(), other)
+    return PlanView(bring, plan.lead, plan.back, left, bySection[Section.LEAD].orEmpty().map { it.withoutWho() }, other)
+}
+
+/** "Bring Garchomp: beats Kingambit" shown under Garchomp reads "Beats Kingambit": the row already names who (density pass). */
+private fun Reason.withoutWho(): Reason {
+    val cut = text.indexOf(": ")
+    if (cut < 0 || listOf("Bring ", "Leave ", "Lead ").none { text.startsWith(it) }) return this
+    return copy(text = text.substring(cut + 2).replaceFirstChar { it.uppercaseChar() })
 }
 
 /** "Incineroar, Garchomp, Rotom-Wash, Whimsicott": an alternative's bring line. */

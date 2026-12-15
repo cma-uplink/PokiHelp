@@ -70,12 +70,13 @@ class BattleLogicTest {
         val v = planView(data, plan, sun)
         assertEquals(listOf(2, 3, 4, 5), v.bring.map { it.slot })
         assertEquals(listOf("Fake Out and Intimidate"), v.bring[0].reasons.map { it.text })
-        assertEquals(listOf("Bring Garchomp: beats Kingambit"), v.bring[2].reasons.map { it.text })
+        assertEquals(listOf("Beats Kingambit"), v.bring[2].reasons.map { it.text }) // the row names Garchomp
         assertTrue(v.bring[1].reasons.isEmpty())
         assertEquals(listOf(1, 0), v.leave.map { it.slot }.sorted().reversed())
-        assertEquals(listOf("Leave Charizard: slow"), v.leave.first { it.slot == 0 }.reasons.map { it.text })
+        assertEquals(listOf("Slow"), v.leave.first { it.slot == 0 }.reasons.map { it.text })
         assertEquals(listOf("Weak to their Charizard"), v.leave.first { it.slot == 1 }.reasons.map { it.text })
         assertEquals(listOf("lead:pair"), v.leadReasons.map { it.key })
+        assertEquals(listOf("Tailwind on turn 1"), v.leadReasons.map { it.text }) // the names are on the line above
         assertEquals(listOf("z"), v.otherReasons.map { it.key })
         assertEquals(listOf(3, 2), v.lead); assertEquals(listOf(4, 5), v.back)
         assertEquals("Incineroar, Whimsicott, Garchomp, Kingambit", bringLine(data, plan, sun))

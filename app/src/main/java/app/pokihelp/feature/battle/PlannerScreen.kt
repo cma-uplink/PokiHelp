@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -134,29 +136,35 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
 }
 
 private val TILE = 56.dp
+/** The smallest one-row tile: room for the 48dp sprite plus the tile's edge. */
+private val TILE_MIN_ONE_ROW = 52.dp
 private val TILE_GAP = 6.dp
 
-/** Six 56dp tiles: one row when they fit, else two rows of three (320dp phones). Tap chooses; long-press clears. */
+/**
+ * Six tiles: one row when each still gets 52dp or more (a 411dp phone gives 55dp), else two rows of three 56dp tiles
+ * (320dp phones). Tap chooses; long-press clears.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpponentTiles(data: GameData, opponents: List<TeamSlot>, onPick: (Int) -> Unit, onClear: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val perRow = if (maxWidth >= TILE * 6 + TILE_GAP * 5) 6 else 3
+        val oneRow = ((maxWidth - TILE_GAP * 5) / 6).coerceAtMost(TILE)
+        val (perRow, tile) = if (oneRow >= TILE_MIN_ONE_ROW) 6 to oneRow else 3 to TILE
         FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(TILE_GAP), maxItemsInEachRow = perRow) {
-            opponents.forEachIndexed { i, slot -> OpponentTile(data, i, slot, { onPick(i) }, { onClear(i) }) }
+            opponents.forEachIndexed { i, slot -> OpponentTile(data, i, slot, tile, { onPick(i) }, { onClear(i) }) }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, onPick: () -> Unit, onClear: () -> Unit) {
+private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, size: Dp, onPick: () -> Unit, onClear: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val sp = slot.speciesId?.let(data.speciesById::get)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     PixelSurface(
-        Modifier.size(TILE)
+        Modifier.size(size)
             .combinedClickable(
                 interaction, null, role = Role.Button,
                 onClickLabel = if (sp == null) "Choose" else "Change",
