@@ -1,0 +1,63 @@
+package app.pokihelp.core.data.pro
+
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import app.pokihelp.FlakyStore
+import app.pokihelp.MemoryPrefsStore
+import app.pokihelp.core.data.BattleFormat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MatchLogTest {
+    private val key = stringPreferencesKey("matches_json")
+    private fun match(id: String, at: Long, result: MatchResult = MatchResult.WIN) = MatchRecord(id, at, BattleFormat.DOUBLES, result)
+
+    @Test fun recordsRoundTripNewestFirst() = runBlocking {
+        val store = MatchLogStore(MemoryPrefsStore())
+        assertEquals(MatchLogState(emptyList()), store.state.first())
+        val full = match("a", 100).copy(
+            teamId = "t1", teamName = "Rain", teamHash = "abc", myBrought = listOf("pelipper"), oppPreview = listOf("garchomp"),
+            reveals = listOf(Reveal("garchomp", item = "choicescarf", moves = listOf("earthquake"), speedMin = 150, speedMax = 169)),
+            rating = 1500, note = "close", source = MatchSource.TRACKER, setId = "s1", game = 2, replayId = "gen9x-1",
+        )
+        assertTrue(store.update { it + full })
+        assertTrue(store.update { it + match("b", 200, MatchResult.LOSS) })
+        assertEquals(listOf("b", "a"), store.state.first().matches.map { it.id })
+        assertEquals(full, store.state.first().matches.last())
+    }
+
+    @Test fun anUnreadableEntryIsKeptAndWrittenBack() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = """[{"id":"a","at":1,"format":"DOUBLES","result":"WIN"},{"id":"x","at":2,"format":"TRIPLES","result":"WIN"}]""" }
+        val store = MatchLogStore(ds)
+        assertEquals(1, store.state.first().unreadable)
+        assertTrue(store.update { it + match("b", 3) })
+        assertEquals(listOf("b", "a"), store.state.first().matches.map { it.id })
+        assertTrue("\"TRIPLES\"" in ds.data.first()[key]!!)
+    }
+
+    @Test fun anUnreadableListIsAnErrorAndNeverOverwritten() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = "{not json" }
+        val store = MatchLogStore(ds)
+        assertTrue(store.state.first().error)
+        assertFalse(store.update { it + match("b", 3) })
+        assertEquals("{not json", ds.data.first()[key])
+        assertTrue(MatchLogStore(FlakyStore(failReads = true)).state.first().error)
+        assertFalse(MatchLogStore(FlakyStore(failWrites = 1)).update { it + match("a", 1) })
+    }
+
+    @Test fun addingPastTheCapDropsTheOldest() = runBlocking {
+        val store = MatchLogStore(MemoryPrefsStore())
+        assertTrue(store.update { (1..MAX_MATCHES).map { match("m$it", it.toLong()) } })
+        assertTrue(store.update { it + match("new", MAX_MATCHES + 1L) })
+        val ids = store.state.first().matches.map { it.id }
+        assertEquals(MAX_MATCHES, ids.size)
+        assertEquals("new", ids.first())
+        assertFalse("m1" in ids)
+    }
+}
