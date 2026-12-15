@@ -11,13 +11,14 @@ import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.Action
 import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.LiveHit
+import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.MoveGuess
 import app.pokihelp.core.domain.pro.SpeedRange
 import app.pokihelp.core.domain.pro.Weighted
+import app.pokihelp.core.domain.pro.cappedChance
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** A guess as a whole percent: "46%", "0%", "<1%", ">99%", "100%". */
@@ -101,26 +102,21 @@ fun shownMoves(belief: Belief): List<MoveGuess> {
 /** "43-51%", with a "+" when another likely set does more ([LiveHit.max]). */
 fun damageText(h: LiveHit): String = "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%" + if (h.max.roundToInt() > h.likelyMax.roundToInt()) "+" else ""
 
-/** "KO 46%": the percent is the chance itself, so no second word that could contradict it. Null when this hit can't KO. */
-fun koText(h: LiveHit): String? = if (h.koChance > 0.0) "KO ${pct(h.koChance)}" else null
+/** A KO chance under this gives way to how many hits it takes. */
+const val KO_SHOWN = 0.05
 
-/**
- * How many of this hit take the target down from [hpPercent] with the likeliest set and no healing: "2 hits", "2-3 hits",
- * "5+ hits". Only said when one hit can't KO, so never under 2.
- */
-fun hitsText(h: LiveHit, hpPercent: Double): String {
-    fun hits(damage: Double) = if (damage <= 0.0) MANY_HITS else ceil(hpPercent / damage).coerceIn(2.0, MANY_HITS.toDouble()).toInt()
-    val few = hits(h.likelyMax)
-    val many = hits(h.likelyMin)
-    return when {
-        few >= MANY_HITS -> "$MANY_HITS+ hits"
-        few == many -> "$few hits"
-        many >= MANY_HITS -> "$few+ hits"
-        else -> "$few-$many hits"
-    }
+/** "46%", or "likely" / ">90%" when only some of their sets were worked out ([cappedChance]). */
+fun koWords(h: LiveHit): String = cappedChance(h.koChance, h.share) ?: pct(h.koChance)
+
+/** "KO 46%": no second word that could contradict it. Null when a KO this hit is too unlikely to lead with. */
+fun koText(h: LiveHit): String? = if (h.koChance >= KO_SHOWN) "KO ${koWords(h)}" else null
+
+/** How many of this hit KO the likeliest set from its HP now: "1 hit", "2 hits", "2-3 hits", "5+ hits". */
+fun hitsText(h: LiveHit): String = when {
+    h.mostHits >= MANY_HITS -> "${h.fewestHits}+ hits"
+    h.fewestHits == h.mostHits -> if (h.mostHits == 1) "1 hit" else "${h.mostHits} hits"
+    else -> "${h.fewestHits}-${h.mostHits} hits"
 }
-
-private const val MANY_HITS = 5
 
 /** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
 data class FirstRead(val who: String, val percent: String, val word: String)
@@ -135,10 +131,10 @@ fun firstRead(theyFirst: Double): FirstRead {
 }
 
 /** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO in 2 hits." */
-fun hitSpoken(data: GameData, who: String, h: LiveHit?, hpPercent: Double): String {
+fun hitSpoken(data: GameData, who: String, h: LiveHit?): String {
     if (h == null) return "$who: no damaging move known."
     val wide = if (damageText(h).endsWith("+")) ", up to ${h.max.roundToInt()}% with other sets" else ""
-    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)?.let { "$it this hit" } ?: "KO in ${hitsText(h, hpPercent)}"}."
+    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)?.let { "$it this hit" } ?: "KO in ${hitsText(h)}"}${if (h.charges) ", charges first" else ""}."
 }
 
 /** A field effect in a word or two: "Sun", "Grassy Terrain", "Your Tailwind", "Their Reflect". */
@@ -174,10 +170,8 @@ fun narrowSpeed(r: SpeedRange?): SpeedRange? = r?.takeIf { it.max - it.min < 40 
 /** The range only when the log narrowed it (a speed-order read for that Pokémon); a prior from usage alone is a guess, not a fact. */
 fun observedSpeed(read: TrackerRead, j: Int, r: SpeedRange?): SpeedRange? = narrowSpeed(r)?.takeIf { read.speedEvidence.getOrNull(j) == true }
 
-/** Shown while a Pokémon out is burned: the engine's numbers don't count burn. */
-fun burnNote(read: TrackerRead): String? =
-    if ((read.mine + read.theirs).any { it.active && it.status == Status.BURN })
-        "Burn isn't counted in these numbers: a burned Pokémon's physical hits do about half." else null
+/** What the live numbers leave out about the Pokémon out, one line each: every status but paralysis, which counts. */
+fun statusWarnings(data: GameData, s: TrackerSession, read: TrackerRead): List<String> = emptyList()
 
 /** Said when there is no usage for the format. Null while the file may still be loading ([waited] = long enough). */
 fun noUsageNote(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean, waited: Boolean): String? =

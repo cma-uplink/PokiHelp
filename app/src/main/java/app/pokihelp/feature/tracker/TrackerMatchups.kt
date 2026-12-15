@@ -98,7 +98,7 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
         if (error) { HonestyNote(ENGINE_ERROR); return@SectionCard }
         if (!open) return@SectionCard
         NoUsageNote(usage, st.session.doubles)
-        burnNote(st.read)?.let { HonestyNote(it) }
+        StatusWarnings(data, st)
         when {
             live?.matchups == null -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
             ms.isEmpty() -> Text("Nothing to compare: one side has no Pokémon out.", style = t.body)
@@ -140,7 +140,7 @@ private fun pairSpoken(data: GameData, live: LiveState, mu: LiveMatchup): String
     val hp = hpPercents(live, mu)
     val first = firstRead(mu.theyFirstChance)
     return "Your ${mineName(data, live.session, live.mineAt.getOrNull(mu.mine))} and their ${theirName(data, live.session, live.theirsAt.getOrNull(mu.theirs))}. " +
-        "${hitSpoken(data, YOU_HIT, mu.myBest, hp.second)} ${hitSpoken(data, "They hit", mu.theirBest, hp.first)} ${first.who}: ${first.percent}, ${first.word}. Open the numbers"
+        "${hitSpoken(data, YOU_HIT, mu.myBest)} ${hitSpoken(data, "They hit", mu.theirBest)} ${first.who}: ${first.percent}, ${first.word}. Open the numbers"
 }
 
 /** Both sprites, mine first. */
@@ -156,14 +156,14 @@ private fun PairSprites(data: GameData, live: LiveState, mu: LiveMatchup) = Row(
 @Composable
 private fun outcomeWidth(h: LiveHit, hpPercent: Double): Float {
     val t = MaterialTheme.pokiType
-    return koText(h)?.let { widestDp(listOf(it), t.label.scaledBy(KO_SP / LabelSp)) + KO_CHROME.value } ?: widestDp(listOf(hitsText(h, hpPercent)), t.body)
+    return koText(h)?.let { widestDp(listOf(it), t.label.scaledBy(KO_SP / LabelSp)) + KO_CHROME.value } ?: widestDp(listOf(hitsText(h)), t.body)
 }
 
 /** What one hit comes to: a KO chance as a badge (green and a check for yours, red and a warning for theirs), else how many hits it takes. */
 @Composable
 private fun Outcome(h: LiveHit, hpPercent: Double, mine: Boolean) {
     val ko = koText(h)
-    if (ko == null) { Text(hitsText(h, hpPercent), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false); return }
+    if (ko == null) { Text(hitsText(h), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false); return }
     val x = MaterialTheme.pokiColors
     val c = MaterialTheme.colorScheme
     val fg = if (mine) x.onSuccessContainer else c.onErrorContainer
@@ -261,7 +261,7 @@ private fun MatchupSheet(data: GameData, live: LiveState, mu: LiveMatchup, stale
                 FactRow("Damage, likeliest set", "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%")
                 FactRow("Damage, all likely sets", "${h.min.roundToInt()}-${h.max.roundToInt()}%")
                 FactRow("KO chance this hit", pct(h.koChance))
-                if (h.koChance <= 0.0) FactRow("Hits to KO", hitsText(h, target))
+                if (h.koChance <= 0.0) FactRow("Hits to KO", hitsText(h))
             }
         }
         SubHeading("Who moves first")

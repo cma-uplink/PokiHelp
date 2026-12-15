@@ -43,6 +43,10 @@ internal fun SourceRow(usage: UsageFile?, doubles: Boolean) {
     SourceLine(label, text, usage?.sourceUrl)
 }
 
+/** Beside the numbers they qualify: what a status does that the engine leaves out. */
+@Composable
+internal fun StatusWarnings(data: GameData, st: TrackerState) = statusWarnings(data, st.session, st.read).forEach { HonestyNote(it) }
+
 /** Said when there is no usage for the format. */
 @Composable
 internal fun NoUsageNote(usage: UsageFile?, doubles: Boolean) {
@@ -63,7 +67,7 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
             icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"),
         )
         if (!open) return@SectionCard
-        burnNote(st.read)?.let { HonestyNote(it) }
+        StatusWarnings(data, st)
         // Ideas for an earlier log are hidden, never shown as advice for this turn.
         if (ideas is IdeasState.Ready && ideas.live.session != st.session || ideas == IdeasState.Closed || ideas == IdeasState.Working) {
             Text(UPDATING, style = MaterialTheme.pokiType.body)

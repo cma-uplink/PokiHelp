@@ -316,5 +316,7 @@ data class HitEntry(val user: Ref, val moveId: String, val targets: List<Ref>, v
     fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)))
     /** [delta] from the chosen value, or from [now] when nothing is chosen yet. */
     fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (hp[target] ?: now) + delta, max)
+    /** The field as typed. */
+    fun type(target: Ref, value: Int?): HitEntry = if (value == null) this else copy(hp = hp + (target to value))
     fun event(missed: Boolean = false) = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed)
 }

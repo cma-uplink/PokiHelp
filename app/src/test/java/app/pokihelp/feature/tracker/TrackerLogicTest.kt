@@ -218,30 +218,65 @@ class TrackerLogicTest {
         assertEquals(FirstRead("You first", "100%", "very likely"), firstRead(0.0))
         assertEquals(FirstRead("Foe first", "92%", "very likely"), firstRead(0.92))
         assertEquals(FirstRead("Foe first", "64%", "likely"), firstRead(0.64))
-        assertEquals(FirstRead("Even", "50%", "maybe"), firstRead(0.5))
+        assertEquals(FirstRead("Even", "50%", ""), firstRead(0.5)) // "Even 50% maybe" says nothing
         assertEquals(FirstRead("You first", "51%", "maybe"), firstRead(0.49))
     }
 
     @Test fun damageKeepsTheWiderRangeInSight() {
         assertEquals("43-51%+", damageText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
         assertEquals("70-83%", damageText(LiveHit("flareblitz", 70.0, 83.0, 70.0, 83.2, 0.0, 1.0)))
-        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46% this hit.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0), 100.0))
-        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null, 100.0))
+        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46% this hit.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0)))
+        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null))
     }
 
-    @Test fun aHitThatCantKoSaysHowManyItTakes() {
-        fun hit(min: Double, max: Double, ko: Double = 0.0) = LiveHit("moonblast", min, max, min, max, ko, 1.0)
-        assertNull(koText(hit(43.0, 51.0)))
-        assertEquals("KO 46%", koText(hit(90.0, 110.0, 0.46)))
-        assertEquals("KO <1%", koText(hit(90.0, 110.0, 0.001)))
-        assertEquals("2 hits", hitsText(hit(67.0, 80.0), 100.0))
-        assertEquals("2-3 hits", hitsText(hit(43.0, 51.0), 100.0))
-        assertEquals("2 hits", hitsText(hit(43.0, 51.0), 80.0)) // from the HP it has left
-        assertEquals("3+ hits", hitsText(hit(19.0, 34.0), 100.0))
-        assertEquals("5+ hits", hitsText(hit(5.0, 9.0), 100.0))
-        assertEquals("5+ hits", hitsText(hit(0.0, 0.0), 100.0))
-        assertEquals("2 hits", hitsText(hit(99.0, 120.0), 100.0)) // never claims a one-hit KO the engine gave no chance
-        assertEquals("You hit with Moonblast: 67 to 80%, KO in 2 hits.", hitSpoken(data, "You hit", hit(67.0, 80.0), 100.0))
+    @Test fun aHitThatWontKoSaysHowManyItTakes() {
+        fun hit(few: Int, many: Int, ko: Double = 0.0, share: Double = 1.0) = LiveHit("moonblast", 43.0, 51.0, 43.0, 51.0, ko, 1.0, share, few, many)
+        assertNull(koText(hit(2, 3)))
+        assertNull(koText(hit(2, 2, ko = 0.04))) // a sliver doesn't hide the useful answer
+        assertEquals("KO 5%", koText(hit(1, 2, ko = 0.05)))
+        assertEquals("KO 100%", koText(hit(1, 1, ko = 1.0)))
+        assertEquals("KO likely", koText(hit(1, 1, ko = 1.0, share = 0.22)))
+        assertEquals("KO >90%", koText(hit(1, 1, ko = 1.0, share = 0.93)))
+        assertEquals("1 hit", hitsText(hit(1, 1)))
+        assertEquals("2 hits", hitsText(hit(2, 2)))
+        assertEquals("2-3 hits", hitsText(hit(2, 3)))
+        assertEquals("3+ hits", hitsText(hit(3, 5)))
+        assertEquals("5+ hits", hitsText(hit(5, 5)))
+        assertEquals("They hit with Moonblast: 43 to 51%, KO in 2 hits, charges first.", hitSpoken(data, "They hit", hit(2, 2).copy(charges = true)))
+    }
+
+    @Test fun everyStatusTheNumbersSkipIsSaidBesideThem() {
+        fun warn(status: Status, ref: Ref = them0) = battle().log(LoggedEvent.SetStatus(ref, status)).let { statusWarnings(data, it, readSession(it, data)) }
+        assertEquals(emptyList<String>(), warn(Status.PARALYSIS)) // counted
+        assertEquals(listOf("Their Garchomp is asleep: these numbers assume it can move."), warn(Status.SLEEP))
+        assertEquals(listOf("Their Garchomp is frozen: these numbers assume it can move."), warn(Status.FREEZE))
+        assertEquals(listOf("Their Garchomp is poisoned: these numbers leave out the HP it loses each turn."), warn(Status.POISON))
+        assertEquals(listOf("Their Garchomp is badly poisoned: these numbers leave out the HP it loses each turn."), warn(Status.TOXIC))
+        assertEquals(listOf("Your Incineroar is burned: these numbers leave out its halved physical hits and the HP it loses each turn."), warn(Status.BURN, me0))
+        // Only those out, and not once fainted.
+        assertEquals(emptyList<String>(), warn(Status.SLEEP, Ref(false, 2)))
+        val both = battle().logAll(LoggedEvent.SetStatus(them0, Status.SLEEP), LoggedEvent.SetStatus(me1, Status.POISON), LoggedEvent.Hp(them0, 0))
+        assertEquals(1, statusWarnings(data, both, readSession(both, data)).size)
+    }
+
+    @Test fun theMegasOfferedAreTheirOwn() {
+        fun ids(id: String) = megaForms(data, id).map { it.id }
+        assertEquals(listOf("floettemega"), ids("floetteeternal"))
+        assertEquals(listOf("meowsticfmega"), ids("meowsticf"))
+        assertEquals(listOf("meowsticmmega"), ids("meowstic"))
+        assertEquals(listOf("charizardmegax", "charizardmegay"), ids("charizard").sorted())
+        assertEquals(listOf("tatsugiridroopymega"), ids("tatsugiridroopy"))
+    }
+
+    @Test fun aClearedHpInTheMoveSheetLogsNothing() {
+        var h = HitEntry(me1, "dragonclaw", listOf(them0))
+        for (v in listOf(10, 1)) h = h.type(them0, v)
+        assertNull(h.hp[them0]) // typed digits wait
+        assertEquals(listOf(null), h.type(them0, null).event().hp)
+        assertEquals(listOf(45), h.type(them0, 45).event().hp)
+        assertEquals(46, h.type(them0, 45).step(them0, 1, 100, 100).hp[them0])
+        assertEquals(listOf(75), h.type(them0, 4).set(them0, 75, 100).event().hp) // a chip replaces it
+        assertEquals(listOf(100), h.type(them0, 100).event().hp)
     }
 
     @Test fun onlyStatusesTheGameAllowsAreOffered() {
@@ -271,6 +306,7 @@ class TrackerLogicTest {
         assertEquals("No field effects", fieldSummary(readSession(battle(), data)))
         val s = battle().logAll(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Field(FieldKey.MY_TAILWIND.key, ON)).nextTurn()
         assertEquals("Your Tailwind 3 · Sun 4 turns left", fieldSummary(readSession(s, data)).replace(NBSP, ' '))
+        assertEquals("Your Tailwind 1 turn left", fieldSummary(readSession(battle().log(LoggedEvent.Field(FieldKey.MY_TAILWIND.key, ON)).nextTurn().nextTurn().nextTurn(), data)).replace(NBSP, ' '))
         assertEquals("Grassy Terrain", fieldName(FieldKey.TERRAIN, "GRASSY"))
         assertEquals("Their Aurora Veil", fieldName(FieldKey.THEIR_VEIL, ON))
         assertEquals("Trick Room", fieldName(FieldKey.TRICK_ROOM, ON))
@@ -351,12 +387,8 @@ class TrackerLogicTest {
         }
     }
 
-    @Test fun i9ABurnedPokemonShowsTheNote() {
-        assertNull(burnNote(readSession(battle(), data)))
-        val burn = app.pokihelp.core.domain.damage.Status.BURN
-        assertTrue(burnNote(readSession(battle().log(LoggedEvent.SetStatus(me1, burn)), data))!!.startsWith("Burn isn't counted"))
-        assertNull(burnNote(readSession(battle().log(LoggedEvent.SetStatus(Ref(true, 3), burn)), data))) // on the bench
-    }
+    @Test fun i9ABurnOnTheBenchSaysNothing() =
+        assertEquals(emptyList<String>(), battle().log(LoggedEvent.SetStatus(Ref(true, 3), Status.BURN)).let { statusWarnings(data, it, readSession(it, data)) })
 
     @Test fun i10TheGuessesNameTheirSource() {
         val (label, line) = usageSource(MetaFixtures.usageFile(), true)!!
