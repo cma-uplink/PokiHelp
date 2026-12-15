@@ -334,6 +334,8 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
     fun allows(bare: Member, held: Member, others: List<Member>): Boolean {
         val item = held.slot.item
         if (item in CHOICE_ITEMS && (bare.status.isNotEmpty() || FAKE_OUT in bare.moveIds)) return false
+        // A Band or Specs boosts one kind of attack: worth it only when every attack is of that kind.
+        if (item == "choiceband" && bare.coverage.any { it.category == "Special" } || item == "choicespecs" && bare.coverage.any { it.category == "Physical" }) return false
         if (plan == TeamPlan.BULKY && (item in CHOICE_ITEMS || item in DAMAGE_ITEMS || item in TYPE_BOOSTERS)) return false
         if (item == "choicescarf") return !trickRoom && !tailwind && !doublesSpeedIn(bare.ability, weather)
         if (item == "ironball") return trickRoom

@@ -205,6 +205,26 @@ class BestSixPlanTest {
         assertEquals(listOf(TeamJob.FAKE_OUT), noFake.bestSix(BestSixOptions(requiredJobs = setOf(TeamJob.FAKE_OUT), budgetMs = 60_000)).plan!!.unmet)
     }
 
+    /** Spec 9.5: the owner's Sun case. */
+    @Test fun sunMegaCharizardHasHeatWaveAndProtectAndTorkoalIsNoAttacker() {
+        val pool = listOf("venusaur", "torkoal", "whimsicott", "incineroar", "garchomp").map { OwnedEntry(it) } +
+            OwnedEntry("charizard", listOf(OwnedBuild("y", "Mega Y", mon("charizard", "heatwave", "protect", "weatherball", "solarbeam", item = "charizarditey", ability = "blaze"))))
+        val b = fresh(owned = pool)
+        val t = b.bestSix(BestSixOptions(plan = TeamPlan.SUN, budgetMs = 60_000))
+        val zard = t.slots.single { it.speciesId == "charizard" }
+        assertEquals("charizarditey", zard.item)
+        assertTrue(zard.moves.containsAll(listOf("heatwave", "protect")))
+        t.slots.indexOfFirst { it.speciesId == "torkoal" }.takeIf { it >= 0 }?.let { i ->
+            assertTrue(t.plan!!.jobs[i] != PlanJob.ATTACKER)
+            assertTrue("eruption" !in t.slots[i].moves)
+        }
+        // With Trick Room in the pool, Torkoal's Eruption is a real option there, and its card says why.
+        val tr = fresh(owned = pool + OwnedEntry("hatterene")).bestSix(BestSixOptions(plan = TeamPlan.TRICK_ROOM, mustInclude = setOf("torkoal"), budgetMs = 60_000))
+        val i = tr.slots.indexOfFirst { it.speciesId == "torkoal" }
+        assertTrue(tr.slots[i].moves.toString(), "eruption" in tr.slots[i].moves)
+        assertTrue(tr.members[i].reasons.toString(), tr.members[i].reasons.any { "Trick Room" in it.text })
+    }
+
     @Test fun reasonsMatchTheFacts() {
         val t = results.getValue(TeamPlan.TAILWIND)
         val judge = brain.judge(TeamPlan.TAILWIND)

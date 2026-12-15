@@ -277,8 +277,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
         }
         val setters = species.filter { judge.setterWays(it.m.species).isNotEmpty() }.take(PLAN_SETTERS)
             .flatMap { x -> judge.setterWays(x.m.species).mapNotNull { entry(x.e, x.m.species, it, null, false) } }
-        val users = species.filter { judge.gainWays(it.m.species).isNotEmpty() }.take(PLAN_USERS)
-            .flatMap { x -> judge.gainWays(x.m.species).mapNotNull { entry(x.e, x.m.species, null, it, false) } }
+        // A plan with no weather or speed of its own (Best overall, Around a Pokémon) still gets Doubles builds for its strongest picks.
+        val own = judge.plan == TeamPlan.OVERALL || judge.plan == TeamPlan.AROUND
+        val users = species.filter { own || judge.gainWays(it.m.species).isNotEmpty() }.take(PLAN_USERS)
+            .flatMap { x -> (if (own) listOf(x.m.form.megaItem) else judge.gainWays(x.m.species)).mapNotNull { entry(x.e, x.m.species, null, it, false) } }
         val none = judge.plan.needsSetter && setters.isEmpty() && pool.none { judge.sets(it.m) }
         val filling = if (!none) emptyList() else notOwned.filter { p -> species.none { it.m.id == p.candidate.speciesId } }
             .flatMap { p -> val s = data.speciesById.getValue(p.candidate.speciesId); judge.setterWays(s).mapNotNull { entry(p, s, it, null, true) } }

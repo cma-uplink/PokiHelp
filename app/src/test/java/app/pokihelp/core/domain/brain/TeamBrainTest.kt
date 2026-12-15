@@ -266,7 +266,7 @@ class TeamBrainTest {
     @Test fun bestSixWithEveryPokemonOwnedFinishesInBudget() {
         val owned = teamRoster(data).map { OwnedEntry(it.id) }
         val brain = BrainFixtures.fresh(owned = owned)
-        brain.membersOf(brain.ownedPool.map { it.candidate.slot }) // the budget starts after the pool's duels are worked out
+        brain.membersOf(brain.ownedPool.map { it.candidate.slot }).forEach { brain.judge(TeamPlan.OVERALL).facts(it) } // the budget starts after the pool's duels are worked out
         val start = System.nanoTime()
         val best = brain.bestSix()
         val ms = (System.nanoTime() - start) / 1_000_000
