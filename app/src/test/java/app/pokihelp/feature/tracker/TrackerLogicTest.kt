@@ -1,6 +1,7 @@
 package app.pokihelp.feature.tracker
 
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.domain.pro.Observation
@@ -140,7 +141,7 @@ class TrackerLogicTest {
     }
 
     @Test fun savingBuildsAValidMatchRecord() {
-        val s = battle().logAll(LoggedEvent.Item(them0, "choicescarf"), LoggedEvent.Move(them0, "earthquake"), LoggedEvent.SwitchIn(Ref(false, 2), 1))
+        val s = battle().logAll(LoggedEvent.Item(them0, "choicescarf"), LoggedEvent.Move(them0, "earthquake"), LoggedEvent.Move(me1, "dragonclaw", listOf(them0)), LoggedEvent.SwitchIn(Ref(false, 2), 1))
         val read = readSession(s, data)
         val r = matchRecordOf(s, read, mapOf(0 to SpeedRange(200, 205, 203, 0.6), 1 to SpeedRange(100, 200, 150, 0.2)), MatchResult.LOSS, " gg ", "m1", 5000)
         assertEquals(MatchSource.TRACKER, r.source)
@@ -191,8 +192,110 @@ class TrackerLogicTest {
     @Test fun guessWordsAndPercents() {
         assertEquals("46% (maybe)", guess(0.46))
         assertEquals("<1%", pct(0.001))
-        assertEquals("sure", sureWord(0.95))
+        assertEquals("0%", pct(0.0))
+        assertEquals("100%", pct(1.0))
+        assertEquals("very likely", sureWord(0.95))
+        assertEquals("90% (very likely)", guess(0.8996)) // the word follows the percent shown
+        assertEquals("30% (maybe)", guess(0.2999))
         assertEquals("unlikely", sureWord(0.1))
         assertEquals("Speed 135-203, likely 169 (42%, maybe)", speedLine(SpeedRange(135, 203, 169, 0.42)))
+    }
+
+    // ---- Review fixes ----
+
+    @Test fun c1ExactHpAfterAHitIsLoggedAsEntered() {
+        var e = HitEntry(me1, "dragonclaw", listOf(them0)).set(them0, 50, 100) // a chip only chooses
+        repeat(6) { e = e.step(them0, 1, now = 100, max = 100) }
+        assertEquals(listOf<Int?>(56), e.event().hp)
+        assertEquals(listOf<Int?>(37), e.set(them0, 37, 100).event().hp) // typed
+        assertEquals(listOf<Int?>(99), HitEntry(me1, "dragonclaw", listOf(them0)).step(them0, -1, now = 100, max = 100).event().hp)
+        assertEquals(listOf<Int?>(null), HitEntry(me1, "dragonclaw", listOf(them0)).event().hp) // not seen: no damage read
+        assertTrue(e.event(missed = true).let { it.missed && it.hp.isEmpty() })
+        val took = readSession(battle().log(e.event()), data).observations[0].filterIsInstance<Observation.TookHit>().single()
+        assertEquals(56.0, took.after, 0.0)
+    }
+
+    @Test fun i4AMegaCountsForTheWholeTurnItIsLoggedIn() {
+        val zard = battle().copy(oppPreview = listOf("charizard", "kingambit", null, null, null, null))
+        val s = zard.logAll(LoggedEvent.Move(them0, "heatwave"), LoggedEvent.Move(me0, "fakeout", listOf(them1)), LoggedEvent.Mega(them0, "charizardmegay"))
+        val order = readSession(s, data).observations[0].filterIsInstance<Observation.Order>().single()
+        assertTrue(order.state.mega)
+        val before = zard.logAll(LoggedEvent.Move(them0, "heatwave"), LoggedEvent.Move(me0, "fakeout", listOf(them1))).nextTurn().log(LoggedEvent.Mega(them0, "charizardmegay"))
+        assertFalse(readSession(before, data).observations[0].filterIsInstance<Observation.Order>().single().state.mega) // an earlier turn keeps the base form
+        val mine = zard.logAll(LoggedEvent.Move(me0, "fakeout", listOf(them1)), LoggedEvent.Move(them0, "heatwave"), LoggedEvent.Mega(me0, "x"))
+        assertTrue(readSession(mine, data).observations[0].filterIsInstance<Observation.Order>().single().mine.mega)
+    }
+
+    @Test fun i5AMegaInGame1DoesNotRuleOutMegasInGame2() {
+        val g1 = battle(bestOf3 = true).copy(oppPreview = listOf("charizard", "kingambit", null, null, null, null)).log(LoggedEvent.Mega(them0, "charizardmegay"))
+        assertTrue(Observation.MegaElsewhere in readSession(g1, data).observations[1])
+        val g2 = readSession(g1.copy(games = g1.games + GameLog(oppLeads = listOf(0, 1))), data)
+        assertFalse(Observation.MegaElsewhere in g2.observations[1])
+        assertTrue(Observation.MegaEvolved("charizardmegay") in g2.observations[0]) // the stone itself was seen
+    }
+
+    @Test fun i6AUsageOnlySpeedRangeIsNeverAReveal() {
+        val narrow = SpeedRange(200, 205, 203, 0.6)
+        val quiet = battle().log(LoggedEvent.Move(them0, "earthquake"))
+        val read = readSession(quiet, data)
+        assertNull(observedSpeed(read, 0, narrow))
+        val r = matchRecordOf(quiet, read, mapOf(0 to narrow, 1 to narrow, 3 to narrow), MatchResult.WIN, "", "m", 1)
+        assertEquals(listOf("garchomp"), r.reveals.map { it.speciesId }) // only its move was seen
+        assertNull(r.reveals.single().speedMin)
+        val ordered = readSession(quiet.log(LoggedEvent.Move(me0, "fakeout", listOf(them1))), data)
+        assertEquals(narrow, observedSpeed(ordered, 0, narrow))
+    }
+
+    @Test fun i7FirstTurnOutFollowsWhenItCameInNotWhatWasLogged() {
+        assertTrue(readSession(battle(), data).let { firstTurnOut(it.mine[0], it.turn) })
+        val t2 = battle().nextTurn() // nothing logged on turn 1
+        assertFalse(readSession(t2, data).let { firstTurnOut(it.mine[0], it.turn) })
+        // Switched in before any move of turn 2 (a replacement): first turn out is turn 2.
+        val replaced = t2.log(LoggedEvent.SwitchIn(Ref(true, 2), 0))
+        assertTrue(readSession(replaced, data).let { firstTurnOut(it.mine[2], it.turn) })
+        assertFalse(readSession(replaced.nextTurn(), data).let { firstTurnOut(it.mine[2], it.turn) })
+        // Switched in after a move of turn 2 (used its turn): first turn out is turn 3.
+        val pivoted = t2.logAll(LoggedEvent.Move(them0, "earthquake"), LoggedEvent.SwitchIn(Ref(true, 2), 0)).nextTurn()
+        assertTrue(readSession(pivoted, data).let { firstTurnOut(it.mine[2], it.turn) })
+    }
+
+    @Test fun i9ABurnedPokemonShowsTheNote() {
+        assertNull(burnNote(readSession(battle(), data)))
+        val burn = app.pokihelp.core.domain.damage.Status.BURN
+        assertTrue(burnNote(readSession(battle().log(LoggedEvent.SetStatus(me1, burn)), data))!!.startsWith("Burn isn't counted"))
+        assertNull(burnNote(readSession(battle().log(LoggedEvent.SetStatus(Ref(true, 3), burn)), data))) // on the bench
+    }
+
+    @Test fun i10TheGuessesNameTheirSource() {
+        val (label, line) = usageSource(MetaFixtures.usageFile(), true)!!
+        assertEquals("Smogon", label)
+        assertTrue(line, "Reg M-D" in line && "Nov 2026" in line)
+        assertEquals("Sample", usageSource(MetaFixtures.usageFile(label = "Sample"), true)!!.first)
+        assertNull(usageSource(MetaFixtures.usageFile(), false)) // no Singles data in the file
+    }
+
+    @Test fun hpSetBeforeItsMoveStillReadsTheDamage() {
+        val s = battle().logAll(LoggedEvent.Hp(them0, 56), LoggedEvent.Move(me1, "dragonclaw", listOf(them0), listOf(56)))
+        val took = readSession(s, data).observations[0].filterIsInstance<Observation.TookHit>().single()
+        assertEquals(100.0, took.before, 0.0)
+        assertEquals(56.0, took.after, 0.0)
+    }
+
+    @Test fun aProtectedTargetKeepsItsSpeedAfterIcyWind() {
+        val s = battle().log(LoggedEvent.Move(me1, "icywind", listOf(them0, them1), listOf(100, 80)))
+        val read = readSession(s, data)
+        assertEquals(0, read.theirs[0].spe)
+        assertEquals(-1, read.theirs[1].spe)
+    }
+
+    @Test fun repeatedHpAndStageEditsAreOneLog() {
+        val s = battle().logAll(LoggedEvent.Hp(them0, 99), LoggedEvent.Hp(them0, 98), LoggedEvent.Hp(them1, 98), LoggedEvent.Stage(me0, SPE, 1), LoggedEvent.Stage(me0, SPE, 2), LoggedEvent.Stage(me0, ATK, 1))
+        assertEquals(listOf(LoggedEvent.Hp(them0, 98), LoggedEvent.Hp(them1, 98), LoggedEvent.Stage(me0, SPE, 2), LoggedEvent.Stage(me0, ATK, 1)), s.game.turns.last())
+    }
+
+    @Test fun aSessionWithNoGamesStillReads() {
+        val read = readSession(battle().copy(games = emptyList()), data)
+        assertEquals(1, read.turn)
+        assertEquals(1, battle().copy(games = emptyList()).log(LoggedEvent.Hp(them0, 5)).games.size)
     }
 }

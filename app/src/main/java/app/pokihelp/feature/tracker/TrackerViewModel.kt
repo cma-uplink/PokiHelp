@@ -399,6 +399,7 @@ class TrackerViewModel(
         val c = current.value ?: return
         val read = c.read ?: return
         val s = c.session
+        if (s.stage != TrackerStage.BATTLE || s.game.result != null) return // already saved
         val id = s.game.matchId ?: newId().also { mid -> edit { it.withGame { g -> g.copy(matchId = mid) } } }
         endState.value = EndState.Saving
         saveScope.launch {
