@@ -46,6 +46,8 @@ enum class DrillMode(val label: String) { SPEED("Who moves first?"), OHKO("Does 
 data class Drill(val mode: DrillMode, val prompt: String, val options: List<String>, val answer: Int, val explanation: String, val sprites: List<String>)
 
 const val DRILL_POOL = 40
+/** Questions in one drill, so also the best score. */
+const val DRILL_COUNT = 10
 const val LEAD_NOTE = "Answers follow the team brain's lead rating."
 val OHKO_OPTIONS = listOf("Always", "Sometimes", "Never")
 private const val REDRAWS = 50
@@ -63,7 +65,7 @@ fun dailySeed(epochDay: Long, mode: DrillMode): Long = epochDay * 31 + mode.ordi
  * enough Pokémon). Nothing but the arguments decides the set.
  */
 fun drillSet(
-    data: GameData, usage: UsageFormat?, tournaments: TournamentFile?, brain: TeamBrain?, mode: DrillMode, seed: Long, count: Int = 10,
+    data: GameData, usage: UsageFormat?, tournaments: TournamentFile?, brain: TeamBrain?, mode: DrillMode, seed: Long, count: Int = DRILL_COUNT,
     mine: Team? = null,
 ): List<Drill> {
     val rnd = Random(seed)
