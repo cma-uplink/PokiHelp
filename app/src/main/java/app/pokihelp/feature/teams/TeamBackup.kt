@@ -61,7 +61,8 @@ fun decodeBackup(text: String): BackupRead {
         runCatching { backupJson.decodeFromJsonElement(OwnedEntry.serializer(), e) }.getOrNull()?.takeIf { it.speciesId.isNotBlank() }?.let(::normalizeOwned)
     }.distinctBy { it.speciesId }
     return when {
-        teams.isNotEmpty() -> BackupRead.Ok(teams, skipped, owned)
+        // A My Pokémon-only backup (no teams yet) restores too; older apps reject it safely ("no teams in it").
+        teams.isNotEmpty() || owned.isNotEmpty() -> BackupRead.Ok(teams, skipped, owned)
         skipped > 0 -> BackupRead.Bad("None of the teams in this backup could be read.")
         else -> BackupRead.Bad("This backup has no teams in it.")
     }
@@ -110,14 +111,15 @@ fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> Strin
 }
 
 /** [owned]: what the restore added to My Pokémon, or null when the file had none or they couldn't be saved. */
-fun restoreMessage(m: MergeResult, skipped: Int, owned: OwnedAdded? = null): String {
+fun restoreMessage(m: MergeResult, skipped: Int, owned: OwnedAdded? = null, ownedFailed: Boolean = false): String {
     val restored = m.added + m.copies
     fun teams(n: Int) = if (n == 1) "1 team" else "$n teams"
     val ownedWords = owned?.let { addedWords(it.pokemon, it.builds) }
-    val parts = mutableListOf(if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null) "Nothing new to restore." else "No new teams.")
+    val parts = mutableListOf(if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null && !ownedFailed) "Nothing new to restore." else "No new teams.")
     if (m.copies > 0) parts += if (m.copies == 1) "1 was added as a copy." else "${m.copies} were added as copies."
     if (m.alreadyHere > 0) parts += if (m.alreadyHere == 1) "1 was already here." else "${m.alreadyHere} were already here."
     if (skipped > 0) parts += "$skipped couldn't be read."
     ownedWords?.let { parts += "$it to My Pokémon." }
+    if (ownedFailed) parts += "My Pokémon couldn't be restored."
     return parts.joinToString(" ")
 }

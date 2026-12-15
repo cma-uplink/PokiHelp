@@ -10,8 +10,10 @@ import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
@@ -85,8 +87,14 @@ class PlannerViewModel(
                 opp.none { it.speciesId != null } -> base.copy(message = PICK_THEIRS)
                 else -> {
                     val index = opp.indices.filter { opp[it].speciesId != null }
-                    val plan = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
-                    base.copy(plan = plan, opponentIndex = index)
+                    try {
+                        val plan = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
+                        base.copy(plan = plan, opponentIndex = index)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        base.copy(message = UNAVAILABLE) // spec 8.6
+                    }
                 }
             }
         }

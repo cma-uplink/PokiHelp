@@ -24,6 +24,7 @@ class CollectionStoreTest {
         assertEquals("raichualola", key("raichualola")) // a regional form is its own Pokémon
         assertEquals("rotomwash", key("rotomwash"))
         assertEquals("garchomp", key("garchomp"))
+        assertEquals("floetteeternal", key("floettemega")) // the data's base "floette" isn't a species
     }
 
     @Test fun entriesRoundTripWithBuilds() = runBlocking {

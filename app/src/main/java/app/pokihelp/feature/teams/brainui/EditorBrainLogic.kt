@@ -73,7 +73,7 @@ fun partHighlights(score: TeamScore): List<Reason> {
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
 
-fun partLine(points: Double, max: Double): String = "${pointsText(points)} of ${pointsText(max)}"
+fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
 
 /** Checklist status as icon tone + word (the word is [CheckStatus.label]). */
 fun statusTone(s: CheckStatus): StatusTone = when (s) {
@@ -155,13 +155,15 @@ fun applyFix(fix: Fix, slots: List<TeamSlot>, data: GameData, actions: TeamEdito
     }
 }
 
-/** Puts [suggestion]'s whole build into slot [index] (empty or a swap). Species Clause is checked against the others. */
+/** Puts [suggestion]'s whole build into slot [index] (empty or a swap). Species and Item Clause are checked against the others. */
 fun applySuggestion(index: Int, suggestion: Suggestion, slots: List<TeamSlot>, data: GameData, actions: TeamEditorActions): String {
     val incoming = data.speciesById[suggestion.candidate.speciesId] ?: return STALE_FIX
     val old = slots.getOrNull(index) ?: return STALE_FIX
     val clash = slots.withIndex().any { (i, s) -> i != index && s.speciesId?.let(data.speciesById::get)?.num == incoming.num }
     if (clash) return STALE_FIX
-    actions.onApplySlot(index, suggestion.candidate.slot)
+    // Item Clause: the suggestion may predate an item given to another slot (debounce + compute time); then it comes in bare.
+    val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
+    actions.onApplySlot(index, suggestion.candidate.slot.let { s -> s.copy(item = s.item?.takeUnless { it in held }) })
     val outName = data.speciesName(old.speciesId)
     return if (outName == null) "Added ${incoming.name}" else "Swapped in ${incoming.name} for $outName"
 }

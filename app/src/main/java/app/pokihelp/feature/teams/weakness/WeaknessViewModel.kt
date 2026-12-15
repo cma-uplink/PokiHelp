@@ -7,6 +7,8 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.brainui.UNAVAILABLE
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
@@ -47,9 +49,15 @@ class WeaknessViewModel(
     val state: StateFlow<WeaknessUi> = combine(team, brains, type) { t, b, ty -> Triple(t, b, ty) }
         .mapLatest { (t, brain, ty) ->
             if (t == null) return@mapLatest WeaknessUi.Loading
-            weaknessProblem(t.first, t.second, ty) ?: withContext(Dispatchers.Default) {
-                val detail = brain.weakness(t.first!!.slots, ty!!) { ensureActive() }
-                WeaknessUi.Ready(t.first!!, detail, chipTypes(detail, canonical!!, ty), brain.context.metaTeams.isNotEmpty())
+            weaknessProblem(t.first, t.second, ty) ?: try {
+                withContext(Dispatchers.Default) {
+                    val detail = brain.weakness(t.first!!.slots, ty!!) { ensureActive() }
+                    WeaknessUi.Ready(t.first!!, detail, chipTypes(detail, canonical!!, ty), brain.context.metaTeams.isNotEmpty())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                WeaknessUi.Problem("Analysis unavailable", UNAVAILABLE) // spec 8.6: a brain failure never breaks the screen
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeaknessUi.Loading)

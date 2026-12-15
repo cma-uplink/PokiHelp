@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -38,6 +40,10 @@ const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 class TeamsViewModel(
     private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
 ) : ViewModel() {
+    /** Whether My Pokémon has entries: a collection alone can be backed up (no teams needed). */
+    val hasOwned: StateFlow<Boolean> = (collection?.state?.map { it.entries.isNotEmpty() } ?: flowOf(false))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -159,14 +165,15 @@ class TeamsViewModel(
             when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
                 is BackupRead.Bad -> _messages.trySend(r.message)
                 is BackupRead.Ok -> {
-                    // My Pokémon first (spec 6.1 merge); a failed save only leaves them out of the message.
+                    // My Pokémon first (spec 6.1 merge); a failed save is said in the message (the file still has them).
                     var owned: OwnedAdded? = null
+                    var ownedFailed = false
                     if (r.owned.isNotEmpty() && collection != null) {
                         val ok = try { collection.update { mergeOwned(it, r.owned, ::newId).also { m -> owned = m }.entries } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
-                        if (!ok) owned = null
+                        if (!ok) { owned = null; ownedFailed = true }
                     }
                     var merged: MergeResult? = null
-                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped, owned)) } }) { list ->
+                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped, owned, ownedFailed)) } }) { list ->
                         mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
                     }
                 }

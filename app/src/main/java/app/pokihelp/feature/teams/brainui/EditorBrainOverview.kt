@@ -113,7 +113,7 @@ private fun ScoreDetails(score: TeamScore) {
                 Text(p.part.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.table14)
             }
-            PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f))
+            if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
             ReasonList(p.reasons)
         }
     }

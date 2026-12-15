@@ -24,7 +24,14 @@ data class OwnedBuild(val id: String, val label: String = "", val slot: TeamSlot
 data class OwnedEntry(val speciesId: String, val builds: List<OwnedBuild> = emptyList(), val addedAt: Long = 0L)
 
 /** Megas and battle-only formes are owned through their base species; regional forms and Rotom forms are their own. */
-fun ownedKey(species: Species): String = if (species.isMega || species.isBattleOnly) species.baseSpecies else species.id
+fun ownedKey(species: Species): String =
+    if (species.isMega || species.isBattleOnly) species.baseSpecies.let { TEAM_FORM_OF_BASE[it] ?: it } else species.id
+
+/**
+ * Bases the data names but does not list: Mega Floette's base is "floette", yet the team form is Floette-Eternal.
+ * shortcut: one hand-kept entry; drop it when the data pipeline sets floettemega.baseSpecies = "floetteeternal".
+ */
+private val TEAM_FORM_OF_BASE = mapOf("floette" to "floetteeternal")
 
 /** Same shape as TeamsState: unreadable entries stay on disk untouched; [error] means nothing is shown or written. */
 data class CollectionState(val entries: List<OwnedEntry>, val unreadable: Int = 0, val error: Boolean = false) {

@@ -18,7 +18,13 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal val data = context.data
     internal val doubles = context.doubles
     private val lock = Any()
-    private val members = HashMap<TeamSlot, Member>()
+    /**
+     * LRU-capped so a long editing session can't grow it without end. The cap must hold a whole candidate pass (about 300
+     * roster builds plus owned variants and the team's item variants), or every suggestion run would redo every duel.
+     */
+    private val members = object : LinkedHashMap<TeamSlot, Member>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<TeamSlot, Member>) = size > MEMBER_CACHE
+    }
     private val proposals = HashMap<String, TeamSlot>()
 
     /** Distinct sample species, first build seen, count then first appearance (spec 4.3). */
@@ -49,6 +55,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     }
 
     fun membersOf(slots: List<TeamSlot>): List<Member> = slots.mapNotNull(::member)
+
+    internal fun cachedMembers(): Int = synchronized(lock) { members.size }
 
     /** A context-free proposed build (no item) for [species], cached. */
     internal fun proposed(species: Species): TeamSlot {
@@ -138,3 +146,6 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         add(Reason("solo:bst", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO))
     }.take(3)
 }
+
+/** Member cache size; see [DefaultTeamBrain.member]. */
+internal const val MEMBER_CACHE = 1024

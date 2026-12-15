@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.brainui.UNAVAILABLE
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
@@ -40,7 +42,13 @@ class MetaCheckViewModel(teams: Flow<List<Team>>, brains: Flow<TeamBrain>, teamI
     val state: StateFlow<MetaCheckUiState?> = combine(teams, brains) { ts, b -> ts.firstOrNull { it.id == teamId } to b }
         .distinctUntilChanged() // another team's edit changes nothing here
         .mapLatest { (team, brain) ->
-            withContext(Dispatchers.Default) { metaCheckState(team, brain) { t -> brain.metaCheck(sixSlots(t.slots)) { ensureActive() } } }
+            try {
+                withContext(Dispatchers.Default) { metaCheckState(team, brain) { t -> brain.metaCheck(sixSlots(t.slots)) { ensureActive() } } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                MetaCheckUiState(team, UNAVAILABLE, emptyList(), "") // spec 8.6
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

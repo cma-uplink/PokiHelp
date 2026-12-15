@@ -40,6 +40,19 @@ class BattleViewModelTest {
     private suspend fun PlannerViewModel.until(p: (PlannerUiState) -> Boolean) = state.first { it != null && p(it) }!!
     private suspend fun MetaCheckViewModel.until(p: (MetaCheckUiState) -> Boolean) = state.first { it != null && p(it) }!!
 
+    /** A brain whose battle calls throw: the screens say "unavailable" instead of crashing (spec 8.6). */
+    private fun broken(): TeamBrain = object : TeamBrain by brain() {
+        override fun bringFour(slots: List<app.pokihelp.core.data.TeamSlot>, opponents: List<app.pokihelp.core.data.TeamSlot>, checkCancel: () -> Unit) = error("boom")
+        override fun metaCheck(slots: List<app.pokihelp.core.data.TeamSlot>, checkCancel: () -> Unit) = error("boom")
+    }
+
+    @Test fun aFailingBrainShowsUnavailable() = runTest {
+        val planner = PlannerViewModel(data, teams, MutableStateFlow(broken()), "a", 1)
+        assertEquals(app.pokihelp.feature.teams.brainui.UNAVAILABLE, planner.until { it.loadedSample == 1 && it.message != PICK_THEIRS }.message)
+        val meta = MetaCheckViewModel(teams, MutableStateFlow(broken()), "a")
+        assertEquals(app.pokihelp.feature.teams.brainui.UNAVAILABLE, meta.until { true }.message)
+    }
+
     @Test fun plannerAsksForOpponentsThenPlansAndFollowsEdits() = runTest {
         val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), "a", null)
         assertEquals(PICK_THEIRS, vm.until { true }.message)

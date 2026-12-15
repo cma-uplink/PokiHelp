@@ -113,7 +113,8 @@ fun TeamsScreen(
         return
     }
     val list = s.teams
-    val backup = rememberTeamBackup(vm, list.isNotEmpty())
+    val hasOwned by vm.hasOwned.collectAsStateWithLifecycle()
+    val backup = rememberTeamBackup(vm, list.isNotEmpty() || hasOwned)
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,

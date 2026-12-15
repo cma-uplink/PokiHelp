@@ -136,5 +136,14 @@ class TeamBackupTest {
         assertEquals("Restored 1 team. Added 5 Pokémon and 2 builds to My Pokémon.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0, OwnedAdded(emptyList(), 5, 2)))
         assertEquals("No new teams. 1 was already here. Added 1 build to My Pokémon.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0, OwnedAdded(emptyList(), 0, 1)))
         assertEquals("Nothing new to restore. 1 was already here.", restoreMessage(MergeResult(emptyList(), 0, 0, 1), 0, OwnedAdded(emptyList(), 0, 0)))
+        assertEquals("Restored 1 team. My Pokémon couldn't be restored.", restoreMessage(MergeResult(emptyList(), 1, 0, 0), 0, null, ownedFailed = true))
+        assertEquals("No new teams. My Pokémon couldn't be restored.", restoreMessage(MergeResult(emptyList(), 0, 0, 0), 0, null, ownedFailed = true))
+    }
+
+    @Test fun aMyPokemonOnlyBackupRestores() {
+        val r = ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[{"speciesId":"garchomp"}]}""")
+        assertEquals(emptyList<Any>(), r.teams)
+        assertEquals(listOf("garchomp"), r.owned.map { it.speciesId })
+        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
     }
 }

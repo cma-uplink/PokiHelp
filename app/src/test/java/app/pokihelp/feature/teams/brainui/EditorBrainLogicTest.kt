@@ -53,6 +53,7 @@ class EditorBrainLogicTest {
         assertEquals("+7.5", gainText(7.5))
         assertEquals("−1", gainText(-1.0))
         assertEquals("12 of 18", partLine(12.0, 18.0))
+        assertEquals("−4 penalty", partLine(-4.0, 0.0)) // the Mega part has no maximum
     }
 
     @Test fun gradeViewForFullAndPartialTeams() {
@@ -125,6 +126,19 @@ class EditorBrainLogicTest {
         val full = List(6) { mon(listOf("incineroar", "garchomp", "whimsicott", "kingambit", "pelipper", "rillaboom")[it]) }
         assertEquals(STALE_FIX, applyFix(Fix.AddPokemon(suggestion("dragonite"), null, why), full, data, r)) // no empty slot
         assertEquals(before, r.calls.size)
+    }
+
+    @Test fun aSuggestionWhoseItemAnotherSlotHoldsComesInBare() {
+        val slots = teamOf(mon("incineroar", "flareblitz", item = "sitrusberry"), mon("garchomp", "earthquake", item = "lifeorb")).slots
+        var applied: TeamSlot? = null
+        val r = object : TeamEditorActions by Recorder() { override fun onApplySlot(slot: Int, value: TeamSlot) { applied = value } }
+        fun sug(item: String) = Suggestion(Candidate(TeamSlot(speciesId = "whimsicott", item = item), false, BuildSource.PROPOSED), 1.0, listOf(why))
+        assertEquals("Added Whimsicott", applySuggestion(2, sug("sitrusberry"), slots, data, r))
+        assertEquals(null, applied!!.item) // Item Clause: Incineroar holds it
+        applySuggestion(1, sug("lifeorb"), slots, data, r)
+        assertEquals("lifeorb", applied!!.item) // the swapped-out Garchomp's item is free again
+        applySuggestion(2, sug("focussash"), slots, data, r)
+        assertEquals("focussash", applied!!.item)
     }
 
     @Test fun slotTipsKeepOnlyWhatDiffers() {
