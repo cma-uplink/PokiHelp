@@ -101,7 +101,7 @@ fun sourceNote(source: String): String? {
 @Composable
 fun SourceLine(label: String, source: String, url: String?, modifier: Modifier = Modifier) {
     if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
-        SampleTag(modifier)
+        SampleTag(modifier, label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         return
     }
     val uri = LocalUriHandler.current
