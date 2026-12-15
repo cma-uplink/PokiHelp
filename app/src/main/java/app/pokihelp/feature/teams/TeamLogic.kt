@@ -44,8 +44,15 @@ fun slotStats(data: GameData, slot: TeamSlot, species: Species? = slot.speciesId
  */
 fun battleSpecies(data: GameData, slot: TeamSlot): Species? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
-    return data.species.firstOrNull { it.isMega && it.baseSpecies == species.id && it.megaItem == slot.item } ?: species
+    return data.species.firstOrNull { it.isMega && it.megaItem == slot.item && megaTeamForm(data, it) == species.id } ?: species
 }
+
+/**
+ * The form a team holds for [mega]: the form its battleOnly names (Floette-Eternal, Meowstic-F, Tatsugiri-Droopy), else its
+ * base species. baseSpecies alone is wrong for those: "floette" is not in the data, and "meowstic" is the male form.
+ */
+fun megaTeamForm(data: GameData, mega: Species): String =
+    mega.battleOnly?.let { n -> data.species.firstOrNull { it.name == n && !it.isMega } }?.id ?: mega.baseSpecies
 
 /** [sp] clamped to the current rules; data updates can lower the limits under a saved team. */
 fun legalSp(data: GameData, sp: Stats): Stats =

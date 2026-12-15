@@ -49,7 +49,8 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.components.PixelSlider
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.feature.teams.AbilityField
-import app.pokihelp.feature.teams.AbilitySheet
+import app.pokihelp.core.designsystem.art.StatusIcon
+import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.NatureField
@@ -89,13 +90,8 @@ internal fun AttackerCard(
     // Foul Play uses the target's Attack, so the user's own Attack and its SP are not the numbers in play.
     val targetAttack = state.move.id in TARGET_ATTACK
     SectionCard(title = null, modifier) {
-        CardLabel("ATTACKER", VoxelIcons.calc) {
-            // Placeholder: no live meta data yet, so there are no sets to fill in.
-            PixelButton(
-                "Auto-fill meta set", {}, Modifier.semantics { stateDescription = "Arrives with live meta data" },
-                style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = false, maxLines = 2,
-            )
-        }
+        CardLabel("ATTACKER", VoxelIcons.calc) { SideTools(state, CalcSide.ATTACKER, actions) }
+        MetaSetNote(state, CalcSide.ATTACKER)
         val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
         SpeciesRow(state.attacker, side, statLine, onPickSpecies)
         MoveRow(state.move, onPickMove)
@@ -110,7 +106,7 @@ internal fun AttackerCard(
         AllSpSection(side.sp, state.maxSpTotal) { stat, v -> actions.onSp(CalcSide.ATTACKER, stat, v) }
         ItemPicker(state.attacker, side.item, state.items) { actions.onItem(CalcSide.ATTACKER, it) }
         AbilityPicker(state.attacker, state.allAbilities) { actions.onAbility(CalcSide.ATTACKER, it) }
-        MoreConditions(side, CalcSide.ATTACKER, actions) {
+        MoreConditions(side, state.attacker, CalcSide.ATTACKER, actions) {
             state.attackerToggle?.let { SwitchRow(it, null, side.abilityOn, actions::onAbilityOn) }
             state.counter?.let { k -> Stepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false) }
         }
@@ -123,7 +119,8 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     val stat = defenseStat(state.move) // Psyshock: Def
     val stats = state.defender.stats
     SectionCard(title = null, modifier) {
-        CardLabel("DEFENDER", VoxelIcons.shield)
+        CardLabel("DEFENDER", VoxelIcons.shield) { SideTools(state, CalcSide.DEFENDER, actions) }
+        MetaSetNote(state, CalcSide.DEFENDER)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
         NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
         CalcSpSlider("HP SP", side.sp.hp) { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) }
@@ -135,7 +132,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
         AbilityPicker(state.defender, state.allAbilities) { actions.onAbility(CalcSide.DEFENDER, it) }
         // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
         if (state.defender.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, actions::onIntimidate)
-        MoreConditions(side, CalcSide.DEFENDER, actions)
+        MoreConditions(side, state.defender, CalcSide.DEFENDER, actions)
     }
 }
 
@@ -329,16 +326,13 @@ private fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
     }
 }
 
-/** Ability field that opens the ability sheet: the species' own first, then every other, the ones Champions lacks marked. */
+/** Ability field that opens the calc's ability sheet: the species' own, the rest behind "Show all abilities". */
 @Composable
 private fun AbilityPicker(view: SideView, all: List<Ability>, onPick: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     AbilityField(view.ability, { open = true })
-    if (open) AbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
+    if (open) CalcAbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
 }
-
-/** Status words for the chips; each chip carries its word, so no status rests on colour. */
-private val STATUS_ICONS = mapOf(Status.BURN to PixelIcons.flame, Status.PARALYSIS to PixelIcons.bolt)
 
 /**
  * "More conditions": status and current HP for this side, plus [extra] (the attacker's ability switch and count input).
@@ -346,7 +340,7 @@ private val STATUS_ICONS = mapOf(Status.BURN to PixelIcons.flame, Status.PARALYS
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoreConditions(side: Side, which: CalcSide, actions: CalcActions, extra: @Composable () -> Unit = {}) {
+private fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions: CalcActions, extra: @Composable () -> Unit = {}) {
     var open by rememberSaveable(which) { mutableStateOf(false) }
     val status = side.effectiveStatus
     val summary = listOfNotNull(status.takeIf { it != Status.NONE }?.label, "${side.hpPercent}% HP".takeIf { side.hpPercent < 100 }).joinToString(" · ")
@@ -354,10 +348,25 @@ private fun MoreConditions(side: Side, which: CalcSide, actions: CalcActions, ex
         ExpandRow("More conditions", open, { open = !open }, "more conditions", trailing = summary.ifEmpty { null })
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                // HD glyph and word on each chip; a status the game blocks is greyed, and why is said once below (B4).
+                val reasons = Status.entries.associateWith { StatusRules.blockReason(it, view.species.types, view.ability.id) }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text("Status", style = MaterialTheme.typography.bodyMedium)
                     Status.entries.forEach { s ->
-                        PixelFilterChip(s.label, s == status, { actions.onStatus(which, s) }, leading = STATUS_ICONS[s]?.let { { PixelIcon(it, null) } })
+                        PixelFilterChip(
+                            s.label, s == status, { actions.onStatus(which, s) },
+                            Modifier.semantics { reasons[s]?.let { stateDescription = it } }, enabled = reasons[s] == null,
+                            leading = if (s == Status.NONE) null else ({ StatusIcon(s) }), // Healthy: the chip's own selected check is its mark
+                        )
+                    }
+                }
+                reasons.values.filterNotNull().distinct().forEach { r ->
+                    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 HpSlider(side.hpPercent) { actions.onHp(which, it) }
