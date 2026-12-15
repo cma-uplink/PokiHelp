@@ -1,0 +1,142 @@
+package app.pokihelp.feature.export
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
+import app.pokihelp.R
+import app.pokihelp.core.data.sprites.SpriteSet
+import app.pokihelp.core.data.sprites.SpriteStore
+import java.io.OutputStream
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+// Print colours: near-black ink and greys that photocopy cleanly. Muted text on white is about 7:1.
+private const val INK = 0xFF1A1A1A.toInt()
+private const val MUTED = 0xFF555555.toInt()
+private const val BAND = 0xFFE6E6E6.toInt()
+private const val SHADE = 0xFFF0F0F0.toInt()
+
+/** The PNG of page 1: 2 px per point (1190 x 1684), so a sprite pixel at 0.5 pt steps lands on whole pixels. */
+const val SHEET_PX_PER_PT = 2
+
+/** One paint per style: Inter at weight 400 or 600 (a variable font), or Departure Mono. Not shared between threads. */
+class SheetFonts(context: Context) {
+    private val inter = context.resources.getFont(R.font.inter)
+    private val mono = context.resources.getFont(R.font.departure_mono)
+    private val paints = SheetText.entries.associateWith { st ->
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = if (st.mono) mono else inter
+            if (!st.mono) fontVariationSettings = if (st.semi) "'wght' 600" else "'wght' 400"
+            textSize = st.pt
+            color = if (st.muted) MUTED else INK
+        }
+    }
+
+    fun paint(style: SheetText): Paint = paints.getValue(style)
+    val measure: SheetMeasure = { t, st -> paint(st).measureText(t) }
+}
+
+/** A sprite file and its opaque area; [pixel] = gen5 pixel art (whole-number steps, unfiltered), else a smooth HOME render. */
+class SpriteArt(val bitmap: Bitmap, val crop: Rect, val pixel: Boolean)
+
+/** The opaque bounding box, so the Pokémon fills its box instead of the sprite's empty margin; null when fully clear. */
+private fun opaqueBounds(b: Bitmap): Rect? {
+    val w = b.width
+    val h = b.height
+    val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+    var l = w; var t = h; var r = -1; var bt = -1
+    for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 != 0) {
+        if (x < l) l = x
+        if (x > r) r = x
+        if (y < t) t = y
+        if (y > bt) bt = y
+    }
+    return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
+}
+
+/** Offline sprites only (spec 8.8): the saved gen5 file, else the saved HOME file, else none (the block prints the name only). */
+fun loadSheetSprites(store: SpriteStore, ids: List<String>): Map<String, SpriteArt> = ids.distinct().mapNotNull { id ->
+    fun saved(set: SpriteSet) = runCatching { store.file(set, id) }.getOrNull()?.takeIf { it.isFile }
+    val gen5 = saved(SpriteSet.Gen5)
+    val file = gen5 ?: saved(SpriteSet.Home) ?: return@mapNotNull null
+    val bmp = runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() ?: return@mapNotNull null
+    val crop = opaqueBounds(bmp) ?: return@mapNotNull null
+    id to SpriteArt(bmp, crop, pixel = file == gen5)
+}.toMap()
+
+/** Rounds to the 0.5 pt grid, which is the PNG's pixel grid. */
+private fun snap(v: Float) = (v * SHEET_PX_PER_PT).roundToInt() / SHEET_PX_PER_PT.toFloat()
+
+private fun drawSprite(c: Canvas, box: SheetRect, s: SpriteArt) {
+    val cw = s.crop.width().toFloat()
+    val ch = s.crop.height().toFloat()
+    val (w, h) = if (s.pixel) {
+        // Each sprite pixel is a whole number of 0.5 pt steps, never filtered.
+        val k = maxOf(1f, floor(minOf(box.w * SHEET_PX_PER_PT / cw, box.h * SHEET_PX_PER_PT / ch)))
+        cw * k / SHEET_PX_PER_PT to ch * k / SHEET_PX_PER_PT
+    } else {
+        val f = minOf(box.w / cw, box.h / ch)
+        cw * f to ch * f
+    }
+    val left = snap(box.x + (box.w - w) / 2)
+    val top = snap(box.y + (box.h - h) / 2)
+    c.save()
+    c.clipRect(box.x, box.y, box.right, box.bottom)
+    c.drawBitmap(s.bitmap, s.crop, RectF(left, top, left + w, top + h), Paint().apply { isFilterBitmap = !s.pixel })
+    c.restore()
+}
+
+/** Draws [page] in point units: the PDF page canvas as it is, or a bitmap canvas scaled to [SHEET_PX_PER_PT]. */
+fun drawSheetPage(c: Canvas, page: SheetPage, fonts: SheetFonts, sprites: Map<String, SpriteArt>) {
+    val fill = Paint()
+    val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.75f; color = INK }
+    for (r in page.rects) when (r.kind) {
+        RectKind.FRAME -> Unit // drawn last, below
+        RectKind.BAND -> c.drawRect(r.x, r.y, r.right, r.bottom, fill.apply { color = BAND })
+        RectKind.SHADE -> c.drawRect(r.x, r.y, r.right, r.bottom, fill.apply { color = SHADE })
+        RectKind.RULE -> c.drawRect(r.x, r.y, r.right, r.bottom, fill.apply { color = INK })
+    }
+    // Frames go over the bands, so a header band never hides its block's outline.
+    page.rects.filter { it.kind == RectKind.FRAME }.forEach { c.drawRect(it.x, it.y, it.right, it.bottom, frame) }
+    for (s in page.sprites) sprites[s.spriteId]?.let { drawSprite(c, s.box, it) }
+    for (l in page.lines) {
+        val p = fonts.paint(l.style)
+        val fm = p.fontMetrics
+        c.drawText(l.text, l.x, l.y + (l.style.lineHeight - (fm.descent - fm.ascent)) / 2 - fm.ascent, p)
+    }
+}
+
+/** Every page into one A4 PDF written to [out]. Throws [java.io.IOException] when the write fails. */
+fun writeSheetPdf(out: OutputStream, pages: List<SheetPage>, fonts: SheetFonts, sprites: Map<String, SpriteArt>) {
+    val doc = PdfDocument()
+    try {
+        pages.forEachIndexed { i, p ->
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(SheetSpec.W.toInt(), SheetSpec.H.toInt(), i + 1).create())
+            drawSheetPage(page.canvas, p, fonts, sprites)
+            doc.finishPage(page)
+        }
+        doc.writeTo(out)
+    } finally {
+        doc.close()
+    }
+}
+
+/** [page] as a white bitmap at [SHEET_PX_PER_PT]. Throws [IllegalStateException] when it can't be made (out of memory). */
+fun renderSheetBitmap(page: SheetPage, fonts: SheetFonts, sprites: Map<String, SpriteArt>): Bitmap {
+    val bmp = try {
+        Bitmap.createBitmap((SheetSpec.W * SHEET_PX_PER_PT).toInt(), (SheetSpec.H * SHEET_PX_PER_PT).toInt(), Bitmap.Config.ARGB_8888)
+    } catch (e: OutOfMemoryError) {
+        throw IllegalStateException("not enough memory for the sheet", e)
+    }
+    val c = Canvas(bmp)
+    c.drawColor(Color.WHITE)
+    c.scale(SHEET_PX_PER_PT.toFloat(), SHEET_PX_PER_PT.toFloat())
+    drawSheetPage(c, page, fonts, sprites)
+    return bmp
+}
