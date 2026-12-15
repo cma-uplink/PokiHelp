@@ -48,7 +48,7 @@ class SpeedLogicTest {
         assertEquals(253, e(169, SpeedMods(scarf = true)))
         assertEquals(84, e(169, SpeedMods(paralyzed = true)))
         assertEquals(303, e(101, SpeedMods(scarf = true, tailwind = true)))
-        assertEquals(76, e(101, SpeedMods(scarf = true, paralyzed = true)))
+        assertEquals(75, e(101, SpeedMods(scarf = true, paralyzed = true))) // 151, then halved and floored, as the calc
         assertEquals(101, e(101, SpeedMods(tailwind = true, paralyzed = true)))
         assertEquals(253, e(169, SpeedMods(stage = 1)))
         assertEquals(338, e(169, SpeedMods(stage = 2)))
