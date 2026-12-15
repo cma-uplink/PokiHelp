@@ -61,6 +61,7 @@ import java.time.LocalDate
 internal fun PixelTextBox(
     value: String, onValueChange: (String) -> Unit, label: String, placeholder: String,
     modifier: Modifier = Modifier, singleLine: Boolean = true,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
 ) {
     val c = MaterialTheme.colorScheme
     val style = MaterialTheme.pokiType.body
@@ -68,7 +69,7 @@ internal fun PixelTextBox(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
             .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
-        textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface),
+        textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = c.onSurfaceVariant)
