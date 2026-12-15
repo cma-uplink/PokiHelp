@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -28,9 +29,9 @@ import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIconsHd
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.TrackerIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.narrowPad
@@ -111,8 +112,8 @@ private fun LogTile(icon: ImageVector, label: String, spoken: String, style: Tex
         modifier.heightIn(min = LOG_TILE_HEIGHT), shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled,
     ) {
-        Column(Modifier.align(Alignment.Center).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            PixelImage(icon, 24.dp, null)
+        Column(Modifier.align(Alignment.Center).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PixelIcon(icon, null, size = 24.dp, tint = Color.Unspecified) // whole-number scale nearest to 24dp
             PixelText(label, style = style, color = if (enabled) c.onSurface else c.onSurfaceVariant, spokenText = spoken)
         }
     }

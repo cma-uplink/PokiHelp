@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -31,12 +32,12 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
@@ -260,7 +261,7 @@ internal fun SwitchSheet(data: GameData, st: TrackerState, log: (LoggedEvent) ->
 /** "More": the log tiles that didn't fit the bar. */
 @Composable
 internal fun MoreSheet(actions: List<LogAction>, onPick: (LogAction) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Log", onDismiss) {
-    actions.forEach { a -> ChoiceRow(a.label, null, { PixelImage(iconOf(a), 24.dp, null) }) { onPick(a) } }
+    actions.forEach { a -> ChoiceRow(a.label, null, { PixelIcon(iconOf(a), null, size = 24.dp, tint = Color.Unspecified) }) { onPick(a) } }
 }
 
 /** "Fainted": logs HP 0. */

@@ -4,6 +4,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.LiveHit
 import app.pokihelp.core.domain.pro.Observation
 import app.pokihelp.core.domain.pro.ProFixtures
@@ -211,7 +212,6 @@ class TrackerLogicTest {
         assertEquals("Top guess 70: 22% unsure", speedNote(SpeedRange(63, 112, 70, 0.22)))
         assertEquals("70", speedRangeText(SpeedRange(70, 70, 70, 1.0)))
         assertEquals("100% very likely", speedNote(SpeedRange(70, 70, 70, 1.0)))
-        assertEquals("KO 0%", koText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
     }
 
     @Test fun whoMovesFirstIsNamedFromTheLikelierSide() {
@@ -225,8 +225,36 @@ class TrackerLogicTest {
     @Test fun damageKeepsTheWiderRangeInSight() {
         assertEquals("43-51%+", damageText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
         assertEquals("70-83%", damageText(LiveHit("flareblitz", 70.0, 83.0, 70.0, 83.2, 0.0, 1.0)))
-        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46%.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0)))
-        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null))
+        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46% this hit.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0), 100.0))
+        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null, 100.0))
+    }
+
+    @Test fun aHitThatCantKoSaysHowManyItTakes() {
+        fun hit(min: Double, max: Double, ko: Double = 0.0) = LiveHit("moonblast", min, max, min, max, ko, 1.0)
+        assertNull(koText(hit(43.0, 51.0)))
+        assertEquals("KO 46%", koText(hit(90.0, 110.0, 0.46)))
+        assertEquals("KO <1%", koText(hit(90.0, 110.0, 0.001)))
+        assertEquals("2 hits", hitsText(hit(67.0, 80.0), 100.0))
+        assertEquals("2-3 hits", hitsText(hit(43.0, 51.0), 100.0))
+        assertEquals("2 hits", hitsText(hit(43.0, 51.0), 80.0)) // from the HP it has left
+        assertEquals("3+ hits", hitsText(hit(19.0, 34.0), 100.0))
+        assertEquals("5+ hits", hitsText(hit(5.0, 9.0), 100.0))
+        assertEquals("5+ hits", hitsText(hit(0.0, 0.0), 100.0))
+        assertEquals("2 hits", hitsText(hit(99.0, 120.0), 100.0)) // never claims a one-hit KO the engine gave no chance
+        assertEquals("You hit with Moonblast: 67 to 80%, KO in 2 hits.", hitSpoken(data, "You hit", hit(67.0, 80.0), 100.0))
+    }
+
+    @Test fun onlyStatusesTheGameAllowsAreOffered() {
+        val every = Status.entries - Status.NONE
+        assertEquals(every, statusChoices(listOf("Dragon", "Ground"), null, Status.NONE))
+        assertEquals(every - Status.BURN, statusChoices(listOf("Fire", "Dark"), "intimidate", Status.NONE))
+        assertEquals(every - Status.POISON - Status.TOXIC, statusChoices(listOf("Steel", "Dragon"), null, Status.NONE))
+        assertEquals(every - Status.PARALYSIS, statusChoices(listOf("Dark"), "limber", Status.NONE)) // once its ability is known
+        assertEquals(every, statusChoices(listOf("Fire"), null, Status.BURN)) // the one it has can always be turned off
+        val s = battle().log(LoggedEvent.SetStatus(them0, Status.SLEEP))
+        assertEquals(Status.SLEEP, readSession(s, data).theirs[0].status)
+        assertEquals("Asleep is only noted here: the numbers don't count it.", statusNote(Status.SLEEP))
+        assertNull(statusNote(Status.NONE))
     }
 
     @Test fun theItemShownIsSeenGoneOrAGuess() {

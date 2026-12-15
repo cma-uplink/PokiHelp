@@ -6,6 +6,8 @@ import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.data.pro.Reveal
 import app.pokihelp.core.data.pro.teamHash
+import app.pokihelp.core.domain.StatusRules
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.Action
 import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.LiveHit
@@ -15,6 +17,7 @@ import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** A guess as a whole percent: "46%", "0%", "<1%", ">99%", "100%". */
@@ -50,9 +53,9 @@ fun abilityName(data: GameData, id: String): String = data.abilitiesById[id]?.na
 /** A null item in a belief merges "nothing" with the "Other item" share (PT2), so it reads as both. */
 fun guessItemName(data: GameData, id: String?): String = if (id == null) "No item or other" else data.itemsById[id]?.name ?: id
 
-/** Top set below this: "Hard to read: many sets fit." (spec 10). */
+/** Top set below this: say that it is still open (spec 10). */
 const val HARD_TO_READ = 0.2
-const val HARD_TO_READ_TEXT = "Hard to read: many sets fit."
+const val HARD_TO_READ_TEXT = "Not sure yet: many sets are still possible."
 const val MISFIT_TEXT = "These logs don't fit any usual set. Check the last one."
 const val NO_USAGE_TEXT = "No usage data yet: wide guesses from its abilities and common items."
 
@@ -69,7 +72,10 @@ fun topGuessText(p: Double): String = "${pct(p)} ${topWord(p)}"
  * What a tile or row shows for an item: [id] for its picture (null = none), [name], and [note]: "seen", "gone now" or "42% maybe".
  * [guessed]: a guess, not something seen.
  */
-data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false)
+data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false) {
+    /** A guess's percent alone, for a narrow column: "42%". */
+    val percent: String? get() = if (guessed) note.substringBefore(' ') else null
+}
 
 fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
     facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
@@ -95,8 +101,26 @@ fun shownMoves(belief: Belief): List<MoveGuess> {
 /** "43-51%", with a "+" when another likely set does more ([LiveHit.max]). */
 fun damageText(h: LiveHit): String = "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%" + if (h.max.roundToInt() > h.likelyMax.roundToInt()) "+" else ""
 
-/** "KO 46%": the percent is the chance itself, so no second word that could contradict it. */
-fun koText(h: LiveHit): String = "KO ${pct(h.koChance)}"
+/** "KO 46%": the percent is the chance itself, so no second word that could contradict it. Null when this hit can't KO. */
+fun koText(h: LiveHit): String? = if (h.koChance > 0.0) "KO ${pct(h.koChance)}" else null
+
+/**
+ * How many of this hit take the target down from [hpPercent] with the likeliest set and no healing: "2 hits", "2-3 hits",
+ * "5+ hits". Only said when one hit can't KO, so never under 2.
+ */
+fun hitsText(h: LiveHit, hpPercent: Double): String {
+    fun hits(damage: Double) = if (damage <= 0.0) MANY_HITS else ceil(hpPercent / damage).coerceIn(2.0, MANY_HITS.toDouble()).toInt()
+    val few = hits(h.likelyMax)
+    val many = hits(h.likelyMin)
+    return when {
+        few >= MANY_HITS -> "$MANY_HITS+ hits"
+        few == many -> "$few hits"
+        many >= MANY_HITS -> "$few+ hits"
+        else -> "$few-$many hits"
+    }
+}
+
+private const val MANY_HITS = 5
 
 /** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
 data class FirstRead(val who: String, val percent: String, val word: String)
@@ -110,11 +134,11 @@ fun firstRead(theyFirst: Double): FirstRead {
     }
 }
 
-/** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 0%." */
-fun hitSpoken(data: GameData, who: String, h: LiveHit?): String {
+/** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO in 2 hits." */
+fun hitSpoken(data: GameData, who: String, h: LiveHit?, hpPercent: Double): String {
     if (h == null) return "$who: no damaging move known."
     val wide = if (damageText(h).endsWith("+")) ", up to ${h.max.roundToInt()}% with other sets" else ""
-    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)}."
+    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)?.let { "$it this hit" } ?: "KO in ${hitsText(h, hpPercent)}"}."
 }
 
 /** A field effect in a word or two: "Sun", "Grassy Terrain", "Your Tailwind", "Their Reflect". */
@@ -152,7 +176,7 @@ fun observedSpeed(read: TrackerRead, j: Int, r: SpeedRange?): SpeedRange? = narr
 
 /** Shown while a Pokémon out is burned: the engine's numbers don't count burn. */
 fun burnNote(read: TrackerRead): String? =
-    if ((read.mine + read.theirs).any { it.active && it.status == app.pokihelp.core.domain.damage.Status.BURN })
+    if ((read.mine + read.theirs).any { it.active && it.status == Status.BURN })
         "Burn isn't counted in these numbers: a burned Pokémon's physical hits do about half." else null
 
 /** Said when there is no usage for the format. Null while the file may still be loading ([waited] = long enough). */
@@ -244,3 +268,15 @@ fun pasteTheirTeam(text: String, data: GameData): PasteResult {
 
 /** "62%" for their HP. */
 fun hpText(m: MonNow, mine: Boolean): String = if (mine) "${m.hp}/${m.maxHp}" else String.format(Locale.ROOT, "%d%%", m.hp)
+
+/** The statuses to offer: every one the game allows for [types] and [ability] (null = not known), plus the one it has ([now]). */
+fun statusChoices(types: List<String>, ability: String?, now: Status): List<Status> =
+    Status.entries.filter { it != Status.NONE && (it == now || StatusRules.allowed(it, types, ability)) }
+
+/** What a status does to the numbers here, said under the chips: only paralysis counts ([theirStateOf], [myMonOf]). */
+fun statusNote(now: Status): String? = when (now) {
+    Status.NONE -> null
+    Status.PARALYSIS -> "Paralysis is counted in Speed. Lost turns are not."
+    Status.BURN -> "Burn is only noted here: the numbers don't count its Attack drop or damage."
+    else -> "${now.label} is only noted here: the numbers don't count it."
+}

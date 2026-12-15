@@ -1,9 +1,9 @@
 package app.pokihelp.feature.tracker
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,20 +30,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
@@ -51,7 +57,9 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -65,10 +73,10 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.drawBlockBar
 import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pixelSurface
@@ -80,8 +88,10 @@ import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTypesByItem
+import kotlin.math.roundToInt
 
 /** Mega forms [speciesId] can take in this data (not upcoming ones). */
 internal fun megaForms(data: GameData, speciesId: String): List<Species> = data.species.filter { it.isMega && it.baseSpecies == speciesId && !it.isUpcoming }
@@ -98,6 +108,13 @@ private fun monNow(st: TrackerState, r: Ref): MonNow = (if (r.mine) st.read.mine
 
 /** My Mega form when this build holds its stone. */
 private fun myMega(data: GameData, st: TrackerState, i: Int): Species? = battleSpecies(data, st.session.slots[i])?.takeIf { it.isMega }
+
+/** Its ability as far as it is known: mine as built, a Mega's own, theirs once it showed. */
+private fun abilityNow(data: GameData, st: TrackerState, r: Ref, sp: Species): String? = when {
+    sp.isMega -> abilityIds(sp).firstOrNull()
+    r.mine -> st.session.slots[r.index].ability
+    else -> st.read.facts[r.index].ability
+}
 
 /** The Pokémon as it looks now: its Mega form once it evolved. */
 private fun shownSpecies(data: GameData, st: TrackerState, r: Ref): Species? {
@@ -119,75 +136,141 @@ private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
 private fun stagesText(m: MonNow): String? =
     listOfNotNull("Speed ${signed(m.spe)}".takeIf { m.spe != 0 }, "Attack ${signed(m.atk)}".takeIf { m.atk != 0 }).joinToString(" · ").ifEmpty { null }
 
-/** The widest of [texts] on one line, in px. */
+/** The widest of [texts] on one line, in dp. */
 @Composable
-internal fun widestPx(texts: List<String>, style: TextStyle): Float {
+internal fun widestDp(texts: List<String>, style: TextStyle): Float {
     val measurer = rememberTextMeasurer()
-    return remember(texts, style, measurer) { texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }?.toFloat() ?: 0f }
+    val density = LocalDensity.current
+    return remember(texts, style, measurer, density) { (texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0) / density.density }
 }
 
-/** Everyone out, theirs above yours (as in the game): two tiles a row on a phone, all in one row on a wide screen ([tileFit]). */
+/** HP for a narrow column: their percent, or my HP without the max (the bar shows how much that is). */
+private fun hpShort(m: MonNow, mine: Boolean) = if (mine) "${m.hp}" else hpText(m, false)
+
+/** Everyone out, theirs above yours (as in the game): tiles two a row, four on a tablet; or one list ([battleAsList]). [width]: the room for it. */
 @Composable
-internal fun MonGrid(data: GameData, st: TrackerState, onOpen: (Ref) -> Unit) {
+internal fun MonGrid(data: GameData, st: TrackerState, width: Dp, asList: Boolean, onOpen: (Ref) -> Unit) {
     val refs = gridRefs(st)
-    val out = refs.mapNotNull { it.second }
-    val name = widestPx(out.mapNotNull { shownSpecies(data, st, it) }.flatMap { nameWords(it.name) }, MaterialTheme.pokiType.cardTitle)
-    val item = widestPx(out.mapNotNull { itemOf(data, st, it) }.flatMap { "${it.name} ${it.note}".split(' ') }, MaterialTheme.pokiType.body)
+    if (asList) { MonList(data, st, refs, width, onOpen); return }
+    val columns = tileColumns(width, refs.size, Rhythm.block, LocalDensity.current.fontScale)
+    val word = widestDp(refs.mapNotNull { (_, r) -> r?.let { shownSpecies(data, st, it) } }.flatMap { nameWords(it.name) }, MaterialTheme.pokiType.cardTitle)
+    // One placement for every tile, so names line up: beside the sprite when the longest word fits there, else under it.
     val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
-    val sprite = LocalDenseTokens.current.listSprite
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fit = with(LocalDensity.current) {
-            tileFit(maxWidth.toPx(), refs.size, GRID_GAP.toPx(), WIDE_CELL.toPx(), (pad * 2).toPx(), (sprite + Spacing.sm).toPx(), (ITEM_ICON + CELL_GAP).toPx(), name, item)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(GRID_GAP)) {
-            refs.chunked(fit.columns).forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(GRID_GAP)) {
-                    row.forEach { (mine, r) ->
-                        val m = Modifier.weight(1f).fillMaxHeight()
-                        if (r != null) MonTile(data, st, r, fit, m) { onOpen(r) }
-                        else PixelCard(m) {
-                            Text((if (mine) "Your" else "Their") + " side is open. Log a Switch.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+    val nameBeside = word <= cellPx(width.value, columns, Rhythm.block.value) - (pad * 2 + LocalDenseTokens.current.listSprite + Rhythm.item).value
+    Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
+        refs.chunked(columns).forEach { row ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                row.forEach { (mine, r) ->
+                    val m = Modifier.weight(1f).fillMaxHeight()
+                    if (r != null) MonTile(data, st, r, nameBeside, m) { onOpen(r) } else PixelCard(m) { EmptySide(mine) }
                 }
             }
         }
     }
 }
 
+@Composable
+private fun EmptySide(mine: Boolean) =
+    Text((if (mine) "Your" else "Their") + " side is open. Log a Switch.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** What TalkBack says for a tile or a row. */
+private fun monSpoken(sp: Species, m: MonNow, mine: Boolean, item: ItemRead?): String = listOfNotNull(
+    sp.name, if (mine) "yours" else "theirs", if (m.fainted) "fainted" else "HP ${hpText(m, mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
+    m.status.label.takeIf { m.status != Status.NONE }, stagesText(m),
+).joinToString(", ") + ". Open details"
+
 /**
  * One Pokémon out: sprite, name, HP and item (theirs: the top guess and how sure), then its status and stages when it has any.
  * A tap opens the rest ([MonSheet]).
  */
 @Composable
-private fun MonTile(data: GameData, st: TrackerState, r: Ref, fit: TileFit, modifier: Modifier, onOpen: () -> Unit) {
+private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     val sp = shownSpecies(data, st, r) ?: return
     val m = monNow(st, r)
     val item = itemOf(data, st, r)
-    val side = if (r.mine) "Yours" else "Theirs"
-    val stages = stagesText(m)
-    val spoken = listOfNotNull(
-        sp.name, side.lowercase(), if (m.fainted) "fainted" else "HP ${hpText(m, r.mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
-        m.status.label.takeIf { m.status != Status.NONE }, stages,
-    ).joinToString(", ") + ". Open details"
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = t.cardTitle)
     PixelCard(modifier, onClick = onOpen) {
-        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(Dense.cardGap)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
                 Column(Modifier.weight(1f)) {
-                    if (fit.nameBeside) Name()
+                    if (nameBeside) Name()
                     if (m.fainted) FaintedWord()
-                    else Text(buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append("$side · ") }; append(hpText(m, r.mine)) }, style = t.body)
+                    else Text(buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append(if (r.mine) "Yours · " else "Theirs · ") }; append(hpText(m, r.mine)) }, style = t.body)
                 }
             }
-            if (!fit.nameBeside) Name()
+            if (!nameBeside) Name()
             HpMeter(m.hp.toFloat() / m.maxHp)
-            if (item == null) SkeletonBlock(Modifier.fillMaxWidth().height(40.dp)) else TileItem(data, item, fit.itemBeside)
-            if (m.status != Status.NONE) IconWord(m.status.label) { StatusIcon(m.status, size = 16.dp) }
-            stages?.let { Text(it, style = t.body) }
+            if (item == null) SkeletonBlock(Modifier.fillMaxWidth().height(40.dp)) else TileItem(data, item)
+            StatusLine(m)
+        }
+    }
+}
+
+/** "Burned · Speed -1" with the status's glyph; nothing when there is neither. */
+@Composable
+private fun StatusLine(m: MonNow, more: String? = null) {
+    val words = listOfNotNull(m.status.label.takeIf { m.status != Status.NONE }, stagesText(m), more)
+    if (words.isEmpty()) return
+    if (m.status == Status.NONE) Text(words.joinToString(" · "), style = MaterialTheme.pokiType.body)
+    else IconWord(words.joinToString(" · ")) { StatusIcon(m.status, size = 16.dp) }
+}
+
+/** The small layout: a card with a row per Pokémon out under "Theirs" and "Yours", every column in line. */
+@Composable
+private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, Ref?>>, width: Dp, onOpen: (Ref) -> Unit) {
+    val t = MaterialTheme.pokiType
+    val out = refs.mapNotNull { it.second }
+    val words = out.mapNotNull { shownSpecies(data, st, it) }.flatMap { nameWords(it.name) }
+    val styles = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
+    val wordDp = styles.map { widestDp(words, it) }
+    val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
+    // Item and HP columns per side: yours have no percent, so their names get that room.
+    val columns = listOf(false, true).associateWith { mine ->
+        val side = out.filter { it.mine == mine }
+        maxOf(ITEM_ICON.value, widestDp(side.mapNotNull { itemOf(data, st, it)?.percent }, t.body)) to widestDp(side.map { hpShort(monNow(st, it), mine) }, t.body)
+    }
+    val fit = rowFit(width.value - (pad * 2 + Rhythm.item * 2).value - columns.values.maxOf { it.first + it.second }, Rhythm.item.value, wordDp)
+    PixelCard {
+        columns.forEach { (mine, w) ->
+            Column { // the rows are 48dp targets with air of their own
+                val label = if (mine) "Yours" else "Theirs"
+                PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
+                refs.filter { it.first == mine }.forEach { (_, r) ->
+                    if (r != null) MonRow(data, st, r, fit, styles[fit.style], w.first.dp, w.second.dp) { onOpen(r) }
+                    else Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { EmptySide(mine) }
+                }
+            }
+        }
+    }
+}
+
+/** One line: sprite, name over its HP bar, the item (a guess with its percent under it) and the HP. Status and stages add a line. */
+@Composable
+private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style: TextStyle, itemWidth: Dp, hpWidth: Dp, onOpen: () -> Unit) {
+    val sp = shownSpecies(data, st, r) ?: return
+    val m = monNow(st, r)
+    val item = itemOf(data, st, r)
+    val t = MaterialTheme.pokiType
+    @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = style)
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.CenterStart) {
+        Column(Modifier.clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }) {
+            if (fit.above) Name()
+            Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
+                SpriteSlot(sp.spriteId, sp.types.first(), fit.spriteDp.dp, contentDescription = null)
+                Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    if (!fit.above) Name()
+                    HpMeter(m.hp.toFloat() / m.maxHp)
+                    if (m.fainted) FaintedWord() else StatusLine(m, "Item gone".takeIf { m.itemGone })
+                }
+                Column(Modifier.width(itemWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (item != null && (item.id != null || item.guessed)) ItemIcon(data, item.id)
+                    item?.percent?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false) }
+                }
+                Text(hpShort(m, r.mine), Modifier.width(hpWidth), style = t.body, textAlign = TextAlign.End, softWrap = false)
+            }
         }
     }
 }
@@ -210,19 +293,16 @@ internal fun ItemIcon(data: GameData, id: String?) {
     else Box(Modifier.size(ITEM_ICON), contentAlignment = Alignment.Center) { PixelIcon(HelpGlyph.question, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** A tile's item: its picture, its name and (theirs) its note under the name. A known empty hand has no picture. */
+/** A tile's item: its picture, then its name with (theirs) its note under it. A known empty hand has no picture. */
 @Composable
-private fun TileItem(data: GameData, item: ItemRead, beside: Boolean) {
-    val words: @Composable () -> Unit = {
-        Text(item.name, style = MaterialTheme.pokiType.body)
-        if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TileItem(data: GameData, item: ItemRead) =
+    Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
+        if (item.id != null || item.guessed) ItemIcon(data, item.id)
+        Column {
+            Text(item.name, style = MaterialTheme.pokiType.body)
+            if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    val icon: @Composable () -> Unit = { if (item.id != null || item.guessed) ItemIcon(data, item.id) }
-    if (beside) Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
-        icon()
-        Column { words() }
-    } else Column { icon(); words() }
-}
 
 /** An item's picture, then its name and note on one line ("Choice Scarf 42% maybe"). */
 @Composable
@@ -235,13 +315,21 @@ internal fun ItemLine(data: GameData, item: ItemRead) {
     }
 }
 
-/** HP left in blocks: green, yellow from half, red from a fifth. Always beside the number, so colour is never the only sign. */
+/** HP left, to scale: green, yellow from half, red from a fifth. Always near the number, so colour is never the only sign. */
 @Composable
 private fun HpMeter(fraction: Float) {
     val types = LocalPokiTypeColors.current
     val c = MaterialTheme.colorScheme
     val fill = when { fraction > 0.5f -> types["grass"].accent; fraction > 0.2f -> types["electric"].chip; else -> c.error }
-    Canvas(Modifier.fillMaxWidth().height(METER_HEIGHT)) { drawBlockBar(fraction, fraction, fill, fill, c.surfaceContainerHighest, c.outline) }
+    Canvas(Modifier.fillMaxWidth().height(METER_HEIGHT)) {
+        val b = PixelLines.outline.toPx().roundToInt().toFloat()
+        val room = Size(size.width - 2 * b, size.height - 2 * b)
+        drawRect(c.outline)
+        drawRect(c.surfaceContainerHighest, Offset(b, b), room)
+        // Whole pixels; any HP left shows at least one, and only full HP reaches the end.
+        val w = if (fraction <= 0f) 0f else if (fraction >= 1f) room.width else (room.width * fraction).roundToInt().toFloat().coerceIn(b, room.width - b)
+        drawRect(fill, Offset(b, b), Size(w, room.height))
+    }
 }
 
 /** Everything about one Pokémon out, a tap from its tile: exact HP, status, stages, its item, its Mega and (theirs) every guess. */
@@ -262,7 +350,7 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
             SubHeading(if (r.mine) "Your HP" else "Their HP")
             HpEntry(m.hp, m.maxHp, percent = !r.mine, sp.name, { vm.setHp(r, it) }, { vm.stepHp(r, it) }, { vm.typeHp(r, it) }, vm::commitTyped)
             SubHeading("Status and stages")
-            StatusAndStages(sp.name, m, r, showAttack = r.mine, vm)
+            StatusAndStages(sp, m, r, abilityNow(data, st, r, sp), vm)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (canMega) forms.forEach { f ->
                     PixelButton(if (forms.size == 1) "Mega Evolved" else f.name, { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${f.name}")
@@ -370,19 +458,18 @@ private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (In
     }
 }
 
-private val STATUSES = listOf(Status.PARALYSIS, Status.BURN)
-
+/** Every status this Pokémon can get ([StatusRules]), one at a time, then its stages. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusAndStages(who: String, m: MonNow, ref: Ref, showAttack: Boolean, vm: TrackerViewModel) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-        STATUSES.forEach { st ->
+private fun StatusAndStages(sp: Species, m: MonNow, ref: Ref, ability: String?, vm: TrackerViewModel) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), itemVerticalAlignment = Alignment.CenterVertically) {
+        statusChoices(sp.types, ability, m.status).forEach { st ->
             PixelFilterChip(st.label, m.status == st, { vm.log(LoggedEvent.SetStatus(ref, if (m.status == st) Status.NONE else st)) }, leading = { StatusIcon(st, size = 16.dp) })
         }
-        if (m.status != Status.NONE && m.status !in STATUSES) Text(m.status.label, style = MaterialTheme.pokiType.body)
     }
-    StageStepper("Speed", m.spe, who) { vm.stepStage(ref, SPE, it) }
-    if (showAttack) StageStepper("Attack", m.atk, who) { vm.stepStage(ref, ATK, it) }
+    statusNote(m.status)?.let { HonestyNote(it) }
+    StageStepper("Speed", m.spe, sp.name) { vm.stepStage(ref, SPE, it) }
+    if (ref.mine) StageStepper("Attack", m.atk, sp.name) { vm.stepStage(ref, ATK, it) }
 }
 
 /** "Speed stage", then - value +: the buttons are in the same place on every row. */

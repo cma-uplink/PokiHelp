@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.RealData
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiTypography
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.chromeTextScale
 import app.pokihelp.core.designsystem.components.nameWords
@@ -49,36 +50,26 @@ class TrackerLayoutTest {
         val logBar = minOf(width, 840f) - 2 * (if (narrow) LOG_PAD_NARROW else LOG_PAD).value
         fun logFit() = logBarFit(logBar, LOG_GAP.value, 48f, LOG_TILE_INSET.value, LOG_LABEL_SP.size) { t, i -> pixel(t, LOG_LABEL_SP[i]) }
 
-        val tile = cellPx(content, 2, GRID_GAP.value) - 2 * cardPad
-        val tileBesideSprite = tile - Dense.listSprite.value - Spacing.sm.value
-        val tileItemText = tile - ITEM_ICON.value - CELL_GAP.value
-        val cell = cellPx(card, 2, CELL_BETWEEN.value)
-        fun tiles(names: List<String>, items: List<String>, count: Int = 4) = tileFit(
-            content, count, GRID_GAP.value, WIDE_CELL.value, 2 * cardPad, (Dense.listSprite + Spacing.sm).value, (ITEM_ICON + CELL_GAP).value,
-            names.flatMap(::nameWords).maxOf(::title), items.flatMap { it.split(' ') }.maxOf(::body),
-        )
-        fun matchups(moves: List<String>, count: Int = 4) = matchupFit(
-            card, count, CELL_BETWEEN.value, WIDE_CELL.value, CELL_GAP.value, (PAIR_SPRITE * 2 + PAIR_GAP).value,
-            firstWords.maxOf(::body), moves.flatMap { it.split(' ') }.maxOf(::body), ranges.maxOf(::mono), badges.maxOf(::badge),
-        )
+        val asList = battleAsList(content.dp, scale)
+        fun columns(count: Int = 4) = tileColumns(content.dp, count, Rhythm.block, scale)
+        val tile = cellPx(content, columns(), Rhythm.block.value) - 2 * cardPad
+        val tileBesideSprite = tile - (Dense.listSprite + Rhythm.item).value
+        val cell = cellPx(card, if (asList) 1 else tileColumns(card.dp, 4, CELL_BETWEEN, scale), CELL_BETWEEN.value)
         fun badge(t: String) = pixel(t, 12f) + KO_CHROME.value
+        /** The list's row for [names], with the widest item percent and HP. */
+        fun row(names: List<String>, percent: String, hp: String): Pair<RowFit, Float> {
+            val words = names.flatMap(::nameWords)
+            val room = card - 2 * Rhythm.item.value - maxOf(ITEM_ICON.value, body(percent)) - body(hp)
+            return rowFit(room, Rhythm.item.value, listOf(words.maxOf(::title), words.maxOf(::bold))) to room
+        }
+        /** Body text in 600, like [title]. */
+        fun bold(t: String) = body(t) * 1.06f
     }
 
     private val small = Screen(320f, 1.3f)
     private val mid = Screen(360f, 1f)
     private val phone = Screen(411f, 1f)
     private val all = listOf(small, mid, phone)
-
-    /** Lines [words] take in [width], breaking only between them. */
-    private fun lines(words: List<String>, width: Float, measure: (String) -> Float): Int {
-        var n = 1
-        var line = ""
-        for (w in words) {
-            val next = line + w
-            if (line.isNotEmpty() && measure(next.trimEnd()) > width) { n++; line = w } else line = next
-        }
-        return n
-    }
 
     private val species = data.species.filter { !it.isUpcoming }.map { it.name }
     private val damaging = data.movesById.values.filter { it.category != "Status" }.map { it.name }
@@ -111,51 +102,68 @@ class TrackerLayoutTest {
 
     // ---------- Tiles and matchups ----------
 
-    private val notes = listOf(1.0, 0.996, 0.97, 0.42, 0.22).map { topGuessText(it) } + listOf("seen", "gone now", "not seen")
-    private val everyWidth = all + (320..1280 step 20).flatMap { w -> listOf(Screen(w.toFloat(), 1f), Screen(w.toFloat(), 1.3f)) }
+    private val everyWidth = all + (320..1280 step 20).flatMap { w -> listOf(1f, 1.15f, 1.3f).map { Screen(w.toFloat(), it) } }
 
-    @Test fun noNameOrItemEverBreaksInsideAWordOnATile() {
-        for (s in everyWidth) for (name in species) for (item in listOf("Choice Scarf", "Houndoominite")) {
-            val fit = s.tiles(listOf(name), listOf(item) + notes)
-            val inner = cellPx(s.content, fit.columns, GRID_GAP.value) - 2 * s.cardPad
-            for (w in nameWords(name)) assertTrue("$w at ${s.width}/${s.scale}", s.title(w) <= if (fit.nameBeside) inner - 48f else inner)
-            for (w in (item.split(' ') + notes.flatMap { it.split(' ') })) assertTrue("$w at ${s.width}/${s.scale}", s.body(w) <= if (fit.itemBeside) inner - 30f else inner)
-        }
-        for (s in all) for (st in Status.entries) assertTrue(st.label, s.body(st.label.split(' ').maxBy { it.length }) + 20f <= s.tile)
+    @Test fun smallPhonesAndLargeTextGetLists() {
+        assertTrue(small.asList)
+        assertTrue(Screen(320f, 1f).asList)
+        assertTrue(Screen(411f, 1.3f).asList)
+        assertFalse(mid.asList)
+        assertFalse(phone.asList)
+        assertEquals(listOf(2, 2, 4), listOf(phone, Screen(600f, 1f), Screen(800f, 1f)).map { it.columns() })
+        assertEquals(2, phone.columns(count = 2)) // Singles: theirs beside yours
     }
 
-    @Test fun phonesShowTwoTilesARowAndTabletsFour() {
-        val names = listOf("Kingambit", "Incineroar", "Floette-Eternal", "Basculegion")
-        val items = listOf("Chople Berry", "Sitrus Berry", "Choice Scarf", "Focus Sash") + notes
-        assertEquals(TileFit(2, nameBeside = true, itemBeside = true), phone.tiles(names, items))
-        assertEquals(2, mid.tiles(names, items).columns)
-        assertEquals(TileFit(2, nameBeside = false, itemBeside = true), small.tiles(names, items))
-        assertEquals(4, Screen(800f, 1f).tiles(names, items).columns)
-        assertEquals(2, Screen(600f, 1f).tiles(names, items).columns)
-        assertEquals(2, phone.tiles(names, items, count = 2).columns) // Singles: theirs beside yours
-        // Every item in the data at 411: its picture stays beside it.
-        for (i in data.items) assertTrue(i.name, phone.tiles(names, listOf(i.name)).itemBeside)
-        // The one word too long for half a 320dp screen at 1.3 gets a tile of its own width instead of breaking.
-        assertEquals(1, small.tiles(names, listOf("Houndoominite")).columns)
+    @Test fun noTileEverBreaksAWord() {
+        val notes = listOf(1.0, 0.996, 0.97, 0.42, 0.22).map { topGuessText(it) } + listOf("seen", "gone now", "not seen")
+        for (s in everyWidth.filter { !it.asList }) {
+            val at = "${s.width}/${s.scale}"
+            for (n in species) for (w in nameWords(n)) assertTrue("$w at $at", s.title(w) <= s.tile) // under the sprite at worst
+            for (t in data.items.map { it.name } + notes) for (w in t.split(' ')) assertTrue("$w at $at", s.body(w) <= s.tile - 30f)
+            for (st in Status.entries) for (w in st.label.split(' ')) assertTrue(w, s.body(w) + 20f <= s.tile)
+        }
+        for (n in listOf("Kingambit", "Incineroar", "Floette-Eternal", "Archaludon")) assertTrue(n, nameWords(n).all { phone.title(it) <= phone.tileBesideSprite })
+    }
+
+    @Test fun noListRowEverBreaksAWord() {
+        for (s in everyWidth.filter { it.asList }) for (n in species) {
+            val (fit, room) = s.row(listOf(n), ">99%", "100%")
+            if (!fit.above) for (w in nameWords(n)) assertTrue("$w at ${s.width}/${s.scale}", fit.spriteDp + 8f + (if (fit.style == 0) s.title(w) else s.bold(w)) <= room)
+            else assertTrue(n, nameWords(n).all { s.title(it) <= s.card })
+        }
+        // The usual four at 320dp / 1.3 keep the full sprite and name size, each name on one line.
+        val names = listOf("Archaludon", "Incineroar", "Kingambit", "Rillaboom")
+        val (fit, room) = small.row(names, "86%", "100%")
+        assertEquals(RowFit(40, 0), fit)
+        assertTrue(names.all { 48f + small.title(it) <= room })
+        // Yours have no percent beside the HP, so this one also stays on one line.
+        assertTrue(48f + small.title("Floette-Eternal") <= small.card - 2 * Rhythm.item.value - ITEM_ICON.value - small.body("198"))
     }
 
     private val firstWords = listOf(0.0, 0.004, 0.03, 0.2, 0.5, 0.6, 0.97, 0.996, 1.0).map(::firstRead).flatMap { listOf(it.who, it.percent, it.word) }
     private val ranges = listOf("106-125%+", "212-250%+")
-    private val badges = listOf(0.0, 0.004, 0.46, 0.996, 1.0).map { "KO ${pct(it)}" }
+    private val hits = listOf("2-3 hits", "5+ hits")
+    private val badges = listOf("KO <1%", "KO >99%", "KO 100%")
 
     @Test fun matchupCellsNeverBreakAWordOrANumber() {
-        for (s in everyWidth) {
-            val fit = s.matchups(damaging)
-            val cell = cellPx(s.card, fit.columns, CELL_BETWEEN.value)
+        for (s in everyWidth.filter { !it.asList }) {
             val at = "${s.width}/${s.scale}"
-            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", s.body(w) <= cell)
-            for (w in firstWords) assertTrue("$w at $at", s.body(w) <= if (fit.firstBeside) cell - 72f else cell)
-            for (r in ranges) for (b in badges) assertTrue("$r $b at $at", if (fit.badgeBeside) s.mono(r) + 6f + s.badge(b) <= cell else maxOf(s.mono(r), s.badge(b)) <= cell)
+            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", s.body(w) <= s.cell)
+            for (w in firstWords) assertTrue("$w at $at", s.body(w) <= s.cell - 72f) // beside the two sprites
+            for (r in ranges) assertTrue("$r at $at", s.mono(r) <= s.cell)
+            for (b in badges) assertTrue("$b at $at", s.badge(b) <= s.cell)
         }
-        assertEquals(MatchupFit(2, firstBeside = true, badgeBeside = true), phone.matchups(damaging))
-        assertEquals(MatchupFit(2, firstBeside = true, badgeBeside = false), mid.matchups(damaging))
-        assertEquals(MatchupFit(2, firstBeside = false, badgeBeside = false), small.matchups(damaging))
-        assertEquals(MatchupFit(1, firstBeside = true, badgeBeside = true), phone.matchups(damaging, count = 1))
+        // Range and outcome share a line: always at 411, at 360 unless a KO chance shows.
+        for (r in ranges) {
+            for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue(phone.mono(r) + 6f + x <= phone.cell)
+            for (h in hits) assertTrue(mid.mono(r) + 6f + mid.body(h) <= mid.cell)
+        }
+    }
+
+    @Test fun theTableHoldsEveryNumberAt320() {
+        val col = tableColumn(small.card)
+        for (r in ranges) assertTrue("$r: ${small.mono(r)} in $col", small.mono(r) <= col)
+        for (x in hits.map(small::body) + badges.map(small::badge) + listOf("You hit", "Foe hits").map(small::body)) assertTrue("$x in $col", x <= col)
     }
 
     // ---------- Preview ----------
@@ -179,33 +187,30 @@ class TrackerLayoutTest {
 
     private val line = type.body.lineHeight.value
 
-    /** The battle's height down to the last live calc, for these names ([theirs] then [mine]) and each pair's moves, as the composables stack it. */
-    private fun battleHeight(s: Screen, names: List<String>, moves: List<String>, items: List<String>): Float {
-        fun nameLines(n: String) = lines(nameWords(n), s.tileBesideSprite, s::title)
-        fun head(n: String) = maxOf(Dense.listSprite.value, nameLines(n) * type.cardTitle.lineHeight.value + line)
-        fun tile(n: String, item: Float) = 2 * s.cardPad + head(n) + Dense.cardGap.value + METER_HEIGHT.value + Dense.cardGap.value + item
-        val theirs = names.take(2).maxOf { tile(it, items.maxOf { i -> lines(i.split(" ").map { w -> "$w " }, s.tileItemText, s::body) } * line + line) }
-        val mine = names.drop(2).maxOf { tile(it, ITEM_ICON.value) }
-        fun hit(m: String) = lines(listOf("You ") + m.split(" ").map { "$it " }, s.cell, s::body) * line + 2f + 22f
-        val first = lines(listOf("Foe first ", ">99%"), s.cell - 66f - CELL_GAP.value, s::body) * line + line
-        val cell = maxOf(PAIR_SPRITE.value, first) + 2 * Spacing.xs.value + moves.maxOf(::hit) * 2 + 2f
-        val gap = Dense.cardGap.value + 4f
-        val card = 2 * s.cardPad + 48f + Dense.cardGap.value + 2 * cell + 2 * Dense.cardGap.value + 2f
-        return Spacing.xs.value + 48f + gap + theirs + GRID_GAP.value + mine + gap + card
-    }
+    /** The height under the top bar, less the status bar (52), top bar (56), gesture bar (24) and log bar. */
+    private fun room(height: Float) = height - 52f - 56f - 24f - (2f + 2 * LOG_PAD_V.value + LOG_TILE_HEIGHT.value)
 
     @Test fun theWholeBattleShowsWithoutScrollingAt411() {
-        // The height less the status bar (52), top bar (56), gesture bar (24) and log bar (2 + 12 + 56).
-        fun room(height: Float) = height - 52f - 56f - 24f - (2f + 2 * LOG_PAD_V.value + LOG_TILE_HEIGHT.value)
-        val moves = listOf("Iron Head", "Flare Blitz", "High Horsepower")
-        val items = listOf("Chople Berry", "Sitrus Berry")
-        val usual = battleHeight(phone, listOf("Kingambit", "Incineroar", "Floette-Eternal", "Incineroar"), moves, items)
-        assertTrue("$usual in ${room(890f)}", usual <= room(890f))
-        // A status row (20 + 6) or a name on two lines may push the card's bottom edge down, never its last numbers.
-        val edge = phone.cardPad + 2f
-        assertTrue(usual + 26f - edge <= room(890f))
-        assertTrue(battleHeight(phone, listOf("Kingambit", "Crabominable-Mega", "Floette-Eternal", "Incineroar"), moves, items) - edge <= room(890f))
-        // Pro mode's 48dp switch bar on the 914dp test phone.
-        assertTrue(usual - edge <= room(914f) - 48f)
+        val s = phone
+        val item = Rhythm.item.value
+        fun tile(itemLines: Int) = 2 * s.cardPad + 2 * line + item + METER_HEIGHT.value + item + maxOf(ITEM_ICON.value, itemLines * line)
+        val cell = 2 * line + 4f + 2 * (2 * line + 2f + 4f) - 4f
+        val calcs = 2 * s.cardPad + 48f + Dense.cardGap.value + 2 * cell + 2 * item + 2f
+        val total = 48f + Rhythm.block.value + tile(2) + BLOCK_GAP.value + tile(1) + BLOCK_GAP.value + calcs
+        assertTrue("$total in ${room(914f)}", total <= room(914f))
+        assertTrue("$total in ${room(890f)}", total - s.cardPad <= room(890f)) // all but the card's bottom edge
+        // Pro mode's 48dp switch bar: all but the last line.
+        assertTrue(total - s.cardPad - line <= room(914f) - 48f)
+    }
+
+    @Test fun allFourAndTwoMatchupsShowAt320WithLargeText() {
+        val s = small
+        val body = line * s.scale
+        val label = type.eyebrow.lineHeight.value * s.scale * chromeTextScale(s.scale)
+        val list = 2 * s.cardPad + 2 * label + 2 * (ITEM_ICON.value + body) + 2 * 48f + Dense.cardGap.value
+        val twoRows = s.cardPad + 48f + 2 * (2 * body) + Rhythm.item.value
+        val total = 48f + Rhythm.block.value + list + BLOCK_GAP.value + twoRows
+        val small320 = 1867f / 2.625f // the test size: 840 x 1867 px
+        assertTrue("$total in ${room(small320)}", total <= room(small320))
     }
 }

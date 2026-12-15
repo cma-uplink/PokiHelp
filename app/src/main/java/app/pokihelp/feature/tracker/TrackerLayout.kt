@@ -1,12 +1,16 @@
 package app.pokihelp.feature.tracker
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.Rhythm
 
 // Sizes and fit rules of the tracker's screens. Pure, so TrackerLayoutTest can check them with the real fonts.
 
-/** Gap between two tiles or cards: the card's slab (up to 8dp) is drawn inside it. */
-internal val GRID_GAP = 10.dp
+/** How far a card's slab reaches below it. It is drawn, not laid out, so the gap under a card adds it to keep [Rhythm.block] clear. */
+private val CARD_SLAB = 8.dp
+/** Down from one card to the next, with [Rhythm.block] of clear space. */
+internal val BLOCK_GAP = Rhythm.block + CARD_SLAB
 /** A matchup cell's two sprites and the gap between them. */
 internal val PAIR_SPRITE = 32.dp
 internal val PAIR_GAP = 2.dp
@@ -14,13 +18,13 @@ internal val PAIR_GAP = 2.dp
 internal val CELL_GAP = 6.dp
 /** Between two matchup cells: the 1dp line and its room on each side. */
 internal val CELL_BETWEEN = CELL_GAP * 2 + PixelLines.outline
-/** What KoVerdictBadge (compact) adds around its text: the 16dp icon, a 6dp gap and 6dp padding each side. */
-internal val KO_CHROME = 34.dp
+/** What the KO badge adds around its text: the 16dp icon, a 4dp gap and 6dp padding each side. */
+internal val KO_CHROME = 32.dp
 internal val METER_HEIGHT = 8.dp
 internal val ITEM_ICON = 24.dp
 /** The Bring / Lead columns: a 48dp target, the same width in both preview cards so they line up. */
 internal val PICK_COLUMN = 48.dp
-internal val LOG_TILE_HEIGHT = 56.dp
+internal val LOG_TILE_HEIGHT = 48.dp
 internal val LOG_GAP = 4.dp
 internal val LOG_PAD = 8.dp
 internal val LOG_PAD_NARROW = 4.dp
@@ -69,34 +73,27 @@ internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Fl
 /** Width of one of [columns] equal cells in [contentPx]. */
 internal fun cellPx(contentPx: Float, columns: Int, gapPx: Float): Float = (contentPx - gapPx * (columns - 1)) / columns
 
+/** Narrower than this per unit of font scale, the battle is lists (a row per Pokémon, a table of matchups) instead of tiles. */
+private val TILES_FROM = 320.dp
+
+/** Small phones, and large text on any phone: two tiles side by side would wrap every line there. */
+internal fun battleAsList(content: Dp, fontScale: Float): Boolean = content < TILES_FROM * fontScale
+
 /** More than two tiles or matchups share a row only when each gets this much (tablets). */
-internal val WIDE_CELL = 150.dp
+private val WIDE_CELL = 150.dp
 
-/** The most columns, of all [count], two or one, whose cells [hold] everything; more than two also need [widePx] each. */
-private fun columns(contentPx: Float, count: Int, gapPx: Float, widePx: Float, hold: (Float) -> Boolean): Int =
-    listOf(count, 2, 1).first { c -> c <= count && (c == 1 || cellPx(contentPx, c, gapPx).let { (c == 2 || it >= widePx) && hold(it) }) }
+/** Tiles or matchups per row, of [count]: all of them on a tablet, else two. */
+internal fun tileColumns(content: Dp, count: Int, gap: Dp, fontScale: Float): Int =
+    if (cellPx(content.value, count, gap.value) >= WIDE_CELL.value * fontScale) count else minOf(2, count)
 
-/** How the tiles of the Pokémon out are laid out, the same for all: the name beside the sprite or under it, the item beside its picture or under it. */
-internal data class TileFit(val columns: Int, val nameBeside: Boolean, val itemBeside: Boolean)
+/** How every row of the Pokémon list draws its name: sprite size in dp, index of the text style, or ([above]) on a line of its own over the row. */
+internal data class RowFit(val spriteDp: Int, val style: Int, val above: Boolean = false)
 
-/** [padPx]: both side paddings. [spritePx], [iconPx]: with their gap. [namePx], [itemPx]: the widest word of any name and any item line. */
-internal fun tileFit(
-    contentPx: Float, count: Int, gapPx: Float, widePx: Float, padPx: Float, spritePx: Float, iconPx: Float, namePx: Float, itemPx: Float,
-): TileFit {
-    val n = columns(contentPx, count, gapPx, widePx) { maxOf(namePx, itemPx) + padPx <= it }
-    val inner = cellPx(contentPx, n, gapPx) - padPx
-    return TileFit(n, spritePx + namePx <= inner, iconPx + itemPx <= inner)
+/** The biggest sprite, then the biggest style, whose widest word ([wordDp], per style) fits a row with [roomDp] for both and [gapDp] between. */
+internal fun rowFit(roomDp: Float, gapDp: Float, wordDp: List<Float>): RowFit {
+    for (sprite in listOf(40, 32)) wordDp.forEachIndexed { i, w -> if (sprite + gapDp + w <= roomDp) return RowFit(sprite, i) }
+    return RowFit(40, 0, above = true)
 }
 
-/** How the matchup cells are laid out, the same for all: who moves first beside the two sprites, the KO badge beside the range; else below. */
-internal data class MatchupFit(val columns: Int, val firstBeside: Boolean, val badgeBeside: Boolean)
-
-/** [gapPx]: between cells; [innerPx]: inside one. [firstPx], [movePx]: the widest word of the speed text and of any move. [rangePx], [badgePx]: the widest of each. */
-internal fun matchupFit(
-    contentPx: Float, count: Int, gapPx: Float, widePx: Float, innerPx: Float, spritesPx: Float,
-    firstPx: Float, movePx: Float, rangePx: Float, badgePx: Float,
-): MatchupFit {
-    val n = columns(contentPx, count, gapPx, widePx) { maxOf(firstPx, movePx, maxOf(rangePx, badgePx)) <= it }
-    val cell = cellPx(contentPx, n, gapPx)
-    return MatchupFit(n, spritesPx + innerPx + firstPx <= cell, rangePx + innerPx + badgePx <= cell)
-}
+/** Width of each of the two damage columns of the matchup table in [contentDp], after the sprite pair. */
+internal fun tableColumn(contentDp: Float): Float = (contentDp - (PAIR_SPRITE * 2 + PAIR_GAP + CELL_GAP * 2).value) / 2
