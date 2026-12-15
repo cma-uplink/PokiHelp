@@ -108,7 +108,7 @@ private fun CardPreviewSheet(team: Team, data: GameData, onMessage: (String) -> 
         card = try { renderTeamCard(context, team, data) } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = true; null }
     }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTitle("Share as image")
             val bmp = card
             val names = remember(team, data) { cardMembers(team, data).joinToString(", ") { it.name } }

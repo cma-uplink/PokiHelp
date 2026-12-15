@@ -143,8 +143,7 @@ fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, sprite
 }
 
 /**
- * The source header, one compact row (controller device check): info glyph, the short source ("Smogon · M-C · Nov 2026 ·
- * 1630+"), a Source link and a 48dp refresh button. Tapping the glyph or the text shows the details: the [full] source line
+ * The source header, one compact row (controller device check): info glyph, the short source ("Smogon · M-C · Nov 2026"), a Source link and a 48dp refresh button. Tapping the glyph or the text shows the details: the [full] source line
  * (battles), the [notes] (not in-game ranked, the regulation gap) and the update date.
  */
 @Composable

@@ -140,7 +140,7 @@ class MetaLogicTest {
     }
 
     @Test fun shortSource() {
-        assertEquals("Smogon · M-C · Nov 2026 · 1630+", shortSourceText("Smogon", fmt.copy(regulation = "Reg M-C")))
+        assertEquals("Smogon · M-C · Nov 2026", shortSourceText("Smogon", fmt.copy(regulation = "Reg M-C")))
     }
 
     @Test fun metaStateFollowsTheFormatAndSaysWhenTheRegulationDiffers() {
