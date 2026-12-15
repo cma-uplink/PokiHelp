@@ -1,0 +1,25 @@
+package app.pokihelp.core.data.meta
+
+import app.pokihelp.core.data.TeamSlot
+
+/** Small hand-made meta files for the tests. */
+object MetaFixtures {
+    fun mon(
+        id: String, rank: Int, usage: Double, prevUsage: Double? = usage, base: String? = null,
+        items: List<Share> = emptyList(), abilities: List<Share> = emptyList(), moves: List<Share> = emptyList(),
+        spreads: List<SpreadShare> = emptyList(),
+    ) = UsageMon(id, rank, usage, prevUsage = prevUsage, base = base, abilities = abilities, items = items, moves = moves, spreads = spreads, teammates = emptyList())
+
+    fun format(vararg mons: UsageMon) = UsageFormat("gen9championsvgc2026regmd", "Reg M-D", "2026-11", 1630, 1000, listOf("2026-11"), pokemon = mons.toList())
+
+    fun usageFile(label: String = "Smogon", version: Long = 1, doubles: UsageFormat? = format(mon("garchomp", 1, 0.3)), singles: UsageFormat? = null) =
+        UsageFile(1, version, "", label, "Smogon / Pokémon Showdown usage stats", "https://www.smogon.com/stats/2026-11/", doubles, singles)
+
+    fun team(placing: Int, vararg species: String) = TourTeam(placing, 5, 1, 0, species.map { TeamSlot(speciesId = it) })
+
+    fun tournament(id: String, players: Int, date: String = "2026-12-01", teams: List<TourTeam>) =
+        Tournament(id, "Cup $id", date, players, "https://play.limitlesstcg.com/tournament/$id/standings", "Reg M-D", 3, teams)
+
+    fun tournamentFile(label: String = "Limitless", version: Long = 1, tournaments: List<Tournament> = listOf(tournament("a", 64, teams = listOf(team(1, "garchomp"))))) =
+        TournamentFile(1, version, "", label, "Limitless tournament results", "https://play.limitlesstcg.com/tournaments/completed?game=VGC", "Reg M-D", tournaments)
+}
