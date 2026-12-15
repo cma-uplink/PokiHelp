@@ -591,6 +591,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                             },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
+                                            onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
+                                            onOpenAbility = { id -> open(entry, Routes.ability(id)) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
