@@ -70,8 +70,8 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Gates pro drills (P9) and the quiz card's Pro drills button. PT8 sets it to true in its last commit. */
-const val DRILLS_READY = false
+/** Gates pro drills (P9) and the quiz card's Pro drills button. */
+const val DRILLS_READY = true
 
 /** One run of drills: [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size. */
 data class DrillRun(val mode: DrillMode, val seed: Long, val daily: Boolean, val picks: List<Int> = emptyList(), val at: Int = 0)
