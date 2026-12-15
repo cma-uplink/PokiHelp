@@ -120,7 +120,7 @@ private suspend fun loadSprite(context: Context, spriteId: String): Sprite? {
     }
     val gen5 = Sprites.gen5(spriteId, shiny = false)
     if (!Sprites.isGen5Missing(gen5)) get(gen5)?.let { return Sprite(it, pixel = true) }
-    return get(Sprites.home(spriteId, shiny = false))?.let { Sprite(it, pixel = false) }
+    return if (Sprites.hasHome(spriteId)) get(Sprites.home(spriteId, shiny = false))?.let { Sprite(it, pixel = false) } else null
 }
 
 /** Pixel sprites at the largest whole-number scale, unfiltered; HOME renders scaled to fit, smoothly; nothing -> the silhouette. */
