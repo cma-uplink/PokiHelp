@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -82,13 +83,17 @@ fun SourceLine(label: String, source: String, url: String?, modifier: Modifier =
         modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        if (sample) SampleTag()
+        if (sample) {
+            SampleTag() // spec 8.0: the tag instead of the source
+            return@FlowRow
+        }
         Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-            if (!sample) PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!sample && url != null) {
-            PixelButton("Source", { runCatching { uri.openUri(url) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: $label")
+        val link = safeLink(url) // https on a known host only
+        if (link != null) {
+            PixelButton("Source", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: $label")
         }
     }
 }
@@ -127,7 +132,7 @@ fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier) {
 /** A share as "49.4%" in the table number style. */
 @Composable
 fun PercentText(p: Double, modifier: Modifier = Modifier) =
-    Text(percentText(p), modifier.semantics { contentDescription = "${percentText(p).removeSuffix("%")} percent" }, style = MaterialTheme.pokiType.table14)
+    Text(percentText(p), modifier.semantics { contentDescription = percentText(p).removeSuffix("%").replace("<", "under ") + " percent" }, style = MaterialTheme.pokiType.table14)
 
 @Composable
 private fun ProUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

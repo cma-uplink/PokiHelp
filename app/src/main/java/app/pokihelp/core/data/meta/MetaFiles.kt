@@ -79,8 +79,23 @@ data class TournamentFile(
 const val META_SCHEMA = 1
 const val SAMPLE_LABEL = "Sample"
 
-fun parseUsageFile(text: String): UsageFile = GameJson.decodeFromString(UsageFile.serializer(), text)
-fun parseTournamentFile(text: String): TournamentFile = GameJson.decodeFromString(TournamentFile.serializer(), text)
+/** Hosts a downloaded file may link to (and their subdomains). */
+private val LINK_HOSTS = listOf("smogon.com", "limitlesstcg.com", "pokemonshowdown.com")
+
+/** [url] when it is https on an allowed host; null otherwise (a bad or hijacked file must not open intent: or phishing links). */
+fun safeLink(url: String?): String? {
+    val u = runCatching { java.net.URI(url ?: return null) }.getOrNull() ?: return null
+    val host = u.host?.lowercase() ?: return null
+    val ok = u.scheme.equals("https", ignoreCase = true) && u.userInfo == null && (u.port == -1 || u.port == 443) &&
+        LINK_HOSTS.any { host == it || host.endsWith(".$it") }
+    return url.takeIf { ok }
+}
+
+/** Parsed with unsafe links dropped (""), so screens never get a link they shouldn't open. */
+fun parseUsageFile(text: String): UsageFile = GameJson.decodeFromString(UsageFile.serializer(), text).let { it.copy(sourceUrl = safeLink(it.sourceUrl).orEmpty()) }
+fun parseTournamentFile(text: String): TournamentFile = GameJson.decodeFromString(TournamentFile.serializer(), text).let { f ->
+    f.copy(sourceUrl = safeLink(f.sourceUrl).orEmpty(), tournaments = f.tournaments.map { it.copy(url = safeLink(it.url).orEmpty()) })
+}
 
 private fun Double.isShare() = this in 0.0..1.0
 

@@ -51,6 +51,15 @@ class MatchLogTest {
         assertFalse(MatchLogStore(FlakyStore(failWrites = 1)).update { it + match("a", 1) })
     }
 
+    @Test fun aRecordOlderThanAllAtTheCapIsRefusedNotLost() = runBlocking {
+        val store = MatchLogStore(MemoryPrefsStore())
+        assertTrue(store.update { (1..MAX_MATCHES).map { match("m$it", 100L + it) } })
+        assertFalse(store.update { it + match("old", 1) }) // the cap would drop it at once
+        val ids = store.state.first().matches.map { it.id }
+        assertEquals(MAX_MATCHES, ids.size)
+        assertFalse("old" in ids)
+    }
+
     @Test fun addingPastTheCapDropsTheOldest() = runBlocking {
         val store = MatchLogStore(MemoryPrefsStore())
         assertTrue(store.update { (1..MAX_MATCHES).map { match("m$it", it.toLong()) } })

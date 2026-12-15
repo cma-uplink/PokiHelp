@@ -55,6 +55,17 @@ class MetaTeamsSourceTest {
         assertEquals("How your team does against sample teams. These are examples, not real usage.", metaCheckIntro(SampleMetaSource))
     }
 
+    @Test fun teamsWithUnknownIdsOrBadBuildsAreNotUsable() {
+        val data = app.pokihelp.RealData.data
+        val ok = app.pokihelp.core.data.TeamSlot("garchomp", "roughskin", "lifeorb", sp = app.pokihelp.core.data.Stats(2, 32, 0, 0, 0, 32), moves = listOf("earthquake", null, null, null))
+        assertTrue(usableMetaTeam(MetaTeam("a", listOf(ok, app.pokihelp.core.data.TeamSlot())), data))
+        listOf(
+            ok.copy(speciesId = "missingno"), ok.copy(item = "notanitem"), ok.copy(ability = "notanability"), ok.copy(moves = listOf("earthquake", "x", null, null)),
+            ok.copy(moves = List(5) { "earthquake" }), ok.copy(sp = app.pokihelp.core.data.Stats(33, 0, 0, 0, 0, 0)), ok.copy(sp = app.pokihelp.core.data.Stats(32, 32, 32, 0, 0, 0)),
+        ).forEach { assertFalse(it.toString(), usableMetaTeam(MetaTeam("b", listOf(it)), data)) }
+        assertFalse(usableMetaTeam(MetaTeam("seven", List(7) { ok }), data))
+    }
+
     @Test fun ordinals() {
         assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"), listOf(1, 2, 3, 4, 11, 12, 13, 21, 22).map(::ordinal))
     }
