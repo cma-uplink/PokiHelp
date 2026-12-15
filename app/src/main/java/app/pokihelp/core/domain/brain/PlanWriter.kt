@@ -31,7 +31,7 @@ internal class PlanWriter(
 
     fun report(): PlanReport {
         val fit = judge.fit(members, star)
-        return PlanReport(plan, fit, fitReason(), notice(), steps().take(4), jobs(), compare(fit), watch().take(3), setter?.m?.name)
+        return PlanReport(plan, fit, fitReason(), notice(), steps().take(4), jobs(), compare(fit), watch().take(3), setter?.m?.name, payoff())
     }
 
     private fun n(count: Int, one: String, many: String) = "$count ${if (count == 1) one else many}"
@@ -57,6 +57,12 @@ internal class PlanWriter(
             if (bad.isEmpty()) "${s.name} loses to none of the $top top threats" else "Partners beat ${bad.count { k -> facts.any { it.m !== s && it.off[k].value >= 1.0 } }} of the ${bad.size} top threats ${s.name} doesn't"
         }.orEmpty()
         else -> "${setters.size} Pokémon ${if (setters.size == 1) "sets" else "set"} $name up, and ${n(gainers.size, "attacker gains", "attackers gain")} from it"
+    }
+
+    private fun payoff(): String? {
+        if (!plan.needsSetter || setter == null || top == 0) return null
+        val up = facts.sumOf { it.winsOn }; val down = facts.sumOf { it.winsOff }
+        return "With $name up they win $up of ${top * facts.size} one-on-one matchups with the top threats, against $down without it."
     }
 
     private fun badFor(s: Member) = judge.facts(s).off.let { b -> b.indices.filter { b[it].value < 1.0 } }
@@ -188,7 +194,8 @@ internal class PlanWriter(
             }.sortedByDescending { it.second }.take(2).joinToString(" and ") { it.first.label }
             add(
                 if (overall.score.total > score.total + 0.5) Reason("cmp:grade", "Your best overall six grades higher: $grades." + if (lost.isEmpty()) "" else " This plan gives up $lost.", score.total - overall.score.total, Tone.WARN)
-                else Reason("cmp:grade", "It grades as high as your best overall six or higher: ${score.grade?.label} (${score.total.roundToInt()}) against ${overall.score.grade?.label} (${overall.score.total.roundToInt()}).", score.total - overall.score.total, Tone.GOOD),
+                else if (score.total > overall.score.total + 0.5) Reason("cmp:grade", "It even scores higher than your best overall six: ${score.total.roundToInt()} against ${overall.score.total.roundToInt()} of 100.", score.total - overall.score.total, Tone.GOOD)
+                else Reason("cmp:grade", "It scores the same as your best overall six: ${overall.score.total.roundToInt()} of 100.", 0.0, Tone.GOOD),
             )
         }
         val mine = members.map { it.id }; val theirs = os.map { it.id }
@@ -230,8 +237,19 @@ internal class PlanWriter(
             val judge = brain.judge(report.plan)
             return picks.mapIndexed { i, p ->
                 val own = listOfNotNull(changeNote(brain, p.candidate)) + planReasons(brain, judge, report, judge.facts(members[i]), report.jobs[i])
-                p.copy(reasons = (own + p.reasons.filter { r -> r.key != "solo:bst" }).distinctBy { it.text }.take(3))
+                // What it costs the team is said once, under "Watch out for".
+                val rest = p.reasons.filter { r -> r.key != "solo:bst" && !r.key.startsWith("weak:") && (r.tone == Tone.GOOD || r.tone == Tone.INFO) }
+                p.copy(reasons = (own + listOfNotNull(coverReason(members, i)) + rest).distinctBy { it.text }.take(3).ifEmpty { p.reasons })
             }
+        }
+
+        /** The type most teammates are weak to that this member takes well. */
+        private fun coverReason(members: List<Member>, i: Int): Reason? {
+            val others = members.filterIndexed { j, _ -> j != i }
+            val (t, weak) = ALL_TYPES.indices.filter { members[i].takes[it] < 1.0 }.map { t -> t to others.filter { it.takes[t] > 1.0 } }.maxByOrNull { it.second.size } ?: return null
+            if (weak.isEmpty()) return null
+            val who = if (weak.size <= 2) weak.joinToString(" and ") { it.name } else "${weak.size} teammates"
+            return Reason("plan:cover", "${if (members[i].takes[t] == 0.0) "Immune to" else "Resists"} ${ALL_TYPES[t]}, which $who ${if (weak.size == 1) "is" else "are"} weak to", 0.0, Tone.GOOD)
         }
 
         private fun planReasons(brain: DefaultTeamBrain, judge: PlanJudge, report: PlanReport, f: PlanFacts, job: PlanJob): List<Reason> = buildList {

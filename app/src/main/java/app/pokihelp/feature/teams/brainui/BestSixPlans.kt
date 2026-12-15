@@ -42,6 +42,7 @@ import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -104,7 +105,7 @@ val PLANS_HELP = HelpTopic(
 internal fun PlanGrid(chosen: TeamPlan, readiness: Map<TeamPlan, PlanReadiness>, onChoose: (TeamPlan) -> Unit, modifier: Modifier = Modifier) =
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val columns = planColumns(maxWidth.value, LocalDensity.current.fontScale)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             TeamPlan.entries.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
                     row.forEach { p -> PlanCard(p, p == chosen, readiness[p], { onChoose(p) }, Modifier.weight(1f).fillMaxHeight()) }
@@ -127,6 +128,8 @@ private fun PlanCard(plan: TeamPlan, selected: Boolean, ready: PlanReadiness?, o
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelImage(planIcon(plan), PLAN_ICON, null)
             if (plan == TeamPlan.OVERALL) StatusTag("Default", PixelIcons.star, StatusTone.NEUTRAL)
+            Spacer(Modifier.weight(1f))
+            if (selected) PixelIcon(PixelIcons.check, null, size = 24.dp) // the choice is never shown by colour alone
         }
         Text(plan.label, style = t.cardTitle)
         Text(plan.line, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -135,6 +138,8 @@ private fun PlanCard(plan: TeamPlan, selected: Boolean, ready: PlanReadiness?, o
 }
 
 private val PLAN_ICON: Dp = 28.dp
+/** The slab a sprite tile or card draws below its own bounds. */
+private val SPRITE_SLAB = 4.dp
 
 /** The fit line: "Trick Room fit: Strong" with its icon and word, then the one reason. */
 @Composable
@@ -148,7 +153,8 @@ internal fun PlanFitLine(report: PlanReport) {
         Text("${report.plan.label} fit", style = MaterialTheme.pokiType.cardTitle)
         StatusTag(report.level.label, icon, tone)
     }
-    ReasonLine(Reason("fit", report.fitReason, tone = Tone.INFO))
+    ReasonLine(Reason("fit", "${report.fitReason}.", tone = Tone.GOOD))
+    report.payoff?.let { ReasonLine(Reason("payoff", it, tone = Tone.GOOD)) }
 }
 
 /** The six in threes, or in pairs when large text would break a name. */
@@ -180,6 +186,7 @@ internal fun SixCard(six: List<Pair<Species, PlanJob?>>) = PixelCard {
                     row.forEach { (sp, job) ->
                         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
                             SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, contentDescription = null)
+                            Spacer(Modifier.height(SPRITE_SLAB))
                             Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
                             job?.let { Text(it.label, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
                         }

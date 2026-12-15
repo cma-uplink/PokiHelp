@@ -133,6 +133,22 @@ class BestSixPlanTest {
         assertTrue(withBuild.planReadiness().getValue(TeamPlan.TRICK_ROOM).text.startsWith("Ready: 1 setter") || withBuild.planReadiness().getValue(TeamPlan.TRICK_ROOM).text.startsWith("Thin: 1 setter"))
     }
 
+    @Test fun coverReasonsAndThePayoffAreTrue() {
+        val cover = Regex("(Immune to|Resists) (\\w+), which .* weak to")
+        var seen = 0
+        for ((plan, t) in results) {
+            val ms = t.slots.map { brain.member(it)!! }
+            t.members.forEach { p ->
+                val m = p.reasons.firstNotNullOfOrNull { cover.find(it.text) } ?: return@forEach
+                seen++
+                assertTrue("$plan ${m.value}", ms[p.slotIndex].takesFrom(m.groupValues[2]) < 1.0 && ms.any { it.takesFrom(m.groupValues[2]) > 1.0 })
+            }
+            val facts = ms.map { brain.judge(plan).facts(it) }
+            if (plan.needsSetter) assertTrue(t.plan!!.payoff!!.startsWith("With ${plan.weather?.label ?: plan.label} up they win ${facts.sumOf { it.winsOn }} of ")) else assertNull(t.plan!!.payoff)
+        }
+        assertTrue(seen > 0)
+    }
+
     @Test fun reasonsMatchTheFacts() {
         val t = results.getValue(TeamPlan.TAILWIND)
         val judge = brain.judge(TeamPlan.TAILWIND)

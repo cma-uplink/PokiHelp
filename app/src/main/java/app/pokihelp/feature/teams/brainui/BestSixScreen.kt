@@ -36,6 +36,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.data.meta.metaThreatsLine
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
@@ -96,9 +98,9 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
     var choosingStar by rememberSaveable { mutableStateOf(false) }
     var rebuilding by rememberSaveable { mutableStateOf(false) }
     val nameOf = { id: String -> data.speciesById[id]?.name ?: id }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.weight(1f).widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
@@ -127,13 +129,17 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 else -> {
                     PlanGrid(choice.plan, readiness, { vm.choose(it) })
                     if (choice.plan == TeamPlan.AROUND) StarRow(choice.around?.let(nameOf)) { choosingStar = true }
-                    // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
-                    PixelButton("Build my team", vm::build, Modifier.fillMaxWidth(), enabled = choice.ready, icon = PixelIcons.sparkle)
                     if (s is BestSixState.Failed) BrainUnavailable()
                 }
             }
             }
         }
+        // Always in reach under the plans, so the default takes one tap. Owned-only with nothing owned still builds: the whole
+        // team comes from all Pokémon, tagged Not owned.
+        if (state is BestSixState.Idle || state is BestSixState.Failed) PixelButton(
+            "Build my team", vm::build, Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.sm),
+            enabled = choice.ready, icon = PixelIcons.sparkle,
+        )
     }
     if (choosingStar) {
         val roster = remember(data, ownedIds) { teamRoster(data).sortedWith(compareBy({ it.id !in ownedIds }, { it.name })) }
@@ -194,7 +200,8 @@ private fun Result(
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
         if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
-        ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
+        if (LocalMetaSource.current.isSample) SampleTag()
+        ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams. ${metaThreatsLine(LocalMetaSource.current)}."))
     }
     report?.let { PlanSteps(it) }
     SectionHeader("What each one does", Modifier.padding(top = Rhythm.section - Rhythm.block))

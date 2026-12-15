@@ -105,12 +105,12 @@ enum class PlanJob(val label: String) {
 data class PlanCompare(val lines: List<Reason>, val swappedIn: List<String>, val swappedOut: List<String>)
 
 /**
- * Why these six suit [plan]. [fit] 0..100; [notice]: what had to be added for the plan to work, said first; [steps]: how the
+ * Why these six suit [plan]. [fit] 0..100; [payoff]: what the plan wins them in matchups, null when it has no on and off; [notice]: what had to be added for the plan to work, said first; [steps]: how the
  * team plays; [jobs]: one per slot; [watch]: real weak points, at most 3.
  */
 data class PlanReport(
     val plan: TeamPlan, val fit: Double, val fitReason: String, val notice: String?, val steps: List<String>,
-    val jobs: List<PlanJob>, val compare: PlanCompare?, val watch: List<Reason>, val setterName: String? = null,
+    val jobs: List<PlanJob>, val compare: PlanCompare?, val watch: List<Reason>, val setterName: String? = null, val payoff: String? = null,
 ) {
     val level: FitLevel get() = fitLevel(fit)
 }
