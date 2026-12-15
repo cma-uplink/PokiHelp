@@ -16,10 +16,12 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.teams.abilityIds
-import app.pokihelp.feature.teams.matchupOf
 
-/** A member against one top threat: who wins, our damage per use and the threat's uses to knock it out (null: it can't). */
-class Bout(val value: Double, val damage: Double, val mineUses: Int?, val theirUses: Int?, val first: Boolean)
+/**
+ * A member against one top threat: who wins, the share of the threat's HP our opening move really takes, the turns each side
+ * needs to knock the other out (null: it can't), who acts first, and the share of our HP their opening move takes.
+ */
+class Bout(val value: Double, val damage: Double, val mineUses: Int?, val theirUses: Int?, val first: Boolean, val taken: Double)
 
 /**
  * One member judged for a plan, all numbers from the damage engine. [on]: its bouts with the plan up, [off]: without it.
@@ -82,21 +84,21 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         val me = battler(m)
         val speedOn = finalSpeed(me, tailwind, field)
         val speedOff = finalSpeed(me, false, plain)
-        fun hits(f: Field) = threats.mapIndexed { k, t ->
+        fun duels(f: Field) = threats.mapIndexed { k, t ->
             val foe = threatBattlers[k]
-            bestDuelHit(data, m, t, brain.doubles, f, if (t.ability == INTIMIDATE) me.copy(boosts = intimidateBoosts(m.ability)) else me, foe) to
-                bestDuelHit(data, t, m, brain.doubles, f, if (m.ability == INTIMIDATE) foe.copy(boosts = intimidateBoosts(t.ability)) else foe, me)
+            Duel(
+                data, Fighter(if (t.ability == INTIMIDATE) me.copy(boosts = intimidateBoosts(m.ability)) else me, m.moves, m.slot.item == "sitrusberry"),
+                Fighter(if (m.ability == INTIMIDATE) foe.copy(boosts = intimidateBoosts(t.ability)) else foe, t.moves, t.slot.item == "sitrusberry"), f,
+            )
         }
-        fun prio(h: DuelHit?, ability: String?) = h?.let { priorityOf(data.movesById.getValue(it.moveId), ability, 100.0, Terrain.NONE) } ?: 0
-        fun bouts(hits: List<Pair<DuelHit?, DuelHit?>>, speed: Int, f: Field, reversed: Boolean) = hits.mapIndexed { k, (mine, theirs) ->
+        fun bouts(duels: List<Duel>, speed: Int, f: Field, reversed: Boolean) = duels.mapIndexed { k, d ->
             val t = threats[k]
-            val p = prio(mine, m.ability) - prio(theirs, t.ability)
-            val order = if (p > 0) Order.FIRST else if (p < 0) Order.LAST else orderOf(speed, finalSpeed(threatBattlers[k], false, f), reversed)
-            Bout(cellValue(matchupOf(mine?.uses, theirs?.uses, order)), (mine?.mean ?: 0.0) / t.stats.hp, mine?.uses, theirs?.uses, order == Order.FIRST)
+            val r = d.result(speed, finalSpeed(threatBattlers[k], false, f), reversed) { move, mine, hp -> priorityOf(move, if (mine) m.ability else t.ability, hp * 100, Terrain.NONE) }
+            Bout(r.value, (r.mine?.mean ?: 0.0) / t.stats.hp, r.mine?.uses, r.theirs?.uses, r.order == Order.FIRST, (r.theirs?.mean ?: 0.0) / m.stats.hp)
         }
-        val hitsOff = hits(plain)
-        val off = bouts(hitsOff, speedOff, plain, reversed = false)
-        val on = if (weather == Weather.NONE && !tailwind && !trickRoom) off else bouts(if (weather == Weather.NONE) hitsOff else hits(field), speedOn, field, trickRoom)
+        val duelsOff = duels(plain)
+        val off = bouts(duelsOff, speedOff, plain, reversed = false)
+        val on = if (weather == Weather.NONE && !tailwind && !trickRoom) off else bouts(if (weather == Weather.NONE) duelsOff else duels(field), speedOn, field, trickRoom)
         val firstOn = foeSpeedOn.count { orderOf(speedOn, it, trickRoom) == Order.FIRST }
         val firstOff = foeSpeedOff.count { speedOff > it }
         val raw = PlanFacts(m, on, off, firstOn, firstOff, 0.0, 0.0, 0.0, 0.0)
