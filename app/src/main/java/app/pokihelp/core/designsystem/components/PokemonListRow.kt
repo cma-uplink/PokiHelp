@@ -55,6 +55,7 @@ fun PokemonListRow(
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
     forceTrailingBelow: Boolean = false,
     owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
+    note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
 ) {
     val t = MaterialTheme.pokiType
@@ -86,6 +87,7 @@ fun PokemonListRow(
                 }
                 // A second type wraps to its own line instead of being ellipsized; the symbols go before that happens.
                 TypeChipFlow { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                note?.invoke()
                 if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel, trailingIcon)
             }
             if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel, trailingIcon)

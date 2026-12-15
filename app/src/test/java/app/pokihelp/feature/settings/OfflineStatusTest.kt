@@ -1,5 +1,6 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.core.data.sprites.HOME_AVG_BYTES
 import app.pokihelp.core.data.sprites.SpriteProgress
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,6 +21,12 @@ class OfflineStatusTest {
     @Test fun allSaved() = assertEquals(
         OfflineStatus(OfflineIcon.Saved, "All saved · 58 MB", canDownload = false),
         offlineStatus(SpriteProgress(1580, 1580, 58 * mb, running = false)),
+    )
+
+    /** The measured sizes: 1.3 MB of pixel sprites, 16.4 MB more behind Download now. */
+    @Test fun pixelSpritesSavedOffersTheLargePicturesWithTheirSize() = assertEquals(
+        OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · 2 MB", canDownload = true, note = "Download now adds the large pictures, about 16 MB."),
+        offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 800 * HOME_AVG_BYTES)),
     )
 
     @Test fun allSavedWinsWhileThePassWindsDown() =
