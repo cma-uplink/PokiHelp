@@ -106,7 +106,6 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
     ) {
         val compact = LocalWidthClass.current == WidthClass.Compact
-        val narrow = LocalNarrowWindow.current
         val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
         Column(Modifier.padding(start = pad, top = pad, end = pad, bottom = 0.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { // the toggle row's own 48dp touch height supplies the rest
             Text(
@@ -114,7 +113,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
             )
-            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), if (narrow) PERCENT_NARROW else if (compact) PERCENT_COMPACT else PERCENT_BIG)
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus)
             Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -156,9 +155,14 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     }
 }
 
+/** The headline percentage's size for this window: 32sp, 26 on Compact, 22 on a narrow window. Pro mode uses it too (never smaller). */
+@Composable
+internal fun headlinePercentSp(): Int =
+    if (LocalNarrowWindow.current) PERCENT_NARROW else if (LocalWidthClass.current == WidthClass.Compact) PERCENT_COMPACT else PERCENT_BIG
+
 /** The headline percentage: [bigSp] (32, or 26 on Compact), or 18sp when the final text would not fit on one line. */
 @Composable
-private fun BigPercent(text: String, finalText: String, bigSp: Int) {
+internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
     val measurer = rememberTextMeasurer()
     val base = NumberStyle.copy(fontWeight = FontWeight.Medium)
     val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }

@@ -115,7 +115,8 @@ fun CalcScreen(
       if (PRO_MODE_READY) ProSwitchBar(Routes.CALC, onProGo) // P11
       state?.let {
         CalcContent(
-            it, vm, Modifier.weight(1f), onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
+            it, vm, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             onDeleteSaved = { row ->

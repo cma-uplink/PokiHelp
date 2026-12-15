@@ -115,5 +115,3 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
         }
     }
 }
-
-private fun Modifier.fillMaxSize() = fillMaxWidth().fillMaxHeight()

@@ -53,7 +53,10 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.defenseStat
 import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.feature.calc.BigPercent
 import app.pokihelp.feature.calc.CalcUiState
+import app.pokihelp.feature.calc.headlinePercentSp
 import app.pokihelp.feature.calc.HpRollBar
 import app.pokihelp.feature.calc.ItemOption
 import app.pokihelp.feature.calc.MetaSpeedRow
@@ -65,6 +68,16 @@ import app.pokihelp.feature.calc.rollGroups
 
 /** The six stats in table order, from a side's level-50 [stats]. */
 fun statCells(stats: Stats): List<Int> = Stat.entries.map { stats[it] }
+
+/**
+ * The stats a move uses, bold in the pro table: the attacker's attack stat and the defender's HP and defence stat; Foul Play
+ * ([TARGET_ATTACK]) attacks with the defender's Atk, so that cell is bold instead of the attacker's.
+ */
+fun statsInPlay(moveId: String, offense: Stat, defense: Stat, attacker: Boolean): Set<Stat> = when {
+    attacker -> if (moveId in TARGET_ATTACK) emptySet() else setOf(offense)
+    moveId in TARGET_ATTACK -> setOf(Stat.HP, defense, Stat.ATK)
+    else -> setOf(Stat.HP, defense)
+}
 
 /** "Garchomp: HP 183, Atk 182, Def 115, SpA 90, SpD 105, Spe 169", one spoken line per table row. */
 fun statsSpoken(name: String, stats: Stats): String = "$name: " + Stat.entries.joinToString(", ") { "${it.short} ${stats[it]}" }
@@ -87,7 +100,6 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val dense = LocalDenseTokens.current
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
-    val finalRange = formatRange(r.minPercent, r.maxPercent)
     Card(
         modifier.fillMaxWidth(), shape = PixelShapes.c8,
         colors = CardDefaults.cardColors(containerColor = c.primaryContainer, contentColor = c.onPrimaryContainer),
@@ -97,11 +109,12 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 headline(state.attacker.species.name, state.move.name, state.defender.species.name),
                 Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
             )
+            // The range keeps its normal headline size (pro mode never shrinks text); the row is laid out around it.
+            BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             FlowRow(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(formatRange(min, max), Modifier.semantics { contentDescription = "$finalRange of HP" }, style = MaterialTheme.pokiType.number22, softWrap = false)
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
                 Row(
                     Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" },
@@ -110,9 +123,9 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     PixelIcon(PixelIcons.bolt, null)
                     Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
                 }
+                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
             }
             HpRollBar(r, state.sitrus)
-            Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
             RollsList(rollGroups(r))
             state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -135,12 +148,12 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val rows = listOf(
-        Triple(state.attacker.species.name, state.attacker.stats, setOf(offenseStat(state.move))),
-        Triple(state.defender.species.name, state.defender.stats, setOf(Stat.HP, defenseStat(state.move))),
+        Triple(state.attacker.species.name, state.attacker.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = true)),
+        Triple(state.defender.species.name, state.defender.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = false)),
     )
     val cellGap = Spacing.xs
     val (namePx, cellPx) = remember(rows.map { it.first }, t, measurer, density) {
-        val name = rows.maxOf { measurer.measure(it.first, t.label, maxLines = 1).size.width }.toFloat()
+        val name = rows.maxOf { measurer.measure(it.first, t.body, maxLines = 1).size.width }.toFloat()
         val cell = measurer.measure("888", t.table14, maxLines = 1).size.width.toFloat()
         name + with(density) { Spacing.sm.toPx() } to cell + with(density) { cellGap.toPx() }
     }
@@ -152,14 +165,15 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                 // Header: the stat names over their columns.
                 Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
                     if (oneLine) Spacer(Modifier.width(nameW))
-                    Stat.entries.forEach { s -> Cell(s.short, t.label.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) }
+                    val header = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp).copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Stat.entries.forEach { s -> Cell(s.short, header) }
                 }
                 rows.forEach { (name, stats, used) ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Column(Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 2.dp).clearAndSetSemantics { contentDescription = statsSpoken(name, stats) }) {
-                        if (!oneLine) Text(name, style = t.label)
+                        if (!oneLine) Text(name, style = t.body)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            if (oneLine) Text(name, Modifier.width(nameW), style = t.label)
+                            if (oneLine) Text(name, Modifier.width(nameW), style = t.body)
                             Stat.entries.forEach { s ->
                                 Cell(stats[s].toString(), t.table14.copy(fontWeight = if (s in used) FontWeight.SemiBold else FontWeight.Normal))
                             }
@@ -193,8 +207,8 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
                     // The check marks the held item (never colour alone); an empty slot keeps the names aligned.
                     if (on) PixelIcon(PixelIcons.check, null, tint = c.primary) else Spacer(Modifier.size(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(o.name, style = MaterialTheme.typography.labelLarge, fontWeight = if (on) FontWeight.SemiBold else null)
-                        Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                        Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                        Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
                     Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
                 }
