@@ -42,10 +42,11 @@ private fun BattlePreview(dark: Boolean, narrow: Boolean) {
         CompositionLocalProvider(LocalNarrowWindow provides narrow) {
             Surface {
                 BoxWithConstraints(Modifier.padding(screenPadding())) {
-                    val asList = battleAsList(maxWidth, LocalDensity.current.fontScale)
+                    val width = maxWidth
+                    val asList = battleAsList(width, LocalDensity.current.fontScale)
                     Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
-                        MonGrid(data, st, maxWidth, asList) {}
-                        LiveCard(data, st, live, null, maxWidth, asList)
+                        MonGrid(data, st, width, asList) {}
+                        LiveCard(data, st, live, null, width, asList)
                     }
                 }
             }

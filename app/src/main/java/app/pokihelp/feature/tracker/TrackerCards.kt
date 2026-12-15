@@ -1,44 +1,31 @@
 package app.pokihelp.feature.tracker
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.RiskTag
 import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.ReasonList
 import kotlinx.coroutines.delay
 
@@ -49,25 +36,11 @@ const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed 
     "on the target it hurts most, and Protects 1 time in 4 when it can. In this model foes never switch or use status moves, " +
     "and most abilities are not counted."
 
-/** The screen's one source line (spec 8.0): a short row that opens where the percentages come from, or the Sample tag. */
+/** The screen's one source line (spec 8.0): the shared compact row, or the Sample tag. */
 @Composable
 internal fun SourceRow(usage: UsageFile?, doubles: Boolean) {
     val (label, text) = usageSource(usage, doubles) ?: return
-    if (label == SAMPLE_LABEL) { StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL); return }
-    var open by rememberSaveable { mutableStateOf(false) }
-    val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { open = true },
-        horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PixelIcon(PixelIcons.info, null)
-        Text(usageSourceShort(usage, doubles) ?: label, Modifier.weight(1f).semantics { contentDescription = "Source: $text" }, style = MaterialTheme.pokiType.body, color = dim)
-        PixelIcon(PixelIcons.chevronRight, null, tint = dim)
-    }
-    if (open) LogSheetFrame("Where the guesses come from", { open = false }) {
-        SourceLine(label, text, usage?.sourceUrl)
-        Text("Percentages are how often each set was used in those battles. What you log narrows them.", style = MaterialTheme.pokiType.body)
-    }
+    SourceLine(label, text, usage?.sourceUrl)
 }
 
 /** Said when there is no usage for the format. */

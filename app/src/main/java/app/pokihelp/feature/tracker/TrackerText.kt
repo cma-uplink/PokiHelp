@@ -190,10 +190,6 @@ fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean):
     return f.label to app.pokihelp.feature.pro.usageSourceText(f.label, format)
 }
 
-/** The same source in a few words, for a button: "Smogon · Nov 2026". */
-fun usageSourceShort(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean): String? =
-    (if (doubles) file?.doubles else file?.singles)?.let { "${file!!.label} · ${app.pokihelp.feature.pro.monthText(it.month)}" }
-
 /** "Garchomp: Choice Scarf, Rough Skin, Earthquake, Rock Slide · Speed 196-203"; null when nothing was seen. */
 fun factLine(data: GameData, speciesId: String, f: SeenFacts, speed: SpeedRange?): String? {
     val bits = buildList {

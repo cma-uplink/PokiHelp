@@ -276,11 +276,6 @@ class TrackerLogicTest {
         assertEquals("Trick Room", fieldName(FieldKey.TRICK_ROOM, ON))
     }
 
-    @Test fun theSourceButtonIsShort() {
-        assertEquals("Smogon · Nov 2026", usageSourceShort(MetaFixtures.usageFile(), true))
-        assertNull(usageSourceShort(null, true))
-    }
-
     // ---- Review fixes ----
 
     @Test fun c1ExactHpAfterAHitIsLoggedAsEntered() {
