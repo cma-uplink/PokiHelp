@@ -251,6 +251,7 @@ class TrackerViewModelTest {
         assertEquals("{broken", prefs.data.first()[key])
         vm.onStart()
         prefs.data.first { it[key] != "{broken" }
+        assertTrue(!vm.load.value!!.unreadable) // and the note goes
     }
 
     @Test fun theRoutesTeamWinsOverALeftoverSetUp() = runTest {

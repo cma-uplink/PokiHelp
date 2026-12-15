@@ -157,6 +157,11 @@ class TrackerViewModel(
         }
     }
 
+    private fun dropUnreadable() {
+        keepUnreadable = false
+        load.value = load.value?.copy(unreadable = false)
+    }
+
     private fun fresh(format: BattleFormat) = TrackerSession(id = newId(), startedAt = now(), format = format)
 
     private fun setSession(s: TrackerSession) {
@@ -303,7 +308,7 @@ class TrackerViewModel(
     fun onDiscard() {
         resumePrompt.value = false
         ideasOpen.value = false
-        keepUnreadable = false
+        dropUnreadable()
         val format = session?.format ?: BattleFormat.DOUBLES
         setSession(fresh(format))
         persist(clear = true)
@@ -329,7 +334,7 @@ class TrackerViewModel(
     fun onStart() {
         val s = session ?: return
         if (!canStart(s)) return
-        keepUnreadable = false // a new battle replaces an unreadable one
+        dropUnreadable() // a new battle replaces an unreadable one
         edit { it.copy(stage = TrackerStage.PREVIEW, startedAt = now(), setId = if (it.bestOf3) it.setId ?: newId() else null) }
     }
 
