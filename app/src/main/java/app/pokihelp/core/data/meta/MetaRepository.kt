@@ -43,13 +43,25 @@ class MetaRepository(
             state.value = if (d != null && (b == null || version(d) > version(b))) d else b
         }
 
-        /** UPDATED, UP_TO_DATE or FAILED for this file alone. */
-        suspend fun check(): UpdateResult {
-            val text = fetcher.fetch("$baseUrl/$name") ?: return UpdateResult.FAILED
-            val fresh = valid(text) ?: return UpdateResult.FAILED
+        /**
+         * UPDATED, UP_TO_DATE or FAILED for this file alone; never throws (but cancellation). The download runs outside
+         * [checkLock], so a slow body never blocks the other file or a second check; only the compare-and-write is locked.
+         */
+        suspend fun check(): UpdateResult = try {
+            val fresh = fetcher.fetch("$baseUrl/$name")?.let { text -> valid(text)?.let { text to it } }
+            if (fresh == null) UpdateResult.FAILED else checkLock.withLock { write(fresh.first, fresh.second) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            runCatching { tmp.delete() }
+            UpdateResult.FAILED
+        }
+
+        private fun write(text: String, fresh: T): UpdateResult {
             val current = state.value
             if (current != null && version(fresh) <= version(current)) return UpdateResult.UP_TO_DATE
             // Temp file then atomic replace, so a partial file is never loaded.
+            dir.mkdirs()
             tmp.writeText(text)
             Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             state.value = fresh
@@ -60,7 +72,7 @@ class MetaRepository(
     private val usageSlot = Slot("usage.json", ::parseUsageFile, ::usageProblems) { it.version }
     private val tournamentSlot = Slot("tournaments.json", ::parseTournamentFile, ::tournamentProblems) { it.version }
     private val lastCheckFile = File(dir, "last_check.txt")
-    private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes
+    private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes (held for writes only)
 
     val usage: StateFlow<UsageFile?> = usageSlot.state.asStateFlow()
     val tournaments: StateFlow<TournamentFile?> = tournamentSlot.state.asStateFlow()
@@ -75,27 +87,19 @@ class MetaRepository(
         _metaSource.value = brainMetaTeams(tournaments.value, null).second
     }
 
-    /** Both files, DataRepository rules: 6 h interval unless [force], temp file + atomic move, FAILED leaves data alone. */
+    /**
+     * Both files, DataRepository rules: 6 h interval unless [force], temp file + atomic move, FAILED leaves data alone. The
+     * files are checked independently, and the interval only starts once a check reached the server, so an offline start
+     * retries next time.
+     */
     suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(Dispatchers.IO) {
-        try {
-            checkLock.withLock { doCheck(force) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            runCatching { usageSlot.tmp.delete(); tournamentSlot.tmp.delete() }
-            UpdateResult.FAILED
-        }
-    }
-
-    private suspend fun doCheck(force: Boolean): UpdateResult {
-        val last = lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
-        if (!force && now() - last in 0 until DataRepository.CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
-        dir.mkdirs()
-        lastCheckFile.writeText(now().toString())
+        val last = runCatching { lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() }.getOrNull() ?: 0L
+        if (!force && now() - last in 0 until DataRepository.CHECK_INTERVAL_MS) return@withContext UpdateResult.SKIPPED_RECENT
         if (usage.value == null && tournaments.value == null) load()
         val results = listOf(usageSlot.check(), tournamentSlot.check())
         _metaSource.value = brainMetaTeams(tournaments.value, null).second
-        return when {
+        if (results.any { it != UpdateResult.FAILED }) runCatching { dir.mkdirs(); lastCheckFile.writeText(now().toString()) }
+        when {
             UpdateResult.UPDATED in results -> UpdateResult.UPDATED
             UpdateResult.FAILED in results -> UpdateResult.FAILED
             else -> UpdateResult.UP_TO_DATE

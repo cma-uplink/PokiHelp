@@ -11,7 +11,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.ListSerializer
+import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.domain.Stat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,12 +57,25 @@ data class MatchRecord(
     val replayId: String? = null,
 )
 
-// Defaults written, so a later change of a default never changes what a saved record or a hash means.
+// Defaults written, so a later change of a default never changes what a saved record means.
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** Short content hash of a team's six slots: SHA-1 of their canonical JSON (GameJson, encodeDefaults), first 12 hex chars. */
+/**
+ * Short content hash of a team's six slots: SHA-1 of their canonical JSON (GameJson), first 12 hex chars. Canonical = an
+ * explicit projection of the build fields (species, ability, item, nature, SP, moves), so a field added to [TeamSlot] later
+ * never changes the hash of a stored team. Empty slots count.
+ */
 fun teamHash(slots: List<TeamSlot>): String {
-    val text = json.encodeToString(ListSerializer(TeamSlot.serializer()), slots)
+    val canonical = buildJsonArray {
+        slots.forEach { s ->
+            addJsonArray {
+                add(s.speciesId); add(s.ability); add(s.item); add(s.nature.name)
+                addJsonArray { Stat.entries.forEach { add(s.sp[it]) } }
+                addJsonArray { s.moves.forEach { add(it) } }
+            }
+        }
+    }
+    val text = GameJson.encodeToString(JsonArray.serializer(), canonical)
     return MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
 }
 
@@ -75,14 +94,22 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
         .map { p -> decode(p[key])?.let { MatchLogState(newestFirst(it.matches), it.raw.size) } ?: MatchLogState(emptyList(), error = true) }
         // Never a corruption handler that resets: it would wipe every match. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(MatchLogState(emptyList(), error = true)) else throw it }
+        .flowOn(Dispatchers.Default) // up to 3,000 entries decode per change: off the main thread
 
-    /** Applies [change] to the readable matches and saves, newest first, capped; unreadable entries are written back after them. */
+    /**
+     * Applies [change] to the readable matches and saves, newest first, capped; unreadable entries are written back after them.
+     * False (and nothing saved) when the store can't be read or written, or when the cap would drop a record [change] added.
+     * Fields a newer app version wrote that this version doesn't know are not kept (same as TeamsStore).
+     */
     suspend fun update(change: (List<MatchRecord>) -> List<MatchRecord>): Boolean {
         var saved = false
         try {
             store.edit { p ->
                 val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
-                val kept = newestFirst(change(now.matches)).take((MAX_MATCHES - now.raw.size).coerceAtLeast(0))
+                val changed = newestFirst(change(now.matches))
+                val kept = changed.take((MAX_MATCHES - now.raw.size).coerceAtLeast(0))
+                val before = now.matches.mapTo(HashSet()) { it.id }
+                if (changed.drop(kept.size).any { it.id !in before }) return@edit // the new record would be dropped at once
                 val out = kept.map { json.encodeToJsonElement(MatchRecord.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true

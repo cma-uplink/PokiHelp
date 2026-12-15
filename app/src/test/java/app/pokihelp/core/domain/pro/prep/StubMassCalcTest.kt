@@ -14,7 +14,7 @@ import java.io.File
 
 class StubMassCalcTest {
     private val data = RealData.data
-    private val threats = threatSets(parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!, data, 10)
+    private val threats = threatSets(parseUsageFile(File("src/test/resources/meta/sample_usage.json").readText()).doubles!!, data, 10)
     private val mine = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "dragonclaw", "protect", null))
 
     @Test fun oneRowPerThreatInOrderBothWays() {
