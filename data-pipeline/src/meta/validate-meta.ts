@@ -127,7 +127,8 @@ export const readJson = <T>(f: string): T | null => {
 /**
  * Builds data/<name>, validates it, and writes data/<name> and app/src/main/assets/meta/<name> (only when that folder
  * exists: PT0 owns it) as decideWrites says. Versions are nextDataVersion(max(data, asset version), today), so they
- * always exceed the asset's. A failed build or validation exits non-zero with nothing written.
+ * always exceed the asset's. A failed build throws and a failed validation
+ * sets the exit code: both end the job red with nothing written for this file.
  */
 export async function publishMeta<T extends MetaFile>(name: string, build: (oldVersion: number | null) => Promise<T>, problems: (f: T) => string[]) {
   const out = repoPath(`data/${name}`);
@@ -140,7 +141,8 @@ export async function publishMeta<T extends MetaFile>(name: string, build: (oldV
   const p = problems(file);
   if (p.length) {
     console.error(`${name}: validation failed (${p.length}):\n` + p.slice(0, 50).join("\n"));
-    process.exit(1);
+    process.exitCode = 1; // not exit(): the same job may still publish another file
+    return;
   }
   const w = decideWrites(old, asset, hasAssetDir, file);
   if (!hasAssetDir) console.log(`app/src/main/assets/meta missing: data/${name} only.`);
