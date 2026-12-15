@@ -36,27 +36,30 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.components.pickNamePlacement
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.PokiTypography
-import app.pokihelp.core.data.Species
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Density
 
 /** Gap between the sprite, the text column and the value. */
 private val ROW_GAP = 10.dp
 
-/** 56dp row: 40dp sprite tile, small muted dex number, Inter 600 name, small type chips, optional inline value ("600 BST"). */
+/**
+ * 56dp row in three columns: 40dp sprite tile; small muted dex number, Inter 600 name and small type chips; and the value at
+ * the end, right-aligned. The value never wraps under the name: when the row is narrow for its text size, its label goes
+ * under the number instead ([valueStacks]), on every row of the list alike.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
-    forceTrailingBelow: Boolean = false,
     owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
@@ -64,14 +67,15 @@ fun PokemonListRow(
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Name styles, biggest first: the card title, then a 14sp bold body step.
-    val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold)) }
-    val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) {
-        rowMeasure(name, number, types, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0 else with(density) { (TRAILING_ICON + 4.dp).roundToPx() })
-    }
+    val styles = remember(t) { rowStyles(t) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
-        val trailingBelow = placement.below && trailingValue != null
+        val stacked = valueStacks(maxWidth.value, density.fontScale)
+        val style = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth) {
+            rowStyleIndex(
+                rowMeasure(name, number, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked),
+                constraints.maxWidth, density,
+            )
+        }
         Box(
             Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
@@ -86,14 +90,13 @@ fun PokemonListRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(number.toString(), Modifier.alignByBaseline(), style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
-                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start)
+                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[style], textAlign = TextAlign.Start)
                 }
                 // FlowRow: a second type wraps to its own line instead of being ellipsized.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 note?.invoke()
-                if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel, trailingIcon)
             }
-            if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel, trailingIcon)
+            if (trailingValue != null) TrailingValue(trailingValue, trailingLabel, trailingIcon, stacked)
         }
         // Last in the merged row, so TalkBack reads "..., owned".
         if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
@@ -110,75 +113,72 @@ private fun OwnedBadge(modifier: Modifier) = Box(
 
 private val OWNED_GOLD = Color(0xFFFFC83D)
 
-/** "600 BST" on one baseline: a small tabular value and its muted pixel label. */
+/** "600 BST" on one baseline, or the label (or the glyph) and the value on two right-aligned lines when [stacked]. */
 @Composable
-private fun TrailingValue(value: String, label: String?, icon: ImageVector?) {
+private fun TrailingValue(value: String, label: String?, icon: ImageVector?, stacked: Boolean) {
     val t = MaterialTheme.pokiType
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val number: @Composable (Modifier) -> Unit = { Text(value, it, style = t.table14, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
+    if (stacked) Column(horizontalAlignment = Alignment.End) {
         if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
-        Text(value, Modifier.alignByBaseline(), style = t.table14, fontWeight = FontWeight.Medium)
-        if (label != null) Text(label, Modifier.alignByBaseline(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        number(Modifier)
+        if (label != null) Text(label, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+    } else Row(horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
+        number(Modifier.alignByBaseline())
+        if (label != null) Text(label, Modifier.alignByBaseline(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     }
 }
 
 private val TRAILING_ICON = 16.dp
+private val TRAILING_GAP = 4.dp
 
-internal class RowMeasure(val widest: List<Int>, val numberPx: Int, val trailingPx: Int, val chipsPx: Int)
+/** Under this many dp per unit of font scale, a value beside its label leaves too little room for the name and two type chips. */
+private const val STACK_VALUE_DP = 260f
+
+/**
+ * Whether a list's value column puts the label under the value ("525" over "BST"). Decided from the row width and the text
+ * size only, never from a row's own text, so every row of a list gets the same column.
+ */
+fun valueStacks(rowDp: Float, fontScale: Float): Boolean = rowDp / fontScale < STACK_VALUE_DP
+
+/** Per name style, biggest first: [full] is the whole name on one line, [widest] its widest unbreakable piece. */
+internal class RowMeasure(val full: List<Int>, val widest: List<Int>, val numberPx: Int, val trailingPx: Int)
 
 internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
 
-internal fun rowMeasure(
-    name: String, number: Int, types: List<String>, trailingValue: String?, trailingLabel: String?,
-    t: PokiTypography, density: Density, measurer: TextMeasurer, trailingIconPx: Int = 0,
+private fun rowMeasure(
+    name: String, number: Int, trailingValue: String?, trailingLabel: String?,
+    t: PokiTypography, density: Density, measurer: TextMeasurer, icon: Dp, stacked: Boolean,
 ): RowMeasure {
-    val widest = rowStyles(t).map { st -> nameWords(name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
-    val numberPx = measurer.measure(number.toString(), t.table14, softWrap = false, maxLines = 1).size.width
-    // Value and label sit side by side, 4dp apart.
-    val trailingPx = if (trailingValue == null) 0 else trailingIconPx + measurer.measure(trailingValue, t.table14.copy(fontWeight = FontWeight.Medium), softWrap = false, maxLines = 1).size.width +
-        (trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width + with(density) { 4.dp.toPx() }.toInt() } ?: 0)
-    // Chip: uppercase pixel label plus 6dp padding, a 1dp border and 1dp spare each side (an honest upper bound); 6dp between chips.
-    val chipsPx = with(density) {
-        types.sumOf { measurer.measure(it.uppercase(), t.label, softWrap = false, maxLines = 1).size.width + 16.dp.toPx().toInt() } + 6.dp.toPx().toInt() * (types.size - 1).coerceAtLeast(0)
-    }
-    return RowMeasure(widest, numberPx, trailingPx, chipsPx)
+    fun width(s: String, st: TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width
+    val styles = rowStyles(t)
+    val gapPx = with(density) { TRAILING_GAP.roundToPx() }
+    val parts = listOfNotNull(
+        with(density) { icon.roundToPx() }.takeIf { it > 0 }, trailingValue?.let { width(it, t.table14.copy(fontWeight = FontWeight.Medium)) }, trailingLabel?.let { width(it, t.label) },
+    )
+    return RowMeasure(
+        styles.map { width(name, it) }, styles.map { st -> nameWords(name).maxOf { width(it, st) } }, width(number.toString(), t.table14),
+        trailingPx = if (trailingValue == null) 0 else if (stacked) parts.max() else parts.sum() + gapPx * (parts.size - 1),
+    )
 }
 
-/** Where the name and the value go in a row [rowPx] wide. [forceBelow] drops the value under the name for every row of a list. */
-internal fun rowPlacement(m: RowMeasure, rowPx: Int, density: Density, forceBelow: Boolean = false): NamePlacement {
-    // sprite + gap before the text column, gap before the trailing column, 8dp after the number.
-    val spritePx = with(density) { (Dense.listSprite + ROW_GAP).toPx() }.toInt()
-    val gapPx = with(density) { ROW_GAP.toPx() }.toInt()
-    val textPx = rowPx - spritePx
-    val numberGapPx = m.numberPx + with(density) { 8.dp.toPx() }.toInt()
-    val besideTextPx = textPx - m.trailingPx - gapPx
-    // The value drops under the name when the name or the chip row would not fit beside it.
-    return if (m.trailingPx > 0 && (forceBelow || m.chipsPx > besideTextPx)) pickNamePlacement(m.widest, -1, textPx - numberGapPx)
-    else pickNamePlacement(m.widest, besideTextPx - numberGapPx, textPx - numberGapPx)
-}
-
-/**
- * Whether the value goes under the name on any of the few rows most likely to need it (longest words, most type letters),
- * so a whole list can pick one placement from its widest rows instead of mixing both.
- */
-internal fun listNeedsTrailingBelow(
-    rows: List<Species>, rowPx: Int, trailingLabel: String, t: PokiTypography, density: Density, measurer: TextMeasurer, trailingValue: (Species) -> String,
-): Boolean {
-    fun longestWord(s: Species) = nameWords(s.name).maxOf { it.length }
-    fun typeChars(s: Species) = s.types.sumOf { it.length }
-    val candidates = (rows.sortedByDescending(::longestWord).take(8) + rows.sortedByDescending(::typeChars).take(8) +
-        rows.sortedByDescending { it.name.length }.take(8)).distinctBy { it.id }
-    return candidates.any {
-        rowPlacement(rowMeasure(it.name, it.num, it.types, trailingValue(it), trailingLabel, t, density, measurer), rowPx, density).below
-    }
+/** The biggest style that keeps the whole name on one line; else the biggest whose words all fit, and the name takes two lines. */
+internal fun rowStyleIndex(m: RowMeasure, rowPx: Int, density: Density): Int {
+    val gapPx = with(density) { ROW_GAP.roundToPx() }
+    val room = rowPx - with(density) { (Dense.listSprite + ROW_GAP + 8.dp).roundToPx() } - m.numberPx - if (m.trailingPx > 0) m.trailingPx + gapPx else 0
+    return firstFitting(m.full, room).takeIf { it >= 0 } ?: firstFitting(m.widest, room).takeIf { it >= 0 } ?: m.widest.lastIndex
 }
 
 @Composable
 internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
     PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), null, trailingValue = "600", trailingLabel = "BST", onClick = {})
     DashedDivider()
+    PokemonListRow(980, "Tatsugiri-Stretchy-Mega", listOf("Dragon", "Water"), null, trailingValue = "575", trailingLabel = "BST", onClick = {})
+    DashedDivider()
     PokemonListRow(727, "Incineroar", listOf("Fire", "Dark"), null, onClick = {}, owned = true)
     DashedDivider()
 }
 
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun RowNarrowLargeText() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
 @Preview(showBackground = true) @Composable private fun RowLight() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun RowDark() = PokiHelpTheme(darkTheme = true) { Surface { PokemonRowSamples() } }

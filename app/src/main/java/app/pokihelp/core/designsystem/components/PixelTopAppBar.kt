@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -45,7 +47,8 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: Ima
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
-            if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // M3 puts the title 16dp in; in a narrow window the content starts earlier, so the title moves with it.
+            if (title != null) Row(Modifier.offset(x = if (navigationIcon == null) screenPadding() - 16.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (titleIcon != null) VoxelIcon(titleIcon, null)
                 val measurer = rememberTextMeasurer()
                 val styles = MaterialTheme.pokiType.titleSteps

@@ -18,7 +18,7 @@ object Spacing {
 object Dense {
     val cardPad = 10.dp
     val cardPadNarrow = 8.dp
-    val cardGap = 6.dp
+    val cardGap = 8.dp
     val headerGap = 4.dp
     val rowMin = 48.dp
     val spriteRowMin = 56.dp

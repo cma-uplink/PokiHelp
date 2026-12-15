@@ -74,7 +74,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.listNeedsTrailingBelow
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.pokiType
@@ -240,21 +239,12 @@ fun DexContent(
         ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    val t = MaterialTheme.pokiType
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
 
     // Measured outside imePadding so the keyboard never flips the layout (and disposes the search field) mid-typing.
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Short windows (landscape phones): the filters scroll away with the list instead of eating the screen.
         val compact = LocalWidthClass.current == WidthClass.Compact
         val scrollHeader = dexHeaderScrolls(maxHeight.value) || compact
-        // One value placement for the whole list, decided from its widest rows.
-        val sortSpeed = f.sort == DexSort.SPEED
-        val rowPx = with(density) { ((maxWidth - pad * 2 - if (columns == 2) Spacing.lg else 0.dp) / columns).roundToPx() }
-        val trailingBelow = remember(species, rowPx, sortSpeed, t, density, measurer) {
-            listNeedsTrailingBelow(species, rowPx, if (sortSpeed) "SPE" else "BST", t, density, measurer) { (if (sortSpeed) it.baseStats.spe else it.baseStats.total).toString() }
-        }
         Column(Modifier.fillMaxSize().imePadding()) {
             PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
             if (!scrollHeader) header()
@@ -280,7 +270,7 @@ fun DexContent(
                         PokemonListRow(
                             s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
-                            trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST", forceTrailingBelow = trailingBelow,
+                            trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
                             owned = ownedKey(s) in owned,
                         )
                         DashedDivider()

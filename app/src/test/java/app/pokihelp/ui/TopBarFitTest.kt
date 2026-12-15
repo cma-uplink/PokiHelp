@@ -1,31 +1,40 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.designsystem.AppFonts
+import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pure logic "given these widths" tests: the widths are invented, so nothing here claims a real 320/360/411dp outcome (verified on a device). */
+/** The tab top bar, measured with the app's own fonts. Chrome text follows the font scale up to [ChromeMaxFontScale]. */
 class TopBarFitTest {
-    // Approximate dp widths: pixel-font 24sp ~ 17dp per char, 16sp ~ 11dp per char, plus 32dp padding.
-    private fun fit(width: Float, title: String, chip: Boolean = true): TopBarFit {
-        val core = 116f + (if (chip) 58f else 0f) + 10f + 44f + 16f + 4f
-        return topBarFit(width, core, 58f, 32f + 17f * title.length, 32f + 11f * title.length)
+    private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta")
+    private fun title(t: String, scale: Float) = AppFonts.inter(t, 19f, minOf(scale, ChromeMaxFontScale))
+    private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, minOf(scale, ChromeMaxFontScale))
+
+    @Test fun setupLabelNamesBoth() {
+        assertEquals("2v2 · M-D", battleSetupLabel(BattleFormat.DOUBLES, "M-D"))
+        assertEquals("1v1", battleSetupLabel(BattleFormat.SINGLES, null))
     }
 
-    @Test fun wideKeepsEverything() = assertEquals(TopBarFit(true, true), fit(600f, "STAT TIERS"))
-    @Test fun teamsAt411DropsSearchKeepsTitle() = assertEquals(TopBarFit(false, true), fit(411f, "TEAMS"))
-    @Test fun homeAt411KeepsAll() = assertEquals(TopBarFit(true, true), fit(411f, "HOME", chip = false))
-    @Test fun at360ShortTitlesShowWithoutSearch() {
-        for (t in listOf("HOME", "DEX", "CALC", "TEAMS", "META")) assertEquals(t, TopBarFit(false, true), fit(360f, t))
+    /** Title, the battle control and Settings, with 8dp to spare, so the title is never cut or dropped. */
+    @Test fun theNarrowBarAlwaysHasRoomForTheWholeTitle() {
+        for ((width, scale) in listOf(320 to 1.3f, 320 to 2f, 360 to 1f, 360 to 1.3f)) for (t in tabs) {
+            val pad = if (width < 360) 10f else 16f
+            val control = label(battleSetupLabel(BattleFormat.DOUBLES, "M-D"), scale) + 2 * 8 + 6 + 16
+            val used = pad + title(t, scale) + 16 + control + 4 + 48 + pad - 6
+            assertTrue("$t at $width/$scale uses $used", used + 8 <= width)
+        }
     }
-    @Test fun statTiersAt360HidesTitleAndSearchReturns() = assertEquals(TopBarFit(true, false), fit(360f, "STAT TIERS"))
-    @Test fun at320WithoutChipTitlesSurvive() {
-        for (t in listOf("HOME", "DEX", "CALC", "TEAMS", "META")) assertEquals(t, TopBarFit(false, true), fit(320f, t, chip = false))
-    }
-    @Test fun at320WithChipTitleHidesLast() = assertEquals(TopBarFit(true, false), fit(320f, "HOME"))
 
-    // Boundaries with explicit numbers: core 100, search 50, title rooms 120 (24sp) and 60 (16sp).
-    private fun b(w: Float) = topBarFit(w, 100f, 50f, 120f, 60f)
-    @Test fun everythingBoundary() { assertEquals(TopBarFit(true, true), b(270f)); assertEquals(TopBarFit(false, true), b(269f)) }
-    @Test fun smallTitleBoundary() { assertEquals(TopBarFit(false, true), b(160f)); assertEquals(TopBarFit(true, false), b(159f)) }
-    @Test fun searchBoundaryOnceTitleGone() { assertEquals(TopBarFit(true, false), b(150f)); assertEquals(TopBarFit(false, false), b(149f)) }
+    @Test fun everythingShowsOnARegularPhoneOnly() {
+        fun all(width: Float, t: String, scale: Float): Boolean {
+            val search = if (t == "Home") 0f else 52f
+            return topBarShowsAll(width, 16 + title(t, scale) + 16, search + 116 + 4 + maxOf(48f, label("M-D", scale) + 20) + 4 + 48 + 10)
+        }
+        for (t in tabs) assertTrue(t, all(411f, t, 1f))
+        for (t in tabs - "Home") { assertFalse(t, all(320f, t, 1.3f)); assertFalse(t, all(360f, t, 1f) && t == "Teams") }
+    }
 }
