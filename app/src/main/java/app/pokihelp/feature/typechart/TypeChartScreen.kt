@@ -228,7 +228,6 @@ private fun TypeTile(type: String, on: Boolean, single: Boolean, style: TextStyl
 }
 
 /** One card of result rows (×4 / ×2 / ½ / ¼ / ×0): badge, word and count, then the types. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<String>, modifier: Modifier) {
     val t = MaterialTheme.pokiType
@@ -255,7 +254,6 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResultRow(m: Double, word: String, types: List<String>, symbols: Boolean) = Row(
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),

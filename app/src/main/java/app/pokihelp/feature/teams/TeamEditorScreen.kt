@@ -645,7 +645,6 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
 }
 
 /** Wrapping chips for [list]; [spoken] names each for TalkBack (the row reads as one sentence), [after] draws a mark after a chip. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String, after: @Composable (TypeCoverage) -> Unit = {}) =
     TypeChipFlow(
@@ -658,7 +657,6 @@ private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String,
     }
 
 /** Types nobody is weak to, resists or is immune to: one wrapping row of small chips instead of tiles. Nothing when empty. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NeutralRow(types: List<String>) {
     if (types.isEmpty()) return
