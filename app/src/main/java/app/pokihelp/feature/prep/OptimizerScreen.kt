@@ -86,7 +86,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Gates the spread optimizer, vs the meta and KO odds (P3-P5) and their entry points. PT3 sets it to true in its last commit. */
-const val PREP_READY = false
+const val PREP_READY = true
 
 /** What the optimizer is set to and its last answer; kept across rotation. */
 class OptimizerState : ViewModel() {
