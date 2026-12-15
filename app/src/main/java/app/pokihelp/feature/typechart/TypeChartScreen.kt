@@ -1,99 +1,360 @@
 package app.pokihelp.feature.typechart
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelNumber
+import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
-import app.pokihelp.core.designsystem.components.WeaknessGroup
-import app.pokihelp.core.designsystem.components.weaknessLabel
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberFeedback
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.domain.multiplier
 
-/** Type chart sub-screen. The selection survives rotation; the lists are Serializable, so they save to the Bundle. */
+val TypeChartHelp = HelpTopic(
+    "Type chart",
+    listOf(
+        "Defending: pick one or two types to see what hits them hard and what they shrug off.",
+        "Attacking: pick one type to see what it hits hard.",
+        "The full chart shows every pairing: rows attack, columns defend. Tap a cell, row or column to trace it.",
+    ),
+    "Dragon + Ground (Garchomp) takes ×4 from Ice and ×0 from Electric.",
+)
+
+/** Matrix cell side; the cells touch, so any tap lands on one. The quick lookup above gives the same answers with 48dp targets. */
+private val CELL = 40.dp
+private val AXIS_W = 44.dp
+private val AXIS_H = 32.dp
+private val LINE = 1.dp
+private val TILE_H = 40.dp
+private val TILE_PAD = 6.dp
+
+/** Type chart sub-screen. Picks and the traced row/column survive rotation. */
 @Composable
 fun TypeChartScreen(chart: TypeChart, modifier: Modifier = Modifier) {
     var attackingMode by rememberSaveable { mutableStateOf(false) }
     var defending by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var attacking by rememberSaveable { mutableStateOf<String?>(null) }
+    var row by rememberSaveable { mutableIntStateOf(-1) }
+    var col by rememberSaveable { mutableIntStateOf(-1) }
     TypeChartContent(
-        chart, attackingMode, defending, attacking,
+        chart, attackingMode, defending, attacking, row, col,
         onMode = { attackingMode = it },
         onPick = { t -> if (attackingMode) attacking = toggleAttacking(attacking, t) else defending = toggleDefending(defending, t) },
+        // Tapping what is already traced clears it.
+        onTrace = { r, c -> if (r == row && c == col) { row = -1; col = -1 } else { row = r; col = c } },
         modifier = modifier,
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TypeChartContent(
-    chart: TypeChart, attackingMode: Boolean, defending: List<String>, attacking: String?,
-    onMode: (Boolean) -> Unit, onPick: (String) -> Unit, modifier: Modifier = Modifier,
+    chart: TypeChart, attackingMode: Boolean, defending: List<String>, attacking: String?, row: Int, col: Int,
+    onMode: (Boolean) -> Unit, onPick: (String) -> Unit, onTrace: (Int, Int) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val picker: @Composable (Modifier) -> Unit = { m ->
-        Column(m) {
-            SectionHeader(if (attackingMode) "Attacking type" else "Defending types", icon = VoxelIcons.types)
-            // PixelFilterChip: 48dp target, check icon + gold when picked, so the state is never color alone.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                ALL_TYPES.forEach { t -> PixelFilterChip(t, if (attackingMode) t == attacking else t in defending, { onPick(t) }) }
+    val pan = rememberScrollState() // shared by the column axis and every row, so they pan as one
+    val wide = LocalWidthClass.current != WidthClass.Compact
+    val gap = Modifier.padding(bottom = Spacing.md)
+    LazyColumn(
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
+    ) {
+        item(key = "mode") {
+            Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                SegmentedControl(listOf("Defending", "Attacking"), if (attackingMode) 1 else 0, { onMode(it == 1) }, Modifier.weight(1f))
+                HelpButton(TypeChartHelp)
             }
         }
-    }
-    val results: @Composable (Modifier) -> Unit = { m ->
-        Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SectionHeader(if (attackingMode) "Damage dealt" else "Damage taken", icon = VoxelIcons.shield)
-            val none = if (attackingMode) attacking == null else defending.isEmpty()
-            if (none) {
+        item(key = "lookup") {
+            val picked = if (attackingMode) listOfNotNull(attacking) else defending
+            if (wide) {
+                Row(gap, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    TypeGrid(picked, attackingMode, onPick, Modifier.weight(1f))
+                    ResultsCard(chart, attackingMode, picked, Modifier.weight(1f))
+                }
+            } else {
+                Column(gap, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    TypeGrid(picked, attackingMode, onPick, Modifier)
+                    ResultsCard(chart, attackingMode, picked, Modifier)
+                }
+            }
+        }
+        item(key = "matrix-title") {
+            Column(Modifier.padding(top = Spacing.sm)) {
+                SectionHeader("Full chart", icon = VoxelIcons.types)
                 Text(
-                    if (attackingMode) "Pick a type" else "Pick up to 2 types",
+                    "Rows attack, columns defend. Tap a cell, row or column to trace it.",
                     style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            } else {
-                val groups = if (attackingMode) attackingGroups(chart, attacking!!) else defendingGroups(chart, defending)
-                groups.forEach { (m2, types) ->
-                    WeaknessGroup(m2, types, word = if (attackingMode) attackWord(m2) else weaknessLabel(m2).second)
+            }
+        }
+        stickyHeader(key = "matrix-head") { MatrixHead(chart, row, col, pan, onTrace) }
+        items(ALL_TYPES.size, key = { "row-$it" }) { r -> MatrixRow(chart, r, row, col, pan, onTrace) }
+        item(key = "legend") { Legend(Modifier.padding(top = Spacing.md)) }
+    }
+}
+
+/** The quick-lookup picker: type tiles in as many columns as the widest name allows. Picked tiles are full colour, pressed in, with a check. */
+@Composable
+private fun TypeGrid(picked: List<String>, attackingMode: Boolean, onPick: (String) -> Unit, modifier: Modifier) {
+    val style = MaterialTheme.pokiType.label.scaledBy(11f / LabelSp)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = remember(style, density) { ALL_TYPES.maxOf { measurer.measure(it.uppercase(), style, softWrap = false).size.width } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(
+            if (attackingMode) "Pick the attacking type" else "Pick up to 2 defending types",
+            style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val tile = with(density) { widest.toDp() } + TILE_PAD * 2
+            val cols = gridColumns(maxWidth.value, tile.value, Spacing.sm.value)
+            Column {
+                ALL_TYPES.chunked(cols).forEach { chunk ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        chunk.forEach { t -> TypeTile(t, t in picked, style, Modifier.weight(1f)) { onPick(t) } }
+                        repeat(cols - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
     }
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+}
+
+@Composable
+private fun TypeTile(type: String, on: Boolean, style: TextStyle, modifier: Modifier, onClick: () -> Unit) {
+    val tc = LocalPokiTypeColors.current[type]
+    val ink = if (on) tc.onChip else tc.onTint
+    PixelSurface(
+        modifier, shape = PixelShapes.c2, color = if (on) tc.chip else tc.tint, contentColor = ink,
+        border = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+        shadow = 2.dp, pressed = on, onClick = onClick, role = Role.Checkbox, tileHeight = TILE_H,
+        toggleState = ToggleableState(on), glow = on, feedback = Feedback.Select,
     ) {
-        SegmentedControl(listOf("Defending", "Attacking"), if (attackingMode) 1 else 0, { onMode(it == 1) }, Modifier.fillMaxWidth())
-        if (LocalWidthClass.current == WidthClass.Compact) {
-            picker(Modifier)
-            results(Modifier)
+        Text(
+            type.uppercase(), Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD).semantics { contentDescription = type },
+            style = style, color = ink, softWrap = false, maxLines = 1,
+        )
+        if (on) {
+            // A corner badge, so the check never takes width from the name.
+            PixelSurface(
+                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp), shape = PixelShapes.c2,
+                color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, role = null, feedback = null,
+            ) { PixelIcon(PixelIcons.check, null, Modifier.padding(1.dp), size = 14.dp) }
+        }
+    }
+}
+
+/** One card of result rows (×4 / ×2 / ½ / ¼ / ×0): badge, word and count, then the types. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<String>, modifier: Modifier) {
+    val t = MaterialTheme.pokiType
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    PixelCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        FlowRow(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (attackingMode) "Damage dealt by" else "Damage taken by", style = t.cardTitle)
+            picked.forEach { TypeChip(it, size = ChipSize.Sm) }
+        }
+        if (picked.isEmpty()) {
+            Text(if (attackingMode) "Pick a type to see what it hits hard." else "Pick one or two types to see what hurts them.", style = t.body, color = muted)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                picker(Modifier.weight(1f))
-                results(Modifier.weight(1f))
+            val groups = if (attackingMode) attackingGroups(chart, picked[0]) else defendingGroups(chart, picked)
+            groups.forEachIndexed { i, (m, types) ->
+                if (i > 0) DashedDivider()
+                ResultRow(m, if (attackingMode) attackWord(m) else defendWord(m), types)
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ResultRow(m: Double, word: String, types: List<String>) = Row(
+    Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
+    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+) {
+    MultiplierBadge(m)
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text("$word · ${types.size}", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            types.forEach { TypeChip(it, size = ChipSize.Sm) }
+        }
+    }
+}
+
+/** Sticky: what the trace shows, then the defending axis (pans with the rows). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MatrixHead(chart: TypeChart, row: Int, col: Int, pan: ScrollState, onTrace: (Int, Int) -> Unit) {
+    val t = MaterialTheme.pokiType
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(top = Spacing.xs)) {
+        FlowRow(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            when {
+                row >= 0 && col >= 0 -> {
+                    val m = multiplier(chart, ALL_TYPES[row], listOf(ALL_TYPES[col]))
+                    TypeChip(ALL_TYPES[row], size = ChipSize.Sm)
+                    Text("hits", style = t.body)
+                    TypeChip(ALL_TYPES[col], size = ChipSize.Sm)
+                    MultiplierBadge(m, small = true)
+                    Text(attackWord(m), style = t.body)
+                }
+                row >= 0 -> Text(rowSummary(chart, ALL_TYPES[row]), style = t.body)
+                col >= 0 -> Text(columnSummary(chart, ALL_TYPES[col]), style = t.body)
+                else -> Text("Tap a cell to trace it", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(Modifier.background(MaterialTheme.colorScheme.outlineVariant)) {
+            Spacer(Modifier.size(AXIS_W + LINE, AXIS_H))
+            Row(Modifier.horizontalScroll(pan), horizontalArrangement = Arrangement.spacedBy(LINE)) {
+                ALL_TYPES.forEachIndexed { i, type -> AxisTile(type, "defending", i == col, Modifier.size(CELL, AXIS_H)) { onTrace(-1, i) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatrixRow(chart: TypeChart, r: Int, row: Int, col: Int, pan: ScrollState, onTrace: (Int, Int) -> Unit) {
+    val atk = ALL_TYPES[r]
+    val tracing = row >= 0 || col >= 0
+    Row(Modifier.background(MaterialTheme.colorScheme.outlineVariant).padding(top = LINE)) {
+        AxisTile(atk, "attacking", r == row, Modifier.size(AXIS_W, CELL)) { onTrace(r, -1) }
+        Spacer(Modifier.width(LINE))
+        Row(Modifier.horizontalScroll(pan), horizontalArrangement = Arrangement.spacedBy(LINE)) {
+            ALL_TYPES.forEachIndexed { c, def ->
+                val m = multiplier(chart, atk, listOf(def))
+                Cell(m, dim = tracing && r != row && c != col, picked = r == row && c == col, "$atk on $def: ${multiplierSpoken(m)}, ${attackWord(m).lowercase()}") { onTrace(r, c) }
+            }
+        }
+    }
+}
+
+/** A type-coloured axis label ("FIR"); a primary frame while its row or column is traced. */
+@Composable
+private fun AxisTile(type: String, role: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val tc = LocalPokiTypeColors.current[type]
+    val fire = rememberFeedback()
+    Box(
+        modifier.background(tc.chip).then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { fire(Feedback.Select); onClick() }
+            .semantics { contentDescription = "$type $role"; selected = on },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(typeAbbr(type), style = MaterialTheme.pokiType.label.scaledBy(11f / LabelSp), color = tc.onChip, softWrap = false, maxLines = 1)
+    }
+}
+
+/** One matrix cell: multiplier colour and numeral ("2", "½", "0"; blank for ×1); dimmed when the trace is elsewhere. */
+@Composable
+private fun Cell(m: Double, dim: Boolean, picked: Boolean, spoken: String, onClick: () -> Unit) {
+    val (bg, fg) = multiplierColors(m)
+    val scrim = MaterialTheme.colorScheme.background.copy(alpha = 0.6f)
+    val fire = rememberFeedback()
+    Box(
+        Modifier.size(CELL).background(bg)
+            .drawWithContent { drawContent(); if (dim) drawRect(scrim) }
+            .then(if (picked) Modifier.border(2.dp, MaterialTheme.colorScheme.primary) else Modifier)
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { fire(Feedback.Select); onClick() }
+            .semantics { contentDescription = spoken; selected = picked },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (m != 1.0) PixelNumber(cellText(m), fg, capHeight = 10.sp)
+    }
+}
+
+private fun cellText(m: Double): String = when (m) { 0.5 -> "½"; 0.25 -> "¼"; else -> m.toInt().toString() }
+
+/** What each colour means, with the same badges as the results. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Legend(modifier: Modifier) = FlowRow(
+    modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    listOf(2.0 to "Super effective", 0.5 to "Not very effective", 0.0 to "No effect", 1.0 to "Neutral (blank)").forEach { (m, word) ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MultiplierBadge(m, small = true)
+            Text(word, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -101,8 +362,8 @@ fun TypeChartContent(
 // Preview-only chart: two rows are enough to show the groups.
 private val previewChart: TypeChart = mapOf("Ice" to mapOf("Dragon" to 2.0, "Ground" to 2.0), "Electric" to mapOf("Ground" to 0.0))
 
-@Preview(showBackground = true, heightDp = 1100) @Composable private fun TypeChartDefendingLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { TypeChartContent(previewChart, false, listOf("Dragon", "Ground"), null, {}, {}) }
+@Preview(showBackground = true, heightDp = 1400) @Composable private fun TypeChartDefendingLight() = PokiHelpTheme(darkTheme = false) {
+    Surface { TypeChartContent(previewChart, false, listOf("Dragon", "Ground"), null, 3, 4, {}, {}, { _, _ -> }) }
 }
-@Preview(showBackground = true, heightDp = 1100, widthDp = 320, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun TypeChartEmptyDarkNarrow() =
-    PokiHelpTheme(darkTheme = true) { Surface { TypeChartContent(previewChart, true, emptyList(), null, {}, {}) } }
+@Preview(showBackground = true, heightDp = 1400, widthDp = 320, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun TypeChartEmptyDarkNarrow() =
+    PokiHelpTheme(darkTheme = true) { Surface { TypeChartContent(previewChart, true, emptyList(), null, -1, -1, {}, {}, { _, _ -> }) } }

@@ -12,8 +12,8 @@ import org.junit.Test
 class MatchFinderLogicTest {
     private val data = RealData.data
     private val roster = calcRoster(data)
-    private fun find(types: List<String>, mode: FinderMode, abilities: Boolean = true, owned: Set<String> = emptySet(), sort: FinderSort = FinderSort.NUMBER) =
-        findByMatchup(data, roster, types, mode, abilities, owned, sort)
+    private fun find(types: List<String>, mode: FinderMode, abilities: Boolean = true, owned: Set<String> = emptySet(), ownedFirst: Boolean = false) =
+        findByMatchup(data, roster, types, mode, abilities, owned, ownedFirst)
     private fun List<FinderRow>.ids() = map { it.species.id }
 
     @Test fun routeArgumentsKeepKnownTypesInOrderAndDefaultTheMode() {
@@ -49,7 +49,8 @@ class MatchFinderLogicTest {
         val on = find(listOf("Ground"), FinderMode.IMMUNE)
         val rotom = on.first { it.species.id == "rotomwash" }
         assertEquals("Levitate", rotom.ability)
-        assertEquals("Ground ×0 · Immune with Levitate", finderLine(rotom, FinderMode.IMMUNE))
+        assertEquals("Levitate: immune to Ground", finderReason(rotom))
+        assertEquals(setOf("Ground"), rotom.changed)
         assertEquals("Earth Eater", on.first { it.species.id == "orthworm" }.ability)
         assertNull("Flying needs no ability", on.first { it.species.id == "corviknight" }.ability)
         val off = find(listOf("Ground"), FinderMode.IMMUNE, abilities = false)
@@ -62,17 +63,40 @@ class MatchFinderLogicTest {
         assertTrue("rotomwash" in find(listOf("Ground"), FinderMode.WEAK, abilities = false).ids())
     }
 
-    @Test fun sortsOwnedFirstByNumberOrByBst() {
+    @Test fun sortsOwnedFirstThenByBst() {
         val owned = setOf("garchomp", "charizard") // a Mega is owned through its base species
-        val rows = find(listOf("Electric"), FinderMode.IMMUNE, owned = owned, sort = FinderSort.OWNED)
+        val rows = find(listOf("Electric"), FinderMode.IMMUNE, owned = owned, ownedFirst = true)
         assertTrue(rows.first().owned)
-        assertEquals("garchomp", rows.first().species.id)
+        assertEquals("highest BST owned first: the Mega counts as owned", "garchompmega", rows.first().species.id)
         val firstNotOwned = rows.indexOfFirst { !it.owned }
         assertTrue(rows.drop(firstNotOwned).none { it.owned })
-        val byNum = find(listOf("Electric"), FinderMode.IMMUNE, sort = FinderSort.NUMBER)
-        assertEquals(byNum.map { it.species.num }.sorted(), byNum.map { it.species.num })
-        val byBst = find(listOf("Electric"), FinderMode.IMMUNE, sort = FinderSort.BST)
+        val byBst = find(listOf("Electric"), FinderMode.IMMUNE, owned = owned)
         assertEquals(byBst.map { -it.species.baseStats.total }.sorted(), byBst.map { -it.species.baseStats.total })
         assertTrue(find(listOf("Ground"), FinderMode.IMMUNE, owned = owned).first { it.species.id == "charizardmegay" }.owned)
+    }
+
+    @Test fun groupsBestMatchFirstAndExplainEachRow() {
+        val resist = groupFinderRows(find(listOf("Fire"), FinderMode.RESIST), FinderMode.RESIST)
+        assertEquals("immune, then ¼, then ½", listOf(0.0, 0.25, 0.5), resist.map { it.multiplier })
+        assertTrue(resist.all { g -> g.rows.all { matchStrength(it, FinderMode.RESIST) == g.multiplier } })
+        val weak = groupFinderRows(find(listOf("Ground"), FinderMode.WEAK), FinderMode.WEAK)
+        assertEquals("×4 first", listOf(4.0, 2.0), weak.map { it.multiplier })
+        assertTrue("heatran" in weak.first().rows.ids())
+        // Two types: a row sits in the group of its weakest resist.
+        val two = find(listOf("Fire", "Water"), FinderMode.RESIST)
+        val dragon = two.first { it.species.id == "dragonite" }
+        assertEquals(0.5, matchStrength(dragon, FinderMode.RESIST), 0.0)
+        assertEquals("Dragon/Flying: resists Fire ×½, resists Water ×½", finderReason(dragon))
+        assertEquals("Fire/Steel: weak to Ground ×4", finderReason(weak.first().rows.first { it.species.id == "heatran" }))
+        assertEquals(listOf("Immune", "Double resist", "Resist", "Weak", "Very weak"), listOf(0.0, 0.25, 0.5, 2.0, 4.0).map(::groupTitle))
+        assertTrue(groupFinderRows(emptyList(), FinderMode.RESIST).isEmpty())
+    }
+
+    @Test fun sentenceBlanksReadNaturally() {
+        assertEquals("pick types", typesPhrase(emptyList()))
+        assertEquals("Ground", typesPhrase(listOf("Ground")))
+        assertEquals("Fire and Water", typesPhrase(listOf("Fire", "Water")))
+        assertEquals("Fire, Water and Ice", typesPhrase(listOf("Fire", "Water", "Ice")))
+        assertEquals(listOf("resist", "are immune to", "are weak to"), FinderMode.entries.map { it.phrase })
     }
 }

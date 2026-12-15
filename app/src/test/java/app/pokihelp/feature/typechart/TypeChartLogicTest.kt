@@ -43,4 +43,21 @@ class TypeChartLogicTest {
         assertEquals("Not very effective", attackWord(0.5))
         assertEquals("No effect", attackWord(0.0))
     }
+
+    @Test fun wordsAbbreviationsAndSummaries() {
+        assertEquals("Neutral", attackWord(1.0))
+        assertEquals(listOf("Very weak", "Weak", "Resists", "Strongly resists", "Immune"), listOf(4.0, 2.0, 0.5, 0.25, 0.0).map(::defendWord))
+        val abbrs = app.pokihelp.core.domain.ALL_TYPES.map(::typeAbbr)
+        assertEquals("every axis label is unique", 18, abbrs.toSet().size)
+        assertEquals("FIG", typeAbbr("Fighting"))
+        assertEquals("Fire attacking: ×2 on 4 · ×½ on 4", rowSummary(chart, "Fire"))
+        assertEquals("Normal defending: ×2 from 1 · ×0 from 1", columnSummary(chart, "Normal"))
+    }
+
+    @Test fun pickerColumnsNeverCutAName() {
+        assertEquals(4, gridColumns(379f, 74f, 8f)) // 411dp phone: 4 × 74 + 3 × 8 = 320
+        assertEquals(3, gridColumns(300f, 89f, 8f)) // 320dp at font 1.3
+        assertEquals(2, gridColumns(200f, 120f, 8f)) // nothing fits: still two
+        assertEquals(9, gridColumns(1000f, 90f, 8f))
+    }
 }
