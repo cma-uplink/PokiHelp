@@ -355,10 +355,14 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         launchSingleTop = true
         restoreState = true
     }
-    // The pro switch bar (Calc, Tiers, Tracker), RESUMED-guarded. A tool already under this one is popped back to, else the
-    // saved stack [Calc, Speed] would bring Tiers back on "Calc"; otherwise a top-level switch that keeps each tool's state.
+    // The pro switch bar (Calc, Tiers, Tracker), RESUMED-guarded: always lands on the tool itself, each with its own saved state.
     fun goTool(entry: NavBackStackEntry, r: String) {
-        if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !nav.popBackStack(r, inclusive = false)) goTop(r)
+        if (!entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val tool = if (r == Routes.tracker()) Routes.TRACKER else r // popping matches the pattern, whatever team it was opened with
+        // Tiers pushed on top of Calc (Calc's own chip): go back down to Calc, keeping Tiers' state for its own next visit.
+        if (nav.popBackStack(tool, inclusive = false, saveState = true)) return
+        goTop(r)
+        nav.popBackStack(tool, inclusive = false) // a restored stack can be [Calc, Tiers]: drop what sits above the tool
     }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }

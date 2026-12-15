@@ -89,7 +89,7 @@ fun statsSpoken(name: String, stats: Stats): String = "$name: " + Stat.entries.j
 fun statsRowFitsOneLine(namePx: Float, cellPx: Float, availablePx: Float): Boolean = namePx + Stat.entries.size * cellPx <= availablePx
 
 /**
- * Pro mode result card (spec 8.10): range, KO badge and speed line in one wrapping row, then the bar, HP numbers and the
+ * Pro mode result card (spec 8.10): the range at its normal size, then KO badge, speed and HP numbers in one wrapping row, the bar and the
  * 16 rolls always shown. Notes that change what the number means (accuracy, applied effects, warnings) stay.
  */
 @OptIn(ExperimentalLayoutApi::class)
