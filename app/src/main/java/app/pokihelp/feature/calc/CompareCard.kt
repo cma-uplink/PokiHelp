@@ -300,9 +300,9 @@ private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
     val gap = Arrangement.spacedBy(Rhythm.block)
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
         Column(Modifier.clearAndSetSemantics { heading(); contentDescription = "What's different" }, verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
-            if (!wide) title(Modifier)
+            title(Modifier) // its own line: beside the badges it would wrap in the narrow label column
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
-                if (wide) title(Modifier.weight(LABEL_WEIGHT))
+                if (wide) Spacer(Modifier.weight(LABEL_WEIGHT))
                 Row(Modifier.weight(1f)) { SideBadge("A") }
                 Row(Modifier.weight(1f)) { SideBadge("B") }
             }
