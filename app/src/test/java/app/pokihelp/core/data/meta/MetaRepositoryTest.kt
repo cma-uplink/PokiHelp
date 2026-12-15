@@ -100,6 +100,23 @@ class MetaRepositoryTest {
         assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate())
     }
 
+    @Test fun anOfflineCheckDoesNotStartTheSixHourWait() = runTest {
+        val r = repo().apply { load() }
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate()) // nothing served
+        assertFalse(dir.resolve("last_check.txt").exists())
+        served["usage.json"] = usageText(usageFile(version = 2))
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate()) // retried at once; usage updates although tournaments still fail
+        assertEquals(2L, r.usage.value!!.version)
+        assertEquals(UpdateResult.SKIPPED_RECENT, r.checkForUpdate())
+    }
+
+    @Test fun unsafeLinksInADownloadAreDropped() = runTest {
+        val r = repo().apply { load() }
+        served["usage.json"] = usageText(usageFile(version = 2)).replace("https://www.smogon.com/stats/2026-11/", "intent://evil")
+        r.checkForUpdate()
+        assertEquals("", r.usage.value!!.sourceUrl)
+    }
+
     @Test fun threatIdsUseRealUsageRanksElseTheSampleOrder() = runTest {
         val data = RealData.data
         val r = repo().apply { load() }
@@ -111,9 +128,9 @@ class MetaRepositoryTest {
     }
 
     @Test fun anyRealPipelineFileBeatsTheBundledSampleFixtures() = runTest {
-        // The real assets: version 0, so the pipeline's first file (version >= 1) always replaces them.
-        bundledUsage = File("src/main/assets/meta/usage.json").readText()
-        bundledTours = File("src/main/assets/meta/tournaments.json").readText()
+        // PT0's Sample fixtures (kept as test resources): version 0, so the pipeline's first file (version >= 1) replaces them.
+        bundledUsage = File("src/test/resources/meta/sample_usage.json").readText()
+        bundledTours = File("src/test/resources/meta/sample_tournaments.json").readText()
         val r = repo().apply { load() }
         assertEquals("Sample", r.usage.value!!.label)
         served["usage.json"] = usageText(usageFile(label = "Smogon", version = 1))

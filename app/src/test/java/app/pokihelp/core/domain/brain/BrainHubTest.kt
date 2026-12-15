@@ -60,6 +60,12 @@ class BrainHubTest {
         assertEquals(listOf("1st · Cup"), second.context.metaTeams.map { it.name })
     }
 
+    @Test fun metaTeamsTheDataCantUseAreDropped() = runBlocking {
+        val bad = MetaTeam("Bad", listOf(app.pokihelp.core.data.TeamSlot("missingno")))
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta + bad))
+        assertEquals(meta, hub.brains(data).first().context.metaTeams)
+    }
+
     @Test fun failingSourcesFallBackToDoublesAndNoMetaTeams() = runBlocking {
         val hub = BrainHub(
             flowOf(CollectionState(emptyList(), error = true)),

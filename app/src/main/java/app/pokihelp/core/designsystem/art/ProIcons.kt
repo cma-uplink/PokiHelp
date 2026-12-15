@@ -36,6 +36,11 @@ object ProIcons {
         hd("sheet", shape(22, 28) { x, y -> x - y < 14 && !(y in listOf(12, 17, 22) && x in 4..17) && !(x == 13 && y <= 8) && !(y == 8 && x >= 13) }, VoxelIcons.CREAM)
     }
 
+    /** Match log: three logged rows, each a square bullet and a bar. */
+    val matchLog: ImageVector by lazy {
+        hd("match-log", shape(26, 24) { x, y -> (y % 9) <= 5 && (x <= 5 || x >= 8) }, VoxelIcons.INDIGO)
+    }
+
     /** Pro drills: a dumbbell, outer and inner plates on a bar. */
     val drill: ImageVector by lazy {
         hd("drill", shape(28, 20) { x, y ->
