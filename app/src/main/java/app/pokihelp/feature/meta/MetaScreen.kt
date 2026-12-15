@@ -62,7 +62,7 @@ import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 
 /** Gates the Meta tab and the tournament screen (P1, P2). PT5 sets it to true in its last commit. */
-const val META_READY = false
+const val META_READY = true
 
 val META_TABS = listOf("Usage", "Movers", "Teams", "Watchlist")
 const val LADDER_NOTE = "From Pokémon Showdown ladder battles, not in-game ranked."
