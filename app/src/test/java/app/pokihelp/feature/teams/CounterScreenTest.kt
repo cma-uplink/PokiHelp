@@ -1,10 +1,21 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.SpreadShare
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.damage.DamageResult
 import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,23 +25,90 @@ class CounterScreenTest {
     private val roster = attackerRoster(data, calcRoster(data))
     private val teams = listOf(teamOf(weavileSlot).copy(id = "a", name = "A"), teamOf(snorlaxSlot).copy(id = "b", name = "B"))
 
-    @Test fun stateDefaultsToTheFirstTeamAndFollowsTheChoice() {
-        val s = buildCounterState(data, "garchomp", teams, teamId = null, doubles = true, roster = roster)
+    /** Garchomp's usage: Choice Scarf first, an unknown item dropped, a Jolly spread, Earthquake and friends. */
+    private val chompMon = UsageMon(
+        id = "garchomp", rank = 1, usage = 0.4,
+        abilities = listOf(Share("roughskin", 0.7), Share("sandveil", 0.3)),
+        items = listOf(Share("lifeorb", 0.3), Share("choicescarf", 0.5), Share("notanitem", 0.1)),
+        moves = listOf(Share("earthquake", 1.0), Share("dragonclaw", 0.9), Share("rockslide", 0.8), Share("protect", 0.6)),
+        spreads = listOf(SpreadShare("Jolly:2/32/0/0/0/32", 0.4)), teammates = emptyList(),
+    )
+    private val format = UsageFormat("f", "Reg M-C", "2026-11", 1630, 1000, listOf("2026-11"), pokemon = listOf(chompMon))
+    private val usage = UsageFile(1, 1, "now", "Smogon", "Smogon usage", "https://www.smogon.com/stats/", doubles = format, singles = format)
+
+    private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage)
+
+    @Test fun theThreatStartsAsItsTopRealSetAndTheTeamDefaultsToTheFirst() {
+        val s = state(CounterChoice("garchomp", null))
         assertEquals("a", s.team!!.id)
         assertEquals(listOf("weavile"), s.rows.map { it.species.id })
-        assertEquals("b", buildCounterState(data, "garchomp", teams, "b", true, roster).team!!.id)
-        val none = buildCounterState(data, "notamon", teams, null, true, roster)
+        assertTrue(s.fromUsage)
+        assertFalse(s.edited)
+        assertEquals("choicescarf", s.build!!.item)
+        assertEquals(Nature.JOLLY, s.build!!.nature)
+        assertEquals(listOf("choicescarf", "lifeorb"), s.items.map { it.first.id }) // most used first, unknown dropped
+        assertEquals(0.7, s.abilityShares.getValue("roughskin"), 1e-9)
+        assertEquals("b", state(CounterChoice("garchomp", "b")).team!!.id)
+        val none = state(CounterChoice("notamon", null))
         assertNull(none.threat)
         assertTrue(none.rows.isEmpty())
     }
 
-    @Test fun linesReadPlainly() {
-        val row = buildCounterState(data, "garchomp", teams, null, true, roster).rows.single()
-        assertTrue(dealtLine(row.dealt).startsWith("Triple Axel: "))
-        assertTrue(dealtLine(row.dealt).endsWith(" · OHKO"))
-        assertTrue(takenLine(row.taken).startsWith("Takes "))
-        assertEquals("No damaging move it can use", dealtLine(null))
-        assertEquals("Takes no damage", takenLine(null))
+    @Test fun anEditedBuildDrivesTheVerdicts() {
+        val top = state(CounterChoice("garchomp", null))
+        val slow = top.build!!.copy(item = null, nature = Nature.BRAVE, sp = Stats(32, 32, 0, 0, 0, 0))
+        val s = state(CounterChoice("garchomp", null, build = slow))
+        assertTrue(s.edited)
+        assertEquals(slow, s.build)
+        assertTrue(s.rows.single().threatSpeed < top.rows.single().threatSpeed)
+    }
+
+    @Test fun compareRunsEveryRowAgainWithItemB() {
+        val s = state(CounterChoice("garchomp", "a", compare = true, itemB = "lifeorb"))
+        assertEquals(s.rows.size, s.rowsB.size)
+        val a = s.rows.single()
+        val b = s.rowsB.single()!!
+        assertEquals(a.index, b.index)
+        assertTrue(a.threatSpeed > b.threatSpeed) // the Scarf counts; Life Orb does not
+        assertTrue(b.taken!!.damage.max > a.taken!!.damage.max) // Life Orb hits harder
+        assertTrue(state(CounterChoice("garchomp", "a")).rowsB.isEmpty())
+    }
+
+    @Test fun aQuickTeamUsesTopSetsAndShowsWithNoSavedTeams() {
+        val s = state(CounterChoice("weavile", QUICK_TEAM_ID, quick = listOf("garchomp", "snorlax")), saved = emptyList())
+        assertEquals(QUICK_TEAM_ID, s.team!!.id)
+        assertEquals(2, s.quickCount)
+        assertEquals("choicescarf", s.team!!.slots.first { it.speciesId == "garchomp" }.item)
+        assertEquals(setOf("garchomp", "snorlax"), s.rows.map { it.species.id }.toSet())
+        assertTrue(state(CounterChoice("weavile", null), saved = emptyList()).teams.isEmpty())
+    }
+
+    @Test fun verdictsReadLikeACalc() {
+        val eq = data.movesById.getValue("earthquake")
+        fun hit(pct: Int, ko: KoResult?, uses: Int?) = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { pct * 2 }, 200, 1.0))), ko, uses)
+        assertEquals("Survives Earthquake 62.0–62.0% · 2HKO", takenVerdict(hit(62, KoResult(2, 1.0), 2)))
+        assertEquals("May fall to Earthquake 95.0–95.0% · 37.5% OHKO · likely KO in 2 uses", takenVerdict(hit(95, KoResult(1, 0.375), 2)))
+        assertEquals("Falls to Earthquake 120.0–120.0% · OHKO", takenVerdict(hit(120, KoResult(1, 1.0), 1)))
+        assertEquals("Takes no damage", takenVerdict(null))
+        assertEquals("OHKOs back with Earthquake 120.0–120.0%", dealtVerdict(hit(120, KoResult(1, 1.0), 1)))
+        assertEquals("2HKOs back with Earthquake 60.0–60.0%", dealtVerdict(hit(60, KoResult(2, 1.0), 2)))
+        assertEquals("Hits back with Earthquake 95.0–95.0% · 87.5% OHKO", dealtVerdict(hit(95, KoResult(1, 0.875), 1)))
+        assertEquals("No damaging move it can use", dealtVerdict(null))
+        val row = state(CounterChoice("garchomp", "a")).rows.single()
+        assertEquals("Outspeeds · ${row.speed} vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST)))
+        assertEquals("HP 2 · Atk 32 · Spe 32", spSummary(Stats(2, 32, 0, 0, 0, 32)))
+        assertEquals("No SP", spSummary(Stats.ZERO))
+    }
+
+    @Test fun aRowOpensTheCalcWithBothSides() {
+        val s = state(CounterChoice("garchomp", "b")) // Snorlax: Protect only, so the threat attacks
+        val row = s.rows.single()
+        val inputs = calcInputsFor(row, s.threatSide!!, doubles = true)!!
+        assertEquals("garchomp", inputs.attacker.speciesId)
+        assertEquals("choicescarf", inputs.attacker.item)
+        assertEquals(row.taken!!.move.id, inputs.attacker.moveId)
+        assertEquals("snorlax", inputs.defender.speciesId)
+        assertTrue(inputs.field.doubles)
     }
 
     /** [Hit.ko] is the first use with any KO chance; [Hit.uses] the first with at least 50%. The line names both when they differ. */

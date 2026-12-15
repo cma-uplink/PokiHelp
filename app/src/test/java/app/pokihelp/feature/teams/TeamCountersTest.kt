@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -87,5 +88,29 @@ class TeamCountersTest {
 
     @Test fun emptySlotsAndAnEmptyTeamGiveNoRows() {
         assertEquals(emptyList<CounterRow>(), findCounters(data, teamOf().slots, species("garchomp"), doubles = false))
+    }
+
+    @Test fun aBuildThreatUsesItsOwnMovesItemAndScarf() {
+        val build = TeamSlot(speciesId = "garchomp", item = "choicescarf", nature = Nature.JOLLY, sp = Stats(2, 32, 0, 0, 0, 32), moves = listOf("earthquake", "protect", "earthquake", null))
+        val t = threatOf(data, build)!!
+        assertEquals(listOf("earthquake"), t.moves) // status moves and repeats dropped
+        assertEquals("choicescarf", t.side.item)
+        assertEquals(slotStats(data, build)!!.spe * 3 / 2, t.speed)
+        assertEquals("garchompmega", threatOf(data, build.copy(item = "garchompite"))!!.side.speciesId) // the stone makes it the Mega
+        assertNull(threatOf(data, TeamSlot(speciesId = "notamon")))
+        // The old default threat is unchanged: the team report and the brain still use it.
+        assertEquals(154, defaultThreat(data, species("garchomp")).speed)
+    }
+
+    @Test fun theDefaultBuildHitsHardSameTypeFirst() {
+        val chomp = defaultBuild(data, species("garchomp"))
+        assertEquals(Nature.ADAMANT, chomp.nature)
+        assertEquals(4, chomp.moves.filterNotNull().size)
+        assertTrue(data.movesById.getValue(chomp.moves[0]!!).type in species("garchomp").types)
+        val mega = defaultBuild(data, species("garchompmega"))
+        assertEquals("garchomp", mega.speciesId)
+        assertEquals("garchompite", mega.item)
+        assertEquals(defaultBuild(data, species("garchomp")) to false, prefillBuild(data, "garchomp", null))
+        assertNull(prefillBuild(data, "notamon", null))
     }
 }

@@ -5,6 +5,7 @@
 - Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
 - The team brain uses the real meta data: Battle plan ("Load a meta team"), Meta check and the team grade use top tournament teams (marked Tournament), and a team's Meta threats card lists the most used Pokémon on the Showdown ladder (marked Smogon). Each label follows where its data comes from.
 - Damage Calc: "Badly poisoned" (Toxic) is a status choice, counted like poison (Toxic Boost, Merciless, Venoshock, Barb Barrage, Facade, Guts).
+- Counters: give the threat a full build (item, ability, nature, Stat Points, moves). It starts as its most used real set, the item list shows its most used items with their share, and you can copy or paste the set as Showdown text. Each of your Pokémon gets a clear verdict ("Survives Heat Wave 62.1–73.4% · 2HKO", "OHKOs back with Rock Slide", Speed), "Compare 2 items" shows both results side by side, and a tap opens the full calc. With no saved teams you can build a quick team right there.
 
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
