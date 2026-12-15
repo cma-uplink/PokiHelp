@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -80,8 +81,8 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
     val c = MaterialTheme.colorScheme
     val body = MaterialTheme.pokiType.body
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         val header = "Version from ${label(state.fromAt)} → ${state.toAt?.let(label) ?: "Now"}"
         Text(header, Modifier.semantics { heading(); contentDescription = spokenArrows(header) }, style = MaterialTheme.pokiType.title)

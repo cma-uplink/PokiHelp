@@ -61,4 +61,39 @@ class RowPlacementTest {
             assertTrue("${p.name} chips $chips", chips <= rowTextPx(row, tr, d))
         }
     }
+
+    @Test fun symbolsShowOnlyWhenTheWidestPairFitsBesideTheWidestValue() {
+        // 300 less 50 for the sprite, 26 for the value and a 10 gap leaves 214.
+        assertTrue(rowShowsSymbols(300, valuePx = 26, widestPairPx = 214, d))
+        assertFalse(rowShowsSymbols(300, valuePx = 26, widestPairPx = 215, d))
+    }
+
+    /** Two of the longest type names with symbols at [scale] (px = dp); [symbol] is the art and its gap. */
+    private fun pair(scale: Float, pad: Int, symbol: Int) = pairPx(11f * minOf(scale, ChromeMaxFontScale) * LABEL_LETTER_EM, pad, symbol, 6)
+
+    /** The room kept for a list's value is never less than any value the app shows there, in either arrangement. */
+    @Test fun valueRoomCoversEveryValue() {
+        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (stacked in listOf(true, false)) {
+            val chrome = minOf(scale, ChromeMaxFontScale)
+            fun w(value: String, label: String?, icon: Int = 0) = trailingPx(
+                icon, ceil(AppFonts.jetBrains(value, 14f, scale)).toInt(), label?.let { ceil(AppFonts.departure(it, 13f, chrome)).toInt() }, stacked, 4,
+            )
+            for ((v, l) in listOf("780" to "BST", "200" to "SPE")) assertTrue("$v $l at $scale", w(v, l) <= valueRoom(true, stacked, scale).value + 1)
+            for ((v, l) in listOf("12.3%" to "SETS", "No build" to null, "12" to "builds")) {
+                assertTrue("$v $l at $scale", w(v, l) <= valueRoom(false, stacked, scale).value + 1)
+            }
+            assertTrue("Hidden at $scale", w("Hidden", null, icon = 16) <= valueRoom(false, stacked, scale).value + 1)
+        }
+    }
+
+    /** What the Dex shows at the sizes we design for: symbols everywhere, because the value column leaves room for them. */
+    @Test fun theDexShowsSymbolsAtEveryDesignSize() {
+        // Row width, font scale, chip padding: 320dp, 360dp and 411dp phones. 19dp is the widest art plus its gap.
+        for ((row, scale, pad) in listOf(Triple(300, 1.3f, 4), Triple(300, 1f, 4), Triple(328, 1f, 6), Triple(328, 1.3f, 6), Triple(379, 1f, 6), Triple(379, 1.3f, 6))) {
+            val room = ceil(valueRoom(true, valueStacks(row.toFloat(), scale), scale).value).toInt()
+            assertTrue("$row at $scale", rowShowsSymbols(row, room, pair(scale, pad, 19), d))
+        }
+        // A list of words ("No build", "Hidden") at 320dp with large text has no room: the symbols go, the layout stays.
+        assertFalse(rowShowsSymbols(300, ceil(valueRoom(false, true, 1.3f).value).toInt(), pair(1.3f, 4, 15), d))
+    }
 }

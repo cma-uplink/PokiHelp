@@ -65,6 +65,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
@@ -215,11 +216,7 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             // One line when it fits: name, type chip, BP. Each piece is whole, so a narrow row wraps between them, never mid-word.
-            FlowRow(
-                Modifier.weight(1f).padding(vertical = Spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
+            TypeChipFlow(Modifier.weight(1f).padding(vertical = Spacing.xs), gap = Spacing.sm, lineGap = 2.dp) {
                 Text(move.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 TypeChip(move.type, size = ChipSize.Sm)
                 Text(moveLine(move), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)

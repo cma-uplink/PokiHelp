@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -136,7 +137,7 @@ fun MatchFinderScreen(data: GameData, types: List<String>, mode: String?, teamId
     )
     val state by vm.state.collectAsStateWithLifecycle()
     state?.let { MatchFinderContent(it, vm, onOpenPokemon) } ?: Column(
-        Modifier.fillMaxSize().padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxSize().padding(horizontal = screenPadding(), vertical = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         SkeletonBlock(Modifier.fillMaxWidth().height(120.dp))
         repeat(4) { SkeletonBlock(Modifier.fillMaxWidth().height(Dense.spriteRowMin)) }
@@ -158,7 +159,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
     ) {
         item(key = "ask") {
-            PixelCard(Modifier.padding(top = Spacing.md, bottom = Spacing.md)) {
+            PixelCard(Modifier.padding(top = Rhythm.block, bottom = Rhythm.block)) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // One word per item, so the sentence wraps like text around the two blanks.
                     FlowRow(
