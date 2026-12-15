@@ -6,11 +6,16 @@ import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.data.pro.Reveal
 import app.pokihelp.core.data.pro.teamHash
+import app.pokihelp.core.domain.StatusRules
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.Action
 import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.LiveHit
+import app.pokihelp.core.domain.pro.MANY_HITS
+import app.pokihelp.core.domain.pro.MoveGuess
 import app.pokihelp.core.domain.pro.SpeedRange
-import app.pokihelp.core.domain.pro.abilityShares
+import app.pokihelp.core.domain.pro.Weighted
+import app.pokihelp.core.domain.pro.cappedChance
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
@@ -49,48 +54,111 @@ fun abilityName(data: GameData, id: String): String = data.abilitiesById[id]?.na
 /** A null item in a belief merges "nothing" with the "Other item" share (PT2), so it reads as both. */
 fun guessItemName(data: GameData, id: String?): String = if (id == null) "No item or other" else data.itemsById[id]?.name ?: id
 
-/** Top set below this: "Hard to read: many sets fit." (spec 10). */
+/** Top set below this: say that it is still open (spec 10). */
 const val HARD_TO_READ = 0.2
-const val HARD_TO_READ_TEXT = "Hard to read: many sets fit."
+const val HARD_TO_READ_TEXT = "Not sure yet: many sets are still possible."
 const val MISFIT_TEXT = "These logs don't fit any usual set. Check the last one."
 const val NO_USAGE_TEXT = "No usage data yet: wide guesses from its abilities and common items."
 
-private fun <T> sharesLine(shares: List<app.pokihelp.core.domain.pro.Weighted<T>>, label: (T) -> String): String {
-    val shown = shares.filter { it.p >= 0.05 }.take(2).ifEmpty { shares.take(1) }
-    return shown.mapIndexed { i, w -> if (i == 0) "${label(w.value)} ${guess(w.p)}" else "${label(w.value)} ${pct(w.p)}" }.joinToString(" · ")
+/** Put in a short phrase to keep it on one line; only where the line is sure to be wide enough. */
+const val NBSP = '\u00A0'
+
+/** [sureWord] for the best of several guesses: it is still the likeliest one, so a low share reads "unsure", never "unlikely". */
+fun topWord(p: Double): String = sureWord(p).let { if (it == "unlikely") "unsure" else it }
+
+/** "42% maybe" for a top guess. */
+fun topGuessText(p: Double): String = "${pct(p)} ${topWord(p)}"
+
+/**
+ * What a tile or row shows for an item: [id] for its picture (null = none), [name], and [note]: "seen", "gone now" or "42% maybe".
+ * [guessed]: a guess, not something seen.
+ */
+data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false) {
+    /** A guess's percent alone, for a narrow column: "42%". */
+    val percent: String? get() = if (guessed) note.substringBefore(' ') else null
 }
 
-/** "Item: Choice Scarf 46% (maybe) · Life Orb 21%", or the item it showed. */
-fun itemLine(data: GameData, belief: Belief, facts: SeenFacts): String =
-    if (facts.itemKnown) "Item: ${if (facts.item == null) "none" else guessItemName(data, facts.item)} (seen)"
-    else "Item: " + sharesLine(belief.itemShares()) { guessItemName(data, it) }
+fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = itemRead(data, belief.itemShares(), facts, gone)
 
-fun abilityLine(data: GameData, belief: Belief, facts: SeenFacts): String =
-    if (facts.ability != null) "Ability: ${abilityName(data, facts.ability)} (seen)"
-    else "Ability: " + sharesLine(belief.abilityShares()) { abilityName(data, it) }
+/** [itemRead] from item shares worked out already ([OppRead.itemShares]). */
+fun itemRead(data: GameData, shares: List<Weighted<String?>>, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
+    facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
+    gone -> ItemRead(null, "Item gone", "not seen")
+    else -> shares.first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true) }
+}
 
-/** "Speed 135-203, likely 169 (42%, maybe)"; one number once only one speed fits. */
-fun speedLine(r: SpeedRange): String =
-    if (r.min == r.max) "Speed ${r.min} (${sureWord(r.likelyP)})"
-    else "Speed ${r.min}-${r.max}, likely ${r.likely} (${pct(r.likelyP)}, ${sureWord(r.likelyP)})"
+/** The guesses worth listing: 5% or more, at most [max], always the first. */
+fun <T> shownShares(shares: List<Weighted<T>>, max: Int = 4): List<Weighted<T>> = shares.filter { it.p >= 0.05 }.take(max).ifEmpty { shares.take(1) }
 
-/** Revealed moves first, then the likeliest others: "Moves: Earthquake (seen) · Dragon Claw 80% · Protect 60%". */
-fun movesLine(data: GameData, belief: Belief): String? {
+/** "63-112", or one number once only one Speed fits. */
+fun speedRangeText(r: SpeedRange): String = if (r.min == r.max) "${r.min}" else "${r.min}-${r.max}"
+
+/** "Top guess 70: 22% unsure"; with one Speed left, only how sure it is. */
+fun speedNote(r: SpeedRange): String = if (r.min == r.max) topGuessText(r.likelyP) else "Top guess ${r.likely}: ${topGuessText(r.likelyP)}"
+
+/** Revealed moves first, then the likeliest others (30% or more), four in all unless more were seen. */
+fun shownMoves(belief: Belief): List<MoveGuess> {
     val seen = belief.moves.filter { it.revealed }
-    val likely = belief.moves.filter { !it.revealed && it.p >= 0.3 }.sortedByDescending { it.p }.take((4 - seen.size).coerceAtLeast(0))
-    if (seen.isEmpty() && likely.isEmpty()) return null
-    return "Moves: " + (seen.map { "${moveName(data, it.moveId)} (seen)" } + likely.map { "${moveName(data, it.moveId)} ${pct(it.p)}" }).joinToString(" · ")
+    return seen + belief.moves.filter { !it.revealed && it.p >= 0.3 }.sortedByDescending { it.p }.take((4 - seen.size).coerceAtLeast(0))
 }
 
-/** "Earthquake 62-74% (up to 81%) · KO 46% (maybe)". */
-fun hitLine(data: GameData, h: LiveHit): String {
-    fun r(x: Double) = x.roundToInt()
-    val wide = if (r(h.max) > r(h.likelyMax)) " (up to ${r(h.max)}%)" else ""
-    return "${moveName(data, h.moveId)} ${r(h.likelyMin)}-${r(h.likelyMax)}%$wide · KO ${guess(h.koChance)}"
+/** "43-51%", with a "+" when another likely set does more ([LiveHit.max]). */
+fun damageText(h: LiveHit): String = "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%" + if (h.max.roundToInt() > h.likelyMax.roundToInt()) "+" else ""
+
+/** A KO chance under this gives way to how many hits it takes. */
+const val KO_SHOWN = 0.05
+
+/** "46%", or "likely" / ">90%" when only some of their sets were worked out ([cappedChance]). */
+fun koWords(h: LiveHit): String = cappedChance(h.koChance, h.share) ?: pct(h.koChance)
+
+/** "KO 46%": no second word that could contradict it. Null when a KO this hit is too unlikely to lead with. */
+fun koText(h: LiveHit): String? = if (h.koChance >= KO_SHOWN) "KO ${koWords(h)}" else null
+
+/** How many of this hit KO the likeliest set from its HP now: "1 hit", "2 hits", "2-3 hits", "5+ hits". */
+fun hitsText(h: LiveHit): String = when {
+    h.mostHits >= MANY_HITS -> "${h.fewestHits}+ hits"
+    h.fewestHits == h.mostHits -> if (h.mostHits == 1) "1 hit" else "${h.mostHits} hits"
+    else -> "${h.fewestHits}-${h.mostHits} hits"
 }
 
-/** "You move first: 92% (sure)". */
-fun firstLine(theyFirst: Double): String = "You move first: ${guess(1 - theyFirst)}"
+/** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
+data class FirstRead(val who: String, val percent: String, val word: String)
+
+fun firstRead(theyFirst: Double): FirstRead {
+    val mine = 1 - theyFirst
+    return when {
+        pct(mine) == "50%" -> FirstRead("Even", "50%", "")
+        mine > 0.5 -> FirstRead("You first", pct(mine), sureWord(mine))
+        else -> FirstRead("Foe first", pct(theyFirst), sureWord(theyFirst))
+    }
+}
+
+/** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO in 2 hits." */
+fun hitSpoken(data: GameData, who: String, h: LiveHit?): String {
+    if (h == null) return "$who: no damaging move known."
+    val wide = if (damageText(h).endsWith("+")) ", up to ${h.max.roundToInt()}% with other sets" else ""
+    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)?.let { "$it this hit" } ?: "KO in ${hitsText(h)}"}${if (h.charges) ", charges first" else ""}."
+}
+
+/** A field effect in a word or two: "Sun", "Grassy Terrain", "Your Tailwind", "Their Reflect". */
+fun fieldName(k: FieldKey, value: String): String {
+    val word = value.lowercase().replaceFirstChar { it.uppercase() }
+    return when {
+        k == FieldKey.WEATHER -> word
+        k == FieldKey.TERRAIN -> "$word Terrain"
+        k.label.endsWith(" (you)") -> "Your " + k.label.removeSuffix(" (you)")
+        k.label.endsWith(" (them)") -> "Their " + k.label.removeSuffix(" (them)")
+        else -> k.label
+    }
+}
+
+/** "Sun 4 · Your Tailwind 3 turns left"; each effect stays whole when the line wraps. */
+fun fieldSummary(read: TrackerRead): String =
+    if (read.field.isEmpty()) "No field effects"
+    else read.field.keys.sortedBy { it.ordinal }.let { keys ->
+        keys.joinToString(" · ") { "${fieldName(it, read.field.getValue(it).value)} ${read.turnsLeft(it)}".replace(' ', NBSP) } +
+            if (keys.all { read.turnsLeft(it) == 1 }) " turn left" else " turns left"
+    }
 
 /** "Garchomp: Rock Slide · Incineroar: Fake Out → Floette". [mine]/[theirs]: names by position, [bench]: names by bench index. */
 fun actionsLine(data: GameData, actions: List<Action>, mine: List<String>, theirs: List<String>, bench: List<String>): String =
@@ -108,10 +176,20 @@ fun narrowSpeed(r: SpeedRange?): SpeedRange? = r?.takeIf { it.max - it.min < 40 
 /** The range only when the log narrowed it (a speed-order read for that Pokémon); a prior from usage alone is a guess, not a fact. */
 fun observedSpeed(read: TrackerRead, j: Int, r: SpeedRange?): SpeedRange? = narrowSpeed(r)?.takeIf { read.speedEvidence.getOrNull(j) == true }
 
-/** Shown while a Pokémon out is burned: the engine's numbers don't count burn. */
-fun burnNote(read: TrackerRead): String? =
-    if ((read.mine + read.theirs).any { it.active && it.status == app.pokihelp.core.domain.damage.Status.BURN })
-        "Burn isn't counted in these numbers: a burned Pokémon's physical hits do about half." else null
+/** What the live numbers leave out about the Pokémon out, one line each: every status but paralysis, which counts. */
+fun statusWarnings(data: GameData, s: TrackerSession, read: TrackerRead): List<String> =
+    listOf(false to read.theirs, true to read.mine).flatMap { (mine, list) ->
+        list.withIndex().filter { it.value.active }.sortedBy { it.value.position }.mapNotNull { (i, m) ->
+            val effect = when (m.status) {
+                Status.NONE, Status.PARALYSIS -> return@mapNotNull null
+                Status.SLEEP, Status.FREEZE -> "these numbers assume it can move"
+                Status.POISON, Status.TOXIC -> "these numbers leave out the HP it loses each turn"
+                Status.BURN -> "these numbers leave out its halved physical hits and the HP it loses each turn"
+            }
+            val id = m.megaForm ?: if (mine) s.slots[i].speciesId else s.oppPreview[i]
+            "${if (mine) "Your" else "Their"} ${name(data, id)} is ${m.status.label.lowercase()}: $effect."
+        }
+    }
 
 /** Said when there is no usage for the format. Null while the file may still be loading ([waited] = long enough). */
 fun noUsageNote(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean, waited: Boolean): String? =
@@ -198,3 +276,15 @@ fun pasteTheirTeam(text: String, data: GameData): PasteResult {
 
 /** "62%" for their HP. */
 fun hpText(m: MonNow, mine: Boolean): String = if (mine) "${m.hp}/${m.maxHp}" else String.format(Locale.ROOT, "%d%%", m.hp)
+
+/** The statuses to offer: every one the game allows for [types] and [ability] (null = not known), plus the one it has ([now]). */
+fun statusChoices(types: List<String>, ability: String?, now: Status): List<Status> =
+    Status.entries.filter { it != Status.NONE && (it == now || StatusRules.allowed(it, types, ability)) }
+
+/** What a status does to the numbers here, said under the chips: only paralysis counts ([theirStateOf], [myMonOf]). */
+fun statusNote(now: Status): String? = when (now) {
+    Status.NONE -> null
+    Status.PARALYSIS -> "Paralysis is counted in Speed. Lost turns are not."
+    Status.BURN -> "Burn is only noted here: the numbers don't count its Attack drop or damage."
+    else -> "${now.label} is only noted here: the numbers don't count it."
+}
