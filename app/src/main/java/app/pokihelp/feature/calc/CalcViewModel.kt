@@ -278,7 +278,7 @@ class CalcViewModel(
         withContext(Dispatchers.Default) { compareView(data, inputs) { ensureActive() } } // a newer edit cancels this one
             .also { v -> lastCompare = v?.let { inputs to it } }
 
-    private var lastCompare: Pair<CalcInputs, CompareView>? = null
+    @Volatile private var lastCompare: Pair<CalcInputs, CompareView>? = null
     /** Only for the same pinned A: a Compare opened afresh never shows the one before it. */
     override fun lastCompare(inputs: CalcInputs): CompareView? =
         lastCompare?.takeIf { (i, _) -> i.compare == inputs.compare && i.compareField == inputs.compareField }?.second
