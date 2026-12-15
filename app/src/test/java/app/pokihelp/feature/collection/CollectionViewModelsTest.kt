@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,8 @@ class CollectionViewModelsTest {
         val store = CollectionStore(MemoryPrefsStore())
         val teams = TeamsStore(MemoryPrefsStore())
         teams.update { listOf(Team("a", "A")) }
-        val saver = TeamSaver(teams, CoroutineScope(Dispatchers.Default)) // pending or written: either way it counts
+        // A saver whose writer never runs: the copy stays unsaved, so the test always checks the editor-copy path (no race with the write).
+        val saver = TeamSaver(teams, CoroutineScope(Job().apply { cancel() }))
         saver.save(Team("a", "A", listOf(chomp)))
         val vm = collectionVm(store, teams, saver)
         vm.addFromTeams()
