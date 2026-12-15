@@ -40,7 +40,7 @@ data class DexFilters(
 
 const val MAX_POKEMON_TYPES = 2
 
-/** Selecting a third type drops the oldest one. */
+/** Selecting a third type drops the oldest one (My Pokémon's bulk add). */
 fun List<String>.toggleType(t: String): List<String> = if (t in this) this - t else (this + t).takeLast(MAX_POKEMON_TYPES)
 
 /** Only the current tab's list is filled; the others stay empty. */
@@ -92,8 +92,9 @@ fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, qu
 fun legalLearners(data: GameData, moveId: String): List<Species> =
     moveLearners(data, moveId).filter { it.status == "legal" }.sortedBy { it.num }
 
-fun legalHolders(data: GameData, abilityId: String): List<Species> =
-    abilityHolders(data, abilityId).map { it.first }.filter { it.status == "legal" }.sortedBy { it.num }
+/** Champions Pokémon that can have the ability, with the slot it sits in (Hidden is marked on the ability page). */
+fun legalHolders(data: GameData, abilityId: String): List<Pair<Species, AbilitySlot>> =
+    abilityHolders(data, abilityId).filter { it.first.status == "legal" }.sortedBy { it.first.num }
 
 /** First sentence-ish line for list rows; the sheet shows the full text. */
 fun shortDesc(desc: String): String = desc.lineSequence().firstOrNull().orEmpty().trim()

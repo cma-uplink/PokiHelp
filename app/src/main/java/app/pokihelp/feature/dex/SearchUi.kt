@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
@@ -53,12 +51,25 @@ import app.pokihelp.core.domain.SearchStat
 import app.pokihelp.core.domain.label
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
-import app.pokihelp.feature.calc.Stepper
 import app.pokihelp.ui.LocalAppContainer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.io.IOException
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelIconButton
 
 /** Recent searches from Preferences; [add] and [clear] run on the composition's scope, and a failed write is dropped. */
 class RecentSearchesState(val list: List<String>, val add: (String) -> Unit, val clear: () -> Unit)
@@ -123,79 +134,102 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
     }
 }
 
-/** Builds filter tokens for people who do not know the syntax; [onAdd] gets the token text. */
+/** The Dex's "?" sheet: how the chip bar and the typed filters work. */
+val DEX_HELP = HelpTopic(
+    "Dex filters",
+    listOf(
+        "Type, Stat, Move and Ability each open a small picker. Owned keeps only the Pokémon you marked.",
+        "Every filter you add shows as a chip under the search box. Tap a chip to remove it.",
+        "You can also type filters straight into the search box.",
+    ),
+    "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
+)
+
+/** A small sheet with a heading: the frame of each chip-bar picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchFilterSheet(data: GameData, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
+private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    // Fully open: the move and ability pickers raise the keyboard.
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = Spacing.lg),
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Text("Add a filter", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            Text("You can also type filters in the search box. $SEARCH_HINT", style = MaterialTheme.pokiType.body)
-            StatFilter(onAdd)
-            val moves = remember(data) { data.moves.map { it.id to it.name } }
-            val abilities = remember(data) { data.abilities.map { it.id to it.name } }
-            NamePicker("Learns a move", "Move name", moves, onAdd, "move")
-            NamePicker("Has an ability", "Ability name", abilities, onAdd, "ability")
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            content()
         }
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) =
-    Text(text, Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
 
 private val STATS = SearchStat.entries
 
+/** Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100"). */
 @Composable
-private fun StatFilter(onAdd: (String) -> Unit) {
+fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterSheet("Stat filter", onDismiss) {
     var stat by rememberSaveable { mutableStateOf(SearchStat.SPE) }
     var atLeast by rememberSaveable { mutableStateOf(true) }
-    var value by rememberSaveable { mutableIntStateOf(100) }
+    var text by rememberSaveable { mutableStateOf("100") }
     val bst = stat == SearchStat.BST
-    SectionTitle("Stat")
+    val range = if (bst) 0..800 else 0..255
+    val value = text.toIntOrNull()?.coerceIn(range)
     SegmentedControl(STATS.map { it.label }, STATS.indexOf(stat), { i ->
         // BST lives on a different scale, so switching to or from it resets the value.
-        if ((STATS[i] == SearchStat.BST) != bst) value = if (STATS[i] == SearchStat.BST) 500 else 100
+        if ((STATS[i] == SearchStat.BST) != bst) text = if (STATS[i] == SearchStat.BST) "500" else "100"
         stat = STATS[i]
-    })
-    SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 })
+    }, showCheck = false)
+    SegmentedControl(listOf("At least", "At most"), if (atLeast) 0 else 1, { atLeast = it == 0 }, showCheck = false)
     val step = if (bst) 10 else 5
-    val range = if (bst) 0..800 else 0..255
-    Stepper(stat.label, value, { value = (value + it * step).coerceIn(range) }, range, signed = false)
-    // Common cut-offs in one tap; the stepper fine-tunes.
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        (if (bst) listOf(500, 550, 600) else listOf(80, 100, 120)).forEach { v ->
-            PixelFilterChip(v.toString(), value == v, { value = v }, Modifier.semantics { contentDescription = "Set ${stat.label} to $v" })
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PixelIconButton(PixelIcons.minus, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
+        NumberBox(text, { t -> text = t.filter(Char::isDigit).take(3) }, "${stat.label} value", Modifier.width(88.dp))
+        PixelIconButton(PixelIcons.plus, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
     }
     PixelButton(
-        "Add ${stat.label} ${if (atLeast) "≥" else "≤"} $value",
-        { onAdd("${stat.token}${if (atLeast) ">=" else "<="}$value") }, Modifier.fillMaxWidth(),
+        if (value == null) "Type a number" else "Add ${stat.label} ${if (atLeast) "≥" else "≤"} $value",
+        { value?.let { onAdd(statToken(stat, atLeast, it)) } }, Modifier.fillMaxWidth(), enabled = value != null, icon = PixelIcons.plus,
     )
 }
 
-/** A small search over [options] (id to name); the best 4 matches are rows that add "[key]:id". */
+/** "spe>=100": the token the search box understands. */
+fun statToken(stat: SearchStat, atLeast: Boolean, value: Int): String = "${stat.token}${if (atLeast) ">=" else "<="}$value"
+
+/** The app's stepped box, digits only, with the number keyboard. */
 @Composable
-private fun NamePicker(title: String, placeholder: String, options: List<Pair<String, String>>, onAdd: (String) -> Unit, key: String) {
-    var query by rememberSaveable { mutableStateOf("") }
-    SectionTitle(title)
-    PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" })
-    val q = normalizeForSearch(query)
-    val matches = remember(q, options) { if (q.isEmpty()) emptyList() else rankByName(options, q, 4) { it.second } }
-    matches.forEach { (id, name) ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Add filter") { onAdd("$key:$id") },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            PixelIcon(PixelIcons.plus, null)
-            Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
-        }
-        DashedDivider()
-    }
+private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    BasicTextField(
+        value, onValueChange,
+        modifier.heightIn(min = Dense.searchHeight).semantics { contentDescription = label }
+            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+        textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
+        cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        decorationBox = { inner -> Box(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) { inner() } },
+    )
 }
+
+/**
+ * A move or ability filter: a search box (focused on open) and the best 6 matches; a tap adds "[key]:id". [options] are id to name.
+ */
+@Composable
+fun NameFilterSheet(title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit) =
+    FilterSheet(title, onDismiss) {
+        var query by rememberSaveable { mutableStateOf("") }
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" }, focusRequester = focus)
+        val q = normalizeForSearch(query)
+        val matches = remember(q, options) { if (q.isEmpty()) emptyList() else rankByName(options, q, 6) { it.second } }
+        if (q.isNotEmpty() && matches.isEmpty()) Text("No match. Check the spelling.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        matches.forEach { (id, name) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clickable(role = Role.Button, onClickLabel = "Add filter") { onAdd("$key:$id") },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                PixelIcon(PixelIcons.plus, null)
+                Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
+            }
+            DashedDivider()
+        }
+    }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f)
 @Composable

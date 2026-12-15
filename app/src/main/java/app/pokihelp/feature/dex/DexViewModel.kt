@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import androidx.lifecycle.ViewModel
+import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,9 +18,9 @@ class DexViewModel : ViewModel() {
     /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
     fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false) }
     fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
-    // Each tab keeps its own type filter, so nothing invisible carries over.
-    fun onType(t: String) = _filters.update {
-        if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = it.pokemonTypes.toggleType(t)) else it.copy(moveTypes = it.moveTypes.toggle(t))
+    // Each tab keeps its own type filter, so nothing invisible carries over. The type picker caps Pokémon at two.
+    fun onTypes(types: Set<String>) = _filters.update {
+        if (it.tab == DexTab.POKEMON) it.copy(pokemonTypes = ALL_TYPES.filter(types::contains).take(MAX_POKEMON_TYPES)) else it.copy(moveTypes = types)
     }
     fun onCategory(c: String) = _filters.update { it.copy(categories = it.categories.toggle(c)) }
     fun onOwnedOnly() = _filters.update { it.copy(ownedOnly = !it.ownedOnly) }

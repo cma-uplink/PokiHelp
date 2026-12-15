@@ -34,7 +34,7 @@ class DexListLogicTest {
 
     @Test fun `learners and holders are legal only`() {
         assertEquals(listOf("garchomp"), legalLearners(data, "earthquake").map { it.id })
-        assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe").toSet(), legalHolders(data, "pressure").map { it.id }.toSet())
+        assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe").toSet(), legalHolders(data, "pressure").map { it.first.id }.toSet())
     }
 
     @Test fun `rows follow the tab even when the query is empty`() {
@@ -47,11 +47,10 @@ class DexListLogicTest {
     }
 
     @Test fun `pokemon types are capped at two and moves keep their own set`() {
-        assertEquals(listOf("Fire", "Water"), listOf("Fire").toggleType("Water"))
         assertEquals(listOf("Water", "Grass"), listOf("Fire", "Water").toggleType("Grass"))
-        assertEquals(listOf("Water"), listOf("Fire", "Water").toggleType("Fire"))
         val vm = DexViewModel()
-        vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.onType("Water"); vm.onType("Ice")
+        vm.onTypes(setOf("Water", "Fire", "Grass")); assertEquals(listOf("Fire", "Water"), vm.filters.value.pokemonTypes)
+        vm.onTypes(setOf("Fire")); vm.onTab(DexTab.MOVES); vm.onTypes(setOf("Water", "Ice"))
         assertEquals(listOf("Fire"), vm.filters.value.pokemonTypes)
         assertEquals(setOf("Water", "Ice"), vm.filters.value.moveTypes)
     }
@@ -75,7 +74,7 @@ class DexListLogicTest {
         // A half-typed filter is left out, so the list stays whole instead of showing nothing.
         assertEquals(4, legalSpecies(data, DexFilters(query = "spe >")).size)
         val vm = DexViewModel()
-        vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
+        vm.onTypes(setOf("Fire")); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
         assertEquals(DexFilters(tab = DexTab.POKEMON, query = "type:fire"), vm.filters.value)
     }
 

@@ -29,6 +29,9 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import app.pokihelp.feature.dex.DetailScreen
 import app.pokihelp.feature.dex.DexScreen
+import app.pokihelp.feature.dex.AbilityPage
+import app.pokihelp.feature.dex.ItemPage
+import app.pokihelp.feature.dex.MovePage
 import app.pokihelp.feature.dex.CompareScreen
 import app.pokihelp.feature.battle.MetaCheckScreen
 import app.pokihelp.feature.battle.PlannerScreen
@@ -254,6 +257,14 @@ object Routes {
     const val TEAM_SHEET = "teamsheet/{team}"
     fun teamSheet(team: String) = "teamsheet/$team"
 
+    // Release J (J5): Dex ability, item and move pages. Ids are URL-safe.
+    const val ABILITY = "ability/{id}"
+    fun ability(id: String) = "ability/$id"
+    const val ITEM = "item/{id}"
+    fun item(id: String) = "item/$id"
+    const val MOVE = "move/{id}"
+    fun move(id: String) = "move/$id"
+
     /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
     fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -427,6 +438,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.SEASONS -> "Season goals" to VoxelIcons.meta
                             Routes.DRILLS -> "Pro drills" to VoxelIcons.tiers
                             Routes.TEAM_SHEET -> "Team sheet" to VoxelIcons.teams
+                            Routes.ABILITY -> "Ability" to VoxelIcons.dex
+                            Routes.ITEM -> "Item" to VoxelIcons.dex
+                            Routes.MOVE -> "Move" to VoxelIcons.dex
                             else -> "Regulation" to VoxelIcons.regulation
                         }
                         // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
@@ -472,6 +486,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                             onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
                                             onOpenPro = if (ANY_PRO_READY) ({ open(entry, Routes.PRO) }) else null,
                                             onOpenDrills = if (DRILLS_READY) ({ open(entry, Routes.drills()) }) else null,
+                                            onOpenRoute = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -484,7 +499,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
                                             focusRequests = remember(dexSearchRequests) { dexSearchRequests.receiveAsFlow() },
                                             onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) })
+                                            onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) },
+                                            onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) })
                                     } ?: LoadingSkeleton()
                                 }
                             } }
@@ -584,6 +600,15 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 arguments = listOf(navArgument("a") { type = NavType.StringType }, navArgument("b") { type = NavType.StringType }),
                             ) { entry -> Dissolving {
                                 data?.let { CompareScreen(it, entry.arguments?.getString("a").orEmpty(), entry.arguments?.getString("b").orEmpty()) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.ABILITY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
+                                data?.let { AbilityPage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.ITEM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
+                                data?.let { ItemPage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
+                                data?.let { MovePage(it, entry.arguments?.getString("id").orEmpty(), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             // Team brain (spec 3.3/3.4): each route calls its hook screen; entry points stay hidden behind the flags.
                             val str = { name: String -> navArgument(name) { type = NavType.StringType } }

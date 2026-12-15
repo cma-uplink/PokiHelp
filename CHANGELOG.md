@@ -5,6 +5,7 @@
 - Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
 - The team brain uses the real meta data: Battle plan ("Load a meta team"), Meta check and the team grade use top tournament teams (marked Tournament), and a team's Meta threats card lists the most used Pokémon on the Showdown ladder (marked Smogon). Each label follows where its data comes from.
 - Damage Calc: "Badly poisoned" (Toxic) is a status choice, counted like poison (Toxic Boost, Merciless, Venoshock, Barb Barrage, Facade, Guts).
+- Dex: the filters are a slim chip bar (Type, Stat, Move, Ability, Owned), each opening a small picker, with a "?" that explains them. Tap an ability for its page: what it does and every Champions Pokémon that can have it, Hidden marked. Tap an item for its page: what it does and who runs it on the Showdown ladder with the % and month (only with real data). Every item in the Items list has its picture. Home search also finds your teams and the app's tools, and opens moves, abilities and items. Settings has "Report a problem", which opens a ready GitHub issue with only the app version, Android version and phone model.
 
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.

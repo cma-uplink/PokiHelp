@@ -1,5 +1,8 @@
 package app.pokihelp.feature.settings
 
+import android.os.Build
+import androidx.compose.ui.platform.LocalUriHandler
+
 import app.pokihelp.core.data.SHOWDOWN_NAME_MAX
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.replay.REPLAY_READY
@@ -141,6 +144,7 @@ fun SettingsContent(
 
         section("About", VoxelIcons.app)
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
+        item { ReportProblemRow(versionName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Notifications and backup", VoxelIcons.backup)
@@ -279,6 +283,23 @@ private fun AppUpdateRow(
         if (state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation) {
             TextButton(onDismiss, shape = PixelShapes.c4) { Text("Cancel") }
         }
+    }
+}
+
+/** Opens a prefilled GitHub issue in the browser: app version, Android version and phone model, nothing personal. */
+@Composable
+private fun ReportProblemRow(versionName: String) {
+    val uri = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("Report a problem", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "Opens a GitHub issue in your browser with the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PixelButton(
+            "Report a problem", { runCatching { uri.openUri(reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)) } },
+            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"),
+        )
     }
 }
 
