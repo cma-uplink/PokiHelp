@@ -35,7 +35,7 @@ class TeamBackupFlowTest {
         val ds = MemoryPrefsStore()
         ds.edit { it[stringPreferencesKey("teams_json")] = """[{"id":"a","name":"Rain","folder":"VGC","note":"n"},{"id":"x","slots":[{"nature":"SPICY"}]}]""" }
         val phone = TeamsStore(ds)
-        val b = vm(phone).backupJson()!!
+        val b = vm(phone).backupJson()
         assertEquals(1, b.unreadable)
 
         val other = TeamsStore(FlakyStore())
@@ -59,7 +59,7 @@ class TeamBackupFlowTest {
         flaky.failWrites.set(Int.MAX_VALUE)
         saver.save(Team("a", "Rain", note = "unsaved", folder = "Old"))
         withTimeout(5_000) { saver.failing.first { "a" in it } }
-        val t = (decodeBackup(vm(store, saver).backupJson()!!.json) as BackupRead.Ok).teams.single()
+        val t = (decodeBackup(vm(store, saver).backupJson().json) as BackupRead.Ok).teams.single()
         assertEquals("unsaved", t.note)
         assertEquals("New", t.folder)
     }
@@ -69,7 +69,7 @@ class TeamBackupFlowTest {
         mine.update { listOf(OwnedEntry("garchomp", addedAt = 1), OwnedEntry("pelipper", addedAt = 2)) }
         val phone = TeamsStore(MemoryPrefsStore())
         phone.update { listOf(Team("a", "Rain")) }
-        val b = TeamsViewModel(RealData.data, phone, TeamSaver(phone, CoroutineScope(Dispatchers.Default)), mine).backupJson()!!
+        val b = TeamsViewModel(RealData.data, phone, TeamSaver(phone, CoroutineScope(Dispatchers.Default)), mine).backupJson()
 
         val theirs = CollectionStore(MemoryPrefsStore())
         theirs.update { listOf(OwnedEntry("garchomp", addedAt = 7)) }

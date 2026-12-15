@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.flow.first
 import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
@@ -29,11 +31,18 @@ class DetailViewModelTest {
     private val meta = MutableStateFlow(DetailMeta(true, usageFile(doubles = format(mon("garchomp", 1, 0.187))), null))
     private val favorites = MutableStateFlow<Set<String>>(emptySet())
 
+    @Test fun aFavoriteThatCantBeSavedSaysSo() = runTest(UnconfinedTestDispatcher()) {
+        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> false })
+        vm.onFavorite()
+        assertEquals("Couldn't save that favorite. Try again.", vm.messages.first())
+    }
+
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = releaseMain()
 
     private fun vm(id: String = "garchomp") = DetailViewModel(data, id, meta, favorites, { sid, on ->
         favorites.value = if (on) favorites.value + sid else favorites.value - sid
+        true
     })
 
     private fun atk(vm: DetailViewModel) = vm.state.value.stats.first { it.stat == Stat.ATK }
@@ -150,7 +159,7 @@ class DetailViewModelTest {
     }
 
     @Test fun opensOnTheRequestedTab() {
-        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> }, initialTab = DetailTab.USAGE)
+        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, initialTab = DetailTab.USAGE)
         assertEquals(DetailTab.USAGE, vm.state.value.inputs.tab)
     }
 
@@ -163,7 +172,7 @@ class DetailViewModelTest {
 
     @Test fun openingWritesTheOpenedIdToRecents() = runTest(dispatcher) {
         val opened = mutableListOf<String>()
-        DetailViewModel(data, "garchompmega", meta, favorites, { _, _ -> }, addRecent = { opened += it })
+        DetailViewModel(data, "garchompmega", meta, favorites, { _, _ -> true }, addRecent = { opened += it })
         runCurrent()
         assertEquals(listOf("garchompmega"), opened) // the id as opened, form included
     }

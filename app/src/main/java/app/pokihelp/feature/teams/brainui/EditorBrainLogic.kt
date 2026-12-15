@@ -22,6 +22,7 @@ import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.megaTeamForm
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -199,20 +200,20 @@ fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToStr
 
 data class ItemRow(val id: String, val name: String, val reasons: List<Reason>)
 
-/** Mega Stone id to the species that can use it (the Mega's base form). */
-fun megaStoneUsers(data: GameData): Map<String, String> =
-    data.species.filter { it.isMega && it.megaItem != null }.associate { it.megaItem!! to it.baseSpecies }
+/** Mega Stone id to the team forms that can use it (Meowstic's stone serves both of its forms). */
+fun megaStoneUsers(data: GameData): Map<String, Set<String>> =
+    data.species.filter { it.isMega && it.megaItem != null }.groupBy({ it.megaItem!! }, { megaTeamForm(data, it) }).mapValues { it.value.toSet() }
 
 /**
  * Up to 3 free items for slot [index]: never one another slot holds, one not in Champions, one missing from the data, or
  * another species' Mega Stone (spec 8.4).
  */
-fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, data: GameData, stones: Map<String, String> = megaStoneUsers(data)): List<ItemRow> {
+fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, data: GameData, stones: Map<String, Set<String>> = megaStoneUsers(data)): List<ItemRow> {
     val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
     val species = slots.getOrNull(index)?.speciesId
     return advice.suggested.asSequence()
         .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
-        .filter { s -> stones[s.itemId]?.let { it == species } ?: true }
+        .filter { s -> stones[s.itemId]?.let { species in it } ?: true }
         .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons) }.toList()
 }
 
