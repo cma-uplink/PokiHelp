@@ -1,6 +1,8 @@
 package app.pokihelp.feature.speed
 
 import app.pokihelp.RealData
+import app.pokihelp.core.designsystem.ProDense
+import app.pokihelp.core.designsystem.StandardDense
 import app.pokihelp.core.domain.damage.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,6 +16,14 @@ class TierLayoutTest {
     @Test fun phone411ShowsEveryColumn() {
         val s = tableSpec(379f, 3, rankDp = 26f, colDp = 35f, youDp = 52f, nameMinDp = 100f)
         assertEquals(TableSpec(true, 3, 116f), s)
+    }
+
+    @Test fun proModesSmallerSpriteGivesItsRoomToNamesAndColumns() {
+        assertEquals(T_SPRITE, StandardDense.listSprite.value) // pro off: the same table as before
+        val pro = ProDense.listSprite.value
+        assertEquals(TableSpec(true, 3, 124f), tableSpec(379f, 3, 26f, 35f, 52f, 100f, pro)) // 116 + 8
+        assertEquals(2, tableSpec(328f, 3, 26f, 35f, 0f, 125f).valueCols)
+        assertEquals(3, tableSpec(328f, 3, 26f, 35f, 0f, 125f, pro).valueCols) // a column kept at 360dp
     }
 
     @Test fun phone360Drops0SpFirst() = assertEquals(2, tableSpec(328f, 3, 26f, 35f, 52f, 100f).valueCols)

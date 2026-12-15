@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -59,7 +60,13 @@ import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.ProDense
 import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.promode.ProItemTable
+import app.pokihelp.feature.promode.ProResultCard
+import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.SheetAction
@@ -108,7 +115,8 @@ fun CalcScreen(
       if (PRO_MODE_READY) ProSwitchBar(Routes.CALC, onProGo) // P11
       state?.let {
         CalcContent(
-            it, vm, Modifier.weight(1f), onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
+            it, vm, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             onDeleteSaved = { row ->
@@ -192,6 +200,7 @@ fun CalcContent(
     val card = Modifier.padding(horizontal = screenPadding())
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val pro = LocalProMode.current // spec 8.10: result as one row with the rolls, a stats table, the item strip as a table
     // A new tool starts at its top, not wherever the last one was scrolled to.
     fun open(t: CalcTool) {
         if (t != tool) scope.launch { scroll.scrollTo(0) }
@@ -199,7 +208,7 @@ fun CalcContent(
     }
     Column(
         modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.sm else Spacing.md),
     ) {
         ToolsRow(tool) { t ->
             when (t) {
@@ -214,9 +223,13 @@ fun CalcContent(
             CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
             else -> {
                 CompareCard(state, actions, card)
-                ResultCard(state, card)
+                if (pro) {
+                    ProResultCard(state, card)
+                    ProStatsTable(state, card)
+                } else ResultCard(state, card)
                 SpreadCard(state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) }, card)
-                ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
+                if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
+                else ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
                     SwapButton(state.canSwap, actions::onSwap)
@@ -273,3 +286,7 @@ private fun CalcFootnote(modifier: Modifier = Modifier) {
     PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }
 @Preview(showBackground = true, heightDp = 3000, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcFieldOpenDark() =
     PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}, fieldOpen = true) } }
+@Preview(showBackground = true, heightDp = 2600, widthDp = 320, fontScale = 1.3f) @Composable private fun CalcProNarrowLight() =
+    PokiHelpTheme(darkTheme = false) { CompositionLocalProvider(LocalProMode provides true, LocalDenseTokens provides ProDense) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } } }
+@Preview(showBackground = true, heightDp = 2400, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcProDark() =
+    PokiHelpTheme(darkTheme = true) { CompositionLocalProvider(LocalProMode provides true, LocalDenseTokens provides ProDense) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } } }
