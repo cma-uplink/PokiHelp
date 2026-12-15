@@ -154,7 +154,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
                 glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
                 maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
-            if (plan.style == UsageRowStyle.FULL) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, width = 72.dp)
+            if (plan.style == UsageRowStyle.FULL) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = Spacing.xs), width = 72.dp)
             if (stacked) value()
         }
         if (plan.spark) Sparkline(row.mon.trend)
@@ -229,11 +229,11 @@ fun MetaHeader(
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
         }
-        if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Text(full, style = body, color = c.onSurfaceVariant)
             notes.forEach { Text(it, style = body, color = c.onSurfaceVariant) }
             if (updated != null) Text("Updated $updated", style = body, color = c.onSurfaceVariant)
-            Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelButton(
                     if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
                     spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
