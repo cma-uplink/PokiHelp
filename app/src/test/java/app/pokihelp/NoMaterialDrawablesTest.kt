@@ -13,7 +13,8 @@ class NoMaterialDrawablesTest {
 
     @Test fun noDrawableIconReferences() {
         val offenders = sources.walkTopDown().filter { it.extension == "kt" }
-            .filter { f -> forbidden.containsMatchIn(f.readText()) }
+            // A notification's status-bar icon must be a resource; it may use the code-generated ic_launcher_monochrome only.
+            .filter { f -> f.readLines().any { l -> forbidden.containsMatchIn(l) && !l.contains("setSmallIcon(R.drawable.ic_launcher_monochrome)") } }
             .map { it.path }.toList()
         assertTrue("draw icons in code (PixelIcons / VoxelIcons / Bitto), not drawables: $offenders", offenders.isEmpty())
     }

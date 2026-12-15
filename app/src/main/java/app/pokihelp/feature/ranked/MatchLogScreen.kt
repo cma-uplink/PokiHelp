@@ -97,7 +97,7 @@ import java.util.Locale
 import java.util.UUID
 
 /** Gates the match log, match stats and season goals (P8) and their entry points. */
-const val RANKED_READY = false
+const val RANKED_READY = true
 
 const val OPP_NAME_MAX = 40
 const val MATCH_NOTE_MAX = 500
@@ -196,7 +196,7 @@ fun MatchLogContent(
             if (shown.isEmpty() && !state.error) item(key = "empty") {
                 EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
             }
-            items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            items(shown.distinctBy { it.id }, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
         }
     }
 }
