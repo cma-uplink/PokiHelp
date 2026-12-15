@@ -308,6 +308,26 @@ class TrackerViewModelTest {
         assertTrue(vm.session!!.game.turns[1].isEmpty())
     }
 
+    @Test fun i5ANumberBeingClearedIsNeverLogged() = runTest {
+        val vm = vm(TrackerStore(MemoryPrefsStore()))
+        vm.toBattle()
+        val a = Ref(false, 0)
+        fun hp() = vm.current.value!!.read!!.theirs[0].hp
+        vm.typeHp(a, 10); vm.typeHp(a, 1); vm.typeHp(a, null); vm.commitTyped() // "100" deleted, then the sheet closed
+        assertEquals(100, hp())
+        assertTrue(vm.session!!.game.turns.last().isEmpty())
+        vm.typeHp(a, 4); assertEquals(100, hp()); vm.typeHp(a, 45) // half a number is not a value
+        vm.commitTyped(); vm.commitTyped()
+        assertEquals(listOf(LoggedEvent.Hp(a, 45)), vm.session!!.game.turns.last())
+        vm.typeHp(a, 30); vm.stepHp(a, 1) // a stepper goes on from the number in the field
+        assertEquals(31, hp())
+        vm.typeHp(a, 3); vm.setHp(a, 75) // a chip replaces it
+        assertEquals(75, hp())
+        val b = Ref(false, 1)
+        vm.typeHp(a, 60); vm.typeHp(b, 50); vm.commitTyped() // moving to another field keeps the first
+        assertEquals(60 to 50, hp() to vm.current.value!!.read!!.theirs[1].hp)
+    }
+
     @Test fun theNextBattlesEndSheetStartsClean() = runTest {
         val vm = vm(TrackerStore(MemoryPrefsStore()))
         vm.toBattle()

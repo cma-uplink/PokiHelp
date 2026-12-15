@@ -1,5 +1,11 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -89,11 +95,11 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Vs the meta", icon = VoxelIcons.meta) {
+            SectionCard("Your Pokémon", icon = VoxelIcons.meta) {
                 if (start == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
                     SetHeader(data, start.set.side, start.set.source, onChange = null)
@@ -106,19 +112,16 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             SectionCard(null) {
                 SegmentedControl(TOPS.map { "Top $it" }, top, { top = it })
                 SegmentedControl(listOf("My hits", "Their hits"), if (theirs) 1 else 0, { theirs = it == 1 })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Most common spread", spreads == 1, { spreads = 1 })
-                    PixelFilterChip("Top 3 spreads", spreads == 3, { spreads = 3 })
-                }
+                SwitchRow("Use their top 3 spreads", null, spreads == 3) { spreads = if (it) 3 else 1 }
                 SwitchRow("Count Intimidate", null, intimidate) { intimidate = it }
             }
         }
         val rows = result?.getOrNull()
         when {
-            doubles == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Spacing.md)) }
+            doubles == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             usage == null -> item { HonestyNote("No usage data yet. Vs the meta needs the monthly usage file; it downloads when the app checks for meta updates.") }
             result?.isFailure == true -> item { HonestyNote(PREP_ERROR) }
-            rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Spacing.md)) }
+            rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Rhythm.block)) }
             rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
             else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -167,23 +170,28 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                 Text(breakAfterHyphen(row.threat.label), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (cell == null || move == null) Text("No damaging move", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
-                    Text(move, style = MaterialTheme.pokiType.body)
-                    Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
-                    KoVerdictBadge(cell.badge, cell.kind, compact = true)
-                }
+            // The same two columns on every card: what hits and how it ends at the left, the numbers and Speed at the right.
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(move ?: "No damaging move", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = if (move == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+                if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
+            }
+            BoxWithConstraints { Row(verticalAlignment = Alignment.CenterVertically) {
+                if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true)
+                Spacer(Modifier.weight(1f))
                 val (icon, tone) = when (row.speed.order) {
                     Order.FIRST -> PixelIcons.check to StatusTone.GOOD
                     Order.TIE -> PixelIcons.minus to StatusTone.WARN
                     Order.LAST -> PixelIcons.warn to StatusTone.BAD
                 }
-                StatusTag(speedWord(row.speed), icon, tone)
-            }
+                // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every card alike.
+                val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
+                val speed = speedWord(row.speed)
+                if (roomy) StatusTag(speed, icon, tone)
+                else Column(horizontalAlignment = Alignment.End) {
+                    StatusTag(speed.substringBeforeLast(' '), icon, tone)
+                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.table14)
+                }
+            } }
         }
     }
 }

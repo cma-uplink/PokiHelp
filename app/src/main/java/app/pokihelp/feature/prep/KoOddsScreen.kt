@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -177,11 +178,10 @@ fun KoOddsScreen(data: GameData) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("KO odds", icon = VoxelIcons.calc) {
-            Text("Target", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionCard("Target", icon = VoxelIcons.calc) {
             SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
         }
         TurnCard(data, "Turn 1", hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
@@ -195,7 +195,7 @@ fun KoOddsScreen(data: GameData) {
             Stepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
             Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
             Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
                 PixelFilterChip("Leftovers", st.leftovers, { st.leftovers = !st.leftovers })
                 // The chips set the field too: Grassy Terrain's power changes, Sand's Rock Sp. Def boost.
                 PixelFilterChip("Grassy Terrain", st.grassy, { st.grassy = !st.grassy; st.field = withGrassy(st.field, st.grassy) })

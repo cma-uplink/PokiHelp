@@ -32,6 +32,40 @@ import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 
 class TurnAdvisorTest {
+    private val singles = FieldState(doubles = false)
+    private fun one(me: MyMon, b: Belief, hp: Double = 100.0) =
+        DefaultBattleEngine(data, usage).let { e -> BattleView(listOf(me), listOf(TheirMon(b.speciesId, b, hp, TheirSpeedState())), emptyList(), singles, 2).let { v -> e.turnIdeas(v) to e.matchups(v).single() } }
+
+    @Test fun n3TheRiskLineUsesEverySetForWhoIsFaster() {
+        val fast = SetGuess("kingambit", null, "defiant", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), false)
+        val slow = SetGuess("kingambit", null, "defiant", Nature.BRAVE, Stats(32, 32, 2, 0, 0, 0), false)
+        // Seven fast sets first: the top 8 are 7 of 8 fast, every set 7 of 10.
+        val b = Belief("kingambit", List(7) { Weighted(fast.copy(sp = Stats(2 + it, 32, 0, 0, 0, 32 - it)), 0.1) } + List(3) { Weighted(slow.copy(sp = Stats(32 - it, 32, 2 + it, 0, 0, 0)), 0.1) },
+            listOf(MoveGuess("kowtowcleave", 1.0, true)), emptyList(), false)
+        val (ideas, tile) = one(my(incineroar, hpPercent = 5), b)
+        assertEquals(0.7, tile.theyFirstChance, 1e-9)
+        val risk = ideas.flatMap { it.reasons }.map { it.text }.filter { it.startsWith("Risky") }
+        assertTrue("$risk", risk.isNotEmpty() && risk.all { "faster (70%)" in it })
+        assertTrue("$risk", risk.none { Regex("likely.*\\(likely\\)").containsMatchIn(it) })
+    }
+
+    private val basculegion = Belief("basculegion", listOf(Weighted(SetGuess("basculegion", null, "adaptability", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), false), 1.0)),
+        listOf(MoveGuess("wavecrash", 1.0, true)), emptyList(), false)
+    private fun charizard(vararg moves: String) = my(app.pokihelp.core.domain.pro.ProFixtures.slot("charizard", "blaze", null, Nature.MODEST, Stats(2, 0, 0, 32, 0, 32), *moves))
+
+    @Test fun n4IdeasPreferAHitThatLandsThisTurn() {
+        val (ideas, tile) = one(charizard("solarbeam", "airslash"), basculegion)
+        assertEquals("airslash", tile.myBest!!.moveId)
+        assertTrue(ideas.isNotEmpty())
+        assertTrue("${ideas.map { it.actions }}", ideas.flatMap { it.actions }.none { it is Action.UseMove && it.moveId == "solarbeam" })
+    }
+
+    @Test fun n4AChargeMoveSaysSoInItsLine() {
+        val (ideas, _) = one(charizard("solarbeam"), basculegion)
+        val lines = ideas.flatMap { it.reasons }.map { it.text }.filter { it.startsWith("Solar Beam") }
+        assertTrue("$lines", lines.isNotEmpty() && lines.all { "charges first" in it })
+    }
+
     private val engine = DefaultBattleEngine(data, usage)
     private fun foe(id: String, hp: Double = 100.0, firstTurnOut: Boolean = false, protectedLastTurn: Boolean = false) =
         TheirMon(id, engine.inference.prior(id), hp, TheirSpeedState(), firstTurnOut, protectedLastTurn)

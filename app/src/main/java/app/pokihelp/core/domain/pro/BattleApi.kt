@@ -77,9 +77,37 @@ interface SetInference {
     fun speed(belief: Belief, state: TheirSpeedState, field: FieldState): SpeedRange
 }
 
-/** One matchup's numbers. [likely]: the top set's range; [min]/[max]: across sets with p >= 0.02; [koChance]: this use, weighted. */
+/**
+ * One matchup's numbers. [likelyMin]/[likelyMax]: the top set's range; [min]/[max]: across the sets used; [koChance]: this use,
+ * weighted over those sets. [share]: how much of the belief the sets used cover (1 = all of it); see [cappedChance].
+ * [fewestHits]..[mostHits]: uses that KO the top set from its HP now, later uses counted as they land (no Multiscale, a resist
+ * berry eaten, Sitrus healed), misses not; [MANY_HITS] means that many or more. [charges]: it spends this turn charging.
+ */
 data class LiveHit(val moveId: String, val likelyMin: Double, val likelyMax: Double, val min: Double, val max: Double,
-                   val koChance: Double, val accuracy: Double)
+                   val koChance: Double, val accuracy: Double, val share: Double = 1.0,
+                   val fewestHits: Int = MANY_HITS, val mostHits: Int = MANY_HITS, val charges: Boolean = false)
+/** Hits to a KO are counted up to here. */
+const val MANY_HITS = 5
+
+/** Sets that cover at least this much of the belief stand for all of it. */
+private const val ALL_SETS = 0.95
+/** From this chance on, a percent reads as certain. */
+private const val NEAR_SURE = 0.9
+
+/**
+ * Damage odds come from a foe's likeliest sets only. While those cover clearly less than all ([share]), a near-certain [p] must not
+ * read as certain: ">90%" when it holds even if every other set survives, else "likely". Null: say the percent itself.
+ * The one rule for the live calcs and the turn ideas.
+ */
+fun cappedChance(p: Double, share: Double): String? = when {
+    share >= ALL_SETS || pct100(p) < NEAR_SURE -> null
+    // The rest of the belief may all survive: p * share is what is sure.
+    p * share >= NEAR_SURE -> ">90%"
+    else -> "likely"
+}
+
+/** [p] as the screen rounds it, so 0.895 counts as 90%. */
+private fun pct100(p: Double) = Math.round(p * 100) / 100.0
 data class LiveMatchup(val mine: Int, val theirs: Int, val myBest: LiveHit?, val theirBest: LiveHit?, val theyFirstChance: Double)
 
 data class TheirMon(val speciesId: String, val belief: Belief, val hpPercent: Double, val state: TheirSpeedState,
@@ -94,7 +122,8 @@ sealed interface Action {
 }
 enum class Risk(val label: String) { LOW("Low risk"), MEDIUM("Medium risk"), HIGH("High risk") }
 /** [lossChance]: chance one of mine faints before acting this turn, under the foe model (Section 6.4). */
-data class TurnIdea(val actions: List<Action>, val score: Double, val risk: Risk, val lossChance: Double, val reasons: List<Reason>)
+data class TurnIdea(val actions: List<Action>, val score: Double, val risk: Risk, val lossChance: Double, val reasons: List<Reason>,
+                    /** How much of the foes' beliefs the sets behind the odds cover; see [cappedChance]. */ val share: Double = 1.0)
 
 interface BattleEngine {
     val inference: SetInference
