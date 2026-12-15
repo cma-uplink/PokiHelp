@@ -24,6 +24,9 @@ export interface UsageMon {
   otherSpreads: number;
 }
 
+/** One item, ability or move across the whole format: pct is the share of all Pokémon on teams that run it, 0..1. */
+export interface OverallShare { id: string; pct: number }
+
 export interface UsageFormat {
   format: string;
   regulation: string;
@@ -33,6 +36,9 @@ export interface UsageFormat {
   months: string[];
   regChanges: string[];
   pokemon: UsageMon[];
+  itemUsage: OverallShare[];
+  abilityUsage: OverallShare[];
+  moveUsage: OverallShare[];
 }
 
 export interface UsageFile {
@@ -73,4 +79,46 @@ export interface TournamentFile {
   sourceUrl: string;
   regulation: string;
   tournaments: Tournament[];
+}
+
+/** champions.json species and item ids. */
+export interface Legal { species: string[]; items: string[] }
+
+export interface Regulation {
+  id: string;             // "regmd"
+  name: string;           // "Reg M-D", as in usage.json and tournaments.json
+  /** Day Showdown switched to it (UTC), and the day the next one replaced it. null = not known; end null on the newest = current. */
+  start: string | null;
+  end: string | null;
+  /** Differences from the regulation before; null on the first one. */
+  added: Legal | null;
+  removed: Legal | null;
+  /** Everything legal in it: Megas are in, battle-only and cosmetic forms are not. */
+  legal: Legal;
+}
+
+export interface RegulationFile {
+  schema: 1; version: number; generatedAt: string;
+  source: string; sourceUrl: string;
+  regulations: Regulation[]; // oldest first
+}
+
+export type EffectKind = "status" | "weather" | "terrain" | "field";
+/** champions.json ids. */
+export interface EffectLinks { moves: string[]; abilities: string[]; items: string[] }
+
+export interface Effect {
+  id: string;             // Showdown's condition id: "par", "raindance", "trickroom"
+  kind: EffectKind;
+  name: string;
+  summary: string;        // one sentence
+  details: string[];      // short sentences, one fact each
+  causes: EffectLinks;
+  blocks: EffectLinks;    // stops it, removes it or ignores it
+}
+
+export interface EffectFile {
+  schema: 1; version: number; generatedAt: string;
+  source: string; sourceUrl: string;
+  effects: Effect[];
 }

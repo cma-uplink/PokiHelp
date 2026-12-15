@@ -28,6 +28,39 @@ class MetaAssetsTest {
         }
     }
 
+    @Test fun everyOverallUsageIdIsInTheData() {
+        listOfNotNull(usage.doubles, usage.singles).forEach { f ->
+            assertTrue(f.itemUsage.isNotEmpty() && f.abilityUsage.isNotEmpty() && f.moveUsage.isNotEmpty())
+            f.itemUsage.forEach { assertTrue(it.id, it.id in data.itemsById) }
+            f.abilityUsage.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
+            f.moveUsage.forEach { assertTrue(it.id, it.id in data.movesById) }
+        }
+    }
+
+    @Test fun regulationsDecodeAndEveryIdIsInTheData() {
+        val f = parseRegulationFile(File("src/main/assets/meta/regulations.json").readText())
+        assertEquals(emptyList<String>(), regulationProblems(f))
+        assertEquals(data.regulation, f.regulations.last().name)
+        f.regulations.flatMap { listOfNotNull(it.legal, it.added, it.removed) }.forEach { l ->
+            l.species.forEach { assertTrue(it, it in data.speciesById) }
+            l.items.forEach { assertTrue(it, it in data.itemsById) }
+        }
+    }
+
+    @Test fun effectsDecodeAndEveryIdIsInTheData() {
+        val f = parseEffectFile(File("src/main/assets/meta/effects.json").readText())
+        assertEquals(emptyList<String>(), effectProblems(f))
+        assertEquals(EffectKind.entries.toSet(), f.effects.map { it.kind }.toSet())
+        f.effects.forEach { e ->
+            assertTrue(e.id, e.causes != EffectLinks())
+            listOf(e.causes, e.blocks).forEach { l ->
+                l.moves.forEach { assertTrue(it, it in data.movesById) }
+                l.abilities.forEach { assertTrue(it, it in data.abilitiesById) }
+                l.items.forEach { assertTrue(it, it in data.itemsById) }
+            }
+        }
+    }
+
     @Test fun everyTournamentSlotIdIsInTheData() {
         tours.tournaments.flatMap { it.teams }.flatMap { it.slots }.forEach { s ->
             s.speciesId?.let { assertTrue(it, it in data.speciesById) }

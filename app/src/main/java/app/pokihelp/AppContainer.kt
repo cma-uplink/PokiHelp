@@ -66,7 +66,7 @@ class AppContainer(context: Context) {
     val collection = CollectionStore(context.collectionDataStore)
     val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope)
     val teamEdits = TeamEditBus(teamSaver)
-    // Pro tools (pro spec 4.2): usage and tournament files, fetched beside champions.json; the match log.
+    // Pro tools (pro spec 4.2): usage, tournament, regulation and effect files, fetched beside champions.json; the match log.
     val meta = MetaRepository(
         bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "meta"),

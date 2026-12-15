@@ -26,6 +26,33 @@ class MetaFilesTest {
         assertEquals(emptyList<String>(), tournamentProblems(tournamentFile()))
     }
 
+    @Test fun filesWithoutTheReleaseKFieldsStillDecode() {
+        val text = """{"schema":1,"version":1,"generatedAt":"","label":"Smogon","source":"s","sourceUrl":"","doubles":{"format":"f","regulation":"Reg M-C",
+            "month":"2026-11","cutoff":1630,"battles":5,"months":["2026-11"],"pokemon":[{"id":"garchomp","rank":1,"usage":0.3,"abilities":[],"items":[],
+            "moves":[],"spreads":[],"teammates":[]}]}}"""
+        val f = parseUsageFile(text)
+        assertEquals(emptyList<String>(), usageProblems(f))
+        assertTrue(f.doubles!!.let { it.itemUsage.isEmpty() && it.abilityUsage.isEmpty() && it.moveUsage.isEmpty() })
+    }
+
+    @Test fun overallSharesOutsideTheRangeAreProblems() {
+        assertTrue(usageProblems(usageFile(doubles = format(mon("garchomp", 1, 0.3)).copy(itemUsage = listOf(OverallShare("lifeorb", 12.0))))).isNotEmpty())
+    }
+
+    @Test fun regulationAndEffectFilesRoundTripAndAreChecked() {
+        val r = MetaFixtures.regulationFile()
+        assertEquals(r, parseRegulationFile(GameJson.encodeToString(RegulationFile.serializer(), r)))
+        assertEquals(emptyList<String>(), regulationProblems(r))
+        assertTrue(regulationProblems(r.copy(schema = 2)).isNotEmpty())
+        assertTrue(regulationProblems(r.copy(regulations = emptyList())).isNotEmpty())
+        assertTrue(regulationProblems(r.copy(regulations = listOf(r.regulations[1].copy(start = "June")))).isNotEmpty())
+        val e = MetaFixtures.effectFile()
+        assertEquals(e, parseEffectFile(GameJson.encodeToString(EffectFile.serializer(), e)))
+        assertEquals(emptyList<String>(), effectProblems(e))
+        assertTrue(effectProblems(e.copy(effects = e.effects + e.effects)).isNotEmpty())
+        assertEquals("", parseEffectFile(GameJson.encodeToString(EffectFile.serializer(), e.copy(sourceUrl = "intent://x"))).sourceUrl)
+    }
+
     @Test fun badSchemaNoFormatAndShareOverOneAreProblems() {
         assertTrue(usageProblems(usageFile().copy(schema = 2)).isNotEmpty())
         assertTrue(usageProblems(usageFile(doubles = null)).isNotEmpty())

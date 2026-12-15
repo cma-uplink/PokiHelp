@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
 - Pokémon page: tap the picture to see it large, switch between normal and shiny, and look at every form in the data (Base, Megas, regional and battle forms).
 - Replay review (Pro tools): paste or share a Showdown replay link to read it turn by turn, with key moments (KOs, big hits, Mega Evolution, Tailwind, the turning point), who moved first, and each opposing Pokémon's seen moves, item and ability plus a guess at the rest. Pick your side (your Showdown name in Settings picks it for you) and save the battle to your match log. Replays are fetched only when you ask, and player names stay on your phone.
 - Stat tiers is now a clean stat table: one even row per Pokémon with rank, sprite, name and types, numbers in lined-up columns (one number each, final values), the Max column in bold and a You column when you compare. Weather, Tailwind, Scarf, paralysis and stages sit behind one Modifiers button, and narrow screens keep the Max and You columns.
