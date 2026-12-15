@@ -55,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,7 +72,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.data.BattleFormat
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -105,23 +106,25 @@ fun DetailScreen(
     onMessage: (String) -> Unit,
     onCompare: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCounters: (String) -> Unit = {},
 ) {
     if (speciesId !in data.speciesById) {
+        DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
         NotFound(onBack, modifier)
         return
     }
     val container = LocalAppContainer.current
-    val context = LocalContext.current
     val vm: DetailViewModel = viewModel(
         key = "detail-$speciesId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                val samples = runCatching {
-                    SampleRepository { f -> context.assets.open("sample/$f").bufferedReader().use { it.readText() } }.pokemon()
-                }.getOrDefault(emptyList())
+                // The Usage tab follows the top bar's format and the newest meta files.
+                val meta = combine(container.preferences.format.catch { emit(BattleFormat.DOUBLES) }, container.meta.usage, container.meta.tournaments) { f, u, t ->
+                    DetailMeta(f == BattleFormat.DOUBLES, u, t)
+                }
                 DetailViewModel(
-                    data, speciesId, samples, container.preferences.favoriteSpecies, container.preferences::setFavorite,
-                    container.preferences::addRecent,
+                    data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
+                    container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
                 )
             }
         },
@@ -137,6 +140,7 @@ fun DetailScreen(
         onCompare = { comparePicker = true },
         modifier = modifier,
         onMessage = onMessage,
+        onOpenCounters = { onOpenCounters(state.species.id) },
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -162,6 +166,7 @@ fun DetailContent(
     onCompare: () -> Unit,
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit = {},
+    onOpenCounters: () -> Unit = {},
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -180,8 +185,8 @@ fun DetailContent(
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
-            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name) } }
-            DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name) { actions.onTab(DetailTab.MATCHUPS) } } }
+            DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
+            DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name, onOpenCounters) { actions.onTab(DetailTab.MATCHUPS) } } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
             DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
             DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } } }
