@@ -24,7 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -40,7 +40,7 @@ class CollectionViewModelsTest {
     // stateIn and Eagerly collectors run on Main: cancel them while the test Main is still set.
     private val vms = mutableListOf<ViewModel>()
     private fun <T : ViewModel> T.tracked() = also { vms += it }
-    @After fun tearDown() { vms.forEach { it.viewModelScope.cancel() }; Dispatchers.resetMain() }
+    @After fun tearDown() { vms.forEach { it.viewModelScope.cancel() }; releaseMain() }
 
     private val data = RealData.data
     private val chomp = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, moves = listOf("earthquake", null, null, null))

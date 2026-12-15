@@ -8,7 +8,7 @@ import app.pokihelp.feature.teams.PasteFetch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -32,7 +32,7 @@ class ReplayViewModelTest {
     private var log = listOf<MatchRecord>()
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private fun vm(reply: PasteFetch = PasteFetch.Text(json), name: String = "alice", saves: Boolean = true) = ReplayViewModel(
         RealData.data, { fetched += it; reply }, { ProFixtures.usage }, { name },
