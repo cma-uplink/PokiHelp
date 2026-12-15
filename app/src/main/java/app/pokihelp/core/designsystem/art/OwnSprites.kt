@@ -53,7 +53,7 @@ object OwnSprites {
 
     internal const val N = 96
     private val INK = VoxelIcons.INK
-    private val GLINT = Color(0xFFFFFBEF)
+    internal val GLINT = Color(0xFFFFFBEF)
 
     /** Crystal base colours per type: the type chip hues, a little brighter where the chip is muddy (Dark, Ghost). */
     private val BASE = mapOf(

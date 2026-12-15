@@ -32,8 +32,9 @@ class OwnSpritesTest {
         drawn.forEach { (id, px) ->
             assertEquals("$id canvas", 96, px.size)
             assertEquals("$id width", 96, px[0].size)
-            // Shadow pixels (translucent) sit on the ground, outside the outline; everything opaque is ink-ringed.
-            val opaque = Array(96) { y -> IntArray(96) { x -> px[y][x].takeIf { it ushr 24 == 0xFF } ?: 0 } }
+            // Shadow pixels (translucent) and the sparkles in the air sit outside the outline; the rest is ink-ringed.
+            val air = setOf(OwnSprites.GLINT.toArgb(), androidx.compose.ui.graphics.Color.White.toArgb())
+            val opaque = Array(96) { y -> IntArray(96) { x -> px[y][x].takeIf { it ushr 24 == 0xFF && it !in air } ?: 0 } }
             assertEquals("$id: fill outside the ink ring", emptyList<Pair<Int, Int>>(), opaque.unoutlined(ink))
             val b = opaque.bounds()!!
             assertTrue("$id frame ${b.toList()}", b[0] >= 16 && b[1] >= 10 && b[2] <= 80 && b[3] <= 82)
