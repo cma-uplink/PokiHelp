@@ -21,9 +21,11 @@ data class FieldState(
     val theirReflect: Boolean = false, val theirLightScreen: Boolean = false, val theirAuroraVeil: Boolean = false,
 )
 
-/** My Pokémon exactly as built; [stage] is its Speed stage, [hp] its current HP (we see our own numbers). */
+/** My Pokémon exactly as built; [stage] is its Speed stage, [hp] its current HP (we see our own numbers).
+ *  [itemGone]: its held item was used up or taken (Sitrus eaten, Sash broken, Knocked Off). */
 data class MyMon(val slot: TeamSlot, val mega: Boolean, val hp: Int, val maxHp: Int, val speedStage: Int = 0,
-                 val paralyzed: Boolean = false, val atkStage: Int = 0, val firstTurnOut: Boolean = false, val protectedLastTurn: Boolean = false)
+                 val paralyzed: Boolean = false, val atkStage: Int = 0, val firstTurnOut: Boolean = false, val protectedLastTurn: Boolean = false,
+                 val itemGone: Boolean = false)
 
 sealed interface Observation {
     data class MoveSeen(val moveId: String) : Observation
@@ -36,7 +38,7 @@ sealed interface Observation {
     /** My attack hit it: its HP went from [before] to [after] percent (0 = fainted). */
     data class TookHit(val attacker: MyMon, val moveId: String, val field: FieldState, val crit: Boolean, val spread: Boolean,
                        val before: Double, val after: Double, val state: TheirSpeedState) : Observation
-    /** Its attack hit my Pokémon for [hpLost] HP (exact). */
+    /** Its attack hit my Pokémon for [hpLost] HP (exact). [defender] is my Pokémon as it was before the hit: its hp is the HP before. */
     data class DealtHit(val defender: MyMon, val moveId: String, val field: FieldState, val crit: Boolean, val spread: Boolean,
                         val hpLost: Int, val state: TheirSpeedState) : Observation
     /** In one turn, my [mine] and this Pokémon both used a move; [theyFirst] = it moved first. */
@@ -70,6 +72,8 @@ interface SetInference {
     /** Team-preview prior for [speciesId] (a team species; its Mega entries are folded in). */
     fun prior(speciesId: String): Belief
     fun update(belief: Belief, obs: Observation): Belief
+    /** How well [obs] fits [belief] before floors (0..1); below 1e-6 the logs fit no usual set (spec 10). Engines without it always fit. */
+    fun evidence(belief: Belief, obs: Observation): Double = 1.0
     fun speed(belief: Belief, state: TheirSpeedState, field: FieldState): SpeedRange
 }
 
