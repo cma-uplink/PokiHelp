@@ -241,7 +241,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             in FIELD_SETTER_MOVES -> {
                 val f = FIELD_SETTER_MOVES.getValue(id)
                 val users = needs.fieldUsers.getValue(f)
-                if (users.isNotEmpty() && f !in needs.abilitySetters) v(40.0, "Sets ${f.label} for ${users.joinToString(", ") { it.name }}") else v(5.0, "Sets ${f.label}")
+                val fits = needs.plan == TeamPlan.OVERALL || f == needs.plan.weather // a plan team doesn't spend a turn on another field
+                if (users.isNotEmpty() && f !in needs.abilitySetters && fits) v(40.0, "Sets ${f.label} for ${users.joinToString(", ") { it.name }}") else v(5.0, "Sets ${f.label}")
             }
             "reflect", "lightscreen" -> v(30.0, "Halves one kind of hit for five turns")
             "auroraveil" -> if (FieldKind.SNOW in needs.setters) v(if (needs.plan == TeamPlan.SNOW) 68.0 else 50.0, "Snow team: halves hits for five turns") else v(0.0, "")

@@ -195,7 +195,7 @@ internal class PlanWriter(
             add(
                 if (overall.score.total > score.total + 0.5) Reason("cmp:grade", "Your best overall six grades higher: $grades." + if (lost.isEmpty()) "" else " This plan gives up $lost.", score.total - overall.score.total, Tone.WARN)
                 else if (score.total > overall.score.total + 0.5) Reason("cmp:grade", "It even scores higher than your best overall six: ${score.total.roundToInt()} against ${overall.score.total.roundToInt()} of 100.", score.total - overall.score.total, Tone.GOOD)
-                else Reason("cmp:grade", "It scores the same as your best overall six: ${overall.score.total.roundToInt()} of 100.", 0.0, Tone.GOOD),
+                else Reason("cmp:grade", "It scores about the same as your best overall six: ${score.total.roundToInt()} against ${overall.score.total.roundToInt()} of 100.", 0.0, Tone.GOOD),
             )
         }
         val mine = members.map { it.id }; val theirs = os.map { it.id }
