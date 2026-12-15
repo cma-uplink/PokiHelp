@@ -216,11 +216,11 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         var earlierTypes = 0
         var earlierThreats = 0
         var sameType = false
-        var otherShape = false // Heat Wave for both foes and Weather Ball for one are two different tools
+        var otherShape = false // Heat Wave for both foes and Weather Ball for one, or Wood Hammer and Grassy Glide, are different tools
         for (p in picks) if (p.move.category != "Status") {
             earlierTypes = earlierTypes or typeSeOf(p.move.type)
             earlierThreats = earlierThreats or threatSeOf(p.move.type)
-            if (p.move.type == move.type) { sameType = true; if ((p.move.target in SPREAD_TARGETS) != spread) otherShape = true }
+            if (p.move.type == move.type) { sameType = true; if ((p.move.target in SPREAD_TARGETS) != spread || (p.move.priority > 0) != (move.priority > 0)) otherShape = true }
         }
         val gaps = typeSeOf(move.type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
@@ -239,6 +239,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
         if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0 || plan && move.id in UNRELIABLE_MOVES) u -= if (plan) 2 * AWKWARD_PENALTY else AWKWARD_PENALTY
         if (plan && (move.recoil || move.id == "foulplay")) u -= 10 // it hurts its user; Foul Play hangs on the target's Attack
+        if (plan && move.id in SPENT_MOVES) u -= 15
         if (plan && move.id in DRAIN_MOVES) u += 10
         return Pick(move, u, texts?.map { reason(move, it) } ?: emptyList())
     }

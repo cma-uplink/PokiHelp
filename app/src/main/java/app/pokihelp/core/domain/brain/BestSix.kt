@@ -16,6 +16,13 @@ private const val PLAN_USERS = 30
 /** Plan search: how many of the beam's teams are improved, built and compared. */
 private const val PLAN_FINISHES = 3
 
+/** Up to this many teams, each with at most [SHARED_MAX] of the same Pokémon as any other. */
+private const val MAX_TEAMS = 3
+private const val SHARED_MAX = 4
+private const val APART_COST = 40.0
+/** Search points a missing required job costs: more than any other difference, so it is only missing when it must be. */
+private const val JOB_COST = 60.0
+
 /** Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. */
 class BestSix(private val brain: DefaultTeamBrain) {
     private val data = brain.data
@@ -94,74 +101,103 @@ class BestSix(private val brain: DefaultTeamBrain) {
         fun fits(team: List<Entry>, c: Entry) = team.none { it.num == c.num } && !(c.m.isMega && team.any { it.m.isMega }) &&
             !(c.fills && team.any(::setsUp))
 
-        // 4. Beam search. A plan that needs a setter starts from each of the best ones, so every team it meets has one.
-        val seeds = if (!needsSetter || must.any(::setsUp)) emptyList()
-        else list.filter { setsUp(it) && must.size < TEAM_SIZE && fits(must, it) }.map { must + it }.map { it to total(it) }
-            .sortedWith(compareBy<Pair<List<Entry>, Double>> { -it.second }.thenBy { it.first.last().m.id }).take(BEAM_WIDTH)
-        var beams = seeds.ifEmpty { listOf(must to total(must)) }
-        while (beams.first().first.size < TEAM_SIZE) {
-            checkCancel()
-            if (timeUp()) { timedOut = true; break }
-            val seen = HashSet<List<Int>>()
-            val next = ArrayList<Pair<List<Entry>, Double>>()
-            for ((team, _) in beams) for (c in list) {
-                if (!fits(team, c)) continue
-                val t = team + c
-                if (seen.add(t.map { index.getValue(it) }.sorted())) next += t to total(t)
+        /** One search (steps 4 to 6) for a team that shares at most [SHARED_MAX] Pokémon with each of [taken]. */
+        fun search(taken: List<Set<Int>>, from: Float, to: Float): Finished {
+            val jobs = options.requiredJobs
+            fun worth(team: List<Entry>): Double {
+                var v = total(team)
+                for (t in taken) v -= APART_COST * (team.count { it.num in t } - SHARED_MAX).coerceAtLeast(0)
+                if (jobs.isNotEmpty()) v -= JOB_COST * judge.lacking(team.map { it.facts(judge) }, jobs).size
+                return v
             }
-            if (next.isEmpty()) break
-            beams = next.sortedWith(compareBy<Pair<List<Entry>, Double>> { -it.second }.thenBy { p -> p.first.map { it.m.id }.sorted().joinToString() }).take(BEAM_WIDTH)
-            onProgress(0.3f + 0.5f * beams.first().first.size / TEAM_SIZE)
-        }
-        val hasSetter = needsSetter && beams.first().first.any(::setsUp)
+            fun progress(p: Float) = onProgress(from + (to - from) * p)
 
-        // 5. Local search: best improving single swap, repeated
-        fun climb(start: List<Entry>): Pair<List<Entry>, Double> {
-            val team = start.toMutableList()
-            for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c) && !judge.clashes(c.m)) team += c } // timed out mid-beam: fill by solo value
-            var best = total(team)
-            while (!timedOut) {
+            // 4. Beam search. A plan that needs a setter starts from each of the best ones, so every team it meets has one.
+            val seeds = if (!needsSetter || must.any(::setsUp)) emptyList()
+            else list.filter { setsUp(it) && must.size < TEAM_SIZE && fits(must, it) }.map { must + it }.map { it to worth(it) }
+                .sortedWith(compareBy<Pair<List<Entry>, Double>> { -it.second }.thenBy { it.first.last().m.id }).take(BEAM_WIDTH)
+            var beams = seeds.ifEmpty { listOf(must to worth(must)) }
+            while (beams.first().first.size < TEAM_SIZE) {
                 checkCancel()
-                var swap: Triple<Int, Entry, Double>? = null
-                for (i in team.indices) {
-                    if (team[i] in must) continue
-                    val rest = team.filterIndexed { j, _ -> j != i }
-                    val open = !hasSetter || rest.any(::setsUp)
-                    for (c in list) {
-                        if (!fits(rest, c) || !open && !setsUp(c)) continue
-                        val v = total(rest + c)
-                        if (v > best + 1e-9 && (swap == null || v > swap.third)) swap = Triple(i, c, v)
-                    }
-                    if (timeUp()) { timedOut = true; break }
+                if (timeUp()) { timedOut = true; break }
+                val seen = HashSet<List<Int>>()
+                val next = ArrayList<Pair<List<Entry>, Double>>()
+                for ((team, _) in beams) for (c in list) {
+                    if (!fits(team, c)) continue
+                    val t = team + c
+                    if (seen.add(t.map { index.getValue(it) }.sorted())) next += t to worth(t)
                 }
-                val s = swap ?: break
-                team[s.first] = s.second
-                best = s.third
+                if (next.isEmpty()) break
+                beams = next.sortedWith(compareBy<Pair<List<Entry>, Double>> { -it.second }.thenBy { p -> p.first.map { it.m.id }.sorted().joinToString() }).take(BEAM_WIDTH)
+                progress(0.7f * beams.first().first.size / TEAM_SIZE)
             }
-            return team to best
-        }
-        onProgress(0.8f)
-        // A plan improves a few different teams, the overall six among them, and judges them again once built.
-        val six = overall?.members?.mapNotNull { p -> pool.firstOrNull { it.e.candidate.source == p.candidate.source && it.m.id == p.candidate.speciesId && it.way == null } }
-            ?.takeIf { t -> t.size == TEAM_SIZE && t.none { it.m.isMega } && t.containsAll(must) && t.none { judge.clashes(it.m) } && (!hasSetter || t.any(::setsUp)) }
-        val teams = (beams.take(PLAN_FINISHES).map { it.first } + listOfNotNull(six)).map { climb(it).first }.distinctBy { t -> t.map { it.e.candidate.slot }.toSet() }
-        onProgress(0.95f)
+            val hasSetter = needsSetter && beams.first().first.any(::setsUp)
 
-        // 6. Builds in team context, items, final score and member reasons
-        val done = best(teams.map { checkCancel(); finish(it, judge, options.around) }, judge, options.around, overall?.takeIf { o -> must.all { m -> o.slots.any { it.speciesId == m.m.id } } }, hasSetter)
+            // 5. Local search: best improving single swap, repeated
+            fun climb(start: List<Entry>): List<Entry> {
+                val team = start.toMutableList()
+                for (c in bySolo) { if (team.size >= TEAM_SIZE) break; if (fits(team, c) && !judge.clashes(c.m)) team += c } // timed out mid-beam: fill by solo value
+                var best = worth(team)
+                while (!timedOut) {
+                    checkCancel()
+                    var swap: Triple<Int, Entry, Double>? = null
+                    for (i in team.indices) {
+                        if (team[i] in must) continue
+                        val rest = team.filterIndexed { j, _ -> j != i }
+                        val open = !hasSetter || rest.any(::setsUp)
+                        for (c in list) {
+                            if (!fits(rest, c) || !open && !setsUp(c)) continue
+                            val v = worth(rest + c)
+                            if (v > best + 1e-9 && (swap == null || v > swap.third)) swap = Triple(i, c, v)
+                        }
+                        if (timeUp()) { timedOut = true; break }
+                    }
+                    val s = swap ?: break
+                    team[s.first] = s.second
+                    best = s.third
+                }
+                return team
+            }
+            progress(0.75f)
+            // A plan improves a few different teams, the overall six among them, and judges them again once built.
+            val six = if (taken.isNotEmpty() || jobs.isNotEmpty()) null else overall?.members?.mapNotNull { p -> pool.firstOrNull { it.e.candidate.source == p.candidate.source && it.m.id == p.candidate.speciesId && it.way == null } }
+                ?.takeIf { t -> t.size == TEAM_SIZE && t.none { it.m.isMega } && t.containsAll(must) && t.none { judge.clashes(it.m) } && (!hasSetter || t.any(::setsUp)) }
+            val teams = (beams.take(PLAN_FINISHES).map { it.first } + listOfNotNull(six)).map(::climb).distinctBy { t -> t.map { it.e.candidate.slot }.toSet() }
+
+            // 6. Builds in team context, items, final score and member reasons
+            val built = teams.map { checkCancel(); finish(it, judge, options.around) }
+            val rival = overall?.takeIf { o -> taken.isEmpty() && jobs.isEmpty() && must.all { m -> o.slots.any { it.speciesId == m.m.id } } }
+            return best(built, judge, options.around, jobs, rival, hasSetter).also { progress(1f) }
+        }
+
+        fun result(done: Finished): BestTeam {
+            val report = PlanWriter(brain, options.plan, done.members, done.score, overall, done.team.firstOrNull { it.fills }?.m, options.around).report()
+                .copy(unmet = judge.lacking(done.members.map(judge::facts), options.requiredJobs))
+            val picks = PlanWriter.pickReasons(brain, report, done.members, done.picks)
+            return BestTeam(done.slots, done.score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated, report)
+        }
+
+        val wanted = options.teams.coerceIn(1, MAX_TEAMS)
+        val found = ArrayList<Finished>()
+        val span = 0.65f / wanted
+        for (k in 0 until wanted) {
+            if (k > 0 && timedOut) break // the best team comes first; the others only when there is time
+            val done = search(found.map { f -> f.members.mapTo(HashSet()) { it.species.num } }, 0.3f + span * k, 0.3f + span * (k + 1))
+            // A small pool may have no other team to offer.
+            if (found.any { f -> done.members.count { m -> f.members.any { it.species.num == m.species.num } } > SHARED_MAX }) break
+            found += done
+        }
         onProgress(1f)
-        val fills = done.team.firstOrNull { it.fills }
-        val report = PlanWriter(brain, options.plan, done.members, done.score, overall, fills?.m, options.around).report()
-        val picks = PlanWriter.pickReasons(brain, report, done.members, done.picks)
-        return BestTeam(done.slots, done.score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated, report)
+        val results = found.map(::result)
+        return results.first().copy(others = results.drop(1))
     }
 
     /**
      * The built team worth most for the plan. Its fit is never below that of the overall six: if they do the plan better as they
      * are, the best team that matches them wins, and that can be the overall six themselves.
      */
-    private fun best(teams: List<Finished>, judge: PlanJudge, star: String?, overall: BestTeam?, needsSetter: Boolean): Finished {
-        fun value(f: Finished) = judge.total(f.members.map(judge::facts), star)
+    private fun best(teams: List<Finished>, judge: PlanJudge, star: String?, jobs: Set<TeamJob>, overall: BestTeam?, needsSetter: Boolean): Finished {
+        fun value(f: Finished) = f.members.map(judge::facts).let { judge.total(it, star) - JOB_COST * judge.lacking(it, jobs).size }
         val top = teams.maxBy(::value)
         if (overall == null) return top
         val six = overall.slots.map { brain.member(it) ?: return top }

@@ -86,8 +86,10 @@ class BestSixPlanTest {
         assertEquals(0, results.getValue(TeamPlan.SUN).notOwnedCount)
     }
 
-    @Test fun overallHasNoReportAndAroundKeepsThePick() {
-        assertNull(brain.bestSix(BestSixOptions(budgetMs = 60_000)).plan)
+    @Test fun overallIsBuiltFromJobsTooAndAroundKeepsThePick() {
+        val o = brain.bestSix(BestSixOptions(budgetMs = 60_000)).plan!!
+        assertNull(o.compare)
+        assertTrue(o.checklist.none { it.job == TeamJob.SETTER })
         val t = run(TeamPlan.AROUND, around = "lucario")
         assertTrue(t.slots.any { it.speciesId == "lucario" })
         assertEquals(PlanJob.CHOSEN, t.plan!!.jobs[t.slots.indexOfFirst { it.speciesId == "lucario" }])
@@ -180,6 +182,27 @@ class BestSixPlanTest {
             val needs = PlanWriter.JOB_REASON[job]
             if (needs != null) assertEquals("${t.plan!!.plan} ${p.candidate.speciesId} $job ${p.reasons.map { it.text }}", needs, keys.first())
         }
+    }
+
+    @Test fun upToThreeTeamsAtLeastTwoPokemonApart() {
+        val big = fresh(owned = (ids + listOf("torkoal", "venusaur", "hatterene", "farigiraf", "camerupt", "pelipper", "basculegion", "archaludon", "excadrill", "ninetalesalola", "kingambit", "rillaboom")).map { OwnedEntry(it) })
+        for (plan in listOf(TeamPlan.OVERALL, TeamPlan.RAIN)) {
+            val t = big.bestSix(BestSixOptions(plan = plan, teams = 3, budgetMs = 60_000))
+            val all = listOf(t) + t.others
+            assertEquals("$plan", 3, all.size)
+            val sixes = all.map { x -> x.slots.map { it.speciesId }.toSet() }
+            for (i in sixes.indices) for (j in i + 1 until sixes.size) assertTrue("$plan ${sixes[i]} ${sixes[j]}", (sixes[i] intersect sixes[j]).size <= 4)
+            if (plan.needsSetter) all.forEach { x -> assertTrue(x.slots.any { big.judge(plan).sets(big.member(it)!!) }) }
+        }
+        assertEquals(0, big.bestSix(BestSixOptions(budgetMs = 60_000)).others.size) // one team unless asked
+    }
+
+    @Test fun requiredJobsAreFilledOrNamed() {
+        val t = brain.bestSix(BestSixOptions(requiredJobs = setOf(TeamJob.PIVOT, TeamJob.SPEED, TeamJob.FAKE_OUT), budgetMs = 60_000))
+        assertEquals(emptyList<TeamJob>(), t.plan!!.unmet)
+        assertTrue(t.plan!!.checklist.filter { it.job in setOf(TeamJob.PIVOT, TeamJob.SPEED, TeamJob.FAKE_OUT) }.all { it.who.isNotEmpty() })
+        val noFake = fresh(owned = listOf("garchomp", "gyarados", "tyranitar", "lucario", "corviknight", "dragonite", "gengar").map { OwnedEntry(it) })
+        assertEquals(listOf(TeamJob.FAKE_OUT), noFake.bestSix(BestSixOptions(requiredJobs = setOf(TeamJob.FAKE_OUT), budgetMs = 60_000)).plan!!.unmet)
     }
 
     @Test fun reasonsMatchTheFacts() {

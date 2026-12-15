@@ -53,6 +53,7 @@ internal class PlanWriter(
     }
 
     private fun fitReason(): String = when (plan) {
+        TeamPlan.OVERALL -> "Has an answer to ${threats.indices.count { k -> facts.any { it.off[k].value > 0 } }} of $top top threats"
         TeamPlan.ATTACK -> "Knocks out ${judge.knockedFirst(facts)} of $top top threats in one hit before they move"
         TeamPlan.BULKY -> "Each one survives two hits from ${(facts.sumOf { it.survives(2) } / facts.size.toDouble()).roundToInt()} of $top top threats on average"
         TeamPlan.AROUND -> star?.let { s ->

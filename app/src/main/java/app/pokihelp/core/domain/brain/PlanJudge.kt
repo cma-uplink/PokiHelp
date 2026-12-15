@@ -249,6 +249,16 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         else -> 0.0
     }
 
+    /** The [jobs] nobody in the team does. */
+    fun lacking(fs: List<PlanFacts>, jobs: Set<TeamJob>): List<TeamJob> = jobs.filter { job ->
+        when (job) {
+            TeamJob.SETTER -> plan.needsSetter && fs.none { it.setter > 0 }
+            TeamJob.GAINER -> plan.needsSetter && fs.none { it.gainsBy != null }
+            TeamJob.SPEED -> fs.none { f -> f.m.speedSources.any { !it.item } }
+            else -> fills(job, fs) <= 0.0
+        }
+    }
+
     /** Does its work with or without the plan: no setter, gains nothing from it and wins its share anyway. */
     fun independent(f: PlanFacts) = f.setter == 0.0 && f.gainsBy == null && f.attacker && (threats.isEmpty() || f.winsOff * 5 >= threats.size * 2)
 

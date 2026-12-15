@@ -89,6 +89,8 @@ data class BestSixOptions(
     val budgetMs: Long = 1500,
     val plan: TeamPlan = TeamPlan.OVERALL,
     val around: String? = null,                // the chosen Pokémon of TeamPlan.AROUND, always kept
+    val requiredJobs: Set<TeamJob> = emptySet(), // jobs the player insists on; one nobody in the pool can do ends up in PlanReport.unmet
+    val teams: Int = 1,                        // how many good teams to return: the best one, then others at least two Pokémon apart
 )
 
 data class MemberPick(val slotIndex: Int, val candidate: Candidate, val reasons: List<Reason>)
@@ -115,11 +117,12 @@ data class PlanCompare(val lines: List<Reason>, val swappedIn: List<String>, val
 
 /**
  * Why these six suit [plan]. [fit] 0..100; [payoff]: what the plan wins them in matchups, null when it has no on and off; [notice]: what had to be added for the plan to work, said first; [jobs]: one
- * per slot; [compare]: null for the overall plan; [watch]: real weak points, at most 3; [checklist]: who does each blueprint job.
+ * per slot; [compare]: null for the overall plan; [watch]: real weak points, at most 3; [checklist]: who does each blueprint job; [unmet]: required jobs nobody in the pool could fill.
  */
 data class PlanReport(
     val plan: TeamPlan, val fit: Double, val fitReason: String, val notice: String?,
     val jobs: List<PlanJob>, val compare: PlanCompare?, val watch: List<Reason>, val setterName: String? = null, val payoff: String? = null, val checklist: List<JobLine> = emptyList(),
+    val unmet: List<TeamJob> = emptyList(),
 ) {
     val level: FitLevel get() = fitLevel(fit)
 }
@@ -139,6 +142,7 @@ data class BestTeam(
     val timedOut: Boolean,
     val evaluated: Int,          // teams scored, for the progress line
     val plan: PlanReport? = null, // null only from a brain without plans
+    val others: List<BestTeam> = emptyList(), // the other good teams asked for, best first; fewer when the pool has no more
 )
 
 /** [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. */
