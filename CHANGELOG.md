@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Pokémon page: tap the picture to see it large, switch between normal and shiny, and look at every form in the data (Base, Megas, regional and battle forms).
 - Stat tiers is now a clean stat table: one even row per Pokémon with rank, sprite, name and types, numbers in lined-up columns (one number each, final values), the Max column in bold and a You column when you compare. Weather, Tailwind, Scarf, paralysis and stages sit behind one Modifiers button, and narrow screens keep the Max and You columns.
 - Match log and season goals (Pro tools): log each battle (result, your team, their six, who was brought and who led, rating, a note), see win rates by team, team version, lead pair and opponent Pokémon with your five worst matchups, and set season goals (rating, rank, wins, matches, win rate) with progress bars. An optional weekly reminder on Sundays tells you what is left; it is off until you turn it on. Everything stays on your phone.
 - Real meta data: usage from the Showdown ladder (Smogon stats) and top teams from recent Limitless tournaments, refreshed every week. Tournament Stat Points are a guess and are marked as one.
