@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Stat tiers is now a clean stat table: one even row per Pokémon with rank, sprite, name and types, numbers in lined-up columns (one number each, final values), the Max column in bold and a You column when you compare. Weather, Tailwind, Scarf, paralysis and stages sit behind one Modifiers button, and narrow screens keep the Max and You columns.
 - Real meta data: usage from the Showdown ladder (Smogon stats) and top teams from recent Limitless tournaments, refreshed every week. Tournament Stat Points are a guess and are marked as one.
 - Prep tools (Pro tools): "Optimize SP" finds the fewest Stat Points and the best nature to survive hits, land KOs and outspeed targets you pick, with up to three plans and a one-tap "Use this spread"; "Vs the meta" runs one Pokémon against the 10, 20 or 30 most used Pokémon both ways, with damage, KO chance and who is faster (tap a row to open it in the calc); "KO odds" gives the exact chance to KO by the end of turn 1 and turn 2, counting crits, misses, partner attacks, Intimidate, Leftovers, Grassy Terrain and Sand.
 - Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
