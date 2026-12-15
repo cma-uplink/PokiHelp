@@ -206,6 +206,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
                 if (full) {
                     WholeWords(side.move.name, body, minLines = moveLines)
                     TypeChip(side.move.type, size = ChipSize.Sm)
+                    Spacer(Modifier.height(0.dp)) // 8dp, so the chip's shadow stays clear of the item tile
                     Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
                         side.itemId?.let { ItemTile(it, side.species.types.takeIf { side.species.isMega }, size = ITEM_TILE) } ?: Spacer(Modifier.height(ITEM_TILE))
                         WholeWords(side.itemName, body, Modifier.weight(1f), minLines = itemLines)
