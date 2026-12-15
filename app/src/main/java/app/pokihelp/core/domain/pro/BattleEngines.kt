@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.pro
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.domain.pro.live.DefaultBattleEngine
 
-/** PT2 changes the body to `DefaultBattleEngine(data, usage)`. */
-object BattleEngines { fun create(data: GameData, usage: UsageFormat?): BattleEngine = StubBattleEngine(data, usage) }
+/** The real engine (PT2); `StubBattleEngine` stays for tests and previews. */
+object BattleEngines { fun create(data: GameData, usage: UsageFormat?): BattleEngine = DefaultBattleEngine(data, usage) }
