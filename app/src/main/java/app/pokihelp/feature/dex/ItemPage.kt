@@ -64,22 +64,23 @@ fun itemUsers(f: UsageFormat, itemId: String, data: GameData): List<ItemUser> =
 fun shareText(p: Double): String = if (p < 0.005) "<1%" else "${(p * 100).roundToInt()}%"
 
 private val ITEM_USAGE_HELP = HelpTopic(
-    "Who runs it",
+    "Top users",
     listOf(
         "Pokémon on the Showdown ladder that hold this item, the ones it matters most for first.",
-        "The % is how many of that Pokémon's sets hold the item.",
+        "The % is how many of that Pokémon's sets hold the item. It comes from each Pokémon's top 8 items, so one that rarely holds it may be missing.",
         "It follows your default format (Doubles or Singles) and the month shown.",
     ),
     "Garchomp 31%: about 3 in 10 Garchomp on the ladder hold it.",
 )
 
-/** Route ITEM: the item's art and text, then who runs it from real usage (hidden with no real data). */
+/** Route ITEM: the item's art and text, then its top users from real usage (hidden with no real data). */
 @Composable
 fun ItemPage(data: GameData, itemId: String, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val file by container.meta.usage.collectAsStateWithLifecycle()
-    val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
-    val usage = realUsage(file, format == BattleFormat.DOUBLES)
+    // Null until read: a Singles player must never see a frame of Doubles numbers.
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    val usage = format?.let { realUsage(file, it == BattleFormat.DOUBLES) }
     ItemContent(data, itemId, usage, file?.label.orEmpty(), file?.sourceUrl, onOpenPokemon, modifier)
 }
 
@@ -101,14 +102,16 @@ fun ItemContent(
                 Text(item.desc.ifBlank { "No description yet." }, style = MaterialTheme.pokiType.body)
             }
         }
-        if (usage != null && users.isNotEmpty()) {
+        // Real data only; with real data and no users the section still says so.
+        if (usage != null) {
             item(key = "usersHead") {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SectionHeader("Who runs it · ${users.size}", Modifier.weight(1f))
+                        SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}", Modifier.weight(1f))
                         HelpButton(ITEM_USAGE_HELP)
                     }
                     SourceLine(label, usageSourceText(label, usage), sourceUrl)
+                    if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(users, key = { it.species.id }) { u ->

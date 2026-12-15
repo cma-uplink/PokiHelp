@@ -60,6 +60,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -180,7 +181,9 @@ fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterShee
     val step = if (bst) 10 else 5
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelIconButton(PixelIcons.minus, "Lower ${stat.label}", { text = ((value ?: 0) - step).coerceIn(range).toString() }, enabled = (value ?: 0) > range.first)
-        NumberBox(text, { t -> text = t.filter(Char::isDigit).take(3) }, "${stat.label} value", Modifier.width(88.dp))
+        NumberBox(text, { t -> text = t.filter(Char::isDigit).take(3) }, "${stat.label} value", Modifier.width(88.dp)) {
+            value?.let { onAdd(statToken(stat, atLeast, it)) }
+        }
         PixelIconButton(PixelIcons.plus, "Raise ${stat.label}", { text = ((value ?: 0) + step).coerceIn(range).toString() }, enabled = (value ?: 0) < range.last)
     }
     PixelButton(
@@ -194,7 +197,7 @@ fun statToken(stat: SearchStat, atLeast: Boolean, value: Int): String = "${stat.
 
 /** The app's stepped box, digits only, with the number keyboard. */
 @Composable
-private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
+private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
     BasicTextField(
         value, onValueChange,
@@ -202,6 +205,7 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
             .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
         textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
         cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner -> Box(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) { inner() } },
     )
 }

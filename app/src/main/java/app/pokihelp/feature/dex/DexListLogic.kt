@@ -17,6 +17,10 @@ import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.inDex
 import app.pokihelp.core.domain.normalizedName
 import app.pokihelp.core.domain.parseQuery
+import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.core.domain.SearchStat
+import app.pokihelp.core.domain.addToken
+import app.pokihelp.core.domain.removeToken
 
 enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
 
@@ -29,6 +33,7 @@ data class DexFilters(
     val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
     val ownedOnly: Boolean = false, // My Pokémon only (spec 6.3)
+    val savedQueries: Map<DexTab, String> = emptyMap(), // other tabs' queries (filters included), back when the tab is
 ) {
     /** True when something the current tab shows is narrowing the list. */
     val active: Boolean get() = query.isNotBlank() || when (tab) {
@@ -98,3 +103,28 @@ fun legalHolders(data: GameData, abilityId: String): List<Pair<Species, AbilityS
 
 /** First sentence-ish line for list rows; the sheet shows the full text. */
 fun shortDesc(desc: String): String = desc.lineSequence().firstOrNull().orEmpty().trim()
+
+/**
+ * [query] with the picker's [token] added. A stat bound replaces that stat's earlier bound in the same direction (so a range
+ * "at least 80, at most 120" stays possible) and an ability replaces the earlier ability; moves add up.
+ */
+fun addFilter(query: String, token: String, data: GameData): String {
+    val new = parseQuery(token, data).filters.firstOrNull() ?: return addToken(query, token)
+    val replaced = parseQuery(query, data).filters.filter { f ->
+        when {
+            new is QueryFilter.StatCompare && f is QueryFilter.StatCompare -> f.stat == new.stat && f.op.first() == new.op.first()
+            new is QueryFilter.HasAbility && f is QueryFilter.HasAbility -> true
+            else -> false
+        }
+    }
+    // Last first, so each cut leaves the earlier filters' places unchanged.
+    return addToken(replaced.sortedByDescending { it.range.first }.fold(query) { q, f -> removeToken(q, f) }, token)
+}
+
+/** The first stat whose bounds can't both hold ("speed at least 100" and "at most 80"), or null. */
+fun emptyStatRange(filters: List<QueryFilter>): SearchStat? =
+    filters.filterIsInstance<QueryFilter.StatCompare>().groupBy { it.stat }.entries.firstOrNull { (_, fs) ->
+        val low = fs.maxOf { when (it.op) { ">" -> it.value + 1; ">=", "=" -> it.value; else -> Int.MIN_VALUE } }
+        val high = fs.minOf { when (it.op) { "<" -> it.value - 1; "<=", "=" -> it.value; else -> Int.MAX_VALUE } }
+        low > high
+    }?.key

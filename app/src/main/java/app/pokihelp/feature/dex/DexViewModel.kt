@@ -12,11 +12,15 @@ class DexViewModel : ViewModel() {
     private val _filters = MutableStateFlow(DexFilters())
     val filters: StateFlow<DexFilters> = _filters.asStateFlow()
 
-    // Each tab searches different things, so switching clears the query.
-    fun onTab(t: DexTab) = _filters.update { it.copy(tab = t, query = "") }
+    // Each tab searches different things: switching puts the query aside and brings back the one the new tab had.
+    fun onTab(t: DexTab) = _filters.update {
+        if (t == it.tab) return@update it
+        val saved = (it.savedQueries - t).let { m -> if (it.query.isBlank()) m - it.tab else m + (it.tab to it.query) }
+        it.copy(tab = t, query = it.savedQueries[t].orEmpty(), savedQueries = saved)
+    }
     fun onQuery(q: String) = _filters.update { it.copy(query = q) }
     /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
-    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false) }
+    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
     fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
     // Each tab keeps its own type filter, so nothing invisible carries over. The type picker caps Pokémon at two.
     fun onTypes(types: Set<String>) = _filters.update {

@@ -81,7 +81,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
-import app.pokihelp.core.domain.addToken
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
@@ -205,6 +204,12 @@ fun DexContent(
             RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
+        emptyStatRange(filters)?.let { stat ->
+            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.warn, null)
+                Text("No Pokémon fits both ${stat.label} filters. Remove one.", style = MaterialTheme.pokiType.body)
+            }
+        }
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
@@ -287,12 +292,12 @@ fun DexContent(
         }
     }
 
-    val addFilter: (String) -> Unit = { token -> onQuery(addToken(f.query, token)); sheet = null }
+    val onAddFilter: (String) -> Unit = { token -> onQuery(addFilter(f.query, token, data)); sheet = null }
     when (sheet) {
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
-        FilterKind.STAT -> StatFilterSheet(addFilter) { sheet = null }
-        FilterKind.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", addFilter) { sheet = null }
-        FilterKind.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", addFilter) { sheet = null }
+        FilterKind.STAT -> StatFilterSheet(onAddFilter) { sheet = null }
+        FilterKind.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter) { sheet = null }
+        FilterKind.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter) { sheet = null }
         null -> Unit
     }
     data.movesById[moveId]?.let { m ->

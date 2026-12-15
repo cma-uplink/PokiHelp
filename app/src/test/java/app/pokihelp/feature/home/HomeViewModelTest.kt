@@ -60,6 +60,18 @@ class HomeViewModelTest {
         assertEquals("", vm.state.value.query)
     }
 
+    @Test fun toolsArriveWithTheOtherGroups() = runTest(dispatcher) {
+        val vm = vm()
+        vm.onQuery("calc")
+        assertEquals(emptyList<Any>(), vm.state.value.foundTools) // not before the debounce
+        advanceTimeBy(1000); dispatcher.scheduler.runCurrent()
+        var tries = 0
+        while (vm.state.value.results == null && tries++ < 100) Thread.sleep(20).also { dispatcher.scheduler.runCurrent() }
+        assertEquals(app.pokihelp.ui.Routes.CALC, vm.state.value.foundTools.first().route)
+        vm.onQuery("")
+        assertEquals(emptyList<Any>(), vm.state.value.foundTools)
+    }
+
     @Test fun halfTypedFilterKeepsTheLastResults() = runTest(dispatcher) {
         val vm = vm()
         vm.onQuery("char")

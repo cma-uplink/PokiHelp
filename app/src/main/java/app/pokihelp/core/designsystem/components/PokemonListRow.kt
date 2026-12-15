@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.pixelBorder
 import androidx.compose.foundation.layout.Arrangement
@@ -57,13 +58,16 @@ fun PokemonListRow(
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
     forceTrailingBelow: Boolean = false,
     owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
+    trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
 ) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     // Name styles, biggest first: the card title, then a 14sp bold body step.
     val styles = remember(t) { listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold)) }
-    val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) { rowMeasure(name, number, types, trailingValue, trailingLabel, t, density, measurer) }
+    val m = remember(name, number, trailingValue, trailingLabel, types, t, density, measurer) {
+        rowMeasure(name, number, types, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0 else with(density) { (TRAILING_ICON + 4.dp).roundToPx() })
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
         val trailingBelow = placement.below && trailingValue != null
@@ -85,9 +89,9 @@ fun PokemonListRow(
                 }
                 // FlowRow: a second type wraps to its own line instead of being ellipsized.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
-                if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel)
+                if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel, trailingIcon)
             }
-            if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel)
+            if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel, trailingIcon)
         }
         // Last in the merged row, so TalkBack reads "..., owned".
         if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
@@ -106,13 +110,16 @@ private val OWNED_GOLD = Color(0xFFFFC83D)
 
 /** "600 BST" on one baseline: a small tabular value and its muted pixel label. */
 @Composable
-private fun TrailingValue(value: String, label: String?) {
+private fun TrailingValue(value: String, label: String?, icon: ImageVector?) {
     val t = MaterialTheme.pokiType
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
         Text(value, Modifier.alignByBaseline(), style = t.table14, fontWeight = FontWeight.Medium)
         if (label != null) Text(label, Modifier.alignByBaseline(), style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+private val TRAILING_ICON = 16.dp
 
 internal class RowMeasure(val widest: List<Int>, val numberPx: Int, val trailingPx: Int, val chipsPx: Int)
 
@@ -120,12 +127,12 @@ internal fun rowStyles(t: PokiTypography) = listOf(t.cardTitle, t.body.copy(font
 
 internal fun rowMeasure(
     name: String, number: Int, types: List<String>, trailingValue: String?, trailingLabel: String?,
-    t: PokiTypography, density: Density, measurer: TextMeasurer,
+    t: PokiTypography, density: Density, measurer: TextMeasurer, trailingIconPx: Int = 0,
 ): RowMeasure {
     val widest = rowStyles(t).map { st -> nameWords(name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
     val numberPx = measurer.measure(number.toString(), t.table14, softWrap = false, maxLines = 1).size.width
     // Value and label sit side by side, 4dp apart.
-    val trailingPx = if (trailingValue == null) 0 else measurer.measure(trailingValue, t.table14.copy(fontWeight = FontWeight.Medium), softWrap = false, maxLines = 1).size.width +
+    val trailingPx = if (trailingValue == null) 0 else trailingIconPx + measurer.measure(trailingValue, t.table14.copy(fontWeight = FontWeight.Medium), softWrap = false, maxLines = 1).size.width +
         (trailingLabel?.let { measurer.measure(it, t.label, softWrap = false, maxLines = 1).size.width + with(density) { 4.dp.toPx() }.toInt() } ?: 0)
     // Chip: uppercase pixel label plus 6dp padding, a 1dp border and 1dp spare each side (an honest upper bound); 6dp between chips.
     val chipsPx = with(density) {

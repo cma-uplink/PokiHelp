@@ -42,4 +42,19 @@ class DexPagesTest {
         assertEquals("bst<=500", statToken(SearchStat.BST, false, 500))
         assertEquals(listOf("garchompmega"), legalSpecies(data, DexFilters(query = statToken(SearchStat.ATK, true, 150))).map { it.id })
     }
+
+    @Test fun `a new stat bound replaces the same direction and keeps ranges`() {
+        assertEquals("gar spe<=120 spe>=100", addFilter("gar spe>=80 spe<=120", "spe>=100", data))
+        assertEquals("spe>=80 spe<=120", addFilter("spe>=80", "spe<=120", data))
+        assertEquals("move:earthquake ability:pressure", addFilter("ability:pressure move:earthquake", "ability:pressure", data))
+        assertEquals("move:earthquake move:garchompslash", addFilter("move:earthquake", "move:garchompslash", data))
+    }
+
+    @Test fun `empty stat ranges are found`() {
+        val f = { q: String -> app.pokihelp.core.domain.parseQuery(q, data).filters }
+        assertEquals(SearchStat.SPE, emptyStatRange(f("spe>=100 spe<=80")))
+        assertEquals(SearchStat.SPE, emptyStatRange(f("spe>100 spe<101")))
+        assertNull(emptyStatRange(f("spe>=80 spe<=120 atk>=100")))
+        assertNull(emptyStatRange(f("spe=100")))
+    }
 }

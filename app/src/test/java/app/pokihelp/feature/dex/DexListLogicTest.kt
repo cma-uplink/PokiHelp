@@ -58,9 +58,13 @@ class DexListLogicTest {
     @Test fun `viewmodel clears query on tab switch and toggles categories`() {
         val vm = DexViewModel()
         vm.onQuery("a"); vm.onCategory("Status"); vm.onCategory("Special"); vm.onCategory("Special"); vm.onTab(DexTab.MOVES)
-        assertEquals(DexFilters(tab = DexTab.MOVES, categories = setOf("Status")), vm.filters.value)
+        val aside = mapOf(DexTab.POKEMON to "a") // the Pokémon query (and its filter chips) waits for the tab
+        assertEquals(DexFilters(tab = DexTab.MOVES, categories = setOf("Status"), savedQueries = aside), vm.filters.value)
         vm.onQuery("x"); vm.clearFilters()
-        assertEquals(DexFilters(tab = DexTab.MOVES), vm.filters.value)
+        assertEquals(DexFilters(tab = DexTab.MOVES, savedQueries = aside), vm.filters.value)
+        vm.onQuery("quake"); vm.onTab(DexTab.POKEMON)
+        assertEquals("a", vm.filters.value.query)
+        assertEquals(mapOf(DexTab.MOVES to "quake"), vm.filters.value.savedQueries)
     }
 
     @Test fun `typo matches follow direct matches and query filters apply`() {

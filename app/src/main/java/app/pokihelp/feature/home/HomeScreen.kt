@@ -78,9 +78,6 @@ import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.Flow
 import app.pokihelp.core.designsystem.components.VoxelIcon
-import app.pokihelp.feature.search.matchTeams
-import app.pokihelp.feature.search.matchTools
-import app.pokihelp.feature.search.searchTools
 import app.pokihelp.ui.Routes
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. */
@@ -162,9 +159,8 @@ fun HomeContent(
     onOpenRoute: (String) -> Unit = {},
 ) {
     val pad = screenPadding()
-    val tools = remember { searchTools() }
-    val foundTools = remember(state.query, tools) { matchTools(state.query, tools) }
-    val foundTeams = remember(state.query, state.teams) { matchTeams(state.query, (state.teams as? HomeTeams.Loaded)?.teams.orEmpty()) }
+    val foundTools = state.foundTools
+    val foundTeams = state.foundTeams
     var focused by remember { mutableStateOf(false) }
     if (state.loading) {
         Column(modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
