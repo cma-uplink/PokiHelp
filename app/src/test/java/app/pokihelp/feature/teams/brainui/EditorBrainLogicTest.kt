@@ -186,6 +186,15 @@ class EditorBrainLogicTest {
         assertNull(betterButTakenText(ItemAdvice(emptyList(), null), slots, data))
     }
 
+    @Test fun aStoneSharedByTwoFormsOrOfAnUnlistedBaseIsShown() {
+        fun rows(species: String, stone: String) =
+            suggestedItemRows(ItemAdvice(listOf(ItemSuggestion(stone, 7.0, listOf(why))), null), teamOf(TeamSlot(species)).slots, 0, data).map { it.id }
+        assertEquals(listOf("floettite"), rows("floetteeternal", "floettite"))
+        assertEquals(listOf("meowsticite"), rows("meowstic", "meowsticite"))
+        assertEquals(listOf("meowsticite"), rows("meowsticf", "meowsticite"))
+        assertEquals(emptyList<String>(), rows("garchomp", "meowsticite"))
+    }
+
     @Test fun stubItemAdviceNeverSuggestsAnItemAnotherSlotHolds() {
         val slots = teamOf(mon("garchomp", "earthquake", item = "sitrusberry"), mon("charizard", "heatwave")).slots
         val advice = StubTeamBrain(BrainContext(data, true, emptyList(), emptyList())).itemsFor(slots, 1)

@@ -2,7 +2,6 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.domain.Nature
@@ -49,7 +48,7 @@ val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "tea
 data class TeamsState(val teams: List<Team>, val unreadable: Int = 0, val error: Boolean = false)
 
 /** Saved teams as one JSON array in DataStore (spec: no Room). Each team decodes on its own, so one bad entry hides only itself. */
-class TeamsStore(private val store: DataStore<Prefs>) {
+class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
     private val key = stringPreferencesKey("teams_json")
     // Own Json: defaults are written so a later change of a default never changes what a saved team means.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -60,6 +59,7 @@ class TeamsStore(private val store: DataStore<Prefs>) {
         .map { p -> decode(p[key])?.let { TeamsState(it.teams, it.raw.size) } ?: TeamsState(emptyList(), error = true) }
         // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
+        .let { file?.rereading(it) ?: it }
 
     /**
      * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
@@ -68,8 +68,8 @@ class TeamsStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true
@@ -79,6 +79,9 @@ class TeamsStore(private val store: DataStore<Prefs>) {
         }
         return saved
     }
+
+    /** At the user's word only: keeps the damaged file aside and starts empty. False when nothing was changed. */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, key) { decode(it) != null } ?: false
 
     /** Null when the stored text isn't a JSON array at all. */
     private fun decode(raw: String?): Decoded? {

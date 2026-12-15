@@ -5,6 +5,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
+import app.pokihelp.feature.teams.megaTeamForm
 
 /**
  * Item values (spec 5.7): each evaluator gives 0-10 and a reason for a member in its team. Items missing from the data, in
@@ -21,7 +22,7 @@ class ItemAdvisor(
 
     /** The member's Mega forms, one per Mega Stone of its species that Champions has. */
     fun megaForms(bare: Member): List<Member> = data.species
-        .filter { it.isMega && it.baseSpecies == bare.species.id && it.megaItem != null && it.megaItem !in data.notInChampionsItems && it.megaItem in data.itemsById }
+        .filter { it.isMega && it.megaItem != null && it.megaItem !in data.notInChampionsItems && it.megaItem in data.itemsById && megaTeamForm(data, it) == bare.species.id }
         .sortedBy { it.id }.mapNotNull { memberOf(bare.slot.copy(item = it.megaItem)) }
 
     /**
