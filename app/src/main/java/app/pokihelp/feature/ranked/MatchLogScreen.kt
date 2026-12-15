@@ -1,23 +1,441 @@
 package app.pokihelp.feature.ranked
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.pro.MatchLogState
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.data.pro.teamHash
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.dex.previewDetailData
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.PixelTextBox
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.history.rememberTimeLabel
+import app.pokihelp.feature.tracker.TRACKER_READY
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
 
-/** Gates the match log, match stats and season goals (P8) and their entry points. PT7 sets it to true in its last commit. */
+/** Gates the match log, match stats and season goals (P8) and their entry points. */
 const val RANKED_READY = false
+
+const val OPP_NAME_MAX = 40
+const val MATCH_NOTE_MAX = 500
+const val RATING_DIGITS = 5
+
+fun formatWord(f: BattleFormat) = if (f == BattleFormat.DOUBLES) "Doubles" else "Singles"
+/** Champions brings 4 of 6 in Doubles and 3 in Singles; leads are 2 and 1. */
+fun broughtCap(f: BattleFormat) = if (f == BattleFormat.DOUBLES) 4 else 3
+fun leadCap(f: BattleFormat) = if (f == BattleFormat.DOUBLES) 2 else 1
+
+/** Adds [id] when there is room, removes it when present; a full list is left alone. */
+fun toggleCapped(list: List<String>, id: String, cap: Int): List<String> = when {
+    id in list -> list - id
+    list.size < cap -> list + id
+    else -> list
+}
+
+/**
+ * The record to save. Same team as before: its name and hash at the time stay (a deleted team keeps them too). Another
+ * team: today's name and the hash of its slots now. No team: neither.
+ */
+fun withTeam(draft: MatchRecord, original: MatchRecord?, team: Team?): MatchRecord = when {
+    draft.teamId == null -> draft.copy(teamName = "", teamHash = "")
+    original != null && draft.teamId == original.teamId -> draft.copy(teamName = original.teamName, teamHash = original.teamHash)
+    team != null -> draft.copy(teamName = team.name, teamHash = teamHash(team.slots))
+    else -> draft
+}
+
+private val LogHelp = HelpTopic(
+    "Match log",
+    listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone."),
+    "Win with Rain vs Garchomp and Rotom-Wash: both count it in Their Pokémon.",
+)
+
+private fun names(data: GameData, ids: List<String>) = ids.joinToString(", ") { data.speciesById[it]?.name ?: it }
 
 /** P8, route MATCHES. */
 @Composable
 fun MatchLogScreen(
     data: GameData, teamId: String?, onOpenMatch: (String) -> Unit, onOpenStats: (String?) -> Unit, onOpenSeasons: () -> Unit, onTrack: () -> Unit,
-) = ComingSoonScreen("Match log arrives soon", "Log your battles and see what works.")
+) {
+    val container = LocalAppContainer.current
+    val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    var team by rememberSaveable { mutableStateOf(teamId) }
+    var allFormats by rememberSaveable { mutableStateOf(false) }
+    val s = state
+    val f = format
+    if (s == null || f == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
+    MatchLogContent(
+        data, s, f, team, allFormats, rememberTimeLabel(),
+        onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = onOpenMatch, onAdd = { onOpenMatch("new") },
+        onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MatchLogContent(
+    data: GameData, state: MatchLogState, format: BattleFormat, team: String?, allFormats: Boolean, time: (Long) -> String,
+    onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
+    onStats: () -> Unit, onSeasons: () -> Unit, onTrack: (() -> Unit)?, modifier: Modifier = Modifier,
+) {
+    val inFormat = inFormat(state.matches, format.takeUnless { allFormats })
+    val teams = remember(inFormat) { byTeam(inFormat) }
+    val shown = if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
+            contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+        ) {
+            item(key = "head") {
+                SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
+                    Text(headerText(winLoss(shown)), style = MaterialTheme.pokiType.table14)
+                    if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
+                    if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
+                        PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
+                    }
+                    if (teams.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        PixelFilterChip("All", team == null, { onTeam(null) })
+                        teams.forEach { r -> PixelFilterChip(breakAfterHyphen(teamNameOf(inFormat, r.key)), team == r.key, { onTeam(r.key) }) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
+                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.bars)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
+                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = listOf("Track"))
+                    }
+                }
+            }
+            if (shown.isEmpty() && !state.error) item(key = "empty") {
+                EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
+            }
+            items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+        }
+    }
+}
+
+@Composable
+fun ResultTag(r: MatchResult) = when (r) {
+    MatchResult.WIN -> StatusTag(r.label, PixelIcons.check, StatusTone.GOOD)
+    MatchResult.LOSS -> StatusTag(r.label, PixelIcons.warn, StatusTone.BAD)
+    MatchResult.TIE -> StatusTag(r.label, PixelIcons.minus, StatusTone.NEUTRAL)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -> Unit) = PixelCard(onClick = onClick) {
+    val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        ResultTag(m.result)
+        Text(time, style = t.table14)
+        Text(breakAfterHyphen(m.teamName.ifBlank { if (m.teamId == null) "No team" else "Untitled team" }), style = t.body)
+        m.rating?.let { Text("Rating ${String.format(Locale.US, "%,d", it)}", style = t.table14, color = c.onSurfaceVariant) }
+    }
+    if (m.oppPreview.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        m.oppPreview.forEach { id ->
+            val sp = data.speciesById[id]
+            SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = sp?.name ?: id)
+        }
+    }
+    val leads = listOfNotNull(
+        m.myLeads.takeIf { it.isNotEmpty() }?.let { "Led ${names(data, it)}" },
+        m.oppLeads.takeIf { it.isNotEmpty() }?.let { "they led ${names(data, it)}" },
+    )
+    if (leads.isNotEmpty()) Text(leads.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = t.body, color = c.onSurfaceVariant)
+}
+
+// ---------- Add or change one match ----------
+
+private val EditHelp = HelpTopic(
+    "Log a match",
+    listOf("Pick the result, your team and their six from team preview.", "Brought and leads are optional but feed the stats.", "Nothing leaves this phone."),
+    "Their six: Garchomp, Rotom-Wash, Incineroar… Brought: the four they sent out.",
+)
+
+private val DraftSaver = listSaver<MatchRecord?, String>(
+    save = { r -> listOfNotNull(r?.let { GameJson.encodeToString(MatchRecord.serializer(), it) }) },
+    restore = { l -> l.firstOrNull()?.let { runCatching { GameJson.decodeFromString(MatchRecord.serializer(), it) }.getOrNull() } },
+)
 
 /** P8, route MATCH_EDIT; [id] is "new" to add a match. */
 @Composable
-fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) = ComingSoonScreen("Match log arrives soon", "Log your battles and see what works.")
+fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
+    val container = LocalAppContainer.current
+    val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
+    val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val s = state
+    val f = format
+    val original = s?.matches?.firstOrNull { it.id == id }
+    LaunchedEffect(s != null, f) {
+        if (draft == null && s != null && f != null && (id == "new" || original != null)) {
+            draft = original ?: MatchRecord(UUID.randomUUID().toString(), System.currentTimeMillis(), f, MatchResult.WIN)
+        }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val d = draft
+        when {
+            s == null || f == null || teamsState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Try again later.", Modifier.padding(screenPadding()))
+            id != "new" && original == null && d == null ->
+                EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.", Modifier.padding(screenPadding()))
+            d == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+            else -> {
+                val teams = teamsState?.teams.orEmpty()
+                fun write(change: (List<MatchRecord>) -> List<MatchRecord>, failed: String) = scope.launch {
+                    // The write finishes even if the screen goes away mid-save.
+                    val ok = withContext(NonCancellable) { container.matches.update(change) }
+                    if (ok) onDone() else snackbar.showSnackbar(failed)
+                }
+                MatchEditContent(
+                    data, d, teams, original != null, onChange = { draft = it },
+                    onSave = {
+                        val rec = withTeam(d, original, teams.firstOrNull { it.id == d.teamId })
+                        write({ list -> list.filter { it.id != rec.id } + rec }, "Couldn't save the match. Try again.")
+                    },
+                    onDelete = { write({ list -> list.filter { it.id != d.id } }, "Couldn't delete the match. Try again.") },
+                )
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+    }
+}
 
-/** P8, route MATCH_STATS. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MatchStatsScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Unit) =
-    ComingSoonScreen("Match stats arrive soon", "Win rates by team, lead and opponent.")
+fun MatchEditContent(
+    data: GameData, d: MatchRecord, teams: List<Team>, existing: Boolean,
+    onChange: (MatchRecord) -> Unit, onSave: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val t = MaterialTheme.pokiType
+    val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val is24h = DateFormat.is24HourFormat(context)
+    val zone = ZoneId.systemDefault()
+    var picking by rememberSaveable { mutableStateOf(-1) } // their slot being picked
+    var slotMenu by rememberSaveable { mutableStateOf(-1) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val local = LocalDateTime.ofInstant(Instant.ofEpochMilli(d.at), zone)
+    fun setTime(l: LocalDateTime) = onChange(d.copy(at = l.atZone(zone).toInstant().toEpochMilli()))
+    val team = teams.firstOrNull { it.id == d.teamId }
+    // My species: the team's slots; a deleted team still shows what was logged.
+    val mine = team?.slots?.mapNotNull { it.speciesId }?.distinct() ?: (d.myBrought + d.myLeads).distinct()
+    @Composable
+    fun Chips(label: String, ids: List<String>, picked: List<String>, cap: Int, onPick: (List<String>) -> Unit) {
+        Text("$label (up to $cap)", style = t.label, color = c.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            ids.forEach { id ->
+                val on = id in picked
+                PixelFilterChip(breakAfterHyphen(data.speciesById[id]?.name ?: id), on, { onPick(toggleCapped(picked, id, cap)) }, enabled = on || picked.size < cap)
+            }
+        }
+    }
+    Column(
+        modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+    ) {
+        SectionCard("Result", icon = ProIcons.matchLog, trailing = { HelpButton(EditHelp) }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                MatchResult.entries.forEach { r -> PixelFilterChip(r.label, d.result == r, { onChange(d.copy(result = r)) }) }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                BattleFormat.entries.forEach { f ->
+                    PixelFilterChip(formatWord(f), d.format == f, {
+                        onChange(d.copy(format = f, myBrought = d.myBrought.take(broughtCap(f)), oppBrought = d.oppBrought.take(broughtCap(f)), myLeads = d.myLeads.take(leadCap(f)), oppLeads = d.oppLeads.take(leadCap(f))))
+                    })
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                val day = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(local)
+                val clock = DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h:mm a", Locale.ENGLISH).format(local)
+                PixelButton(day, {
+                    DatePickerDialog(context, { _, y, mo, dd -> setTime(local.withYear(y).withMonth(mo + 1).withDayOfMonth(dd)) }, local.year, local.monthValue - 1, local.dayOfMonth).show()
+                }, style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, spokenText = "Date: $day. Change")
+                PixelButton(clock, {
+                    TimePickerDialog(context, { _, h, mi -> setTime(local.withHour(h).withMinute(mi)) }, local.hour, local.minute, is24h).show()
+                }, style = PixelButtonStyle.Secondary, icon = PixelIcons.clock, spokenText = "Time: $clock. Change")
+            }
+        }
+        SectionCard("Your side") {
+            Text("Team", style = t.label, color = c.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                fun pick(id: String?) = onChange(if (id == d.teamId) d else d.copy(teamId = id, myBrought = emptyList(), myLeads = emptyList()))
+                PixelFilterChip("No team", d.teamId == null, { pick(null) })
+                teams.forEach { tm -> PixelFilterChip(breakAfterHyphen(tm.name.ifBlank { "Untitled team" }), tm.id == d.teamId, { pick(tm.id) }) }
+                if (d.teamId != null && team == null) PixelFilterChip(breakAfterHyphen(d.teamName.ifBlank { "Deleted team" }) + " (deleted)", true, {})
+            }
+            if (mine.isNotEmpty()) {
+                Chips("Brought", mine, d.myBrought, broughtCap(d.format)) { onChange(d.copy(myBrought = it)) }
+                Chips("Leads", mine, d.myLeads, leadCap(d.format)) { onChange(d.copy(myLeads = it)) }
+            }
+        }
+        SectionCard("Their side") {
+            Text("Their six at team preview", style = t.label, color = c.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                (0 until 6).forEach { i ->
+                    val id = d.oppPreview.getOrNull(i)
+                    val sp = id?.let { data.speciesById[it] }
+                    val enabled = id != null || i == d.oppPreview.size
+                    Box(
+                        Modifier.size(48.dp).semantics { contentDescription = if (id == null) "Add their Pokémon ${i + 1}" else "${sp?.name ?: id}, change or remove" }
+                            .clickable(enabled = enabled, role = Role.Button) { if (id == null) picking = i else slotMenu = i },
+                        contentAlignment = Alignment.Center,
+                    ) { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 44.dp, contentDescription = null) }
+                }
+            }
+            if (d.oppPreview.isNotEmpty()) {
+                Chips("Brought", d.oppPreview, d.oppBrought, broughtCap(d.format)) { onChange(d.copy(oppBrought = it)) }
+                Chips("Leads", d.oppPreview, d.oppLeads, leadCap(d.format)) { onChange(d.copy(oppLeads = it)) }
+            }
+        }
+        SectionCard("Details") {
+            PixelTextBox(
+                d.rating?.toString().orEmpty(), { v -> onChange(d.copy(rating = v.filter(Char::isDigit).take(RATING_DIGITS).toIntOrNull())) },
+                "Your rating after the battle", "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+            PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
+            Text("Optional. Stays on this phone.", style = t.body, color = c.onSurfaceVariant)
+            PixelTextBox(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", singleLine = false)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Save", onSave, Modifier.weight(1f), icon = PixelIcons.check)
+            if (existing) PixelButton("Delete", { confirmDelete = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete this match")
+        }
+    }
+    if (picking >= 0) {
+        val roster = remember(data, d.oppPreview) { calcRoster(data).filter { it.id !in d.oppPreview } }
+        SpeciesPickerSheet(roster, { sid ->
+            val list = d.oppPreview.toMutableList()
+            if (picking < list.size) list[picking] = sid else list += sid
+            val old = d.oppPreview.getOrNull(picking)
+            onChange(d.copy(oppPreview = list.take(6), oppBrought = d.oppBrought - listOfNotNull(old), oppLeads = d.oppLeads - listOfNotNull(old)))
+            picking = -1
+        }, { picking = -1 })
+    }
+    if (slotMenu >= 0) {
+        val i = slotMenu
+        val name = d.oppPreview.getOrNull(i)?.let { data.speciesById[it]?.name ?: it }.orEmpty()
+        ActionSheet(name, listOf(
+            SheetAction("Change", PixelIcons.swap) { picking = i },
+            SheetAction("Remove", PixelIcons.cross) {
+                val id = d.oppPreview[i]
+                onChange(d.copy(oppPreview = d.oppPreview - id, oppBrought = d.oppBrought - id, oppLeads = d.oppLeads - id))
+            },
+        )) { slotMenu = -1 }
+    }
+    if (confirmDelete) ActionSheet("Delete this match?", listOf(
+        SheetAction("Delete", PixelIcons.cross, "This can't be undone.", onDelete),
+    )) { confirmDelete = false }
+}
+
+private val previewMatches = listOf(
+    MatchRecord("a", 1_765_549_920_000, BattleFormat.DOUBLES, MatchResult.WIN, teamId = "t", teamName = "Rain", oppPreview = listOf("garchomp", "incineroar", "rotomwash"),
+        myLeads = listOf("pelipper"), oppLeads = listOf("garchomp", "incineroar"), rating = 1540),
+    MatchRecord("b", 1_765_540_000_000, BattleFormat.DOUBLES, MatchResult.LOSS, oppPreview = listOf("charizard")),
+)
+
+@Composable private fun LogSample() = MatchLogContent(
+    previewDetailData, MatchLogState(previewMatches), BattleFormat.DOUBLES, null, false, { "Today 14:32" }, {}, {}, {}, {}, {}, {}, {},
+)
+
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 800) @Composable private fun MatchLogLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { LogSample() } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun MatchLogDark() =
+    PokiHelpTheme(darkTheme = true) { Surface { LogSample() } }
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1200) @Composable private fun MatchEditLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { MatchEditContent(previewDetailData, previewMatches[0], emptyList(), true, {}, {}, {}) } }

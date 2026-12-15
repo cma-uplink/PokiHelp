@@ -1,0 +1,141 @@
+package app.pokihelp.feature.ranked
+
+import app.pokihelp.core.data.pro.MatchRecord
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** A win-rate goal counts only from this many decided matches. */
+const val WIN_RATE_MIN_MATCHES = 20
+const val SEASON_NAME_MAX = 40
+const val RANK_TEXT_MAX = 30
+const val END_BEFORE_START = "End date must be after the start."
+
+private fun n(v: Int) = String.format(Locale.US, "%,d", v)
+private fun plural(v: Int, one: String, many: String = one + "s") = "${n(v)} ${if (v == 1) one else many}"
+
+/** The season's matches: started from its first day 00:00 to the day after its last, local time. */
+fun seasonMatches(season: Season, matches: List<MatchRecord>, zone: ZoneId): List<MatchRecord> {
+    val from = season.startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+    val to = season.endDate.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    return matches.filter { it.at in from until to }
+}
+
+/** The season running on [today] (the latest start if two overlap), or null. */
+fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
+    seasons.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }.maxWithOrNull(compareBy<Season> { it.startDate }.thenBy { it.id })
+
+/** The newest rating: logged by hand or saved with a match in the season. */
+fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
+    (season.ratings.map { it.at to it.value } + inSeason.mapNotNull { m -> m.rating?.let { m.at to it } }).maxByOrNull { it.first }?.second
+
+/** [text] for the goal row, [fraction] for its bar, and what is left ("12 wins to go"), null when done. */
+data class GoalProgress(val text: String, val fraction: Float, val done: Boolean, val toGo: String?)
+
+fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalProgress {
+    fun of(have: Int, target: Int) = if (target <= 0) 1f else (have.toFloat() / target).coerceIn(0f, 1f)
+    return when (goal.kind) {
+        GoalKind.RATING -> {
+            val r = latestRating(season, inSeason)
+            val done = r != null && r >= goal.target
+            GoalProgress(
+                "Rating ${r?.let(::n) ?: "not logged"} of ${n(goal.target)}", of(r ?: 0, goal.target), done,
+                if (done) null else if (r == null) "rating ${n(goal.target)} to reach" else "${plural(goal.target - r, "point")} to go",
+            )
+        }
+        GoalKind.RANK -> GoalProgress("Rank ${goal.label}", if (goal.done) 1f else 0f, goal.done, if (goal.done) null else "reach ${goal.label}")
+        GoalKind.WINS -> {
+            val w = winLoss(inSeason).wins
+            GoalProgress("Wins ${n(w)} of ${n(goal.target)}", of(w, goal.target), w >= goal.target, if (w >= goal.target) null else "${plural(goal.target - w, "win")} to go")
+        }
+        GoalKind.MATCHES -> {
+            val m = inSeason.size
+            GoalProgress("Matches ${n(m)} of ${n(goal.target)}", of(m, goal.target), m >= goal.target, if (m >= goal.target) null else "${plural(goal.target - m, "match", "matches")} to go")
+        }
+        GoalKind.WIN_RATE -> {
+            val wl = winLoss(inSeason)
+            val played = wl.wins + wl.losses
+            val pct = wl.rate?.let { (it * 100).roundToInt() }
+            val enough = played >= WIN_RATE_MIN_MATCHES
+            val done = enough && pct != null && pct >= goal.target
+            GoalProgress(
+                "Win rate ${pct?.let { "$it%" } ?: "none yet"} of ${goal.target}% (needs $WIN_RATE_MIN_MATCHES matches, ${n(played)} played)",
+                of(pct ?: 0, goal.target), done,
+                when {
+                    done -> null
+                    !enough -> "${plural(WIN_RATE_MIN_MATCHES - played, "match", "matches")} to go for a win rate"
+                    else -> "win rate up to ${goal.target}%"
+                },
+            )
+        }
+    }
+}
+
+/** "Ends in 12 days", "Ends tomorrow", "Ends today", "Starts in 3 days", "Ended 30 Nov". */
+fun daysLeftText(season: Season, today: LocalDate): String {
+    val toEnd = ChronoUnit.DAYS.between(today, season.endDate)
+    val toStart = ChronoUnit.DAYS.between(today, season.startDate)
+    return when {
+        toStart > 1 -> "Starts in $toStart days"
+        toStart == 1L -> "Starts tomorrow"
+        toEnd < 0 -> "Ended ${dateText(season.endDate, today)}"
+        toEnd == 0L -> "Ends today"
+        toEnd == 1L -> "Ends tomorrow"
+        else -> "Ends in $toEnd days"
+    }
+}
+
+/** "30 Nov", or "30 Nov 2025" in another year. */
+fun dateText(d: LocalDate, today: LocalDate): String =
+    DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMM" else "d MMM yyyy", Locale.ENGLISH).format(d)
+
+/** "Season Dec 2026", from today to the last day of this month. */
+fun defaultSeason(today: LocalDate, id: String): Season = Season(
+    id, "Season " + DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH).format(today), today.toString(),
+    today.with(TemporalAdjusters.lastDayOfMonth()).toString(),
+)
+
+/** Null when the dates are fine (a one-day season is fine). */
+fun seasonDatesProblem(start: LocalDate, end: LocalDate): String? = if (end.isBefore(start)) END_BEFORE_START else null
+
+/** "4 days left in Season Dec 2026: 12 wins to go." — the first goal not done yet. */
+fun reminderText(season: Season, inSeason: List<MatchRecord>, today: LocalDate): String {
+    val left = ChronoUnit.DAYS.between(today, season.endDate)
+    val head = when (left) {
+        0L -> "Last day of ${season.name}"
+        1L -> "1 day left in ${season.name}"
+        else -> "$left days left in ${season.name}"
+    }
+    if (season.goals.isEmpty()) return "$head."
+    val next = season.goals.firstNotNullOfOrNull { goalProgress(it, season, inSeason).toGo }
+    return if (next == null) "$head: every goal done." else "$head: $next."
+}
+
+/** The season the weekly reminder is about: the current one, when its reminder is on. Past seasons are skipped. */
+fun reminderSeason(seasons: List<Season>, today: LocalDate): Season? = currentSeason(seasons, today)?.takeIf { it.reminder }
+
+/** The alarm stays set while any season with its reminder on has not ended. */
+fun needsAlarm(seasons: List<Season>, today: LocalDate): Boolean = seasons.any { it.reminder && !it.endDate.isBefore(today) }
+
+val REMINDER_DAY: DayOfWeek = DayOfWeek.SUNDAY
+val REMINDER_TIME: LocalTime = LocalTime.of(18, 0)
+
+/** The next Sunday 18:00 local time strictly after [now]; a DST jump keeps the wall clock (a gap moves it forward). */
+fun nextReminderAt(now: Long, zone: ZoneId): Long {
+    val t = Instant.ofEpochMilli(now).atZone(zone)
+    var date = t.toLocalDate().with(TemporalAdjusters.nextOrSame(REMINDER_DAY))
+    var at = ZonedDateTime.of(date, REMINDER_TIME, zone)
+    if (!at.toInstant().isAfter(t.toInstant())) {
+        date = date.plusWeeks(1)
+        at = ZonedDateTime.of(date, REMINDER_TIME, zone)
+    }
+    return at.toInstant().toEpochMilli()
+}
