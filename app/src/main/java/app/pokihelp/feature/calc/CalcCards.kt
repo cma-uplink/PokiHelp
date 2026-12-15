@@ -359,7 +359,7 @@ private fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions:
                         PixelFilterChip(
                             s.label, s == status, { actions.onStatus(which, s) },
                             Modifier.semantics { reasons[s]?.let { stateDescription = it } }, enabled = reasons[s] == null,
-                            leading = if (s == Status.NONE) ({ PixelIcon(PixelIcons.check, null) }) else ({ StatusIcon(s) }),
+                            leading = if (s == Status.NONE) null else ({ StatusIcon(s) }), // Healthy: the chip's own selected check is its mark
                         )
                     }
                 }
