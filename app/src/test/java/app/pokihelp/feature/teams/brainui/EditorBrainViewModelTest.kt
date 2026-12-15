@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +45,7 @@ class EditorBrainViewModelTest {
     private class Fake(private val real: TeamBrain) : TeamBrain by real {
         val scores = AtomicInteger()
         val cancelled = AtomicBoolean(false)
+        val staleRunStarted = java.util.concurrent.CountDownLatch(1)
         var failScore = false
         override fun score(slots: List<TeamSlot>): TeamScore {
             scores.incrementAndGet()
@@ -52,6 +54,7 @@ class EditorBrainViewModelTest {
         }
         override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
             if (slots[0].speciesId == "garchomp") {
+                staleRunStarted.countDown()
                 try { while (true) { checkCancel(); Thread.sleep(5) } } catch (e: CancellationException) { cancelled.set(true); throw e }
             }
             return real.fillGaps(slots, role, limit, checkCancel)
@@ -78,7 +81,8 @@ class EditorBrainViewModelTest {
         val gaps = vm.gaps()
         val result = async(Dispatchers.Default) { withTimeout(5_000) { gaps.first { it is Load.Ready } } }
         vm.setSlots(team("garchomp")) // spins until cancelled
-        delay(200)
+        // Wait for the stale run to really start (a fixed delay raced on busy machines), then replace it.
+        withContext(Dispatchers.IO) { assertTrue(fake.staleRunStarted.await(5, java.util.concurrent.TimeUnit.SECONDS)) }
         vm.setSlots(team("incineroar"))
         val ready = result.await() as Load.Ready
         assertTrue(fake.cancelled.get())
