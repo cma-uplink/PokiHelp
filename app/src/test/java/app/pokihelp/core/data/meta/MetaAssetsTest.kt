@@ -70,6 +70,14 @@ class MetaAssetsTest {
         }
     }
 
+    @Test fun teamListsDecodeAndEveryIdIsATeamSpecies() {
+        val f = parseTeamListFile(File("src/main/assets/meta/team-lists.json").readText())
+        assertEquals(emptyList<String>(), teamListProblems(f))
+        val roster = app.pokihelp.feature.teams.teamRoster(data).map { it.id }.toSet()
+        f.species.forEach { assertTrue(it, it in roster) }
+        assertTrue(f.tournaments.sumOf { it.teams.size } > 0)
+    }
+
     @Test fun everyTournamentSlotIdIsInTheData() {
         tours.tournaments.flatMap { it.teams }.flatMap { it.slots }.forEach { s ->
             s.speciesId?.let { assertTrue(it, it in data.speciesById) }

@@ -116,6 +116,18 @@ class MetaFilesTest {
         assertEquals(usageFile().sourceUrl, parseUsageFile(GameJson.encodeToString(UsageFile.serializer(), usageFile())).sourceUrl)
     }
 
+    @Test fun teamListsRoundTripAndBadRowsAreProblems() {
+        val f = MetaFixtures.teamListFile(listOf(MetaFixtures.Row(listOf("a", "b", "c", "d", "e", "f"), 5, 2)))
+        assertEquals(f, parseTeamListFile(GameJson.encodeToString(TeamListFile.serializer(), f)))
+        assertEquals(emptyList<String>(), teamListProblems(f))
+        val row = f.tournaments[0].teams[0]
+        listOf(row + 1, row.dropLast(1), listOf(9) + row.drop(1), listOf(1) + row.drop(1), row.dropLast(1) + -1).forEach { bad ->
+            assertTrue("$bad", teamListProblems(f.copy(tournaments = listOf(f.tournaments[0].copy(teams = listOf(bad))))).isNotEmpty())
+        }
+        assertTrue(teamListProblems(f.copy(schema = 2)).isNotEmpty())
+        assertEquals("", parseTeamListFile(GameJson.encodeToString(TeamListFile.serializer(), f.copy(sourceUrl = "intent://x"))).sourceUrl)
+    }
+
     @Test fun aTeamWithSevenSlotsIsAProblem() {
         val seven = MetaFixtures.team(1, "a", "b", "c", "d", "e", "f", "g")
         assertTrue(tournamentProblems(tournamentFile(tournaments = listOf(MetaFixtures.tournament("x", 8, teams = listOf(seven))))).isNotEmpty())

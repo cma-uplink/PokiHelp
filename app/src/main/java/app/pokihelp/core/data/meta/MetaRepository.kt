@@ -22,7 +22,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** The files beside champions.json (spec 5.2; regulations and effects from Release K): DataRepository's bundled / downloaded / atomic-replace pattern. */
+/** The files beside champions.json (spec 5.2; regulations and effects from Release K, team lists from 0.14.0): DataRepository's bundled / downloaded / atomic-replace pattern. */
 class MetaRepository(
     private val bundled: (String) -> String,   // file name -> text, from assets/meta/
     private val dir: File,
@@ -73,7 +73,8 @@ class MetaRepository(
     private val tournamentSlot = Slot("tournaments.json", ::parseTournamentFile, ::tournamentProblems) { it.version }
     private val regulationSlot = Slot("regulations.json", ::parseRegulationFile, ::regulationProblems) { it.version }
     private val effectSlot = Slot("effects.json", ::parseEffectFile, ::effectProblems) { it.version }
-    private val slots = listOf(usageSlot, tournamentSlot, regulationSlot, effectSlot)
+    private val teamListSlot = Slot("team-lists.json", ::parseTeamListFile, ::teamListProblems) { it.version }
+    private val slots = listOf(usageSlot, tournamentSlot, regulationSlot, effectSlot, teamListSlot)
     private val lastCheckFile = File(dir, "last_check.txt")
     private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes (held for writes only)
 
@@ -81,6 +82,8 @@ class MetaRepository(
     val tournaments: StateFlow<TournamentFile?> = tournamentSlot.state.asStateFlow()
     val regulations: StateFlow<RegulationFile?> = regulationSlot.state.asStateFlow()
     val effects: StateFlow<EffectFile?> = effectSlot.state.asStateFlow()
+    /** Every public tournament team, for the picker's Most used and Win rate (core/domain/TeamListStats.kt). */
+    val teamLists: StateFlow<TeamListFile?> = teamListSlot.state.asStateFlow()
 
     private val _metaSource = MutableStateFlow(SampleMetaSource)
     val metaSource: StateFlow<MetaSourceInfo> = _metaSource.asStateFlow()

@@ -33,6 +33,16 @@ object MetaFixtures {
     fun tournament(id: String, players: Int, date: String = "2026-12-01", teams: List<TourTeam>) =
         Tournament(id, "Cup $id", date, players, "https://play.limitlesstcg.com/tournament/$id/standings", "Reg M-D", 3, teams)
 
+    /** A made-up team list entry: six team species ids and a record. */
+    data class Row(val six: List<String>, val wins: Int, val losses: Int, val ties: Int = 0)
+
+    fun teamListFile(rows: List<Row>, regulation: String = "Reg M-D", version: Long = 1): TeamListFile {
+        val species = rows.flatMap { it.six }.distinct().sorted()
+        val teams = rows.map { r -> r.six.map(species::indexOf).sorted() + listOf(r.wins, r.losses, r.ties) }
+        return TeamListFile(1, version, "", "Limitless", "Limitless tournament results", "https://play.limitlesstcg.com/tournaments/completed?game=VGC",
+            regulation, species, listOf(TeamListEvent("2026-12-14", maxOf(rows.size, 16), teams)))
+    }
+
     fun tournamentFile(label: String = "Limitless", version: Long = 1, tournaments: List<Tournament> = listOf(tournament("a", 64, teams = listOf(team(1, "garchomp"))))) =
         TournamentFile(1, version, "", label, "Limitless tournament results", "https://play.limitlesstcg.com/tournaments/completed?game=VGC", "Reg M-D", tournaments)
 }

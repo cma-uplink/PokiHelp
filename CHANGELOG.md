@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New data behind the scenes for the coming team page: every public team from recent online tournaments, as six Pokémon and a win-loss record each (no player names), refreshed every week with the tournament results.
 - New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
 - The Sample tag on usage numbers no longer reads "Tournament" when only the meta teams are real.
 - Tidier details: pop-up sheets open fully so their buttons are never hidden, the stat picker in Stat tiers is one line, and source lines are short. Tap one to read who Smogon is and where the numbers come from.

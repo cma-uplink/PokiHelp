@@ -69,3 +69,11 @@ test("effects.json is publishable and has the links everyone knows", () => {
   has("stickyweb", "blocks", "items", "whiteherb");
   assert.ok(!e.brn.blocks.abilities.includes("limber"));
 });
+
+test("team-lists.json is publishable, Doubles of the current regulation, and holds counts only", async () => {
+  const { teamListProblems } = await import("../../src/meta/team-lists.ts");
+  const f = file("team-lists.json");
+  assert.deepEqual(teamListProblems(f, data), []);
+  assert.equal(f.regulation, file("tournaments.json").regulation);
+  assert.deepEqual(Object.keys(f).sort(), ["generatedAt", "label", "regulation", "schema", "source", "sourceUrl", "species", "tournaments", "version"]);
+});
