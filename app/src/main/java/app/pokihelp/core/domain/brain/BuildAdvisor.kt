@@ -216,11 +216,14 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         var earlierTypes = 0
         var earlierThreats = 0
         var sameType = false
-        var otherShape = false // Heat Wave for both foes and Weather Ball for one, or Wood Hammer and Grassy Glide, are different tools
+        var sameShape = false // Heat Wave for both foes and Weather Ball for one, or Wood Hammer and Grassy Glide, are different tools
+        var ownKind = false
+        var otherKind = false
         for (p in picks) if (p.move.category != "Status") {
             earlierTypes = earlierTypes or typeSeOf(p.move.type)
             earlierThreats = earlierThreats or threatSeOf(p.move.type)
-            if (p.move.type == move.type) { sameType = true; if ((p.move.target in SPREAD_TARGETS) != spread || (p.move.priority > 0) != (move.priority > 0)) otherShape = true }
+            if (p.move.type == move.type) { sameType = true; if ((p.move.target in SPREAD_TARGETS) == spread && (p.move.priority > 0) == (move.priority > 0)) sameShape = true }
+            if (p.move.isAttack()) { if (p.move.category == move.category) ownKind = true else otherKind = true }
         }
         val gaps = typeSeOf(move.type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
@@ -234,7 +237,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         }
         if (move.priority > 0 && (slower || plan)) { u += if (!plan) 8 else if (stab) 28 else 12; texts?.add("Priority: hits before faster foes") }
         if (move.id in PIVOT_MOVES) { u += if (plan) 22 else 10; texts?.add("Switches out after the hit") }
-        if (sameType) u -= if (!plan) 35 else if (doubles && otherShape) 25 else 60
+        if (sameType) u -= if (!plan) 35 else if (doubles && !sameShape) 25 else 60
+        if (plan && otherKind && !ownKind) u -= 20 // its nature raises one attack stat: a lone move of the other kind is weak
         if (plan && fit < 0.85) u -= 20 // off its weaker attack, which the nature lowers too
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
         if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0 || plan && move.id in UNRELIABLE_MOVES) u -= if (plan) 2 * AWKWARD_PENALTY else AWKWARD_PENALTY
