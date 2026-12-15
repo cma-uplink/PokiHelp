@@ -1,0 +1,133 @@
+package app.pokihelp.feature.speed
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.meta.MetaFixtures.format
+import app.pokihelp.core.data.meta.MetaFixtures.mon
+import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.data.meta.SpreadShare
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.domain.MetaSpeedEntry
+import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.core.domain.damage.Weather
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** J3: weather on the list and the pin, the You difference column, the meta outspeed share, the new actions. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpeedPolishTest {
+    private val data = RealData.data
+    private fun sp(id: String) = data.speciesById.getValue(id)
+
+    // Garchomp Jolly 32 Spe -> 169; Rillaboom Adamant 0 Spe -> 105; Incineroar Careful 0 Spe -> 80.
+    private val usage = usageFile(
+        doubles = format(
+            mon("garchomp", 1, 0.40, spreads = listOf(SpreadShare("Jolly:0/32/0/0/2/32", 0.5))),
+            mon("rillaboom", 2, 0.30, spreads = listOf(SpreadShare("Adamant:32/32/0/0/2/0", 0.6))),
+            mon("incineroar", 3, 0.25, spreads = listOf(SpreadShare("Careful:32/0/32/0/2/0", 0.7))),
+        ),
+    )
+    private val garchomp = SpeedInputs(pin = PinConfig("garchomp", 32, SpeedNature.PLUS))
+
+    @Test fun weatherDoublesRowsWhoseAbilityMatches() {
+        val swim = sp("basculegion") // Swift Swim is one of its abilities
+        assertTrue(weatherRush(swim, Weather.RAIN))
+        assertFalse(weatherRush(swim, Weather.SUN))
+        assertFalse(weatherRush(swim, Weather.NONE))
+        val raw = statRow(swim, StatKind.SPE).raw
+        assertEquals(Bench(raw.zero * 2, raw.n32 * 2, raw.max * 2), statRow(swim, StatKind.SPE, weather = Weather.RAIN).shown)
+        assertEquals(raw, statRow(swim, StatKind.SPE, weather = Weather.RAIN).raw) // the small unmodified number stays
+        assertEquals(Bench(raw.zero * 4, raw.n32 * 4, raw.max * 4), statRow(swim, StatKind.SPE, tailwind = true, weather = Weather.RAIN).shown)
+        assertEquals(raw, statRow(swim, StatKind.SPE, weather = Weather.SUN).shown)
+        val atk = statRow(swim, StatKind.ATK, weather = Weather.RAIN)
+        assertEquals(atk.raw, atk.shown) // weather is Speed only
+        assertEquals(statRow(sp("garchomp"), StatKind.SPE).raw, statRow(sp("garchomp"), StatKind.SPE, weather = Weather.RAIN).shown)
+    }
+
+    @Test fun thePinGetsItsOwnWeatherAbility() {
+        val i = SpeedInputs(pin = PinConfig("basculegion", 32, SpeedNature.PLUS))
+        val dry = buildSpeedState(data, i)
+        assertEquals(dry.pinnedValue * 2, buildSpeedState(data, i.copy(weather = Weather.RAIN)).pinnedValue)
+        assertEquals(dry.pinnedValue, buildSpeedState(data, i.copy(weather = Weather.SUN)).pinnedValue)
+        assertEquals(169, buildSpeedState(data, garchomp.copy(weather = Weather.RAIN)).pinnedValue)
+        // Off Spe the weather does nothing.
+        assertEquals(buildSpeedState(data, i.copy(kind = StatKind.ATK)).pinnedValue, buildSpeedState(data, i.copy(kind = StatKind.ATK, weather = Weather.RAIN)).pinnedValue)
+    }
+
+    @Test fun eachRowCarriesItsDifferenceFromThePin() {
+        val st = buildSpeedState(data, garchomp)
+        val tiers = st.entries.filterIsInstance<SpeedEntry.Tier>()
+        assertTrue(tiers.all { it.diff == 169 - it.row.key })
+        assertTrue(buildSpeedState(data, SpeedInputs()).entries.filterIsInstance<SpeedEntry.Tier>().all { it.diff == null })
+        assertEquals("+12", signedDiff(12))
+        assertEquals("-5", signedDiff(-5))
+    }
+
+    @Test fun spokenDifference() {
+        assertEquals("Yours is 12 faster, you move first.", diffSpoken(12, Order.FIRST, StatKind.SPE, null))
+        assertEquals("Yours is 5 slower, you move first.", diffSpoken(-5, Order.FIRST, StatKind.SPE, null)) // Trick Room
+        assertEquals("Yours is 5 lower.", diffSpoken(-5, Order.LAST, StatKind.ATK, null))
+        assertEquals("Ties yours at Max 169.", diffSpoken(15, Order.TIE, StatKind.SPE, "Max 169"))
+    }
+
+    @Test fun metaShareForThePin() {
+        val st = buildSpeedState(data, garchomp, usage = usage)
+        val m = st.meta!!
+        assertEquals(listOf("rillaboom", "incineroar"), m.outspeeds.map { it.id })
+        assertEquals("Outspeeds 67% of the top 3", metaSpeedText(m, trickRoom = false))
+        assertEquals("Moves first vs 0% of the top 3", metaSpeedText(m, trickRoom = true))
+        // Tailwind doubles the whole list, so the meta compare ignores it; Scarf is the pin's own and counts.
+        assertEquals(m, buildSpeedState(data, garchomp.copy(tailwind = true), usage = usage).meta)
+        val scarf = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true)))
+        assertEquals(1.0, buildSpeedState(data, scarf, usage = usage).meta!!.share, 1e-9)
+        assertNull(buildSpeedState(data, garchomp, usage = null).meta)
+        assertNull(buildSpeedState(data, garchomp, usage = usage, doubles = false).meta) // the fixture has no singles
+        assertNull(buildSpeedState(data, garchomp.copy(kind = StatKind.ATK), usage = usage).meta)
+        assertNull(buildSpeedState(data, garchomp.copy(teamMode = true), usage = usage).meta)
+        assertNull(buildSpeedState(data, SpeedInputs(), usage = usage).meta)
+    }
+
+    @Test fun metaTextRounds() {
+        fun e(n: Int) = List(n) { MetaSpeedEntry("x$it", "X", 100, 0.1) }
+        val m = MetaSpeedShare(2.0 / 3, e(2), emptyList(), e(1))
+        assertEquals("Outspeeds 67% of the top 3", metaSpeedText(m, false))
+        assertEquals("Moves first vs 33% of the top 3", metaSpeedText(m, true))
+    }
+
+    @Test fun viewModelTypesWeatherRepinAndMeta() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val usageFlow = MutableStateFlow<UsageFile?>(null)
+            val formatFlow = MutableStateFlow(BattleFormat.DOUBLES)
+            val vm = SpeedViewModel(data, usage = usageFlow, format = formatFlow)
+            vm.onTypes(setOf("Dragon", "Ground"))
+            assertEquals(setOf("Dragon", "Ground"), vm.state.value.inputs.types)
+            vm.onWeather(Weather.RAIN)
+            assertEquals(Weather.RAIN, vm.state.value.inputs.weather)
+            vm.onPin("garchomp")
+            vm.onPinMods(SpeedMods(scarf = true, stage = 1))
+            vm.onPin("weavile") // a long press on another row keeps the chips
+            assertEquals(PinConfig("weavile", 32, SpeedNature.PLUS, SpeedMods(scarf = true, stage = 1)), vm.state.value.inputs.pin)
+            vm.onPin(null)
+            vm.onPin("garchomp")
+            assertEquals(PinConfig("garchomp"), vm.state.value.inputs.pin) // after unpinning it starts fresh
+            assertNull(vm.state.value.meta)
+            usageFlow.value = usage
+            assertNotNull(vm.state.value.meta)
+            formatFlow.value = BattleFormat.SINGLES
+            assertNull(vm.state.value.meta)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+}
