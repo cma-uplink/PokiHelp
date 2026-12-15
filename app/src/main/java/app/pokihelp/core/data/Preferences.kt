@@ -33,6 +33,7 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
+    private val bestSixPlanKey = stringPreferencesKey("best_six_plan")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
@@ -79,6 +80,10 @@ class Preferences(private val store: DataStore<Prefs>) {
     /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
     val showdownName: Flow<String> = store.data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
     suspend fun setShowdownName(v: String) { store.edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) } }
+
+    /** The last Best 6 plan (see PlanChoice in feature/teams/brainui); null when none was built yet. */
+    val bestSixPlan: Flow<String?> = store.data.map { it[bestSixPlanKey] }.distinctUntilChanged()
+    suspend fun setBestSixPlan(v: String) { store.edit { it[bestSixPlanKey] = v } }
 
     suspend fun clearRecentSearches() { store.edit { it.remove(recentSearchesKey) } }
 

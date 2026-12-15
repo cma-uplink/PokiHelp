@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.feature.calc.MAX_HITS
@@ -24,13 +25,14 @@ fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEE
  * [a]'s best hit on [b] through the calc's own damage path. Mean damage, not the exact KO program: the search runs tens of
  * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed.
  */
-fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit? {
-    val field = Field(doubles = doubles)
-    val attacker = if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker
+fun bestDuelHit(
+    data: GameData, a: Member, b: Member, doubles: Boolean, field: Field = Field(doubles = doubles),
+    attacker: Battler = if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker, defender: Battler = b.defender,
+): DuelHit? {
     var best: DuelHit? = null
     for (move in a.damaging) {
         // damageOf's own engine call, with both battlers built once per member instead of per move.
-        val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
+        val d = calcMoveDamage(attacker, defender, move, field, data.typeChart)
         if (d.effectiveness == 0.0) continue
         val mean = d.hits.sumOf { it.rolls.average() }
         if (mean <= 0.0) continue

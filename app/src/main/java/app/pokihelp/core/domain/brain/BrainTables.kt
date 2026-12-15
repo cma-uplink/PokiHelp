@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.Weather
+
 /*
  * Curated id tables (spec 5.1): champions.json has no move flags or effects, so the brain's knowledge of roles lives here.
  * BrainTablesTest checks every id against the data; ids missing at run time are simply never matched.
@@ -31,6 +33,9 @@ enum class FieldKind(val label: String, val weather: Boolean) {
     SUN("sun", true), RAIN("rain", true), SAND("sand", true), SNOW("snow", true),
     ELECTRIC("Electric Terrain", false), GRASSY("Grassy Terrain", false), PSYCHIC("Psychic Terrain", false), MISTY("Misty Terrain", false),
 }
+
+/** The damage engine's weather for this field; null for a terrain. */
+fun FieldKind.asWeather(): Weather? = if (weather) Weather.valueOf(name) else null
 
 /** Abilities that set a field (credit 1.0). */
 val FIELD_SETTER_ABILITIES: Map<String, FieldKind> = mapOf(
@@ -76,6 +81,13 @@ val SPECIAL_SETUP = setOf("nastyplot", "calmmind", "quiverdance")
 val SETUP_MOVES = PHYSICAL_SETUP + SPECIAL_SETUP + "shellsmash"
 val PIVOT_MOVES = setOf("uturn", "voltswitch", "flipturn", "partingshot")
 val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon")
+/** Moves that heal the user; the bulky plan values them all, today's scoring only [OVERALL_HEALS]. */
+val HEAL_MOVES = setOf(
+    "recover", "roost", "strengthsap", "slackoff", "softboiled", "milkdrink", "synthesis", "moonlight", "morningsun", "wish", "lifedew",
+)
+val OVERALL_HEALS = setOf("recover", "roost", "strengthsap")
+/** Support moves that make the foe hit softer or less often. */
+val SOFTEN_MOVES = setOf("willowisp", "snarl", "partingshot", "nuzzle", "thunderwave", FAKE_OUT, "wideguard")
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
 /**
@@ -86,6 +98,8 @@ val AWKWARD_MOVES = setOf(
     "skyattack", "solarbeam", "solarblade", "fly", "bounce", "dig", "dive", "phantomforce", "meteorbeam", "electroshot",
     "explosion", "selfdestruct", "mistyexplosion", "finalgambit", "futuresight", "steelbeam", "lastresort",
 )
+/** Moves a plan build avoids: they lock the user in, fail without a terrain, or fail when it is hit first. */
+val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch")
 val WEATHER_CHARGE_MOVES: Map<String, FieldKind> = mapOf("solarbeam" to FieldKind.SUN, "solarblade" to FieldKind.SUN, "electroshot" to FieldKind.RAIN)
 const val AWKWARD_PENALTY = 30.0
 

@@ -31,3 +31,21 @@ const val SCORED_THREATS = 12
 
 /** Grade for a full team; null below six members. */
 fun gradeOf(total: Double, filled: Int): Grade? = if (filled < 6) null else Grade.entries.first { total >= it.min }
+
+/** Best 6 plans: points a perfect plan fit adds to the 0..100 team score in the search. */
+const val PLAN_WEIGHT = 45.0
+
+/** Share of the Meta threats part judged with the plan up; the rest is judged without it, because it is not always up. */
+const val PLAN_UP_SHARE = 0.65
+
+/** Points a pick costs when it needs changes to the user's saved build, so a near tie keeps the build they have. */
+const val PLAN_CHANGE_COST = 2.0
+
+/** Base Speed up to which a plan build spends nothing on Speed (not in Tailwind), and goes as slow as possible in Trick Room. */
+const val PLAN_SLOW_SPEED = 65
+
+/** Points a plan team loses for each member past the third that is weak to one type: the type balance part bottoms out before that. */
+const val PLAN_STACK_COST = 3.0
+
+/** Points an in-context plan build may lose in the search's value and still replace the one the search used: it fits its teammates. */
+const val PLAN_REBUILD_SLACK = 1.5

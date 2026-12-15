@@ -4,6 +4,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.metaThreats
 import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
 
@@ -31,6 +32,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal val allThreats: List<TeamSlot> by lazy { metaThreats(context.metaTeams).filter { it.speciesId in data.speciesById } }
     /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
+    /** Every meta Pokémon as a member, for turn order; the first ones are [threats]. */
+    internal val metaMembers: List<Member> by lazy { threats + allThreats.drop(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
     internal val builds by lazy { BuildAdvisor(data, doubles, threats) }
     internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member) }
@@ -41,6 +44,28 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal val ownedBuildSlots: Set<TeamSlot> by lazy { ownedPool.filter { it.candidate.source == BuildSource.OWNED_BUILD }.mapTo(HashSet()) { it.candidate.slot } }
 
     internal val megaStones: Set<String> by lazy { data.species.mapNotNullTo(HashSet()) { it.megaItem } }
+
+    /** The Megas a species can become with a Mega Stone Champions has. */
+    private val megas: Map<String, List<Species>> by lazy {
+        data.species.filter { it.isMega && !it.isUpcoming && it.megaItem != null && it.megaItem in data.itemsById }.sortedBy { it.id }.groupBy { megaTeamForm(data, it) }
+    }
+    internal fun megasOf(species: Species): List<Species> = megas[species.id].orEmpty()
+
+    /** The user's saved builds of a species. */
+    internal fun savedBuilds(id: String): List<TeamSlot> = savedSlots[id].orEmpty()
+    private val savedSlots by lazy { context.owned.associate { e -> e.speciesId to e.builds.map { it.slot } } }
+
+    private val overalls = HashMap<BestSixOptions, BestTeam>()
+
+    /** The best overall six of the same pool, which plan results are compared with. Kept unless its search ran out of time. */
+    internal fun overall(options: BestSixOptions, checkCancel: () -> Unit): BestTeam {
+        val key = options.copy(plan = TeamPlan.OVERALL, around = null)
+        synchronized(overalls) { overalls[key]?.let { return it } }
+        return BestSix(this).run(key, checkCancel) {}.also { if (!it.timedOut) synchronized(overalls) { overalls[key] = it } }
+    }
+
+    private val judges = HashMap<TeamPlan, PlanJudge>()
+    internal fun judge(plan: TeamPlan): PlanJudge = synchronized(judges) { judges.getOrPut(plan) { PlanJudge(this, plan) } }
 
     internal fun mult(type: String, defending: List<String>) = multiplier(data.typeChart, type, defending)
 
@@ -95,6 +120,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
 
     override fun bestSix(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam =
         BestSix(this).run(options, checkCancel, onProgress)
+
+    override fun planReadiness(ownedOnly: Boolean, checkCancel: () -> Unit): Map<TeamPlan, PlanReadiness> = PlanReady(this).all(ownedOnly, checkCancel)
 
     override fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int): ItemAdvice {
         val s = slots.getOrNull(slot) ?: return ItemAdvice(emptyList(), null)
