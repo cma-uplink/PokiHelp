@@ -242,6 +242,7 @@ private fun OfflinePicturesRow(status: OfflineStatus, onDownload: () -> Unit) {
             PixelIcon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(status.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (status.note != null) Text(status.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (status.canDownload) PixelButton(
             "Download now", onDownload, Modifier.padding(top = Spacing.xs), style = PixelButtonStyle.Secondary,
             icon = PixelIcons.download, shorter = listOf("Download"),
@@ -350,7 +351,7 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
             {}, {}, {}, {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
-            pictures = offlineStatus(SpriteProgress(612, 1580, 31L * 1_048_576, running = false)), onDownloadPictures = {},
+            pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
         )
     }
 }
