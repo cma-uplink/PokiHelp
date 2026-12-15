@@ -4,19 +4,20 @@ import androidx.compose.ui.graphics.toArgb
 import app.pokihelp.core.designsystem.components.HelpGlyph
 import app.pokihelp.core.domain.damage.Status
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The six status glyphs and the help "?": HD 32 grid, ink-ringed, inside the 1px margin, each its own drawing. */
+/** The six status glyphs, the Healthy heart and the help "?": HD 32 grid, ink-ringed, inside the 1px margin, each its own drawing. */
 class StatusIconsTest {
     private val ink = VoxelIcons.INK.toArgb()
 
-    @Test fun everyStatusButNoneHasAGlyphColourAndWord() {
-        assertNull(StatusIcons.of(Status.NONE))
-        assertEquals(Status.entries - Status.NONE, StatusIcons.all.keys.toList())
+    @Test fun everyStatusHasAGlyphColourAndWord() {
+        assertSame(StatusIcons.healthy, StatusIcons.of(Status.NONE))
+        assertEquals(Status.entries, StatusIcons.all.keys.toList())
         assertEquals("Badly poisoned", StatusIcons.word(Status.TOXIC))
-        assertEquals(6, (Status.entries - Status.NONE).map { StatusIcons.color(it) }.distinct().size)
+        assertEquals("Healthy", StatusIcons.word(Status.NONE))
+        assertEquals(7, Status.entries.map { StatusIcons.color(it) }.distinct().size)
     }
 
     @Test fun glyphsAreHdInkRingedAndDistinct() {
@@ -41,7 +42,7 @@ class StatusIconsTest {
 
     @Test fun previewSheet() {
         val cells = StatusIcons.all.map { (s, v) -> s.label to v.pixels().scaled(3) } + ("help" to HelpGlyph.question.pixels().tinted(ink).scaled(3))
-        ArtPreview.sheet("status-icons.png", cells, 0xFFF4EEDC.toInt(), columns = 7)
-        ArtPreview.sheet("status-icons-dark.png", cells, 0xFF121430.toInt(), columns = 7)
+        ArtPreview.sheet("status-icons.png", cells, 0xFFF4EEDC.toInt(), columns = 8)
+        ArtPreview.sheet("status-icons-dark.png", cells, 0xFF121430.toInt(), columns = 8)
     }
 }
