@@ -75,7 +75,7 @@ class SpriteDownloaderTest {
     @Test fun smallPixelSetsComeFirst() = runTest {
         downloader().pass(two, manual = false)
         val ids = listOf("garchomp", "gardevoir")
-        assertEquals(SpriteSet.entries.flatMap { set -> ids.map(set::url) }, urls)
+        assertEquals(SpriteSet.entries.filter { it.onlyIfMissing == null }.flatMap { set -> ids.map(set::url) }, urls)
     }
 
     @Test fun atMostTwoInFlight() = runTest {

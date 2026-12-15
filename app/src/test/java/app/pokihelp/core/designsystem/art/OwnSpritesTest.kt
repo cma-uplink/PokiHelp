@@ -48,4 +48,45 @@ class OwnSpritesTest {
         ArtPreview.sheet("own-sprites.png", cells, 0xFFECE7DD.toInt(), columns = 4)
         ArtPreview.sheet("own-sprites-dark.png", cells, 0xFF424456.toInt(), columns = 4)
     }
+
+    @Test fun aMissingMegaDrawsItsBaseFormWithALetteredBadge() {
+        assertEquals("scrafty", OwnSprites.baseOf("scrafty-mega"))
+        assertEquals("raichu", OwnSprites.baseOf("raichu-megax"))
+        assertEquals("raichu", OwnSprites.baseOf("raichu-megay"))
+        assertEquals("magearna-original", OwnSprites.baseOf("magearna-originalmega"))
+        assertNull(OwnSprites.baseOf("garchomp-mega"))
+        OwnSprites.TYPES.keys.forEach { id -> val b = OwnSprites.baseOf(id)!!; assertTrue("$id -> $b", b.isNotBlank() && !b.contains("mega")) }
+        assertEquals("X", OwnSprites.mark("raichu-megax"))
+        assertEquals("Y", OwnSprites.mark("raichu-megay"))
+        assertNull(OwnSprites.mark("scrafty-mega"))
+        assertNull(OwnSprites.mark("magearna-originalmega"))
+    }
+
+    @Test fun badgesAreInkRingedAndDistinct() {
+        val drawn = listOf(null, "X", "Y").map { OwnSprites.badge(it).pixels() }
+        drawn.forEach { px ->
+            assertEquals(OwnSprites.BADGE, px.size)
+            assertEquals(emptyList<Pair<Int, Int>>(), px.unoutlined(ink))
+            assertTrue(px.opaqueCount() > 150)
+        }
+        for (i in drawn.indices) for (j in i + 1 until drawn.size) assertTrue("badges $i and $j are the same", !drawn[i].sameAs(drawn[j]))
+    }
+
+    /** The slot as SpriteSlot lays it out at 2x: the base sprite (a placeholder box: no sprite files in test resources) and the badge. */
+    @Test fun standInPreview() {
+        fun slot(mark: String?): Pixels {
+            val out = Array(192) { y -> IntArray(192) { x ->
+                val edge = x in 32..159 && y in 40..167 && (x == 32 || x == 159 || y == 40 || y == 167)
+                if (edge) 0xFF6E6A80.toInt() else if (x in 32..159 && y in 40..167) 0xFFB9B4C8.toInt() else 0
+            } }
+            val badge = OwnSprites.badge(mark).pixels().scaled(3) // 0.3 x 96dp at 2x = 57px: 3x of the 16 grid
+            val ox = 192 - 8 - badge[0].size; val oy = 192 - 8 - badge.size
+            badge.forEachIndexed { y, row -> row.forEachIndexed { x, c -> if (c != 0) out[oy + y][ox + x] = c } }
+            return out
+        }
+        val cells = listOf("scrafty-mega" to slot(null), "raichu-megax" to slot("X"), "raichu-megay" to slot("Y")) +
+            listOf(null, "X", "Y").map { "badge ${it ?: "plain"} 6x" to OwnSprites.badge(it).pixels().scaled(6) }
+        ArtPreview.sheet("mega-stand-in.png", cells, 0xFFECE7DD.toInt(), columns = 3)
+        ArtPreview.sheet("mega-stand-in-dark.png", cells, 0xFF424456.toInt(), columns = 3)
+    }
 }

@@ -79,7 +79,7 @@ class SpriteDownloader(
         store.deleteParts()
         val ids = spriteIds(data)
         val todo = store.wanted(ids)
-        val total = ids.size * SpriteSet.entries.size
+        val total = SpriteSet.entries.sumOf { store.candidates(it, ids).size }
         _progress.value = SpriteProgress(total - todo.size, total, store.bytesSaved())
         if (todo.isEmpty() || !allowed(manual)) return@withContext
         _progress.update { it.copy(running = true) }

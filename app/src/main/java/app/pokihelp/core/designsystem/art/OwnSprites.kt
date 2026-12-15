@@ -3,14 +3,19 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Stand-in art drawn in code for Champions forms that have no sprite file (spec J §9, bug B2). [SpriteSlot] draws one,
- * whole-number scaled, when the gen5 file is missing; a real sprite file always wins, so a stand-in is replaced as soon as
- * the file exists.
+ * Stand-ins for Champions forms that have no sprite file (spec J §9, bug B2). When a Mega's gen5 file is missing, [SpriteSlot]
+ * draws its base form's sprite ([baseOf]) with a [MegaBadge] in the bottom-right corner (controller ruling); only when the base
+ * sprite fails too does it draw the crystal from [forId]. A real sprite file always wins, so a stand-in is replaced as soon
+ * as the file exists.
  *
  * Each stand-in is an original type crystal, not a likeness of the form: a cluster of cut crystals on a stone, the main
  * crystal in the form's first type and the side shards in its second, so a tile never shows an empty box. It follows the
@@ -37,6 +42,19 @@ object OwnSprites {
         "zeraora-mega" to listOf("Electric"),
         "zygarde-mega" to listOf("Dragon", "Ground"),
     )
+
+    /** The base form's sprite id for each missing Mega (all have gen5 files; four bases are not in the Champions data). */
+    private val BASE_IDS: Map<String, String> = mapOf(
+        "magearna-originalmega" to "magearna-original",
+        "raichu-megax" to "raichu",
+        "raichu-megay" to "raichu",
+    )
+
+    /** The sprite id to draw under the badge when [id]'s own file is missing, or null when [id] has no stand-in. */
+    fun baseOf(id: String): String? = if (id in TYPES) BASE_IDS[id] ?: id.substringBeforeLast("-mega") else null
+
+    /** The badge's letter for a lettered Mega ("X" or "Y"), else null. */
+    fun mark(id: String): String? = id.substringAfterLast("-mega", "").uppercase().takeIf { it == "X" || it == "Y" }
 
     private val cache = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
 
@@ -195,4 +213,66 @@ object OwnSprites {
         }
         if (r > 1) out[y][x] = Color.White
     }
+
+    // ---- The Mega badge ----
+
+    /** Badge side in art px: a 16 grid, drawn at whole-number scales over the base sprite. */
+    internal const val BADGE = 16
+
+    /** An iridescent orb, lit from the top left: cream, pink, violet, deep violet, and a teal bounce light at the bottom right. */
+    private val ORB = listOf(Color(0xFFFFF1FA), Color(0xFFF59BD8), Color(0xFFB85CF0), Color(0xFF6E3FC2), Color(0xFF3A2A8C))
+    private val BOUNCE = Color(0xFF5FE0E6)
+
+    /** 5x5 letters for the badge, '#' = on. */
+    private val LETTERS = mapOf(
+        "X" to listOf("#...#", ".#.#.", "..#..", ".#.#.", "#...#"),
+        "Y" to listOf("#...#", ".#.#.", "..#..", "..#..", "..#.."),
+    )
+
+    private val badges = java.util.concurrent.ConcurrentHashMap<String, ImageVector>()
+
+    /** The badge with [mark] ("X"/"Y") engraved, or a four-point sparkle when [mark] is null. Original art, not a game emblem. */
+    fun badge(mark: String?): ImageVector = badges.getOrPut(mark ?: "") { VoxelArt.fromColours("mega-badge-${mark ?: "plain"}", paintBadge(mark)) }
+
+    internal fun paintBadge(mark: String?): List<List<Color?>> {
+        val c = 7.5; val r = 6.6
+        fun inOrb(x: Int, y: Int) = hypot(x - c, y - c) <= r
+        val glyph = LETTERS[mark]
+        // The symbol sits one pixel left and up of centre, so its ink shadow (one down and right) stays centred.
+        fun sym(x: Int, y: Int): Boolean = if (glyph != null) {
+            val gx = x - 5; val gy = y - 5
+            gy in 0..4 && gx in 0..4 && glyph[gy][gx] == '#'
+        } else (x == 7 && y in 4..10) || (y == 7 && x in 4..10) || (x in 6..8 && y in 6..8)
+        return List(BADGE) { y ->
+            List(BADGE) { x ->
+                val dx = x - c; val dy = y - c
+                when {
+                    inOrb(x, y) && sym(x, y) -> ORB[0]
+                    inOrb(x, y) && sym(x - 1, y - 1) -> ORB[4]
+                    inOrb(x, y) -> {
+                        val lit = -(dx + dy) / (2 * r) // +0.7 at the top left, -0.7 at the bottom right
+                        val rim = hypot(dx, dy) > r - 1.4
+                        when {
+                            hypot(dx + 3.0, dy + 3.0) <= 1.3 -> ORB[0] // catch-light
+                            rim && dx + dy > 4.0 -> BOUNCE
+                            lit > 0.32 -> ORB[1]
+                            lit > -0.12 -> ORB[2]
+                            lit > -0.5 -> ORB[3]
+                            else -> ORB[4]
+                        }
+                    }
+                    listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (a, b) -> inOrb(a, b) } -> INK
+                    else -> null
+                }
+            }
+        }
+    }
 }
+
+/**
+ * The Mega badge for the sprite id [id] (with its X/Y letter), drawn at the largest whole-number scale of its 16 grid that
+ * fits [size]. Decorative: the slot's contentDescription already names the Mega.
+ */
+@Composable
+fun MegaBadge(id: String, size: Dp, modifier: Modifier = Modifier) =
+    PixelImage(OwnSprites.badge(OwnSprites.mark(id)), size, null, modifier)

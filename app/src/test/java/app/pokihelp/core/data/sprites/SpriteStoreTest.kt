@@ -28,6 +28,22 @@ class SpriteStoreTest {
         assertEquals(Sprites.home("garchomp", shiny = true), SpriteSet.HomeShiny.url("garchomp"))
     }
 
+    @Test fun aniStillsAreWantedOnlyForFormsMissingFromGen5() {
+        assertEquals(Sprites.animated("scrafty-mega", shiny = false), SpriteSet.Ani.url("scrafty-mega"))
+        assertEquals(Sprites.animated("scrafty-mega", shiny = true), SpriteSet.AniShiny.url("scrafty-mega"))
+        store.recordMissing(SpriteSet.Gen5, "b")
+        val wanted = store.wanted(listOf("a", "b"))
+        assertEquals(listOf(SpriteSet.Ani to "b"), wanted.filter { it.first == SpriteSet.Ani || it.first == SpriteSet.AniShiny })
+        assertTrue(Sprites.isGen5Missing(Sprites.gen5("b", shiny = false)))
+        // An ani still is a GIF; a PNG is refused there, and the saved GIF is what the mapper serves offline.
+        assertFalse(store.save(SpriteSet.Ani, "b", PNG))
+        assertTrue(store.save(SpriteSet.Ani, "b", "GIF89a\u0000\u0000".toByteArray()))
+        assertEquals(File(dir, "ani/b.gif"), store.localFile(SpriteSet.Ani.url("b")))
+        assertTrue(store.wanted(listOf("a", "b")).none { it.first == SpriteSet.Ani })
+        store.recordMissing(SpriteSet.AniShiny, "zz-ani-test")
+        assertTrue(Sprites.isGen5Missing(Sprites.animated("zz-ani-test", shiny = true)))
+    }
+
     @Test fun spriteIdsAreDistinctAndSafe() {
         val data = TestData.data(listOf(
             TestData.garchomp, TestData.gardevoir.copy(spriteId = "garchomp"),
