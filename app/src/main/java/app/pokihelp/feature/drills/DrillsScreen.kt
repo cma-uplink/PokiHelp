@@ -1,12 +1,374 @@
 package app.pokihelp.feature.drills
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.TournamentFile
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.drills.Drill
+import app.pokihelp.core.domain.drills.DrillMode
+import app.pokihelp.core.domain.drills.LEAD_NOTE
+import app.pokihelp.core.domain.drills.dailySeed
+import app.pokihelp.core.domain.drills.drillModes
+import app.pokihelp.core.domain.drills.drillSet
+import app.pokihelp.core.domain.drills.isFullTeam
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.dex.previewDetailData
+import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlin.random.Random
 
-/** Gates pro drills (P9) and the quiz card's Pro drills button. PT8 sets it to true in its last commit. */
-const val DRILLS_READY = false
+/** Gates pro drills (P9) and the quiz card's Pro drills button. */
+const val DRILLS_READY = true
+
+/**
+ * One run of drills, its questions frozen when it starts (a later meta update or brain change never swaps a question under
+ * an answer). [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size.
+ * [day]: the UTC day the run started, which a daily score is saved under.
+ */
+@Serializable
+data class DrillRun(
+    val mode: DrillMode, val daily: Boolean, val day: Long, val drills: List<Drill>, val picks: List<Int> = emptyList(), val at: Int = 0,
+)
+
+private val RunSaver = listSaver<DrillRun?, String>(
+    save = { r -> listOfNotNull(r?.let { GameJson.encodeToString(DrillRun.serializer(), it) }) },
+    restore = { l -> l.firstOrNull()?.let { runCatching { GameJson.decodeFromString(DrillRun.serializer(), it) }.getOrNull() } },
+)
+
+fun scoreOf(drills: List<Drill>, picks: List<Int>): Int = picks.indices.count { it < drills.size && picks[it] == drills[it].answer }
+fun scoreText(score: Int, of: Int): String = "$score of $of"
+
+/** The daily drill's day: UTC, so everyone changes day at the same moment. */
+fun utcDay(nowMs: Long = System.currentTimeMillis()): Long = Math.floorDiv(nowMs, DAY_MS)
+private const val DAY_MS = 86_400_000L
+
+/** [run] after picking [i]; unchanged when the current question is already answered or the run is done. */
+fun DrillRun.pick(i: Int): DrillRun = if (picks.size == at && at < drills.size) copy(picks = picks + i) else this
+
+private fun intro(mode: DrillMode) = when (mode) {
+    DrillMode.SPEED -> "Two Pokémon and their spreads. Say who moves first."
+    DrillMode.OHKO -> "One hit, no crit. Does the attack knock it out?"
+    DrillMode.LEAD -> "Two teams. Pick the lead pair for your side."
+}
+
+const val DAILY_NOTE = "Daily drill: the same questions for everyone on the same UTC day, format and meta data version."
 
 /** P9, route DRILLS; [mode] is a DrillMode name, or null for the mode picker. */
 @Composable
-fun DrillsScreen(data: GameData, mode: String?) = ComingSoonScreen("Pro drills arrive soon", "Speed, OHKO and lead drills from real sets.")
+fun DrillsScreen(data: GameData, mode: String?) {
+    val container = LocalAppContainer.current
+    val appContext = LocalContext.current.applicationContext
+    val store = remember(appContext) { DrillScoreStore(appContext.drillsDataStore) }
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    val usageFile by container.meta.usage.collectAsStateWithLifecycle()
+    val tournaments by container.meta.tournaments.collectAsStateWithLifecycle()
+    val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
+    // Ticks over at UTC midnight while the screen stays open.
+    val day by produceState(utcDay()) { while (true) { delay(((value + 1) * DAY_MS - System.currentTimeMillis()).coerceAtLeast(1_000)); value = utcDay() } }
+    val scores by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(DrillScores())
+    var picked by rememberSaveable { mutableStateOf(DrillMode.entries.firstOrNull { it.name == mode } ?: DrillMode.SPEED) }
+    var run by rememberSaveable(stateSaver = RunSaver) { mutableStateOf<DrillRun?>(null) }
+    var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
+    var building by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
+    val doubles = format == BattleFormat.DOUBLES
+    val modes = drillModes(doubles)
+    val current = picked.takeIf { it in modes } ?: modes.first()
+    val usage = if (doubles) usageFile?.doubles else usageFile?.singles
+    val fullTeams = teamsState?.teams.orEmpty().filter { isFullTeam(data, it.slots) }
+    val leadTeam = fullTeams.firstOrNull { it.id == leadTeamId }
+    fun record(r: DrillRun) {
+        container.appScope.launch { store.record(r.mode, scoreOf(r.drills, r.picks), r.day, r.daily) }
+    }
+    DrillsContent(
+        data, modes, current, usageFile, usage, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
+        fullTeams, leadTeam,
+        onMode = { picked = it },
+        onTeam = { leadTeamId = it },
+        onStart = { daily ->
+            val m = current
+            val today = utcDay()
+            val seed = if (daily) dailySeed(today, m) else Random.nextLong()
+            val mine = leadTeam.takeIf { !daily && m == DrillMode.LEAD } // the daily uses shared data only
+            val u = usage
+            val t = tournaments
+            building?.cancel()
+            building = scope.launch {
+                // A brain of our own, from game data alone: no owned Pokémon or user teams reach the daily set, and no other
+                // screen shares its caches across threads.
+                val list = withContext(Dispatchers.Default) {
+                    val brain = if (m == DrillMode.LEAD) BrainFactory.create(BrainContext(data, doubles, emptyList(), emptyList())) else null
+                    drillSet(data, u, t, brain, m, seed, mine = mine)
+                }
+                run = DrillRun(m, daily, today, list)
+                building = null
+            }
+        },
+        onPick = { i ->
+            val r = run ?: return@DrillsContent
+            val next = r.pick(i)
+            run = next
+            if (next !== r && next.picks.size == next.drills.size) record(next) // saved on the last pick, not on "See score"
+        },
+        onNext = { run = run?.let { it.copy(at = it.at + 1) } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DrillsContent(
+    data: GameData, modes: List<DrillMode>, current: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?,
+    scores: DrillScores, run: DrillRun?, building: Boolean, teams: List<Team>, leadTeam: Team?,
+    onMode: (DrillMode) -> Unit, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
+            }
+            DataLabel(current, usageFile, usage, tournaments)
+            val best = scores.best[current]
+            val drills = run?.drills
+            when {
+                building -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
+                run == null || drills == null -> StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                drills.isEmpty() -> {
+                    HonestyNote(if (current == DrillMode.LEAD) "Lead drills need tournament teams of six." else "Not enough usage data for this drill yet.")
+                    StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                }
+                run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, best) { onStart(false) }
+                else -> QuestionCard(data, drills[run.at], run.at, drills.size, run.picks.getOrNull(run.at), onPick, onNext)
+            }
+        }
+    }
+}
+
+/** Where the Pokémon come from: the usage source, or Sample; LEAD: the tournament source and the brain note. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?) {
+    @Composable
+    fun Labelled(label: String, source: String, url: String?) {
+        // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
+        if (label != SAMPLE_LABEL) SourceLine(label, source, url)
+        else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
+            Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    when {
+        mode == DrillMode.LEAD -> {
+            tournaments?.let { Labelled(it.label, it.source, it.sourceUrl) }
+            HonestyNote(LEAD_NOTE)
+        }
+        usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl)
+        else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
+    }
+    if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StartCard(
+    mode: DrillMode, best: Int?, today: Int?, teams: List<Team>, leadTeam: Team?, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    SectionCard(mode.label, icon = ProIcons.drill) {
+        Text(intro(mode), style = MaterialTheme.pokiType.body)
+        if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
+            today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
+        }
+        if (mode == DrillMode.LEAD) {
+            val side = leadTeam?.let { breakAfterHyphen(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Practice as", style = MaterialTheme.pokiType.body)
+                PixelButton(side, { choosing = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Practice as $side. Change")
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Daily drill", { onStart(true) }, icon = PixelIcons.calendar, shorter = listOf("Daily"))
+            PixelButton("Practice", { onStart(false) }, style = PixelButtonStyle.Secondary)
+        }
+        HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It always uses tournament teams for both sides." else DAILY_NOTE)
+    }
+    if (choosing) {
+        val actions = listOf(SheetAction("A tournament team", PixelIcons.teams, "Two tournament teams face each other.") { onTeam(null) }) +
+            teams.map { t -> SheetAction(breakAfterHyphen(t.name.ifBlank { "Untitled team" }), PixelIcons.teams) { onTeam(t.id) } }
+        ActionSheet("Practice as", if (teams.isEmpty()) actions + SheetAction("No full teams yet", PixelIcons.info, "Teams of six can be used here.") {} else actions) {
+            choosing = false
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick: Int?, onPick: (Int) -> Unit, onNext: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text(scoreText(at + 1, size), style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        PixelProgressBar((at + 1f) / size, Modifier.fillMaxWidth())
+    }
+    SectionCard(null) {
+        @Composable
+        fun Sprites(ids: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            ids.forEach { id ->
+                val sp = data.speciesById[id] ?: return@forEach
+                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) 32.dp else 48.dp, contentDescription = sp.name)
+            }
+        }
+        if (drill.mode == DrillMode.LEAD && drill.sprites.size == 12) {
+            Text("You", style = MaterialTheme.pokiType.label)
+            Sprites(drill.sprites.take(6))
+            Text("Them", style = MaterialTheme.pokiType.label)
+            Sprites(drill.sprites.drop(6))
+        } else Sprites(drill.sprites)
+        Text(drill.prompt, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
+        drill.options.forEachIndexed { i, o ->
+            if (pick == null) PixelButton(o, { onPick(i) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+            else AnsweredOption(o, right = i == drill.answer, picked = i == pick)
+        }
+        if (pick != null) {
+            // A live region, so TalkBack reads the result as soon as it appears.
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (pick == drill.answer) StatusTag("Right", PixelIcons.check, StatusTone.GOOD) else StatusTag("Not quite", PixelIcons.warn, StatusTone.BAD)
+                Text(drill.explanation, style = MaterialTheme.pokiType.body)
+            }
+            PixelButton(if (at + 1 == size) "See score" else "Next", onNext, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * An option after answering: not clickable, but in full contrast (a disabled button would grey it out below AA). The answer is
+ * gold with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
+ */
+@Composable
+private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val (fill, ink) = when {
+        right -> c.primaryContainer to c.onPrimaryContainer
+        picked -> c.errorContainer to c.onErrorContainer
+        else -> c.surfaceContainerLowest to c.onSurfaceVariant
+    }
+    val label = if (right) "Answer: $text" else if (picked) "Your pick: $text" else text
+    PixelSurface(
+        Modifier.fillMaxWidth(), shape = PixelShapes.c4, color = fill, contentColor = ink, shadow = 2.dp, role = null, tileHeight = 36.dp,
+    ) {
+        Row(
+            Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (right) PixelIcon(PixelIcons.check, null, tint = ink)
+            if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
+            PixelText(label, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
+        }
+    }
+}
+
+@Composable
+private fun EndCard(score: Int, size: Int, best: Int?, onAgain: () -> Unit) {
+    SectionCard("Done", icon = ProIcons.trophy) {
+        Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.table14) }
+        PixelButton("Again", onAgain, Modifier.fillMaxWidth(), icon = PixelIcons.refresh)
+    }
+}
+
+private val previewDrill = Drill(
+    DrillMode.SPEED, "Jolly Garchomp (32 Spe SP) or Timid Dragapult (32 Spe SP): who moves first?",
+    listOf("Garchomp moves first", "Dragapult moves first", "Speed tie"), 1,
+    "Garchomp: Jolly, 32 Spe SP = 169. Dragapult: Timid, 32 Spe SP = 213. Dragapult moves first.", listOf("garchomp", "dragapult"),
+)
+
+@Composable private fun DrillsSample(run: DrillRun?) = DrillsContent(
+    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
+    {}, {}, {}, {}, {},
+)
+
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 900) @Composable private fun DrillsQuestionLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, false, 0, listOf(previewDrill), listOf(0))) } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430, heightDp = 900) @Composable private fun DrillsAnsweredDark() =
+    PokiHelpTheme(darkTheme = true) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, false, 0, listOf(previewDrill), listOf(0))) } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DrillsStartDark() =
+    PokiHelpTheme(darkTheme = true) { Surface { DrillsSample(null) } }
