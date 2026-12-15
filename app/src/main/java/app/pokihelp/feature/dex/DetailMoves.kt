@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
@@ -105,7 +109,28 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
 }
 
 @Composable
-private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
+private fun MoveFilters(state: DetailUiState, actions: DetailActions) = BoxWithConstraints {
+    if (dexHeaderIsTight(maxWidth.value, LocalDensity.current.fontScale)) MoveFilterButtons(state, actions) else MoveFilterChips(state, actions)
+}
+
+/** The same filters as two buttons that fit a small screen; each opens its choices. */
+@Composable
+private fun MoveFilterButtons(state: DetailUiState, actions: DetailActions) {
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val type = state.inputs.moveType
+    val cats = MOVE_CATEGORIES.filter { it in state.inputs.categories }
+    ButtonPair(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.xs)) { m ->
+        PixelButton(type ?: "All types", { sheet = "type" }, m, if (type == null) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, spokenText = "Filter by type, ${type ?: "all"}")
+        PixelButton(categoryLabel(cats), { sheet = "category" }, m, if (cats.isEmpty()) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, spokenText = "Filter by category, ${cats.joinToString().ifEmpty { "all" }}")
+    }
+    when (sheet) {
+        "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
+        "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
+    }
+}
+
+@Composable
+private fun MoveFilterChips(state: DetailUiState, actions: DetailActions) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -267,9 +292,10 @@ private fun HiddenChip(text: String) {
 }
 
 /** Abilities tab: each ability opens its sheet; the hidden one is marked with icon + word. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         rows.forEach { r ->
             Surface(
                 onClick = { onOpen(r.id) }, modifier = Modifier.fillMaxWidth(),
@@ -277,7 +303,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
             ) {
                 Row(Modifier.heightIn(min = Dense.rowMin).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(r.name, style = MaterialTheme.typography.titleMedium)
                             if (r.slot == AbilitySlot.HIDDEN) HiddenChip("Hidden")
                         }

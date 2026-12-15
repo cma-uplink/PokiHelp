@@ -1,5 +1,7 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.valueStacks
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -286,6 +288,9 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
     PixelCard(modifier, onClick = onOpenCalc) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val maxW = constraints.maxWidth
+            // Narrow for its text: the numbers get the card's full width under the matchup, the range left and the verdict right.
+            val stacked = valueStacks(maxWidth.value, density.fontScale)
+            Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 if (calc == null) {
                     VoxelIcon(VoxelIcons.calc, null)
@@ -303,26 +308,33 @@ fun ContinueCalcCard(state: HomeLastCalc, onOpenCalc: () -> Unit, modifier: Modi
                     Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "Last calc: $fullTitle vs ${calc.defender.name}, ${calc.range}, ${calc.badge}" }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(breakAfterHyphen(title), Modifier.clearAndSetSemantics {}, style = t.cardTitle)
                         Text(breakAfterHyphen(second), Modifier.clearAndSetSemantics {}, style = t.body, color = c.onSurfaceVariant)
-                        FlowRow(
-                            Modifier.clearAndSetSemantics {},
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp),
-                            itemVerticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(calc.range, style = t.table14)
-                            KoVerdictBadge(calc.badge, calc.kind, compact = true)
-                        }
+                        if (!stacked) CalcNumbers(calc, Arrangement.spacedBy(Spacing.sm))
                     }
                 }
                 PixelIcon(PixelIcons.chevronRight, null)
+            }
+            if (calc != null && stacked) CalcNumbers(calc, Arrangement.SpaceBetween, Modifier.fillMaxWidth())
             }
         }
     }
 }
 
-class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit)
+/** The last calc's range and slim KO badge; silent, the card's text column already says both. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalcNumbers(calc: LastCalcSummary, arrangement: Arrangement.Horizontal, modifier: Modifier = Modifier) = FlowRow(
+    modifier.clearAndSetSemantics {}, horizontalArrangement = arrangement, verticalArrangement = Arrangement.spacedBy(2.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) {
+    Text(calc.range, style = MaterialTheme.pokiType.table14)
+    KoVerdictBadge(calc.badge, calc.kind, compact = true)
+}
+
+/** [isTab]: the bottom bar opens it too. */
+class QuickTool(val label: String, val spoken: String, val icon: ImageVector, val accent: Color, val onClick: () -> Unit, val isTab: Boolean = false)
 
 private val QUICK_PIXEL_STEPS = listOf(13, 12, 11)
-private val TOOL_GAP = 6.dp
+private val TOOL_GAP = Rhythm.item
 /** Tile chrome on each side of the label: 1dp border + 4dp padding, plus 1dp spare. */
 private val TOOL_SIDE = 6.dp
 
@@ -332,9 +344,16 @@ internal fun quickToolFit(widestLabelPx: List<Int>, labelRoomPx: Int): Pair<Int,
     return if (i >= 0) i to false else widestLabelPx.lastIndex to true
 }
 
+/**
+ * The tiles to show: all of them when the widest label fits its tile at full size ([tilesFit] of a tile count), else only the
+ * tools the bottom bar does not already open, so the labels keep their size and the tiles their air.
+ */
+internal fun quickToolsFor(tools: List<QuickTool>, tilesFit: (Int) -> Boolean): List<QuickTool> =
+    if (tilesFit(tools.size)) tools else tools.filterNot { it.isTab }.ifEmpty { tools }
+
 /** One row of equal tiles at every width (spec §7): voxel icon over a one-word label; never wraps, truncates or breaks a word. */
 @Composable
-fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
+fun QuickTools(all: List<QuickTool>, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -343,9 +362,10 @@ fun QuickTools(tools: List<QuickTool>, modifier: Modifier = Modifier) {
         QUICK_PIXEL_STEPS.map { t.label.scaledBy(it / LabelSp) } + t.body.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val roomPx = with(density) {
-            (constraints.maxWidth - TOOL_GAP.roundToPx() * (tools.size - 1)) / tools.size - (TOOL_SIDE * 2).roundToPx()
-        }
+        fun room(n: Int) = with(density) { (constraints.maxWidth - TOOL_GAP.roundToPx() * (n - 1)) / n - (TOOL_SIDE * 2).roundToPx() }
+        val widestLabel = remember(all, styles, density, measurer) { all.maxOf { measurer.measure(it.label, styles[0], softWrap = false, maxLines = 1).size.width } }
+        val tools = quickToolsFor(all) { n -> widestLabel <= room(n) }
+        val roomPx = room(tools.size)
         val labels = tools.map { it.label }
         val (styleIndex, scroll) = remember(labels, styles, roomPx, density, measurer) {
             val widest = styles.map { st -> labels.maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
@@ -378,14 +398,17 @@ private fun QuickToolTile(tool: QuickTool, style: TextStyle, modifier: Modifier)
     }
 }
 
-/** Card width is fixed so the next card peeks at the edge. */
-private val HOME_TEAM_CARD_WIDTH = 260.dp
+/**
+ * A team card's width in dp: one team fills the row (up to 360dp, so a tablet keeps a card-sized card); more leave the next card's edge and half its first sprite in view, so
+ * the row reads as one that scrolls.
+ */
+internal fun teamCardWidth(screen: Float, pad: Float, count: Int): Float =
+    if (count == 1) minOf(screen - 2 * pad, 360f) else minOf(screen - pad - Rhythm.item.value - 32f, 320f)
 
-/** All teams in a row, ending with New team. Loading, error and empty keep the old card's states. */
+/** All teams in a row; the section header adds one. Loading, error and empty keep the old card's states. */
 @Composable
 fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> Unit, pad: Dp) {
     val h = Modifier.padding(horizontal = pad)
-    val newFirst = LocalNarrowWindow.current
     when (teams) {
         HomeTeams.Loading -> SkeletonBlock(h.fillMaxWidth().height(96.dp))
         HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
@@ -393,30 +416,11 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
             EmptyState(BittoPose.NoTeams, "No teams yet", "Build a team to see it here.", h) {
                 PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)
             }
-        } else LazyRow(
-            contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // On narrow windows one 260dp card plus the tile cannot both show, so New leads and the card peeks as the scroll hint.
-            if (newFirst) item(key = "new-team") { NewTeamTile(onOpenTeams) }
-            items(teams.teams, key = { it.id }) { t ->
-                TeamCard(t.name, null, t.members, Modifier.width(HOME_TEAM_CARD_WIDTH), onClick = { onOpenTeam(t.id) })
+        } else BoxWithConstraints {
+            val width = teamCardWidth(maxWidth.value, pad.value, teams.teams.size).dp
+            LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                items(teams.teams, key = { it.id }) { t -> TeamCard(t.name, null, t.members, Modifier.width(width), onClick = { onOpenTeam(t.id) }) }
             }
-            if (!newFirst) item(key = "new-team") { NewTeamTile(onOpenTeams) }
-        }
-    }
-}
-
-/** Scroll-item tile beside the team cards: plus over NEW, about a team card tall, so it never reads as a clipped button. */
-@Composable
-private fun NewTeamTile(onClick: () -> Unit) {
-    PixelSurface(
-        Modifier.width(80.dp).height(96.dp).semantics { contentDescription = "New team" }, shape = PixelShapes.c4,
-        color = MaterialTheme.pokiColors.slabFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onClick,
-    ) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PixelIcon(PixelIcons.plus, null, size = Dense.glyphButton)
-            PixelText("New", Modifier.clearAndSetSemantics {})
         }
     }
 }

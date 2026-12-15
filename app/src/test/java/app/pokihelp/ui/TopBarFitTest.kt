@@ -1,31 +1,56 @@
 package app.pokihelp.ui
 
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.designsystem.AppFonts
+import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Pure logic "given these widths" tests: the widths are invented, so nothing here claims a real 320/360/411dp outcome (verified on a device). */
+/** The tab top bar through [TopBarGeometry] and [topBarFolds], with text measured in the app's own fonts. */
 class TopBarFitTest {
-    // Approximate dp widths: pixel-font 24sp ~ 17dp per char, 16sp ~ 11dp per char, plus 32dp padding.
-    private fun fit(width: Float, title: String, chip: Boolean = true): TopBarFit {
-        val core = 116f + (if (chip) 58f else 0f) + 10f + 44f + 16f + 4f
-        return topBarFit(width, core, 58f, 32f + 17f * title.length, 32f + 11f * title.length)
+    private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta")
+    private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
+    private fun title(t: String, scale: Float) = AppFonts.inter(t, 19f, chrome(scale))
+    private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, chrome(scale))
+    private fun pad(width: Int) = if (width < 360) 10f else 16f
+    private fun folds(width: Int, scale: Float) = topBarFolds(width.toFloat(), pad(width), tabs.maxOf { title(it, scale) }, label("M-D", scale))
+
+    @Test fun setupLabelAndSpeechNameBoth() {
+        assertEquals("2v2 · M-D", battleSetupLabel(BattleFormat.DOUBLES, "M-D"))
+        assertEquals("1v1", battleSetupLabel(BattleFormat.SINGLES, null))
+        assertEquals("Battle format and regulation: Doubles, M-D", battleSetupSpoken(BattleFormat.DOUBLES, "M-D"))
+        assertEquals("Battle format and regulation: Singles", battleSetupSpoken(BattleFormat.SINGLES, null))
     }
 
-    @Test fun wideKeepsEverything() = assertEquals(TopBarFit(true, true), fit(600f, "STAT TIERS"))
-    @Test fun teamsAt411DropsSearchKeepsTitle() = assertEquals(TopBarFit(false, true), fit(411f, "TEAMS"))
-    @Test fun homeAt411KeepsAll() = assertEquals(TopBarFit(true, true), fit(411f, "HOME", chip = false))
-    @Test fun at360ShortTitlesShowWithoutSearch() {
-        for (t in listOf("HOME", "DEX", "CALC", "TEAMS", "META")) assertEquals(t, TopBarFit(false, true), fit(360f, t))
+    /** Title, the folded control and Settings, with 8dp to spare, so no title is cut or dropped. */
+    @Test fun theFoldedBarAlwaysHasRoomForTheWholeTitle() {
+        val setup = battleSetupLabel(BattleFormat.DOUBLES, "M-D")
+        for ((width, scale) in listOf(320 to 1.3f, 320 to 2f, 360 to 1f, 360 to 1.3f)) for (t in tabs) {
+            val used = TopBarGeometry.narrow(pad(width), title(t, scale), label(setup, scale))
+            assertTrue("$t at $width/$scale uses $used", used + 8 <= width)
+        }
     }
-    @Test fun statTiersAt360HidesTitleAndSearchReturns() = assertEquals(TopBarFit(true, false), fit(360f, "STAT TIERS"))
-    @Test fun at320WithoutChipTitlesSurvive() {
-        for (t in listOf("HOME", "DEX", "CALC", "TEAMS", "META")) assertEquals(t, TopBarFit(false, true), fit(320f, t, chip = false))
-    }
-    @Test fun at320WithChipTitleHidesLast() = assertEquals(TopBarFit(true, false), fit(320f, "HOME"))
 
-    // Boundaries with explicit numbers: core 100, search 50, title rooms 120 (24sp) and 60 (16sp).
-    private fun b(w: Float) = topBarFit(w, 100f, 50f, 120f, 60f)
-    @Test fun everythingBoundary() { assertEquals(TopBarFit(true, true), b(270f)); assertEquals(TopBarFit(false, true), b(269f)) }
-    @Test fun smallTitleBoundary() { assertEquals(TopBarFit(false, true), b(160f)); assertEquals(TopBarFit(true, false), b(159f)) }
-    @Test fun searchBoundaryOnceTitleGone() { assertEquals(TopBarFit(true, false), b(150f)); assertEquals(TopBarFit(false, false), b(149f)) }
+    @Test fun aRegularPhoneShowsEverythingAndSmallPhonesFold() {
+        assertFalse(folds(411, 1f))
+        assertTrue(folds(320, 1f))
+        assertTrue(folds(320, 1.3f))
+    }
+
+    /** One answer per width: whenever the bar does not fold, every tab's own full bar (Home without search) fits. */
+    @Test fun noTabOverflowsWhenTheBarDoesNotFold() {
+        for (scale in listOf(1f, 1.15f, 1.3f)) for (width in 300..700) if (!folds(width, scale)) for (t in tabs) {
+            val full = TopBarGeometry.full(pad(width), title(t, scale), label("M-D", scale), search = t != "Home")
+            assertTrue("$t at $width/$scale needs $full", full <= width)
+        }
+    }
+
+    @Test fun geometryPieces() {
+        assertEquals(48f, TopBarGeometry.chip(10f))
+        assertEquals(70f, TopBarGeometry.chip(50f))
+        assertEquals(48f + 4 + 6 + 4, TopBarGeometry.end(16f)) // gap, target, spacer 16 - 6 - 4, M3's 4
+        assertEquals(4f + 48 + 0 + 4, TopBarGeometry.end(10f))
+    }
 }

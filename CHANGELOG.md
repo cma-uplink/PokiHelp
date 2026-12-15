@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Small phones look calmer: every tab shows its name at the top, the battle format and regulation fold into one button that opens both choices, Dex lists line their numbers up in one column, four tabs fit without scrolling, Home shows one team card at a time with the next one peeking, and gaps between blocks and sections are the same on every screen.
 - Safer saves: "Back up" on My teams now also keeps your team versions, match log (with opponent names and notes), seasons, saved calcs, favorites, drill scores and settings, and Restore adds them back without changing anything you saved on the phone (older backup files still work). If saved data is ever damaged, you can still back up and restore the rest, and "Start fresh" gets that part working again: it asks first and keeps a copy of the damaged file. A save you started finishes even if you leave the screen, Undo for a deleted calc works after leaving Calc, a full match log refuses a replay instead of dropping your oldest match, and a setting that can't be saved says so instead of closing the app. The team brain can now suggest the Mega Stones for Floette-Eternal and Meowstic-F.
 - The Sample tag on usage numbers no longer reads "Tournament" when only the meta teams are real.
 - Smoother with many teams or Pokémon saved: reading and saving them no longer holds up the screen.
