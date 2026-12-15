@@ -73,6 +73,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.Spacing
@@ -177,6 +178,7 @@ fun SpeedContent(
     val name = nameStyle()
     val density = LocalDensity.current
     val pad = screenPadding()
+    val sprite = LocalDenseTokens.current.listSprite
     val firstRow = state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }
     val labels = firstRow?.labels ?: listOf("0 SP", "32 SP", "Max")
     val chars = diffChars(state.entries)
@@ -184,7 +186,7 @@ fun SpeedContent(
     val pinned = state.pinned != null
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The You column only takes room while something is pinned; pinning may drop a column once (owner: fine).
-        val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, if (pinned) widths.you else 0f, widths.nameMin)
+        val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, if (pinned) widths.you else 0f, widths.nameMin, sprite.value)
         val table = Table(spec, widths, labels, pinned)
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
@@ -441,7 +443,7 @@ private fun RowShell(
             Box(Modifier.width(table.w.rank.dp), contentAlignment = Alignment.CenterEnd) { rank() }
             Spacer(Modifier.width(T_COL_GAP.dp))
         }
-        Box(Modifier.width(T_SPRITE.dp), contentAlignment = Alignment.Center) { sprite() }
+        Box(Modifier.width(LocalDenseTokens.current.listSprite), contentAlignment = Alignment.Center) { sprite() }
         Spacer(Modifier.width(T_SPRITE_GAP.dp))
         Box(Modifier.weight(1f)) { name() }
         Spacer(Modifier.width(T_NAME_GAP.dp))
@@ -490,12 +492,12 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
     val valueColor = if (boosted) MaterialTheme.colorScheme.primary else Color.Unspecified
     RowShell(
         table,
-        Modifier.heightIn(min = Dense.spriteRowMin).background(zebra)
+        Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra)
             .combinedClickable(role = Role.Button, onClickLabel = "Open ${s.name}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         edge = null,
         rank = { Text("$rank", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) },
-        sprite = { SpriteSlot(s.spriteId, s.types.first(), T_SPRITE.dp, contentDescription = null) },
+        sprite = { SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
         name = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -601,11 +603,11 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
     RowShell(
         table,
         // Polite live region: a long-press pin (or any change to it) is read out without moving focus.
-        Modifier.heightIn(min = Dense.spriteRowMin).background(c.surfaceContainerHigh)
+        Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).background(c.surfaceContainerHigh)
             .semantics(mergeDescendants = true) { contentDescription = "Yours: $summary. ${state.metaLine ?: ""}"; liveRegion = LiveRegionMode.Polite },
         edge = c.primary,
         rank = { Text("You", style = MaterialTheme.pokiType.label, color = c.primary, maxLines = 1) },
-        sprite = { SpriteSlot(sp.spriteId, sp.types.first(), T_SPRITE.dp, contentDescription = null) },
+        sprite = { SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
         name = {
             Column {
                 Text(sp.name, Modifier.realName(sp.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
@@ -652,11 +654,11 @@ private fun TeamSpeedRowView(r: TeamSpeedRow, index: Int, onOpen: (String) -> Un
     val s = r.species
     val zebra = if (index % 2 == 1) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).background(zebra).clickable(role = Role.Button, onClickLabel = "Open ${s.name}") { onOpen(s.id) }
+        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra).clickable(role = Role.Button, onClickLabel = "Open ${s.name}") { onOpen(s.id) }
             .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) }.padding(horizontal = T_PAD.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SpriteSlot(s.spriteId, s.types.first(), T_SPRITE.dp, contentDescription = null)
+        SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(s.name, Modifier.realName(s.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
             val note = listOfNotNull(r.order?.let { speedVerdict(it) }, "Choice Scarf".takeIf { r.scarf }).joinToString(" · ")

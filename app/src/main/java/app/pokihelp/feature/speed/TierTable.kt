@@ -2,7 +2,7 @@ package app.pokihelp.feature.speed
 
 import app.pokihelp.core.domain.damage.Weather
 
-/** Fixed parts of a tier table row, in dp: sprite, the gap after it, the gap before the number columns, the row's inner padding. */
+/** Fixed parts of a tier table row, in dp: sprite (pro mode: its listSprite token), the gap after it, the gap before the number columns, the row's inner padding. */
 internal const val T_SPRITE = 40f
 internal const val T_SPRITE_GAP = 8f
 internal const val T_NAME_GAP = 8f
@@ -20,8 +20,8 @@ internal data class TableSpec(val showRank: Boolean, val valueCols: Int, val nam
  * goes, then 32 SP, then the rank. [youDp] is the You column's width while something is pinned, 0 otherwise (its room goes to names).
  * Widths come measured from the screen (they follow the font scale).
  */
-internal fun tableSpec(rowDp: Float, valueCount: Int, rankDp: Float, colDp: Float, youDp: Float, nameMinDp: Float): TableSpec {
-    fun room(rank: Boolean, k: Int) = rowDp - 2 * T_PAD - (if (rank) rankDp + T_COL_GAP else 0f) - T_SPRITE - T_SPRITE_GAP - T_NAME_GAP -
+internal fun tableSpec(rowDp: Float, valueCount: Int, rankDp: Float, colDp: Float, youDp: Float, nameMinDp: Float, spriteDp: Float = T_SPRITE): TableSpec {
+    fun room(rank: Boolean, k: Int) = rowDp - 2 * T_PAD - (if (rank) rankDp + T_COL_GAP else 0f) - spriteDp - T_SPRITE_GAP - T_NAME_GAP -
         k * colDp - (k - 1) * T_COL_GAP - (if (youDp > 0f) T_COL_GAP + youDp else 0f)
     for (k in valueCount downTo 1) if (room(true, k) >= nameMinDp) return TableSpec(true, k, room(true, k))
     return TableSpec(false, 1, room(false, 1))
