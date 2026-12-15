@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -122,7 +123,7 @@ fun PixelCard(
         border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
         shadow = 4.dp, onClick = onClick, edge = true, glow = selected,
     ) {
-        Column(Modifier.fillMaxWidth().padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(Dense.cardGap), content = content)
+        Column(Modifier.fillMaxWidth().padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content)
     }
 }
 

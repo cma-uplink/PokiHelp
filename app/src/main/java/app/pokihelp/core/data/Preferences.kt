@@ -9,10 +9,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
 import kotlinx.serialization.json.Json
@@ -133,7 +135,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess
 
     /** What can't be read: then nothing, or no calc, can be saved, and that is what Start fresh removes. */
-    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }
+    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }.flowOn(Dispatchers.Default)
         .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
         .let { file?.rereading(it) ?: it }.distinctUntilChanged()
 

@@ -30,14 +30,15 @@ import app.pokihelp.core.designsystem.Feedback
 fun PixelFilterChip(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
         color = if (selected) c.primaryContainer else c.surfaceContainerLowest,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = Role.Checkbox, tileHeight = Dense.chipTile, glow = selected,
-        toggleState = androidx.compose.ui.state.ToggleableState(selected), feedback = Feedback.Select,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = Dense.chipTile, glow = selected,
+        toggleState = if (role == Role.Checkbox) androidx.compose.ui.state.ToggleableState(selected) else null, feedback = Feedback.Select,
     ) {
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
