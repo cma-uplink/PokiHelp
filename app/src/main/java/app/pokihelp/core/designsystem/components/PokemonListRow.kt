@@ -48,6 +48,10 @@ import androidx.compose.ui.unit.Density
 /** Gap between the sprite, the text column and the value. */
 private val ROW_GAP = 10.dp
 
+/** The widest pair of types, and the room the widest value ("12.3% SETS") takes beside it at font scale 1. */
+private val WIDEST_TYPES = listOf(listOf("Electric", "Fighting"))
+private val VALUE_ROOM = 80.dp
+
 /** 56dp row: 40dp sprite tile, small muted dex number, Inter 600 name, small type chips, optional inline value ("600 BST"). */
 @Composable
 fun PokemonListRow(
@@ -69,6 +73,8 @@ fun PokemonListRow(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
         val trailingBelow = placement.below && trailingValue != null
+        // From the list's width and font scale only, never this row's own words: every row of a list shows type symbols, or none does.
+        val symbols = groupsShowSymbols(WIDEST_TYPES, maxWidth - Dense.listSprite - ROW_GAP * 2 - VALUE_ROOM * density.fontScale)
         Box(
             Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
@@ -85,8 +91,8 @@ fun PokemonListRow(
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
                     Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start)
                 }
-                // A second type wraps to its own line instead of being ellipsized; the symbols go before that happens.
-                TypeChipFlow { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                // A second type wraps to its own line instead of being ellipsized.
+                TypeChipFlow { types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) } }
                 note?.invoke()
                 if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel, trailingIcon)
             }

@@ -1,17 +1,23 @@
 package app.pokihelp.core.designsystem.art
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.domain.ALL_TYPES
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -238,44 +244,60 @@ object TypeIcons {
         )
     }
 
-    private val drawn = java.util.concurrent.ConcurrentHashMap<Pair<String, Int>, ImageVector>()
+    private fun key(type: String) = type.lowercase().takeIf { it in symbols } ?: "normal"
 
-    /** [type]'s symbol ("Fire" or "fire") painted on the [grid]: 16, 24 or 32. An unknown type gets Normal's, like its colours. */
-    fun of(type: String, grid: Int = PixelArt.ICON_GRID): ImageVector {
-        val key = type.lowercase().takeIf { it in symbols } ?: "normal"
-        return drawn.getOrPut(key to grid) {
-            val b = StatusArt.Box(grid)
-            fun Shape.onGrid(): (Int, Int) -> Boolean = { x, y -> this((x - b.x0 + 0.5) / b.w * 100, (y - b.y0 + 0.5) / b.h * 100) }
-            val layers = symbols.getValue(key).map { p ->
-                val marks = p.marks.map { (s, c) -> s.onGrid() to c }
-                StatusArt.Layer(p.shape.onGrid(), p.ramp) { x, y -> marks.firstOrNull { it.first(x, y) }?.second }
-            }
-            VoxelArt.fromColours("type-$key-$grid", StatusArt.paint(grid, layers))
+    /** [type]'s symbol ("Fire" or "fire") painted on the [grid] (16, 24 or 32), as ARGB rows; 0 is clear. An unknown type gets Normal's, like its colours. */
+    internal fun paint(type: String, grid: Int): Array<IntArray> {
+        val b = StatusArt.Box(grid)
+        fun Shape.onGrid(): (Int, Int) -> Boolean = { x, y -> this((x - b.x0 + 0.5) / b.w * 100, (y - b.y0 + 0.5) / b.h * 100) }
+        val layers = symbols.getValue(key(type)).map { p ->
+            val marks = p.marks.map { (s, c) -> s.onGrid() to c }
+            StatusArt.Layer(p.shape.onGrid(), p.ramp) { x, y -> marks.firstOrNull { it.first(x, y) }?.second }
         }
+        val rows = StatusArt.paint(grid, layers)
+        return Array(grid) { y -> IntArray(grid) { x -> rows[y][x]?.toArgb() ?: 0 } }
     }
 
-    /** The grid and whole-number scale that draw biggest within 15% over [targetDp]; the finer grid on a tie. */
-    internal fun fit(targetDp: Float, density: Float): Pair<Int, Int> =
-        listOf(32, 24, 16).map { it to (targetDp * density * 1.15f / it).toInt() }.maxBy { (grid, k) -> grid * k }.let { (grid, k) -> grid to maxOf(k, 1) }
+    /** [art] with every pixel [k] x [k], row after row. */
+    internal fun enlarged(art: Array<IntArray>, k: Int): IntArray {
+        val side = art.size * k
+        return IntArray(side * side) { i -> art[i / side / k][i % side / k] }
+    }
 
-    /** Every symbol by type on one [grid], for previews and tests. */
-    internal fun all(grid: Int): Map<String, ImageVector> = ALL_TYPES.associateWith { of(it, grid) }
+    private val bitmaps = ConcurrentHashMap<Triple<String, Int, Int>, ImageBitmap>()
+
+    /** [type]'s symbol on [grid] at [k] device pixels per art pixel: painted once, then shared by every chip. */
+    internal fun bitmap(type: String, grid: Int, k: Int): ImageBitmap = bitmaps.getOrPut(Triple(key(type), grid, k)) {
+        Bitmap.createBitmap(enlarged(paint(type, grid), k), grid * k, grid * k, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+
+    /** Paints the 18 symbols for boxes of [sizesDp] ahead of their first use. Slow (it paints them all): call it off the main thread. */
+    fun warm(density: Float, sizesDp: List<Float>) = sizesDp.map { fit(it, density) }.distinct().forEach { (grid, k) ->
+        ALL_TYPES.forEach { bitmap(it, grid, k).prepareToDraw() }
+    }
+
+    /** The grid and whole-number scale that draw biggest within 15% over [targetDp]; the finer grid on a tie, the 16 grid when none fits. */
+    internal fun fit(targetDp: Float, density: Float): Pair<Int, Int> {
+        val max = (targetDp * density * 1.15f).toInt()
+        return listOf(32, 24, 16).filter { it <= max }.maxByOrNull { max / it * it }?.let { it to max / it } ?: (16 to 1)
+    }
 }
 
 /** The side a [TypeIcon] draws at, and takes up, for a [size] box on this screen. */
 @Composable
 internal fun typeIconSide(size: Dp): Dp {
     val density = LocalDensity.current
-    val (grid, k) = TypeIcons.fit(size.value, density.density)
-    return with(density) { (grid * k).toDp() }
+    return remember(size, density) { TypeIcons.fit(size.value, density.density).let { (grid, k) -> with(density) { (grid * k).toDp() } } }
 }
 
 /**
- * [type]'s symbol at a whole-number scale, close to [size] (see [TypeIcons.fit]); its layout is exactly the side it draws at. Decorative: the
- * type's name must be shown or spoken beside it.
+ * [type]'s symbol at a whole-number scale close to [size] (see [TypeIcons.fit]), pixel for pixel: one shared bitmap, never
+ * filtered, and never squeezed by its parent. Decorative: the type's name must be shown or spoken beside it.
  */
 @Composable
 fun TypeIcon(type: String, modifier: Modifier = Modifier, size: Dp = Dense.glyph) {
-    val (grid, _) = TypeIcons.fit(size.value, LocalDensity.current.density)
-    Image(rememberVectorPainter(remember(type, grid) { TypeIcons.of(type, grid) }), null, modifier.size(typeIconSide(size)))
+    val density = LocalDensity.current.density
+    val art = remember(type, size, density) { TypeIcons.fit(size.value, density).let { (grid, k) -> TypeIcons.bitmap(type, grid, k) } }
+    val px = IntSize(art.width, art.height)
+    Spacer(modifier.requiredSize(typeIconSide(size)).drawBehind { drawImage(art, dstSize = px, filterQuality = FilterQuality.None) })
 }

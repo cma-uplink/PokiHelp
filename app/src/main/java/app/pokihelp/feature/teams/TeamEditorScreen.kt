@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.MarkedTypeChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,7 +79,6 @@ import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
-import app.pokihelp.core.designsystem.components.asTypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -653,7 +653,7 @@ private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String,
         gap = Spacing.sm, lineGap = Spacing.sm,
     ) {
         list.forEach {
-            Row(Modifier.asTypeChip(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) { TypeChip(it.type); after(it) }
+            MarkedTypeChip(it.type) { after(it) }
         }
     }
 

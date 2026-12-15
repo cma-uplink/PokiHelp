@@ -53,9 +53,12 @@ fun multiplierSpoken(multiplier: Double): String = when (multiplier) {
     else -> "${multiplier.toBigDecimal().stripTrailingZeros().toPlainString()} times"
 }
 
+/** What a [WeaknessGroup] takes of its width beside its chips: two 8dp pads, the 48dp pill and a 10dp gap. */
+internal val WEAKNESS_INSET = 74.dp
+
 /** One WeaknessGroup card: 48×32 Departure Mono pill (density pass; was 56×40), label word, type chips. An empty [types] list reads "None". */
 @Composable
-fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
+fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second, symbols: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val (bg, fg) = when (multiplier) {
@@ -84,7 +87,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
             else TypeChipFlow {
-                types.forEach { TypeChip(it, size = ChipSize.Sm) }
+                types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
             }
         }
     }

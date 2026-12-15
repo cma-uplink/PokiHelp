@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.SpanStyle
@@ -411,7 +412,7 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
                 },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.width(chipW)) { TypeChip(r.type, size = ChipSize.Sm, symbol = symbols) }
+                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Sm, symbol = symbols) }
                 Cell(r.a, r.aAbility != null, Modifier.weight(1f))
                 Cell(r.b, r.bAbility != null, Modifier.weight(1f))
             }

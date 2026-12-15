@@ -202,7 +202,7 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
             // Wraps at spaces and after hyphens; never ellipsized.
             Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = moveNameStyle())
             if (cols.twoLine) TypeChipFlow(gap = 10.dp, lineGap = 2.dp) {
-                TypeChip(move.type, size = ChipSize.Sm)
+                TypeChip(move.type, size = ChipSize.Sm, symbol = false) // the same in every row: the numbers need the line
                 InlineStat("PWR", power, powerSpoken, bold = true)
                 InlineStat("ACC", acc, accSpoken)
                 InlineStat("PP", "${move.pp}", "${move.pp} PP")

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.typechart
 
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.components.groupsShowSymbols
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -106,6 +108,8 @@ private const val LABEL_STEP = 12f / LabelSp
 private val LINE = 1.dp
 private val TILE_H = 40.dp
 private val TILE_PAD = 6.dp
+/** A result row's badge (44dp, a little more for "×½") and gap, beside its chips. */
+private val RESULT_INSET = 60.dp
 /** Symbols over a name in the 40dp tiles and axes: at most 16dp drawn, over a 12sp label that stops growing at 1.15x. */
 private val TILE_SYMBOL = 14.dp
 
@@ -238,9 +242,14 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
             Text(if (attackingMode) "Pick a type to see what it hits hard." else "Pick one or two types to see what hurts them.", style = t.body, color = muted)
         } else {
             val groups = if (attackingMode) attackingGroups(chart, picked[0]) else defendingGroups(chart, picked)
-            groups.forEachIndexed { i, (m, types) ->
-                if (i > 0) DashedDivider()
-                ResultRow(m, if (attackingMode) attackWord(m) else defendWord(m), types)
+            BoxWithConstraints {
+                val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - RESULT_INSET) // the same in every row
+                Column(verticalArrangement = Arrangement.spacedBy(Dense.cardGap)) {
+                    groups.forEachIndexed { i, (m, types) ->
+                        if (i > 0) DashedDivider()
+                        ResultRow(m, if (attackingMode) attackWord(m) else defendWord(m), types, symbols)
+                    }
+                }
             }
         }
     }
@@ -248,7 +257,7 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResultRow(m: Double, word: String, types: List<String>) = Row(
+private fun ResultRow(m: Double, word: String, types: List<String>, symbols: Boolean) = Row(
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(Spacing.md),
 ) {
@@ -256,7 +265,7 @@ private fun ResultRow(m: Double, word: String, types: List<String>) = Row(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text("$word · ${types.size}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TypeChipFlow {
-            types.forEach { TypeChip(it, size = ChipSize.Sm) }
+            types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
         }
     }
 }
