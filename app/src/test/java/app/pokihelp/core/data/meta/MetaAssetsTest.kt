@@ -37,8 +37,11 @@ class MetaAssetsTest {
         }
     }
 
+    /** PT0's Sample fixtures, kept as test resources: labelled, version 0 (any real file beats them), every entry resolves. */
     @Test fun sampleFixturesAreLabelledAndEveryEntryResolves() {
-        if (usage.label != SAMPLE_LABEL) return // PT1's real files: the checks above are enough
+        val usage = parseUsageFile(File("src/test/resources/meta/sample_usage.json").readText())
+        val tours = parseTournamentFile(File("src/test/resources/meta/sample_tournaments.json").readText())
+        assertEquals(SAMPLE_LABEL, usage.label)
         assertEquals(SAMPLE_LABEL, tours.label)
         assertEquals("fixtures must lose to any real file", 0L, usage.version)
         assertEquals("fixtures must lose to any real file", 0L, tours.version)
@@ -46,5 +49,10 @@ class MetaAssetsTest {
         assertEquals(f.pokemon.size, threatSets(f, data, 100).size)
         assertTrue(movers(f).map { it.kind }.containsAll(Mover.entries))
         assertTrue(tours.tournaments.size in 2..3)
+    }
+
+    @Test fun bundledFilesAreNewerThanTheSampleFixtures() {
+        if (usage.label == SAMPLE_LABEL) return
+        assertTrue(usage.version > 0 && tours.version > 0)
     }
 }

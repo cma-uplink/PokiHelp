@@ -1,0 +1,69 @@
+name: Refresh meta data
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "What to rebuild"
+        type: choice
+        options: [both, usage, tournaments]
+        default: both
+  schedule:
+    - cron: "0 7 1-5 * *"   # usage: new Smogon month
+    - cron: "0 7 * * 1"     # usage: weekly
+    - cron: "30 7 * * 1"    # tournaments: weekly
+permissions:
+  contents: write
+concurrency:
+  group: meta-data
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: data-pipeline
+    env:
+      USAGE: ${{ (github.event_name == 'schedule' && github.event.schedule != '30 7 * * 1') || inputs.job == 'both' || inputs.job == 'usage' }}
+      TOURNAMENTS: ${{ (github.event_name == 'schedule' && github.event.schedule == '30 7 * * 1') || inputs.job == 'both' || inputs.job == 'tournaments' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - id: test
+        run: npm test
+      # Each build step runs even if the other failed, and the commit keeps whatever validated; the job still ends red.
+      - name: Build usage
+        if: ${{ !cancelled() && steps.test.outcome == 'success' && env.USAGE == 'true' }}
+        run: npm run build-usage
+      - name: Build tournaments
+        if: ${{ !cancelled() && steps.test.outcome == 'success' && env.TOURNAMENTS == 'true' }}
+        run: npm run build-tournaments
+      - name: Commit if changed
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd ..
+          paths="data"
+          [ -d app/src/main/assets/meta ] && paths="$paths app/src/main/assets/meta"
+          if [ -z "$(git status --porcelain $paths)" ]; then
+            echo "No meta data changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $paths
+          git commit -m "Refresh meta data"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          for attempt in 1 2 3; do
+            if git pull --rebase "$remote" "${GITHUB_REF_NAME}" && git push "$remote" "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
+            echo "Push attempt $attempt failed; retrying."
+            sleep $((attempt * 15))
+          done
+          exit 1

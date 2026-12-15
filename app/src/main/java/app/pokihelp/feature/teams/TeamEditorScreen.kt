@@ -107,6 +107,9 @@ import app.pokihelp.feature.pro.ProToolRow
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.threatCardLine
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import kotlinx.coroutines.flow.map
@@ -137,6 +140,7 @@ fun TeamEditorScreen(
                     data, container.teams, container.teamSaver, teamId, emptyList(), container.preferences.format,
                     container.teamHistory, container.teamEdits.edits,
                     threatIdsFor = { doubles -> container.meta.threatIds(doubles, data, container.samples) },
+                    threatRefresh = container.meta.usage,
                 )
             }
         },
@@ -147,6 +151,10 @@ fun TeamEditorScreen(
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
+    val usage by container.meta.usage.collectAsStateWithLifecycle()
+    val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    // The threats card's label follows where its list comes from: a real usage file with this format, else the sample teams.
+    val threatsLabel = usage?.takeIf { it.label != SAMPLE_LABEL && (if (format == BattleFormat.DOUBLES) it.doubles else it.singles) != null }?.label
     val clipboard = LocalClipboard.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -169,6 +177,7 @@ fun TeamEditorScreen(
             saveFailed = saveFailed,
             threats = threats,
             showThreats = vm.hasThreats,
+            threatsLabel = threatsLabel,
             onOpenCounters = { onOpenCounters(it, s.ui.team.id) },
             onShareText = { shareShowdownText(context, s.ui.team, data, onMessage) },
             onShareImage = onShareImage,
@@ -203,6 +212,7 @@ fun TeamEditorContent(
     saveFailed: Boolean = false,
     threats: List<ThreatSummary>? = emptyList(), // null while loading
     showThreats: Boolean = true, // false when the data has no meta threat to show
+    threatsLabel: String? = null, // the real usage file's label ("Smogon"), or null for the sample teams
     onOpenCounters: (String) -> Unit = {},
     onShareText: () -> Unit = {},
     onShareImage: (() -> Unit)? = null,
@@ -256,7 +266,7 @@ fun TeamEditorContent(
                     onPrep = { route -> onOpenTool(route) })
             }
         } else {
-            Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck, onOpenTool)
+            Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck, onOpenTool, threatsLabel)
         }
     }
     val species = slot.species
@@ -416,7 +426,7 @@ private fun SlotEditor(
 private fun Overview(
     state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier,
     actions: TeamEditorActions, data: GameData?, onOpenWeakness: (String) -> Unit, onOpenPlanner: () -> Unit, onOpenMetaCheck: () -> Unit,
-    onOpenTool: (String) -> Unit = {},
+    onOpenTool: (String) -> Unit = {}, threatsLabel: String? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -456,9 +466,9 @@ private fun Overview(
         if (showThreats) PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
-                StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL) // sample usage until Release D
+                StatusTag(threatsLabel ?: SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL) // follows the source
             }
-            Text("Top Pokémon from the sample teams, run through the counter finder, counting abilities and items. Tap one to see who beats it.", style = t.body, color = c.onSurfaceVariant)
+            Text(threatCardLine(realUsage = threatsLabel != null), style = t.body, color = c.onSurfaceVariant)
             if (state.slots.none { it.species != null }) Text("Add Pokémon to see how your team handles them.", style = t.body)
             else if (threats == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp))
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }

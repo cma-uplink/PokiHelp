@@ -1,0 +1,74 @@
+[
+ {
+  "game": "VGC",
+  "name": "Sketch Academy Sunday Regulation M-D Tournament",
+  "date": "2026-12-14T02:00:00.000Z",
+  "format": "CUSTOM",
+  "id": "6b15c83b13afd1a674545adb",
+  "players": 39,
+  "organizerId": 1651
+ },
+ {
+  "game": "VGC",
+  "name": "Texas Tossup #1 [NTX + STX USPA Tryout]",
+  "date": "2026-12-14T00:00:00.000Z",
+  "format": "CUSTOM",
+  "id": "6b1e1660d3a8bbad636689ed",
+  "players": 22,
+  "organizerId": 2869
+ },
+ {
+  "game": "VGC",
+  "name": "Sunday Nightmare Invitational 10- MD",
+  "date": "2026-12-13T23:00:00.000Z",
+  "format": "CUSTOM",
+  "id": "6b1eae370b0fde77631dd0a9",
+  "players": 6,
+  "organizerId": 1582
+ },
+ {
+  "game": "VGC",
+  "name": "Torneo - Juntada diciembre 13",
+  "date": "2026-12-13T22:00:00.000Z",
+  "format": "M-C",
+  "id": "6ae4c0a70d00101b48bf25f7",
+  "players": 4,
+  "organizerId": 2828
+ },
+ {
+  "game": "VGC",
+  "name": "Sample Battle Frontier - CHAMPS M-D TOUR #2",
+  "date": "2026-12-13T21:00:00.000Z",
+  "format": "CUSTOM",
+  "id": "6b193af310f9412be58b9054",
+  "players": 9,
+  "organizerId": 1331
+ },
+ {
+  "game": "VGC",
+  "name": "⛩️Sample VGC $15 | SHINY REGIS | TMEp45!⛩️",
+  "date": "2026-12-13T20:30:00.000Z",
+  "format": "M-C",
+  "id": "6b1e01250b0fde77631dcba8",
+  "players": 101,
+  "organizerId": 2687
+ },
+ {
+  "game": "VGC",
+  "name": "Women's League VGC #24",
+  "date": "2026-12-13T20:00:00.000Z",
+  "format": "CUSTOM",
+  "id": "6b15b46c10f9412be58b745a",
+  "players": 12,
+  "organizerId": 30
+ },
+ {
+  "game": "VGC",
+  "name": "VGC Trainer School; champions M/D #2",
+  "date": "2026-12-13T16:00:00.000Z",
+  "format": "M-C",
+  "id": "6b16b7aa13afd1a674545f72",
+  "players": 24,
+  "organizerId": 672
+ }
+]

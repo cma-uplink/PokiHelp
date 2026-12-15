@@ -102,7 +102,7 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
 
     override fun turnIdeas(view: BattleView, limit: Int, checkCancel: () -> Unit): List<TurnIdea> {
         if (view.mine.all { it == null } || limit <= 0) return emptyList()
-        val target = view.theirs.indexOfFirst { it != null }.takeIf { it >= 0 }
+        val target = 0.takeIf { view.theirs.isNotEmpty() } // spec 5.7: on position 0
         val actions = view.mine.withIndex().mapNotNull { (i, m) -> m?.let { myMoves(it.slot).firstOrNull() }?.let { Action.UseMove(i, it, target) } }
         return listOf(TurnIdea(actions, 0.0, Risk.MEDIUM, 0.0, listOf(Reason("stub:idea", STUB_IDEA))))
     }

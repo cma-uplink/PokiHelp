@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "scripts": {
     "test": "tsx --test test/*.test.ts",
-    "build-data": "tsx src/build.ts"
+    "build-data": "tsx src/build.ts",
+    "build-usage": "tsx src/meta/build-usage.ts",
+    "build-tournaments": "tsx src/meta/build-tournaments.ts"
   },
   "license": "ISC",
   "type": "module",
