@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.feature.teams.noteWithLink
 import app.pokihelp.feature.pro.trendText
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -95,7 +96,7 @@ fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shor
 enum class UsageRowStyle {
     /** Name over the share bar; percent over the trend word at the right. */
     FULL,
-    /** Small or large-font screens: no bar, and the trend is its arrow and signed points, so names keep their room. */
+    /** Small or large-font screens: the bar is a thin line, and the trend is its arrow and signed points, so names keep their room. */
     COMPACT,
     /** Very large fonts: the percent and trend go under the name, which takes the whole line. */
     STACKED,
@@ -104,11 +105,11 @@ enum class UsageRowStyle {
 /**
  * The style for rows [contentDp] wide. 84 = the sprite, gaps and trend glyph; the rest scales with the font (Inter 600 and
  * JetBrains Mono 14sp): two rank digits 17, then "Down 0.6" 67 and the longest name on one line 125 for FULL, or "+5.8" 34 and
- * the longest single word 96 for COMPACT (UsageRowFitTest measures them).
+ * the longest single word 98 for COMPACT (UsageRowFitTest measures them).
  */
 fun usageRowStyle(contentDp: Float, fontScale: Float): UsageRowStyle = when {
     contentDp >= 84 + 209 * fontScale -> UsageRowStyle.FULL
-    contentDp >= 84 + 147 * fontScale -> UsageRowStyle.COMPACT
+    contentDp >= 84 + 149 * fontScale -> UsageRowStyle.COMPACT
     else -> UsageRowStyle.STACKED
 }
 
@@ -166,7 +167,6 @@ const val SP_NOTE = "Stat Points: a common spread, not the player's."
  */
 fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team? {
     if (!usableTourTeam(team, data)) return null
-    val source = t.url.ifEmpty { "Limitless" }
     val sp = if (team.spGuessed) " Stat Points are a common spread, not the player's." else ""
     val suffix = " · ${ordinal(team.placing)}"
     val slots = team.slots.map { it.copy(moves = List(MOVES_PER_SLOT) { i -> it.moves.getOrNull(i) }) }
@@ -174,7 +174,7 @@ fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team?
         id = id,
         name = t.name.take(TEAM_NAME_MAX_CHARS - suffix.length).trimEnd() + suffix,
         slots = slots + List(TEAM_SIZE - slots.size) { TeamSlot() },
-        note = "From Limitless: $source.$sp".take(NOTE_MAX_CHARS),
+        note = noteWithLink("From Limitless.$sp", t.url.ifEmpty { null }),
         folder = TOURNAMENT_FOLDER.take(FOLDER_NAME_MAX_CHARS),
     )
 }

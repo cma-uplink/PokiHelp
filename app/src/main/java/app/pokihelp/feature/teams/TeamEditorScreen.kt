@@ -1,5 +1,11 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.PixelSnackbar
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.Rhythm
@@ -162,9 +168,11 @@ fun TeamEditorScreen(
     val clipboard = LocalClipboard.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val undoBar = remember { SnackbarHostState() } // the shell's snackbar has no action, and Remove needs an Undo
+    Box(modifier) {
     when (val s = state) {
-        TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
-        TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
+        TeamEditorScreenState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
+        TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         TeamEditorScreenState.Unreadable -> EmptyState(
             BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
         )
@@ -177,7 +185,6 @@ fun TeamEditorScreen(
                 }
             },
             onOpenInCalc = onOpenInCalc,
-            modifier = modifier,
             saveFailed = saveFailed,
             threats = threats,
             showThreats = vm.hasThreats,
@@ -197,7 +204,15 @@ fun TeamEditorScreen(
             onOpenHistory = onOpenHistory,
             onOpenCollection = onOpenCollection,
             onOpenTool = onOpenTool,
+            onRemoved = { message, undo ->
+                scope.launch {
+                    undoBar.currentSnackbarData?.dismiss()
+                    if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+                }
+            },
         ) }
+    }
+    SnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
     }
 }
 
@@ -232,7 +247,9 @@ fun TeamEditorContent(
     onOpenHistory: () -> Unit = {},
     onOpenCollection: () -> Unit = {},
     onOpenTool: (String) -> Unit = {},
+    onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
 ) {
+    val team by rememberUpdatedState(state.team) // Undo puts the slot back into the team as it is then
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
@@ -267,7 +284,13 @@ fun TeamEditorContent(
                 SlotEditor(state, selected, actions, pad,
                     onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
                     onOpenInCalc = { onOpenInCalc(slot.slot) }, data = data, onMessage = onMessage,
-                    onPrep = { route -> onOpenTool(route) })
+                    onPrep = { route -> onOpenTool(route) },
+                    onRemove = {
+                        val at = selected
+                        val removed = slot.slot
+                        actions.onClearSlot(at)
+                        onRemoved("Removed ${slot.species.name}") { actions.onReplaceTeam(team.copy(slots = team.slots.mapIndexed { i, s -> if (i == at) removed else s })) }
+                    })
             }
         } else {
             Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck, onOpenTool, threatsLabel)
@@ -319,7 +342,7 @@ private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> U
 private fun SlotEditor(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, modifier: Modifier,
     onPick: (Sheet) -> Unit, onPickMove: (Int) -> Unit, onOpenInCalc: () -> Unit,
-    data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {},
+    data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {}, onRemove: () -> Unit = {},
 ) {
     val view = state.slots[index]
     var moreOpen by rememberSaveable { mutableStateOf(false) }
@@ -347,7 +370,7 @@ private fun SlotEditor(
                 builds + listOfNotNull(
                     if (PREP_READY) SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) } else null,
                     if (PREP_READY) SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) } else null,
-                    SheetAction("Remove", PixelIcons.cross, "Empty this slot") { actions.onClearSlot(index) },
+                    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", onRemove),
                 ),
             ) { moreOpen = false }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -265,8 +265,12 @@ fun MatchLogContent(
 /** The team filter of the log and its stats: "All teams", then each team in [chips] (its key and name). */
 @Composable
 internal fun MatchTeamRow(chips: List<Pair<String, String>>, team: String?, onTeam: (String?) -> Unit) = TeamChoiceRow(
-    listOf("All teams") + chips.map { teamLabel(it.second) }, chips.indexOfFirst { it.first == team } + 1, { onTeam(chips.getOrNull(it - 1)?.first) },
+    listOf("All teams") + chips.map { teamLabel(it.second) }, matchTeamIndex(chips, team), { onTeam(matchTeamAt(chips, it)) },
 )
+
+/** Where [team] sits in the filter, whose first entry is "All teams" (null). */
+internal fun matchTeamIndex(chips: List<Pair<String, String>>, team: String?): Int = chips.indexOfFirst { it.first == team } + 1
+internal fun matchTeamAt(chips: List<Pair<String, String>>, index: Int): String? = chips.getOrNull(index - 1)?.first
 
 @Composable
 fun ResultTag(r: MatchResult) = when (r) {

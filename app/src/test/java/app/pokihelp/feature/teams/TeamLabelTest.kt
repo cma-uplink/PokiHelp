@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.AppFonts
+import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import app.pokihelp.core.designsystem.LabelSp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,9 +17,13 @@ class TeamLabelTest {
         assertEquals("Rain · fast", teamLabel("Rain · fast"))
     }
 
+    private fun fits(names: List<String>, widthDp: Float, scale: Float, pad: Float) =
+        teamsFitAsChips(names.map { AppFonts.departure(it, LabelSp, minOf(scale, ChromeMaxFontScale)) }, pad, widthDp)
+
     @Test fun chipsOnlyWhenOneRowHoldsThem() {
-        assertTrue(teamsFitAsChips(listOf("Rain", "Sun"), 300f, 1.3f))
-        assertFalse(teamsFitAsChips(listOf("1st · Intimidators Champions Challenge #59 REG M-D"), 300f, 1f))
-        assertFalse(teamsFitAsChips(listOf("Rain", "Sun", "Trick Room", "Tailwind"), 300f, 1.3f))
+        assertTrue(fits(listOf("Rain", "Sun"), 300f, 1.3f, 8f))
+        assertFalse(fits(listOf("1st · Intimidators Champions Challenge #59 REG M-D"), 300f, 1f, 8f))
+        assertFalse(fits(listOf("Rain", "Sun", "Trick Room", "Tailwind"), 300f, 1.3f, 8f))
+        assertTrue(fits(listOf("Rain", "Sun", "Trick Room"), 379f, 1f, 10f))
     }
 }

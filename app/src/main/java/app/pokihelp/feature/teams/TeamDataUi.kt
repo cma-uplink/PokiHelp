@@ -1,5 +1,10 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalUriHandler
 import app.pokihelp.core.designsystem.Rhythm
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -88,7 +93,15 @@ internal fun PixelTextBox(
 @Composable
 internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
     PixelText("Notes")
-    PixelTextBox(note, { onNote(it.take(NOTE_MAX_CHARS)) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    val (text, link) = splitNote(note)
+    val uri = LocalUriHandler.current
+    // Clearing the whole note clears its link too; any other edit keeps it.
+    PixelTextBox(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    if (link != null) Box(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button) { runCatching { uri.openUri(link) } }
+            .semantics(mergeDescendants = true) { contentDescription = "Open the tournament standings" },
+        contentAlignment = Alignment.CenterStart,
+    ) { Text("Standings", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline) }
     if (note.length > NOTE_MAX_CHARS - 100) {
         Text("${note.length} of $NOTE_MAX_CHARS characters", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

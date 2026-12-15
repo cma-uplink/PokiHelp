@@ -6,7 +6,6 @@ import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.feature.dex.displayName
 import java.awt.Font
 import java.awt.font.FontRenderContext
-import java.awt.font.TextAttribute
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,9 +14,11 @@ import org.junit.Test
 
 /** The usage row's columns at the phone sizes the app supports, with names measured in the app's own Inter. */
 class UsageRowFitTest {
-    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/inter.ttf")).deriveFont(mapOf(TextAttribute.WEIGHT to TextAttribute.WEIGHT_DEMIBOLD))
+    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/inter.ttf"))
     private val frc = FontRenderContext(null, true, true)
-    private fun dp(text: String, scale: Float) = inter.deriveFont(14f * scale).getStringBounds(text, frc).width.toFloat()
+
+    /** AWT can only draw this variable font's regular weight; its SemiBold instance is at most 5.2% wider on any name, so 6% is added. */
+    private fun dp(text: String, scale: Float) = inter.deriveFont(14f * scale).getStringBounds(text, frc).width.toFloat() * 1.06f
 
     /** What the name gets: the row less the rank, sprite, gaps and the value column. */
     private fun nameRoom(content: Float, scale: Float) = when (usageRowStyle(content, scale)) {
@@ -38,11 +39,18 @@ class UsageRowFitTest {
     }
 
     @Test fun noNameBreaksAWord() {
-        val words = RealData.data.species.flatMap { nameWords(displayName(it)) }.distinct()
+        val words = RealData.data.species.flatMap { nameWords(glueShortTail(displayName(it))) }.distinct()
         for ((content, scale) in listOf(300f to 1.3f, 280f to 1.3f, 300f to 1f, 328f to 1f, 308f to 1f, 379f to 1f, 379f to 1.3f, 300f to 1.5f, 379f to 2f)) {
             val room = nameRoom(content, scale)
             for (w in words) assertTrue("$w is ${dp(w, scale)}dp of ${room}dp at $content x$scale", dp(w, scale) <= room)
         }
+    }
+
+    @Test fun theSourceLineTakesTheLongestThatFits() {
+        val shorts = listOf("Smogon · M-C · Nov 2026", "Smogon · Nov 2026")
+        assertEquals(shorts[0], pickSource(shorts, listOf(230, 160), 256))
+        assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 200))
+        assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 100)) // ends in an ellipsis
     }
 
     @Test fun shortTrendKeepsTheDirection() {

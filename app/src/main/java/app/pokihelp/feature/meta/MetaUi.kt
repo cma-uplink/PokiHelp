@@ -85,9 +85,9 @@ import kotlin.math.round
 
 /** A share as a short block bar; [fraction] 0..1 of the bar's width (the list scales so its top entry fills it). */
 @Composable
-fun ShareBar(fraction: Double, modifier: Modifier = Modifier, width: Dp = 56.dp) {
+fun ShareBar(fraction: Double, modifier: Modifier = Modifier, width: Dp = 56.dp, height: Dp = 8.dp) {
     val c = MaterialTheme.colorScheme
-    Canvas(modifier.width(width).height(8.dp)) {
+    Canvas(modifier.width(width).height(height)) {
         val f = fraction.toFloat().coerceIn(0f, 1f)
         drawBlockBar(f, f, c.primary, c.primary, c.surfaceContainerHighest, c.outline)
     }
@@ -133,15 +133,16 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     val t = MaterialTheme.pokiType
     val stacked = plan.style == UsageRowStyle.STACKED
     val density = LocalDensity.current
-    // Two name lines set the height, so a wrapped name never makes its row taller than the others.
-    val twoLines = with(density) { (t.body.lineHeight * 2).toDp() } + Spacing.xs * 2
+    val bar = when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
+    // Two name lines and the bar set the height, so a wrapped name never makes its row taller than the others.
+    val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
     val value: @Composable () -> Unit = {
         PercentText(row.mon.usage)
         row.mover?.let { if (plan.style == UsageRowStyle.COMPACT) TrendShort(it.kind, it.delta) else TrendWord(it.kind, it.delta) }
     }
     Row(
-        modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, twoLines)).clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = row.spoken }.padding(vertical = Spacing.xs),
+        modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = row.spoken }.padding(vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(
@@ -154,7 +155,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
                 glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
                 maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
-            if (plan.style == UsageRowStyle.FULL) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = Spacing.xs), width = 72.dp)
+            if (!stacked) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
             if (stacked) value()
         }
         if (plan.spark) Sparkline(row.mon.trend)
@@ -170,6 +171,9 @@ internal fun glueShortTail(name: String): String {
     val i = name.lastIndexOf(' ')
     return if (i > 0 && name.length - i <= 2) name.replaceRange(i, i + 1, "\u00A0") else name
 }
+
+/** Above, below and between a row's name and bar; the text's own line height adds the rest. */
+private val ROW_AIR = 2.dp
 
 /** Two digits and "Down 0.6" in the 14sp table style (0.6em a character). */
 private val RANK_WIDTH = 17.sp
@@ -195,6 +199,9 @@ fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, sprite
         PercentText(p, Modifier.widthIn(min = 52.dp))
     }
 }
+
+/** The first of [shorts] (longest first) whose width fits [roomPx], else the shortest, which then ends in an ellipsis. */
+internal fun pickSource(shorts: List<String>, widthsPx: List<Int>, roomPx: Int): String = shorts.getOrElse(firstFitting(widthsPx, roomPx)) { shorts.last() }
 
 /**
  * The source header, one line: info glyph, the first of [shorts] (longest first) that fits, and a chevron. The whole line
@@ -223,9 +230,10 @@ fun MetaHeader(
             else PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(shorts, body, constraints.maxWidth, measurer) {
-                    shorts.getOrElse(firstFitting(shorts.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)) { shorts.last() }
+                    pickSource(shorts, shorts.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)
                 }
-                Text(text, Modifier.semantics { contentDescription = shorts.first() }, style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // While a check runs the line says so, open or closed.
+                Text(if (checking) "Checking…" else text, Modifier.semantics { contentDescription = if (checking) "Checking for new meta data" else shorts.first() }, style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
         }

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxWithConstraints
 import app.pokihelp.core.designsystem.Rhythm
@@ -201,10 +203,11 @@ private fun TeamCard(
             }
         }
         if (spNote) Body(SP_NOTE)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        // "Text" alone only where "Showdown text" would push the copy button down to "Copy".
+        BoxWithConstraints(Modifier.fillMaxWidth()) { val roomy = maxWidth >= 340.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale); Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("Copy to My teams", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
-            PixelButton("Text", onText, style = PixelButtonStyle.Secondary, spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
-        }
+            PixelButton(if (roomy) "Showdown text" else "Text", onText, style = PixelButtonStyle.Secondary, spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
+        } }
     }
 }
 

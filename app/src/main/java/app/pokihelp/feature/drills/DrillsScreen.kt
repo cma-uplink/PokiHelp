@@ -1,5 +1,6 @@
 package app.pokihelp.feature.drills
 
+import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.Rhythm
@@ -281,8 +282,8 @@ private fun StartCard(
         }
     }
     if (choosing) {
-        val actions = listOf(SheetAction("A tournament team", PixelIcons.teams, "Two tournament teams face each other.") { onTeam(null) }) +
-            teams.map { t -> SheetAction(teamLabel(t.name), PixelIcons.teams) { onTeam(t.id) } }
+        val actions = listOf(choiceAction("A tournament team", leadTeam == null, detail = "Two tournament teams face each other.") { onTeam(null) }) +
+            teams.map { t -> choiceAction(teamLabel(t.name), t.id == leadTeam?.id) { onTeam(t.id) } }
         ActionSheet("Practice as", if (teams.isEmpty()) actions + SheetAction("No full teams yet", PixelIcons.info, "Teams of six can be used here.") {} else actions) {
             choosing = false
         }

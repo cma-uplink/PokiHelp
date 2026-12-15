@@ -1,7 +1,7 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.data.meta.theirBuildsLine
@@ -121,7 +121,7 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
             if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: "Load one", { loading = true })
             if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
-                SheetAction(metaName(i), if (state.loadedSample == i) PixelIcons.check else PixelIcons.teams) { actions.onLoadSample(i) }
+                choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
             }) { loading = false }
             Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

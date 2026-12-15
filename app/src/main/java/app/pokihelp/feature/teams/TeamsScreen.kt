@@ -192,16 +192,22 @@ fun TeamsContent(
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf(false) }
-    // One row at every size: the primary action, Best 6, and everything else behind one menu.
+    // One row at every size: the primary action, one more, and the rest behind one menu. With no team yet that one is Paste
+    // (the empty state talks about it) and Best 6 leads the menu; after that it is Best 6.
+    val none = items.isEmpty()
+    val menu = teamsMenu(onOpenBestSix.takeIf { none }, onImport.takeUnless { none && onOpenBestSix != null }, onScan, onOpenCollection, onBackup, onRestore)
     val actions: @Composable () -> Unit = {
         Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelButton("New team", onNew, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("New"))
-            onOpenBestSix?.let { PixelButton("Best 6", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle) }
-            PixelIconButton(ShareIcons.more, "More: paste, scan, My Pokémon, back up", { more = true })
+            onOpenBestSix?.let { best ->
+                if (none) PixelButton("Paste", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
+                else PixelButton("Best 6", best, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+            }
+            PixelIconButton(ShareIcons.more, "More: " + menu.joinToString { it.label }, { more = true })
         }
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
-    if (more) ActionSheet("More", teamsMenu(onImport, onScan, onOpenCollection, onBackup, onRestore)) { more = false }
+    if (more) ActionSheet("More", menu) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
@@ -252,11 +258,12 @@ fun TeamsContent(
 /** The action row's widest: past this the primary button would be a banner on tablets. */
 private val ACTIONS_MAX = 420.dp
 
-/** What the Teams tab keeps behind its More button, most used first. */
+/** What the Teams tab keeps behind its More button, most used first; null leaves an action out. */
 internal fun teamsMenu(
-    onImport: () -> Unit, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
+    onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", onImport),
+    onBestSix?.let { SheetAction("Best 6", PixelIcons.sparkle, "The strongest six for you", it) },
+    onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
     onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own", it) },
 ) + backupSheetActions(onBackup, onRestore)

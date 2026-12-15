@@ -183,9 +183,14 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                     Order.TIE -> PixelIcons.minus to StatusTone.WARN
                     Order.LAST -> PixelIcons.warn to StatusTone.BAD
                 }
-                // "Faster 154-113" beside the badge where it fits, else the word; TalkBack and the calc give the numbers.
+                // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every card alike.
                 val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
-                StatusTag(speedWord(row.speed).let { if (roomy) it else it.substringBefore(' ') }, icon, tone)
+                val speed = speedWord(row.speed)
+                if (roomy) StatusTag(speed, icon, tone)
+                else Column(horizontalAlignment = Alignment.End) {
+                    StatusTag(speed.substringBeforeLast(' '), icon, tone)
+                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.table14)
+                }
             } }
         }
     }
