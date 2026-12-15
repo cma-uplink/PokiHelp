@@ -24,7 +24,10 @@ class CalcMechanicsTest {
     @Test fun appliedLineNamesWhatChangedTheNumber() {
         // Default: Garchomp (Life Orb) Earthquake into Intimidate Incineroar, Doubles.
         val s = buildState(d, data)
-        assertEquals("Applied: Life Orb ×1.3", s.applied)
+        assertEquals("Applied: Intimidate Atk −1, Life Orb ×1.3", s.applied)
+        // Off, or a special move it does not touch: not listed.
+        assertEquals("Applied: Life Orb ×1.3", buildState(d.copy(defender = d.defender.copy(intimidate = false)), data).applied)
+        assertEquals("Applied: Life Orb ×1.3", buildState(d.copy(attacker = d.attacker.copy(moveId = "flamethrower")), data).applied)
         val sun = buildState(d.copy(attacker = withSpecies(d.attacker, species("charizard"), data).copy(moveId = "flamethrower"), field = d.field.copy(weather = Weather.SUN)), data)
         assertTrue(sun.applied!!, "Sun: Fire ×1.5" in sun.applied!!)
     }

@@ -398,12 +398,12 @@ data class MoveDamage(
     val rolls: List<Int> get() = hits.first().rolls
     /** Every hit has the same rolls, so the screen can list them once. */
     val sameHits: Boolean get() = hits.all { it.rolls == hits.first().rolls }
+    /** Sturdy or Focus Sash keeps the target at 1 HP: the first hit is from full HP and would KO. */
+    val holdsOn: Boolean get() = (sturdy || sash) && startHp == defenderHp && hits.first().max >= defenderHp
     /** What changed the result, from the first hit, without repeats; plus Sturdy or Focus Sash when a hit from full HP would KO. */
     val effects: List<Effect> get() {
         val own = hits.flatMap { it.effects }.distinct()
-        val endure = if (sturdy) "sturdy" else if (sash) "focussash" else null
-        val bites = endure != null && startHp == defenderHp && hits.first().max >= defenderHp
-        return if (bites) own + Effect(endure!!, "holds on at 1 HP") else own
+        return if (holdsOn) own + Effect(if (sturdy) "sturdy" else "focussash", "holds on at 1 HP") else own
     }
 }
 

@@ -6,6 +6,9 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.matchRank
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.normalizedName
@@ -36,8 +39,14 @@ fun statValue(base: Stats, kind: StatKind, sp: Int, nature: SpeedNature): Int {
     return statsAt50(base, spStats(kind, sp), plus = stat.takeIf { nature == SpeedNature.PLUS }, minus = stat.takeIf { nature == SpeedNature.MINUS })[stat]
 }
 
-/** Stage, Scarf, Tailwind, paralysis for one Pokemon. Tailwind here is the field effect (the screen sets it globally). */
-data class SpeedMods(val stage: Int = 0, val tailwind: Boolean = false, val scarf: Boolean = false, val paralyzed: Boolean = false)
+/**
+ * Stage, Scarf, Tailwind, paralysis for one Pokemon. Tailwind here is the field effect (the screen sets it globally).
+ * [weatherAbility]: Swift Swim, Chlorophyll, Sand Rush or Slush Rush in its weather (2x).
+ */
+data class SpeedMods(
+    val stage: Int = 0, val tailwind: Boolean = false, val scarf: Boolean = false, val paralyzed: Boolean = false,
+    val weatherAbility: Boolean = false,
+)
 
 /** Showdown chainModify: folds 4096-based modifiers into one. */
 private fun chain(m: Int, by: Int) = (m * by + 2048) shr 12
@@ -52,6 +61,7 @@ fun effectiveSpeed(speed: Int, mods: SpeedMods): Int {
     var m = 4096
     if (mods.scarf) m = chain(m, 6144)
     if (mods.tailwind) m = chain(m, 8192)
+    if (mods.weatherAbility) m = chain(m, 8192)
     if (mods.paralyzed) m = chain(m, 2048)
     return (s * m + 2047) / 4096
 }
@@ -128,15 +138,18 @@ fun teamRowSpoken(r: TeamSpeedRow): String =
 
 /**
  * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held; the Mega's base Speed when it
- * holds its Mega Stone, as the counter finder judges it), doubled by [myTailwind],
+ * holds its Mega Stone, as the counter finder judges it), doubled by [myTailwind] and by a weather Speed ability in [weather],
  * against [opponent]'s effective Speed. Turn order: fastest first, slowest first in Trick Room; ties keep team order.
  */
-fun teamSpeedRows(data: GameData, slots: List<TeamSlot>, opponent: Int?, myTailwind: Boolean, trickRoom: Boolean): List<TeamSpeedRow> {
+fun teamSpeedRows(
+    data: GameData, slots: List<TeamSlot>, opponent: Int?, myTailwind: Boolean, trickRoom: Boolean, weather: Weather = Weather.NONE,
+): List<TeamSpeedRow> {
     val rows = slots.mapNotNull { slot ->
         val species = battleSpecies(data, slot) ?: return@mapNotNull null
         val stats = slotStats(data, slot, species) ?: return@mapNotNull null
         val scarf = slot.item == "choicescarf"
-        val speed = effectiveSpeed(stats.spe, SpeedMods(tailwind = myTailwind, scarf = scarf))
+        val rush = doublesSpeedIn(battleAbility(slot, species), weather)
+        val speed = effectiveSpeed(stats.spe, SpeedMods(tailwind = myTailwind, scarf = scarf, weatherAbility = rush))
         TeamSpeedRow(species, speed, scarf, opponent?.let { orderOf(speed, it, trickRoom) })
     }
     return if (trickRoom) rows.sortedBy { it.speed } else rows.sortedByDescending { it.speed }
@@ -174,6 +187,8 @@ data class SpeedInputs(
     val query: String = "", val types: Set<String> = emptySet(), val pin: PinConfig? = null,
     /** My team mode (spec 6): the pin is the opponent; [tailwind] is "Their Tailwind" and [myTailwind] doubles the team. */
     val teamMode: Boolean = false, val teamId: String? = null, val myTailwind: Boolean = false,
+    /** Spe only: team members whose ability doubles Speed in it (Swift Swim in Rain...) are doubled. The pin uses its own mod. */
+    val weather: Weather = Weather.NONE,
 )
 
 data class SpeedUiState(
@@ -196,6 +211,6 @@ fun buildSpeedState(data: GameData, inputs: SpeedInputs, roster: List<Species> =
     // Trick Room forces turn order (slowest first), whatever the toggle says.
     val entries = buildEntries(rows, trickRoom || inputs.lowestFirst, trickRoom, pinned, kind, value)
     val team = teams.firstOrNull { it.id == inputs.teamId } ?: teams.firstOrNull()
-    val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom) else emptyList()
+    val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, if (spe) inputs.weather else Weather.NONE) else emptyList()
     return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows)
 }

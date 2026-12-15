@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.MoveDamage
 import java.util.Locale
 
@@ -17,8 +18,19 @@ data class HpSegments(val safe: Double, val rollEnd: Double)
 fun hpSegments(min: Int, max: Int, hp: Int, current: Int = hp): HpSegments =
     HpSegments(((current - max).toDouble() / hp).coerceIn(0.0, 1.0), ((current - min).toDouble() / hp).coerceIn(0.0, 1.0))
 
-/** The result card's bar: what is left of the target's current HP, not its full HP. */
-fun hpSegments(r: MoveDamage): HpSegments = hpSegments(r.min, r.max, r.defenderHp, r.startHp)
+/** The result card's bar: what is left of the target's current HP, not its full HP. Sturdy or a Sash on a one-hit move leaves 1 HP. */
+fun hpSegments(r: MoveDamage): HpSegments {
+    val cap = if (r.holdsOn && r.hits.size == 1) r.startHp - 1 else Int.MAX_VALUE
+    return hpSegments(minOf(r.min, cap), minOf(r.max, cap), r.defenderHp, r.startHp)
+}
+
+/** "44.6% to 53.5%" of HP left after the hit; an end held at 1 HP by Sturdy or a Sash reads "1 HP", never "0%". */
+fun hpLeftText(r: MoveDamage): String {
+    val seg = hpSegments(r)
+    fun end(f: Double) = if (r.holdsOn && Math.round(f * r.defenderHp) == 1L) "1 HP" else formatPercent(f * 100)
+    val (a, b) = end(seg.safe) to end(seg.rollEnd)
+    return if (a == b) a else "$a to $b"
+}
 
 // Density pass: the headline reads as a figure in a pro tool, not a poster (was 44 / 32 / 28 / 22).
 const val PERCENT_BIG = 32

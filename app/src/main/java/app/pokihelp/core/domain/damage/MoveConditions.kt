@@ -237,15 +237,18 @@ val TERRAIN_SETTERS = mapOf(
  * and terrain abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush, Surge Surfer), Quick Feet, Slow Start, Protosynthesis /
  * Quark Drive on Speed, Choice Scarf and Iron Ball, then paralysis halves it (not with Quick Feet). [b.speed] is ignored: this makes it.
  */
+/** Chlorophyll, Swift Swim, Sand Rush and Slush Rush double Speed in their weather. */
+fun doublesSpeedIn(ability: String?, w: Weather): Boolean =
+    ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
+        ability == "sandrush" && w == Weather.SAND || ability == "slushrush" && w == Weather.SNOW
+
 fun finalSpeed(b: Battler, tailwind: Boolean, field: Field): Int {
     val ability = b.ability
     val w = field.weather
     val mods = ArrayList<Int>()
     if (tailwind) mods += 8192
     when {
-        ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
-            ability == "sandrush" && w == Weather.SAND || ability == "slushrush" && w == Weather.SNOW ||
-            ability == "surgesurfer" && field.terrain == Terrain.ELECTRIC || ability == "unburden" && b.abilityOn -> mods += 8192
+        doublesSpeedIn(ability, w) || ability == "surgesurfer" && field.terrain == Terrain.ELECTRIC || ability == "unburden" && b.abilityOn -> mods += 8192
         ability == "quickfeet" && b.status != Status.NONE -> mods += 6144
         ability == "slowstart" && b.abilityOn -> mods += 2048
         paradoxStat(b, ability, field) == Stat.SPE -> mods += 6144

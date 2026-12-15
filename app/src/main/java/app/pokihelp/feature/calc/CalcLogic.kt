@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.Effect
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.HitRange
 import app.pokihelp.core.domain.damage.KoResult
@@ -330,9 +331,13 @@ private val FIELD_NAMES = mapOf(
     "grassyterrain" to "Grassy Terrain", "psychicterrain" to "Psychic Terrain", "mistyterrain" to "Misty Terrain",
 )
 
-/** "Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3" from the effects that changed the result, by their names in the data. */
-fun appliedLine(data: GameData, damage: MoveDamage): String? {
-    val parts = damage.effects.map { e ->
+/**
+ * "Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3" from the effects that changed the result, by their names in the data.
+ * [intimidated]: the defender's Intimidate changed the rolls (a special move, Body Press, Foul Play or Unaware leave them alone).
+ */
+fun appliedLine(data: GameData, damage: MoveDamage, intimidated: Boolean = false): String? {
+    val effects = (if (intimidated) listOf(Effect("intimidate", "Atk −1")) else emptyList()) + damage.effects
+    val parts = effects.map { e ->
         FIELD_NAMES[e.id]?.let { return@map "$it: ${e.note}" }
         val name = data.abilitiesById[e.id]?.name ?: data.itemsById[e.id]?.name ?: data.movesById[e.id]?.name ?: e.id.replaceFirstChar { it.uppercase() }
         "$name ${e.note}"
@@ -452,6 +457,9 @@ fun buildState(
             formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind,
         )
     }
+    // Intimidate is a stat stage, not an engine effect: it is listed when it changed the rolls.
+    val intimidated = intimidates(data, d) &&
+        damageOf(data, inputs.copy(defender = d.copy(intimidate = false))).hits.map { it.rolls } != result.hits.map { it.rolls }
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
@@ -480,7 +488,7 @@ fun buildState(
         compare = inputs.compare?.let { listOf(compareLine("A", it), compareLine("B", a)) },
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,
         accuracyLine = accuracyLine(result, ko, sitrus),
-        applied = appliedLine(data, result),
+        applied = appliedLine(data, result, intimidated),
         warning = listOf(aAbility, dAbility).distinct().filter { it in data.notInChampionsAbilities }
             .takeIf { it.isNotEmpty() }?.joinToString(" and ") { abilityById(data, it).name }?.let { "$it: not in Champions yet" },
         attackerToggle = abilityToggle(aAbility),

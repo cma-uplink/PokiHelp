@@ -75,7 +75,6 @@ import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
-import app.pokihelp.core.designsystem.components.formatPercent
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -188,11 +187,13 @@ private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val stripe = Color.Black.copy(alpha = 0.25f)
     val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
     val tick = MaterialTheme.colorScheme.onPrimaryContainer
-    val desc = "HP left after the hit: ${formatPercent(seg.safe * 100)} to ${formatPercent(seg.rollEnd * 100)}"
+    val left = hpLeftText(r)
+    val desc = "HP left after the hit: $left"
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
-            val x0 = size.width * seg.safe.toFloat()
-            val x1 = size.width * seg.rollEnd.toFloat()
+            // 1 HP of a big pool is under a pixel: keep a 2dp sliver so Sturdy or a Sash still shows HP left.
+            val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
+            val x1 = maxOf(size.width * seg.rollEnd.toFloat(), x0)
             drawRect(track)
             drawRect(safe, size = Size(x0, size.height))
             clipRect(left = x0, right = x1) {
@@ -209,7 +210,7 @@ private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
             val label = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp)
-            Text("HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
+            Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)
         }
     }
