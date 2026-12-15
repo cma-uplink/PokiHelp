@@ -1,5 +1,24 @@
 package app.pokihelp.core.designsystem.components
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import androidx.compose.runtime.key
+import android.graphics.Bitmap
+import android.graphics.Rect
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import coil3.request.allowHardware
+import coil3.toBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -47,6 +66,7 @@ import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.SlabRamp
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.art.MegaBadge
 import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -79,6 +99,30 @@ fun SpriteSlot(
     uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
+    // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
+    // its base form's sprite under a Mega badge, then the crystal drawn in code.
+    val base = remember(spriteId) { spriteId?.let(OwnSprites::baseOf) }
+    val ownUrl = spriteId?.let { Sprites.gen5(it, shiny) }
+    val aniUrl = spriteId?.let { Sprites.animated(it, shiny) }
+    // A 404 moves down a step; any other failure does too, but only until [Sprites.retries] says to start over from the top.
+    var attempt by remember(ownUrl) { mutableIntStateOf(0) }
+    var passing by remember(ownUrl, attempt) { mutableStateOf(false) }
+    if (passing) LaunchedEffect(ownUrl, attempt) { Sprites.retries.drop(1).first(); attempt++ }
+    val failed = { url: String, e: AsyncImagePainter.State.Error ->
+        // 404s are remembered for gen5 and ani only: the HOME picture is asked for wherever one shows.
+        if ((e.result.throwable as? HttpException)?.response?.code != 404) passing = true else if (!url.startsWith("${Sprites.BASE}/home")) Sprites.markGen5Missing(url)
+    }
+    var stage by remember(ownUrl, attempt) { mutableIntStateOf(standInStage(base != null, ownUrl?.let(Sprites::isGen5Missing) == true, aniUrl?.let(Sprites::isGen5Missing) == true)) }
+    val ownFailed = { stage = standInStage(true, gen5Missing = true, aniMissing = aniUrl?.let(Sprites::isGen5Missing) == true) }
+    val id = if (stage == STAGE_BASE && base != null) base else spriteId
+    val url = id?.let { Sprites.gen5(it, shiny) }
+    var useHome by remember(url, attempt) { mutableStateOf(url != null && Sprites.isGen5Missing(url)) }
+    var homeFailed by remember(url, attempt) { mutableStateOf(id != null && !Sprites.hasHome(id)) }
+    val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
+    val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
+    // The base sprite failed live on every source it tries: the crystal drawn in code replaces today's fallback (spec J §3).
+    val own = remember(spriteId) { spriteId?.let(OwnSprites::forId) }
+    val crystal = own != null && showCrystal(stage, gen5Failed = useHome, homeFailed = homeFailed)
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     Box(
@@ -99,42 +143,136 @@ fun SpriteSlot(
         val living = if (uncropped) Modifier.requiredSize(size * 0.8f) else if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
-            if (spriteId == null) { silhouette(); return@Box }
-            val url = Sprites.gen5(spriteId, shiny)
-            var homeFailed by remember(url) { mutableStateOf(false) }
+        // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
+        val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).then(clip), contentAlignment = Alignment.BottomCenter) {
+            if (spriteId == null || id == null || url == null) { silhouette(); return@Box }
+            if (stage == STAGE_ANI && aniUrl != null) {
+                key(aniUrl, attempt) { AniStill(aniUrl, size * 0.8f, loading = silhouette, onError = { failed(aniUrl, it); stage = STAGE_BASE }) }
+                return@Box
+            }
+            val homeUrl = Sprites.home(id, shiny)
             val smooth: @Composable () -> Unit = {
                 SpriteLayers(
-                    Sprites.home(spriteId, shiny), Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
+                    homeUrl, Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow,
                     dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() }, castShadow = bobUp == null,
-                    onLoaded = {}, onError = { homeFailed = true }, loadingContent = { silhouette() },
+                    onLoaded = {}, onError = { failed(homeUrl, it); if (stage == STAGE_OWN && base != null) ownFailed() else homeFailed = true }, loadingContent = { silhouette() },
                 )
             }
-            val boxPx = with(LocalDensity.current) { (size * 0.8f).roundToPx() }
-            val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
-            var useHome by remember(url) { mutableStateOf(Sprites.isGen5Missing(url)) }
-            var loaded by remember(url) { mutableStateOf(false) }
-            // No gen5 file (or it failed): a sprite drawn in code for this form replaces today's fallback (spec J §3).
-            val own = remember(spriteId) { OwnSprites.forId(spriteId) }
-            if (own != null && useHome) { PixelImage(own, size * 0.8f, null); return@Box }
+            var loaded by remember(url, attempt) { mutableStateOf(false) }
+            if (crystal && own != null) { PixelImage(own, size * 0.8f, null); return@Box }
             // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render;
             // a failed HOME (offline, not saved) tries the gen5 picture, which loads from disk once saved.
-            if (slotSource(style == SpriteStyle.Smooth, scale, gen5Failed = useHome, homeFailed = homeFailed) == SlotSource.Home) smooth() else {
+            // Keyed by picture, so a slot moving from a Mega's 404 to its base form never reuses the old request's state.
+            val source = slotSource(style == SpriteStyle.Smooth, scale, gen5Failed = useHome, homeFailed = homeFailed)
+            val gen5Failed = { e: AsyncImagePainter.State.Error -> failed(url, e); if (stage == STAGE_OWN && base != null) ownFailed() else useHome = true }
+            key(url, source, attempt) { if (source == SlotSource.Home) { if (Sprites.hasHome(id)) smooth() else silhouette() } else if (scale == 0) {
+                // Too small for whole pixels, and no HOME render to show (offline, or Showdown has none): the pixel sprite, fitted smoothly.
+                SpriteLayers(
+                    url, Modifier.size(size * 0.8f), ContentScale.Fit, FilterQuality.Low, shadow, dxPx = with(LocalDensity.current) { (size * 0.03f).toPx() },
+                    castShadow = bobUp == null, onLoaded = {}, onError = gen5Failed, loadingContent = { silhouette() },
+                )
+            } else {
                 if (!loaded) silhouette() // outside the requiredSize image so it keeps its own size
                 val drawDp = with(LocalDensity.current) { (Sprites.GEN5_PX * scale).toDp() }
                 // Whole-number scale, no filtering; a box smaller than 96px crops the sprite's transparent margin.
                 SpriteLayers(
                     url, Modifier.requiredSize(drawDp), ContentScale.FillBounds, FilterQuality.None, shadow,
                     dxPx = (2 * scale).toFloat(), castShadow = bobUp == null, onLoaded = { loaded = true }, loadingContent = {},
-                    onError = {
-                        // Only a 404 means "no gen5 art"; offline/transient errors still fall back but aren't remembered.
-                        if ((it.result.throwable as? HttpException)?.response?.code == 404) Sprites.markGen5Missing(url)
-                        useHome = true
-                    },
+                    onError = gen5Failed,
                 )
-            }
+            } }
         }
+        if (stage == STAGE_BASE && !crystal && spriteId != null) MegaBadge(spriteId, size * 0.3f, Modifier.align(Alignment.BottomEnd).padding(size * 0.04f))
     }
+}
+
+internal const val STAGE_OWN = 0
+internal const val STAGE_ANI = 1
+internal const val STAGE_BASE = 2
+
+/**
+ * Where a slot starts: its own sprite, unless it [hasStandIn] and its gen5 file is known missing; then its ani still unless
+ * that is known missing too; then the base form (which falls to the crystal when its own sprite fails).
+ */
+internal fun standInStage(hasStandIn: Boolean, gen5Missing: Boolean, aniMissing: Boolean): Int = when {
+    !hasStandIn || !gen5Missing -> STAGE_OWN
+    !aniMissing -> STAGE_ANI
+    else -> STAGE_BASE
+}
+
+/** The crystal only once the base form's picture has really failed: its gen5 file and its HOME render. */
+internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean): Boolean = stage == STAGE_BASE && gen5Failed && homeFailed
+
+/**
+ * The first frame of a Showdown ani GIF (the platform decoder reads only that frame; no GIF decoder is added), cut to its
+ * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
+ */
+@Composable
+private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
+    val context = LocalPlatformContext.current
+    // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
+    // bitmap, because the opaque area is read from its pixels.
+    val request = remember(url) { ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).allowHardware(false).build() }
+    var loaded by remember(url) { mutableStateOf<coil3.Image?>(null) }
+    var still by remember(url) { mutableStateOf<Pair<Bitmap, Rect>?>(null) }
+    LaunchedEffect(loaded) {
+        val image = loaded ?: return@LaunchedEffect
+        still = withContext(Dispatchers.Default) { image.toBitmap().let { b -> b to (opaqueBounds(b) ?: Rect(0, 0, b.width, b.height)) } }
+    }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val (bitmap, cut) = still ?: run {
+            loading()
+            // Laid out (invisibly) while it loads, so it is measured like any other slot picture.
+            AsyncImage(
+                model = request, contentDescription = null, modifier = Modifier.size(box).graphicsLayer { alpha = 0f },
+                onState = {
+                    if (it is AsyncImagePainter.State.Success) loaded = it.result.image
+                    if (it is AsyncImagePainter.State.Error) onError(it)
+                },
+            )
+            return@Box
+        }
+        val scale = aniScale(cut.width(), cut.height(), with(density) { box.roundToPx() })
+        val painter = remember(bitmap, scale) {
+            BitmapPainter(
+                bitmap.asImageBitmap(), IntOffset(cut.left, cut.top), IntSize(cut.width(), cut.height()),
+                filterQuality = if (scale < 1f) FilterQuality.Low else FilterQuality.None,
+            )
+        }
+        Image(
+            painter, null,
+            Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true)
+                .size(with(density) { (cut.width() * scale).toDp() }, with(density) { (cut.height() * scale).toDp() }),
+            contentScale = ContentScale.FillBounds,
+        )
+    }
+}
+
+/**
+ * The scale of a [w]x[h] trimmed still in a slot whose picture box is [boxPx] (80% of the tile): the gen5 sprites' whole
+ * number, or the largest one under it that fits the tile. Tiles too small for 1x fit it smoothly (below 1), as they do the
+ * HOME renders they show in place of gen5 art.
+ */
+internal fun aniScale(w: Int, h: Int, boxPx: Int): Float {
+    val side = maxOf(w, h, 1)
+    return (Sprites.integerScale(Sprites.GEN5_PX, boxPx) downTo 1).firstOrNull { side * it * 4 <= boxPx * 5 }?.toFloat() ?: (boxPx.toFloat() / side)
+}
+
+/** The opaque bounding box, so a sprite fills its box instead of the sprite's empty margin; null when fully clear. */
+internal fun opaqueBounds(b: Bitmap): Rect? {
+    val w = b.width
+    val h = b.height
+    val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+    var l = w; var t = h; var r = -1; var bt = -1
+    for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 != 0) {
+        if (x < l) l = x
+        if (x > r) r = x
+        if (y < t) t = y
+        if (y > bt) bt = y
+    }
+    return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
 }
 
 /** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */
@@ -175,11 +313,11 @@ internal enum class SlotSource { Gen5, Home }
 
 /**
  * Which picture a slot draws. Gen5 pixel art when it fits at a whole-number scale and hasn't failed; HOME for the Smooth style,
- * small boxes or failed gen5. When HOME fails (offline, not saved) a slot tries gen5, which loads if it was saved (spec §2).
+ * small boxes or failed gen5. When HOME fails (offline: only the pixel sprites are saved by default) every slot tries gen5.
  */
 internal fun slotSource(smooth: Boolean, scale: Int, gen5Failed: Boolean, homeFailed: Boolean): SlotSource = when {
-    scale == 0 || gen5Failed -> SlotSource.Home
-    smooth && !homeFailed -> SlotSource.Home
+    gen5Failed -> SlotSource.Home
+    (smooth || scale == 0) && !homeFailed -> SlotSource.Home
     else -> SlotSource.Gen5
 }
 

@@ -5,16 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.teams.incomingText
 import app.pokihelp.ui.PokiHelpAppUi
 import app.pokihelp.ui.Shortcut
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     // Launcher shortcuts; conflated so one that arrives before the UI collects still runs once.
@@ -45,9 +41,5 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) incomingText(intent)?.let { container.incoming.value = it }
         val shortcutFlow = shortcuts.receiveAsFlow()
         setContent { PokiHelpAppUi(container, shortcutFlow) }
-        // Offline pictures download only while the app is on screen; stopping cancels the pass and the next start resumes it.
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { container.sprites.runWhileStarted(container.repository.data) }
-        }
     }
 }

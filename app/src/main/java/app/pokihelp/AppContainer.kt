@@ -1,5 +1,7 @@
 package app.pokihelp
 
+import android.util.Log
+import kotlinx.coroutines.CoroutineExceptionHandler
 import android.content.Context
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
@@ -52,14 +54,21 @@ class AppContainer(context: Context) {
     val preferences = Preferences(context.settingsDataStore)
     val teams = TeamsStore(context.teamsDataStore)
     val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
-    val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: ~58 MB would exceed its 25 MB quota
+    val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: up to 17 MB of its 25 MB quota
     val sprites = SpriteDownloader(spriteStore, OkHttpSpriteFetcher(http), AndroidNetworkCheck(context))
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Whether an activity is on screen; PokiHelpApp keeps it. */
+    val appOpen = MutableStateFlow(false)
+
     init {
-        // Known gen5 404s from earlier runs, so slots go straight to the HOME picture.
-        appScope.launch(Dispatchers.IO) { spriteStore.seedGen5Missing() }
+        // Pictures are extras: whatever goes wrong with them is logged, never a crash.
+        val quiet = CoroutineExceptionHandler { _, e -> Log.w("Sprites", "Offline pictures stopped until the next start", e) }
+        // Known gen5 404s from earlier runs, so slots go straight to their fallback.
+        appScope.launch(Dispatchers.IO + quiet) { spriteStore.seedGen5Missing() }
+        // The pixel sprites download by themselves (owner ruling), from when the app first opens: a receiver waking the process fetches nothing.
+        appScope.launch(quiet) { sprites.runInBackground(repository.data, appOpen) }
     }
     val teamSaver = TeamSaver(teams, appScope)
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.

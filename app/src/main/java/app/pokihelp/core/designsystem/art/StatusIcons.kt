@@ -40,8 +40,34 @@ object StatusIcons {
     private const val N = PixelArt.ICON_GRID
     private val b = StatusArt.Box(N)
 
-    private fun icon(name: String, vararg layers: StatusArt.Layer): ImageVector =
-        VoxelArt.fromColours("status-$name-hd", StatusArt.paint(N, layers.toList()))
+    private fun Color.mix(o: Color, t: Float) = androidx.compose.ui.graphics.lerp(this, o, t)
+
+    /**
+     * [StatusArt.paint]'s extruded, ink-ringed glyph, then the HD pass: each face gets a second lit band inside its top-left
+     * rim and a core shadow inside its bottom-right rim (five tones in all, following the shape), and [glints] (pixels set
+     * to the near-white of their face) for a specular catch-light.
+     */
+    private fun icon(name: String, vararg layers: StatusArt.Layer, glints: Set<Pair<Int, Int>> = emptySet()): ImageVector {
+        val g = StatusArt.paint(N, layers.toList()).map { it.toMutableList() }
+        fun top(x: Int, y: Int) = if (x in b.x0..b.x1 && y in b.y0..b.y1) layers.indexOfLast { it.mask(x, y) } else -1
+        for (y in 0 until N) for (x in 0 until N) {
+            val i = top(x, y)
+            if (i < 0) continue
+            val r = layers[i].ramp
+            fun out(dx: Int, dy: Int) = top(x + dx, y + dy) != i
+            if (g[y][x] == r.m) g[y][x] = when {
+                out(-2, -1) || out(-1, -2) || out(-2, -2) -> r.m.mix(r.h, 0.5f)
+                out(2, 1) || out(1, 2) || out(2, 2) -> r.m.mix(r.l, 0.5f)
+                else -> r.m
+            }
+            if (x to y in glints) g[y][x] = r.h.mix(Color.White, 0.6f)
+        }
+        return VoxelArt.fromColours("status-$name-hd", g)
+    }
+
+    /** The pixel centres within [r] of ([cx], [cy]): a round catch-light. */
+    private fun dot(cx: Double, cy: Double, r: Double): Set<Pair<Int, Int>> =
+        (0 until N).flatMap { y -> (0 until N).map { x -> x to y } }.filter { (x, y) -> hypot(x - cx, y - cy) <= r }.toSet()
 
     /** A drop: a round bottom of radius [r] centred ([cx], [cy]) under a point at [tipY]. */
     private fun drop(cx: Double, cy: Double, r: Double, tipY: Double): (Int, Int) -> Boolean = { x, y ->
@@ -64,24 +90,42 @@ object StatusIcons {
             val tt = (y - b.y0 - b.h * 0.42) / (b.h * 0.5)
             tt > 0 && tt <= 1 && abs(x - b.cx) <= 4.2 * sin(PI * tt.pow(1.5))
         }
-        icon("burn", StatusArt.Layer(flame, VoxelIcons.ORANGE, detail = { x, y -> if (tongue(x, y)) VoxelIcons.GOLD.h else null }))
+        val core = { x: Int, y: Int -> // the white-hot heart at the tongue's base
+            val tt = (y - b.y0 - b.h * 0.66) / (b.h * 0.26)
+            tt > 0 && tt <= 1 && abs(x - b.cx) <= 2.2 * sin(PI * tt.pow(1.2))
+        }
+        icon(
+            "burn",
+            StatusArt.Layer(flame, VoxelIcons.ORANGE, detail = { x, y -> if (core(x, y)) VoxelIcons.CRT else if (tongue(x, y)) VoxelIcons.GOLD.h else null }),
+            glints = dot(b.x0 + 6.0, b.y0 + b.h * 0.62, 1.0),
+        )
     }
 
     /** Poisoned: a purple drop with a cream glint. */
     val poison: ImageVector by lazy {
         val r = b.w * 0.36
         val cy = b.y1 - r
-        icon("poison", StatusArt.Layer(drop(b.cx, cy, r, b.y0.toDouble()), VoxelIcons.PURPLE, detail = { x, y ->
-            if (hypot(x - (b.cx - r * 0.45), y - (cy - r * 0.25)) <= 1.6) VoxelIcons.CRT else null
-        }))
+        icon(
+            "poison",
+            StatusArt.Layer(drop(b.cx, cy, r, b.y0.toDouble()), VoxelIcons.PURPLE, detail = { x, y ->
+                if (hypot(x - (b.cx - r * 0.45), y - (cy - r * 0.25)) <= 1.6) VoxelIcons.CRT else null
+            }),
+            glints = dot(b.cx - r * 0.62, cy + r * 0.2, 0.8) + dot(b.cx + r * 0.5, cy + r * 0.55, 0.6),
+        )
     }
 
     /** Badly poisoned: two magenta drops, a smaller one behind at the top right (doubled, like the ×4 marks). */
     val toxic: ImageVector by lazy {
-        val r = b.w * 0.27
-        val back = drop(b.x1 - r - 0.5, b.y0 + b.h * 0.52 - r, r * 0.85, b.y0.toDouble())
-        val front = drop(b.x0 + r + 2.5, b.y1 - r, r, b.y0 + b.h * 0.25)
-        icon("toxic", StatusArt.Layer(back, TOXIC), StatusArt.Layer(front, TOXIC))
+        val r = b.w * 0.29
+        val rb = r * 0.74
+        val bx = b.x1 - rb - 0.5; val by = b.y0 + b.h * 0.56 - rb
+        val fx = b.x0 + r + 1.0; val fy = b.y1 - r
+        val back = drop(bx, by, rb, b.y0.toDouble())
+        val front = drop(fx, fy, r, b.y0 + b.h * 0.22)
+        icon(
+            "toxic", StatusArt.Layer(back, TOXIC), StatusArt.Layer(front, TOXIC),
+            glints = dot(fx - r * 0.45, fy - r * 0.3, 1.2) + dot(bx - rb * 0.45, by - rb * 0.25, 0.8),
+        )
     }
 
     /** Paralyzed: a gold lightning bolt. */
@@ -89,16 +133,25 @@ object StatusIcons {
         val sx = (b.w - 1) / 27.0; val sy = (b.h - 1) / 27.0
         val pts = listOf(16.0 to 0.0, 4.0 to 15.0, 12.0 to 15.0, 8.0 to 27.0, 24.0 to 11.0, 15.5 to 11.0, 21.0 to 0.0)
             .map { (x, y) -> b.x0 + x * sx to b.y0 + y * sy }
-        icon("paralysis", StatusArt.Layer({ x, y -> PixelIconsHd.inPolygon(pts, x.toDouble(), y.toDouble()) }, VoxelIcons.GOLD))
+        icon(
+            "paralysis", StatusArt.Layer({ x, y -> PixelIconsHd.inPolygon(pts, x.toDouble(), y.toDouble()) }, VoxelIcons.GOLD),
+            glints = dot(b.x0 + 15.5 * sx, b.y0 + 3.0 * sy, 0.8) + dot(b.x0 + 14.2 * sx, b.y0 + 5.0 * sy, 0.6),
+        )
     }
 
     /** Asleep: a lavender crescent moon. */
     val sleep: ImageVector by lazy {
         val cy = (b.y0 + b.y1) / 2.0
         val r = b.h / 2.0 - 0.3
-        icon("sleep", StatusArt.Layer({ x, y ->
-            hypot(x - b.cx, y - cy) <= r && hypot(x - (b.cx + r * 0.55), y - (cy - r * 0.35)) > r * 0.78
-        }, SLEEP))
+        // Two small craters, engraved: ink-free dark pits whose lower lip catches the light.
+        val craters = listOf(Triple(b.cx - r * 0.55, cy + r * 0.05, 1.6), Triple(b.cx - r * 0.05, cy + r * 0.58, 1.2))
+        icon(
+            "sleep",
+            StatusArt.Layer({ x, y ->
+                hypot(x - b.cx, y - cy) <= r && hypot(x - (b.cx + r * 0.55), y - (cy - r * 0.35)) > r * 0.78
+            }, SLEEP, detail = { x, y -> if (craters.any { (a, c, cr) -> hypot(x - a, y - c) <= cr }) SLEEP.l else null }),
+            glints = dot(b.cx - r * 0.62, cy - r * 0.42, 0.8),
+        )
     }
 
     /** Frozen: an ice-blue six-armed snowflake with a bar near each tip. */
@@ -116,7 +169,7 @@ object StatusIcons {
             val bar = d * cos(off) in r * 0.62..r * 0.74 && d * sin(off) <= 3.2
             d <= 2.6 || arm || bar
         }
-        icon("freeze", StatusArt.Layer(flake, ICE))
+        icon("freeze", StatusArt.Layer(flake, ICE), glints = dot(b.cx - 1.0, cy - 1.0, 0.6))
     }
 
     /** Healthy: a green heart, two round lobes over a point, with a cream glint on the left lobe. */
