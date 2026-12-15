@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KoChanceTest {
+    /** hitsToKo reads it this way: entry n is the chance of a KO within n + 1 uses, never less than the one before. */
+    @Test fun koByUseIsCumulative() {
+        assertEquals(listOf(0.0, 0.0, 1.0, 1.0, 1.0), koByUse(listOf(List(16) { 40 }), 100, 5))
+        val ko = koByUse(listOf(rolls), 100, 5)
+        assertTrue("$ko", ko.zipWithNext().all { (a, b) -> b >= a })
+        assertEquals(0.0, ko[1], 0.0) // two hits do at most 92
+        assertEquals(1.0, ko[2], 0.0) // three always do at least 117
+    }
+
     private val rolls = listOf(39, 39, 40, 40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46)
 
     @Test fun guaranteedOhko() {

@@ -268,6 +268,25 @@ class TrackerLogicTest {
         assertEquals(listOf("tatsugiridroopymega"), ids("tatsugiridroopy"))
     }
 
+    @Test fun n1AChipThenTypingLogsWhatTheFieldShows() {
+        val chip = HitEntry(me1, "dragonclaw", listOf(them0)).set(them0, 50, 100)
+        assertEquals(listOf(5), chip.type(them0, 5).event().hp) // typed over the chip
+        assertEquals(50, chip.type(them0, 5).hp[them0]) // the field still shows the chip while typing
+        assertEquals(listOf(50), chip.type(them0, 5).type(them0, null).event().hp) // emptied: the chip stays chosen
+        val left = chip.type(them0, 7).commit(them0) // the field loses focus
+        assertEquals(7, left.hp[them0])
+        assertEquals(emptyMap<Ref, Int>(), left.typed)
+        assertEquals(listOf(7), left.event().hp)
+    }
+
+    @Test fun n2ASheetRestoredWithoutItsHpStepGoesBackToTheMoves() {
+        val all = Aim.All(listOf(them0, them1))
+        assertNull(shownMove("earthquake", hitOpen = false, aim = all)) // "Earthquake on" with nothing to pick
+        assertEquals("earthquake", shownMove("earthquake", hitOpen = true, aim = all))
+        assertEquals("dragonclaw", shownMove("dragonclaw", hitOpen = false, aim = Aim.Pick(listOf(them0, them1))))
+        assertNull(shownMove(null, hitOpen = false, aim = null))
+    }
+
     @Test fun aClearedHpInTheMoveSheetLogsNothing() {
         var h = HitEntry(me1, "dragonclaw", listOf(them0))
         for (v in listOf(10, 1)) h = h.type(them0, v)

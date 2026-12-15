@@ -124,6 +124,30 @@ class LiveMatchupsTest {
         assertTrue("$known", known.any { "100% to KO" in it })
     }
 
+    // ---- Re-review: the cap only while another set could survive ----
+
+    private fun archaludon(hp: Int, spd: Int, nature: Nature, item: String?) = set("archaludon", "stamina", item, nature, Stats(hp, 0, 0, 32 - spd, spd, 0))
+    /** Eight frail sets, then two bulky ones outside the top 8. */
+    private val frailThenBulky = belief(
+        "archaludon", "flashcannon",
+        sets = List(8) { Weighted(archaludon(0, 0, Nature.TIMID, "leftovers"), 0.1) } + List(2) { Weighted(archaludon(32, 32, Nature.CALM, "assaultvest"), 0.1) },
+    )
+    private val floette = my(slot("floetteeternal", "flowerveil", null, Nature.MODEST, Stats(2, 0, 0, 32, 0, 32), "moonblast"))
+
+    @Test fun aHitFarAboveTheHpLeftIsSureForEverySet() {
+        val h = one(floette, frailThenBulky, hp = 25.0).myBest!!
+        assertEquals(1.0, h.koChance, 1e-9)
+        assertEquals(1.0, h.share, 1e-9) // the bulky sets fall too, so no "likely"
+        assertNull(cappedChance(h.koChance, h.share))
+    }
+
+    @Test fun theCapStaysWhileABulkierSetCouldSurvive() {
+        val h = one(floette, frailThenBulky, hp = 70.0).myBest!!
+        assertTrue("$h", h.koChance >= 0.9)
+        assertEquals(0.8, h.share, 1e-9)
+        assertEquals("likely", cappedChance(h.koChance, h.share))
+    }
+
     // ---- I4: forms whose baseSpecies is another Pokémon ----
 
     @Test fun floettesMegaIsReadWhenItEvolves() {

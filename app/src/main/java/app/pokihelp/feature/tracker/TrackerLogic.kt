@@ -308,6 +308,9 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
     }.let { if (it is Aim.Pick && it.options.size <= 1) (if (it.options.isEmpty()) Aim.None else Aim.All(it.options)) else it }
 }
 
+/** The move a Move sheet shows after a restore: the HP step it led to may be gone ([hitOpen] false). */
+fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move
+
 /**
  * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
  * [event] is what "Log hit" logs, with no HP for a target left unset.
@@ -322,6 +325,8 @@ data class HitEntry(
     fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (typed[target] ?: hp[target] ?: now) + delta, max)
     /** The field as typed; null = emptied, which logs nothing for it. */
     fun type(target: Ref, value: Int?): HitEntry = copy(hp = hp - target, typed = if (value == null) typed - target else typed + (target to value))
+    /** The field lost focus: its number becomes the chosen value. */
+    fun commit(target: Ref): HitEntry = this
     fun event(missed: Boolean = false) =
         LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] ?: typed[it] }, crit = crit, missed = missed)
 }
