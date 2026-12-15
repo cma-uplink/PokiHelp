@@ -25,9 +25,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -41,14 +43,19 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.FitLevel
+import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.PlanJob
 import app.pokihelp.core.domain.brain.PlanReadiness
 import app.pokihelp.core.domain.brain.PlanReport
 import app.pokihelp.core.domain.brain.ReadyLevel
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamPlan
+import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
@@ -144,15 +151,60 @@ internal fun PlanFitLine(report: PlanReport) {
     ReasonLine(Reason("fit", report.fitReason, tone = Tone.INFO))
 }
 
-/** "How this team works", "Compared with your best overall six" and "Watch out for", each only when it has lines. */
+/** The six in threes, or in pairs when large text would break a name. */
+fun sixColumns(widthDp: Float, fontScale: Float): Int = if (widthDp / fontScale >= 270f) 3 else 2
+
+/** Why the overall six came out on top, from the parts of their score: what they answer, hit and bring. */
+fun overallWhy(score: TeamScore): List<Reason> = buildList {
+    fun part(p: Part) = score.parts.firstOrNull { it.part == p }
+    part(Part.THREATS)?.reasons?.filter { it.key.startsWith("threat:") }?.takeIf { it.isNotEmpty() }?.let { all ->
+        val answered = all.count { !it.key.endsWith(":0") }
+        add(Reason("why:threats", "They have an answer to $answered of the ${all.size} top threats.", 0.0, if (answered * 4 >= all.size * 3) Tone.GOOD else Tone.WARN))
+    }
+    part(Part.COVERAGE)?.reasons?.takeIf { r -> r.none { it.key == "gap:all" } }?.let { r ->
+        val missed = r.count { it.key != "gap:none" }
+        add(Reason("why:coverage", if (missed == 0) "Their moves hit all 18 types super-effectively." else "Their moves hit ${18 - missed} of 18 types super-effectively.", 0.0, if (missed <= 4) Tone.GOOD else Tone.WARN))
+    }
+    listOf(Part.SPEED_CONTROL, Part.FAKE_OUT, Part.INTIMIDATE).mapNotNull { p -> part(p)?.reasons?.firstOrNull { it.tone == Tone.GOOD }?.text }
+        .takeIf { it.isNotEmpty() }?.let { add(Reason("why:support", "Support is covered. ${it.joinToString(". ")}.", 0.0, Tone.GOOD)) }
+}
+
+/** The team at a glance, first on the result: each Pokémon with its name and its job in the plan. */
 @Composable
-internal fun PlanSections(report: PlanReport, nameOf: (String) -> String) {
+internal fun SixCard(six: List<Pair<Species, PlanJob?>>) = PixelCard {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = sixColumns(maxWidth.value, LocalDensity.current.fontScale)
+        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            six.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    row.forEach { (sp, job) ->
+                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                            SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, contentDescription = null)
+                            Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.cardTitle, textAlign = TextAlign.Center)
+                            job?.let { Text(it.label, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
+                        }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** "How this team works": the numbered steps. */
+@Composable
+internal fun PlanSteps(report: PlanReport) {
     if (report.steps.isNotEmpty()) SectionCard("How this team works", icon = planIcon(report.plan)) {
         report.steps.forEachIndexed { i, s -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text("${i + 1}.", style = MaterialTheme.pokiType.cardTitle)
             Text(s, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         } }
     }
+}
+
+/** "Compared with your best overall six" and "Watch out for", each only when it has lines. */
+@Composable
+internal fun PlanSections(report: PlanReport, nameOf: (String) -> String) {
     report.compare?.let { c ->
         SectionCard("Compared with your best overall six") {
             ReasonList(c.lines)
@@ -201,7 +253,7 @@ private val SAMPLE_READY = mapOf(
 )
 
 private val SAMPLE_REPORT = PlanReport(
-    TeamPlan.TRICK_ROOM, 89.0, "2 setters, 5 attackers that gain from it", null,
+    TeamPlan.TRICK_ROOM, 89.0, "2 Pokémon set Trick Room up, and 5 attackers gain from it", null,
     listOf(
         "Lead Gengar and Incineroar. Incineroar's Fake Out stops one foe on the turn Trick Room goes up.",
         "Then Sylveon moves before 30 of 33 meta Pokémon, up from 3 without Trick Room.",
@@ -221,6 +273,7 @@ private fun PlanSamples() = Column(Modifier.padding(16.dp), verticalArrangement 
     PlanGrid(TeamPlan.OVERALL, SAMPLE_READY, {})
     PixelButton("Build my team", {}, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
     PixelCard { PlanFitLine(SAMPLE_REPORT) }
+    PlanSteps(SAMPLE_REPORT)
     PlanSections(SAMPLE_REPORT) { it }
     PixelButton("Change plan", {}, style = PixelButtonStyle.Secondary)
 }

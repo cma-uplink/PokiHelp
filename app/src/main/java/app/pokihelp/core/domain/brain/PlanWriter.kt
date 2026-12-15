@@ -56,7 +56,7 @@ internal class PlanWriter(
             val bad = badFor(s)
             if (bad.isEmpty()) "${s.name} loses to none of the $top top threats" else "Partners beat ${bad.count { k -> facts.any { it.m !== s && it.off[k].value >= 1.0 } }} of the ${bad.size} top threats ${s.name} doesn't"
         }.orEmpty()
-        else -> "${n(setters.size, "setter", "setters")}, ${n(gainers.size, "attacker", "attackers")} that ${if (gainers.size == 1) "gains" else "gain"} from it"
+        else -> "${setters.size} Pokémon ${if (setters.size == 1) "sets" else "set"} $name up, and ${n(gainers.size, "attacker gains", "attackers gain")} from it"
     }
 
     private fun badFor(s: Member) = judge.facts(s).off.let { b -> b.indices.filter { b[it].value < 1.0 } }

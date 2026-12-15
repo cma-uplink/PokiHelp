@@ -50,6 +50,8 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -185,15 +187,17 @@ private fun Result(
         Text(planHeading(report?.plan ?: TeamPlan.OVERALL, star?.let(nameOf)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
     }
     report?.notice?.let { ReasonLine(Reason("notice", it, tone = Tone.WARN)) }
-    PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    val members = team.members.sortedBy { it.slotIndex }
+    SixCard(members.mapNotNull { m -> data.speciesById[m.candidate.speciesId]?.let { it to report?.jobs?.getOrNull(m.slotIndex) } })
+    SectionCard("Why these six", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        if (report != null) PlanFitLine(report) else ReasonList(overallWhy(team.score))
         GradeBlock(gradeView(team.score), partHighlights(team.score))
-        report?.let { PlanFitLine(it) }
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
         if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
         ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
     }
-    report?.let { PlanSections(it, nameOf) }
-    val members = team.members.sortedBy { it.slotIndex }
+    report?.let { PlanSteps(it) }
+    SectionHeader("What each one does", Modifier.padding(top = Rhythm.section - Rhythm.block))
     if (LocalWidthClass.current == WidthClass.Expanded) {
         members.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -202,6 +206,7 @@ private fun Result(
             }
         }
     } else members.forEach { MemberCard(it, team, data, report?.jobs?.getOrNull(it.slotIndex)) }
+    report?.let { PlanSections(it, nameOf) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     PixelButton("Save as new team", onSave, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
     PixelButton("Rebuild…", onRebuild, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Rebuild: try again without some, or keep some")

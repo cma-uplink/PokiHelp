@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.brain.BrainFixtures
+import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.PlanReadiness
 import app.pokihelp.core.domain.brain.ReadyLevel
 import app.pokihelp.core.domain.brain.TeamPlan
@@ -25,6 +27,19 @@ class BestSixPlansLayoutTest {
         assertEquals("Trick Room team", planHeading(TeamPlan.TRICK_ROOM, null))
         assertEquals("Built around Garchomp", planHeading(TeamPlan.AROUND, "Garchomp"))
         assertEquals("Best overall", planHeading(TeamPlan.OVERALL, null))
+    }
+
+    @Test fun theSixSitInThreesOrPairsWithLargeText() {
+        assertEquals(3, sixColumns(370f, 1.0f))
+        assertEquals(3, sixColumns(310f, 1.0f))
+        assertEquals(2, sixColumns(284f, 1.3f))
+    }
+
+    @Test fun theOverallSixSayWhyFromTheirScore() {
+        val why = overallWhy(BrainFixtures.brain().score(BrainFixtures.sun))
+        val threats = BrainFixtures.brain().score(BrainFixtures.sun).parts.first { it.part == Part.THREATS }.reasons
+        assertEquals("They have an answer to ${threats.count { !it.key.endsWith(":0") }} of the ${threats.size} top threats.", why[0].text)
+        assertEquals(listOf("why:threats", "why:coverage", "why:support"), why.map { it.key })
     }
 
     @Test fun swapLine() {
