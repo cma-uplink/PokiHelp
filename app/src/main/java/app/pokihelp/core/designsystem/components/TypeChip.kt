@@ -28,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -65,8 +66,8 @@ internal const val LABEL_LETTER_EM = 7f / 11f + 0.01f
 /**
  * Always shows the type name, so color is never the only signal. 2dp bottom bevel in the type's rim color. The type's symbol
  * goes before the name; it is dropped where the longest type name would not fit beside it (so chips in equally wide columns
- * agree), or when [symbol] is false. Put chips that share a line in a [TypeChipFlow]; for rows of a list decide once with
- * [groupsShowSymbols].
+ * agree), or when [symbol] is false. Put chips that share a line in a [TypeChipFlow]; rows of a list decide once, with
+ * [rowShowsSymbols], and cards with [groupsShowSymbols].
  */
 @Composable
 fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipSize.Md, symbol: Boolean = true) {
@@ -177,10 +178,25 @@ internal fun groupsFitSymbols(groups: List<List<String>>, letterPx: Float, padPx
     chipWidths(full, names, gapPx, maxPx) == full
 }
 
-/** One answer for a list or card whose Sm chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
+@Composable
+private fun smLetter(): TextUnit = MaterialTheme.pokiType.label.fontSize * (SM_LABEL * LABEL_LETTER_EM)
+
+/** Two Sm chips of the longest type names with their symbols, [gapPx] apart. */
+internal fun pairPx(letterPx: Float, padPx: Int, symbolPx: Int, gapPx: Int): Int = 2 * (ceil(LONGEST_TYPE * letterPx).toInt() + 2 * padPx + symbolPx) + gapPx
+
+/** [pairPx] here and now: what a list's rows need for their chips to show symbols on one line ([rowShowsSymbols]). */
+@Composable
+internal fun widestPairPx(): Int {
+    val letter = smLetter()
+    val pad = chipPad(ChipSize.Sm)
+    val symbol = chipSymbolWidth(ChipSize.Sm)
+    return with(LocalDensity.current) { pairPx(letter.toPx(), pad.roundToPx(), symbol.roundToPx(), 6.dp.roundToPx()) }
+}
+
+/** One answer for a card whose Sm chips wrap in [width] on every row: all its [groups] of types show symbols, or none do. */
 @Composable
 internal fun groupsShowSymbols(groups: List<List<String>>, width: Dp, gap: Dp = 6.dp): Boolean {
-    val letter = MaterialTheme.pokiType.label.fontSize * (SM_LABEL * LABEL_LETTER_EM)
+    val letter = smLetter()
     val pad = chipPad(ChipSize.Sm)
     val symbol = chipSymbolWidth(ChipSize.Sm)
     val density = LocalDensity.current

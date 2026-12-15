@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +42,7 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
                 Text(a.desc.ifBlank { "No description yet." }, style = MaterialTheme.pokiType.body)
             }
         }
-        item(key = "count") { SectionHeader("Champions Pokémon · ${holders.size}") }
+        item(key = "count") { SectionHeader("Champions Pokémon · ${holders.size}", Modifier.padding(top = Rhythm.section - Spacing.md)) }
         if (holders.isEmpty()) item(key = "none") {
             Text("No Champions Pokémon can have it yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

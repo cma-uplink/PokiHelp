@@ -1,5 +1,9 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 
@@ -74,6 +78,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.SearchResults
@@ -178,7 +183,7 @@ fun HomeContent(
         Box(h.padding(top = Spacing.xs, bottom = Spacing.sm)) { SearchBar(state.query, onQuery, focus, { onSearchUsed(state.query) }, { focused = it }) }
         LazyColumn(
             Modifier.weight(1f), contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             if (state.update.shownRelease() != null) item { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
             if (focused && state.query.isEmpty()) item { RecentSearches(recentSearches, onQuery, onClearRecentSearches, h) }
@@ -222,9 +227,9 @@ fun HomeContent(
             item {
                 QuickTools(
                     listOfNotNull(
-                        QuickTool("Calc", "Damage calc", VoxelIcons.calc, PokiNavAccents.calc, onOpenCalc),
+                        QuickTool("Calc", "Damage calc", VoxelIcons.calc, PokiNavAccents.calc, onOpenCalc, isTab = true),
                         QuickTool("Tiers", "Stat tiers", VoxelIcons.tiers, PokiToolAccents.tiers, onOpenSpeed),
-                        QuickTool("Teams", "Team builder", VoxelIcons.teams, PokiNavAccents.teams, onOpenTeams),
+                        QuickTool("Teams", "Team builder", VoxelIcons.teams, PokiNavAccents.teams, onOpenTeams, isTab = true),
                         onOpenPro?.let { QuickTool("Pro", "Pro tools", VoxelIcons.calc, PokiNavAccents.meta, it) },
                         QuickTool("Types", "Type chart", VoxelIcons.types, PokiToolAccents.types, onOpenTypeChart),
                     ),
@@ -232,20 +237,25 @@ fun HomeContent(
                 )
             }
             item {
-                Column {
-                    SectionHeader("My teams", h, icon = VoxelIcons.teams)
+                Column(SectionTop) {
+                    // With no team yet the empty state has its own button.
+                    val hasTeams = (state.teams as? HomeTeams.Loaded)?.teams?.isNotEmpty() == true
+                    SectionHeader(
+                        "My teams", h, icon = VoxelIcons.teams,
+                        trailing = if (hasTeams) ({ PixelButton("New", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "New team") }) else null,
+                    )
                     TeamsRow(state.teams, onOpenTeam, onOpenTeams, pad)
                 }
             }
             item {
-                Column {
+                Column(SectionTop) {
                     SectionHeader("Recent and favourites", h, icon = VoxelIcons.dex)
                     PokemonShelf(state.recent, state.favorites, onOpenPokemon, pad)
                 }
             }
             state.quiz?.let { q ->
                 item {
-                    Column(h) {
+                    Column(SectionTop.then(h)) {
                         SectionHeader("Daily quiz", icon = VoxelIcons.types)
                         QuizCard(q, state.quizAnswer, onQuizAnswer, onDrills = onOpenDrills)
                     }
@@ -254,6 +264,9 @@ fun HomeContent(
         }
     }
 }
+
+/** Tops the list's block gap up to the section gap. */
+private val SectionTop = Modifier.padding(top = Rhythm.section - Rhythm.block)
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequester, onSearch: () -> Unit, onFocusChange: (Boolean) -> Unit) {
@@ -277,6 +290,7 @@ private fun SearchBar(query: String, onQuery: (String) -> Unit, focus: FocusRequ
 internal fun speciesCountLabel(r: SearchResults): String =
     "Pokémon · " + if (r.speciesTotal > r.species.size) "${r.species.size} of ${r.speciesTotal}" else "${r.species.size}"
 
+@OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
     r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onOpen: (String) -> Unit,
 ) {
@@ -286,11 +300,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(breakAfterHyphen(s.name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
+                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = isRoomyWindow()) } }
                         if (s.isUpcoming) NotInChampionsNote()
                     }
-                    s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = false) } // the name needs the room
                 }
             }
             // A filtered search lists every match in the Dex, with its sort and type chips.
@@ -304,9 +318,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
         SectionCard("Moves · ${r.moves.size}", h) {
             r.moves.forEach { m ->
                 ResultRow({ onOpen(Routes.move(m.id)) }) {
-                    TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
-                    Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(m.name, style = MaterialTheme.typography.bodyLarge)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
+                            Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
@@ -381,5 +399,7 @@ private fun PreviewHome(dark: Boolean, state: HomeUiState) = PokiHelpTheme(darkT
         answer = 4.0, update = UpdateState.AwaitingConfirmation(previewRelease),
         lastCalc = LastCalcSummary(previewSpecies.getValue("garchomp"), "Earthquake", previewSpecies.getValue("incineroar"), "46.5–55.4%", "7.8% 2HKO", VerdictKind.CHANCE),
     ))
+@Preview(showBackground = true, heightDp = 1500, widthDp = 411) @Composable private fun HomeRegular() = PreviewHome(false, previewState())
+@Preview(showBackground = true, heightDp = 1500, widthDp = 360) @Composable private fun HomeCompact() = PreviewHome(false, previewState())
 @Preview(showBackground = true, heightDp = 1500, widthDp = 320, fontScale = 1.3f) @Composable private fun HomeNarrowLargeText() =
     PreviewHome(false, previewState())

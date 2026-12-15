@@ -2,6 +2,7 @@ package app.pokihelp.feature.typechart
 
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -139,14 +140,13 @@ fun TypeChartContent(
 ) {
     val pan = rememberScrollState() // shared by the column axis and every row, so they pan as one
     val wide = LocalWidthClass.current != WidthClass.Compact
-    val gap = Modifier.padding(bottom = Spacing.md)
     LazyColumn(
         modifier.fillMaxSize(),
         // No top padding: the sticky header pins at the very top, so no strip of rows shows above it.
         contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
     ) {
         item(key = "mode") {
-            Row(Modifier.padding(top = Spacing.md, bottom = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SegmentedControl(listOf("Defending", "Attacking"), if (attackingMode) 1 else 0, { onMode(it == 1) }, Modifier.weight(1f))
                 HelpButton(TypeChartHelp)
             }
@@ -154,19 +154,19 @@ fun TypeChartContent(
         item(key = "lookup") {
             val picked = if (attackingMode) listOfNotNull(attacking) else defending
             if (wide) {
-                Row(gap, horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                     TypeGrid(picked, attackingMode, onPick, Modifier.weight(1f))
                     ResultsCard(chart, attackingMode, picked, Modifier.weight(1f))
                 }
             } else {
-                Column(gap, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     TypeGrid(picked, attackingMode, onPick, Modifier)
                     ResultsCard(chart, attackingMode, picked, Modifier)
                 }
             }
         }
         item(key = "matrix-title") {
-            Column(Modifier.padding(top = Spacing.sm)) {
+            Column(Modifier.padding(top = Rhythm.section)) {
                 SectionHeader("Full chart", icon = VoxelIcons.types)
                 Text(
                     "Rows attack, columns defend. Tap a cell, row or column to trace it.",
@@ -176,7 +176,7 @@ fun TypeChartContent(
         }
         stickyHeader(key = "matrix-head") { MatrixHead(chart, row, col, pan, onTrace) }
         items(ALL_TYPES.size, key = { "row-$it" }) { r -> MatrixRow(chart, r, row, col, pan, onTrace) }
-        item(key = "legend") { Legend(Modifier.padding(top = Spacing.md)) }
+        item(key = "legend") { Legend(Modifier.padding(top = Rhythm.block)) }
     }
 }
 

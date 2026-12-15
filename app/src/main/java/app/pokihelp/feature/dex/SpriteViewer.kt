@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
         Surface(Modifier.fillMaxWidth().pixelBorder(color = c.outline, shape = PixelShapes.c8), shape = PixelShapes.c8, color = c.surfaceContainerLow, contentColor = c.onSurface) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(Spacing.sm),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Rhythm.item),
             ) {
                 Row(Modifier.fillMaxWidth().padding(start = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)

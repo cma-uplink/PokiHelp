@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import androidx.compose.foundation.layout.widthIn
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.SpanStyle
@@ -129,13 +130,13 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
     }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Dense.cardGap),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         Header(a, aName, b, bName, onSwap, onChange)
         if (wide) {
             // Tablet: numbers on the left, the matrix beside them, abilities (long text) across the bottom.
-            Row(horizontalArrangement = Arrangement.spacedBy(Dense.cardGap)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dense.cardGap)) { stats(); speedCard() }
+            Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { stats(); speedCard() }
                 Column(Modifier.weight(1f)) { damage() }
             }
             abilities()
