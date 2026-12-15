@@ -140,7 +140,7 @@ class SpeedPolishTest {
         val pin = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true, paralyzed = true)))
         assertEquals(126, buildSpeedState(data, pin).pinnedValue)
         assertEquals(84, effectiveSpeed(169, SpeedMods(paralyzed = true)))
-        assertEquals(253, effectiveSpeed(169, SpeedMods(tailwind = true, paralyzed = true))) // 338 halved
+        assertEquals(169, effectiveSpeed(169, SpeedMods(tailwind = true, paralyzed = true))) // 338 halved
     }
 
     @Test fun theYouColumnReservesTheWidestDifference() {
@@ -201,10 +201,13 @@ class SpeedPolishTest {
         )
         val dry = metaSpeedIn(150, Weather.NONE, true, data, rain)!!
         val wet = metaSpeedIn(150, Weather.RAIN, true, data, rain)!!
-        val bascDry = (dry.outspeeds + dry.ties + dry.outspedBy).first { it.id == "basculegion" }.speed
-        val bascWet = (wet.outspeeds + wet.ties + wet.outspedBy).first { it.id == "basculegion" }.speed
+        val id = sp("basculegion").id // the species id MetaSpeed reports
+        val bascDry = (dry.outspeeds + dry.ties + dry.outspedBy).first { it.id == id }.speed
+        val bascWet = (wet.outspeeds + wet.ties + wet.outspedBy).first { it.id == id }.speed
         assertEquals(bascDry * 2, bascWet)
-        assertEquals(listOf("basculegion"), wet.outspedBy.map { it.id }) // now faster than 150
+        assertEquals(listOf(id), wet.outspedBy.map { it.id }) // now faster than 150
+        assertEquals(listOf("incineroar"), wet.outspeeds.map { it.id })
+        assertEquals(2, wet.total)
         assertEquals(dry, metaSpeedIn(150, Weather.SUN, true, data, rain)) // no Chlorophyll user: unchanged
     }
 

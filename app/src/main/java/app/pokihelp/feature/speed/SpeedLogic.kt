@@ -226,12 +226,14 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
 fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
     val base = MetaSpeed.outspeedShare(speed, doubles, data, usage) ?: return null
     if (weather == Weather.NONE) return base
-    val mons = (if (doubles) usage?.doubles else usage?.singles)?.pokemon.orEmpty().associateBy { it.id }
+    // Keyed by the species id MetaSpeed resolved (a usage id can name the species by another key, or a Mega by its base).
+    val mons = (if (doubles) usage?.doubles else usage?.singles)?.pokemon.orEmpty()
+        .mapNotNull { m -> (data.speciesById[m.id] ?: m.base?.let(data.speciesById::get))?.let { it.id to m } }.toMap()
     val all = (base.outspeeds + base.ties + base.outspedBy)
         .map { e -> if (doublesSpeedIn(mons[e.id]?.abilities?.maxByOrNull { it.p }?.id, weather)) e.copy(speed = e.speed * 2) else e }
         .sortedBy { mons[it.id]?.rank ?: Int.MAX_VALUE }
     val faster = all.filter { speed > it.speed }
-    return MetaSpeedShare(faster.size.toDouble() / all.size, faster, all.filter { it.speed == speed }, all.filter { it.speed < speed })
+    return MetaSpeedShare(faster.size.toDouble() / all.size, faster, all.filter { it.speed == speed }, all.filter { speed < it.speed })
 }
 
 /** Tailwind and Trick Room only mean something for Spe; they are ignored for every other stat. */
