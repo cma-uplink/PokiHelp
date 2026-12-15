@@ -232,6 +232,28 @@ val TERRAIN_SETTERS = mapOf(
     "psychicsurge" to Terrain.PSYCHIC, "mistysurge" to Terrain.MISTY,
 )
 
+/** Abilities that stop the foe's Intimidate (Showdown, Gen 8+). Mirror Armor sends the drop back to the Intimidate user. */
+private val INTIMIDATE_BLOCKERS = setOf(
+    "clearbody", "whitesmoke", "fullmetalbody", "hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy", "mirrorarmor",
+)
+
+/**
+ * Showdown: the stage changes the foe's Intimidate leaves on a Pokémon with [ability]. Guard Dog turns it into Atk +1,
+ * Contrary inverts it, Defiant answers the -1 with +2, Simple doubles it, Competitive answers it with SpA +2.
+ */
+fun intimidateBoosts(ability: String?): Map<Stat, Int> = when (ability) {
+    in INTIMIDATE_BLOCKERS -> emptyMap()
+    "guarddog", "contrary", "defiant" -> mapOf(Stat.ATK to 1)
+    "simple" -> mapOf(Stat.ATK to -2)
+    "competitive" -> mapOf(Stat.ATK to -1, Stat.SPA to 2)
+    else -> mapOf(Stat.ATK to -1)
+}
+
+/** Chlorophyll, Swift Swim, Sand Rush and Slush Rush double Speed in their weather. */
+fun doublesSpeedIn(ability: String?, w: Weather): Boolean =
+    ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
+        ability == "sandrush" && w == Weather.SAND || ability == "slushrush" && w == Weather.SNOW
+
 /**
  * Final Speed for the turn order and Gyro Ball / Electro Ball, as the Smogon calc's getFinalSpeed: the chained Tailwind, weather
  * and terrain abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush, Surge Surfer), Quick Feet, Slow Start, Protosynthesis /
@@ -243,9 +265,7 @@ fun finalSpeed(b: Battler, tailwind: Boolean, field: Field): Int {
     val mods = ArrayList<Int>()
     if (tailwind) mods += 8192
     when {
-        ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
-            ability == "sandrush" && w == Weather.SAND || ability == "slushrush" && w == Weather.SNOW ||
-            ability == "surgesurfer" && field.terrain == Terrain.ELECTRIC || ability == "unburden" && b.abilityOn -> mods += 8192
+        doublesSpeedIn(ability, w) || ability == "surgesurfer" && field.terrain == Terrain.ELECTRIC || ability == "unburden" && b.abilityOn -> mods += 8192
         ability == "quickfeet" && b.status != Status.NONE -> mods += 6144
         ability == "slowstart" && b.abilityOn -> mods += 2048
         paradoxStat(b, ability, field) == Stat.SPE -> mods += 6144

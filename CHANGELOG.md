@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
+
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
 - Team brain engine: real team scores, checklist fixes, suggestions, items, builds, weak-spot fixes and battle plans, worked out from Champions data and the Sample meta teams.

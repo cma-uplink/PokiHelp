@@ -64,7 +64,7 @@ class ReleaseReviewCalcTest {
     @Test fun settersAreTheDefaultAbility() {
         val expected = mapOf(
             "torkoal" to "drought", "pelipper" to "drizzle", "tyranitar" to "sandstream", "hippowdon" to "sandstream",
-            "abomasnow" to "snowwarning", "politoed" to "drizzle", "ninetales" to "drought", "rillaboom" to "grassysurge",
+            "abomasnow" to "snowwarning", "politoed" to "drizzle", "ninetales" to "drought", "ninetalesalola" to "snowwarning", "rillaboom" to "grassysurge",
         )
         for ((id, ability) in expected) assertEquals(id, ability, defaultAbility(species(id)))
         assertTrue((WEATHER_SETTERS.keys + TERRAIN_SETTERS.keys).all { it in MODELLED_ABILITIES })
@@ -83,5 +83,19 @@ class ReleaseReviewCalcTest {
         assertTrue(s.applied!!, "Sturdy holds on at 1 HP" in s.applied!!)
         // Mold Breaker gets through.
         assertEquals(1, buildState(big.copy(attacker = big.attacker.copy(ability = "moldbreaker")), data).ko!!.hits)
+        // The bar keeps 1 HP, not 0%.
+        assertEquals(1.0 / s.result.defenderHp, hpSegments(s.result).safe, 1e-9)
+        assertEquals("1 HP", hpLeftText(s.result))
+    }
+
+    // Sturdy or a Focus Sash: the bar and its text show the 1 HP left; a multi-hit move gets through.
+    @Test fun heldAtOneHpReadsOneHpLeft() {
+        val sash = MoveDamage(listOf(DamageResult(List(16) { 140 + it }, 150, 1.0)), sash = true) // 140..155 into 150 HP
+        assertEquals(1.0 / 150, hpSegments(sash).safe, 1e-9)
+        assertEquals("1 HP to 6.7%", hpLeftText(sash))
+        assertEquals("0% to 6.7%", hpLeftText(sash.copy(sash = false)))
+        assertEquals("0%", hpLeftText(sash.copy(startHp = 100))) // not from full HP: no hold
+        val twoHits = DamageResult(List(16) { 100 }, 150, 1.0)
+        assertEquals(0.0, hpSegments(MoveDamage(listOf(twoHits, twoHits), sturdy = true)).safe, 0.0)
     }
 }
