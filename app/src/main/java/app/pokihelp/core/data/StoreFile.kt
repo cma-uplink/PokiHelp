@@ -36,8 +36,8 @@ class StoreFile(private val file: File, private val dir: File, private val now: 
         .mapNotNull { f -> f.name.removePrefix("${file.name}-").removeSuffix(".copy").takeIf { f.name.startsWith("${file.name}-") }?.toLongOrNull()?.let { it to f } }
         .sortedBy { it.first }
 
-    /** For [KEEP_LOST_MS] after a Start fresh: versions of the lost teams stay, so a restore can bring the teams back to them. */
-    fun keepLostVersions(): Boolean = copies().lastOrNull()?.let { now() - it.first in 0 until KEEP_LOST_MS } == true
+    /** For [KEEP_LOST_MS] after a Start fresh (also when the clock went back): versions of the lost teams stay, so a restore can bring the teams back to them. */
+    fun keepLostVersions(): Boolean = copies().lastOrNull()?.let { now() - it.first < KEEP_LOST_MS } == true
 
     /** [flow] read again after each [startFresh] (a flow that failed has ended and would never show the empty store). */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,7 +74,8 @@ class StoreFile(private val file: File, private val dir: File, private val now: 
             out.fd.sync()
         }
         Files.move(tmp.toPath(), aside.toPath(), StandardCopyOption.ATOMIC_MOVE)
-        copies().dropLast(COPIES_KEPT).forEach { it.second.delete() }
+        // The new copy always stays, even if the clock went back and its time sorts first.
+        copies().filter { it.second != aside }.dropLast(COPIES_KEPT - 1).forEach { it.second.delete() }
     }
 
     private companion object {
