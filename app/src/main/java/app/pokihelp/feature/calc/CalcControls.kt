@@ -41,10 +41,23 @@ fun fieldSummary(field: Field, tailwind: Boolean, trickRoom: Boolean = false): S
     if (field.auroraVeil) add("Aurora Veil")
     if (field.doubles && field.helpingHand) add("Helping Hand")
     if (field.doubles && field.friendGuard) add("Friend Guard")
+    if (field.doubles) (ALLY_ABILITIES + FIELD_WIDE_ABILITIES).forEach { (id, name) -> if (id in field.fieldAbilities) add(name) }
     if (field.crit) add("Crit")
     if (tailwind) add("Tailwind")
     if (trickRoom) add("Trick Room")
 }.joinToString(" · ")
+
+/** Field toggles (spec 4) for abilities the attacker's ally brings: id to name. */
+val ALLY_ABILITIES = listOf("battery" to "Battery", "powerspot" to "Power Spot", "steelyspirit" to "Steely Spirit")
+
+/** Field toggles for abilities that work for every Pokémon in play, whoever has them. */
+val FIELD_WIDE_ABILITIES = listOf(
+    "fairyaura" to "Fairy Aura", "darkaura" to "Dark Aura", "aurabreak" to "Aura Break",
+    "tabletsofruin" to "Tablets of Ruin", "swordofruin" to "Sword of Ruin", "vesselofruin" to "Vessel of Ruin", "beadsofruin" to "Beads of Ruin",
+)
+
+fun withFieldAbility(field: Field, id: String, on: Boolean): Field =
+    field.copy(fieldAbilities = if (on) field.fieldAbilities + id else field.fieldAbilities - id)
 
 /** The attacker stepper's label: the stat the move attacks with (Body Press: Defense; Foul Play: the target's Attack). */
 fun boostLabel(move: Move): String = when {

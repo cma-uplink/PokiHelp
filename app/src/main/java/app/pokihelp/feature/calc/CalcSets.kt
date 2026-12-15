@@ -1,0 +1,115 @@
+package app.pokihelp.feature.calc
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.defenseStat
+import app.pokihelp.core.domain.damage.offenseStat
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.megaTeamForm
+import app.pokihelp.feature.teams.legalSp
+import java.util.Locale
+
+/**
+ * A team slot (a Showdown paste, a usage set) as a calc side built on [base] (its status and HP stay). A base form holding its
+ * Mega Stone becomes the Mega, as the calc lists Megas. The calc's one move is [base]'s move when the set has it, else the
+ * set's first move the calc supports. Null when the species can't be used in the calc.
+ */
+fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? {
+    val species = battleSpecies(data, slot)?.takeIf { it.status == "legal" && !it.isBattleOnly } ?: return null
+    val supported = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
+    val keep = base?.moveId?.takeIf { it in supported && it in slot.moves }
+    val ability = slot.ability?.takeIf { !species.isMega && it in data.abilitiesById }
+    return (base ?: Side(species.id, Nature.HARDY, Stats.ZERO, null, null)).copy(
+        speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
+        item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
+        moveId = keep ?: slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
+        ability = ability, abilityOn = false, hits = null, boost = 0,
+        intimidate = (ability ?: defaultAbility(species)) == "intimidate",
+    )
+}
+
+/** B1: the most used real set for [side]'s Pokémon in [format], on top of [side]; null when the format has no entry for it. */
+fun metaSet(data: GameData, format: UsageFormat, side: Side): Side? =
+    TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, it, side) }
+
+/** buildState asks for both sides' top sets on every slider tick; each species' set is worked out once per format and data. */
+private object TopSetMemo {
+    private var format: UsageFormat? = null
+    private var data: GameData? = null
+    private val sets = HashMap<String, TeamSlot?>()
+
+    @Synchronized fun get(data: GameData, format: UsageFormat, speciesId: String): TeamSlot? {
+        if (format !== this.format || data !== this.data) { sets.clear(); this.format = format; this.data = data }
+        return sets.getOrPut(speciesId) { format.pokemon.firstOrNull { it.id == speciesId }?.let { topSet(it, data) } }
+    }
+}
+
+/** "Showdown ladder, Nov 2026", or "Sample" for the bundled sample file. */
+fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "Showdown ladder, ${monthText(month)}"
+
+/** [side] as a team slot for Showdown text: a Mega is its base form holding the stone, as Showdown writes it. */
+fun sideToSlot(data: GameData, side: Side): TeamSlot {
+    val species = data.speciesById.getValue(side.speciesId)
+    return TeamSlot(
+        speciesId = if (species.isMega) megaTeamForm(data, species) else species.id,
+        ability = if (species.isMega) null else abilityOf(side, species),
+        item = side.item, nature = side.nature, sp = side.sp,
+        moves = List(MOVES_PER_SLOT) { if (it == 0) side.moveId else null },
+    )
+}
+
+/** "32+ Atk" (SP, then + or - when the nature raises or lowers the stat). */
+private fun statPart(side: Side, stat: Stat): String {
+    val sign = when (stat) { side.nature.plus -> "+"; side.nature.minus -> "-"; else -> "" }
+    return "${side.sp[stat]}$sign ${stat.short}"
+}
+
+/**
+ * The calc as one line in the Smogon calc's style (SP in place of EVs), for sharing, with what changed the number:
+ * "+1 32+ Atk Life Orb Garchomp Earthquake vs. 32 HP / 32+ Def Sitrus Berry Incineroar in Sun through Reflect: 95-112 (47.5 - 56%) -- Guaranteed 2HKO".
+ * Abilities are named when they changed the result; Foul Play shows the target's Atk.
+ */
+fun calcShareText(state: CalcUiState, data: GameData): String {
+    val i = state.inputs
+    val a = i.attacker
+    val d = i.defender
+    val r = state.result
+    val f = calcField(i)
+    val effects = r.effects.mapTo(HashSet()) { it.id }
+    fun ability(view: SideView) = view.ability.takeIf { it.id in effects }?.let { " ${it.name}" }.orEmpty()
+    val foul = state.move.id in TARGET_ATTACK
+    // The stage in play: the stepper plus the defender's Intimidate, as the attacker's ability takes it (Smogon writes "-1").
+    val stage = data.movesById[a.moveId]?.let { m -> attackerBattler(data, a, m, intimidates(data, d)).boosts[offenseStat(m)] } ?: 0
+    val boost = if (foul || stage == 0) "" else if (stage > 0) "+$stage " else "$stage "
+    val aStat = if (foul) "" else "${statPart(a, offenseStat(state.move))} "
+    val aItem = a.item?.let { " ${itemName(data, it)}" }.orEmpty()
+    val dItem = d.item?.let { " ${itemName(data, it)}" }.orEmpty()
+    val dStats = "${d.sp.hp} HP / ${statPart(d, defenseStat(state.move))}" + if (foul) " / ${statPart(d, Stat.ATK)}" else ""
+    val field = buildList {
+        if (f.weather != Weather.NONE) add("in ${enumLabel(f.weather)}")
+        if (f.terrain != Terrain.NONE) add("in ${enumLabel(f.terrain)} Terrain")
+        if (f.auroraVeil) add("through Aurora Veil") else if (state.move.category == "Physical" && f.reflect) add("through Reflect")
+        else if (state.move.category == "Special" && f.lightScreen) add("through Light Screen")
+        if (f.helpingHand) add("with Helping Hand")
+        if (f.friendGuard) add("with Friend Guard")
+        (ALLY_ABILITIES + FIELD_WIDE_ABILITIES).forEach { (id, name) -> if (id in f.fieldAbilities) add("with $name") }
+        if (f.crit) add("on a critical hit")
+        if (f.doubles && state.move.target in SPREAD_TARGETS) add("(spread)")
+    }.joinToString("") { " $it" }
+    fun p(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0")
+    return "$boost$aStat${ability(state.attacker).trim().let { if (it.isEmpty()) "" else "$it " }}${aItem.trim().let { if (it.isEmpty()) "" else "$it " }}" +
+        "${state.attacker.species.name} ${state.move.name} vs. $dStats${ability(state.defender)}$dItem ${state.defender.species.name}$field: " +
+        "${r.min}-${r.max} (${p(r.minPercent)} - ${p(r.maxPercent)}%) -- ${state.verdict.text}"
+}

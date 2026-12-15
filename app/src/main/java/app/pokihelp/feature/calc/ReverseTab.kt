@@ -5,6 +5,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.DashedDivider
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import app.pokihelp.core.designsystem.Dense
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,21 +41,25 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
 
-/** The second segmented control's words for [goal]. */
-fun reverseChoices(goal: ReverseGoal): List<String> =
-    if (goal == ReverseGoal.SURVIVE) listOf("Survive 1 hit", "Survive 2 hits") else listOf("OHKO", "2HKO")
+/** The four plain questions the reverse calc answers: (goal, hits). */
+val REVERSE_QUESTIONS = listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 2, ReverseGoal.KO to 1, ReverseGoal.KO to 2)
+
+/** "How much bulk does Incineroar need to survive 2 Earthquakes?", "How much power does Garchomp need to OHKO Incineroar?" */
+fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String, defender: String): String {
+    if (goal == ReverseGoal.KO) return "How much power does $attacker need to ${if (hits == 1) "OHKO" else "${hits}HKO"} $defender?"
+    // "2 hits of Close Combat": move names don't all take a plural "s" ("Psychics", "Knock Offs").
+    val what = if (hits == 1) "1 hit of $move" else "$hits hits of $move"
+    return "How much bulk does $defender need to survive $what?"
+}
 
 /**
- * Spec 5, on the live calc. The search runs off the main thread (CalcActions.reverse); a skeleton shows meanwhile.
- * produceState cancels the running search whenever a key changes, so searches never overlap.
+ * Spec 4, on the live calc: pick a plain question; the answer is a compact table per build. The search runs off the main
+ * thread (CalcActions.reverse); produceState cancels a running search whenever a key changes, so searches never overlap.
  */
 @Composable
-internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier) {
+internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, onOpenOptimizer: (() -> Unit)? = null) {
     var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
     var hits by rememberSaveable { mutableIntStateOf(1) }
     val result by produceState<ReverseResult?>(null, state.inputs, goal, hits) {
@@ -47,13 +68,24 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         SectionCard("Reverse calc", icon = VoxelIcons.tiers) {
-            val h = headline(state.attacker.species.name, state.move.name, state.defender.species.name)
-            Text(breakAfterHyphen(h), Modifier.realName(h), style = MaterialTheme.typography.labelLarge)
-            SegmentedControl(listOf("Defender bulk", "Attacker power"), goal.ordinal, { goal = ReverseGoal.entries[it] }, Modifier.fillMaxWidth())
-            SegmentedControl(reverseChoices(goal), hits - 1, { hits = it + 1 }, Modifier.fillMaxWidth())
+            Column(Modifier.selectableGroup()) {
+                REVERSE_QUESTIONS.forEach { (g, h) ->
+                    val q = reverseQuestion(g, h, state.attacker.species.name, state.move.name, state.defender.species.name)
+                    val on = g == goal && h == hits
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { goal = g; hits = h },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        // The chosen question carries a check and medium weight; the others keep the check's room, so text lines up.
+                        if (on) PixelIcon(PixelIcons.check, null) else Spacer(Modifier.size(Dense.glyph))
+                        Text(q, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
+                    }
+                }
+            }
         }
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
+        onOpenOptimizer?.let { PixelButton("Open Spread optimizer", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars) }
     }
 }
 
@@ -67,10 +99,49 @@ private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcAct
             PixelIcon(if (r.alreadyMet) PixelIcons.check else if (r.plans.isEmpty()) PixelIcons.warn else PixelIcons.info, null)
             Text(reverseStatus(r, state.move.name, state.maxSpPerStat, state.maxSpTotal), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         }
+        r.closest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         val stat = r.stat ?: return@SectionCard
         r.plans.forEach { plan ->
-            Text(planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat), style = MaterialTheme.typography.bodyLarge)
-            PixelButton("Use this build", { actions.onApplyBuild(side, plan) }, style = PixelButtonStyle.Secondary)
+            DashedDivider()
+            PlanTable(plan, species.baseStats, state.maxSpPerStat, changed = if (r.goal == ReverseGoal.SURVIVE) setOf(Stat.HP, stat) else setOf(stat)) {
+                PixelButton("Use", { actions.onApplyBuild(side, plan) }, style = PixelButtonStyle.Secondary, spokenText = "Use: ${planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat)}")
+            }
+        }
+    }
+}
+
+/** Nature and Use on top; then SP and final stats per stat, the searched stats in medium weight. */
+@Composable
+private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set<Stat>, use: @Composable () -> Unit) {
+    val stats = statsAt50(base, plan.sp, plan.nature, maxSpPerStat)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(plan.nature.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            use()
+        }
+        // Seven columns need about 28dp each per unit of font scale; when they don't fit (320dp at 1.5) the table turns on its side.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= (7 * 28).dp * LocalDensity.current.fontScale
+            val cell = MaterialTheme.pokiType.table14
+            @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.Medium else FontWeight.Normal
+            if (wide) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified) = Row(Modifier.fillMaxWidth()) {
+                    Text(label, Modifier.weight(1.3f), style = cell, color = muted, softWrap = false)
+                    Stat.entries.forEach { st -> Text(value(st), Modifier.weight(1f), style = cell, color = color, softWrap = false, textAlign = TextAlign.End, fontWeight = weightOf(st)) }
+                }
+                line("", { it.short }, muted)
+                line("SP", { "${plan.sp[it]}" })
+                line("Stat", { "${stats[it]}" })
+            } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Stat.entries.forEach { st ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(st.short, Modifier.weight(1f), style = cell, color = muted)
+                        Text("${plan.sp[st]} SP", Modifier.weight(1f), style = cell, textAlign = TextAlign.End, fontWeight = weightOf(st))
+                        Text("${stats[st]}", Modifier.weight(1f), style = cell, textAlign = TextAlign.End, fontWeight = weightOf(st))
+                    }
+                }
+            }
         }
     }
 }

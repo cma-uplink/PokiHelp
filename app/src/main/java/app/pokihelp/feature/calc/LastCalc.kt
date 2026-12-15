@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.feature.teams.legalSp
 import kotlinx.serialization.json.Json
 
 // Own Json, as TeamsStore: defaults are written so a later change of a default never changes what a saved calc means.
@@ -19,11 +20,17 @@ private fun known(s: Side, data: GameData) = s.speciesId in data.speciesById &&
     (s.moveId == null || s.moveId in data.movesById) && (s.item == null || s.item in data.itemsById) &&
     (s.ability == null || s.ability in data.abilitiesById)
 
-/** [inputs] when every id the calc needs still exists (a gone compare side is dropped alone); else null. Ids only, so it is cheap. */
+/** [inputs] when every id the calc needs still exists (a gone compare side, foe 2 or ally is dropped alone); else null. Ids only, so it is cheap. */
 fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
     if (inputs.attacker.moveId == null || !known(inputs.attacker, data) || !known(inputs.defender, data)) return null
     val compare = inputs.compare
-    return if (compare != null && (compare.moveId == null || !known(compare, data))) inputs.copy(compare = null) else inputs
+    // A gone compare side, foe 2 or ally is dropped alone; the calc itself still opens.
+    return inputs.copy(
+        compare = compare?.takeIf { it.moveId != null && known(it, data) },
+        // Partners are only built in Doubles with a spread move, so knownInputs' build may not reach them: clamp their SP here.
+        foe2 = inputs.foe2?.takeIf { known(it, data) }?.let { it.copy(sp = legalSp(data, it.sp)) },
+        ally = inputs.ally?.takeIf { known(it, data) }?.let { it.copy(sp = legalSp(data, it.sp)) },
+    )
 }
 
 /**
@@ -32,5 +39,5 @@ fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
  */
 fun knownInputs(inputs: CalcInputs, data: GameData): CalcInputs? {
     val known = withKnownIds(inputs, data) ?: return null
-    return listOf(known, known.copy(compare = null)).distinct().firstOrNull { runCatching { buildState(it, data) }.isSuccess }
+    return listOf(known, known.copy(compare = null), known.copy(compare = null, foe2 = null, ally = null)).distinct().firstOrNull { runCatching { buildState(it, data) }.isSuccess }
 }

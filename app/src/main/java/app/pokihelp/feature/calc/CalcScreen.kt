@@ -58,6 +58,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
+import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.teams.ActionSheet
@@ -80,7 +81,7 @@ fun CalcScreen(
         factory = viewModelFactory {
             initializer {
                 val p = container.preferences
-                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory)
+                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory, usageFile = container.meta.usage)
             }
         },
     )
@@ -109,6 +110,7 @@ fun CalcScreen(
         CalcContent(
             it, vm, Modifier.weight(1f), onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
             proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
+            onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
@@ -154,17 +156,21 @@ private val TOOL_VOXEL = 20.dp
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
     // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
     // here (Damage, Reverse calc, Saved) come first, so the selected chip is always in view.
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CalcTool.entries.forEach { t ->
-            PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
+    // The help button stays put at the end while the chips scroll.
+    Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = screenPadding(), end = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CalcTool.entries.forEach { t ->
+                PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
+            }
         }
+        HelpButton(helpFor(selected))
     }
 }
 
-private enum class Picker { ATTACKER, DEFENDER, MOVE }
+private enum class Picker { ATTACKER, DEFENDER, MOVE, FOE2, ALLY }
 
 @Composable
 fun CalcContent(
@@ -179,6 +185,7 @@ fun CalcContent(
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
     initialTool: CalcTool = CalcTool.DAMAGE,
     proTools: (@Composable () -> Unit)? = null, // under the tools row; null hides it
+    onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
@@ -203,11 +210,12 @@ fun CalcContent(
         }
         proTools?.invoke()
         when (tool) {
-            CalcTool.REVERSE -> ReverseTab(state, actions, card)
+            CalcTool.REVERSE -> ReverseTab(state, actions, card, onOpenOptimizer)
             CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
             else -> {
-                state.compare?.let { CompareCard(it, actions, card) }
+                CompareCard(state, actions, card)
                 ResultCard(state, card)
+                SpreadCard(state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) }, card)
                 ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
@@ -225,6 +233,7 @@ fun CalcContent(
                         icon = if (comparing) PixelIcons.check else PixelIcons.compare,
                     )
                     PixelButton("Save", actions::onSave, icon = PixelIcons.starFilled)
+                    ShareCalcButton(actions)
                 }
                 CalcFootnote(card)
             }
@@ -234,6 +243,8 @@ fun CalcContent(
         Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
         Picker.MOVE -> MovePickerSheet(state.moves, { actions.onMove(it); picker = null }, { picker = null })
+        Picker.FOE2 -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.FOE2, it); picker = null }, { picker = null })
+        Picker.ALLY -> SpeciesPickerSheet(state.roster, { actions.onPartner(Partner.ALLY, it); picker = null }, { picker = null })
         null -> {}
     }
 }
