@@ -1,5 +1,6 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import android.provider.DocumentsContract
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -262,7 +263,7 @@ private fun SheetOptions(
     Body(if (full) "Adds nature and Stat Points to each Pokémon." else "Species, item, ability and moves: what an open team sheet shows.")
     SwitchRow("Add cheat sheet page", "Speed tiers and key calcs against the most used Pokémon.", cheat, onCheat)
     if (cheat) {
-        if (sample) SampleTag()
+        if (sample) SampleTag(label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         if (!hasThreats) HonestyNote("No meta data yet, so the speed tiers list your team only.")
         val calc = MassCalcs.create()
         if (isStubCalc(calc)) HonestyNote(calcNote(calc))
