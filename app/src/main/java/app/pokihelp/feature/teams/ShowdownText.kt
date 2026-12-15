@@ -56,9 +56,31 @@ fun parseShowdownTeam(text: String, data: GameData): ImportResult {
  * No "=== name ===" header (Showdown's single-team import box doesn't expect one), so a re-import gets a new name;
  * empty move slots are skipped, so moves move up on a round trip.
  */
-fun formatShowdownTeam(team: Team, data: GameData): String = team.slots.mapNotNull { slot ->
-    val species = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
-    buildString {
+fun formatShowdownTeam(team: Team, data: GameData): String =
+    team.slots.map { formatShowdownSet(it, data) }.filter { it.isNotEmpty() }.joinToString("\n")
+
+/** One parsed set: the slot (null when no Pokémon could be read) and plain-English notes, as [parseShowdownTeam] gives. */
+data class SetImport(val slot: TeamSlot?, val notes: List<String>)
+
+/**
+ * Reads the first set of [text] (one set, or a whole team: a "=== name ===" header is skipped) with the team importer's
+ * rules: SP from "EVs:", Megas as their base form holding the stone, unknown parts dropped with a note. A paste with more
+ * sets adds the note "Only the first Pokémon was used."
+ */
+fun parseShowdownSet(text: String, data: GameData): SetImport {
+    val blocks = text.lines().map { it.trim() }.filterNot { it.startsWith("===") }
+        .joinToString("\n").split(Regex("\n{2,}")).map { b -> b.lines().filter { it.isNotEmpty() } }.filter { it.isNotEmpty() }
+    if (blocks.isEmpty()) return SetImport(null, listOf("No Pokémon found in the text."))
+    val notes = mutableListOf<String>()
+    val slot = parseSet(blocks.first(), data, Lookup(data), notes)
+    if (blocks.size > 1) notes += "Only the first Pokémon was used."
+    return SetImport(slot, notes)
+}
+
+/** One slot as Showdown text, in the layout of [formatShowdownTeam], ending in a newline; "" when the slot has no species. */
+fun formatShowdownSet(slot: TeamSlot, data: GameData): String {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return ""
+    return buildString {
         append(species.name)
         slot.item?.let { append(" @ ").append(data.itemsById[it]?.name ?: it) }
         append('\n')
@@ -69,7 +91,7 @@ fun formatShowdownTeam(team: Team, data: GameData): String = team.slots.mapNotNu
         append(slot.nature.displayName).append(" Nature\n")
         slot.moves.filterNotNull().forEach { append("- ").append(data.movesById[it]?.name ?: it).append('\n') }
     }
-}.joinToString("\n")
+}
 
 /** Name-or-id lookups that match Showdown's spelling ("Flabébé", "flabebe", "Mr. Mime"). */
 private class Lookup(data: GameData) {
