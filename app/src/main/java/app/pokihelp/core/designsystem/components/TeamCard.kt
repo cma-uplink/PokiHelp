@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,8 +57,17 @@ fun TeamCard(
         verticalArrangement = Arrangement.spacedBy(Dense.cardGap),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            // At most two lines, so cards side by side stay alike; the card speaks the full name.
-            Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // At most two lines, so cards side by side stay alike; the placing ("· 1st") is kept and the name before it shortened.
+            // The card speaks the full name.
+            val style = MaterialTheme.pokiType.cardTitle
+            val measurer = rememberTextMeasurer()
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val w = constraints.maxWidth
+                val shown = remember(name, style, w, measurer) {
+                    shortenKeepingTail(name) { measurer.measure(it, style, constraints = Constraints(maxWidth = w)).lineCount <= 2 }
+                }
+                Text(shown, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.number22)
             trailing?.invoke()
         }
@@ -68,6 +79,19 @@ fun TeamCard(
             }
         }
     }
+}
+
+/**
+ * [name] when [fits]; else, when it ends in a " · " part (a tournament placing), the words before it cut short with "…" so
+ * that part is never cut. Without one, [name] as it is (the text ellipsizes).
+ */
+internal fun shortenKeepingTail(name: String, fits: (String) -> Boolean): String {
+    if (fits(name)) return name
+    val cut = name.lastIndexOf(" · ").takeIf { it > 0 } ?: return name
+    val words = name.substring(0, cut).split(' ')
+    val tail = name.substring(cut)
+    for (n in words.size - 1 downTo 1) words.take(n).joinToString(" ").plus("…").plus(tail).let { if (fits(it)) return it }
+    return words.first() + "…" + tail
 }
 
 @Composable

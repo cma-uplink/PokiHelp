@@ -430,6 +430,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                        foldTitles = tabs.map { it.title },
                     ) else if (route != Routes.POKEMON) {
                         val (subTitle, subIcon) = when (route) {
                             Routes.SETTINGS -> "Settings" to VoxelIcons.settings
@@ -781,12 +782,39 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Whether the tab's top bar has room for everything (all in dp): [title], search, the format toggle, the regulation and
- * Settings ([full], without the title). Without it the bar keeps the title and two actions, one control for format and
- * regulation and Settings, so it never loses the title and never fills up. Search is then Home's search field.
- */
-internal fun topBarShowsAll(width: Float, title: Float, full: Float): Boolean = width >= title + full
+/** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] lays out with these and the tests check them. */
+internal object TopBarGeometry {
+    const val FORMAT = 116f
+    const val TARGET = 48f
+    const val GAP = 4f
+    /** A 36dp tile centred in its 48dp target. */
+    const val TILE_INSET = 6f
+    /** M3's own padding at the end of the actions row. */
+    const val M3_END = 4f
+    /** M3 lays the title out 16dp in (a narrow window only draws it further left). */
+    const val TITLE_START = 16f
+    /** Room kept between the title and the first action. */
+    const val TITLE_SPARE = 16f
+
+    /** The regulation chip: its label and 10dp a side, at least a 48dp target. */
+    fun chip(labelDp: Float) = maxOf(TARGET, labelDp + 20f)
+    /** The folded control: 8dp, the label, 6dp, the 16dp chevron, 8dp; at least a 48dp target. */
+    fun control(labelDp: Float) = maxOf(TARGET, 8f + labelDp + 6f + 16f + 8f)
+    /** The gap, the Settings target and the spacer that lines its tile up with the content. */
+    fun end(pad: Float) = GAP + TARGET + maxOf(0f, pad - TILE_INSET - M3_END) + M3_END
+    fun spacer(pad: Float) = maxOf(0f, pad - TILE_INSET - M3_END)
+    fun full(pad: Float, titleDp: Float, regulationDp: Float?, search: Boolean) =
+        TITLE_START + titleDp + TITLE_SPARE + (if (search) TARGET + GAP else 0f) + FORMAT + (regulationDp?.let { GAP + chip(it) } ?: 0f) + end(pad)
+    fun narrow(pad: Float, titleDp: Float, controlLabelDp: Float) = TITLE_START + titleDp + TITLE_SPARE + control(controlLabelDp) + end(pad)
+}
+
+/** One answer per window width, from the longest tab title and with search, so all five tabs fold alike. */
+internal fun topBarFolds(widthDp: Float, pad: Float, longestTitleDp: Float, regulationDp: Float?): Boolean =
+    TopBarGeometry.full(pad, longestTitleDp, regulationDp, search = true) > widthDp
+
+/** What TalkBack hears on the folded control. */
+internal fun battleSetupSpoken(format: BattleFormat, regulation: String?): String =
+    "Battle format and regulation: " + listOfNotNull(FORMAT_TOGGLE[format.ordinal].second, regulation).joinToString(", ")
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
@@ -797,6 +825,7 @@ internal fun battleSetupLabel(format: BattleFormat, regulation: String?): String
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
     onSearch: () -> Unit, showSearch: Boolean, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
+    foldTitles: List<String> = listOf(title), // every tab's title: the fold is decided from the longest
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -805,15 +834,10 @@ private fun MainTopBar(
     var setupOpen by rememberSaveable { mutableStateOf(false) }
     fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     val pad = screenPadding()
-    val tileInset = (48.dp - Dense.iconTile) / 2 // a 36dp tile centred in its 48dp target
-    val gap = Spacing.xs // between targets: 10 to 16dp between what is seen
+    val gap = TopBarGeometry.GAP.dp // between targets: 10 to 16dp between what is seen
     BoxWithConstraints {
-        val chip = regulation?.let { gap + maxOf(48.dp, textWidth(it, type.label) + 20.dp) } ?: 0.dp
-        val search = if (showSearch) 48.dp + gap else 0.dp // Home has its own search bar, so the shell action goes
-        val showAll = topBarShowsAll(
-            maxWidth.value, (pad + textWidth(title, type.title) + 16.dp).value,
-            (search + FORMAT_WIDTH + chip + gap + 48.dp + pad - tileInset).value,
-        )
+        val longest = foldTitles.maxOf { textWidth(it, type.title).value }
+        val showAll = !topBarFolds(maxWidth.value, pad.value, longest, regulation?.let { textWidth(it, type.label).value })
         PixelTopAppBar(
             title = title,
             actions = {
@@ -833,7 +857,8 @@ private fun MainTopBar(
                     }
                 } else PixelSurface(
                     Modifier.semantics(mergeDescendants = true) {
-                        contentDescription = "Battle format and regulation: " + listOfNotNull(FORMAT_TOGGLE[format.ordinal].second, regulation).joinToString(", ")
+                        contentDescription = battleSetupSpoken(format, regulation)
+                        onClick(label = "Change battle format or open regulation") { setupOpen = true; true }
                     },
                     shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
                     shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = Dense.iconTile,
@@ -853,14 +878,14 @@ private fun MainTopBar(
                     shadow = 2.dp, onClick = onSettings, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
                 ) { PixelImage(Bitto.idle, 24.dp, null, Modifier.align(Alignment.Center)) }
                 // The tile's edge lines up with the content below (M3 adds 4dp of its own).
-                Spacer(Modifier.width((pad - tileInset - 4.dp).coerceAtLeast(0.dp)))
+                Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
             },
         )
     }
     if (setupOpen) BattleSetupSheet(format, regulation, onFormat, { setupOpen = false; onRegulation() }) { setupOpen = false }
 }
 
-private val FORMAT_WIDTH = 116.dp
+private val FORMAT_WIDTH = TopBarGeometry.FORMAT.dp
 
 @Composable
 private fun FormatToggle(format: BattleFormat, onFormat: (BattleFormat) -> Unit, modifier: Modifier) = SegmentedControl(

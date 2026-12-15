@@ -118,9 +118,12 @@ private val OWNED_GOLD = Color(0xFFFFC83D)
 private fun TrailingValue(value: String, label: String?, icon: ImageVector?, stacked: Boolean) {
     val t = MaterialTheme.pokiType
     val number: @Composable (Modifier) -> Unit = { Text(value, it, style = t.table14, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
+    // Stacked, the glyph stays beside the value, so a row with one is no taller than the others.
     if (stacked) Column(horizontalAlignment = Alignment.End) {
-        if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
-        number(Modifier)
+        Row(horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
+            number(Modifier)
+        }
         if (label != null) Text(label, style = t.label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
     } else Row(horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) PixelIcon(icon, null, size = TRAILING_ICON)
@@ -152,20 +155,33 @@ private fun rowMeasure(
 ): RowMeasure {
     fun width(s: String, st: TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width
     val styles = rowStyles(t)
-    val gapPx = with(density) { TRAILING_GAP.roundToPx() }
-    val parts = listOfNotNull(
-        with(density) { icon.roundToPx() }.takeIf { it > 0 }, trailingValue?.let { width(it, t.table14.copy(fontWeight = FontWeight.Medium)) }, trailingLabel?.let { width(it, t.label) },
-    )
     return RowMeasure(
         styles.map { width(name, it) }, styles.map { st -> nameWords(name).maxOf { width(it, st) } }, width(number.toString(), t.table14),
-        trailingPx = if (trailingValue == null) 0 else if (stacked) parts.max() else parts.sum() + gapPx * (parts.size - 1),
+        trailingPx = trailingPx(
+            with(density) { icon.roundToPx() }, trailingValue?.let { width(it, t.table14.copy(fontWeight = FontWeight.Medium)) },
+            trailingLabel?.let { width(it, t.label) }, stacked, with(density) { TRAILING_GAP.roundToPx() },
+        ),
     )
 }
 
+/** The value column's width: glyph, value and label in a row, or the label under the glyph and value when [stacked]. 0 without a value. */
+internal fun trailingPx(iconPx: Int, valuePx: Int?, labelPx: Int?, stacked: Boolean, gapPx: Int): Int {
+    if (valuePx == null) return 0
+    val withIcon = if (iconPx > 0) iconPx + gapPx + valuePx else valuePx
+    return if (stacked) maxOf(withIcon, labelPx ?: 0) else withIcon + (labelPx?.let { gapPx + it } ?: 0)
+}
+
+/** The text column's width (number, name, chips): the row less the sprite and its gap, and the value column and its gap. */
+internal fun rowTextPx(rowPx: Int, trailingPx: Int, density: Density): Int = with(density) {
+    rowPx - (Dense.listSprite + ROW_GAP).roundToPx() - if (trailingPx > 0) trailingPx + ROW_GAP.roundToPx() else 0
+}
+
+/** Room for the name: the text column less the number and the 8dp after it. */
+internal fun rowNamePx(rowPx: Int, m: RowMeasure, density: Density): Int = rowTextPx(rowPx, m.trailingPx, density) - m.numberPx - with(density) { 8.dp.roundToPx() }
+
 /** The biggest style that keeps the whole name on one line; else the biggest whose words all fit, and the name takes two lines. */
 internal fun rowStyleIndex(m: RowMeasure, rowPx: Int, density: Density): Int {
-    val gapPx = with(density) { ROW_GAP.roundToPx() }
-    val room = rowPx - with(density) { (Dense.listSprite + ROW_GAP + 8.dp).roundToPx() } - m.numberPx - if (m.trailingPx > 0) m.trailingPx + gapPx else 0
+    val room = rowNamePx(rowPx, m, density)
     return firstFitting(m.full, room).takeIf { it >= 0 } ?: firstFitting(m.widest, room).takeIf { it >= 0 } ?: m.widest.lastIndex
 }
 
