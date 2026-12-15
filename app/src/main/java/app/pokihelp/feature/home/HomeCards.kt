@@ -399,11 +399,11 @@ private fun QuickToolTile(tool: QuickTool, style: TextStyle, modifier: Modifier)
 }
 
 /**
- * A team card's width in dp: one team fills the row; more leave the next card's edge and half its first sprite in view, so
+ * A team card's width in dp: one team fills the row (up to 360dp, so a tablet keeps a card-sized card); more leave the next card's edge and half its first sprite in view, so
  * the row reads as one that scrolls.
  */
 internal fun teamCardWidth(screen: Float, pad: Float, count: Int): Float =
-    if (count == 1) screen - 2 * pad else minOf(screen - pad - Rhythm.item.value - 32f, 320f)
+    if (count == 1) minOf(screen - 2 * pad, 360f) else minOf(screen - pad - Rhythm.item.value - 32f, 320f)
 
 /** All teams in a row; the section header adds one. Loading, error and empty keep the old card's states. */
 @Composable

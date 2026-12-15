@@ -124,8 +124,8 @@ private fun MoveFilterButtons(state: DetailUiState, actions: DetailActions) {
         PixelButton(categoryLabel(cats), { sheet = "category" }, m, if (cats.isEmpty()) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, spokenText = "Filter by category, ${cats.joinToString().ifEmpty { "all" }}")
     }
     when (sheet) {
-        "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }) { actions.onMoveType(it); sheet = null }
-        "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, actions::onMoveCategory)
+        "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
+        "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
     }
 }
 

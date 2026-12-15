@@ -17,9 +17,12 @@ class HomeLayoutTest {
 
     @Test fun oneTeamFillsTheRowAndMoreLetTheNextPeek() {
         assertEquals(300f, teamCardWidth(320f, 10f, 1))
-        for ((screen, pad) in listOf(320f to 10f, 360f to 16f, 411f to 16f)) {
-            val peek = screen - pad - teamCardWidth(screen, pad, 3) - 8
-            assertTrue("$screen: $peek", peek >= 24f)
+        assertEquals(360f, teamCardWidth(800f, 16f, 1)) // a tablet keeps a card-sized card
+        for ((screen, pad) in listOf(320f to 10f, 360f to 16f, 411f to 16f, 800f to 16f)) for (count in 2..6) {
+            val w = teamCardWidth(screen, pad, count)
+            val peek = screen - pad - w - 8
+            assertTrue("$screen/$count: $peek", peek >= 24f)
+            assertTrue("$screen/$count: $w", w <= 320f)
         }
     }
 }

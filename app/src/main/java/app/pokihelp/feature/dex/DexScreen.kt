@@ -230,7 +230,7 @@ fun DexContent(
         }
         if (tight && pokemonTab) ButtonPair(rowPad) { m ->
             PixelButton("Sort: ${SORTS.first { it.first == f.sort }.second}", { sheet = FilterKind.SORT }, m, PixelButtonStyle.Secondary, spokenText = "Sort by ${SORT_SPOKEN[SORTS.indexOfFirst { it.first == f.sort }]}. Change")
-            val n = filters.size + f.pokemonTypes.size + if (f.ownedOnly) 1 else 0
+            val n = dexFilterCount(filters, f)
             PixelButton(if (n == 0) "Filters" else "Filters: $n", { sheet = FilterKind.ALL }, m, if (n == 0) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, icon = PixelIcons.plus, spokenText = if (n == 0) "Add a filter" else "Filters, $n on")
         }
         if (tight && f.tab == DexTab.MOVES) ButtonPair(rowPad) { m ->
@@ -315,8 +315,8 @@ fun DexContent(
 
     val onAddFilter: (String) -> Unit = { token -> onQuery(addFilter(f.query, token, data)); sheet = null }
     when (sheet) {
-        FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }) { onSort(it); sheet = null }
-        FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onCategory)
+        FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
+        FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
         FilterKind.ALL -> ActionSheet("Filter Pokémon", listOfNotNull(
             SheetAction("Type", PixelIcons.plus, f.pokemonTypes.joinToString().ifEmpty { null }) { sheet = FilterKind.TYPE },
             SheetAction("Stat", PixelIcons.plus, "Speed at least 100") { sheet = FilterKind.STAT },
@@ -347,6 +347,9 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 /** Which chip-bar picker is open. */
 private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, ALL }
 
+/** Filters on the Pokémon list: the query's, the picked types and Owned. */
+internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = filters.size + f.pokemonTypes.size + if (f.ownedOnly) 1 else 0
+
 /** "Category", the one picked, or how many. */
 internal fun categoryLabel(picked: List<String>): String = when (picked.size) { 0 -> "Category"; 1 -> picked[0]; else -> "Category: ${picked.size}" }
 
@@ -358,11 +361,11 @@ internal fun ButtonPair(modifier: Modifier, buttons: @Composable RowScope.(Modif
 /** A short list of choices as full-width chips, the chosen ones gold with a check. The caller decides when it closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, onPick: (T) -> Unit) = PixelBottomSheet(onDismiss) {
+internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T) -> Boolean, onDismiss: () -> Unit, single: Boolean = false, onPick: (T) -> Unit) = PixelBottomSheet(onDismiss) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
         Text(title, Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = MaterialTheme.pokiType.title)
         options.forEach { (value, label) ->
-            PixelFilterChip(label, on(value), { onPick(value) }, Modifier.fillMaxWidth())
+            PixelFilterChip(label, on(value), { onPick(value) }, Modifier.fillMaxWidth(), role = if (single) Role.RadioButton else Role.Checkbox)
         }
     }
 }

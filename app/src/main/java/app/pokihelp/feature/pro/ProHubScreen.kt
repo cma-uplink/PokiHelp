@@ -1,5 +1,6 @@
 package app.pokihelp.feature.pro
 
+import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,12 +119,14 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
         return
     }
     var pickTeam by rememberSaveable { mutableStateOf(false) }
+    val pro = LocalProMode.current // Pro mode keeps the hub tighter
+    val dense = LocalDenseTokens.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Rhythm.section),
+        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.md else Rhythm.section),
     ) {
         sections.forEach { s ->
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(if (pro) dense.headerGap else 0.dp)) {
                 SectionHeader(s.title)
                 PixelCard {
                     s.tools.forEach { tool ->
