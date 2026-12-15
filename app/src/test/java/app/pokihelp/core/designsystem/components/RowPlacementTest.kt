@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Density
 import app.pokihelp.RealData
 import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +21,15 @@ class RowPlacementTest {
     @Test fun smallestStyleWhenAWordIsTight() = assertEquals(1, rowStyleIndex(m(), 200, d))
     @Test fun noValueLeavesItsRoomToTheName() = assertEquals(0, rowStyleIndex(m(trailing = 0), 238, d))
 
+    @Test fun valueColumnWidths() {
+        assertEquals(0, trailingPx(16, null, 20, stacked = true, gapPx = 4))
+        assertEquals(30 + 4 + 20, trailingPx(0, 30, 20, stacked = false, gapPx = 4))
+        assertEquals(30, trailingPx(0, 30, 20, stacked = true, gapPx = 4))
+        // Stacked, the glyph stays beside the value (one line), so the row is no taller than its neighbours.
+        assertEquals(16 + 4 + 30, trailingPx(16, 30, null, stacked = true, gapPx = 4))
+        assertEquals(16 + 4 + 30 + 4 + 20, trailingPx(16, 30, 20, stacked = false, gapPx = 4))
+    }
+
     @Test fun theLabelGoesUnderTheValueOnlyWhenTheRowIsNarrowForItsText() {
         assertTrue(valueStacks(300f, 1.3f)) // 320dp phone, large text
         assertTrue(valueStacks(328f, 1.3f))
@@ -28,16 +38,27 @@ class RowPlacementTest {
         assertFalse(valueStacks(379f, 1.3f)) // 411dp
     }
 
-    /** Every Dex row at 320dp/1.3: the type chips stay on one line and no word of a name breaks, beside the value column. */
+    /**
+     * Every Dex row at 320dp/1.3 through the row's own geometry: the style it picks keeps every name word whole, and the type
+     * chips fit the text column on one line. Widths come from the app's fonts (px = dp at density 1).
+     */
     @Test fun dexRowsKeepTheirColumnsAtTheSmallestSize() {
-        val s = 1.3f; val chrome = ChromeMaxFontScale
-        val value = maxOf(AppFonts.jetBrains("888", 14f, s), AppFonts.departure("BST", 13f, chrome))
-        val room = 300 - 40 - 10 - 10 - value
+        val scale = 1.3f; val chrome = minOf(scale, ChromeMaxFontScale); val row = 300 // 320dp less 10dp a side
+        val stacked = valueStacks(row.toFloat(), scale)
+        fun px(w: Float) = ceil(w).toInt()
         for (p in RealData.data.species.filter { it.status == "legal" }) {
-            val chips = p.types.sumOf { AppFonts.departure(it.uppercase(), 11f, chrome) + 8.0 + 18 } + 6 * (p.types.size - 1) // 18: the type glyph
-            assertTrue("${p.name} chips $chips of $room", chips <= room)
-            val nameRoom = room - AppFonts.jetBrains("${p.num}", 14f, s) - 8
-            for (w in nameWords(p.name)) assertTrue("${p.name}: $w", AppFonts.inter(w, 14f, s) <= nameRoom)
+            val tr = trailingPx(0, px(AppFonts.jetBrains("${p.baseStats.total}", 14f, scale)), px(AppFonts.departure("BST", 13f, chrome)), stacked, 4)
+            val sizes = listOf(15f, 14f) // rowStyles: the card title, then 14sp SemiBold
+            val m = RowMeasure(
+                full = sizes.map { px(AppFonts.inter(p.name, it, scale)) },
+                widest = sizes.map { sp -> nameWords(p.name).maxOf { px(AppFonts.inter(it, sp, scale)) } },
+                numberPx = px(AppFonts.jetBrains("${p.num}", 14f, scale)), trailingPx = tr,
+            )
+            val style = rowStyleIndex(m, row, d)
+            assertTrue("${p.name}: a word breaks", m.widest[style] <= rowNamePx(row, m, d))
+            // Chip: the label, 4dp padding a side (narrow), a 1dp border, and room for a type glyph: an upper bound.
+            val chips = p.types.sumOf { px(AppFonts.departure(it.uppercase(), 11f, chrome)) + 10 + 18 } + 6 * (p.types.size - 1)
+            assertTrue("${p.name} chips $chips", chips <= rowTextPx(row, tr, d))
         }
     }
 }

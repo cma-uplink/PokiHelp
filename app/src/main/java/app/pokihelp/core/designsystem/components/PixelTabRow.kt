@@ -1,5 +1,9 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.PixelLines
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -56,6 +60,7 @@ import app.pokihelp.core.designsystem.selectFeedback
 private val TAB_PAD = 16.dp
 /** The least padding beside a tab's word before the row has to scroll. */
 private val TAB_PAD_MIN = 6.dp
+private val FADE = 16.dp
 
 /** True when the tabs fit without scrolling: equal widths of the widest tab, or (scrollable) natural widths plus [edgePx] each side. */
 internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boolean, edgePx: Float): Boolean = when {
@@ -66,12 +71,12 @@ internal fun tabsFit(availablePx: Float, naturalPx: List<Float>, scrollable: Boo
 
 /**
  * Widths that show every tab without scrolling when the full padding does not fit: each word plus an equal share of the
- * leftover width, or null when that share is under [minPadPx] a side.
+ * leftover width, or null (scroll) when that share is under [minPadPx] a side or a tab would be under [minTabPx].
  */
-internal fun squeezedTabs(availablePx: Float, textPx: List<Float>, minPadPx: Float): List<Float>? {
+internal fun squeezedTabs(availablePx: Float, textPx: List<Float>, minPadPx: Float, minTabPx: Float = 0f): List<Float>? {
     if (textPx.isEmpty() || availablePx.isInfinite()) return null
     val share = (availablePx - textPx.sum()) / textPx.size
-    return if (share < 2 * minPadPx) null else textPx.map { it + share }
+    return if (share < 2 * minPadPx || textPx.min() + share < minTabPx) null else textPx.map { it + share }
 }
 
 /**
@@ -115,7 +120,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
         val natural = textPx.map { with(density) { maxOf(48.dp.toPx(), it + 2 * TAB_PAD.toPx()) } }
         val avail = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY
         val fits = tabsFit(avail, natural, scrollable, with(density) { 16.dp.toPx() })
-        val squeezed = if (fits) null else squeezedTabs(avail, textPx, with(density) { TAB_PAD_MIN.toPx() })
+        val squeezed = if (fits) null else squeezedTabs(avail, textPx, with(density) { TAB_PAD_MIN.toPx() }, with(density) { 48.dp.toPx() })
         CompositionLocalProvider(LocalRippleConfiguration provides null) { // no rounded ripple on pixel chrome
             if (squeezed != null) Column { PixelTabs(tabs, selected, onSelect, Modifier.fillMaxWidth()) { i -> Modifier.weight(squeezed[i]) }; divider() }
             else if (!fits) ScrollingTabs(tabs, natural, selected, onSelect, divider)
@@ -168,13 +173,21 @@ private fun ScrollingTabs(tabs: List<String>, naturalPx: List<Float>, selected: 
         else requesters.getOrNull(selected)?.bringIntoView()
     }
     Column {
-        Box {
-            PixelTabs(tabs, selected, onSelect, Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp)) { i ->
-                Modifier.bringIntoViewRequester(requesters[i]).width(with(density) { naturalPx[i].toDp() })
+        // The chevron sits beside the scroller, not over it, and a short fade ends the scroller, so no letter is sliced by
+        // a hard edge and nothing hidden stays under the chevron.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                PixelTabs(tabs, selected, onSelect, Modifier.fillMaxWidth().horizontalScroll(scroll).padding(start = 16.dp)) { i ->
+                    Modifier.bringIntoViewRequester(requesters[i]).width(with(density) { naturalPx[i].toDp() })
+                }
+                if (scroll.canScrollForward) Box(
+                    Modifier.align(Alignment.CenterEnd).height(48.dp).width(FADE)
+                        .background(Brush.horizontalGradient(listOf(c.background.copy(alpha = 0f), c.background))),
+                )
             }
-            // Opaque, so the tab behind it ends at the chevron instead of at a cut letter. Taps go through to that tab.
-            if (scroll.canScrollForward) Box(Modifier.align(Alignment.CenterEnd).height(48.dp).width(28.dp).background(c.background), contentAlignment = Alignment.Center) {
-                PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
+            // Always 28dp wide, so the scroller's width never changes as the chevron comes and goes.
+            Box(Modifier.size(28.dp, 48.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                if (scroll.canScrollForward) PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
             }
         }
         divider()

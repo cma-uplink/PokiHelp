@@ -1,5 +1,7 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.Dense
 import androidx.compose.material3.MaterialTheme
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Arrangement
@@ -22,14 +24,14 @@ import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /**
  * Screen section header: optional voxel identity icon, then the eyebrow style in caps (chrome, clamped at 1.15x); one TalkBack
- * heading; [Rhythm.header] below. Wraps at words, never truncates. [trailing] is the section's one small action, at the end of
+ * heading; [Rhythm.header] below (Pro mode: [Dense.headerGap]). Wraps at words, never truncates. [trailing] is the section's one small action, at the end of
  * the row. Put it and its content in one Column, so a list's own spacing does not add to the gap.
  */
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, trailing: (@Composable () -> Unit)? = null) =
     Row(
         // A 48dp action target already carries 6dp of air under its 36dp tile.
-        modifier.then(if (trailing != null) Modifier.fillMaxWidth() else Modifier).padding(bottom = if (trailing == null) Rhythm.header else Rhythm.header - 6.dp),
+        modifier.then(if (trailing != null) Modifier.fillMaxWidth() else Modifier).padding(bottom = (if (LocalProMode.current) Dense.headerGap else Rhythm.header) - if (trailing == null) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Row(
