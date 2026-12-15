@@ -327,13 +327,15 @@ class CalcViewModelTest {
         vm.onCompare()
         vm.onMove("dragonclaw")
         assertEquals("earthquake", vm.state.value!!.inputs.compare!!.moveId)
-        assertEquals(2, vm.state.value!!.compare!!.size)
+        val view = vm.compare(vm.state.value!!.inputs)!!
+        assertEquals(listOf("Earthquake", "Dragon Claw"), listOf(view.a, view.b).map { it.move.name })
         vm.onSwapCompare()
         assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
         assertEquals("dragonclaw", vm.state.value!!.inputs.compare!!.moveId)
         vm.onCloseCompare()
         assertNull(vm.state.value!!.inputs.compare)
-        assertNull(vm.state.value!!.compare)
+        assertNull(vm.state.value!!.inputs.compareField)
+        assertNull(vm.compare(vm.state.value!!.inputs))
         vm.onCompare()
         vm.onCompare() // the button reads as on, so a second tap turns Compare off
         assertNull(vm.state.value!!.inputs.compare)

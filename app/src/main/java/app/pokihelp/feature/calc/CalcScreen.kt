@@ -239,7 +239,7 @@ fun CalcContent(
                 // Density pass: both at their own width (were two half-screen tiles), Save stays the primary look.
                 Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // On: the selected look (gold, check); a tap closes Compare.
-                    val comparing = state.compare != null
+                    val comparing = state.inputs.compare != null
                     PixelButton(
                         "Compare", actions::onCompare, Modifier.semantics { selected = comparing },
                         style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,

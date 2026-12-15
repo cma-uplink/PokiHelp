@@ -84,6 +84,10 @@ data class Side(
 /** The status in force; older saved calcs only had the attacker's burn flag. */
 val Side.effectiveStatus: Status get() = if (status == Status.NONE && burned) Status.BURN else status
 
+/** The field A was pinned on in Compare. Its Doubles flag is ignored: the format is app-wide. */
+@Serializable
+data class PinnedField(val field: Field, val tailwind: Boolean = false, val trickRoom: Boolean = false)
+
 @Serializable
 data class CalcInputs(
     val attacker: Side,
@@ -94,6 +98,7 @@ data class CalcInputs(
     val compare: Side? = null,      // Compare: the pinned attacker A; the live attacker is B
     val foe2: Side? = null,         // Doubles spread moves: the defender's partner (kept as the last one used)
     val ally: Side? = null,         // Doubles spread moves that hit allies: the attacker's partner
+    val compareField: PinnedField? = null, // Compare: the field A was pinned on; null (older saves) = the live field
 )
 
 data class SideView(
@@ -103,11 +108,6 @@ data class SideView(
 data class MoveOption(val move: Move, val supported: Boolean)
 data class ItemOption(val id: String?, val name: String, val minPercent: Double, val maxPercent: Double, val verdict: String)
 data class Verdict(val text: String, val kind: VerdictKind)
-
-/** One side of Compare: who attacks with what, and the result against the live defender. */
-data class CompareLine(
-    val label: String, val attacker: String, val move: String, val range: String, val badge: String, val kind: VerdictKind,
-)
 
 /** A doubles spread move's hit on the other foe or on the ally. */
 data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind)
@@ -136,7 +136,6 @@ data class CalcUiState(
     val hitRange: HitRange?, // null for one-hit moves; fixed two-hit moves have min == max, so the stepper shows only when min < max
     val hits: Int,
     val speedLine: String,
-    val compare: List<CompareLine>?, // A then B; null when Compare is off
     val hitsRandom: Boolean = false,      // a 2–5 hit move left on Showdown's odds
     val accuracyLine: String? = null,     // "With 90% accuracy: 63% to 2HKO"
     val applied: String? = null,          // "Applied: Tough Claws ×1.3, Life Orb ×1.3"
@@ -147,7 +146,6 @@ data class CalcUiState(
     val setterNote: String? = null,       // "Drought sets Sun"
     val spread: List<SpreadLine>? = null, // doubles spread move: foe 2 (and the ally) rows; null otherwise
     val hitsAlly: Boolean = false,        // the spread move hits the user's ally too (Earthquake, Surf, Discharge)
-    val compareView: CompareView? = null, // the Compare card: columns, verdict, differences
     val attackerSpeed: Int = 0,           // final Speed, Tailwind and Scarf counted
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
@@ -456,7 +454,7 @@ fun defaultInputs(data: GameData): CalcInputs {
 
 /** Compare is closed: its pinned attacker was set up against the old defender. */
 fun swapSides(inputs: CalcInputs): CalcInputs = if (inputs.defender.moveId == null) inputs
-    else inputs.copy(attacker = inputs.defender, defender = inputs.attacker, compare = null, foe2 = inputs.ally, ally = inputs.foe2)
+    else inputs.copy(attacker = inputs.defender, defender = inputs.attacker, compare = null, compareField = null, foe2 = inputs.ally, ally = inputs.foe2)
 
 /** [side] with no status the game blocks for its types and ability (a Fire type can't stay burned). */
 fun withLegalStatus(side: Side, data: GameData): Side {
@@ -467,7 +465,7 @@ fun withLegalStatus(side: Side, data: GameData): Side {
 /** Every side of [inputs] through [withLegalStatus]. */
 fun withLegalStatuses(inputs: CalcInputs, data: GameData): CalcInputs = inputs.copy(
     attacker = withLegalStatus(inputs.attacker, data), defender = withLegalStatus(inputs.defender, data),
-    foe2 = inputs.foe2?.let { withLegalStatus(it, data) }, ally = inputs.ally?.let { withLegalStatus(it, data) },
+    compare = inputs.compare?.let { withLegalStatus(it, data) }, foe2 = inputs.foe2?.let { withLegalStatus(it, data) }, ally = inputs.ally?.let { withLegalStatus(it, data) },
 )
 
 private fun stripItems(physical: Boolean): List<String?> =
@@ -502,19 +500,10 @@ fun buildState(
     }
     // Display only (Weather Ball in Rain reads "Water · 100 BP"); the engine always gets the data move.
     val move = resolveMove(raw, attackerBattler(data, a, raw, intimidates(data, d)), defender, battleField(data, inputs))
-    fun compareLine(label: String, side: Side): CompareLine {
-        val r = damageOf(data, inputs, side)
-        val k = koOf(r, sitrus)
-        return CompareLine(
-            label, data.speciesById.getValue(side.speciesId).name, data.movesById.getValue(side.moveId!!).name,
-            formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind,
-        )
-    }
     // Intimidate is a stat stage, not an engine effect: it is listed when it changed the rolls (a blocking ability leaves them alone).
     val intimidated = intimidateEffect(aAbility, raw).takeIf {
         intimidates(data, d) && damageOf(data, inputs.copy(defender = d.copy(intimidate = false))).hits.map { it.rolls } != result.hits.map { it.rolls }
     }
-    val compare = inputs.compare?.let { listOf(compareLine("A", it), compareLine("B", a)) }
     val doubles = inputs.field.doubles
     val spreadMove = doubles && raw.target in SPREAD_TARGETS
     val hitsAlly = spreadMove && raw.target == "allAdjacent"
@@ -561,7 +550,6 @@ fun buildState(
             aSpecies.name, aSpeed, dSpecies.name, sideSpeed(data, inputs, d, false),
             raw.priority, false, inputs.trickRoom,
         ),
-        compare = compare,
         hitsRandom = a.hits == null && result.counts.size > 1 && raw.id !in MULTI_ACCURACY,
         accuracyLine = accuracyLine(result, ko, sitrus),
         applied = appliedLine(data, result, intimidated),
@@ -570,17 +558,11 @@ fun buildState(
                 .takeIf { it.isNotEmpty() }?.joinToString(" and ") { abilityById(data, it).name }?.let { "$it: not in Champions yet" },
         ) + notLegal).takeIf { it.isNotEmpty() }?.joinToString("\n"),
         attackerToggle = abilityToggle(aAbility),
-        counter = when {
-            raw.id == "ragefist" -> Counter.TIMES_HIT
-            raw.id in setOf("storedpower", "powertrip") -> Counter.RAISES
-            raw.id == "lastrespects" || aAbility == "supremeoverlord" -> Counter.FAINTED
-            else -> null
-        },
+        counter = counterFor(raw.id, aAbility),
         allAbilities = data.abilities,
         setterNote = setterNote(data, inputs),
         spread = spread,
         hitsAlly = hitsAlly,
-        compareView = compareView(data, inputs),
         attackerSpeed = aSpeed,
         metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
         meta = format?.let { f ->
@@ -591,6 +573,14 @@ fun buildState(
 }
 
 fun abilityById(data: GameData, id: String): Ability = data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, "")
+
+/** The count input this move or ability uses, or null. */
+fun counterFor(moveId: String?, ability: String): Counter? = when {
+    moveId == "ragefist" -> Counter.TIMES_HIT
+    moveId == "storedpower" || moveId == "powertrip" -> Counter.RAISES
+    moveId == "lastrespects" || ability == "supremeoverlord" -> Counter.FAINTED
+    else -> null
+}
 
 /** What the count input under More conditions reads for [counter]. */
 fun counterValue(side: Side, counter: Counter): Int = when (counter) {
