@@ -15,7 +15,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
+import app.pokihelp.core.domain.replay.replayIdOf
+import app.pokihelp.feature.replay.REPLAY_READY
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -109,9 +112,12 @@ internal fun incomingText(action: String?, flags: Int, extraText: () -> CharSequ
     }.getOrNull()
 }
 
-/** Hands each incoming text to [handle] once, clearing it so no other collector (or a later one) sees it again. */
+/**
+ * Hands each incoming text to [handle] once, clearing it so no other collector (or a later one) sees it again. Showdown replay
+ * links are left for the shell, which opens replay review once [REPLAY_READY].
+ */
 suspend fun consumeIncoming(incoming: MutableStateFlow<String?>, handle: (String) -> Unit) =
-    incoming.filterNotNull().collect { incoming.value = null; handle(it) }
+    incoming.filterNotNull().filter { !(REPLAY_READY && replayIdOf(it) != null) }.collect { incoming.value = null; handle(it) }
 
 sealed interface PasteFetch {
     data class Text(val text: String) : PasteFetch

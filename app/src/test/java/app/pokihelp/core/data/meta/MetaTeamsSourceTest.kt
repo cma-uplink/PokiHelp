@@ -1,0 +1,72 @@
+package app.pokihelp.core.data.meta
+
+import app.pokihelp.core.data.meta.MetaFixtures.team
+import app.pokihelp.core.data.meta.MetaFixtures.tournament
+import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
+import app.pokihelp.core.data.sample.MetaSample
+import app.pokihelp.core.data.sample.MetaTeam
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MetaTeamsSourceTest {
+    private val sample = MetaSample("Sample", "Reg M-D", listOf(MetaTeam("Sun", emptyList()), MetaTeam("Rain", emptyList())))
+
+    @Test fun sampleOrMissingFileFallsBackToTheSampleTeams() {
+        listOf(null, tournamentFile(label = "Sample"), tournamentFile(tournaments = emptyList())).forEach { f ->
+            val (teams, info) = brainMetaTeams(f, sample)
+            assertEquals(listOf("Sun", "Rain"), teams.map { it.name })
+            assertTrue(info.isSample)
+            assertEquals("Sample", info.label)
+        }
+        assertEquals(emptyList<MetaTeam>(), brainMetaTeams(null, null).first)
+    }
+
+    @Test fun topFourOfTheThreeBiggestEventsComeFirstThenByPlacingThenPlayers() {
+        val five = (1..6).map { team(it, "s$it") }
+        val f = tournamentFile(tournaments = listOf(
+            tournament("small", 8, teams = listOf(team(1, "x"))),
+            tournament("big", 128, teams = five),
+            tournament("mid", 64, teams = five.take(5)),
+            tournament("third", 32, teams = five.take(2)),
+        ))
+        val (teams, info) = brainMetaTeams(f, sample)
+        assertEquals(
+            listOf(
+                "1st · Cup big", "1st · Cup mid", "1st · Cup third", "2nd · Cup big", "2nd · Cup mid", "2nd · Cup third",
+                "3rd · Cup big", "3rd · Cup mid", "4th · Cup big", "4th · Cup mid",
+                "1st · Cup small", "5th · Cup big", // then by placing: small's 1st beats the 5ths
+            ),
+            teams.map { it.name },
+        )
+        assertFalse(info.isSample)
+        assertEquals("Tournament", info.label)
+        assertEquals(12, info.teams)
+    }
+
+    @Test fun copyLinesFollowTheSource() {
+        val real = MetaSourceInfo("Tournament", false, "", 12)
+        assertEquals("Meta threats use sample teams", metaThreatsLine(SampleMetaSource))
+        assertEquals("Meta threats use 12 tournament teams", metaThreatsLine(real))
+        assertEquals("Their builds: tournament sets when known, otherwise a typical build.", theirBuildsLine(real))
+        assertEquals("Their builds: sample sets when known, otherwise a typical build.", theirBuildsLine(SampleMetaSource))
+        assertEquals("How your team does against 12 top tournament teams from Limitless.", metaCheckIntro(real))
+        assertEquals("How your team does against sample teams. These are examples, not real usage.", metaCheckIntro(SampleMetaSource))
+    }
+
+    @Test fun teamsWithUnknownIdsOrBadBuildsAreNotUsable() {
+        val data = app.pokihelp.RealData.data
+        val ok = app.pokihelp.core.data.TeamSlot("garchomp", "roughskin", "lifeorb", sp = app.pokihelp.core.data.Stats(2, 32, 0, 0, 0, 32), moves = listOf("earthquake", null, null, null))
+        assertTrue(usableMetaTeam(MetaTeam("a", listOf(ok, app.pokihelp.core.data.TeamSlot())), data))
+        listOf(
+            ok.copy(speciesId = "missingno"), ok.copy(item = "notanitem"), ok.copy(ability = "notanability"), ok.copy(moves = listOf("earthquake", "x", null, null)),
+            ok.copy(moves = List(5) { "earthquake" }), ok.copy(sp = app.pokihelp.core.data.Stats(33, 0, 0, 0, 0, 0)), ok.copy(sp = app.pokihelp.core.data.Stats(32, 32, 32, 0, 0, 0)),
+        ).forEach { assertFalse(it.toString(), usableMetaTeam(MetaTeam("b", listOf(it)), data)) }
+        assertFalse(usableMetaTeam(MetaTeam("seven", List(7) { ok }), data))
+    }
+
+    @Test fun ordinals() {
+        assertEquals(listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"), listOf(1, 2, 3, 4, 11, 12, 13, 21, 22).map(::ordinal))
+    }
+}

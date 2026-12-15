@@ -144,6 +144,8 @@ class TeamEditorViewModel(
     format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     private val history: TeamHistoryRecorder = NoTeamHistory,
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
+    private val threatIdsFor: (doubles: Boolean) -> List<String> = { threatIds }, // pro tools: real usage order per format
+    threatRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads threatIdsFor
 ) : ViewModel(), TeamEditorActions {
     private val undo = TeamUndo()
     val canUndo: StateFlow<Boolean> = undo.canUndo
@@ -154,7 +156,7 @@ class TeamEditorViewModel(
     val state: StateFlow<TeamEditorScreenState> = _state.asStateFlow()
 
     /** False when the data has none of the threat ids: the report then hides the card rather than load forever. */
-    val hasThreats: Boolean = threatIds.any { it in data.speciesById }
+    val hasThreats: Boolean = (threatIdsFor(true) + threatIdsFor(false)).any { it in data.speciesById }
 
     /**
      * Meta threats for the report, null until the first result. Recomputed on a background thread once edits settle (a slider drag
@@ -163,8 +165,9 @@ class TeamEditorViewModel(
     val threats: StateFlow<List<ThreatSummary>?> = combine(
         _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged().debounce(THREAT_DEBOUNCE_MS),
         format.catch { emit(BattleFormat.DOUBLES) },
-    ) { slots, f -> slots to (f == BattleFormat.DOUBLES) }
-        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIds, doubles) { ensureActive() } } }
+        threatRefresh.catch { emit(Unit) },
+    ) { slots, f, _ -> slots to (f == BattleFormat.DOUBLES) }
+        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIdsFor(doubles), doubles) { ensureActive() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val items = data.items.sortedBy { it.name }
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)

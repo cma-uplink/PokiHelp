@@ -49,6 +49,23 @@ class BrainHubTest {
         assertEquals(listOf(OwnedEntry("garchomp")), second.context.owned)
     }
 
+    @Test fun aNewMetaTeamsListGivesANewBrain() = runBlocking {
+        val teams = MutableStateFlow(meta)
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), teams)
+        val two = async { hub.brains(data).take(2).toList() }
+        while (teams.subscriptionCount.value == 0) yield()
+        teams.value = listOf(MetaTeam("1st · Cup", emptyList()))
+        val (first, second) = two.await()
+        assertEquals(meta, first.context.metaTeams)
+        assertEquals(listOf("1st · Cup"), second.context.metaTeams.map { it.name })
+    }
+
+    @Test fun metaTeamsTheDataCantUseAreDropped() = runBlocking {
+        val bad = MetaTeam("Bad", listOf(app.pokihelp.core.data.TeamSlot("missingno")))
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta + bad))
+        assertEquals(meta, hub.brains(data).first().context.metaTeams)
+    }
+
     @Test fun failingSourcesFallBackToDoublesAndNoMetaTeams() = runBlocking {
         val hub = BrainHub(
             flowOf(CollectionState(emptyList(), error = true)),

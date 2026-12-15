@@ -32,12 +32,18 @@ The user picked these on 2026-12-14. Each release is a set of features. Every fe
   - QR share.
 
 ## Release D: meta, data and news
-- Real usage stats in the Meta tab.
+- Real usage stats in the Meta tab: delivered by Release I (0.13.0).
 - Real events and gift codes, and real patch notes, replacing the samples.
 - A "What's new" sheet after a data update.
 - Regulation alerts.
 - Notifications, off by default: new data, app updates and a quiz reminder.
 - Data update control: last updated, Check now and Wi-Fi only.
+
+## Release I: Pro tools
+Spec: `docs/superpowers/specs/2026-12-15-pokihelp-pro-tools-design.md`. Built behind flags; a tool ships when its flag flips.
+- 0.13.0 "Real meta": Meta tab with real usage (Smogon / Pokémon Showdown ladder stats), movers, top tournament teams you can copy and a threat watchlist; real usage on Pokémon pages; the team brain's meta check and threats use tournament teams.
+- 0.14.0 "Prep lab": spread optimizer, vs the meta (mass calc), KO odds over two turns, pro drills, team sheet and cheat sheet.
+- 0.15.0 "Battle and ranked": battle tracker with set prediction, live calcs and turn ideas, Bo3 notes; replay review; match log, stats and season goals; pro mode.
 
 ## Release E: learning and fun
 - First-run setup: format, favourites, sounds and haptics.
@@ -76,4 +82,5 @@ The rule is to ask before adding any library.
 - QR scanning: a camera barcode library (ML Kit or ZXing). Approved by the user on 2026-12-14. QR showing is drawn in our own code.
 
 ## Data sources to research
-- Real usage stats, events, gift codes and patch notes need a public, allowed source for Pokémon Champions. The user chose research first: find a source and report it before building. Until a source is found, these keep the "Sample" label.
+- Usage stats: found (Smogon monthly stats for the Champions formats, and Limitless tournament results); see Release I.
+- Events, gift codes and patch notes need a public, allowed source for Pokémon Champions. The user chose research first: find a source and report it before building. Until a source is found, these keep the "Sample" label.

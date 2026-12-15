@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -161,7 +162,7 @@ private fun optionLabel(m: Double) = "×" + when (m) { 0.25 -> "¼"; 0.5 -> "½"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, modifier: Modifier = Modifier) {
+fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, modifier: Modifier = Modifier, onDrills: (() -> Unit)? = null) {
     PixelCard(modifier) {
             Text(
                 buildAnnotatedString {
@@ -219,6 +220,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                 }
                 Text(quiz.explanation, style = MaterialTheme.typography.bodyMedium)
             }
+            onDrills?.let { PixelButton("Pro drills", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.bolt) }
     }
 }
 

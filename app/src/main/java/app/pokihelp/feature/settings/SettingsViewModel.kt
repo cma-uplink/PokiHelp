@@ -36,6 +36,8 @@ class SettingsViewModel(
     fun setHaptics(v: Boolean) { viewModelScope.launch { prefs.setHaptics(v) } }
     fun setSounds(v: Boolean) { viewModelScope.launch { prefs.setSounds(v) } }
     fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
+    fun setProMode(v: Boolean) { viewModelScope.launch { prefs.setProMode(v) } }
+    fun setShowdownName(v: String) { viewModelScope.launch { prefs.setShowdownName(v) } }
     fun downloadPicturesNow() = downloadPictures()
 
     /** Forced check from the Settings button; the outcome goes out on [messages]. */

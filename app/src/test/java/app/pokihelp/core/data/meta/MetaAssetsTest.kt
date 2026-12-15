@@ -1,0 +1,58 @@
+package app.pokihelp.core.data.meta
+
+import app.pokihelp.RealData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The bundled meta files decode, have no problems and only use ids in champions.json (PT1's real files must pass too). */
+class MetaAssetsTest {
+    private val data = RealData.data
+    private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+    private val tours = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+
+    @Test fun filesDecodeWithoutProblems() {
+        assertEquals(emptyList<String>(), usageProblems(usage))
+        assertEquals(emptyList<String>(), tournamentProblems(tours))
+    }
+
+    @Test fun everyUsageIdIsInTheData() {
+        listOfNotNull(usage.doubles, usage.singles).flatMap { it.pokemon }.forEach { m ->
+            assertTrue(m.id, m.id in data.speciesById)
+            m.base?.let { assertTrue(it, it in data.speciesById) }
+            m.items.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.itemsById) }
+            m.abilities.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
+            m.moves.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.movesById) }
+            m.teammates.forEach { assertTrue(it.id, it.id in data.speciesById) }
+        }
+    }
+
+    @Test fun everyTournamentSlotIdIsInTheData() {
+        tours.tournaments.flatMap { it.teams }.flatMap { it.slots }.forEach { s ->
+            s.speciesId?.let { assertTrue(it, it in data.speciesById) }
+            s.item?.let { assertTrue(it, it in data.itemsById) }
+            s.ability?.let { assertTrue(it, it in data.abilitiesById) }
+            s.moves.filterNotNull().forEach { assertTrue(it, it in data.movesById) }
+        }
+    }
+
+    /** PT0's Sample fixtures, kept as test resources: labelled, version 0 (any real file beats them), every entry resolves. */
+    @Test fun sampleFixturesAreLabelledAndEveryEntryResolves() {
+        val usage = parseUsageFile(File("src/test/resources/meta/sample_usage.json").readText())
+        val tours = parseTournamentFile(File("src/test/resources/meta/sample_tournaments.json").readText())
+        assertEquals(SAMPLE_LABEL, usage.label)
+        assertEquals(SAMPLE_LABEL, tours.label)
+        assertEquals("fixtures must lose to any real file", 0L, usage.version)
+        assertEquals("fixtures must lose to any real file", 0L, tours.version)
+        val f = usage.doubles!!
+        assertEquals(f.pokemon.size, threatSets(f, data, 100).size)
+        assertTrue(movers(f).map { it.kind }.containsAll(Mover.entries))
+        assertTrue(tours.tournaments.size in 2..3)
+    }
+
+    @Test fun bundledFilesAreNewerThanTheSampleFixtures() {
+        if (usage.label == SAMPLE_LABEL) return
+        assertTrue(usage.version > 0 && tours.version > 0)
+    }
+}

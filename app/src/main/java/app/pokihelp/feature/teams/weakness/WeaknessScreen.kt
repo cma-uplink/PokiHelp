@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,7 +208,8 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     val move = data.movesById[use.moveId]?.name ?: use.moveId
     val title = "${threat?.name ?: use.threat.speciesId.orEmpty()} · $move"
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SpeciesRow(threat, title, "$title, from the ${use.metaTeamName} sample team", threat?.let { { onOpenPokemon(it.id) } }, sub = "${use.metaTeamName} sample team")
+        val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
+        SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
         // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken). On a narrow
         // screen or a large font the badge and range drop under the name, so the name never breaks letter by letter.

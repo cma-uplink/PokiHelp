@@ -1,0 +1,33 @@
+package app.pokihelp.core.data.pro
+
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TeamHashTest {
+    private val PINNED = "dde498fe7bfa" // SHA-1 of the canonical projection, worked out by hand
+    private val chomp = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
+    private val incin = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL)
+
+    @Test fun stableTwelveHexChars() {
+        val h = teamHash(listOf(chomp, incin))
+        assertEquals(h, teamHash(listOf(chomp.copy(), incin.copy())))
+        assertTrue(Regex("[0-9a-f]{12}").matches(h))
+    }
+
+    /** Pinned: a stored record's hash must never change (a new TeamSlot field, a Json setting) or team versions split. */
+    @Test fun hashIsPinned() {
+        assertEquals(PINNED, teamHash(listOf(chomp, incin)))
+    }
+
+    @Test fun orderAndContentChangeTheHash() {
+        val h = teamHash(listOf(chomp, incin))
+        assertNotEquals(h, teamHash(listOf(incin, chomp)))
+        assertNotEquals(h, teamHash(listOf(chomp.copy(item = "choicescarf"), incin)))
+        assertNotEquals(h, teamHash(listOf(chomp, incin, TeamSlot()))) // empty slots count
+    }
+}

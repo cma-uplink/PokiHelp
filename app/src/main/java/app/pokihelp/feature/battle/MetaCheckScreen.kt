@@ -1,5 +1,7 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.data.meta.metaCheckIntro
+import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,8 +47,6 @@ import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.LocalAppContainer
 
-const val META_INTRO = "How your team does against sample teams. These are examples, not real usage."
-
 /** H13, route META_CHECK. */
 @Composable
 fun MetaCheckScreen(data: GameData, teamId: String, onPlan: (teamId: String, metaIndex: Int) -> Unit) {
@@ -76,7 +76,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         item {
             SectionCard("Meta check", icon = VoxelIcons.meta, trailing = { SampleTag() }) {
                 state.team?.let { Text(it.name.ifBlank { "Untitled team" }, style = MaterialTheme.typography.titleMedium) }
-                Text(META_INTRO, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
                 else Text(state.summary, style = MaterialTheme.pokiType.cardTitle)
             }
@@ -100,7 +100,7 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
     }
     SectionCard(null, modifier) {
         // The action sits on the name row as a compact button (density pass: six big primary buttons were heavy).
-        ActionRow("Plan", { onPlan(m.index) }, spokenButton = "Plan this battle against ${m.team.name}, sample", below = {
+        ActionRow("Plan", { onPlan(m.index) }, spokenButton = "Plan this battle against ${m.team.name}, ${LocalMetaSource.current.label.lowercase()}", below = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     m.team.slots.forEach { s ->

@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.CollectionState
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -25,7 +26,8 @@ class BrainHub(owned: Flow<CollectionState>, format: Flow<BattleFormat>, metaTea
 
     /** A brain for [data]; a new one when the owned list or format changes. Shared per data version (latest only). */
     fun brains(data: GameData): Flow<TeamBrain> =
-        inputs.map { (owned, doubles, meta) -> brainFor(BrainContext(data, doubles, owned, meta)) }.distinctUntilChanged()
+        // Downloaded teams with ids or builds this data can't use are dropped here, where the data is known.
+        inputs.map { (owned, doubles, meta) -> brainFor(BrainContext(data, doubles, owned, meta.filter { usableMetaTeam(it, data) })) }.distinctUntilChanged()
 
     /** The last brain is reused while its context is the same, so screens share one brain and its lazy caches. */
     private fun brainFor(ctx: BrainContext): TeamBrain = synchronized(this) {

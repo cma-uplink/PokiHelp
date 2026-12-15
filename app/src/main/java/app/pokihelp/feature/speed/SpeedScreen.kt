@@ -1,5 +1,8 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.promode.ProSwitchBar
+import app.pokihelp.ui.Routes
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.components.realName
@@ -86,11 +89,14 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.ui.LocalAppContainer
 
 @Composable
-fun SpeedScreen(data: GameData, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}) {
+fun SpeedScreen(data: GameData, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}, onProGo: (String) -> Unit = {}) {
     val container = LocalAppContainer.current
     val vm: SpeedViewModel = viewModel(key = "speed-${data.dataVersion}", factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams) } })
     val state by vm.state.collectAsStateWithLifecycle()
-    SpeedContent(state, vm, modifier, onOpenTeams = onOpenTeams)
+    Column(modifier.fillMaxSize()) {
+        if (PRO_MODE_READY) ProSwitchBar(Routes.SPEED, onProGo) // P11
+        SpeedContent(state, vm, Modifier.weight(1f), onOpenTeams = onOpenTeams)
+    }
 }
 
 private val STAGES = listOf(-1, 0, 1, 2)

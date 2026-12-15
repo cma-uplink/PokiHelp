@@ -57,12 +57,22 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.feature.prep.PREP_READY
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.promode.ProSwitchBar
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.ui.Routes
+import kotlinx.coroutines.channels.ReceiveChannel
 
 @Composable
 fun CalcScreen(
     data: GameData, attackerRequests: Flow<String>, attackerSets: Flow<Side>, snackbar: SnackbarHostState, onMessage: (String) -> Unit,
     appScope: CoroutineScope, // outlives this screen, so Undo still works after leaving Calc
     modifier: Modifier = Modifier, onSpeedTiers: () -> Unit = {}, onCounters: () -> Unit = {},
+    matchups: ReceiveChannel<CalcInputs>? = null, // Vs the meta's "Open in calc": a whole matchup
+    onOpenTool: (String) -> Unit = {},            // a pro tool's route
+    onProGo: (String) -> Unit = {},               // the pro switch bar's route
 ) {
     val container = LocalAppContainer.current
     val vm: CalcViewModel = viewModel(
@@ -85,12 +95,20 @@ fun CalcScreen(
         vm.state.first { it != null }
         attackerSets.collect { vm.onAttackerSide(it) }
     }
+    LaunchedEffect(vm, matchups) {
+        if (matchups == null) return@LaunchedEffect
+        vm.state.first { it != null }
+        for (inputs in matchups) vm.onLoad(inputs)
+    }
     LaunchedEffect(vm) { vm.messages.collect(onMessage) }
     val saved by vm.saved.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
-    state?.let {
+    Column(modifier.fillMaxSize()) {
+      if (PRO_MODE_READY) ProSwitchBar(Routes.CALC, onProGo) // P11
+      state?.let {
         CalcContent(
-            it, vm, modifier, onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            it, vm, Modifier.weight(1f), onSpeedTiers = onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
+            proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
@@ -100,7 +118,25 @@ fun CalcScreen(
                 }
             },
         )
+      }
     }
+}
+
+/** The pro prep tools, behind one button: three wide buttons in a row would crowd the calc (house rule). */
+@Composable
+private fun CalcProTools(onOpenTool: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.padding(horizontal = screenPadding())) {
+        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Pro tools: optimize, vs the meta, KO odds")
+    }
+    if (open) ActionSheet(
+        "Pro tools",
+        listOf(
+            SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
+            SheetAction("Vs the meta", PixelIcons.meta, "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
+            SheetAction("KO odds", PixelIcons.calc, "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
+        ),
+    ) { open = false }
 }
 
 /** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
@@ -142,6 +178,7 @@ fun CalcContent(
     history: List<SavedCalcRow> = emptyList(),
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
     initialTool: CalcTool = CalcTool.DAMAGE,
+    proTools: (@Composable () -> Unit)? = null, // under the tools row; null hides it
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
@@ -164,6 +201,7 @@ fun CalcContent(
                 else -> open(t)
             }
         }
+        proTools?.invoke()
         when (tool) {
             CalcTool.REVERSE -> ReverseTab(state, actions, card)
             CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
