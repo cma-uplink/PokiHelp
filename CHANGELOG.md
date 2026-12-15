@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Best 6 for what?: Best 6 now asks what the team should be best at (Best overall, Trick Room, Tailwind, Sun, Rain, Sand, Snow, All-out attack, Bulky or Around a Pokémon), shows how ready your own Pokémon are for each, and explains the result: the plan fit, how the team works, each Pokémon's job, what it gains or gives up against your best overall six, and what to watch out for. When you own no setter for a plan, one is added and marked Not owned. Saved teams are named after the plan, and the last plan is remembered.
 - The Sample tag on usage numbers no longer reads "Tournament" when only the meta teams are real.
 - Tidier details: pop-up sheets open fully so their buttons are never hidden, the stat picker in Stat tiers is one line, and source lines are short. Tap one to read who Smogon is and where the numbers come from.
 - Battle tracker (Pro tools, or Track a battle on a team): pick your team and their six (or paste their open team sheet), see each of theirs' likely item, ability, Speed and moves with a percent and how sure it is, get Suggested 4 with leads, then log the battle in a few taps: moves in the order they happen, HP after hits, switches, items, abilities and the field. Their guesses sharpen as you log, live calcs show damage, KO odds and who moves first, and optional turn ideas come with a risk level and their limits stated. Undo fixes a wrong tap, a battle survives the app closing, Best of 3 carries what you saw into the next game, and each game is saved to the match log.
