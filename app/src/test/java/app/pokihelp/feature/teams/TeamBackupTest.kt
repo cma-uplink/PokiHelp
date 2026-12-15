@@ -40,8 +40,8 @@ class TeamBackupTest {
     }
 
     @Test fun emptyAndAllBadBackupsSaySo() {
-        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[]}"""))
-        assertEquals("None of the teams in this backup could be read.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[1,{"name":"no id"}]}"""))
+        assertEquals("This backup is empty.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[]}"""))
+        assertEquals("Nothing in this backup could be read.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[1,{"name":"no id"}]}"""))
     }
 
     @Test fun badTeamsAreSkippedAndCounted() {
@@ -91,8 +91,9 @@ class TeamBackupTest {
     }
 
     @Test fun backupMessageCountsUnreadableTeams() {
-        assertEquals("Teams backed up", backupMessage(0))
-        assertEquals("Teams backed up. 2 teams couldn't be backed up.", backupMessage(2))
+        assertEquals("Backup saved.", backupMessage(0))
+        assertEquals("Backup saved, but 2 teams couldn't be read and aren't in it.", backupMessage(2))
+        assertEquals("Backup saved, but 1 team, some matches and some seasons couldn't be read and aren't in it.", backupMessage(1, listOf("matches", "seasons")))
     }
 
     @Test fun mergeNeverDropsExistingTeams() {
@@ -140,10 +141,30 @@ class TeamBackupTest {
         assertEquals("No new teams. My Pokémon couldn't be restored.", restoreMessage(MergeResult(emptyList(), 0, 0, 0), 0, null, ownedFailed = true))
     }
 
+    @Test fun restoreMessageSaysWhatElseCameBack() {
+        val none = MergeResult(emptyList(), 0, 0, 0)
+        assertEquals("Restored 1 team. Added 3 matches, 1 season and 2 favorites.", restoreMessage(none.copy(added = 1), 0, extras = ExtrasRestored(listOf("3 matches", "1 season", "2 favorites"))))
+        assertEquals("No new teams. No room for 4 more. Couldn't restore seasons.", restoreMessage(none, 0, extras = ExtrasRestored(failed = listOf("seasons"), noRoom = 4)))
+    }
+
+    @Test fun badExtrasAreLeftOutAloneAndOldBackupsHaveNone() {
+        assertTrue(ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[{"id":"a","name":"A"}]}""").extras.isEmpty)
+        val e = ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"settings":7,"drills":{"best_SPEED":8,"best_OHKO":"x"},"favorites":["garchomp",{}],
+            "matches":[{"id":"m","at":1,"format":"DOUBLES","result":"WIN"},{"id":"n","at":1,"format":"TRIPLES","result":"WIN"},3],
+            "seasons":[{"id":"s","name":"S","start":"2026-12-01","end":"2026-12-31"},{"id":"t","name":"T","start":"soon","end":"later"}],
+            "history":{"a":[{"id":"v","at":1,"team":{"id":"a","name":"A","slots":[]}},{"id":"w"}],"b":[]}}""").extras
+        assertEquals(listOf("m"), e.matches.map { it.id })
+        assertEquals(listOf("s"), e.seasons.map { it.id })
+        assertEquals(mapOf("best_SPEED" to 8), e.drills)
+        assertEquals(setOf("garchomp"), e.favorites)
+        assertEquals(emptyMap<String, String>(), e.settings)
+        assertEquals(6, e.history.getValue("a").single().team.slots.size) // versions are cleaned like teams
+    }
+
     @Test fun aMyPokemonOnlyBackupRestores() {
         val r = ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[{"speciesId":"garchomp"}]}""")
         assertEquals(emptyList<Any>(), r.teams)
         assertEquals(listOf("garchomp"), r.owned.map { it.speciesId })
-        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
+        assertEquals("This backup is empty.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
     }
 }

@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.diffReasons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -68,12 +69,10 @@ class HistoryViewModel(
         viewModelScope.launch {
             val now = state.value?.current ?: return@launch
             if (version.team.copy(id = now.id, folder = now.folder) == now) return@launch _messages.send("This version is the same as the team now.")
-            val restored = history.restore(now, version)
+            // Both steps or neither: the history must not say "restored" for a team that was left as it was.
+            val restored = withContext(NonCancellable) { history.restore(now, version)?.also(apply) }
             if (restored == null) _messages.send("Couldn't restore: the history couldn't be saved. Your team was not changed.")
-            else {
-                apply(restored)
-                _messages.send("Restored the version from $timeLabel.")
-            }
+            else _messages.send("Restored the version from $timeLabel.")
         }
     }
 

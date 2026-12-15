@@ -63,6 +63,7 @@ import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What a TeamCard needs: empty slots show as silhouettes. */
@@ -82,7 +83,7 @@ fun TeamsScreen(
     val container = LocalAppContainer.current
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection) } },
+        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
     val imported by vm.imported.collectAsStateWithLifecycle()
@@ -104,17 +105,18 @@ fun TeamsScreen(
             }
         }
     }
+    val restoring by vm.restoring.collectAsStateWithLifecycle()
+    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showSnackbar("Restoring…", duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
+    val backup = rememberTeamBackup(vm)
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
             "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
-        )
+        ) { DamagedTeamsActions(backup, vm::startFresh) }
         return
     }
     val list = s.teams
-    val hasOwned by vm.hasOwned.collectAsStateWithLifecycle()
-    val backup = rememberTeamBackup(vm, list.isNotEmpty() || hasOwned)
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,
@@ -199,10 +201,7 @@ fun TeamsContent(
         }
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
-    if (more) ActionSheet("Back up and restore", listOfNotNull(
-        onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save all your teams to a file.", it) },
-        onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring teams back from a backup file.", it) },
-    )) { more = false }
+    if (more) ActionSheet("Back up and restore", backupSheetActions(onBackup, onRestore)) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
