@@ -34,7 +34,7 @@ class DexListLogicTest {
 
     @Test fun `learners and holders are legal only`() {
         assertEquals(listOf("garchomp"), legalLearners(data, "earthquake").map { it.id })
-        assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe").toSet(), legalHolders(data, "pressure").map { it.id }.toSet())
+        assertEquals(listOf("gardevoir", "garchomp", "garchompmega", "flabebe").toSet(), legalHolders(data, "pressure").map { it.first.id }.toSet())
     }
 
     @Test fun `rows follow the tab even when the query is empty`() {
@@ -47,11 +47,10 @@ class DexListLogicTest {
     }
 
     @Test fun `pokemon types are capped at two and moves keep their own set`() {
-        assertEquals(listOf("Fire", "Water"), listOf("Fire").toggleType("Water"))
         assertEquals(listOf("Water", "Grass"), listOf("Fire", "Water").toggleType("Grass"))
-        assertEquals(listOf("Water"), listOf("Fire", "Water").toggleType("Fire"))
         val vm = DexViewModel()
-        vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.onType("Water"); vm.onType("Ice")
+        vm.onTypes(setOf("Water", "Fire", "Grass")); assertEquals(listOf("Fire", "Water"), vm.filters.value.pokemonTypes)
+        vm.onTypes(setOf("Fire")); vm.onTab(DexTab.MOVES); vm.onTypes(setOf("Water", "Ice"))
         assertEquals(listOf("Fire"), vm.filters.value.pokemonTypes)
         assertEquals(setOf("Water", "Ice"), vm.filters.value.moveTypes)
     }
@@ -59,9 +58,13 @@ class DexListLogicTest {
     @Test fun `viewmodel clears query on tab switch and toggles categories`() {
         val vm = DexViewModel()
         vm.onQuery("a"); vm.onCategory("Status"); vm.onCategory("Special"); vm.onCategory("Special"); vm.onTab(DexTab.MOVES)
-        assertEquals(DexFilters(tab = DexTab.MOVES, categories = setOf("Status")), vm.filters.value)
+        val aside = mapOf(DexTab.POKEMON to "a") // the Pokémon query (and its filter chips) waits for the tab
+        assertEquals(DexFilters(tab = DexTab.MOVES, categories = setOf("Status"), savedQueries = aside), vm.filters.value)
         vm.onQuery("x"); vm.clearFilters()
-        assertEquals(DexFilters(tab = DexTab.MOVES), vm.filters.value)
+        assertEquals(DexFilters(tab = DexTab.MOVES, savedQueries = aside), vm.filters.value)
+        vm.onQuery("quake"); vm.onTab(DexTab.POKEMON)
+        assertEquals("a", vm.filters.value.query)
+        assertEquals(mapOf(DexTab.MOVES to "quake"), vm.filters.value.savedQueries)
     }
 
     @Test fun `typo matches follow direct matches and query filters apply`() {
@@ -75,7 +78,7 @@ class DexListLogicTest {
         // A half-typed filter is left out, so the list stays whole instead of showing nothing.
         assertEquals(4, legalSpecies(data, DexFilters(query = "spe >")).size)
         val vm = DexViewModel()
-        vm.onType("Fire"); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
+        vm.onTypes(setOf("Fire")); vm.onTab(DexTab.MOVES); vm.openSearch("type:fire")
         assertEquals(DexFilters(tab = DexTab.POKEMON, query = "type:fire"), vm.filters.value)
     }
 
