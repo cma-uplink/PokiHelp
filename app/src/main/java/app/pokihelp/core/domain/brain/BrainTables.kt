@@ -103,9 +103,9 @@ val AWKWARD_MOVES = setOf(
 /** Moves that take their user out: a plan's setter never gets one, or the plan goes with it. */
 val SELF_KO_MOVES = setOf("selfdestruct", "explosion", "mistyexplosion", "finalgambit", "memento", "healingwish", "lunardance", "perishsong")
 /** Moves a plan build avoids: they lock the user in, fail without a terrain, or fail when it is hit first. */
-val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch", "burnup", "firstimpression", "dreameater", "synchronoise")
-/** Attacks that halve their user's Sp. Atk after one use. */
-val SPENT_MOVES = setOf("overheat", "leafstorm", "dracometeor")
+val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch", "burnup", "firstimpression", "dreameater", "synchronoise", "upperhand")
+/** What an attack's own stat drops cost in plan builds: lower defences mean it falls sooner, a halved attack stat wastes the next turn. */
+val SELF_DROPS = mapOf("overheat" to 22.0, "leafstorm" to 22.0, "dracometeor" to 16.0, "closecombat" to 8.0, "armorcannon" to 14.0, "headlongrush" to 14.0, "superpower" to 20.0, "makeitrain" to 8.0, "hammerarm" to 6.0, "icehammer" to 6.0)
 /** Attacks that heal their user: a little more time on the field in plan builds. */
 val DRAIN_MOVES = setOf("gigadrain", "drainpunch", "hornleech", "leechlife", "drainingkiss", "matchagotcha", "paraboliccharge", "bitterblade")
 val WEATHER_CHARGE_MOVES: Map<String, FieldKind> = mapOf("solarbeam" to FieldKind.SUN, "solarblade" to FieldKind.SUN, "electroshot" to FieldKind.RAIN)

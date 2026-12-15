@@ -245,7 +245,7 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         TeamJob.INTIMIDATE -> if (fs.any { it.m.ability == INTIMIDATE }) 1.0 else 0.0
         TeamJob.REDIRECTION -> if (fs.any { Role.REDIRECTION in it.m.roles }) 1.0 else 0.0
         TeamJob.INDEPENDENT -> if (!plan.needsSetter || fs.any(::independent)) 1.0 else 0.0
-        TeamJob.MEGA -> if (fs.any { it.m.isMega }) 1.0 else 0.0
+        TeamJob.MEGA -> if (fs.any { it.m.isMega && helps(it) }) 1.0 else 0.0
         else -> 0.0
     }
 
@@ -257,6 +257,16 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
             TeamJob.SPEED -> fs.none { f -> f.m.speedSources.any { !it.item } }
             else -> fills(job, fs) <= 0.0
         }
+    }
+
+    /** A member with a part in the plan: it sets it, gains from it, protects the setter, or does its work anyway. */
+    fun helps(f: PlanFacts): Boolean = !plan.needsSetter || f.setter > 0 || f.gainsBy != null || f.protects > 0 || independent(f)
+
+    /** A member with no job at all: none of the plan's, none of the blueprint's, and no clear answer to the top threats. */
+    fun idle(f: PlanFacts): Boolean {
+        val jobs = f.setter > 0 || f.gainsBy != null || f.protects > 0 || independent(f) || f.m.ability == INTIMIDATE ||
+            f.m.moveIds.any { it in PIVOT_MOVES } || f.m.speedSources.any { !it.item }
+        return !jobs && (threats.isEmpty() || f.winsOff * 2 < threats.size)
     }
 
     /** Does its work with or without the plan: no setter, gains nothing from it and wins its share anyway. */
@@ -321,7 +331,7 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
             val weak = ms.count { it.takes[t] > 1.0 }
             if (weak < 2) 0 else (weak - 1 - ms.count { it.takes[t] < 1.0 }).coerceAtLeast(0) + (weak - 3).coerceAtLeast(0)
         }
-        return points + PLAN_WEIGHT * fitOf(fs, star) / 100 - PLAN_STACK_COST * stacked
+        return points + PLAN_WEIGHT * fitOf(fs, star) / 100 - PLAN_STACK_COST * stacked - IDLE_COST * fs.count(::idle)
     }
 
     /** Orders candidates before the search: what they do for the plan, then their own strength. */
@@ -340,6 +350,8 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         if (item == "choicescarf") return !trickRoom && !tailwind && !doublesSpeedIn(bare.ability, weather)
         if (item == "ironball") return trickRoom
         if (!held.isMega) return true
+        // The team's one Mega goes to a Pokémon that has a part in the plan.
+        if (!helps(facts(held))) return false
         val sky = FIELD_SETTER_ABILITIES[held.ability]?.takeIf { it.weather }
         if (clashes(held) || sky != null && others.any { o -> FIELD_SETTER_ABILITIES[o.ability]?.let { it.weather && it != sky } == true }) return false
         val (a, b) = facts(bare) to facts(held)
@@ -400,6 +412,8 @@ private val COMMON = listOf(
     TeamJob.INDEPENDENT to 5.0, TeamJob.MEGA to 5.0,
 )
 private const val PAIRS_MAX = 10.0
+/** Search points a member with no job costs. */
+private const val IDLE_COST = 6.0
 private val SETTER_MOVES = setOf("trickroom", "tailwind") + FIELD_SETTER_MOVES.keys
 
 /** Abilities that keep Taunt off the user. */
