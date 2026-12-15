@@ -32,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -350,7 +349,7 @@ private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInCha
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DexSheet(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), content = content)
+    PixelBottomSheet(onDismiss, content = content)
 
 /** One scrolling list: header, then the Pokémon, so a long description or a big font never hides the learners. */
 @Composable

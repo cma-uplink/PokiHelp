@@ -75,6 +75,8 @@ import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.teams.StatusTag
@@ -122,7 +124,13 @@ private fun intro(mode: DrillMode) = when (mode) {
     DrillMode.LEAD -> "Two teams. Pick the lead pair for your side."
 }
 
-const val DAILY_NOTE = "Daily drill: the same questions for everyone on the same UTC day, format and meta data version."
+const val DAILY_NOTE = "Daily drill: everyone gets the same questions today."
+const val DAILY_RULE = "The daily drill uses the same questions for everyone on the same UTC day, format and meta data version."
+private val DRILL_HELP = HelpTopic(
+    "Daily drill",
+    listOf(DAILY_RULE, "Practice draws new questions every time."),
+    "Two players on the same format and data version see the same ten questions today.",
+)
 
 /** P9, route DRILLS; [mode] is a DrillMode name, or null for the mode picker. */
 @Composable
@@ -270,7 +278,10 @@ private fun StartCard(
             PixelButton("Daily drill", { onStart(true) }, icon = PixelIcons.calendar, shorter = listOf("Daily"))
             PixelButton("Practice", { onStart(false) }, style = PixelButtonStyle.Secondary)
         }
-        HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It always uses tournament teams for both sides." else DAILY_NOTE)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It uses tournament teams." else DAILY_NOTE, Modifier.weight(1f))
+            HelpButton(DRILL_HELP)
+        }
     }
     if (choosing) {
         val actions = listOf(SheetAction("A tournament team", PixelIcons.teams, "Two tournament teams face each other.") { onTeam(null) }) +
