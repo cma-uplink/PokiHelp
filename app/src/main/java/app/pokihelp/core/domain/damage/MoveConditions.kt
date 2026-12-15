@@ -232,11 +232,6 @@ val TERRAIN_SETTERS = mapOf(
     "psychicsurge" to Terrain.PSYCHIC, "mistysurge" to Terrain.MISTY,
 )
 
-/**
- * Final Speed for the turn order and Gyro Ball / Electro Ball, as the Smogon calc's getFinalSpeed: the chained Tailwind, weather
- * and terrain abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush, Surge Surfer), Quick Feet, Slow Start, Protosynthesis /
- * Quark Drive on Speed, Choice Scarf and Iron Ball, then paralysis halves it (not with Quick Feet). [b.speed] is ignored: this makes it.
- */
 /** Abilities that stop the foe's Intimidate (Showdown, Gen 8+). Mirror Armor sends the drop back to the Intimidate user. */
 private val INTIMIDATE_BLOCKERS = setOf(
     "clearbody", "whitesmoke", "fullmetalbody", "hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy", "mirrorarmor",
@@ -259,6 +254,11 @@ fun doublesSpeedIn(ability: String?, w: Weather): Boolean =
     ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
         ability == "sandrush" && w == Weather.SAND || ability == "slushrush" && w == Weather.SNOW
 
+/**
+ * Final Speed for the turn order and Gyro Ball / Electro Ball, as the Smogon calc's getFinalSpeed: the chained Tailwind, weather
+ * and terrain abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush, Surge Surfer), Quick Feet, Slow Start, Protosynthesis /
+ * Quark Drive on Speed, Choice Scarf and Iron Ball, then paralysis halves it (not with Quick Feet). [b.speed] is ignored: this makes it.
+ */
 fun finalSpeed(b: Battler, tailwind: Boolean, field: Field): Int {
     val ability = b.ability
     val w = field.weather
