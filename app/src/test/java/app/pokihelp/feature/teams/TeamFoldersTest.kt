@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -22,7 +22,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class TeamFoldersTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private val teams = listOf(Team("1", "A", folder = "vgc"), Team("2", "B"), Team("3", "C", folder = "Fun"), Team("4", "D", folder = "vgc"))
 

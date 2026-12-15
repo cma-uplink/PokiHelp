@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -30,7 +30,7 @@ class DetailViewModelTest {
     private val favorites = MutableStateFlow<Set<String>>(emptySet())
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private fun vm(id: String = "garchomp") = DetailViewModel(data, id, meta, favorites, { sid, on ->
         favorites.value = if (on) favorites.value + sid else favorites.value - sid

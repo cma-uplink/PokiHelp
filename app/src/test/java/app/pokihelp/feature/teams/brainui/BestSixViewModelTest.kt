@@ -20,7 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -44,7 +44,7 @@ class BestSixViewModelTest {
     private val stub = StubTeamBrain(BrainContext(data, true, owned, meta))
 
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     /** Reports half way, then spins (calling checkCancel) until [release] or cancellation. */
     private class Slow(private val real: TeamBrain) : TeamBrain by real {
