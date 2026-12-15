@@ -131,10 +131,7 @@ internal fun SpeciesSheet(roster: List<Species>, onPick: (String) -> Unit, onDis
         "Choose Pokémon", list, { it.id }, { it.name }, onDismiss, searchHint = "Search ${roster.size} Pokémon",
         chips = { if (owned.isNotEmpty()) PixelFilterChip("My Pokémon", mine, { mine = !mine }) },
     ) { s ->
-        PokemonListRow(
-            s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) }, owned = s.id in owned,
-            note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null, // Compare lists upcoming forms
-        )
+        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) }, owned = s.id in owned)
     }
 }
 
