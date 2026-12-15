@@ -279,7 +279,7 @@ class DefaultSetInferenceTest {
 
     private fun noItemRolls(): List<Int> {
         val form = data.speciesById.getValue("garchomp")
-        val d = damageOf(data, CalcInputs(theirSide(data, two.sets[0].value, form, 100.0).copy(moveId = "earthquake"), mySide(data, kingambit)!!, fieldFor(field, true)))
+        val d = damageOf(data, CalcInputs(theirSide(data, two.sets[0].value, form, 100.0).copy(moveId = "earthquake"), mySide(data, kingambit)!!, fieldFor(field, true, spreadMultiple = true))) // spread: the logs below hit both of mine
         assertTrue(d.rolls.max() < kingambit.hp)
         return d.rolls
     }
@@ -289,20 +289,21 @@ class DefaultSetInferenceTest {
         val orb = Belief("garchomp", listOf(Weighted(jolly.copy(item = "lifeorb"), 0.5), Weighted(jolly, 0.5)), emptyList(), emptyList(), false)
         val roll = noItemRolls()[8]
         // Still held: the hit fits the no-item set, not the Life Orb one.
-        assertTrue(inf.update(orb, Observation.DealtHit(kingambit, "earthquake", field, false, false, roll, TheirSpeedState())).sets[1].p > 0.5)
+        val held = inf.update(orb, Observation.DealtHit(kingambit, "earthquake", field, false, true, roll, TheirSpeedState()))
+        assertTrue("rolls ${noItemRolls()} roll $roll sets ${held.sets.map { it.p }}", held.sets[1].p > 0.5)
         // Knocked off or used up: both sets hit the same, so the hit says nothing about the item.
-        val gone = inf.update(orb, Observation.DealtHit(kingambit, "earthquake", field, false, false, roll, TheirSpeedState(itemGone = true)))
+        val gone = inf.update(orb, Observation.DealtHit(kingambit, "earthquake", field, false, true, roll, TheirSpeedState(itemGone = true)))
         assertEquals(0.5, gone.sets[0].p, 1e-12)
     }
 
     /** BattleApi: DealtHit.defender is my Pokémon before the hit. HP after the hit (a caller's slip) still reads the hit. */
     @Test fun dealtHitHpIsBeforeTheHitAndAfterIsTolerated() {
         val roll = noItemRolls()[8]
-        fun jollyP(hp: Int) = inf.update(two, Observation.DealtHit(kingambit.copy(hp = hp), "earthquake", field, false, false, roll, TheirSpeedState())).sets[0].p
+        fun jollyP(hp: Int) = inf.update(two, Observation.DealtHit(kingambit.copy(hp = hp), "earthquake", field, false, true, roll, TheirSpeedState())).sets[0].p
         assertTrue(jollyP(kingambit.hp) > 0.5)        // HP before the hit (the contract)
         assertTrue(jollyP(kingambit.hp - roll) > 0.5) // HP after the hit
         assertTrue(jollyP(roll) > 0.5)                // a KO: all of its HP
-        assertTrue(inf.evidence(two, Observation.DealtHit(kingambit.copy(hp = kingambit.hp - roll), "earthquake", field, false, false, roll, TheirSpeedState())) > 0.0)
+        assertTrue(inf.evidence(two, Observation.DealtHit(kingambit.copy(hp = kingambit.hp - roll), "earthquake", field, false, true, roll, TheirSpeedState())) > 0.0)
     }
 
     @Test fun aMegaWithNoUsageEntryKeepsTheListedMoves() {

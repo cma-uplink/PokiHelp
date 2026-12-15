@@ -180,9 +180,11 @@ class DefaultBattleEngineTest {
         }
     }
 
-    // --- Spec 11.2 performance (JVM limits, best of 3 after a warm-up; the limits keep the spec's 3x device slack). ---
+    // --- Spec 11.2 performance (JVM limits, thread CPU time, best of 3 after a warm-up; the limits keep the spec's 3x device slack). ---
 
-    private fun ms(f: () -> Unit): Long { val s = System.nanoTime(); f(); return (System.nanoTime() - s) / 1_000_000 }
+    // Thread CPU time, as the brain's test: a busy CI runner's other work does not count against the engine.
+    private val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
+    private fun ms(f: () -> Unit): Long { val s = cpu.currentThreadCpuTime; f(); return (cpu.currentThreadCpuTime - s) / 1_000_000 }
     private fun warm(limit: Long, label: String, f: () -> Unit) { repeat(5) { f() }; val t = (1..3).minOf { ms(f) }; println("PT2 $label: $t ms"); assertTrue("$label $t ms", t <= limit) }
 
     @Test fun performanceLimits() {
