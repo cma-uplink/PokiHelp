@@ -13,6 +13,8 @@ const val BEAM_WIDTH = 12
 /** Plan search: how many setters and how many Pokémon that gain from the plan get a build proposed for it. */
 private const val PLAN_SETTERS = 12
 private const val PLAN_USERS = 30
+/** Plan search: how many of the beam's teams are improved, built and compared. */
+private const val PLAN_FINISHES = 3
 
 /** Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. */
 class BestSix(private val brain: DefaultTeamBrain) {
@@ -139,17 +141,37 @@ class BestSix(private val brain: DefaultTeamBrain) {
             return team to best
         }
         onProgress(0.8f)
-        val team = climb(beams.first().first).first
+        // A plan improves a few different teams, the overall six among them, and judges them again once built.
+        val teams = if (options.plan == TeamPlan.OVERALL) listOf(climb(beams.first().first).first) else {
+            val six = overall?.members?.mapNotNull { p -> pool.firstOrNull { it.e.candidate.source == p.candidate.source && it.m.id == p.candidate.speciesId && it.way == null } }
+                ?.takeIf { t -> t.size == TEAM_SIZE && t.none { it.m.isMega } && t.containsAll(must) && t.none { judge!!.clashes(it.m) } && (!hasSetter || t.any(::setsUp)) }
+            (beams.take(PLAN_FINISHES).map { it.first } + listOfNotNull(six)).map { climb(it).first }.distinctBy { t -> t.map { it.e.candidate.slot }.toSet() }
+        }
         onProgress(0.95f)
 
         // 6. Builds in team context, items, final score and member reasons
-        val done = finish(team, judge, options.plan)
+        val done = best(teams.map { checkCancel(); finish(it, judge, options.plan) }, judge, overall?.takeIf { o -> must.all { m -> o.slots.any { it.speciesId == m.m.id } } }, hasSetter)
         onProgress(1f)
         val fills = done.team.firstOrNull { it.fills }
         val report = if (options.plan == TeamPlan.OVERALL) null
         else PlanWriter(brain, options.plan, done.members, done.score, overall ?: brain.overall(options, checkCancel), fills?.m, options.around).report()
         val picks = if (report == null) done.picks else PlanWriter.pickReasons(brain, report, done.members, done.picks)
         return BestTeam(done.slots, done.score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated, report)
+    }
+
+    /**
+     * The built team worth most for the plan. Its fit is never below that of the overall six: if they do the plan better as they
+     * are, the best team that matches them wins, and that can be the overall six themselves.
+     */
+    private fun best(teams: List<Finished>, judge: PlanJudge?, overall: BestTeam?, needsSetter: Boolean): Finished {
+        if (teams.size == 1 && judge == null) return teams[0]
+        fun value(f: Finished) = judge?.total(f.members.map(judge::facts)) ?: f.score.total
+        val top = teams.maxBy(::value)
+        if (judge == null || overall == null) return top
+        val six = overall.slots.map { brain.member(it) ?: return top }
+        val least = judge.fit(six)
+        if (judge.fit(top.members) >= least || needsSetter && six.none(judge::sets)) return top
+        return teams.filter { judge.fit(it.members) >= least }.maxByOrNull(::value) ?: Finished(emptyList(), overall.slots, six, overall.score, overall.members)
     }
 
     private fun weakens(f: FieldKind, m: Member): Boolean {
