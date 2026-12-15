@@ -86,6 +86,12 @@ interface CalcActions {
     /** Reverse calc for [inputs]; computed off the main thread. Null in previews. */
     suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult? = null
     fun onApplyBuild(side: CalcSide, plan: SpPlan) {}
+
+    /** The Compare card for [inputs]; computed off the main thread. Null when Compare is off, and in previews. */
+    suspend fun compare(inputs: CalcInputs): CompareView? = null
+
+    /** The last answer of [compare], to show while a new one is worked out (back from Reverse or Saved), so nothing jumps. */
+    fun lastCompare(inputs: CalcInputs): CompareView? = null
 }
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -265,9 +271,17 @@ class CalcViewModel(
     override fun onClearField() = edit(::clearField)
     override fun onTrickRoom(on: Boolean) = edit { it.copy(trickRoom = on) }
     /** The button reads as on while Compare is open, so a tap then closes it. */
-    override fun onCompare() = edit { it.copy(compare = if (it.compare == null) it.attacker else null) }
-    override fun onSwapCompare() = edit { i -> i.compare?.let { i.copy(attacker = it, compare = i.attacker) } ?: i }
-    override fun onCloseCompare() = edit { it.copy(compare = null) }
+    override fun onCompare() = edit(::toggleCompare)
+    override fun onSwapCompare() = edit(::swapCompare)
+    override fun onCloseCompare() = edit { it.copy(compare = null, compareField = null) }
+    override suspend fun compare(inputs: CalcInputs): CompareView? =
+        withContext(Dispatchers.Default) { compareView(data, inputs) { ensureActive() } } // a newer edit cancels this one
+            .also { v -> lastCompare = v?.let { inputs to it } }
+
+    @Volatile private var lastCompare: Pair<CalcInputs, CompareView>? = null
+    /** Only for the same pinned A: a Compare opened afresh never shows the one before it. */
+    override fun lastCompare(inputs: CalcInputs): CompareView? =
+        lastCompare?.takeIf { (i, _) -> i.compare == inputs.compare && i.compareField == inputs.compareField }?.second
 
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
         withContext(Dispatchers.Default) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
