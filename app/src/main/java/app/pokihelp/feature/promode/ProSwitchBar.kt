@@ -39,7 +39,7 @@ import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
 
 /** Gates pro mode (P11): the Settings switch, dense tokens and the switch bar. PT10 sets it to true in its last commit. */
-const val PRO_MODE_READY = false
+const val PRO_MODE_READY = true
 
 /** One tool in the switch bar: [route] is where it navigates, [spoken] its TalkBack name. */
 data class ProSwitchTool(val route: String, val label: String, val spoken: String)
