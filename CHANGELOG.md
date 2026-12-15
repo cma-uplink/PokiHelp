@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Compare in the Damage Calc is easier to follow: A and B sit side by side with their Pokémon, move type, item and HP bar, a plain line says which one does better ("B hits harder: 4.5–5.0% more damage"), and a small table shows only what differs.
 - Match log and season goals (Pro tools): log each battle (result, your team, their six, who was brought and who led, rating, a note), see win rates by team, team version, lead pair and opponent Pokémon with your five worst matchups, and set season goals (rating, rank, wins, matches, win rate) with progress bars. An optional weekly reminder on Sundays tells you what is left; it is off until you turn it on. Everything stays on your phone.
 - Real meta data: usage from the Showdown ladder (Smogon stats) and top teams from recent Limitless tournaments, refreshed every week. Tournament Stat Points are a guess and are marked as one.
 - Prep tools (Pro tools): "Optimize SP" finds the fewest Stat Points and the best nature to survive hits, land KOs and outspeed targets you pick, with up to three plans and a one-tap "Use this spread"; "Vs the meta" runs one Pokémon against the 10, 20 or 30 most used Pokémon both ways, with damage, KO chance and who is faster (tap a row to open it in the calc); "KO odds" gives the exact chance to KO by the end of turn 1 and turn 2, counting crits, misses, partner attacks, Intimidate, Leftovers, Grassy Terrain and Sand.
