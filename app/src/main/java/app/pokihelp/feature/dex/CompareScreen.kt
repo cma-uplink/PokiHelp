@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +74,9 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.isRoomyWindow
+import app.pokihelp.core.designsystem.components.chipSymbolWidth
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
@@ -195,7 +199,7 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
             breakAfterHyphen(name), Modifier.semantics { heading() }.realName(name), style = nameStyle(),
             textAlign = if (end) TextAlign.End else TextAlign.Start,
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs, align), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        TypeChipFlow(gap = Spacing.xs, lineGap = Spacing.xs, align = align) {
             s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
         }
     }
@@ -391,8 +395,9 @@ private fun Legend(ability: Boolean) {
 
 @Composable
 private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
-    // Chip width: the widest type name in the table plus the small chip's padding and border.
-    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp
+    val symbols = isRoomyWindow()
+    // Chip width: the widest type name in the table plus the small chip's padding and border, and the symbols where there is room.
+    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Sm) else 0.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Breathing room so the sprites don't sit on the first row's cells.
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -408,7 +413,7 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
                 },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.width(chipW)) { TypeChip(r.type, size = ChipSize.Sm) }
+                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Sm, symbol = symbols) }
                 Cell(r.a, r.aAbility != null, Modifier.weight(1f))
                 Cell(r.b, r.bAbility != null, Modifier.weight(1f))
             }

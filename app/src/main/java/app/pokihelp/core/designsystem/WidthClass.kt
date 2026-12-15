@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -23,6 +24,10 @@ fun isNarrowWindow(width: Dp): Boolean = width < 360.dp
 
 /** Provided by the app shell from the window width; see [isNarrowWindow]. */
 val LocalNarrowWindow = staticCompositionLocalOf { false }
+
+/** Room for decoration beside body text: not a narrow window, and text at most slightly enlarged. */
+@Composable
+fun isRoomyWindow(): Boolean = !LocalNarrowWindow.current && LocalDensity.current.fontScale <= ChromeMaxFontScale
 
 /** [normal] padding, or [narrow] (one step less) in a narrow window. */
 @Composable

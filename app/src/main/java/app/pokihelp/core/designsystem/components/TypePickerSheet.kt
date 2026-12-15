@@ -1,12 +1,15 @@
 package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
@@ -56,7 +58,7 @@ fun typeFilterLabel(selected: Set<String>): String =
     if (selected.isEmpty()) "All types" else "Types: " + ALL_TYPES.filter { it in selected }.joinToString(", ")
 
 /**
- * A sheet with a grid of the 18 types (3 columns, 2 on narrow screens with large text) (type-coloured tiles with their names), multi-select up to [max] (with [max]
+ * A sheet with a grid of the 18 types (3 columns, 2 on narrow screens with large text) (type-coloured tiles with their symbols and names), multi-select up to [max] (with [max]
  * 1 a tap swaps the pick), and "Clear" and "Done" buttons. [onDone] gets the new set; dismissing the sheet returns
  * [selected] unchanged. The caller shows the sheet while its own flag is set and clears that flag in [onDone].
  */
@@ -96,7 +98,7 @@ fun TypePickerSheet(selected: Set<String>, max: Int, onDone: (Set<String>) -> Un
     }
 }
 
-/** One type tile: its chip colours and name, a check when picked; greyed when the limit is reached. */
+/** One type tile: its chip colours, symbol and name, a check when picked; greyed when the limit is reached. */
 @Composable
 private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val tc = LocalPokiTypeColors.current[type]
@@ -105,15 +107,19 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
         enabled = enabled, role = Role.Checkbox, tileHeight = Dense.chipTile, toggleState = ToggleableState(on), glow = on,
         feedback = Feedback.Select,
     ) {
-        Row(
-            Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (on) PixelIcon(PixelIcons.check, null)
-            Text(type, style = MaterialTheme.pokiType.label, color = tc.onChip, textAlign = TextAlign.Center, softWrap = false)
+        Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {
+            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = tc.onChip, softWrap = false) }
         }
+        if (on) CheckBadge()
     }
 }
+
+/** A picked tile's check, on its top right corner, so it never takes width from the name. */
+@Composable
+internal fun BoxScope.CheckBadge() = PixelSurface(
+    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-6).dp), shape = PixelShapes.c2,
+    color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, role = null, feedback = null,
+) { PixelIcon(PixelIcons.check, null, Modifier.padding(1.dp), size = 14.dp) }
 
 /**
  * One compact chip reading [typeFilterLabel] ("Types: Fire, Water" or "All types") with a chevron; [onClick] opens a
