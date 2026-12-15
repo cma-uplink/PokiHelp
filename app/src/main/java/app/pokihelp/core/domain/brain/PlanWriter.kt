@@ -131,7 +131,7 @@ internal class PlanWriter(
 
     private fun bulkySteps(): List<String> = buildList {
         facts.sortedByDescending { it.survives(2) }.take(2).forEach { add("${it.m.name} survives two hits from ${it.survives(2)} of $top top threats.") }
-        facts.filter { it.m.ability == INTIMIDATE }.map { it.m }.takeIf { it.isNotEmpty() }?.let { add("${names(it)} lowers both foes' Attack with Intimidate. Switch it in again to repeat it.") }
+        facts.filter { it.m.ability == INTIMIDATE }.map { it.m }.takeIf { it.isNotEmpty() }?.let { add("${names(it)} ${if (it.size == 1) "lowers" else "lower"} both foes' Attack with Intimidate. Switch ${if (it.size == 1) "it" else "them"} in again to repeat it.") }
         facts.filter { f -> f.m.moveIds.any { it in HEAL_MOVES } }.map { it.m }.takeIf { it.isNotEmpty() }?.let { ms -> add("Heal with " + ms.take(2).joinToString(" and ") { "${it.name}'s ${move(it, HEAL_MOVES)}" } + ", and win the long game.") }
     }
 

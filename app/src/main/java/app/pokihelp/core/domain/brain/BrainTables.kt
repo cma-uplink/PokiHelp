@@ -88,6 +88,8 @@ val HEAL_MOVES = setOf(
 val OVERALL_HEALS = setOf("recover", "roost", "strengthsap")
 /** Support moves that make the foe hit softer or less often. */
 val SOFTEN_MOVES = setOf("willowisp", "snarl", "partingshot", "nuzzle", "thunderwave", FAKE_OUT, "wideguard")
+/** Abilities that cripple their holder; plan searches leave them out (today's overall search does not know them). */
+val HANDICAP_ABILITIES = setOf("slowstart", "truant", "defeatist")
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
 /**

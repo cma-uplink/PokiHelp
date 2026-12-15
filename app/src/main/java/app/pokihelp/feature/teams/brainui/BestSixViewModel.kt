@@ -86,6 +86,9 @@ class BestSixViewModel(
     /** Owned species count; null until the collection is read. */
     val ownedCount: StateFlow<Int?> = owned.map { it.ids.size }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Owned species ids, so the "Around a Pokémon" picker lists them first. */
+    val ownedIds: StateFlow<Set<String>> = owned.map { it.ids }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
     private val _state = MutableStateFlow<BestSixState>(BestSixState.Idle)
     val state: StateFlow<BestSixState> = _state.asStateFlow()
 

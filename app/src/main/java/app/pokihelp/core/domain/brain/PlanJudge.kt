@@ -135,7 +135,7 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
     private fun gainOf(f: PlanFacts, me: Battler): Double {
         val m = f.m
         return when {
-            trickRoom -> if (!f.attacker) 0.0 else (share(f.firstOn) - 0.35).coerceAtLeast(0.0) / 0.65 * strength(f)
+            trickRoom -> if (!f.attacker) 0.0 else (share(f.firstOn - f.firstOff) / 0.6).coerceIn(0.0, 1.0) * strength(f)
             tailwind -> if (!f.attacker) 0.0 else (share(f.firstOn - f.firstOff) / 0.5).coerceAtMost(1.0) * strength(f)
             plan.weather != null -> {
                 val use = weatherUse(m)
@@ -176,7 +176,7 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
     private fun fitOf(fs: List<PlanFacts>, star: Member?): Double = when (plan) {
         TeamPlan.ATTACK -> {
             val each = fs.map { it.powerOff.coerceAtMost(0.75) / 0.75 * (0.45 + 0.55 * share(it.firstOff)) + if (Role.PRIORITY in it.m.roles) 0.1 else 0.0 }.sortedDescending()
-            45 * minOf(1.0, each.take(5).sum() / 5 / 0.85) + 45 * shareOfThreats(knockedFirst(fs)) + 10 * minOf(1.0, fs.count { Role.PRIORITY in it.m.roles } / 2.0)
+            45 * minOf(1.0, each.sum() / 6 / 0.85) + 45 * shareOfThreats(knockedFirst(fs)) + 10 * minOf(1.0, fs.count { Role.PRIORITY in it.m.roles } / 2.0)
         }
         TeamPlan.BULKY -> {
             val stand = fs.sumOf { 0.4 * shareOfThreats(it.survives(1)) + 0.6 * shareOfThreats(it.survives(2)) } / 6

@@ -82,7 +82,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val needsSetter = judge != null && options.plan.needsSetter
         fun setsUp(e: Entry) = judge!!.sets(e.m)
         if (needsSetter) short += bySolo.filter(::setsUp).take(BEAM_WIDTH)
-        if (judge != null) short.removeAll { judge.clashes(it.m) && it !in must }
+        if (judge != null) short.removeAll { (judge.clashes(it.m) || it.m.ability in HANDICAP_ABILITIES) && it !in must }
+        // Around a Pokémon: no partner whose weather weakens the chosen one's own attacks (rain on a Fire attacker, sun on a Water one).
+        val star = must.firstOrNull { it.m.id == options.around }?.m
+        if (star != null) short.removeAll { c -> c.m !== star && FIELD_SETTER_ABILITIES[c.m.ability]?.let { weakens(it, star) } == true }
         val list = short.toList()
         val index = list.withIndex().associate { it.value to it.index }
 
@@ -147,6 +150,11 @@ class BestSix(private val brain: DefaultTeamBrain) {
         else PlanWriter(brain, options.plan, done.members, done.score, overall ?: brain.overall(options, checkCancel), fills?.m, options.around).report()
         val picks = if (report == null) done.picks else PlanWriter.pickReasons(brain, report, done.members, done.picks)
         return BestTeam(done.slots, done.score, picks, picks.count { !it.candidate.owned }, timedOut, evaluated, report)
+    }
+
+    private fun weakens(f: FieldKind, m: Member): Boolean {
+        val type = when (f) { FieldKind.RAIN -> "Fire"; FieldKind.SUN -> "Water"; else -> return false }
+        return type in m.types && m.damaging.any { it.type == type }
     }
 
     private fun finish(team: List<Entry>, judge: PlanJudge?, plan: TeamPlan): Finished {

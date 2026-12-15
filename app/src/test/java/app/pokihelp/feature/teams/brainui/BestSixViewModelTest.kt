@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.feature.teams.validateTeam
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,8 +60,10 @@ class BestSixViewModelTest {
         }
     }
 
-    private fun vm(brain: TeamBrain, store: TeamsStore = TeamsStore(MemoryPrefsStore())) =
-        BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new" })
+    private fun vm(
+        brain: TeamBrain, store: TeamsStore = TeamsStore(MemoryPrefsStore()), saved: String? = null, kept: MutableList<String> = mutableListOf(),
+        collection: List<OwnedEntry> = owned,
+    ) = BestSixViewModel(flowOf(brain), flowOf(CollectionState(collection)), store, flowOf(saved), { kept += it }, newId = { "new" })
 
     @Test fun idleThenRunningWithProgressThenDone() = runBlocking {
         val slow = Slow(stub)
@@ -126,5 +129,68 @@ class BestSixViewModelTest {
         val vm = vm(broken)
         vm.build()
         assertEquals(BestSixState.Failed, withTimeout(5_000) { vm.state.first { it == BestSixState.Failed } })
+    }
+
+    @Test fun theChosenPlanGoesToTheEngineAndIsRemembered() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val kept = mutableListOf<String>()
+        val vm = vm(slow, kept = kept)
+        assertEquals(PlanChoice(), vm.choice.value) // Best overall is the default
+        vm.choose(TeamPlan.TRICK_ROOM)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(TeamPlan.TRICK_ROOM, slow.options?.plan)
+        withTimeout(5_000) { while (kept.isEmpty()) delay(5) }
+        assertEquals(listOf("TRICK_ROOM"), kept)
+        // Rebuilds keep the plan; Change plan goes back to the plans with the choice kept.
+        vm.rebuildWithout(setOf("garchomp"))
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals(TeamPlan.TRICK_ROOM, slow.options?.plan)
+        vm.changePlan()
+        assertEquals(BestSixState.Idle, vm.state.value)
+        assertEquals(TeamPlan.TRICK_ROOM, vm.choice.value.plan)
+    }
+
+    @Test fun theLastPlanIsTheStartingChoice() = runBlocking {
+        val vm = vm(stub, saved = "AROUND:garchomp")
+        assertEquals(PlanChoice(TeamPlan.AROUND, "garchomp"), withTimeout(5_000) { vm.choice.first { it.plan == TeamPlan.AROUND } })
+        assertEquals(PlanChoice(), PlanChoice.of("NOT_A_PLAN"))
+        assertEquals(PlanChoice.of("SUN"), PlanChoice(TeamPlan.SUN))
+    }
+
+    @Test fun aroundNeedsItsPokemonFirst() = runBlocking {
+        val slow = Slow(stub).apply { release.countDown() }
+        val vm = vm(slow)
+        vm.choose(TeamPlan.AROUND)
+        vm.build()
+        assertEquals(BestSixState.Idle, vm.state.value) // nothing chosen yet
+        vm.choose(TeamPlan.AROUND, "incineroar")
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        assertEquals("incineroar", slow.options?.around)
+    }
+
+    @Test fun readinessFillsInAndIsEmptyWithNothingOwned() = runBlocking {
+        val vm = vm(stub)
+        assertEquals(TeamPlan.entries.toSet(), withTimeout(5_000) { vm.readiness.first { it.isNotEmpty() } }.keys)
+        val none = vm(stub, collection = emptyList())
+        withTimeout(5_000) { none.ownedCount.first { it == 0 } }
+        delay(50)
+        assertTrue(none.readiness.value.isEmpty())
+    }
+
+    @Test fun savedTeamsAreNamedAfterThePlan() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore())
+        store.update { listOf(app.pokihelp.core.data.Team("old", "Sun 1")) }
+        val vm = vm(stub, store)
+        vm.choose(TeamPlan.SUN)
+        vm.build()
+        withTimeout(5_000) { vm.state.first { it is BestSixState.Done } }
+        var opened: String? = null
+        vm.save { opened = it }
+        withTimeout(5_000) { while (opened == null) delay(5) }
+        assertEquals("Sun 2", store.teams.first().teams.first().name)
+        assertEquals(BEST_SIX_NAME, planTeamName(TeamPlan.OVERALL, null, emptyList()))
+        assertEquals("Around Garchomp 1", planTeamName(TeamPlan.AROUND, "Garchomp", emptyList()))
     }
 }

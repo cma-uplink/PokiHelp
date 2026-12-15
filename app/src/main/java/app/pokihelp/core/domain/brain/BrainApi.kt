@@ -94,7 +94,7 @@ data class BestSixOptions(
 data class MemberPick(val slotIndex: Int, val candidate: Candidate, val reasons: List<Reason>)
 
 /** How well a team does its plan, from its 0..100 fit. */
-enum class FitLevel(val label: String, val min: Double) { STRONG("Strong", 70.0), GOOD("Good", 50.0), THIN("Thin", 0.0) }
+enum class FitLevel(val label: String, val min: Double) { STRONG("Strong", 75.0), GOOD("Good", 60.0), THIN("Thin", 0.0) }
 
 enum class PlanJob(val label: String) {
     CHOSEN("Your pick"), SETTER("Setter"), BACKUP_SETTER("Backup setter"), PROTECTOR("Protects the setter"), ATTACKER("Attacker"),

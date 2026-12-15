@@ -44,6 +44,9 @@ const val PLAN_CHANGE_COST = 2.0
 /** Base Speed up to which a plan build spends nothing on Speed (not in Tailwind), and goes as slow as possible in Trick Room. */
 const val PLAN_SLOW_SPEED = 65
 
+/** Trick Room plans build every member up to this base Speed as slow as it can go. */
+const val PLAN_TR_SPEED = 80
+
 /** Points a plan team loses for each member past the third that is weak to one type: the type balance part bottoms out before that. */
 const val PLAN_STACK_COST = 3.0
 

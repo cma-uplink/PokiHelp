@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.damage.moveAccuracy
 import app.pokihelp.core.domain.damage.resolveMove
 import app.pokihelp.core.domain.multiplier
@@ -111,10 +112,14 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val attacks = picks.map { it.move }.filter { it.isAttack() }
         val support = attacks.size < 2
         // Trick Room itself always goes last, so its setter never needs Speed.
-        val trMember = trTeam && (if (needs.plan == TeamPlan.TRICK_ROOM) forced.isNotEmpty() || form.baseStats.spe <= PLAN_SLOW_SPEED else form.baseStats.spe <= SLOW_BASE_SPEED)
+        val trMember = trTeam && (if (needs.plan == TeamPlan.TRICK_ROOM) forced.isNotEmpty() || form.baseStats.spe <= PLAN_TR_SPEED else form.baseStats.spe <= SLOW_BASE_SPEED)
         val tank = support || needs.plan == TeamPlan.BULKY
-        val (nature, natureReasons) = chooseNature(form, picks.map { it.move }, attacks, tank, trMember, needs)
-        val (sp, spReasons, target) = chooseSp(form, nature, attacks, tank, trMember, needs)
+        val w = needs.plan.weather?.asWeather()
+        val slow = needs.slowBuild(form.baseStats.spe) && !(w != null && doublesSpeedIn(battleAbility(slot.copy(ability = ability), form), w))
+        // A plan build picks its nature and Stat Points by the attacks that use its Attack or Sp. Atk (not Body Press, not Explosion).
+        val aimed = if (needs.plan == TeamPlan.OVERALL) attacks else attacks.filter { it.id !in DEF_AS_ATTACK && it.id !in AWKWARD_MOVES }.ifEmpty { attacks }
+        val (nature, natureReasons) = chooseNature(form, picks.map { it.move }, aimed, tank, trMember, needs, slow)
+        val (sp, spReasons, target) = chooseSp(form, nature, aimed, tank, trMember, needs, slow)
         val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { picks.getOrNull(it)?.move?.id })
         return Proposal(built, picks, abilityReasons, natureReasons, spReasons, target)
     }
@@ -295,8 +300,16 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
      * [move] as [form] uses it in [weather]: the damage engine's own type, power and accuracy there, with the move's id kept, so
      * the choice of moves sees Weather Ball as a Fire move in sun and a Water move as half as strong.
      */
+    private val weatherMoves = HashMap<String, Move>() // guarded by itself
+
     private fun inWeather(move: Move, form: Species, ability: String?, weather: FieldKind): Move {
         if (!move.isAttack() || move.power <= 0) return move
+        val key = "${move.id}/${form.id}/$ability/$weather"
+        synchronized(weatherMoves) { weatherMoves[key]?.let { return it } }
+        return weatherMove(move, form, ability, weather).also { synchronized(weatherMoves) { weatherMoves[key] = it } }
+    }
+
+    private fun weatherMove(move: Move, form: Species, ability: String?, weather: FieldKind): Move {
         val user = Battler(form.types, form.baseStats, ability = if (form.isMega) form.abilities.slot0 else ability, speciesId = form.id, weightKg = form.weightkg)
         val target = Battler(emptyList(), DUMMY_STATS)
         val off = Field(doubles = doubles)
@@ -313,7 +326,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
     private fun nature(plus: Stat?, minus: Stat?) = Nature.entries.first { it.plus == plus && it.minus == minus }
 
     /** Spec 5.6 nature rules; [attacks] excludes Fake Out, [moves] is every pick. */
-    fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Pair<Nature, List<Reason>> {
+    fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds, slow: Boolean = false): Pair<Nature, List<Reason>> {
         val b = form.baseStats
         val phys = attacks.count { it.category == "Physical" }
         val spec = attacks.size - phys
@@ -341,7 +354,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         }
         val plusN = if (physical) Nature.JOLLY else Nature.TIMID
         val neutralN = if (physical) Nature.ADAMANT else Nature.MODEST
-        if (needs.slowBuild(b.spe)) return neutralN to listOf(r("Too slow to race: ${neutralN.displayName} takes the power"))
+        if (slow) return neutralN to listOf(r("Too slow to race: ${neutralN.displayName} takes the power"))
         val max = Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat)
         val fast = statsAt50(b, max, plusN, data.rules.maxSpPerStat).spe
         val plain = statsAt50(b, max, neutralN, data.rules.maxSpPerStat).spe
@@ -355,7 +368,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
     }
 
     /** Spec 5.6 SP: Speed to the fastest reachable threat (0 for Trick Room), 32 in the main attack, the rest to bulk. */
-    fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Triple<Stats, List<Reason>, SpeedTarget?> {
+    fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds, slow: Boolean = false): Triple<Stats, List<Reason>, SpeedTarget?> {
         val per = data.rules.maxSpPerStat
         val total = data.rules.maxSpTotal
         val b = form.baseStats
@@ -367,7 +380,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             reasons += Reason("sp:speed", "Trick Room: no Speed SP", 0.0, Tone.GOOD)
         } else if (needs.plan == TeamPlan.BULKY) {
             reasons += Reason("sp:speed", "Bulky plan: SP go to HP and defenses", 0.0, Tone.GOOD)
-        } else if (needs.slowBuild(b.spe)) {
+        } else if (slow) {
             reasons += Reason("sp:speed", "Too slow to race: SP go to bulk", 0.0, Tone.GOOD)
         } else {
             val faster = threats.filter { it.speed > speedAt(0) }.sortedBy { it.speed }

@@ -58,31 +58,53 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BestSixOptions
 import app.pokihelp.core.domain.brain.BestTeam
 import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.domain.brain.PlanJob
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.TeamPlan
+import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.ui.LocalAppContainer
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). */
+/** H10, route BEST_SIX: first "Best 6 for what?", then the strongest team for that plan from the Pokémon you have, and why (spec 8.5, Best 6 plans spec). */
 @Composable
 fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit) {
     val container = LocalAppContainer.current
     val vm: BestSixViewModel = viewModel(
         key = "bestsix-${data.dataVersion}",
-        factory = viewModelFactory { initializer { BestSixViewModel(container.brainHub.brains(data), container.collection.state, container.teams) } },
+        factory = viewModelFactory {
+            initializer {
+                BestSixViewModel(container.brainHub.brains(data), container.collection.state, container.teams, container.preferences.bestSixPlan, container.preferences::setBestSixPlan)
+            }
+        },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val owned by vm.ownedCount.collectAsStateWithLifecycle()
     val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    val choice by vm.choice.collectAsStateWithLifecycle()
+    val readiness by vm.readiness.collectAsStateWithLifecycle()
+    val ownedIds by vm.ownedIds.collectAsStateWithLifecycle()
     var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
+    var choosingStar by rememberSaveable { mutableStateOf(false) }
+    var rebuilding by rememberSaveable { mutableStateOf(false) }
+    val nameOf = { id: String -> data.speciesById[id]?.name ?: id }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            Text("Builds the strongest team from the Pokémon you have, and says why.", style = MaterialTheme.pokiType.body)
+            val s = state
+            if (s is BestSixState.Done) {
+                Result(s.team, data, saveFailed, onChangePlan = vm::changePlan, onSave = { vm.save(nameOf, onOpenTeam) }, onRebuild = { rebuilding = true }, nameOf = nameOf)
+            } else {
+            PlanHeader()
             OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
             val count = owned
             when {
@@ -94,21 +116,34 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                     PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
                 }
             }
-            when (val s = state) {
+            when (s) {
                 is BestSixState.Running -> Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelProgressBar(s.progress)
                     Text("Checking teams… ${(s.progress * 100).roundToInt()}%", style = MaterialTheme.pokiType.body)
                     PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
                 }
                 else -> {
+                    PlanGrid(choice.plan, readiness, { vm.choose(it) })
+                    if (choice.plan == TeamPlan.AROUND) StarRow(choice.around?.let(nameOf)) { choosingStar = true }
                     // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
-                    PixelButton(if (s is BestSixState.Done) "Build again" else "Build my team", vm::build, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
+                    PixelButton("Build my team", vm::build, Modifier.fillMaxWidth(), enabled = choice.ready, icon = PixelIcons.sparkle)
                     if (s is BestSixState.Failed) BrainUnavailable()
-                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, onSave = { vm.save(onOpenTeam) }, onPick = { picking = it })
                 }
+            }
             }
         }
     }
+    if (choosingStar) {
+        val roster = remember(data, ownedIds) { teamRoster(data).sortedWith(compareBy({ it.id !in ownedIds }, { it.name })) }
+        SpeciesPickerSheet(roster, onPick = { vm.choose(TeamPlan.AROUND, it); choosingStar = false }, onDismiss = { choosingStar = false })
+    }
+    if (rebuilding) ActionSheet(
+        "Rebuild",
+        listOf(
+            SheetAction("Try again without…", PixelIcons.cross, "Leave some of these six out") { picking = PickMode.WITHOUT },
+            SheetAction("Keep and rebuild", PixelIcons.check, "Keep some and build the rest around them") { picking = PickMode.KEEP },
+        ),
+    ) { rebuilding = false }
     val done = (state as? BestSixState.Done)?.team
     val mode = picking
     if (mode != null && done != null) MemberPickSheet(mode, done, data, onDismiss = { picking = null }) { ids ->
@@ -133,30 +168,43 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = PixelC
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** "Around a Pokémon": who it is built around, and the button that picks it. */
 @Composable
-private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onSave: () -> Unit, onPick: (PickMode) -> Unit) {
+private fun StarRow(name: String?, onChoose: () -> Unit) =
+    ActionRow(if (name == null) "Choose" else "Change", onChoose, spokenButton = if (name == null) "Choose a Pokémon" else "Change $name") {
+        Text(if (name == null) "Pick the Pokémon to build around." else "Built around $name", style = MaterialTheme.pokiType.body)
+    }
+
+@Composable
+private fun Result(
+    team: BestTeam, data: GameData, saveFailed: Boolean, onChangePlan: () -> Unit, onSave: () -> Unit, onRebuild: () -> Unit, nameOf: (String) -> String,
+) {
+    val report = team.plan
+    val star = team.members.firstOrNull { report?.jobs?.getOrNull(it.slotIndex) == PlanJob.CHOSEN }?.candidate?.speciesId
+    ActionRow("Change plan", onChangePlan, stackUnder = WIDE_ACTION_ROW) {
+        Text(planHeading(report?.plan ?: TeamPlan.OVERALL, star?.let(nameOf)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+    }
+    report?.notice?.let { ReasonLine(Reason("notice", it, tone = Tone.WARN)) }
     PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         GradeBlock(gradeView(team.score), partHighlights(team.score))
+        report?.let { PlanFitLine(it) }
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
         if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
         ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
     }
+    report?.let { PlanSections(it, nameOf) }
     val members = team.members.sortedBy { it.slotIndex }
     if (LocalWidthClass.current == WidthClass.Expanded) {
         members.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                pair.forEach { MemberCard(it, team, data, Modifier.weight(1f)) }
+                pair.forEach { MemberCard(it, team, data, report?.jobs?.getOrNull(it.slotIndex), Modifier.weight(1f)) }
                 if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
-    } else members.forEach { MemberCard(it, team, data) }
+    } else members.forEach { MemberCard(it, team, data, report?.jobs?.getOrNull(it.slotIndex)) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Save as new team", onSave, icon = PixelIcons.plus, shorter = listOf("Save"))
-        PixelButton("Try again without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"))
-        PixelButton("Keep and rebuild", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, shorter = listOf("Keep…"))
-    }
+    PixelButton("Save as new team", onSave, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
+    PixelButton("Rebuild…", onRebuild, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Rebuild: try again without some, or keep some")
 }
 
 /** The default budget from [BestSixOptions]. */
@@ -166,7 +214,7 @@ private fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifier: Modifier = Modifier) {
+private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, job: PlanJob?, modifier: Modifier = Modifier) {
     val slot = team.slots.getOrNull(pick.slotIndex) ?: pick.candidate.slot
     val species = slot.speciesId?.let(data.speciesById::get) ?: return
     val t = MaterialTheme.pokiType
@@ -176,6 +224,7 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    job?.let { JobTag(it) }
                     if (!pick.candidate.owned) NotOwnedTag()
                 }
                 pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
