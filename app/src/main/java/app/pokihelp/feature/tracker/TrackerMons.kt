@@ -144,8 +144,8 @@ internal fun widestDp(texts: List<String>, style: TextStyle): Float {
     return remember(texts, style, measurer, density) { (texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0) / density.density }
 }
 
-/** HP for a narrow column: their percent, or my HP without the max (the bar shows how much that is). */
-private fun hpShort(m: MonNow, mine: Boolean) = if (mine) "${m.hp}" else hpText(m, false)
+/** HP for the list's column: their percent, or my HP, without the max unless [full] (the bar shows how much it is). */
+private fun hpShort(m: MonNow, mine: Boolean, full: Boolean) = if (mine && !full) "${m.hp}" else hpText(m, mine)
 
 /** Everyone out, theirs above yours (as in the game): tiles two a row, four on a tablet; or one list ([battleAsList]). [width]: the room for it. */
 @Composable
@@ -227,10 +227,14 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
     val styles = listOf(t.cardTitle, t.body.copy(fontWeight = FontWeight.SemiBold))
     val wordDp = styles.map { widestDp(words, it) }
     val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
+    val inner = (width - pad * 2 - Rhythm.item * 3).value - 40f // less the sprite and the gaps
+    val mine = out.filter { it.mine }
+    val full = widestDp(mine.mapNotNull { shownSpecies(data, st, it)?.name }, t.cardTitle) + ITEM_ICON.value +
+        widestDp(mine.map { hpText(monNow(st, it), true) }, t.body) <= inner
     // Item and HP columns per side: yours have no percent, so their names get that room.
     val columns = listOf(false, true).associateWith { mine ->
         val side = out.filter { it.mine == mine }
-        maxOf(ITEM_ICON.value, widestDp(side.mapNotNull { itemOf(data, st, it)?.percent }, t.body)) to widestDp(side.map { hpShort(monNow(st, it), mine) }, t.body)
+        maxOf(ITEM_ICON.value, widestDp(side.mapNotNull { itemOf(data, st, it)?.percent }, t.body)) to widestDp(side.map { hpShort(monNow(st, it), mine, full) }, t.body)
     }
     val fit = rowFit(width.value - (pad * 2 + Rhythm.item * 2).value - columns.values.maxOf { it.first + it.second }, Rhythm.item.value, wordDp)
     PixelCard {
@@ -239,7 +243,7 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
                 val label = if (mine) "Yours" else "Theirs"
                 PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
                 refs.filter { it.first == mine }.forEach { (_, r) ->
-                    if (r != null) MonRow(data, st, r, fit, styles[fit.style], w.first.dp, w.second.dp) { onOpen(r) }
+                    if (r != null) MonRow(data, st, r, fit, styles[fit.style], w.first.dp, w.second.dp, full) { onOpen(r) }
                     else Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { EmptySide(mine) }
                 }
             }
@@ -249,7 +253,7 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
 
 /** One line: sprite, name over its HP bar, the item (a guess with its percent under it) and the HP. Status and stages add a line. */
 @Composable
-private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style: TextStyle, itemWidth: Dp, hpWidth: Dp, onOpen: () -> Unit) {
+private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style: TextStyle, itemWidth: Dp, hpWidth: Dp, fullHp: Boolean, onOpen: () -> Unit) {
     val sp = shownSpecies(data, st, r) ?: return
     val m = monNow(st, r)
     val item = itemOf(data, st, r)
@@ -269,7 +273,7 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
                     if (item != null && (item.id != null || item.guessed)) ItemIcon(data, item.id)
                     item?.percent?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false) }
                 }
-                Text(hpShort(m, r.mine), Modifier.width(hpWidth), style = t.body, textAlign = TextAlign.End, softWrap = false)
+                Text(hpShort(m, r.mine, fullHp), Modifier.width(hpWidth), style = t.body, textAlign = TextAlign.End, softWrap = false)
             }
         }
     }

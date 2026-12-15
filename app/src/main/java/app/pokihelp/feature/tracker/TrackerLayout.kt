@@ -74,7 +74,7 @@ internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Fl
 internal fun cellPx(contentPx: Float, columns: Int, gapPx: Float): Float = (contentPx - gapPx * (columns - 1)) / columns
 
 /** Narrower than this per unit of font scale, the battle is lists (a row per Pokémon, a table of matchups) instead of tiles. */
-private val TILES_FROM = 320.dp
+private val TILES_FROM = 360.dp
 
 /** Small phones, and large text on any phone: two tiles side by side would wrap every line there. */
 internal fun battleAsList(content: Dp, fontScale: Float): Boolean = content < TILES_FROM * fontScale

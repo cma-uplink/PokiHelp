@@ -108,7 +108,7 @@ class TrackerLayoutTest {
         assertTrue(small.asList)
         assertTrue(Screen(320f, 1f).asList)
         assertTrue(Screen(411f, 1.3f).asList)
-        assertFalse(mid.asList)
+        assertTrue(mid.asList)
         assertFalse(phone.asList)
         assertEquals(listOf(2, 2, 4), listOf(phone, Screen(600f, 1f), Screen(800f, 1f)).map { it.columns() })
         assertEquals(2, phone.columns(count = 2)) // Singles: theirs beside yours
@@ -153,14 +153,13 @@ class TrackerLayoutTest {
             for (r in ranges) assertTrue("$r at $at", s.mono(r) <= s.cell)
             for (b in badges) assertTrue("$b at $at", s.badge(b) <= s.cell)
         }
-        // Range and outcome share a line: always at 411, at 360 unless a KO chance shows.
+        // Range and outcome share a line at 411.
         for (r in ranges) {
             for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue(phone.mono(r) + 6f + x <= phone.cell)
-            for (h in hits) assertTrue(mid.mono(r) + 6f + mid.body(h) <= mid.cell)
         }
     }
 
-    @Test fun theTableHoldsEveryNumberAt320() {
+    @Test fun theTableHoldsEveryNumberOnSmallPhones() = listOf(small, mid).forEach { small ->
         val col = tableColumn(small.card)
         for (r in ranges) assertTrue("$r: ${small.mono(r)} in $col", small.mono(r) <= col)
         for (x in hits.map(small::body) + badges.map(small::badge) + listOf("You hit", "Foe hits").map(small::body)) assertTrue("$x in $col", x <= col)

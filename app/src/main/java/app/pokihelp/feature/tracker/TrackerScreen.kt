@@ -245,7 +245,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
         if (s.bestOf3) PixelTextBox(s.setName, vm::onSetName, "Set name", "Set name (optional)")
     }
     val ready = vm.canStart(s)
-    PixelButton("Start", vm::onStart, Modifier.fillMaxWidth(), enabled = ready)
+    PixelButton("Start", { vm.onMessageShown(); vm.onStart() }, Modifier.fillMaxWidth(), enabled = ready)
     if (!ready) HonestyNote(if (s.teamId == null) "Choose your team and at least one of theirs to start." else "Add at least one of their Pokémon to start.")
     if (picking >= 0) {
         val slots = s.oppPreview.map { id -> app.pokihelp.core.data.TeamSlot(speciesId = id) }
@@ -419,7 +419,7 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            PixelButton("Start battle", vm::onBattle, Modifier.fillMaxWidth(), enabled = ready)
+            PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready)
         }
     }
 }
