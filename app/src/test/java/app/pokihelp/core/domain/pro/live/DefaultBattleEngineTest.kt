@@ -72,6 +72,27 @@ class DefaultBattleEngineTest {
         assertEquals(engine.matchups(view), engine.matchups(view))
     }
 
+    @Test fun aBrokenSashIsGoneOnBothSides() {
+        val sash = SetGuess("garchomp", "focussash", "roughskin", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), false)
+        val b = Belief("garchomp", listOf(Weighted(sash, 1.0)), listOf(MoveGuess("rockslide", 1.0, true)), emptyList(), false)
+        val me = my(slot("talonflame", "flamebody", "focussash", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), "bravebird"))
+        fun m(myGone: Boolean, theirGone: Boolean) = engine.matchups(BattleView(listOf(me.copy(itemGone = myGone)),
+            listOf(TheirMon("garchomp", b, 100.0, TheirSpeedState(itemGone = theirGone))), emptyList(), FieldState(doubles = false), 2)).single()
+        // Rock Slide is 4x on Talonflame: the Sash holds it at full HP until the Sash is gone.
+        assertEquals(0.0, m(false, false).theirBest!!.koChance, 0.0)
+        assertTrue(m(true, false).theirBest!!.koChance > 0.5)
+        assertEquals(0.0, m(false, false).myBest?.koChance ?: 0.0, 0.0)
+        assertTrue((m(false, true).myBest?.koChance ?: 0.0) >= (m(false, false).myBest?.koChance ?: 0.0))
+    }
+
+    @Test fun moldBreakerGetsPastSturdy() {
+        val atk = app.pokihelp.feature.calc.Side("garchomp", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), null, "earthquake")
+        val def = app.pokihelp.feature.calc.Side("kingambit", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), null, null, ability = "sturdy")
+        fun holds(ability: String) = app.pokihelp.core.domain.pro.advisor.useDist(damageOf(data, CalcInputs(atk.copy(ability = ability), def))).holds
+        assertTrue(holds("roughskin"))
+        assertTrue(!holds("moldbreaker"))
+    }
+
     @Test fun matchupsCoverEveryActivePair() {
         val view = BattleView(listOf(my(incineroar), my(kingambit)), listOf(TheirMon("garchomp", inf.prior("garchomp"), 100.0, TheirSpeedState()), null),
             emptyList(), FieldState(doubles = true), 1)
@@ -148,6 +169,12 @@ class DefaultBattleEngineTest {
             ideas.forEach { i ->
                 assertTrue("battle $n", i.lossChance in 0.0..1.0 && i.reasons.size <= 3 && !i.score.isNaN())
                 assertEquals(riskOf(i.lossChance), i.risk)
+                assertEquals("battle $n", i.reasons.size, i.reasons.map { it.key }.distinct().size)
+                // The risk line says "can KO" only for a likely KO; otherwise "a small chance".
+                i.reasons.filter { it.key == "advisor:risk" }.forEach { r ->
+                    Regex("can KO .* \\((\\d+)%\\)").find(r.text)?.let { assertTrue("battle $n ${r.text}", it.groupValues[1].toInt() >= 50) }
+                    Regex("small chance \\((\\d+)%\\)").find(r.text)?.let { assertTrue("battle $n ${r.text}", it.groupValues[1].toInt() <= 50) }
+                }
             }
             assertEquals("battle $n", ideas, engine.turnIdeas(view, limit = 3))
         }

@@ -51,15 +51,16 @@ class TurnAdvisorTest {
 
     @Test fun combinedKoConvolvesBothAttacks() {
         val half = Attack(DoubleArray(11).also { it[10] = 0.5 }, false) // half the time 10 damage, else nothing
-        assertEquals(0.0, koChance(listOf(half), 16, 20, false, false), 0.0)
-        assertEquals(0.25, koChance(listOf(half, half), 16, 20, false, false), 1e-12)
+        assertEquals(0.0, koChance(listOf(half), 16, 20, false), 0.0)
+        assertEquals(0.25, koChance(listOf(half, half), 16, 20, false), 1e-12)
         // Sitrus: 16 -> 6 heals 5 (a quarter of 20) to 11, so two hits no longer KO.
-        assertEquals(0.0, koChance(listOf(half, half), 16, 20, true, false), 0.0)
+        assertEquals(0.0, koChance(listOf(half, half), 16, 20, true), 0.0)
         // Focus Sash holds a single hit from full HP; the second hit then KOs.
-        val big = Attack(DoubleArray(21).also { it[20] = 1.0 }, false)
-        assertEquals(0.0, koChance(listOf(big), 20, 20, false, true), 0.0)
-        assertEquals(1.0, koChance(listOf(big, big), 20, 20, false, true), 1e-12)
-        assertEquals(1.0, koChance(listOf(Attack(big.dist, multi = true)), 20, 20, false, true), 1e-12)
+        val big = Attack(DoubleArray(21).also { it[20] = 1.0 }, false, holds = true)
+        assertEquals(0.0, koChance(listOf(big), 20, 20, false), 0.0)
+        assertEquals(1.0, koChance(listOf(big, big), 20, 20, false), 1e-12)
+        assertEquals(1.0, koChance(listOf(Attack(big.dist, multi = true, holds = true)), 20, 20, false), 1e-12)
+        assertEquals(1.0, koChance(listOf(Attack(big.dist, multi = false, holds = false)), 20, 20, false), 1e-12) // Sash gone or Mold Breaker
     }
 
     @Test fun fakeOutIsOfferedOnlyOnTheFirstTurnOut() {
@@ -84,14 +85,48 @@ class TurnAdvisorTest {
         assertTrue(both.flatMap { it.reasons }.any { it.text.startsWith("Double into Garchomp: ") && it.text.endsWith(" KO together") })
     }
 
-    @Test fun protectAfterProtectIsWorthAThird() {
-        fun protectScore(last: Boolean): Double {
+    @Test fun protectAfterProtectIsWorthAThirdAndIsNotSafe() {
+        fun protect(last: Boolean): TurnIdea {
             val view = BattleView(listOf(my(kingambit, hpPercent = 25, protectedLastTurn = last)), listOf(foe("garchomp")), emptyList(), FieldState(doubles = false), 3)
-            return all(view).using("protect").single().score
+            return all(view).using("protect").single()
         }
-        val fresh = protectScore(false)
-        assertTrue(fresh > 0.0)
-        assertEquals(fresh / 3.0, protectScore(true), 1e-9)
+        val fresh = protect(false)
+        assertTrue(fresh.score > 0.0)
+        assertEquals(0.0, fresh.lossChance, 0.0)
+        val again = protect(true)
+        // It fails 2 times in 3: two thirds of the faint chance count as risk.
+        assertTrue(again.lossChance > 0.0)
+        assertEquals(fresh.score / 3.0 - 40.0 * again.lossChance, again.score, 1e-9)
+    }
+
+    @Test fun aSecondSingleUseEffectOnTheSameTargetAddsNothing() {
+        // Two Fake Out users on turn 1: Fake Out twice into the same foe is worth no more than Fake Out and Protect.
+        val fakers = all(doubles(my(incineroar, firstTurnOut = true), my(incineroar, firstTurnOut = true), foe("garchomp"), foe("kingambit")))
+        fun plan(ideas: List<TurnIdea>, a: String, b: String) = ideas.filter { i ->
+            val u = i.actions.filterIsInstance<Action.UseMove>()
+            u.size == 2 && u[0].moveId == a && u[1].moveId == b && (a != b || u[0].target == u[1].target)
+        }
+        val twice = plan(fakers, "fakeout", "fakeout").single()
+        assertEquals(1, twice.reasons.count { it.text.startsWith("Fake Out on ") })
+        assertEquals(twice.reasons.size, twice.reasons.map { it.key }.distinct().size)
+        assertTrue(twice.score <= plan(fakers, "fakeout", "protect").single().score + 1e-9)
+        // Two Tailwind users: the second Tailwind adds nothing.
+        val wind = all(doubles(my(talonflame), my(talonflame), foe("garchomp"), foe("kingambit")))
+        val windTwice = plan(wind, "tailwind", "tailwind").single()
+        assertEquals(1, windTwice.reasons.count { it.text.startsWith("Tailwind") })
+        assertTrue(windTwice.score <= plan(wind, "tailwind", "protect").single().score + 1e-9)
+    }
+
+    @Test fun aRevealedFakeOutIsNotTheirAttackAfterTheFirstTurn() {
+        val wide = DefaultBattleEngine(data, null)
+        val b = wide.inference.update(wide.inference.prior("incineroar"), app.pokihelp.core.domain.pro.Observation.MoveSeen("fakeout"))
+        fun best(first: Boolean) = wide.matchups(BattleView(listOf(my(kingambit)), listOf(TheirMon("incineroar", b, 100.0, TheirSpeedState(), firstTurnOut = first)),
+            emptyList(), FieldState(doubles = false), 2)).single().theirBest?.moveId
+        assertEquals("fakeout", best(true))
+        assertTrue(best(false) != "fakeout")
+        // Mine likewise: no Fake Out after my first turn out.
+        val later = all(BattleView(listOf(my(incineroar)), listOf(foe("garchomp")), emptyList(), FieldState(doubles = false), 2))
+        assertTrue(later.using("fakeout").isEmpty())
     }
 
     @Test fun aSpreadMoveHittingMyPartnerIsPenalisedUnlessItIsImmune() {

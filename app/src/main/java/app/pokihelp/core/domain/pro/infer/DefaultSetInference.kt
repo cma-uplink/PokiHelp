@@ -60,7 +60,10 @@ private val ATTACK_NEUTRAL_ITEMS: Set<String> = setOf(
     "assaultvest", "leftovers", "sitrusberry", "focussash", "lumberry", "rockyhelmet", "safetygoggles", "covertcloak", "clearamulet",
     "mentalherb", "whiteherb", "redcard", "ejectbutton", "ejectpack", "lightclay", "choicescarf",
 ) + RESIST_BERRIES.keys
-private const val ROLL_CACHE_MAX = 50_000
+/** Roll cache entries kept (least recently used dropped first): about 10 MB at most, and a 60-log replay needs under 10,000. */
+const val ROLL_CACHE_MAX = 15_000
+/** checkCancel runs every this many sets in a long update. */
+private const val CANCEL_EVERY = 64
 
 /** Below this raw fit, a log fits no usual set (spec 10: "These logs don't fit any usual set"). */
 const val MISFIT = 1e-6
@@ -86,21 +89,33 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
 
     private fun hasUsage(speciesId: String) = usage?.let { u -> previewGroup(u, speciesId).any { it.id in data.speciesById } } == true
 
-    override fun prior(speciesId: String): Belief {
+    override fun prior(speciesId: String): Belief = prior(speciesId) {}
+
+    /** [prior] that a newer request can stop: [checkCancel] throws to cancel. */
+    fun prior(speciesId: String, checkCancel: () -> Unit): Belief {
+        checkCancel()
         val forms = forms(speciesId)
+        checkCancel()
         val sets = priorSets(forms.values.toList()).ifEmpty {
             listOf(Weighted(SetGuess(speciesId, null, "", Nature.HARDY, Stats.ZERO, synthetic = true), 1.0))
         }
         return Belief(speciesId, sets, moveGuesses(speciesId, sets, emptyList()), emptyList(), noUsage = !hasUsage(speciesId))
     }
 
-    override fun update(belief: Belief, obs: Observation): Belief {
+    override fun update(belief: Belief, obs: Observation): Belief = update(belief, obs) {}
+
+    /** [update] that a newer request can stop: [checkCancel] runs between sets and throws to cancel. */
+    fun update(belief: Belief, obs: Observation, checkCancel: () -> Unit): Belief {
+        checkCancel()
         val seen = belief.observations + obs
         val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
         val forms = forms(belief.speciesId)
         val floor = floorOf(obs)
         val mine = Mine(obs)
-        val weights = sets.map { it.p * maxOf(floor, likelihood(it.value, obs, forms, mine)) }
+        val weights = sets.mapIndexed { i, w ->
+            if (i % CANCEL_EVERY == 0) checkCancel()
+            w.p * maxOf(floor, likelihood(w.value, obs, forms, mine))
+        }
         val total = weights.sum()
         // No set fits a hard fact (a wrong tap): keep the sets, so a belief is never emptied.
         val next = if (total <= 0.0 || total.isNaN()) sets else sets.indices.filter { weights[it] > 0.0 }.map { sets[it].copy(p = weights[it] / total) }
@@ -108,7 +123,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     }
 
     /** The raw fit of [obs] (no floors): below [MISFIT] the logs fit no usual set and the screen says so (spec 10). */
-    fun evidence(belief: Belief, obs: Observation): Double {
+    override fun evidence(belief: Belief, obs: Observation): Double {
         val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
         val forms = forms(belief.speciesId)
         val mine = Mine(obs)
@@ -184,7 +199,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val move = mine.move ?: return 1.0
         val form = formOf(data, s, o.state.mega) ?: return 1.0
         val atk = mine.side ?: return 1.0
-        val def = theirSide(data, s, form, o.before)
+        val def = theirSide(data, s, form, o.before, o.state.itemGone)
         val field = mine.field!!
         val r = rolls(atk, atk, move, def, defenceKey(def, form, move.id, speedMatters = move.id in SPEED_POWER || atk.ability == "analytic"), field) ?: return 1.0
         val lost = o.before - o.after
@@ -198,10 +213,13 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val move = mine.move ?: return 1.0
         val form = formOf(data, s, o.state.mega) ?: return 1.0
         val def = mine.side ?: return 1.0
-        val atk = theirSide(data, s, form, o.state.hpPercent)
+        val atk = theirSide(data, s, form, o.state.hpPercent, o.state.itemGone)
         val field = mine.field!!
         val r = rolls(atk, attackKey(atk, form, move.id), move, def, def, field) ?: return 1.0
-        return r.rolls.count { roll -> abs(min(roll, o.defender.hp) - o.hpLost) <= MY_HP_SLACK } / 16.0
+        // defender.hp is the HP before the hit (BattleApi). A loss of all of it (or more, if a caller passed the HP after the
+        // hit) is a KO-sized hit: any roll that large fits. Otherwise a roll fits within 1 HP.
+        val ko = o.hpLost >= o.defender.hp
+        return r.rolls.count { roll -> if (ko) roll >= o.hpLost - MY_HP_SLACK else abs(roll - o.hpLost) <= MY_HP_SLACK } / 16.0
     }
 
     /** What an observation says about my side, worked out once per update rather than once per set. */
@@ -236,11 +254,13 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     private class Rolls(val rolls: List<Int>, val maxHp: Int)
     private val multiHit = Rolls(emptyList(), 0)
     /** First-hit rolls by (attacker, move, defender, field) keys, kept across calls: an undo replays the same logs. */
-    private val rollCache = ConcurrentHashMap<List<Any?>, Rolls>()
+    private val rollCache = LruCache<List<Any?>, Rolls>(ROLL_CACHE_MAX)
+
+    /** Entries in the roll cache (for tests). */
+    internal val cachedRolls: Int get() = rollCache.size
 
     /** The 16 rolls of one hit; null for a move whose hit count is unknown. Sides with equal keys give equal rolls. */
     private fun rolls(atk: Side, atkKey: Any, move: Move, def: Side, defKey: Any, field: Field): Rolls? {
-        if (rollCache.size > ROLL_CACHE_MAX) rollCache.clear() // shortcut: drop everything when full; an LRU only if replays grow past it
         val key = listOf(atkKey, move.id, defKey, field)
         return rollCache.getOrPut(key) {
             val d = damageOf(data, CalcInputs(atk.copy(moveId = move.id), def, field))
@@ -305,9 +325,11 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
             }
         }
         val weightOf = HashMap<String, Double>()
-        sets.forEach { weightOf.merge(it.value.formId, it.p, Double::plus) }
+        val forms = forms(speciesId)
+        // A form with no usage entry (a Mega shifted in) keeps the team species' listed moves.
+        sets.forEach { weightOf.merge(it.value.formId.takeIf { f -> f in forms } ?: speciesId, it.p, Double::plus) }
         val base = LinkedHashMap<String, Double>()
-        forms(speciesId).values.forEach { f -> f.moves.forEach { m -> base.merge(m.id, (weightOf[f.formId] ?: 0.0) * m.p, Double::plus) } }
+        forms.values.forEach { f -> f.moves.forEach { m -> base.merge(m.id, (weightOf[f.formId] ?: 0.0) * m.p, Double::plus) } }
         val k = minOf(revealed.size, 4)
         val unrevealed = base.filterKeys { it !in revealed }
         val sum = unrevealed.values.sum()
@@ -315,6 +337,3 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         return (revealed.map { MoveGuess(it, 1.0, true) } + listed).sortedWith(compareBy({ -it.p }, { it.moveId }))
     }
 }
-
-/** [DefaultSetInference.evidence] through the interface; other engines (the stub) always fit (1.0). */
-fun SetInference.evidence(belief: Belief, obs: Observation): Double = (this as? DefaultSetInference)?.evidence(belief, obs) ?: 1.0

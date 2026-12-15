@@ -10,7 +10,8 @@ import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.calc.isCalcItem
+import app.pokihelp.feature.calc.defaultAbility
+import app.pokihelp.feature.calc.megaStones
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
@@ -28,6 +29,8 @@ val TRIAGE_MOVES: Set<String> = setOf(
 val PROTECT_MOVES: Set<String> = setOf("protect", "detect", "spikyshield", "kingsshield", "banefulbunker", "silktrap", "burningbulwark", "obstruct")
 val CHOICE_ITEMS: Set<String> = setOf("choiceband", "choicespecs", "choicescarf")
 const val FAKE_OUT = "fakeout"
+/** Moves that work only on the user's first turn out. */
+val FIRST_TURN_MOVES: Set<String> = setOf(FAKE_OUT, "firstimpression")
 const val TAILWIND = "tailwind"
 const val TRICK_ROOM = "trickroom"
 const val THUNDER_WAVE = "thunderwave"
@@ -78,23 +81,32 @@ fun myForm(data: GameData, mine: MyMon): Species? {
     return if (mine.mega) battleSpecies(data, mine.slot) ?: base else base
 }
 
-fun myAbility(mine: MyMon, form: Species): String? = if (form.isMega) form.abilities.slot0 else mine.slot.ability
+/** My ability as the calc uses it: a Mega's own; else the slot's, or the species default when the slot has none. */
+fun myAbility(mine: MyMon, form: Species): String = if (form.isMega) form.abilities.slot0 else mine.slot.ability ?: defaultAbility(form)
 
 fun mySpeed(data: GameData, mine: MyMon, field: FieldState): Int {
     val form = myForm(data, mine) ?: return 0
     return battleSpeed(data, form, mine.slot.nature, mine.slot.sp, mine.slot.item, myAbility(mine, form), mine.speedStage,
-        field.myTailwind, mine.paralyzed, itemGone = false, field = field)
+        field.myTailwind, mine.paralyzed, itemGone = mine.itemGone, field = field)
 }
+
+private class Stones(val data: GameData, val ids: Set<String>)
+@Volatile private var stoneCache: Stones? = null
+
+/** Mega Stones of [data], worked out once per data set (the calc's isCalcItem scans every species on each call). */
+fun stonesOf(data: GameData): Set<String> =
+    stoneCache?.takeIf { it.data === data }?.ids ?: Stones(data, megaStones(data)).also { stoneCache = it }.ids
 
 private fun percentOf(hpPercent: Double): Int = ceil(hpPercent).toInt().coerceIn(1, 100)
 
 /**
  * Their set as a calc side: the item only when the calc can hold it (a Mega holds its stone), its ability, no Intimidate of its
- * own (my [MyMon.atkStage] already counts any drop it caused).
+ * own (my [MyMon.atkStage] already counts any drop it caused). [itemGone]: its item was used up or knocked off.
  */
-fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double): Side = Side(
+fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double, itemGone: Boolean = false): Side = Side(
     speciesId = form.id, nature = set.nature, sp = set.sp,
-    item = if (form.isMega) form.megaItem else set.item?.takeIf { isCalcItem(data, it) }, moveId = null,
+    // A Mega's stone can't be lost; any other item is gone once used up or knocked off.
+    item = if (form.isMega) form.megaItem else set.item?.takeIf { !itemGone && it in data.itemsById && it !in stonesOf(data) }, moveId = null,
     ability = abilityAs(set, form)?.takeIf { it in data.abilitiesById }, hpPercent = percentOf(hpPercent),
 )
 
@@ -102,7 +114,8 @@ fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double): 
 fun mySide(data: GameData, mine: MyMon): Side? {
     val form = myForm(data, mine) ?: return null
     val hp = if (mine.maxHp > 0) mine.hp * 100.0 / mine.maxHp else 100.0
-    return memberSide(data, mine.slot, form).copy(boost = mine.atkStage.coerceIn(-6, 6), hpPercent = percentOf(hp))
+    val side = memberSide(data, mine.slot, form).copy(boost = mine.atkStage.coerceIn(-6, 6), hpPercent = percentOf(hp))
+    return if (mine.itemGone && !form.isMega) side.copy(item = null) else side
 }
 
 /** The calc field for a hit into [mineDefends] side: weather, terrain and the defending side's screens. */

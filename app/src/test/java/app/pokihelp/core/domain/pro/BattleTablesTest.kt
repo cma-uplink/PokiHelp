@@ -52,6 +52,29 @@ class BattleTablesTest {
         assertEquals(169, spe(ability = "unburden"))
     }
 
+    @Test fun aSlotWithNoAbilityUsesTheSpeciesDefault() {
+        val pelipper = data.speciesById.getValue("pelipper")
+        val mine = MyMon(app.pokihelp.core.data.TeamSlot("pelipper", null, null, Nature.HARDY, Stats.ZERO, listOf("hurricane", null, null, null)), false, 100, 100)
+        assertEquals(app.pokihelp.feature.calc.defaultAbility(pelipper), myAbility(mine, pelipper))
+        assertEquals("drizzle", myAbility(mine, pelipper))
+        // Speed follows the default too: a default Swift Swim doubles in rain.
+        data.species.firstOrNull { !it.isMega && it.status == "legal" && app.pokihelp.feature.calc.defaultAbility(it) == "swiftswim" }?.let { sp ->
+            val m = MyMon(app.pokihelp.core.data.TeamSlot(sp.id, null, null, Nature.HARDY, Stats.ZERO, List(4) { null }), false, 100, 100)
+            assertEquals(2 * mySpeed(data, m, field), mySpeed(data, m, field.copy(weather = Weather.RAIN)))
+        }
+    }
+
+    @Test fun aLostItemIsGoneFromTheSides() {
+        val form = data.speciesById.getValue("garchomp")
+        val set = SetGuess("garchomp", "lifeorb", "roughskin", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), false)
+        assertEquals("lifeorb", theirSide(data, set, form, 100.0).item)
+        assertEquals(null, theirSide(data, set, form, 100.0, itemGone = true).item)
+        val mine = MyMon(app.pokihelp.core.data.TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), List(4) { null }), false, 100, 100)
+        assertEquals(253, mySpeed(data, mine, field))
+        assertEquals(169, mySpeed(data, mine.copy(itemGone = true), field))
+        assertEquals(null, mySide(data, mine.copy(itemGone = true))!!.item)
+    }
+
     @Test fun aMegaSetUsesItsMegaOnlyOnceEvolved() {
         val y = SetGuess("charizardmegay", "charizarditey", "drought", Nature.TIMID, Stats(0, 0, 0, 32, 0, 32), false)
         assertEquals("charizard", formOf(data, y, mega = false)?.id)

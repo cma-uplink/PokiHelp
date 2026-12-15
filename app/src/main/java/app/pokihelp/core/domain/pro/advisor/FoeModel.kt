@@ -39,9 +39,10 @@ fun foeHit(ctx: BattleContext, foe: Foe, move: Move, m: Me): Pair<Double, Double
 }
 
 /** Spec 6.3 for every active foe. */
-fun foeActions(ctx: BattleContext): List<FoeAction> {
+fun foeActions(ctx: BattleContext, checkCancel: () -> Unit = {}): List<FoeAction> {
     val mine = ctx.me.filterNotNull()
     return ctx.foes.filterNotNull().map { foe ->
+        checkCancel()
         // Best move per target by expected percent; the target is where that move's KO chance is highest.
         val perTarget = mine.mapNotNull { m ->
             foe.moves.map { mv -> Triple(mv, foeHit(ctx, foe, mv, m), m) }.maxWithOrNull(compareBy { it.second.first })

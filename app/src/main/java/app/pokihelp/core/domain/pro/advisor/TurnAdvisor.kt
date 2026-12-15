@@ -48,6 +48,8 @@ private const val OVERKILL_KO = 0.9
 private const val SWITCH_WHEN = 0.4
 private const val PARTNER_KO = 0.5
 private const val INNER_FOCUS_P = 0.5
+/** The risk line says "can KO" from this chance; below it, "a small chance". */
+const val LIKELY_KO = 0.5
 const val LOW_RISK_BELOW = 0.15
 const val MEDIUM_RISK_BELOW = 0.40
 
@@ -74,7 +76,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private val data = ctx.data
     private val mine = ctx.me.filterNotNull()
     private val foes = ctx.foes.filterNotNull()
-    private val actions: List<FoeAction> = foeActions(ctx)
+    private val actions: List<FoeAction> = foeActions(ctx, checkCancel)
     private val dists = IdentityHashMap<MoveDamage, Attack>()
     private fun dist(d: MoveDamage) = dists.getOrPut(d) { useDist(d) }
     private fun name(id: String?) = id?.let { data.speciesById[it]?.name ?: it } ?: "?"
@@ -83,13 +85,12 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private fun foeAt(pos: Int) = foes.firstOrNull { it.pos == pos }
     private fun actionOf(f: Foe) = actions.first { it.foe === f }
 
-    private fun holds(m: Me) = m.mon.slot.item == "focussash" || m.ability == "sturdy"
-
     /** Foe [a]'s attack into my [target] side (an active Pokémon's, or a bench Pokémon's), mixed over its sets, each set kept when [keep]. */
     private fun foeAttack(a: FoeAction, target: Side, scale: Double, keep: (Int) -> Double): Attack? {
         val move = a.move ?: return null
         var out: DoubleArray? = null
         var multi = false
+        var holds = true // Sash or Sturdy holds only if it holds against every set's version of the attack
         a.foe.sets.forEachIndexed { h, f ->
             val w = f.p * keep(h) * scale
             if (w <= 0.0) return@forEachIndexed
@@ -97,8 +98,9 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             val acc = out ?: DoubleArray(at.dist.size).also { out = it }
             for (i in at.dist.indices) acc[i] += at.dist[i] * w
             multi = multi || at.multi
+            holds = holds && at.holds
         }
-        return out?.let { Attack(it, multi) }
+        return out?.let { Attack(it, multi, holds) }
     }
 
     /** The foes' attacks that land on my position [pos] this turn; [scaleOf] adds Protect and my Fake Out; [keep] filters sets by order. */
@@ -107,7 +109,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
 
     /** P(my [m] faints this turn) if it stays in and does not protect: every foe attack aimed at it, any order. */
     private val faintThisTurn: Map<Int, Double> = mine.associate { m ->
-        m.pos to koChance(attacksOn(m.pos, m.side, { 1.0 - it.protectP }) { _, _ -> 1.0 }, m.hp, m.mon.maxHp, m.sitrus, holds(m))
+        checkCancel()
+        m.pos to koChance(attacksOn(m.pos, m.side, { 1.0 - it.protectP }) { _, _ -> 1.0 }, m.hp, m.mon.maxHp, m.sitrus)
     }
 
     /** Chance foe set [h] acts before my [m] using a move of priority [pr]. */
@@ -164,10 +167,16 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         val act = HashMap<Int, Double>()
         val faintBefore = HashMap<Int, Double>()
         for (c in plan) {
-            if (c.kind == Kind.SWITCH || c.kind == Kind.PROTECT) { act[c.me.pos] = 1.0; continue }
+            if (c.kind == Kind.SWITCH) { act[c.me.pos] = 1.0; continue }
+            if (c.kind == Kind.PROTECT) {
+                act[c.me.pos] = 1.0
+                // A Protect right after a Protect fails 2 times in 3: then it is as exposed as if it stayed in.
+                if (c.me.mon.protectedLastTurn) faintBefore[c.me.pos] = (faintThisTurn[c.me.pos] ?: 0.0) * 2.0 / 3.0
+                continue
+            }
             val m = c.me
             val pr = ctx.myPriority(m, c.move)
-            val fb = koChance(attacksOn(m.pos, m.side, land) { a, h -> before(a, h, m, pr) }, m.hp, m.mon.maxHp, m.sitrus, holds(m))
+            val fb = koChance(attacksOn(m.pos, m.side, land) { a, h -> before(a, h, m, pr) }, m.hp, m.mon.maxHp, m.sitrus)
             val flinched = actions.filter { it.fakeOut && m.pos in it.targets && fakeOutHits(it, m) }
                 .fold(1.0) { keep, a -> keep * (1.0 - land(a) * a.foe.sets.indices.sumOf { h -> a.foe.sets[h].p * before(a, h, m, pr) }) }
             faintBefore[m.pos] = fb
@@ -176,8 +185,16 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         val loss = 1.0 - faintBefore.values.fold(1.0) { k, p -> k * (1.0 - p) }
 
         attackValues(plan, act, v)
+        // A single-use effect on the same target counts once: a second Fake Out, Tailwind, Trick Room or Thunder Wave adds nothing.
+        val used = HashSet<String>()
         for (c in plan) {
             val pAct = act[c.me.pos] ?: 1.0
+            val once = when {
+                c.kind == Kind.FAKE_OUT -> "fakeout:${c.target}"
+                c.kind == Kind.SPEED -> "${c.move!!.id}:${c.target}"
+                else -> null
+            }
+            if (once != null && !used.add(once)) continue
             when (c.kind) {
                 Kind.PROTECT -> protectValue(c, plan, v)
                 Kind.FAKE_OUT -> {
@@ -198,7 +215,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         val penalty = W_RISK * loss
         v.score -= penalty
         if (loss >= LOW_RISK_BELOW) riskLine(plan, land, loss, penalty)?.let { v.lines += it }
-        val reasons = v.lines.withIndex().sortedWith(compareBy({ -kotlin.math.abs(it.value.points) }, { it.index })).take(3).map { it.value }
+        val reasons = v.lines.distinctBy { it.key }.withIndex().sortedWith(compareBy({ -kotlin.math.abs(it.value.points) }, { it.index })).take(3).map { it.value }
         return TurnIdea(plan.map { it.action }, v.score, riskOf(loss), loss, reasons)
     }
 
@@ -234,7 +251,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             fun attack(h: Hit, set: Int): Attack = dist(ctx.mine(h.c.me, h.c.move!!, foe.sets[set])).scaled(act[h.c.me.pos] ?: 1.0)
             fun kos(which: List<Hit>) = foe.sets.indices.sumOf { s ->
                 val f = foe.sets[s]
-                f.p * koChance(which.map { attack(it, s) }, f.hp, f.maxHp, f.sitrus, f.set.item == "focussash" || f.ability == "sturdy")
+                f.p * koChance(which.map { attack(it, s) }, f.hp, f.maxHp, f.sitrus)
             }
             val solo = on.map { kos(listOf(it)) }
             val together = if (on.size > 1) kos(on) else solo.first()
@@ -277,7 +294,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             val d = ctx.intoPartner(c.me, c.move!!, partner)
             if (d.effectiveness == 0.0 || abilityTypeModifier(partner.ability, c.move.type) == 0.0) continue
             val a = dist(d).scaled(act[c.me.pos] ?: 1.0)
-            val cost = W_ALLY_KO * koChance(listOf(a), partner.hp, partner.mon.maxHp, partner.sitrus, holds(partner)) +
+            val cost = W_ALLY_KO * koChance(listOf(a), partner.hp, partner.mon.maxHp, partner.sitrus) +
                 W_ALLY_DAMAGE * expected(a) / partner.mon.maxHp.coerceAtLeast(1)
             v.score -= cost
             v.lines += Reason("advisor:ally:${c.me.pos}", "${c.move.name} also hits ${myName(partner)}", -cost, Tone.WARN)
@@ -290,7 +307,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         // The partner is likely to KO something this turn: Protect stalls for it.
         val partnerKo = plan.filter { it.me !== m && (it.kind == Kind.ATTACK || it.kind == Kind.SPREAD) }.maxOfOrNull { p ->
             foes.filter { p.kind == Kind.SPREAD || it.pos == p.target }.maxOfOrNull { f ->
-                f.sets.sumOf { s -> s.p * koChance(listOf(dist(ctx.mine(p.me, p.move!!, s))), s.hp, s.maxHp, s.sitrus, false) }
+                f.sets.sumOf { s -> s.p * koChance(listOf(dist(ctx.mine(p.me, p.move!!, s))), s.hp, s.maxHp, s.sitrus) }
             } ?: 0.0
         } ?: 0.0
         var value = W_PROTECT * faint + if (partnerKo >= PARTNER_KO) W_PROTECT_PARTNER else 0.0
@@ -349,8 +366,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         val m = c.me
         val k: MyMon = ctx.view.bench[c.bench]
         val side = mySide(data, k) ?: return
-        val kHolds = k.slot.item == "focussash" || k.slot.ability == "sturdy"
-        val entry = koChance(attacksOn(m.pos, side, land) { _, _ -> 1.0 }, k.hp, k.maxHp, k.slot.item == "sitrusberry", kHolds)
+        val entry = koChance(attacksOn(m.pos, side, land) { _, _ -> 1.0 }, k.hp, k.maxHp, k.slot.item == "sitrusberry" && !k.itemGone)
         // Takes half or less from each foe's best move.
         val worst = foes.map { f -> f.moves.maxOfOrNull { mv -> f.sets.sumOf { s -> val d = ctx.theirs(s, mv, side); s.p * expected(dist(d)) * 100.0 / d.defenderHp } } ?: 0.0 }
         val safe = worst.all { it <= 50.0 }
@@ -375,13 +391,14 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
             val pr = ctx.myPriority(m, c.move)
             for (a in actions.filter { m.pos in it.targets && it.move != null }) {
                 val first = a.foe.sets.indices.sumOf { h -> a.foe.sets[h].p * before(a, h, m, pr) }
-                val ko = koChance(listOfNotNull(foeAttack(a, m.side, land(a)) { 1.0 }), m.hp, m.mon.maxHp, m.sitrus, holds(m))
+                val ko = koChance(listOfNotNull(foeAttack(a, m.side, land(a)) { 1.0 }), m.hp, m.mon.maxHp, m.sitrus)
                 if (best == null || first * ko > best.third.first * best.third.second) best = Triple(a, m, first to ko)
             }
         }
         val (a, m, fk) = best ?: return null
-        val text = if (fk.first >= 0.5) "Risky: ${foeName(a.foe)} is likely faster (${pct(fk.first)}) and can KO ${myName(m)}"
-        else "Risky: ${foeName(a.foe)} can KO ${myName(m)} (${pct(fk.second)})"
+        // "can KO" only when it is likely; otherwise the chance is named as small.
+        val threat = if (fk.second >= LIKELY_KO) "can KO ${myName(m)} (${pct(fk.second)})" else "has a small chance (${pct(fk.second)}) to KO ${myName(m)}"
+        val text = if (fk.first >= 0.5) "Risky: ${foeName(a.foe)} is likely faster (${pct(fk.first)}) and $threat" else "Risky: ${foeName(a.foe)} $threat"
         return Reason("advisor:risk", text, -penalty, if (riskOf(loss) == Risk.HIGH) Tone.BAD else Tone.WARN)
     }
 

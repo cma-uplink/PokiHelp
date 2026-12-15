@@ -8,6 +8,7 @@ import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.pro.BattleView
+import app.pokihelp.core.domain.pro.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.pro.MyMon
 import app.pokihelp.core.domain.pro.SetGuess
 import app.pokihelp.core.domain.pro.TheirMon
@@ -39,7 +40,7 @@ const val RANGE_MIN_P = 0.02
 class Me(val pos: Int, val mon: MyMon, val form: Species, val side: Side, val speed: Int, val ability: String?) {
     val hp: Int get() = mon.hp
     val hpPercent: Double get() = if (mon.maxHp > 0) mon.hp * 100.0 / mon.maxHp else 100.0
-    val sitrus: Boolean get() = mon.slot.item == "sitrusberry"
+    val sitrus: Boolean get() = mon.slot.item == "sitrusberry" && !mon.itemGone
 }
 
 /**
@@ -74,20 +75,23 @@ class BattleContext(val data: GameData, val view: BattleView) {
             val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
             val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
             FoeSet(
-                w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent), maxHp,
+                w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
                 ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
                 theirSpeed(data, w.value, t.state, field, mega = true),
             )
         }
         if (sets.isEmpty()) return null
-        val known = t.belief.moves.filter { it.revealed || it.p >= THEIR_MOVE_MIN_P }.mapNotNull { data.movesById[it.moveId] }
+        // Fake Out and First Impression work only on its first turn out.
+        val known = t.belief.moves.filter { (it.revealed || it.p >= THEIR_MOVE_MIN_P) && (t.firstTurnOut || it.moveId !in FIRST_TURN_MOVES) }
+            .mapNotNull { data.movesById[it.moveId] }
         // Nothing known (no usage, nothing revealed): assume its strongest STAB move, so it still threatens something.
         val moves = known.filter { calcSupports(it) }.ifEmpty { listOfNotNull(defaultMoveId(data, sets.first().form)?.let(data.movesById::get)) }
         return Foe(j, t, sets, moves)
     }
 
-    /** My known moves in the data, in slot order. */
-    fun myMoves(m: Me): List<Move> = m.mon.slot.moves.filterNotNull().distinct().mapNotNull(data.movesById::get)
+    /** My known moves in the data, in slot order; Fake Out and First Impression only on its first turn out. */
+    fun myMoves(m: Me): List<Move> = m.mon.slot.moves.filterNotNull().distinct().filter { m.mon.firstTurnOut || it !in FIRST_TURN_MOVES }
+        .mapNotNull(data.movesById::get)
 
     /** Whether [move] used by a Pokémon on one side hits two or more Pokémon (spread x0.75). */
     fun spreadHitsMany(move: Move, mineUses: Boolean): Boolean {
