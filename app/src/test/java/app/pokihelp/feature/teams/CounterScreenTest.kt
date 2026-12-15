@@ -57,14 +57,18 @@ class CounterScreenTest {
     @Test fun anEditedBuildDrivesTheVerdicts() {
         val top = state(CounterChoice("garchomp", null))
         val slow = top.build!!.copy(item = null, nature = Nature.BRAVE, sp = Stats(32, 32, 0, 0, 0, 0))
-        val s = state(CounterChoice("garchomp", null, build = slow))
+        val s = state(CounterChoice("garchomp", null, builds = mapOf("garchomp" to slow)))
         assertTrue(s.edited)
         assertEquals(slow, s.build)
         assertTrue(s.rows.single().threatSpeed < top.rows.single().threatSpeed)
     }
 
     @Test fun compareRunsEveryRowAgainWithItemB() {
-        val s = state(CounterChoice("garchomp", "a", compare = true, itemB = "lifeorb"))
+        assertEquals("lifeorb", state(CounterChoice("garchomp", "a", compare = true)).itemB) // unset: the next most used item
+        val noItem = state(CounterChoice("garchomp", "a", compare = true, itemB = null, itemBSet = true))
+        assertNull(noItem.itemB) // a chosen "No item" is remembered
+        assertNull(noItem.threatSideB!!.item)
+        val s = state(CounterChoice("garchomp", "a", compare = true, itemB = "lifeorb", itemBSet = true))
         assertEquals(s.rows.size, s.rowsB.size)
         val a = s.rows.single()
         val b = s.rowsB.single()!!
@@ -119,5 +123,55 @@ class CounterScreenTest {
         assertEquals("1.0% OHKO · likely KO in 2 uses", koWords(KoResult(1, 0.01), 2))
         assertEquals("7.8% 4HKO · no likely KO in 5 uses", koWords(KoResult(4, 0.078), null))
         assertEquals("No KO in 5 uses", koWords(null, null))
+    }
+
+    /** Review I1: a newer choice must stop a stale run, so the finder's cancel check reaches every member. */
+    @Test fun aStaleRunStopsAtTheCancelCheck() {
+        var checks = 0
+        buildCounterState(data, CounterChoice("garchomp", "a", compare = true), teams, true, roster, usage) { checks++ }
+        assertEquals(2, checks) // one member, item A and item B
+        org.junit.Assert.assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            buildCounterState(data, CounterChoice("garchomp", "a"), teams, true, roster, usage) { throw kotlinx.coroutines.CancellationException("newer") }
+        }
+    }
+
+    /** Review I2: edits are transforms of the latest build, so two quick edits both stick; each threat keeps its own edits. */
+    @Test fun quickEditsBothStickAndEachThreatKeepsItsEdits() {
+        val c0 = CounterChoice("garchomp", "a")
+        val c1 = editBuild(data, c0, format) { it.copy(ability = "sandveil") } // starts from the top set
+        val c2 = editBuild(data, c1, format) { it.copy(item = "lifeorb") }
+        val b = c2.builds.getValue("garchomp")
+        assertEquals("sandveil", b.ability)
+        assertEquals("lifeorb", b.item)
+        assertEquals(Nature.JOLLY, b.nature) // the rest of the top set
+        val back = c2.copy(threat = "weavile").copy(threat = "garchomp")
+        assertEquals(b, state(back).build)
+        assertTrue(state(back).edited)
+        assertEquals(c0, editBuild(data, c0.copy(threat = null), format) { it }.copy(threat = "garchomp"))
+    }
+
+    @Test fun aHarmlessThreatIsADrawNotALoss() {
+        val harmless = mapOf("garchomp" to TeamSlot(speciesId = "garchomp", moves = listOf("protect", null, null, null)))
+        val row = state(CounterChoice("garchomp", "b", builds = harmless)).rows.single() // Snorlax: Protect only too
+        assertNull(row.taken)
+        assertNull(row.dealt)
+        assertTrue(isDraw(row))
+        assertFalse(isDraw(state(CounterChoice("garchomp", "a")).rows.single()))
+        assertEquals(StatusTone.GOOD, takenTone(null))
+        assertEquals(StatusTone.BAD, dealtTone(null))
+    }
+
+    @Test fun theItemListStaysTheThreatsOwnWhenItsStoneChanges() {
+        val mega = mapOf("garchomp" to state(CounterChoice("garchomp", null)).build!!.copy(item = "garchompite"))
+        val s = state(CounterChoice("garchomp", null, builds = mega))
+        assertEquals("garchompmega", s.threat!!.id)
+        assertEquals(listOf("choicescarf", "lifeorb"), s.items.map { it.first.id })
+    }
+
+    @Test fun aNearlyCertainKoReadsAsCertain() {
+        val eq = data.movesById.getValue("earthquake")
+        val h = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 240 }, 200, 1.0))), KoResult(1, 1.0 - 1e-12), 1)
+        assertTrue(takenVerdict(h).startsWith("Falls to"))
+        assertTrue(dealtVerdict(h).startsWith("OHKOs back"))
     }
 }
