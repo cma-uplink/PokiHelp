@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.UsageFormat
-import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.domain.pro.BattleEngines
 import app.pokihelp.core.domain.replay.ReplayReview
@@ -15,6 +14,8 @@ import app.pokihelp.core.domain.replay.replayIdOf
 import app.pokihelp.core.domain.replay.replayMatchRecord
 import app.pokihelp.core.domain.replay.theirSets
 import app.pokihelp.core.domain.replay.toId
+import app.pokihelp.feature.ranked.CapOutcome
+import app.pokihelp.feature.ranked.capOutcome
 import app.pokihelp.feature.teams.PasteFetch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,7 @@ class ReplayViewModel(
     private val save: suspend ((List<MatchRecord>) -> List<MatchRecord>) -> Boolean,
     private val newId: () -> String,
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    private val unreadable: suspend () -> Int = { 0 }, // matches the log keeps but can't read: they count toward its limit
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReplayState>(ReplayState.Idle)
     val state: StateFlow<ReplayState> = _state.asStateFlow()
@@ -138,9 +140,10 @@ class ReplayViewModel(
                 var logged: String? = null
                 // The check runs inside the store's atomic update, so two screens can't both add the same replay.
                 var full = false
+                val kept = unreadable()
                 val ok = save { list ->
                     logged = list.firstOrNull { it.replayId == record.replayId }?.id
-                    full = logged == null && list.size >= MAX_MATCHES // adding would silently drop the oldest match
+                    full = logged == null && capOutcome(list, kept, record) != CapOutcome.FITS // adding would silently drop a match
                     if (logged != null || full) list else listOf(record) + list
                 }
                 _messages.tryEmit(when {

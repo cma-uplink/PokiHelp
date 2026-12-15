@@ -1,5 +1,12 @@
 package app.pokihelp.core.data
 
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.coroutineScope
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.pokihelp.FlakyStore
@@ -81,6 +88,65 @@ class StoreSafetyTest {
             }
             assertArrayEquals(damaged, file.readBytes())
         }
+    }
+
+    private fun asideFile() = File(tempPrefsFile().path + ".aside").also { it.deleteOnExit() }
+
+    @Test fun startFreshKeepsTheDamagedFileAndOpenScreensRecover() = runBlocking {
+        val file = tempPrefsFile()
+        val aside = asideFile()
+        process(file) { ds -> TeamsStore(ds).update { listOf(Team("a", "A")) } }
+        val damaged = file.readBytes().let { it.copyOf(it.size / 2) }
+        file.writeBytes(damaged)
+        aside.writeText("an older damaged copy")
+        process(file) { ds ->
+            val store = TeamsStore(ds, StoreFile(file, aside))
+            val seen = MutableStateFlow<TeamsState?>(null)
+            val screen = launch(Dispatchers.Default) { store.teams.collect { seen.value = it } }
+            withTimeout(5_000) { seen.first { it?.error == true } }
+            assertTrue(store.startFresh())
+            withTimeout(5_000) { seen.first { it == TeamsState(emptyList()) } }
+            assertArrayEquals("the newest damaged file is kept", damaged, aside.readBytes())
+            assertTrue(store.update { it + Team("b", "B") })
+            withTimeout(5_000) { seen.first { s -> s?.teams?.map { it.id } == listOf("b") } }
+            assertTrue("a healthy store is left alone", store.startFresh())
+            assertEquals(listOf("b"), store.teams.first().teams.map { it.id })
+            assertArrayEquals(damaged, aside.readBytes())
+            screen.cancelAndJoin()
+        }
+    }
+
+    @Test fun startFreshClearsOnlyTheDamagedListOfAGoodFile() = runBlocking {
+        val ds = MemoryPrefsStore()
+        val file = tempPrefsFile().also { it.writeText("the file") }
+        val aside = asideFile()
+        val p = Preferences(ds, StoreFile(file, aside))
+        assertFalse(p.damaged.first())
+        p.setFavorite("garchomp", true)
+        p.updateSavedCalcs { "not json" }
+        assertTrue(p.damaged.first())
+        assertTrue(p.startFresh())
+        assertFalse(p.damaged.first())
+        assertEquals(null, p.savedCalcs.first())
+        assertEquals(setOf("garchomp"), p.favoriteSpecies.first())
+        assertEquals("the file", aside.readText())
+    }
+
+    @Test fun startFreshChangesNothingWhenTheCopyFails() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[stringPreferencesKey("teams_json")] = "not json" }
+        val store = TeamsStore(ds, StoreFile(tempPrefsFile(), asideFile())) // no file there to copy
+        assertFalse(store.startFresh())
+        assertEquals("not json", ds.data.first()[stringPreferencesKey("teams_json")])
+    }
+
+    @Test fun versionsStayAfterTheTeamsStartFresh() = runBlocking {
+        val ds = MemoryPrefsStore()
+        TeamHistoryStore(ds, emptyFlow(), this).merge(mapOf("a" to listOf(TeamVersion("v", 1, Team("a", "A")))))
+        coroutineScope { TeamHistoryStore(ds, flowOf(TeamsState(emptyList())), this, keepOrphans = { true }) }
+        assertEquals(1, TeamHistoryStore(ds, emptyFlow(), this).versions("a").first().versions.size)
+        coroutineScope { TeamHistoryStore(ds, flowOf(TeamsState(emptyList())), this) } // the usual clean-up of deleted teams
+        assertEquals(0, TeamHistoryStore(ds, emptyFlow(), this).versions("a").first().versions.size)
     }
 
     @Test fun leavingTheScreenMidSaveStillSaves() = runBlocking {

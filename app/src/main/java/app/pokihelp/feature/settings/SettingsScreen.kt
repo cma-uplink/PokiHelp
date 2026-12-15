@@ -2,6 +2,7 @@ package app.pokihelp.feature.settings
 
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
+import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
 
@@ -81,6 +82,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
+    val damaged by vm.prefs.damaged.collectAsStateWithLifecycle(false)
     val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
     SettingsContent(
         theme = theme, format = format,
@@ -94,7 +96,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
-        onMessage = vm::say,
+        onMessage = vm::say, damaged = damaged, onStartFresh = vm.prefs::startFresh,
     )
 }
 
@@ -111,8 +113,15 @@ fun SettingsContent(
     proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
+    damaged: Boolean = false, onStartFresh: suspend () -> Boolean = { false },
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
+        if (damaged) item {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Your settings or saved calcs can't be read, so changes to them can't be saved.", style = MaterialTheme.typography.bodyMedium)
+                StartFreshButton("settings and calcs", onStartFresh)
+            }
+        }
         section("Appearance", VoxelIcons.theme)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

@@ -155,9 +155,10 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     val scope = rememberCoroutineScope()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            val b = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
+            val b = vm.backupJson()
+            b.problem?.let { return@launch vm.say(it) }
             val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
-            vm.say(if (ok) backupMessage(b.unreadable, b.missing) else "Couldn't write the backup file. Try another place.")
+            vm.say(if (ok) backupMessage(b.unreadable, b.missing, b.versionsLeftOut) else "Couldn't write the backup file. Try another place.")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -177,10 +178,46 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     )
 }
 
-/** [missing]: other parts that couldn't be read in full ("matches"). */
-internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList()): String {
+/** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
+internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(), versionsLeftOut: Boolean = false): String {
     val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { "some $it" }
-    return if (left.isEmpty()) "Backup saved" else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it."
+    return listOfNotNull(
+        if (left.isEmpty()) "Backup saved." else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it.",
+        "Some team versions were left out: the file would be too big to restore.".takeIf { versionsLeftOut },
+    ).joinToString(" ")
+}
+
+/** The two backup actions, for any sheet that offers them. */
+internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)?): List<SheetAction> = listOfNotNull(
+    onBackup?.let {
+        SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
+    },
+    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring them back from a backup file. What you saved on this phone stays.", it) },
+)
+
+/** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
+@Composable
+internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    PixelButton("Back up and restore", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"))
+    StartFreshButton("teams", onStartFresh)
+    if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
+}
+
+/** For a store that can't be read: asks in plain words, then keeps the damaged file aside and starts empty. [what]: "teams". */
+@Composable
+internal fun StartFreshButton(what: String, onStartFresh: suspend () -> Boolean) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
+    if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
+    if (asking) ActionSheet("Start fresh: $what?", listOf(
+        SheetAction("Yes, start fresh", PixelIcons.cross, "What can't be read will be gone from the app, and you start with an empty list. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
+            scope.launch { failed = !onStartFresh() }
+        },
+        SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},
+    )) { asking = false }
 }
 
 /**

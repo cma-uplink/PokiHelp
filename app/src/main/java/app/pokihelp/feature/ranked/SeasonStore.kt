@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.editFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +37,9 @@ data class Season(
 ) {
     val startDate: LocalDate get() = LocalDate.parse(start)
     val endDate: LocalDate get() = LocalDate.parse(end)
+
+    /** Real dates in order. Anything else counts as unreadable: date sums on a far-off year throw, on every visit. */
+    val hasGoodDates: Boolean get() = runCatching { seasonDatesProblem(startDate, endDate) == null }.getOrDefault(false)
 }
 
 data class SeasonsState(val seasons: List<Season>, val unreadable: Int = 0, val error: Boolean = false)
@@ -45,7 +49,7 @@ val Context.seasonsDataStore: DataStore<Prefs> by preferencesDataStore(name = "s
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /** TeamsStore pattern: key "seasons_json", each entry decoded on its own, unreadable kept, never written after a failed read. */
-class SeasonStore(private val store: DataStore<Prefs>) {
+class SeasonStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
     private val key = stringPreferencesKey("seasons_json")
 
     private class Decoded(val seasons: List<Season>, val raw: List<JsonElement>)
@@ -54,6 +58,7 @@ class SeasonStore(private val store: DataStore<Prefs>) {
         .map { p -> decode(p[key])?.let { SeasonsState(it.seasons, it.raw.size) } ?: SeasonsState(emptyList(), error = true) }
         // Never a corruption handler that resets: it would wipe every season. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(SeasonsState(emptyList(), error = true)) else throw it }
+        .let { file?.rereading(it) ?: it }
         .flowOn(Dispatchers.Default)
 
     /** Applies [change] to the readable seasons and saves; unreadable entries are written back after them. False when nothing was saved. */
@@ -96,12 +101,15 @@ class SeasonStore(private val store: DataStore<Prefs>) {
         return added
     }
 
-    /** Null when the stored text isn't a JSON array. An entry with dates that don't parse counts as unreadable. */
+    /** At the user's word only: keeps the damaged file aside and starts empty. False when nothing was changed. */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, key) { decode(it) != null } ?: false
+
+    /** Null when the stored text isn't a JSON array. An entry with impossible dates counts as unreadable. */
     private fun decode(raw: String?): Decoded? {
         if (raw == null) return Decoded(emptyList(), emptyList())
         val array = runCatching { json.parseToJsonElement(raw) as JsonArray }.getOrNull() ?: return null
         val (ok, bad) = array.map { e ->
-            e to runCatching { json.decodeFromJsonElement(Season.serializer(), e).also { it.startDate; it.endDate } }.getOrNull()
+            e to runCatching { json.decodeFromJsonElement(Season.serializer(), e) }.getOrNull()?.takeIf { it.hasGoodDates }
         }.partition { it.second != null }
         return Decoded(ok.map { it.second!! }, bad.map { it.first })
     }

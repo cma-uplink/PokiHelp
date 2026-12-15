@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.runtime.LaunchedEffect
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.TitleSp
 import app.pokihelp.core.designsystem.scaledBy
@@ -133,6 +134,7 @@ fun DetailScreen(
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.messages.collect { onMessage(it) } }
     var comparePicker by rememberSaveable { mutableStateOf(false) }
     DetailContent(
         state, data, vm, onBack,

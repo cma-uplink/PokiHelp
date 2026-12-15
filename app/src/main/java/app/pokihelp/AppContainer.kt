@@ -4,6 +4,7 @@ import android.content.Context
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
 import app.pokihelp.core.data.NoTeamHistory
+import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamEditBus
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
@@ -54,8 +55,9 @@ class AppContainer(context: Context) {
         url = BuildConfig.DATA_URL,
     )
 
-    val preferences = Preferences(context.settingsDataStore)
-    val teams = TeamsStore(context.teamsDataStore)
+    val preferences = Preferences(context.settingsDataStore, StoreFile(context, "settings"))
+    private val teamsFile = StoreFile(context, "teams")
+    val teams = TeamsStore(context.teamsDataStore, teamsFile)
     val samples = SampleRepository { name -> context.assets.open("sample/$name").bufferedReader().use { it.readText() } }
     val spriteStore = SpriteStore(File(context.noBackupFilesDir, "sprites")) // out of Auto Backup: ~58 MB would exceed its 25 MB quota
     val sprites = SpriteDownloader(spriteStore, OkHttpSpriteFetcher(http), AndroidNetworkCheck(context))
@@ -68,8 +70,8 @@ class AppContainer(context: Context) {
     }
     val teamSaver = TeamSaver(teams, appScope)
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
-    val collection = CollectionStore(context.collectionDataStore)
-    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope)
+    val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.hasCopy }
     val teamEdits = TeamEditBus(teamSaver)
     // Pro tools (pro spec 4.2): usage and tournament files, fetched beside champions.json; the match log.
     val meta = MetaRepository(
@@ -79,9 +81,10 @@ class AppContainer(context: Context) {
         fetcher = OkHttpFetcher(http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build(), maxBytes = 2_000_000),
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
     )
-    val matches = MatchLogStore(context.matchesDataStore)
+    val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
+    val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))
     /** What a backup holds beside teams and My Pokémon. */
-    val backupStores = BackupStores(preferences, matches, SeasonStore(context.seasonsDataStore), DrillScoreStore(context.drillsDataStore), teamHistory)
+    val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.

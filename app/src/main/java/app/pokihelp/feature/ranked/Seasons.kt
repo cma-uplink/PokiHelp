@@ -16,6 +16,7 @@ import java.util.Locale
 const val WIN_RATE_MIN_MATCHES = 20
 const val SEASON_NAME_MAX = 40
 const val RANK_TEXT_MAX = 30
+val SEASON_YEARS = 2000..2100
 const val END_BEFORE_START = "End date must be after the start."
 
 private fun n(v: Int) = String.format(Locale.US, "%,d", v)
@@ -28,9 +29,9 @@ fun seasonMatches(season: Season, matches: List<MatchRecord>, zone: ZoneId): Lis
     return matches.filter { it.at in from until to }
 }
 
-/** The season running on [today] (the latest start if two overlap), or null. */
+/** The season running on [today], or null. If some overlap: one with goals or ratings before an empty one, then the latest start. */
 fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
-    seasons.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }.maxWithOrNull(compareBy<Season> { it.startDate }.thenBy { it.id })
+    seasons.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }.maxWithOrNull(compareBy<Season> { it.goals.isNotEmpty() || it.ratings.isNotEmpty() }.thenBy { it.startDate }.thenBy { it.id })
 
 /** The newest rating: logged by hand or saved with a match in the season. */
 fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
@@ -103,8 +104,17 @@ fun defaultSeason(today: LocalDate, id: String): Season = Season(
     today.with(TemporalAdjusters.lastDayOfMonth()).toString(),
 )
 
-/** Null when the dates are fine (a one-day season is fine). */
-fun seasonDatesProblem(start: LocalDate, end: LocalDate): String? = if (end.isBefore(start)) END_BEFORE_START else null
+/** A season nobody changed since the app made it: nothing is lost when a restored one takes its place. */
+fun isUntouched(season: Season): Boolean = season == defaultSeason(season.startDate, season.id)
+
+fun overlap(a: Season, b: Season): Boolean = !a.startDate.isAfter(b.endDate) && !b.startDate.isAfter(a.endDate)
+
+/** Null when the dates are fine (a one-day season is fine). [SeasonStore] refuses to read any others. */
+fun seasonDatesProblem(start: LocalDate, end: LocalDate): String? = when {
+    start.year !in SEASON_YEARS || end.year !in SEASON_YEARS -> "Use years from ${SEASON_YEARS.first} to ${SEASON_YEARS.last}."
+    end.isBefore(start) -> END_BEFORE_START
+    else -> null
+}
 
 /** "4 days left in Season Dec 2026: 12 wins to go." — the first goal not done yet. */
 fun reminderText(season: Season, inSeason: List<MatchRecord>, today: LocalDate): String {

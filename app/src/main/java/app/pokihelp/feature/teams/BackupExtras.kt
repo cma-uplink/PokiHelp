@@ -1,8 +1,12 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.HISTORY_NAMED_MAX
+import app.pokihelp.core.data.HISTORY_UNNAMED_MAX
 import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamHistoryStore
 import app.pokihelp.core.data.TeamVersion
+import app.pokihelp.core.data.VERSION_LABEL_MAX
 import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchRecord
@@ -12,10 +16,18 @@ import app.pokihelp.feature.calc.SavedCalcList
 import app.pokihelp.feature.calc.decodeSavedCalcs
 import app.pokihelp.feature.calc.encodeSavedCalcs
 import app.pokihelp.feature.drills.DrillScoreStore
+import app.pokihelp.feature.drills.isDrillScore
+import app.pokihelp.feature.ranked.MATCH_NOTE_MAX
+import app.pokihelp.feature.ranked.OPP_NAME_MAX
+import app.pokihelp.feature.ranked.RANK_TEXT_MAX
+import app.pokihelp.feature.ranked.SEASON_NAME_MAX
 import app.pokihelp.feature.ranked.Season
 import app.pokihelp.feature.ranked.SeasonStore
+import app.pokihelp.feature.ranked.isUntouched
+import app.pokihelp.feature.ranked.overlap
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -55,33 +67,79 @@ internal fun encodeExtras(e: BackupExtras): Map<String, JsonElement> = buildMap 
     if (e.history.isNotEmpty()) put("history", JsonObject(e.history.mapValues { list(it.value, TeamVersion.serializer()) }))
 }
 
-/** Never throws: an entry that can't be read is left out alone, and so is a part that isn't what it should be. */
-internal fun decodeExtras(root: JsonObject): BackupExtras {
-    fun <T> list(e: JsonElement?, s: KSerializer<T>, check: (T) -> Boolean): List<T> =
-        (e as? JsonArray).orEmpty().mapNotNull { runCatching { extrasJson.decodeFromJsonElement(s, it).takeIf(check) }.getOrNull() }
-    fun map(key: String) = (root[key] as? JsonObject).orEmpty()
-    return BackupExtras(
-        matches = list(root["matches"], MatchRecord.serializer()) { it.id.isNotBlank() }.distinctBy { it.id },
-        seasons = list(root["seasons"], Season.serializer()) { it.startDate; it.endDate; it.id.isNotBlank() }.distinctBy { it.id },
-        savedCalcs = list(root["savedCalcs"], SavedCalc.serializer()) { it.id.isNotBlank() }.distinctBy { it.id },
-        favorites = (root["favorites"] as? JsonArray).orEmpty().mapNotNullTo(LinkedHashSet()) { (it as? JsonPrimitive)?.contentOrNull },
-        settings = map("settings").mapNotNull { (k, v) -> (v as? JsonPrimitive)?.contentOrNull?.let { k to it } }.toMap(),
-        drills = map("drills").mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }.toMap(),
-        history = map("history").mapValues { (_, v) -> list(v, TeamVersion.serializer()) { it.id.isNotBlank() }.map { it.copy(team = normalizeTeam(it.team)) } }
+/** [skipped]: entries that couldn't be read and were left out. */
+internal class DecodedExtras(val extras: BackupExtras, val skipped: Int)
+
+/** Never throws: an entry that can't be read is left out alone and counted. Text and lists are cut to what the editors allow. */
+internal fun decodeExtras(root: JsonObject): DecodedExtras {
+    var skipped = 0
+    fun <T : Any> list(e: JsonElement?, s: KSerializer<T>, clean: (T) -> T?): List<T> {
+        if (e == null) return emptyList()
+        val all = e as? JsonArray ?: run { skipped++; return emptyList() }
+        return all.mapNotNull { x -> runCatching { clean(extrasJson.decodeFromJsonElement(s, x)) }.getOrNull().also { if (it == null) skipped++ } }
+    }
+    fun <T : Any> map(key: String, value: (String, JsonElement) -> T?): Map<String, T> {
+        val e = root[key] ?: return emptyMap()
+        val all = e as? JsonObject ?: run { skipped++; return emptyMap() }
+        return all.mapNotNull { (k, v) -> value(k, v).also { if (it == null) skipped++ }?.let { k to it } }.toMap()
+    }
+    val extras = BackupExtras(
+        matches = list(root["matches"], MatchRecord.serializer()) { m -> m.takeIf { it.id.isNotBlank() }?.let(::normalizeMatch) }.distinctBy { it.id },
+        seasons = list(root["seasons"], Season.serializer()) { s -> s.takeIf { it.id.isNotBlank() && it.hasGoodDates }?.let(::normalizeSeason) }.distinctBy { it.id },
+        savedCalcs = list(root["savedCalcs"], SavedCalc.serializer()) { c -> c.takeIf { it.id.isNotBlank() } }.distinctBy { it.id },
+        favorites = list(root["favorites"], String.serializer()) { f -> f.takeIf { it.isNotBlank() } }.toSet(),
+        settings = map("settings") { _, v -> (v as? JsonPrimitive)?.contentOrNull },
+        drills = map("drills") { k, v -> (v as? JsonPrimitive)?.intOrNull?.takeIf { isDrillScore(k, it) } },
+        history = map("history") { _, v -> list(v, TeamVersion.serializer()) { t -> t.takeIf { it.id.isNotBlank() }?.let(::normalizeVersion) } }
             .filterValues { it.isNotEmpty() },
     )
+    return DecodedExtras(extras, skipped)
 }
 
-/** What a restore did with the extras, in words: [added] ("3 matches"), [failed] ("matches") and [noRoom] (entries past a list's limit). */
-data class ExtrasRestored(val added: List<String> = emptyList(), val failed: List<String> = emptyList(), val noRoom: Int = 0)
+private fun normalizeMatch(m: MatchRecord) = m.copy(
+    teamName = m.teamName.take(TEAM_NAME_MAX_CHARS), oppName = m.oppName.take(OPP_NAME_MAX), note = m.note.take(MATCH_NOTE_MAX),
+    myBrought = m.myBrought.take(TEAM_SIZE), myLeads = m.myLeads.take(TEAM_SIZE), oppPreview = m.oppPreview.take(TEAM_SIZE),
+    oppBrought = m.oppBrought.take(TEAM_SIZE), oppLeads = m.oppLeads.take(TEAM_SIZE), reveals = m.reveals.take(TEAM_SIZE),
+)
 
-/** The stores behind [BackupExtras]. Restoring only adds: nothing on the phone is removed or changed. */
+private fun normalizeSeason(s: Season) = s.copy(
+    name = s.name.take(SEASON_NAME_MAX), goals = s.goals.take(SEASON_LIST_MAX).map { it.copy(label = it.label.take(RANK_TEXT_MAX)) },
+    ratings = s.ratings.takeLast(MAX_MATCHES),
+)
+
+private fun normalizeVersion(v: TeamVersion) = v.copy(team = normalizeTeam(v.team), label = v.label?.take(VERSION_LABEL_MAX)?.ifBlank { null })
+
+private const val SEASON_LIST_MAX = 200
+private const val OWNED_BUILDS_MAX = 200
+private const val VERSIONS_MAX = HISTORY_UNNAMED_MAX + HISTORY_NAMED_MAX
+
+/** The most entries a part may have: its store's own limit where it has one (Undo may take saved calcs over theirs), else far more than anyone keeps. */
+private val PART_LIMITS = mapOf(
+    "teams" to BACKUP_MAX_TEAMS, "owned" to 2_000, "matches" to MAX_MATCHES, "seasons" to SEASON_LIST_MAX, "savedCalcs" to 2 * MAX_SAVED_CALCS,
+    "favorites" to 2_000, "settings" to 50, "drills" to 500, "history" to BACKUP_MAX_TEAMS,
+)
+
+/** Checked before anything is decoded or filled in: 20 bytes of file can become over 1 KB of team. */
+internal fun hasTooMuch(root: JsonObject): Boolean {
+    fun size(e: JsonElement?) = when (e) { is JsonArray -> e.size; is JsonObject -> e.size; else -> 0 }
+    return PART_LIMITS.any { (key, max) -> size(root[key]) > max } ||
+        (root["history"] as? JsonObject)?.values.orEmpty().any { size(it) > VERSIONS_MAX } ||
+        (root["owned"] as? JsonArray).orEmpty().any { size((it as? JsonObject)?.get("builds")) > OWNED_BUILDS_MAX }
+}
+
+/**
+ * What a restore did with the extras, in words: [added] ("3 matches"), [failed] ("matches"), [noRoom] (entries past a list's
+ * limit) and [noTeam] (versions of teams that aren't on this phone).
+ */
+data class ExtrasRestored(val added: List<String> = emptyList(), val failed: List<String> = emptyList(), val noRoom: Int = 0, val noTeam: Int = 0)
+
+/** The stores behind [BackupExtras]. Restoring only adds; the one thing it replaces is an automatic season nobody touched. */
 class BackupStores(
     private val preferences: Preferences, private val matches: MatchLogStore, private val seasons: SeasonStore,
     private val drills: DrillScoreStore, private val history: TeamHistoryStore,
 ) {
-    /** Everything readable, and the names of the parts that couldn't be read in full. [teamIds]: the teams whose versions go along. */
-    suspend fun read(teamIds: List<String>): Pair<BackupExtras, List<String>> {
+    /** Everything readable, and the names of the parts that couldn't be read in full. [teamIds]: the teams whose versions go along, null for all. */
+    suspend fun read(teamIds: List<String>?): Pair<BackupExtras, List<String>> {
         val missing = mutableListOf<String>()
         val m = matches.state.first()
         if (m.error || m.unreadable > 0) missing += "matches"
@@ -92,14 +150,19 @@ class BackupStores(
         if (p == null) missing += "settings"
         if (calcs == null || calcs.unreadable.isNotEmpty()) missing += "saved calcs"
         val h = history.all(teamIds)
-        if (h == null) missing += "team versions"
+        if (!h.complete) missing += "team versions"
+        val d = drills.all()
+        if (d == null) missing += "drill scores"
         return BackupExtras(
-            m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), drills.all(), h.orEmpty(),
+            m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions,
         ) to missing
     }
 
-    /** Adds what [e] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out. */
-    suspend fun restore(e: BackupExtras, teamIds: Set<String>): ExtrasRestored {
+    /**
+     * Adds what [e] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
+     * Null when the teams couldn't be saved: no versions are added then.
+     */
+    suspend fun restore(e: BackupExtras, teamIds: Set<String>?): ExtrasRestored {
         val added = mutableListOf<String>()
         val failed = mutableListOf<String>()
         var noRoom = 0
@@ -121,7 +184,11 @@ class BackupStores(
         }
         if (e.seasons.isNotEmpty()) {
             var n = 0
-            val ok = seasons.update { now -> val new = e.seasons.filter { r -> now.none { it.id == r.id } }; n = new.size; now + new }
+            val ok = seasons.update { now ->
+                val new = e.seasons.filter { r -> now.none { it.id == r.id } }
+                n = new.size
+                now.filterNot { mine -> isUntouched(mine) && new.any { overlap(mine, it) } } + new
+            }
             said(ok, n, "season", "seasons")
         }
         if (e.savedCalcs.isNotEmpty()) {
@@ -146,13 +213,18 @@ class BackupStores(
         }
         if (e.favorites.isNotEmpty() || e.settings.isNotEmpty()) {
             val n = preferences.restore(e.favorites, e.settings)
-            said(n != null, n ?: 0, "favorite", "favorites")
+            said(n != null, n?.favorites ?: 0, "favorite", if (n == null) "favorites and settings" else "favorites")
+            if (n != null && n.settings > 0) added += "settings"
         }
-        if (e.drills.isNotEmpty() && !drills.restore(e.drills)) failed += "drill scores"
-        var versions = 0
-        var historyOk = true
-        for ((id, list) in e.history) if (id in teamIds) history.merge(id, list)?.let { versions += it } ?: run { historyOk = false }
-        said(historyOk, versions, "team version", "team versions")
-        return ExtrasRestored(added, failed, noRoom)
+        if (e.drills.isNotEmpty()) drills.restore(e.drills).let { n -> if (n == null) failed += "drill scores" else if (n > 0) added += "drill scores" }
+        val known = e.history.filterKeys { teamIds != null && it in teamIds }
+        if (teamIds == null && e.history.isNotEmpty()) failed += "team versions"
+        if (known.isNotEmpty()) {
+            val v = history.merge(known)
+            said(v != null, v?.added ?: 0, "team version", "team versions")
+            noRoom += v?.noRoom ?: 0
+        }
+        val noTeam = if (teamIds == null) 0 else e.history.values.sumOf { it.size } - known.values.sumOf { it.size }
+        return ExtrasRestored(added, failed, noRoom, noTeam)
     }
 }

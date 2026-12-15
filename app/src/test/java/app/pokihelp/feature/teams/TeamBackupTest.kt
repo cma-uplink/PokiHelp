@@ -40,8 +40,8 @@ class TeamBackupTest {
     }
 
     @Test fun emptyAndAllBadBackupsSaySo() {
-        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[]}"""))
-        assertEquals("None of the teams in this backup could be read.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[1,{"name":"no id"}]}"""))
+        assertEquals("This backup is empty.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[]}"""))
+        assertEquals("Nothing in this backup could be read.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[1,{"name":"no id"}]}"""))
     }
 
     @Test fun badTeamsAreSkippedAndCounted() {
@@ -91,7 +91,7 @@ class TeamBackupTest {
     }
 
     @Test fun backupMessageCountsUnreadableTeams() {
-        assertEquals("Backup saved", backupMessage(0))
+        assertEquals("Backup saved.", backupMessage(0))
         assertEquals("Backup saved, but 2 teams couldn't be read and aren't in it.", backupMessage(2))
         assertEquals("Backup saved, but 1 team, some matches and some seasons couldn't be read and aren't in it.", backupMessage(1, listOf("matches", "seasons")))
     }
@@ -165,6 +165,6 @@ class TeamBackupTest {
         val r = ok("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[{"speciesId":"garchomp"}]}""")
         assertEquals(emptyList<Any>(), r.teams)
         assertEquals(listOf("garchomp"), r.owned.map { it.speciesId })
-        assertEquals("This backup has no teams in it.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
+        assertEquals("This backup is empty.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
     }
 }

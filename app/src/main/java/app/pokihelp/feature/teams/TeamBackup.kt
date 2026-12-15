@@ -18,11 +18,13 @@ import kotlinx.serialization.json.put
 
 const val BACKUP_FORMAT = "pokihelp-teams-backup"
 const val BACKUP_VERSION = 1
-/** A full match log is about 4 MB and a team's versions up to 0.1 MB; anything bigger isn't ours. */
-const val BACKUP_MAX_BYTES = 32 * 1024 * 1024
+/** A full, real backup is about 12 MB (measured in BackupExtrasTest): room for that and some growth. */
+const val BACKUP_MAX_BYTES = 16 * 1024 * 1024
+const val BACKUP_MAX_TEAMS = 1_000
 const val NOTE_MAX_CHARS = 1000
 const val TEAM_NAME_MAX_CHARS = 100
 
+const val TOO_MUCH = "This file has more in it than a PokiHelp backup can, so nothing was restored."
 const val NOT_A_BACKUP = "This file isn't a PokiHelp teams backup."
 
 private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -40,7 +42,7 @@ fun encodeBackup(teams: List<Team>, owned: List<OwnedEntry> = emptyList(), extra
 }.toString()
 
 sealed interface BackupRead {
-    /** [skipped] teams in the file couldn't be read and were left out. [owned]: My Pokémon in the file (unreadable ones left out). */
+    /** [skipped] entries in the file couldn't be read and were left out. [owned]: My Pokémon in the file. */
     data class Ok(val teams: List<Team>, val skipped: Int, val owned: List<OwnedEntry> = emptyList(), val extras: BackupExtras = BackupExtras()) : BackupRead
     data class Bad(val message: String) : BackupRead
 }
@@ -53,20 +55,24 @@ fun decodeBackup(text: String): BackupRead {
     val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: return BackupRead.Bad(NOT_A_BACKUP)
     if (version > BACKUP_VERSION) return BackupRead.Bad("This backup was made by a newer PokiHelp. Update the app, then try again.")
     if (version < 1) return BackupRead.Bad(NOT_A_BACKUP)
+    if (hasTooMuch(root)) return BackupRead.Bad(TOO_MUCH)
     val list = root["teams"] as? JsonArray ?: return BackupRead.Bad(NOT_A_BACKUP)
     val teams = list.mapNotNull { e ->
         runCatching { backupJson.decodeFromJsonElement(Team.serializer(), e) }.getOrNull()?.takeIf { it.id.isNotBlank() }?.let(::normalizeTeam)
     }
-    val skipped = list.size - teams.size
-    val owned = (root["owned"] as? JsonArray).orEmpty().mapNotNull { e ->
+    val ownedRaw = (root["owned"] as? JsonArray).orEmpty()
+    val ownedRead = ownedRaw.mapNotNull { e ->
         runCatching { backupJson.decodeFromJsonElement(OwnedEntry.serializer(), e) }.getOrNull()?.takeIf { it.speciesId.isNotBlank() }?.let(::normalizeOwned)
-    }.distinctBy { it.speciesId }
-    val extras = decodeExtras(root)
+    }
+    val owned = ownedRead.distinctBy { it.speciesId }
+    val more = decodeExtras(root)
+    val extras = more.extras
+    val skipped = list.size - teams.size + (ownedRaw.size - ownedRead.size) + more.skipped
     return when {
         // A backup without teams restores too; older apps reject it safely ("no teams in it").
         teams.isNotEmpty() || owned.isNotEmpty() || !extras.isEmpty -> BackupRead.Ok(teams, skipped, owned, extras)
-        skipped > 0 -> BackupRead.Bad("None of the teams in this backup could be read.")
-        else -> BackupRead.Bad("This backup has no teams in it.")
+        skipped > 0 -> BackupRead.Bad("Nothing in this backup could be read.")
+        else -> BackupRead.Bad("This backup is empty.")
     }
 }
 
@@ -112,20 +118,23 @@ fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> Strin
     return MergeResult(out, added, copies, already)
 }
 
-/** [owned]: what the restore added to My Pokémon, or null when the file had none or they couldn't be saved. */
-fun restoreMessage(m: MergeResult, skipped: Int, owned: OwnedAdded? = null, ownedFailed: Boolean = false, extras: ExtrasRestored = ExtrasRestored()): String {
-    val restored = m.added + m.copies
+/** [m]: null when the teams couldn't be saved. [owned]: what the restore added to My Pokémon, or null when the file had none or they couldn't be saved. */
+fun restoreMessage(m: MergeResult?, skipped: Int, owned: OwnedAdded? = null, ownedFailed: Boolean = false, extras: ExtrasRestored = ExtrasRestored()): String {
+    val restored = if (m == null) 0 else m.added + m.copies
     fun teams(n: Int) = if (n == 1) "1 team" else "$n teams"
     val ownedWords = owned?.let { addedWords(it.pokemon, it.builds) }
-    val parts = mutableListOf(if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null && !ownedFailed && extras == ExtrasRestored()) "Nothing new to restore." else "No new teams.")
-    if (m.copies > 0) parts += if (m.copies == 1) "1 was added as a copy." else "${m.copies} were added as copies."
-    if (m.alreadyHere > 0) parts += if (m.alreadyHere == 1) "1 was already here." else "${m.alreadyHere} were already here."
+    val parts = mutableListOf<String>()
+    if (m != null) parts += (if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null && !ownedFailed && extras == ExtrasRestored()) "Nothing new to restore." else "No new teams.")
+    if (m != null && m.copies > 0) parts += if (m.copies == 1) "1 was added as a copy." else "${m.copies} were added as copies."
+    if (m != null && m.alreadyHere > 0) parts += if (m.alreadyHere == 1) "1 was already here." else "${m.alreadyHere} were already here."
     if (skipped > 0) parts += "$skipped couldn't be read."
     ownedWords?.let { parts += "$it to My Pokémon." }
     if (ownedFailed) parts += "My Pokémon couldn't be restored."
     if (extras.added.isNotEmpty()) parts += "Added ${inWords(extras.added)}."
     if (extras.noRoom > 0) parts += "No room for ${extras.noRoom} more."
-    if (extras.failed.isNotEmpty()) parts += "Couldn't restore ${inWords(extras.failed)}."
+    if (extras.noTeam > 0) parts += (if (extras.noTeam == 1) "1 team version was" else "${extras.noTeam} team versions were") + " left out: the team isn't here."
+    val failed = listOfNotNull("teams".takeIf { m == null }) + extras.failed
+    if (failed.isNotEmpty()) parts += "Couldn't restore ${inWords(failed)}."
     return parts.joinToString(" ")
 }
 

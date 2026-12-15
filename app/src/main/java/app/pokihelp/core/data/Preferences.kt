@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 
 enum class BattleFormat { DOUBLES, SINGLES }
 
@@ -27,9 +29,13 @@ val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "
 /** What a backup takes from the settings file; [savedCalcs] as stored. */
 data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?)
 
-class Preferences(private val store: DataStore<Prefs>) {
+/** What a restore added to the settings file. */
+data class SettingsAdded(val favorites: Int, val settings: Int)
+
+class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
     /** A file that can't be read shows the defaults instead of crashing; nothing is written over it (edits fail the same way). */
     private val data: Flow<Prefs> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .let { file?.rereading(it) ?: it }
 
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
@@ -116,28 +122,40 @@ class Preferences(private val store: DataStore<Prefs>) {
     private suspend fun edit(change: (MutablePreferences) -> Unit): Boolean =
         try { store.editFully { change(it) }; true } catch (e: IOException) { false }
 
-    private val textSettings = listOf(formatKey, themeKey)
+    /** Saved calcs are the one list in here; text that isn't a list can't be saved to. */
+    private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess
+
+    /** True while the settings file, or the saved calcs in it, can't be read: nothing (or no calc) can be saved then. */
+    val damaged: Flow<Boolean> = store.data.map { !readable(it[savedCalcsKey]) }.catch { if (it is IOException) emit(true) else throw it }
+        .let { file?.rereading(it) ?: it }.distinctUntilChanged()
+
+    /** At the user's word only: keeps the damaged file aside and starts empty (saved calcs alone when the rest is fine). */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
+
+    /** The settings a backup carries, with the values each may have. */
+    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name })
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
     /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
     suspend fun backup(): SettingsBackup? = try {
         val p = store.data.first()
-        SettingsBackup((textSettings + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey])
+        SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey])
     } catch (e: IOException) {
         null
     }
 
-    /** Adds [favorites], and takes each of [settings] this phone hasn't set itself. The number of new favourites, or null when not saved. */
-    suspend fun restore(favorites: Set<String>, settings: Map<String, String>): Int? {
+    /** Adds [favorites], and takes each of [settings] this phone hasn't set itself. Null when not saved. */
+    suspend fun restore(favorites: Set<String>, settings: Map<String, String>): SettingsAdded? {
         var n = 0
+        var set = 0
         val ok = edit { p ->
             val now = p[favoritesKey].orEmpty()
             n = (favorites - now).size
             if (n > 0) p[favoritesKey] = now + favorites
-            textSettings.forEach { k -> settings[k.name]?.let { if (p[k] == null) p[k] = it } }
-            switchSettings.forEach { k -> settings[k.name]?.toBooleanStrictOrNull()?.let { if (p[k] == null) p[k] = it } }
+            textSettings.forEach { (k, values) -> settings[k.name]?.takeIf { it in values }?.let { if (p[k] == null) { p[k] = it; set++ } } }
+            switchSettings.forEach { k -> settings[k.name]?.toBooleanStrictOrNull()?.let { if (p[k] == null) { p[k] = it; set++ } } }
         }
-        return n.takeIf { ok }
+        return if (ok) SettingsAdded(n, set) else null
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

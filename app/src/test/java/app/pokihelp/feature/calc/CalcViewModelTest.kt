@@ -404,8 +404,12 @@ class CalcViewModelTest {
         vm.deleteSaved(vm.saved.value.single().id) { e, i -> undo = e to i }
         runCurrent()
         vm.viewModelScope.cancel() // the snackbar outlives the screen; its Undo must still save
-        vm.restoreSaved(undo!!.first, undo!!.second)
+        assertTrue(vm.restoreSaved(undo!!.first, undo!!.second))
         assertEquals(1, decodeSavedCalcs(list.flow.value)!!.entries.size)
+    }
+
+    @Test fun anUndoThatCantBeSavedSaysSoToItsCaller() = runTest(dispatcher) {
+        assertFalse(savingVm(FakeList("not json")).restoreSaved(SavedCalc("c", 1, defaultInputs(data)), 0))
     }
 
     @Test fun anUnreadableSavedListIsNeverOverwritten() = runTest(dispatcher) {

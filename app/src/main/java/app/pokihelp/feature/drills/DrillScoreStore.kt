@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.data.editFully
+import app.pokihelp.core.domain.drills.DRILL_COUNT
 import app.pokihelp.core.domain.drills.DrillMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -26,6 +27,13 @@ const val DAILY_KEEP_DAYS = 30
 /** Best score per mode, and today's daily score per mode (absent = not played). */
 data class DrillScores(val best: Map<DrillMode, Int> = emptyMap(), val today: Map<DrillMode, Int> = emptyMap())
 
+/** A key this store writes, with a score a drill can give: a made-up best score could never be beaten or cleared. */
+fun isDrillScore(key: String, score: Int): Boolean {
+    val parts = key.split('_')
+    val known = parts.size == 2 && parts[0] == "best" || parts.size == 3 && parts[0] == "daily" && parts[1].toLongOrNull()?.let { it in 0..100_000 } == true
+    return known && DrillMode.entries.any { it.name == parts.last() } && score in 0..DRILL_COUNT
+}
+
 /** Spec 9: DataStore `drills`, keys `best_<MODE>` and `daily_<epochDay>_<MODE>` (ints). */
 class DrillScoreStore(private val store: DataStore<Preferences>) {
     private fun bestKey(mode: DrillMode) = intPreferencesKey("best_${mode.name}")
@@ -40,24 +48,31 @@ class DrillScoreStore(private val store: DataStore<Preferences>) {
             )
         }
 
-    /** Every score by key, for a backup; none when the file can't be read. */
-    suspend fun all(): Map<String, Int> = try {
+    /** Every score by key, for a backup. Null when the file can't be read. */
+    suspend fun all(): Map<String, Int>? = try {
         store.data.first().asMap().mapNotNull { (k, v) -> (v as? Int)?.let { k.name to it } }.toMap()
     } catch (e: IOException) {
-        emptyMap()
+        null
     }
 
-    /** Adds the scores of a backup: the higher best wins, and a day already played here keeps its score. */
-    suspend fun restore(scores: Map<String, Int>): Boolean = try {
-        store.editFully { p ->
-            scores.forEach { (name, v) ->
-                val k = intPreferencesKey(name)
-                if (name.startsWith("best_")) p[k] = maxOf(v, p[k] ?: 0) else if (name.startsWith("daily_") && p[k] == null) p[k] = v
+    /**
+     * Adds the scores of a backup (checked by [isDrillScore]): the higher best wins, and a day already played here keeps its
+     * score. How many changed, or null when not saved.
+     */
+    suspend fun restore(scores: Map<String, Int>): Int? {
+        var n = 0
+        return try {
+            store.editFully { p ->
+                scores.forEach { (name, v) ->
+                    val k = intPreferencesKey(name)
+                    val old = p[k]
+                    if (old == null || name.startsWith("best_") && v > old) { p[k] = v; n++ }
+                }
             }
+            n
+        } catch (e: IOException) {
+            null
         }
-        true
-    } catch (e: IOException) {
-        false
     }
 
     /**
