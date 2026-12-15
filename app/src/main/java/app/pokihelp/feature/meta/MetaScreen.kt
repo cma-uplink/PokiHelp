@@ -62,6 +62,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
+import app.pokihelp.feature.pro.sourceNote
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
@@ -156,7 +157,7 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
     val file = s.file ?: return
     MetaHeader(
         file.label, shortSourceText(file.label, f), usageSourceText(file.label, f), file.sourceUrl, dateText(file.generatedAt),
-        listOfNotNull(LADDER_NOTE, s.regulationNote), checking, onCheck, Capped,
+        listOfNotNull(sourceNote(usageSourceText(file.label, f)), LADDER_NOTE, s.regulationNote), checking, onCheck, Capped,
     )
 }
 
