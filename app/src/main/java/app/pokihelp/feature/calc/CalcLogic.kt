@@ -27,6 +27,7 @@ import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.finalSpeed
+import app.pokihelp.core.domain.damage.intimidateBoosts
 import app.pokihelp.core.domain.damage.weatherFor
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.core.domain.damage.koResultOf
@@ -273,14 +274,19 @@ private fun battlerOf(data: GameData, side: Side, speed: Int? = null): Battler {
     )
 }
 
-/** The stepper boosts the move's attack stat; the defender's Intimidate adds Atk -1 on top (Body Press and Foul Play ignore it). */
+/**
+ * The stepper boosts the move's attack stat; the defender's Intimidate adds its stages on top, as the attacker's ability takes
+ * them (Atk -1; see [intimidateBoosts]). Body Press and Foul Play ignore it.
+ */
 fun attackerBattler(
     data: GameData, side: Side, move: Move, opponentIntimidate: Boolean, speed: Int? = null, movesLast: Boolean = false,
 ): Battler {
     val boosts = HashMap<Stat, Int>()
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
     if (side.boost != 0 && move.id !in TARGET_ATTACK) boosts[offenseStat(move)] = side.boost
-    if (opponentIntimidate) boosts.merge(Stat.ATK, -1, Int::plus)
+    if (opponentIntimidate) {
+        intimidateBoosts(abilityOf(side, data.speciesById.getValue(side.speciesId))).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
+    }
     return battlerOf(data, side, speed).copy(
         boosts = boosts.mapValues { it.value.coerceIn(-6, 6) }, abilityOn = side.abilityOn, alliesFainted = side.fainted,
         timesHit = side.timesHit, otherRaises = side.otherRaises, movesLast = movesLast,
@@ -288,6 +294,14 @@ fun attackerBattler(
 }
 
 fun defenderBattler(data: GameData, side: Side, speed: Int? = null): Battler = battlerOf(data, side, speed)
+
+/** The Applied line's Intimidate entry for an attacker with [ability] using [move]: "Intimidate Atk −1", "Defiant Atk +1 (Intimidate)". */
+fun intimidateEffect(ability: String, move: Move): Effect = when (ability) {
+    "defiant", "contrary", "guarddog" -> Effect(ability, "Atk +1 (Intimidate)")
+    "simple" -> Effect("intimidate", "Atk −2 (Simple)")
+    "competitive" -> if (offenseStat(move) == Stat.SPA) Effect(ability, "SpA +2 (Intimidate)") else Effect("intimidate", "Atk −1")
+    else -> Effect("intimidate", "Atk −1")
+}
 
 /** The defender's Intimidate counts only while Intimidate is its ability. */
 fun intimidates(data: GameData, side: Side): Boolean = side.intimidate && abilityOf(side, data.speciesById.getValue(side.speciesId)) == "intimidate"
@@ -333,10 +347,10 @@ private val FIELD_NAMES = mapOf(
 
 /**
  * "Applied: Sun: Fire ×1.5, Tough Claws ×1.3, Life Orb ×1.3" from the effects that changed the result, by their names in the data.
- * [intimidated]: the defender's Intimidate changed the rolls (a special move, Body Press, Foul Play or Unaware leave them alone).
+ * [intimidate]: the defender's Intimidate entry, when it changed the rolls (see [intimidateEffect]).
  */
-fun appliedLine(data: GameData, damage: MoveDamage, intimidated: Boolean = false): String? {
-    val effects = (if (intimidated) listOf(Effect("intimidate", "Atk −1")) else emptyList()) + damage.effects
+fun appliedLine(data: GameData, damage: MoveDamage, intimidate: Effect? = null): String? {
+    val effects = listOfNotNull(intimidate) + damage.effects
     val parts = effects.map { e ->
         FIELD_NAMES[e.id]?.let { return@map "$it: ${e.note}" }
         val name = data.abilitiesById[e.id]?.name ?: data.itemsById[e.id]?.name ?: data.movesById[e.id]?.name ?: e.id.replaceFirstChar { it.uppercase() }
@@ -457,9 +471,10 @@ fun buildState(
             formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind,
         )
     }
-    // Intimidate is a stat stage, not an engine effect: it is listed when it changed the rolls.
-    val intimidated = intimidates(data, d) &&
-        damageOf(data, inputs.copy(defender = d.copy(intimidate = false))).hits.map { it.rolls } != result.hits.map { it.rolls }
+    // Intimidate is a stat stage, not an engine effect: it is listed when it changed the rolls (a blocking ability leaves them alone).
+    val intimidated = intimidateEffect(aAbility, raw).takeIf {
+        intimidates(data, d) && damageOf(data, inputs.copy(defender = d.copy(intimidate = false))).hits.map { it.rolls } != result.hits.map { it.rolls }
+    }
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),

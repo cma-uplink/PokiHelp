@@ -237,6 +237,23 @@ val TERRAIN_SETTERS = mapOf(
  * and terrain abilities (Chlorophyll, Swift Swim, Sand Rush, Slush Rush, Surge Surfer), Quick Feet, Slow Start, Protosynthesis /
  * Quark Drive on Speed, Choice Scarf and Iron Ball, then paralysis halves it (not with Quick Feet). [b.speed] is ignored: this makes it.
  */
+/** Abilities that stop the foe's Intimidate (Showdown, Gen 8+). Mirror Armor sends the drop back to the Intimidate user. */
+private val INTIMIDATE_BLOCKERS = setOf(
+    "clearbody", "whitesmoke", "fullmetalbody", "hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy", "mirrorarmor",
+)
+
+/**
+ * Showdown: the stage changes the foe's Intimidate leaves on a Pokémon with [ability]. Guard Dog turns it into Atk +1,
+ * Contrary inverts it, Defiant answers the -1 with +2, Simple doubles it, Competitive answers it with SpA +2.
+ */
+fun intimidateBoosts(ability: String?): Map<Stat, Int> = when (ability) {
+    in INTIMIDATE_BLOCKERS -> emptyMap()
+    "guarddog", "contrary", "defiant" -> mapOf(Stat.ATK to 1)
+    "simple" -> mapOf(Stat.ATK to -2)
+    "competitive" -> mapOf(Stat.ATK to -1, Stat.SPA to 2)
+    else -> mapOf(Stat.ATK to -1)
+}
+
 /** Chlorophyll, Swift Swim, Sand Rush and Slush Rush double Speed in their weather. */
 fun doublesSpeedIn(ability: String?, w: Weather): Boolean =
     ability == "chlorophyll" && w == Weather.SUN || ability == "swiftswim" && w == Weather.RAIN ||
