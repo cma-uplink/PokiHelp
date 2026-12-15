@@ -100,7 +100,7 @@ other items, or power-0 moves (Low Kick...). Every pro tool inherits these limit
 - `https://replay.pokemonshowdown.com/<id>.json` -> `{id, format, formatid, players[2], log, uploadtime, views, rating,
   private, password, p1, p2, p1id, p2id}`; `Content-Type: application/json`, `Access-Control-Allow-Origin: *`.
 - `https://replay.pokemonshowdown.com/<id>.log` -> the same `log` as plain text (protocol lines).
-- Ids: `gen9championsvgc2026regmd-2729056787`; private replays end `-<password>pw`.
+- Ids: `gen9championsvgc2026regmd-1000000001`; private replays end `-<password>pw`.
 - Search (not used by the app): `https://replay.pokemonshowdown.com/search.json?format=gen9championsvgc2026regmd`
   (51 per page). Robots: 404 page (no rules).
 - Log lines used (all verified in a Reg M-D replay): `|gametype|doubles`, `|tier|`, `|rule|`, `|poke|p1|Species, L50, M|`,

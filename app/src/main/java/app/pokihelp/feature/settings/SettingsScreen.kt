@@ -132,7 +132,7 @@ fun SettingsContent(
         item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
         item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
         item { OfflinePicturesRow(pictures, onDownloadPictures) }
-        if (PRO_MODE_READY) item { SwitchRow("Pro mode", "Tighter layout and quick switching between tools", proMode, onProMode) }
+        if (PRO_MODE_READY) item { SwitchRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode) }
         if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
