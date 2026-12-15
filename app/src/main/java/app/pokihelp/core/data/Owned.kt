@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -50,6 +52,7 @@ class CollectionStore(private val store: DataStore<Prefs>, private val file: Sto
         .map { p -> decode(p[key])?.let { CollectionState(it.entries, it.raw.size) } ?: CollectionState(emptyList(), error = true) }
         .catch { if (it is IOException) emit(CollectionState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
+        .flowOn(Dispatchers.Default) // every entry decodes per change: off the main thread
 
     /** Read-change-write in one edit; never writes over a list it failed to read. False when nothing was saved. */
     suspend fun update(change: (List<OwnedEntry>) -> List<OwnedEntry>): Boolean {
