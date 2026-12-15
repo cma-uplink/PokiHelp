@@ -14,6 +14,8 @@ import app.pokihelp.core.domain.replay.replayIdOf
 import app.pokihelp.core.domain.replay.replayMatchRecord
 import app.pokihelp.core.domain.replay.theirSets
 import app.pokihelp.core.domain.replay.toId
+import app.pokihelp.feature.ranked.CapOutcome
+import app.pokihelp.feature.ranked.capOutcome
 import app.pokihelp.feature.teams.PasteFetch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,7 @@ class ReplayViewModel(
     private val save: suspend ((List<MatchRecord>) -> List<MatchRecord>) -> Boolean,
     private val newId: () -> String,
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    private val unreadable: suspend () -> Int = { 0 }, // matches the log keeps but can't read: they count toward its limit
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReplayState>(ReplayState.Idle)
     val state: StateFlow<ReplayState> = _state.asStateFlow()
@@ -136,9 +139,16 @@ class ReplayViewModel(
                     }
                 var logged: String? = null
                 // The check runs inside the store's atomic update, so two screens can't both add the same replay.
-                val ok = save { list -> list.firstOrNull { it.replayId == record.replayId }?.let { logged = it.id; list } ?: (listOf(record) + list) }
+                var full = false
+                val kept = unreadable()
+                val ok = save { list ->
+                    logged = list.firstOrNull { it.replayId == record.replayId }?.id
+                    full = logged == null && capOutcome(list, kept, record) != CapOutcome.FITS // adding would silently drop a match
+                    if (logged != null || full) list else listOf(record) + list
+                }
                 _messages.tryEmit(when {
                     !ok -> ReplayMessage("Couldn't save to the match log.")
+                    full -> ReplayMessage("Your match log is full. Delete a match first, then save this one.")
                     logged != null -> ReplayMessage("Already in your match log.", logged)
                     else -> ReplayMessage("Saved to your match log.", record.id, openNow = true)
                 })

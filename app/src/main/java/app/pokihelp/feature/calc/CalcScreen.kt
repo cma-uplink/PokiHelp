@@ -123,7 +123,7 @@ fun CalcScreen(
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
                         val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                        if (r == SnackbarResult.ActionPerformed) vm.restoreSaved(entry, index)
+                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showSnackbar(SAVE_CALC_FAILED)
                     }
                 }
             },

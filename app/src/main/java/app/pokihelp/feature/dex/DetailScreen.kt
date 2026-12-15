@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import androidx.compose.runtime.LaunchedEffect
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.TitleSp
@@ -134,6 +135,7 @@ fun DetailScreen(
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) { vm.messages.collect { onMessage(it) } }
     var comparePicker by rememberSaveable { mutableStateOf(false) }
     DetailContent(
         state, data, vm, onBack,
