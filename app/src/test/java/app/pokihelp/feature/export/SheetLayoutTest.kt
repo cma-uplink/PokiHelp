@@ -67,8 +67,8 @@ class SheetLayoutTest {
         val pages = sheetPages(content(full = false), measure)
         val cheatLines = pages.drop(1).flatMap { it.lines }
         // Every key calc of all six Pokémon, every speed tier (speed and Tailwind numbers), each group's band once.
-        assertEquals(6 * 8, cheatLines.count { it.text.startsWith("→ ") })
-        assertEquals(6 * 8, cheatLines.count { it.text.startsWith("← ") })
+        assertEquals(6 * 8, cheatLines.count { it.style == SheetText.Table && it.text.startsWith("→ ") })
+        assertEquals(6 * 8, cheatLines.count { it.style == SheetText.Table && it.text.startsWith("← ") })
         assertEquals(2 * cheat.tiers.size, cheatLines.count { it.style == SheetText.TableMono })
         (0 until 6).forEach { g -> assertEquals(1, cheatLines.count { it.text == "Necrozma-Dusk-Mane $g" }) }
         // Footers count every page.
