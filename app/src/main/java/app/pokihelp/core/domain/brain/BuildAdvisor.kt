@@ -160,8 +160,36 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val table = (if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam) else null)
             ?.let { if (needs.plan == TeamPlan.BULKY && move.id in SOFTEN_MOVES) it.copy(value = it.value + BULKY_SOFTEN) else it }
         if (move.category == "Status" || move.id == FAKE_OUT) return table ?: Pick(move, 5.0, listOf(reason(move, "Support move")))
-        val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
+        // Eruption is only worth its 150 power to a Pokémon that moves before it is hit.
+        val real = if (move.id in FALLING_MOVES) move.copy(power = (move.power * hpWhenActing(form, ability, needs, picks.any { it.move.id == "trickroom" })).roundToInt().coerceAtLeast(1)) else move
+        val dmg = damageUtility(real, picks, form, ability, needs, slower, explain).copy(move = move)
         return if (table != null && table.value > dmg.value) table else dmg
+    }
+
+    private val actingHp = HashMap<String, Double>() // guarded by itself
+
+    /**
+     * The share of its HP [form] has left when it attacks, over the scored threats: all of it when it moves first (Trick Room on the
+     * team turns that around), else what their best hit leaves, with the same Doubles allowance as the duels.
+     */
+    private fun hpWhenActing(form: Species, ability: String?, needs: TeamNeeds, setsTrickRoom: Boolean): Double {
+        if (threats.isEmpty()) return 1.0
+        val per = data.rules.maxSpPerStat
+        val reversed = needs.trSetter || setsTrickRoom
+        val w = needs.plan.weather?.asWeather()
+        val doubled = needs.plan == TeamPlan.TAILWIND || w != null && doublesSpeedIn(if (form.isMega) form.abilities.slot0 else ability, w)
+        return synchronized(actingHp) { actingHp["${form.id}/$reversed/$doubled"] } ?: run {
+            val slow = form.baseStats.spe <= PLAN_SLOW_SPEED || reversed
+            val stats = statsAt50(form.baseStats, Stats(per, 0, 0, 0, 0, if (slow) 0 else per), Nature.HARDY, per)
+            val me = Battler(form.types, stats, speciesId = form.id, weightKg = form.weightkg)
+            val mine = stats.spe * if (doubled) 2 else 1
+            val field = Field(doubles = doubles)
+            threats.map { t ->
+                if (if (reversed) mine < t.speed else mine > t.speed) return@map 1.0
+                val hit = t.damaging.maxOfOrNull { mv -> calcMoveDamage(t.attacker, me, mv, field, chart).hits.sumOf { it.rolls.average() } } ?: 0.0
+                (1 - hit / stats.hp * (1 + if (doubles) PARTNER_HIT else 0.0)).coerceAtLeast(0.0)
+            }.average().also { synchronized(actingHp) { actingHp["${form.id}/$reversed/$doubled"] = it } }
+        }
     }
 
     private fun reason(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.GOOD)

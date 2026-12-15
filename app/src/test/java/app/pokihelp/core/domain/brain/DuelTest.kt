@@ -65,6 +65,14 @@ class DuelTest {
         assertEquals(2, duel(data, hitter, sash, doubles = true).mine!!.uses)
     }
 
+    @Test fun aSlowTorkoalGetsEruptionOnlyWithTrickRoom() {
+        val species = data.speciesById.getValue("torkoal")
+        fun moves(plan: TeamPlan) = brain().builds.let { it.propose(app.pokihelp.core.data.TeamSlot("torkoal"), emptyList(), it.needs(emptyList(), plan)).slot.moves }
+        assertTrue("${species.name} ${moves(TeamPlan.SUN)}", "eruption" !in moves(TeamPlan.SUN))
+        assertTrue("${moves(TeamPlan.OVERALL)}", "eruption" !in moves(TeamPlan.OVERALL))
+        assertTrue("${moves(TeamPlan.TRICK_ROOM)}", "eruption" in moves(TeamPlan.TRICK_ROOM))
+    }
+
     @Test fun flailGrowsAsItsUserIsHit() {
         val user = member("torkoal", "flail", ability = "drought")
         assertTrue(duel(data, user, foe, doubles = false).mine!!.mean > full(user, foe, "flail", doubles = false))
