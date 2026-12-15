@@ -45,7 +45,7 @@ fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
+internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
     Column(

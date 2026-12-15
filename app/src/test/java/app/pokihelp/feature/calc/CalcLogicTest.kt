@@ -320,17 +320,16 @@ class CalcLogicTest {
     @Test fun compareShowsThePinnedAttackerAndTheLiveOneAgainstTheSameDefender() {
         val d = defaultInputs(data)
         val alone = buildState(d, data)
-        assertNull(alone.compare)
-        val s = buildState(d.copy(compare = d.attacker, attacker = d.attacker.copy(moveId = "dragonclaw")), data)
-        val (a, b) = s.compare!!
-        assertEquals(
-            CompareLine("A", "Garchomp", "Earthquake", formatRange(alone.result.minPercent, alone.result.maxPercent), badgeText(alone.ko), alone.verdict.kind),
-            a,
-        )
-        assertEquals(
-            CompareLine("B", "Garchomp", "Dragon Claw", formatRange(s.result.minPercent, s.result.maxPercent), badgeText(s.ko), s.verdict.kind),
-            b,
-        )
+        assertNull(compareView(data, d))
+        val i = d.copy(compare = d.attacker, attacker = d.attacker.copy(moveId = "dragonclaw"))
+        val s = buildState(i, data)
+        val v = compareView(data, i)!!
+        for ((c, r) in listOf(v.a to alone, v.b to s)) {
+            assertEquals(formatRange(r.result.minPercent, r.result.maxPercent), c.range)
+            assertEquals(badgeText(r.ko), c.badge)
+            assertEquals(r.verdict.kind, c.kind)
+        }
+        assertEquals(listOf("Earthquake", "Dragon Claw"), listOf(v.a, v.b).map { it.move.name })
     }
 
     /** The calc's item sheet passes no Mega types, so a Mega Stone here would draw as the bag. */
