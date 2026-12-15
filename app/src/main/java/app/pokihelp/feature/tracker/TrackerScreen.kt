@@ -85,7 +85,7 @@ import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
 
 /** Gates the battle tracker (P6) and its entry points. PT4 sets it to true in its last commit. */
-const val TRACKER_READY = false
+const val TRACKER_READY = true
 
 private val SETUP_HELP = HelpTopic(
     "Battle tracker",
