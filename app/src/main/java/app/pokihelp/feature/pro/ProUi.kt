@@ -2,8 +2,10 @@ package app.pokihelp.feature.pro
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,11 +13,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -28,8 +37,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.pro.Risk
@@ -70,31 +77,50 @@ fun monthText(month: String): String {
 fun usageSourceText(label: String, f: UsageFormat): String =
     "$label · ${f.regulation} · ${monthText(f.month)} · ${f.cutoff}+ · ${NumberFormat.getIntegerInstance(Locale.US).format(f.battles)} battles"
 
+/** The source text without its battle count ("Smogon · Reg M-C · Nov 2026 · 1630+"); the count stays in the details. */
+fun shortSource(source: String): String =
+    source.split(" · ").filterNot { it.endsWith(" battles") }.joinToString(" · ").ifBlank { source }
+
 /**
- * Where numbers come from (spec 8.0): info glyph, [source] text, and a "Source" text button that opens [url]. Sample data
- * ([label] "Sample") shows the Sample tag instead of the link.
+ * Where numbers come from (spec 8.0), one compact row like the Meta tab's: info glyph, the short source, and a small 48dp
+ * "Source" link that opens [url]. Tapping the text shows the full [source] (battle count) when it is longer. Sample data
+ * ([label] "Sample") shows the Sample tag instead.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SourceLine(label: String, source: String, url: String?, modifier: Modifier = Modifier) {
+    if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
+        SampleTag(modifier)
+        return
+    }
     val uri = LocalUriHandler.current
-    val sample = label == SAMPLE_LABEL
-    FlowRow(
-        modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (sample) {
-            SampleTag() // spec 8.0: the tag instead of the source
-            return@FlowRow
+    val c = MaterialTheme.colorScheme
+    val short = shortSource(source)
+    val expandable = short != source
+    var open by rememberSaveable(label, source) { mutableStateOf(false) }
+    val link = safeLink(url) // https on a known host only
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .then(
+                        if (expandable) Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                            .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" }
+                        else Modifier,
+                    ),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
+                Text(short, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
+            }
+            if (link != null) {
+                Box(
+                    Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open the source: $label") { runCatching { uri.openUri(link) } },
+                    contentAlignment = Alignment.Center,
+                ) { Text("Source", style = MaterialTheme.pokiType.body, color = c.primary, textDecoration = TextDecoration.Underline) }
+            }
         }
-        Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-            PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        val link = safeLink(url) // https on a known host only
-        if (link != null) {
-            PixelButton("Source", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: $label")
-        }
+        if (open) Text(source, Modifier.padding(start = 22.dp, bottom = Spacing.xs), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
 }
 

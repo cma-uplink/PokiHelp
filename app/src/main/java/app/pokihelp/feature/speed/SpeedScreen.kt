@@ -196,9 +196,9 @@ fun SpeedContent(
             item {
                 Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     if (!i.teamMode) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SegmentedControl(
-                            StatKind.entries.map { it.label }, i.kind.ordinal, { actions.onKind(StatKind.entries[it]) }, Modifier.weight(1f),
-                            showCheck = false, contentDescriptions = StatKind.entries.map { "Rank by ${it.spoken}" },
+                        StatPicker(
+                            StatKind.entries.map { it.label }, StatKind.entries.map { "Rank by ${it.spoken}" }, i.kind.ordinal,
+                            { actions.onKind(StatKind.entries[it]) }, Modifier.weight(1f),
                         )
                         HelpButton(SPEED_HELP)
                     }
@@ -591,10 +591,11 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
     val pin = state.inputs.pin
     val sp = state.pinned
     if (pin == null || sp == null) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
-            if (!state.inputs.teamMode) Text("or hold a row", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        WithHint(
+            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus) },
+            { Text("or hold a row", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        )
         return
     }
     val c = MaterialTheme.colorScheme
