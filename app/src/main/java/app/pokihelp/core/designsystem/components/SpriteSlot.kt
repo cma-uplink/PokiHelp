@@ -85,10 +85,27 @@ fun SpriteSlot(
     bobUp: (() -> Boolean)? = null,
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
+    // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
+    // its base form's sprite under a Mega badge, then the crystal drawn in code.
+    val base = remember(spriteId) { spriteId?.let(OwnSprites::baseOf) }
+    val ownUrl = spriteId?.let { Sprites.gen5(it, shiny) }
+    val aniUrl = spriteId?.let { Sprites.animated(it, shiny) }
+    var stage by remember(ownUrl) { mutableIntStateOf(standInStage(base != null, ownUrl?.let(Sprites::isGen5Missing) == true, aniUrl?.let(Sprites::isGen5Missing) == true)) }
+    val ownFailed = { stage = standInStage(true, gen5Missing = true, aniMissing = aniUrl?.let(Sprites::isGen5Missing) == true) }
+    val id = if (stage == STAGE_BASE && base != null) base else spriteId
+    val url = id?.let { Sprites.gen5(it, shiny) }
+    var useHome by remember(url) { mutableStateOf(url != null && Sprites.isGen5Missing(url)) }
+    // The base sprite failed too: the crystal drawn in code for this form replaces today's fallback (spec J §3).
+    val own = remember(spriteId) { spriteId?.let(OwnSprites::forId) }
+    val crystal = own != null && stage == STAGE_BASE && useHome
+    // The base-plus-stone stand-in of a form not in Champions: TalkBack hears the same words the header shows.
+    val notInChampions = stage == STAGE_BASE && spriteId != null && OwnSprites.notInChampions(spriteId)
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shadow = if (dark) Color(0xFF04051A).copy(alpha = 0.45f) else Color(0xFF2A1F35).copy(alpha = 0.30f)
     Box(
-        modifier.size(size).semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+        modifier.size(size).semantics {
+            if (contentDescription != null) this.contentDescription = if (notInChampions) "$contentDescription, ${OwnSprites.NOT_IN_CHAMPIONS}" else contentDescription
+        }
             .pixelSurface(
                 shape = if (size <= 32.dp) PixelShapes.c2 else PixelShapes.c4, fill = containerColor ?: t.tint,
                 borderColor = MaterialTheme.colorScheme.outline, shadowColor = MaterialTheme.pokiColors.shadow, shadowOffset = 2.dp,
@@ -105,19 +122,6 @@ fun SpriteSlot(
         val living = if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
-        // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
-        // its base form's sprite under a Mega badge, then the crystal drawn in code.
-        val base = remember(spriteId) { spriteId?.let(OwnSprites::baseOf) }
-        val ownUrl = spriteId?.let { Sprites.gen5(it, shiny) }
-        val aniUrl = spriteId?.let { Sprites.animated(it, shiny) }
-        var stage by remember(ownUrl) { mutableIntStateOf(standInStage(base != null, ownUrl?.let(Sprites::isGen5Missing) == true, aniUrl?.let(Sprites::isGen5Missing) == true)) }
-        val ownFailed = { stage = standInStage(true, gen5Missing = true, aniMissing = aniUrl?.let(Sprites::isGen5Missing) == true) }
-        val id = if (stage == STAGE_BASE && base != null) base else spriteId
-        val url = id?.let { Sprites.gen5(it, shiny) }
-        var useHome by remember(url) { mutableStateOf(url != null && Sprites.isGen5Missing(url)) }
-        // The base sprite failed too: the crystal drawn in code for this form replaces today's fallback (spec J §3).
-        val own = remember(spriteId) { spriteId?.let(OwnSprites::forId) }
-        val crystal = own != null && stage == STAGE_BASE && useHome
         Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null || id == null || url == null) { silhouette(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {

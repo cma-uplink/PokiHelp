@@ -24,6 +24,10 @@ class OwnSpritesTest {
         }
         for (id in listOf("scrafty-mega", "falinks-mega", "barbaracle-mega", "scolipede-mega")) assertNotNull(id, OwnSprites.forId(id))
         OwnSprites.TYPES.forEach { (id, types) -> assertEquals(id, byId[id], types) }
+        val upcoming = species.map { it.jsonObject }.filter { it.getValue("status").jsonPrimitive.content == "upcoming" }
+            .map { it.getValue("spriteId").jsonPrimitive.content }.filter { it in OwnSprites.TYPES }.toSet()
+        assertEquals(upcoming, OwnSprites.TYPES.keys.filter(OwnSprites::notInChampions).toSet())
+        assertEquals("Not in Champions yet", OwnSprites.NOT_IN_CHAMPIONS)
         assertNull(OwnSprites.forId("garchomp-mega")) // has a gen5 file
     }
 

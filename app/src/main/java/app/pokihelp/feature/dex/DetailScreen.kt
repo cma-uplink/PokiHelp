@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.TitleSp
 import app.pokihelp.core.designsystem.scaledBy
@@ -302,6 +304,8 @@ private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
         StatusBadge(state.species.isUpcoming)
+        // J6 (owner ruling): a not-in-Champions form drawn with the base-plus-stone stand-in says so, as items and abilities do.
+        if (OwnSprites.notInChampions(state.species.spriteId)) NotInChampionsNote()
         ShinyToggle(state, actions, c)
     }
 
