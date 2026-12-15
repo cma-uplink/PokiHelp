@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.
 - Small phones look calmer: every tab shows its name at the top, the battle format and regulation fold into one button that opens both choices, Dex lists line their numbers up in one column, four tabs fit without scrolling, Home shows one team card at a time with the next one peeking, and gaps between blocks and sections are the same on every screen.
 - The Sample tag on usage numbers no longer reads "Tournament" when only the meta teams are real.
 - Tidier details: pop-up sheets open fully so their buttons are never hidden, the stat picker in Stat tiers is one line, and source lines are short. Tap one to read who Smogon is and where the numbers come from.

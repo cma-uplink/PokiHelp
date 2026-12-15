@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
 
 fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
-    TeamListItem(t.id, teamLabel(t.name), t.slots.map { s ->
+    TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
         s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name) } ?: TeamMember(null, "normal", "Empty slot")
     }, t.folder)
 }

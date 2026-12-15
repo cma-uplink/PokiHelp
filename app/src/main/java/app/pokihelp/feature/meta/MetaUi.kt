@@ -1,5 +1,12 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Surface
+import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.designsystem.components.firstFitting
@@ -256,3 +263,25 @@ fun TourTeamRow(t: Tournament, team: TourTeam, data: GameData, onCopy: (() -> Un
         if (onCopy != null) PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, enabled = copyEnabled)
     }
 }
+
+@Composable
+private fun UsageRowsPreview() = PokiHelpTheme(darkTheme = false) {
+    Surface {
+        BoxWithConstraints(Modifier.padding(horizontal = screenPadding())) {
+            val plan = usageRowPlan(maxWidth.value, LocalDensity.current.fontScale)
+            val chomp = app.pokihelp.feature.dex.previewDetailData.speciesById.getValue("garchomp")
+            val mega = app.pokihelp.feature.dex.previewDetailData.speciesById.getValue("garchompmega")
+            Column {
+                listOf(
+                    UsageRow(UsageMon("garchomp", 1, 0.414, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()), chomp, "Garchomp", null),
+                    UsageRow(UsageMon("garchompmega", 12, 0.163, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()), mega, "Mega Garchomp Z", null),
+                ).forEach { UsageRowItem(it, 0.414, plan, {}) }
+            }
+        }
+    }
+}
+
+@Preview(widthDp = 320, fontScale = 1.3f) @Composable private fun UsageRows320() =
+    CompositionLocalProvider(LocalNarrowWindow provides true) { UsageRowsPreview() }
+@Preview(widthDp = 360) @Composable private fun UsageRows360() = UsageRowsPreview()
+@Preview(widthDp = 411) @Composable private fun UsageRows411() = UsageRowsPreview()
