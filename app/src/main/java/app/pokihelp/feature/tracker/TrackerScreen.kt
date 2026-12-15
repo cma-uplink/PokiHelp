@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +77,6 @@ import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.SpeciesPickerSheet
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.teams.PixelTextBox
@@ -159,7 +157,7 @@ fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Un
                         when (s!!.stage) {
                             TrackerStage.SETUP -> SetupContent(data, s, teams, vm)
                             TrackerStage.PREVIEW -> PreviewContent(data, st, usage, vm, onOpenPokemon)
-                            TrackerStage.BATTLE -> if (s.game.result != null) GameSavedCard(s, vm) else BattleContent(data, st, vm)
+                            TrackerStage.BATTLE -> if (s.game.result != null) GameSavedCard(s, vm) else BattleContent(data, st, usage, vm)
                         }
                     }
                 }
@@ -275,8 +273,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
     if (s.gameNumber > 1) EarlierGamesCard(data, st)
     SectionCard("Their team", icon = VoxelIcons.shield, trailing = { HelpButton(PREVIEW_HELP) }) {
         if (st.error) HonestyNote(ENGINE_ERROR)
-        val source = usageSource(usage, s.doubles)
-        if (source != null) SourceLine(source.first, source.second, usage?.sourceUrl) else HonestyNote("No usage data for this format yet: every guess is wide.")
+        UsageSourceLine(usage, s.doubles)
         s.oppPreview.forEachIndexed { j, sp ->
             sp ?: return@forEachIndexed
             PredictionRow(data, sp, st.opp?.get(j), st.read.facts[j], onOpenPokemon)
@@ -390,7 +387,7 @@ private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BattleContent(data: GameData, st: TrackerState, vm: TrackerViewModel) {
+private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, vm: TrackerViewModel) {
     val s = st.session
     val live by vm.live.collectAsStateWithLifecycle()
     val ideas by vm.ideas.collectAsStateWithLifecycle()
@@ -422,14 +419,11 @@ private fun BattleContent(data: GameData, st: TrackerState, vm: TrackerViewModel
     else listOf(theirsCards, myCards).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { row.forEach { it(Modifier.weight(1f)) } }
     }
-    LiveCard(data, st, live)
-    IdeasCard(data, st, ideasOpen, ideas, vm::onIdeas)
+    LiveCard(data, st, live, usage)
+    IdeasCard(data, st, ideasOpen, ideas, usage, vm::onIdeas)
     PixelButton("End game", { vm.onEndHandled(); ending = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
     if (fieldOpen) FieldSheet(st.read, vm::log) { fieldOpen = false }
-    if (ending) {
-        LaunchedEffect(end) { if (end == EndState.Done) { ending = false; vm.onEndHandled() } }
-        EndGameSheet(end, vm::onEndGame) { ending = false }
-    }
+    if (ending) EndGameSheet(end, vm::onEndGame) { ending = false } // a finished save leaves the battle, and the sheet goes with it
 }
 
 @Composable

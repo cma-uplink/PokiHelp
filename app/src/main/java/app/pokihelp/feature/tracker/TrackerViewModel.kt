@@ -89,19 +89,18 @@ sealed interface IdeasState {
 /** The Suggested bring from the brain; [note] says why there is none. */
 data class PlanState(val plan: BringPlan?, val note: String?)
 
-/** End game save: [ConfirmDrop] = the log is full and saving removes the oldest match; [Done] closes the sheet. */
+/** End game save: [ConfirmDrop] = the log is full and saving removes the oldest match. A finished save is [Idle]: the battle is gone, and the sheet with it. */
 sealed interface EndState {
     data object Idle : EndState
     data object Saving : EndState
     data object ConfirmDrop : EndState
     data class Failed(val message: String) : EndState
-    data object Done : EndState
 }
 
 const val ENGINE_ERROR = "Numbers are unavailable right now. Logging still works."
 const val BROKEN_LOG = "This battle's log couldn't be read. End it to start a new one."
 const val SAVE_FAILED = "Couldn't save the battle on this phone. It stays open here."
-/** Taps on Next turn or Undo closer than this count once (a double tap under pressure). */
+/** Taps on Next turn closer than this count once (a double tap under pressure). Undo has no gap: two quick undos are two. */
 const val TAP_GAP_MS = 400L
 
 /**
@@ -135,7 +134,11 @@ class TrackerViewModel(
     val ideasOpen = MutableStateFlow(false)
     val endState = MutableStateFlow<EndState>(EndState.Idle)
     private val saveLock = Mutex()
-    private var lastTap = Long.MIN_VALUE / 2
+    private var lastTurnTap = Long.MIN_VALUE / 2
+    /** The app's format, kept current so ending a battle starts the next one in it. */
+    private var formatNow = BattleFormat.DOUBLES
+    /** A 0 typed in a card's HP field, not logged yet: it may be the start of another number. */
+    private var typedZero: Ref? = null
     /** An unreadable stored battle is kept until the user starts a new one (or ends it). */
     private var keepUnreadable = false
     @Volatile private var lastEngine: BattleEngine? = null
@@ -147,7 +150,9 @@ class TrackerViewModel(
             val l = store.session.first()
             val stored = l.session
             keepUnreadable = l.unreadable
-            setSession(stored ?: fresh(appFormat.first()))
+            formatNow = appFormat.first()
+            launch { appFormat.collect { formatNow = it } }
+            setSession(stored ?: fresh(formatNow))
             resumePrompt.value = stored != null && stored.stage != TrackerStage.SETUP
             load.value = l
             // From a team's "Track a battle": that team, unless a battle is already past set up.
@@ -309,8 +314,8 @@ class TrackerViewModel(
         resumePrompt.value = false
         ideasOpen.value = false
         dropUnreadable()
-        val format = session?.format ?: BattleFormat.DOUBLES
-        setSession(fresh(format))
+        typedZero = null
+        setSession(fresh(formatNow))
         persist(clear = true)
     }
 
@@ -369,20 +374,44 @@ class TrackerViewModel(
     fun onBackToSetup() = edit { it.copy(stage = TrackerStage.SETUP) }
 
     // Battle
-    fun log(e: LoggedEvent) = edit { it.log(e) }
-
-    private fun tapAllowed(): Boolean {
-        val t = clock()
-        if (t - lastTap < TAP_GAP_MS) return false
-        lastTap = t
-        return true
+    fun log(e: LoggedEvent) {
+        commitTyped()
+        edit { it.log(e) }
     }
-    fun onNextTurn() { if (tapAllowed()) edit { it.nextTurn() } }
-    fun onUndo() { if (tapAllowed()) edit { it.undo() } }
+    fun onNextTurn() {
+        val t = clock()
+        if (t - lastTurnTap < TAP_GAP_MS) return
+        lastTurnTap = t
+        commitTyped()
+        edit { it.nextTurn() }
+    }
+    fun onUndo() {
+        commitTyped()
+        edit { it.undo() }
+    }
     fun onIdeas(open: Boolean) { ideasOpen.value = open }
 
-    /** HP set to a value (chips, the number field); repeated edits on one Pokémon are one log. */
-    fun setHp(ref: Ref, hp: Int) = edit { s -> s.log(LoggedEvent.Hp(ref, hp)) }
+    /** HP set to a value (a chip, a stepper); repeated edits on one Pokémon are one log. */
+    fun setHp(ref: Ref, hp: Int) {
+        if (typedZero == ref) typedZero = null // replaced by this value
+        log(LoggedEvent.Hp(ref, hp))
+    }
+    /** A card's HP field as it is typed ([hp] null = emptied). A 0 waits for [commitTyped], so "05" never faints it on the way. */
+    fun typeHp(ref: Ref, hp: Int?) {
+        if (hp == 0) {
+            if (typedZero != ref) commitTyped()
+            typedZero = ref
+            return
+        }
+        if (typedZero == ref) typedZero = null
+        if (hp != null && hp != monOf(ref)?.hp) setHp(ref, hp)
+    }
+    /** Logs a typed 0 as a faint: when the field loses focus, and before any other log, turn or save. */
+    fun commitTyped() {
+        val ref = typedZero ?: return
+        typedZero = null
+        edit { it.log(LoggedEvent.Hp(ref, 0)) }
+    }
     /** A stepper: [delta] applied to the latest HP, so quick taps all count. */
     fun stepHp(ref: Ref, delta: Int) {
         val m = monOf(ref) ?: return
@@ -401,6 +430,7 @@ class TrackerViewModel(
      */
     fun onEndGame(result: MatchResult, note: String, dropOldest: Boolean = false) {
         if (endState.value == EndState.Saving) return
+        commitTyped()
         val c = current.value ?: return
         val read = c.read ?: return
         val s = c.session
@@ -434,7 +464,7 @@ class TrackerViewModel(
                                 message.value = if (outcome == CapOutcome.DROPS_OLDEST) "Saved to the match log. Your oldest match was removed." else "Saved to the match log."
                             }
                         }
-                        endState.value = EndState.Done
+                        endState.value = EndState.Idle
                     }
                 }
               } catch (x: Exception) { // never stuck on "Saving"
@@ -453,6 +483,8 @@ class TrackerViewModel(
         persist(clear = true)
         message.value = "Set ended."
     }
+    override fun onCleared() = commitTyped() // saved on the app scope
+
     fun onMessageShown() { message.value = null }
 }
 

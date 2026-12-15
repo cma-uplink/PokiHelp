@@ -250,13 +250,30 @@ class TrackerLogicTest {
         assertTrue(readSession(battle(), data).let { firstTurnOut(it.mine[0], it.turn) })
         val t2 = battle().nextTurn() // nothing logged on turn 1
         assertFalse(readSession(t2, data).let { firstTurnOut(it.mine[0], it.turn) })
-        // Switched in before any move of turn 2 (a replacement): first turn out is turn 2.
-        val replaced = t2.log(LoggedEvent.SwitchIn(Ref(true, 2), 0))
-        assertTrue(readSession(replaced, data).let { firstTurnOut(it.mine[2], it.turn) })
-        assertFalse(readSession(replaced.nextTurn(), data).let { firstTurnOut(it.mine[2], it.turn) })
-        // Switched in after a move of turn 2 (used its turn): first turn out is turn 3.
-        val pivoted = t2.logAll(LoggedEvent.Move(them0, "earthquake"), LoggedEvent.SwitchIn(Ref(true, 2), 0)).nextTurn()
-        assertTrue(readSession(pivoted, data).let { firstTurnOut(it.mine[2], it.turn) })
+    }
+
+    /** Fake Out must be on offer on the first turn the newcomer can act: [turn] and not the one after. */
+    private fun assertFirstActs(turn: Int, s: TrackerSession, r: Ref) {
+        val next = generateSequence(s) { it.nextTurn() }.first { it.game.turns.size == turn }
+        fun first(x: TrackerSession) = readSession(x, data).let { firstTurnOut((if (r.mine) it.mine else it.theirs)[r.index], it.turn) }
+        assertTrue(first(next))
+        assertFalse(first(next.nextTurn()))
+    }
+
+    @Test fun n1AVoluntarySwitchFirstActsNextTurnWhereverItIsLogged() {
+        for (r in listOf(Ref(true, 2), Ref(false, 2))) {
+            val t2 = battle().nextTurn()
+            assertFirstActs(3, t2.logAll(LoggedEvent.SwitchIn(r, 0), LoggedEvent.Move(them1, "kowtowcleave", listOf(me1))), r) // before the turn's moves
+            assertFirstActs(3, t2.logAll(LoggedEvent.Move(them1, "kowtowcleave", listOf(me1)), LoggedEvent.SwitchIn(r, 0)), r) // after them
+        }
+    }
+
+    @Test fun n1AReplacementForAFaintActsFromTheTurnAfterTheFaint() {
+        for ((r, out) in listOf(Ref(true, 2) to me0, Ref(false, 2) to them0)) {
+            val fainted = battle().nextTurn().log(LoggedEvent.Hp(out, 0))
+            assertFirstActs(3, fainted.log(LoggedEvent.SwitchIn(r, 0)), r) // logged in the turn of the faint
+            assertFirstActs(3, fainted.nextTurn().log(LoggedEvent.SwitchIn(r, 0)), r) // logged after "Next turn": it was in before turn 3
+        }
     }
 
     @Test fun i9ABurnedPokemonShowsTheNote() {
@@ -272,6 +289,10 @@ class TrackerLogicTest {
         assertTrue(line, "Reg M-D" in line && "Nov 2026" in line)
         assertEquals("Sample", usageSource(MetaFixtures.usageFile(label = "Sample"), true)!!.first)
         assertNull(usageSource(MetaFixtures.usageFile(), false)) // no Singles data in the file
+        assertNull(noUsageNote(null, true, waited = false)) // still loading: nothing is claimed
+        assertTrue(noUsageNote(null, true, waited = true) != null)
+        assertTrue(noUsageNote(MetaFixtures.usageFile(), false, waited = false) != null)
+        assertNull(noUsageNote(MetaFixtures.usageFile(), true, waited = true))
     }
 
     @Test fun hpSetBeforeItsMoveStillReadsTheDamage() {
