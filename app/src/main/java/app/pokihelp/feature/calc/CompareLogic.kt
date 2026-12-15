@@ -356,8 +356,10 @@ fun diffSpoken(r: DiffRow): String {
     return "${r.label}. A: ${cell(r.a)}. B: ${cell(r.b)}."
 }
 
-/** The pieces a line may break between: words, and name parts after a hyphen (see breakAfterHyphen's zero-width space). */
-fun unbreakablePieces(text: String): List<String> = text.split(' ', '\u200B').filter { it.isNotEmpty() }.ifEmpty { listOf("") }
-
 /** How much to shrink text whose widest word is [widestPx] so it fits [availablePx]; a little spare for rounding. */
 fun wordScale(widestPx: Int, availablePx: Int): Float = if (widestPx <= availablePx) 1f else availablePx * 0.98f / widestPx
+
+const val HEADER_SPRITE_DP = 32
+
+/** Whether "Compare · vs [sprite] name" ([textDp] of text, the sprite and 16dp of gaps) fits in a [cardDp] wide card beside its three 48dp buttons. */
+fun headerFitsBeside(textDp: Float, cardDp: Float): Boolean = textDp + HEADER_SPRITE_DP + 16 <= cardDp - 3 * 48

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -56,6 +57,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
@@ -69,6 +71,7 @@ private val SIDE_BY_SIDE = 240.dp
 /** The same for the table's three columns; below it a row's label sits above its two cells, so long words keep their size. */
 private val THREE_COLUMNS = 330.dp
 
+
 /** The pinned attacker A and the live attacker B against the same defender: two columns, a plain verdict, then what differs. */
 @Composable
 internal fun CompareCard(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier) {
@@ -78,27 +81,11 @@ internal fun CompareCard(state: CalcUiState, actions: CalcActions, modifier: Mod
     view?.let { CompareCardContent(it, actions, modifier) } ?: SkeletonBlock(modifier.fillMaxWidth().height(240.dp))
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionCard(title = null, modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(
-                Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${v.defender.name}" },
-                horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Compare", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Text("· vs", style = MaterialTheme.pokiType.body, color = muted)
-                    SpriteSlot(v.defender.spriteId, v.defender.types.first(), 32.dp, contentDescription = null)
-                    Text(breakAfterHyphen(v.defender.name), style = MaterialTheme.pokiType.body)
-                }
-            }
-            HelpButton(COMPARE_HELP)
-            PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
-            PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
-        }
+        CompareHeader(v.defender, actions)
         Text("A is saved. Change the calc below to see B.", style = MaterialTheme.pokiType.body, color = muted)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= SIDE_BY_SIDE * LocalDensity.current.fontScale) {
@@ -117,6 +104,44 @@ private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: M
         VerdictBanner(v.verdict)
         v.speed?.let { IconLine(PixelIcons.bolt, it) }
         DiffTable(v.rows)
+    }
+}
+
+/**
+ * "Compare · vs [sprite] Incineroar" beside the three buttons when all of it fits on that line; else "vs [sprite] name" gets the
+ * full width below, where every name in the data keeps its words whole (CompareHeaderFitTest).
+ */
+@Composable
+private fun CompareHeader(defender: Species, actions: CalcActions) {
+    val title = MaterialTheme.typography.titleMedium
+    val body = MaterialTheme.pokiType.body
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun px(text: String, style: TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+    val versus: @Composable (String, Modifier) -> Unit = { word, m ->
+        Row(m, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            Text(word, style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
+            SpriteSlot(defender.spriteId, defender.types.first(), HEADER_SPRITE_DP.dp, contentDescription = null)
+            WholeWords(defender.name, body, Modifier.weight(1f, fill = false))
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val beside = headerFitsBeside((px("Compare", title) + px("· vs", body) + px(defender.name, body)) / density.density, maxWidth.value)
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${defender.name}" },
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Compare", style = title, softWrap = false)
+                    if (beside) versus("· vs", Modifier.weight(1f, fill = false))
+                }
+                HelpButton(COMPARE_HELP)
+                PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
+                PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
+            }
+            if (!beside) versus("vs", Modifier.fillMaxWidth().clearAndSetSemantics {}) // the heading already says the name
+        }
     }
 }
 
@@ -142,7 +167,7 @@ private fun CompareSide(side: CompareColumn, defender: String, modifier: Modifie
             Text(sideWord(side.label), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         SpriteSlot(side.species.spriteId, side.species.types.first(), 56.dp, contentDescription = null)
-        WholeWords(breakAfterHyphen(side.species.name), MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        WholeWords(side.species.name, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             WholeWords(side.move.name, MaterialTheme.pokiType.body)
             TypeChip(side.move.type, size = ChipSize.Sm)
@@ -200,14 +225,14 @@ private fun VerdictBanner(verdict: CompareVerdict) {
     }
 }
 
-/** [text] with no word ever split: when its longest word is wider than the space, the text shrinks until that word fits. */
+/** [text] wrapped only at spaces and after hyphens, with no word ever split: when its longest word is wider than the space, the text shrinks until that word fits. */
 @Composable
 private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
-        val widest = remember(text, style, measurer) { unbreakablePieces(text).maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } }
+        val widest = remember(text, style, measurer) { nameWords(text).maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } }
         val scale = wordScale(widest, constraints.maxWidth)
-        Text(text, style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale))
+        Text(breakAfterHyphen(text), style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale))
     }
 }
 
@@ -265,7 +290,7 @@ private fun DiffCellView(cell: DiffCell, modifier: Modifier = Modifier) {
         cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = null) }
         cell.itemId?.let { ItemTile(it, cell.megaTypes, size = 24.dp) }
         cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }
-        WholeWords(breakAfterHyphen(cell.text), MaterialTheme.pokiType.body)
+        WholeWords(cell.text, MaterialTheme.pokiType.body)
         cell.moveType?.let { TypeChip(it, size = ChipSize.Sm) }
         cell.nature?.let { NatureArrows(it) }
     }

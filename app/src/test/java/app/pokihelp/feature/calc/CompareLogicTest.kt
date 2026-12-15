@@ -1,7 +1,6 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.RealData
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Weather
@@ -238,7 +237,6 @@ class CompareLogicTest {
     }
 
     @Test fun longWordsShrinkInsteadOfBreaking() {
-        assertEquals(listOf("Tatsugiri\u2060-", "Stretchy\u2060-", "Mega"), unbreakablePieces(breakAfterHyphen("Tatsugiri-Stretchy-Mega")))
         assertEquals(1f, wordScale(100, 100))
         assertEquals(0.784f, wordScale(125, 100), 1e-4f)
     }
