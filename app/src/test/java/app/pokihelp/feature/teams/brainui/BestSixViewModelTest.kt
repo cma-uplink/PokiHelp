@@ -79,7 +79,8 @@ class BestSixViewModelTest {
         val slow = Slow(stub)
         val vm = vm(slow)
         vm.build()
-        withTimeout(5_000) { vm.state.first { it is BestSixState.Running } }
+        // Wait for the search's own progress report, so cancel lands while the search runs (not before it starts).
+        withTimeout(5_000) { vm.state.first { it == BestSixState.Running(0.5f) } }
         vm.cancel()
         assertEquals(BestSixState.Idle, vm.state.value)
         withTimeout(5_000) { while (!slow.cancelled.get()) delay(5) }
