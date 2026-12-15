@@ -123,8 +123,8 @@ fun DetailScreen(
         factory = viewModelFactory {
             initializer {
                 // The Usage tab follows the top bar's format and the newest meta files.
-                val meta = combine(container.preferences.format.catch { emit(BattleFormat.DOUBLES) }, container.meta.usage, container.meta.tournaments) { f, u, t ->
-                    DetailMeta(f == BattleFormat.DOUBLES, u, t)
+                val meta = combine(container.preferences.format.catch { emit(BattleFormat.DOUBLES) }, container.meta.usage, container.meta.tournaments, container.meta.regulations) { f, u, t, r ->
+                    DetailMeta(f == BattleFormat.DOUBLES, u, t, r)
                 }
                 DetailViewModel(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,

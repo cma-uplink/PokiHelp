@@ -11,6 +11,10 @@ class MetaAssetsTest {
     private val data = RealData.data
     private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
     private val tours = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+    private val regs = parseRegulationFile(File("src/main/assets/meta/regulations.json").readText())
+    /** A species or item in the data, or one a regulation removed: the old usage file names it until the next refresh. */
+    private fun species(id: String) = id in data.speciesById || regs.recordedName(id) != null
+    private fun item(id: String) = id in data.itemsById || regs.recordedName(id) != null
 
     @Test fun filesDecodeWithoutProblems() {
         assertEquals(emptyList<String>(), usageProblems(usage))
@@ -19,19 +23,19 @@ class MetaAssetsTest {
 
     @Test fun everyUsageIdIsInTheData() {
         listOfNotNull(usage.doubles, usage.singles).flatMap { it.pokemon }.forEach { m ->
-            assertTrue(m.id, m.id in data.speciesById)
-            m.base?.let { assertTrue(it, it in data.speciesById) }
-            m.items.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.itemsById) }
+            assertTrue(m.id, species(m.id))
+            m.base?.let { assertTrue(it, species(it)) }
+            m.items.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, item(it.id)) }
             m.abilities.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
             m.moves.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.movesById) }
-            m.teammates.forEach { assertTrue(it.id, it.id in data.speciesById) }
+            m.teammates.forEach { assertTrue(it.id, species(it.id)) }
         }
     }
 
     @Test fun everyOverallUsageIdIsInTheData() {
         listOfNotNull(usage.doubles, usage.singles).forEach { f ->
             assertTrue(f.itemUsage.isNotEmpty() && f.abilityUsage.isNotEmpty() && f.moveUsage.isNotEmpty())
-            f.itemUsage.forEach { assertTrue(it.id, it.id in data.itemsById) }
+            f.itemUsage.forEach { assertTrue(it.id, item(it.id)) }
             f.abilityUsage.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
             f.moveUsage.forEach { assertTrue(it.id, it.id in data.movesById) }
         }

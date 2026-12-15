@@ -32,7 +32,14 @@ data class RegulationFile(
 ) {
     /** The name to show for a species or item [id] in these lists, also when [data] no longer has it. */
     fun nameOf(id: String, data: GameData): String =
-        data.speciesById[id]?.name ?: data.itemsById[id]?.name ?: names[id] ?: id.replaceFirstChar { it.uppercase() }
+        data.speciesById[id]?.name ?: data.itemsById[id]?.name ?: recordedName(id) ?: id.replaceFirstChar { it.uppercase() }
+
+    /**
+     * The name of a species or item [id] that a regulation removed or that champions.json no longer has; null when these
+     * lists don't know it. An old usage file may still name such an id: show it by this name, never as legal.
+     */
+    fun recordedName(id: String): String? = names[id]
+        ?: id.takeIf { regulations.any { r -> r.removed?.let { id in it.species || id in it.items } == true } }?.replaceFirstChar { it.uppercase() }
 }
 
 @Serializable

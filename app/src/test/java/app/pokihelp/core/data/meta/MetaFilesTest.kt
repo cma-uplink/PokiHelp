@@ -80,6 +80,13 @@ class MetaFilesTest {
         assertEquals(listOf("Garchomp", "Life Orb"), listOf("garchomp", "lifeorb").map { read.nameOf(it, data) })
     }
 
+    @Test fun onlyIdsTheRegulationsRecordHaveARecordedName() {
+        val f = MetaFixtures.regulationFile().let { f ->
+            f.copy(names = mapOf("absentmonmega" to "Absentmon-Mega"), regulations = f.regulations.map { it.copy(removed = LegalIds(listOf("missingmon"), listOf("oldorb"))) })
+        }
+        assertEquals(listOf("Absentmon-Mega", "Missingmon", "Oldorb", null, null), listOf("absentmonmega", "missingmon", "oldorb", "garchomp", "notanything").map { f.recordedName(it) })
+    }
+
     @Test fun badSchemaNoFormatAndShareOverOneAreProblems() {
         assertTrue(usageProblems(usageFile().copy(schema = 2)).isNotEmpty())
         assertTrue(usageProblems(usageFile(doubles = null)).isNotEmpty())
