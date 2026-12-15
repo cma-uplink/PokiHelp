@@ -11,6 +11,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.pokihelp.core.data.GameJson
+import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -109,7 +110,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val app = context.applicationContext
-    val store = remember(app) { SeasonStore(app.seasonsDataStore) }
+    val store = container.seasons
     val state by remember(store) { store.state }.collectAsStateWithLifecycle(null)
     val matchState by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
     val snackbar = remember { SnackbarHostState() }
@@ -144,7 +145,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
             s == null || matchState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-            s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding()))
+            s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding())) { StartFreshButton("seasons", "your seasons, their goals and logged ratings", store::startFresh) }
             else -> SeasonsContent(
                 s.seasons, matchState?.matches.orEmpty(), today, ZoneId.systemDefault(),
                 notifyOff = !canNotify && (notifyOff || s.seasons.any { it.reminder }),

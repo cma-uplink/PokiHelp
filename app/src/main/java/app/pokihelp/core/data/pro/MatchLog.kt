@@ -2,11 +2,12 @@ package app.pokihelp.core.data.pro
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.StoreFile
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.editFully
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -85,7 +86,7 @@ val Context.matchesDataStore: DataStore<Prefs> by preferencesDataStore(name = "m
 
 /** TeamsStore pattern: key "matches_json", each entry decoded on its own, unreadable kept, never written after a failed read.
  *  Newest first. Adding past MAX_MATCHES drops the oldest readable entries. */
-class MatchLogStore(private val store: DataStore<Prefs>) {
+class MatchLogStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
     private val key = stringPreferencesKey("matches_json")
 
     private class Decoded(val matches: List<MatchRecord>, val raw: List<JsonElement>)
@@ -94,6 +95,7 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
         .map { p -> decode(p[key])?.let { MatchLogState(newestFirst(it.matches), it.raw.size) } ?: MatchLogState(emptyList(), error = true) }
         // Never a corruption handler that resets: it would wipe every match. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(MatchLogState(emptyList(), error = true)) else throw it }
+        .let { file?.rereading(it) ?: it }
         .flowOn(Dispatchers.Default) // up to 3,000 entries decode per change: off the main thread
 
     /**
@@ -105,14 +107,14 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<MatchRecord>) -> List<MatchRecord>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val changed = newestFirst(change(now.matches))
                 val kept = changed.take((MAX_MATCHES - now.raw.size).coerceAtLeast(0))
                 val before = now.matches.associateBy { it.id }
                 // Only untouched old records may fall off the end: a record [change] added or edited (say, re-dated older
                 // than all) must never be dropped while the call reports success.
-                if (changed.drop(kept.size).any { before[it.id] != it }) return@edit
+                if (changed.drop(kept.size).any { before[it.id] != it }) return@editFully
                 val out = kept.map { json.encodeToJsonElement(MatchRecord.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true
@@ -124,6 +126,9 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
     }
 
     private fun newestFirst(list: List<MatchRecord>) = list.sortedByDescending { it.at } // stable: same time keeps its order
+
+    /** At the user's word only: keeps the damaged file aside and starts empty. False when nothing was changed. */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, key) { decode(it) != null } ?: false
 
     /** Null when the stored text isn't a JSON array at all. */
     private fun decode(raw: String?): Decoded? {
