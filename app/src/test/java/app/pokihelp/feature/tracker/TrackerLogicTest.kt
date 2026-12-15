@@ -1,0 +1,198 @@
+package app.pokihelp.feature.tracker
+
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.data.pro.MatchSource
+import app.pokihelp.core.domain.pro.Observation
+import app.pokihelp.core.domain.pro.ProFixtures
+import app.pokihelp.core.domain.pro.SpeedRange
+import app.pokihelp.feature.battle.sixSlots
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TrackerLogicTest {
+    private val data = ProFixtures.data
+    private val mine = sixSlots(listOf(ProFixtures.incineroar, ProFixtures.garchomp, ProFixtures.kingambit, ProFixtures.talonflame))
+    private val me0 = Ref(true, 0)
+    private val me1 = Ref(true, 1)
+    private val them0 = Ref(false, 0)
+    private val them1 = Ref(false, 1)
+
+    /** Doubles, my Incineroar + Garchomp against their Garchomp + Kingambit, battle started. */
+    private fun battle(bestOf3: Boolean = false) = TrackerSession(
+        id = "s", startedAt = 1000, format = BattleFormat.DOUBLES, teamId = "t", teamName = "Team", slots = mine,
+        oppPreview = listOf("garchomp", "kingambit", "incineroar", "charizard", null, null), bestOf3 = bestOf3, setId = if (bestOf3) "set" else null,
+        games = listOf(GameLog(myBrought = listOf(0, 1, 2, 3), myLeads = listOf(0, 1), oppLeads = listOf(0, 1))), stage = TrackerStage.BATTLE,
+    )
+
+    private fun TrackerSession.logAll(vararg e: LoggedEvent) = e.fold(this) { s, x -> s.log(x) }
+
+    @Test fun aFourMoveTurnGivesAnOrderForEveryMineTheirsPair() {
+        val s = battle().logAll(
+            LoggedEvent.Move(them0, "earthquake"), LoggedEvent.Move(me0, "fakeout", listOf(them1)),
+            LoggedEvent.Move(them1, "kowtowcleave", listOf(me1)), LoggedEvent.Move(me1, "dragonclaw", listOf(them0)),
+        )
+        val read = readSession(s, data)
+        val o0 = read.observations[0].filterIsInstance<Observation.Order>()
+        val o1 = read.observations[1].filterIsInstance<Observation.Order>()
+        assertEquals(listOf(true, true), o0.map { it.theyFirst })
+        assertEquals(listOf("fakeout", "dragonclaw"), o0.map { it.myMoveId })
+        assertEquals(listOf(false, true), o1.map { it.theyFirst })
+        assertEquals(listOf(ProFixtures.incineroar, ProFixtures.garchomp), o1.map { it.mine.slot })
+        // Moves of a later turn never pair with this one.
+        val next = readSession(s.nextTurn().logAll(LoggedEvent.Move(them0, "earthquake")), data)
+        assertEquals(2, next.observations[0].count { it is Observation.Order })
+        assertEquals(1, next.observations[0].count { it is Observation.MoveSeen }) // a move is revealed once
+    }
+
+    @Test fun twoDifferentMovesInOneStintMeanNotChoiceLocked() {
+        val s = battle().logAll(LoggedEvent.Move(them0, "earthquake")).nextTurn().logAll(LoggedEvent.Move(them0, "earthquake"))
+        assertFalse(Observation.NotChoiceLocked in readSession(s, data).observations[0])
+        val two = s.nextTurn().logAll(LoggedEvent.Move(them0, "dragonclaw"))
+        assertEquals(1, readSession(two, data).observations[0].count { it == Observation.NotChoiceLocked })
+        // A switch starts a new stint.
+        val switched = s.logAll(LoggedEvent.SwitchIn(Ref(false, 2), 0), LoggedEvent.SwitchIn(them0, 0), LoggedEvent.Move(them0, "dragonclaw"))
+        assertFalse(Observation.NotChoiceLocked in readSession(switched, data).observations[0])
+    }
+
+    @Test fun aSeenItemIsTakenForTheOthersAndAMegaRulesOutOtherMegas() {
+        val s = battle().logAll(LoggedEvent.Item(them0, "choicescarf"), LoggedEvent.Mega(them1, "kingambit"))
+        val read = readSession(s, data)
+        assertEquals(Observation.ItemSeen("choicescarf"), read.observations[0].first())
+        listOf(1, 2, 3).forEach { assertTrue(Observation.ItemTaken("choicescarf") in read.observations[it]) }
+        assertTrue(read.observations[0].contains(Observation.MegaElsewhere))
+        assertFalse(read.observations[1].contains(Observation.MegaElsewhere))
+        assertTrue(read.facts[0].itemKnown)
+        assertEquals("choicescarf", read.facts[0].item)
+        assertTrue(read.observations[4].isEmpty()) // empty preview slots get nothing
+    }
+
+    @Test fun hpAfterAHitBecomesDamageObservations() {
+        val s = battle().logAll(
+            LoggedEvent.Move(me1, "earthquake", listOf(them0, them1, me0), listOf(40, 60, null)),
+            LoggedEvent.Move(them1, "kowtowcleave", listOf(me1), listOf(50)),
+        )
+        val read = readSession(s, data)
+        val took = read.observations[0].filterIsInstance<Observation.TookHit>().single()
+        assertEquals(100.0, took.before, 0.0)
+        assertEquals(40.0, took.after, 0.0)
+        assertTrue(took.spread)
+        val dealt = read.observations[1].filterIsInstance<Observation.DealtHit>().single()
+        val maxHp = read.mine[1].maxHp
+        assertEquals(maxHp - 50, dealt.hpLost)
+        assertEquals(maxHp, dealt.defender.hp) // the defender as it was before the hit
+        assertEquals(50, read.mine[1].hp)
+        assertEquals(40, read.theirs[0].hp)
+        // No HP change, or a missed move, reads nothing.
+        val missed = readSession(battle().logAll(LoggedEvent.Move(me1, "dragonclaw", listOf(them0), listOf(50), missed = true)), data)
+        assertTrue(missed.observations[0].none { it is Observation.TookHit })
+        assertEquals(100, missed.theirs[0].hp)
+    }
+
+    @Test fun fieldMovesTurnOnFieldEffectsThatRunOut() {
+        var s = battle().logAll(LoggedEvent.Move(Ref(true, 1), "tailwind"))
+        assertEquals(4, readSession(s, data).turnsLeft(FieldKey.MY_TAILWIND))
+        assertTrue(readSession(s, data).fieldState(true).myTailwind)
+        repeat(3) { s = s.nextTurn() }
+        assertEquals(1, readSession(s, data).turnsLeft(FieldKey.MY_TAILWIND))
+        s = s.nextTurn()
+        assertFalse(readSession(s, data).fieldState(true).myTailwind)
+        val tr = battle().logAll(LoggedEvent.Move(them0, "trickroom"), LoggedEvent.Move(them1, "trickroom"))
+        assertFalse(readSession(tr, data).fieldState(true).trickRoom) // set while up ends it
+    }
+
+    @Test fun undoRemovesTheLastLogThenAnEmptyTurnButNeverTheLeads() {
+        val s = battle().logAll(LoggedEvent.Hp(them0, 50)).nextTurn()
+        assertTrue(s.canUndo)
+        val a = s.undo()
+        assertEquals(1, a.game.turns.size)
+        val b = a.undo()
+        assertEquals(100, readSession(b, data).theirs[0].hp)
+        assertFalse(b.canUndo)
+        assertEquals(b, b.undo())
+        assertEquals(0, readSession(b, data).theirs[0].position)
+    }
+
+    @Test fun aBestOf3SetCarriesObservationsButResetsHpAndField() {
+        val g1 = battle(bestOf3 = true).logAll(LoggedEvent.Item(them0, "choicescarf"), LoggedEvent.Hp(them0, 0), LoggedEvent.Move(me0, "tailwind"))
+            .withGame { it.copy(result = MatchResult.WIN, note = "Scarf chomp") }
+        val g2 = g1.copy(games = g1.games + GameLog(myBrought = listOf(0, 1, 2, 3), myLeads = listOf(0, 1), oppLeads = listOf(2, 3)))
+        val read = readSession(g2, data)
+        assertEquals(Observation.ItemSeen("choicescarf"), read.observations[0].first())
+        assertEquals(100, read.theirs[0].hp)
+        assertTrue(read.field.isEmpty())
+        assertEquals(listOf(GameSummary(1, listOf(0, 1), listOf(0, 1), "Scarf chomp")), read.history)
+        assertEquals("They led Garchomp and Kingambit", gameLine(data, g2.oppPreview, read.history.single()))
+        assertEquals("Garchomp: Choice Scarf · Speed 200-205", factLine(data, "garchomp", read.facts[0], SpeedRange(200, 205, 203, 0.5)))
+    }
+
+    @Test fun theSessionSurvivesAJsonRoundTrip() {
+        val s = battle(bestOf3 = true).logAll(
+            LoggedEvent.Move(me1, "earthquake", listOf(them0, them1), listOf(40, null), crit = true), LoggedEvent.SwitchIn(Ref(true, 2), 0),
+            LoggedEvent.Item(them0, null), LoggedEvent.Ability(them1, "defiant"), LoggedEvent.Mega(them1, "kingambit"),
+            LoggedEvent.SetStatus(me0, app.pokihelp.core.domain.damage.Status.PARALYSIS), LoggedEvent.Stage(them0, SPE, -1), LoggedEvent.Field("weather", "RAIN"),
+        ).nextTurn()
+        assertEquals(s, decodeSession(encodeSession(s)))
+        assertNull(decodeSession("{not json"))
+    }
+
+    @Test fun savingBuildsAValidMatchRecord() {
+        val s = battle().logAll(LoggedEvent.Item(them0, "choicescarf"), LoggedEvent.Move(them0, "earthquake"), LoggedEvent.SwitchIn(Ref(false, 2), 1))
+        val read = readSession(s, data)
+        val r = matchRecordOf(s, read, mapOf(0 to SpeedRange(200, 205, 203, 0.6), 1 to SpeedRange(100, 200, 150, 0.2)), MatchResult.LOSS, " gg ", "m1", 5000)
+        assertEquals(MatchSource.TRACKER, r.source)
+        assertEquals(1000, r.at)
+        assertEquals(listOf("incineroar", "garchomp", "kingambit", "talonflame"), r.myBrought)
+        assertEquals(listOf("incineroar", "garchomp"), r.myLeads)
+        assertEquals(listOf("garchomp", "kingambit"), r.oppLeads)
+        assertEquals(listOf("garchomp", "kingambit", "incineroar"), r.oppBrought)
+        assertEquals("gg", r.note)
+        val chomp = r.reveals.single { it.speciesId == "garchomp" }
+        assertEquals("choicescarf", chomp.item)
+        assertEquals(listOf("earthquake"), chomp.moves)
+        assertEquals(200, chomp.speedMin)
+        assertTrue(r.reveals.none { it.speciesId == "kingambit" }) // nothing seen and a 100-point range is not kept
+        assertNull(r.setId)
+        assertEquals(app.pokihelp.core.data.pro.teamHash(mine), r.teamHash)
+    }
+
+    @Test fun pastingATeamSheetFillsSpeciesAndSeenFacts() {
+        val text = """
+            Garchomp @ Choice Scarf
+            Ability: Rough Skin
+            - Earthquake
+            - Rock Slide
+
+            Kingambit @ Black Glasses
+            - Sucker Punch
+
+            Garchomp @ Life Orb
+        """.trimIndent()
+        val r = pasteTheirTeam(text, data)
+        assertEquals(listOf("garchomp", "kingambit", null, null, null, null), r.preview)
+        assertTrue(LoggedEvent.Ability(Ref(false, 0), "roughskin") in r.facts)
+        assertTrue(r.facts.none { it is LoggedEvent.Ability && it.ref.index == 1 }) // no Ability line: not seen
+        assertEquals(6, r.facts.size) // 2 items, 1 ability, 3 moves
+        assertTrue(r.notes.any { "Species Clause" in it })
+    }
+
+    @Test fun targetsFollowTheMoveTarget() {
+        val actives = listOf(them0, them1, me0, me1)
+        assertEquals(Aim.All(listOf(them0, them1)), aimOf(data, "rockslide", me1, actives))
+        assertEquals(Aim.All(listOf(them0, them1, me0)), aimOf(data, "earthquake", me1, actives))
+        assertEquals(Aim.Pick(listOf(them0, them1, me0)), aimOf(data, "dragonclaw", me1, actives))
+        assertEquals(Aim.None, aimOf(data, "protect", me1, actives))
+        assertEquals(Aim.All(listOf(them0)), aimOf(data, "dragonclaw", me1, listOf(them0, me1))) // one choice: no question
+    }
+
+    @Test fun guessWordsAndPercents() {
+        assertEquals("46% (maybe)", guess(0.46))
+        assertEquals("<1%", pct(0.001))
+        assertEquals("sure", sureWord(0.95))
+        assertEquals("unlikely", sureWord(0.1))
+        assertEquals("Speed 135-203, likely 169 (42%, maybe)", speedLine(SpeedRange(135, 203, 169, 0.42)))
+    }
+}

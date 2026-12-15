@@ -39,6 +39,7 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.PixelTextBox

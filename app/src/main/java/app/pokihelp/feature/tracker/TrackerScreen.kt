@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -195,7 +196,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     SectionCard("Your team", icon = VoxelIcons.teams, trailing = { HelpButton(SETUP_HELP) }) {
         SegmentedControl(listOf("Doubles", "Singles"), if (s.doubles) 0 else 1, { vm.onFormat(it == 0) })
         if (eligible.isEmpty()) Text("Make a team with at least ${pickCount(s.doubles)} Pokémon in Teams first.", style = MaterialTheme.pokiType.body)
-        else TeamPickerRow(eligible, s.teamId) { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) }
+        else TeamPickerRow(eligible, s.teamId, { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) })
     }
     SectionCard(
         "Their team", icon = VoxelIcons.shield,
@@ -243,7 +244,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
     val c = MaterialTheme.colorScheme
     val sp = speciesId?.let(data.speciesById::get)
     PixelSurface(
-        Modifier.size(size).semantics { androidx.compose.ui.semantics.contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
+        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
     ) {
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
@@ -296,8 +297,8 @@ private fun PreviewContent(data: GameData, st: TrackerState, vm: TrackerViewMode
                     Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.body)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Bring", i in s.game.myBrought, { vm.onToggleBring(i) }, Modifier.semantics { androidx.compose.ui.semantics.contentDescription = "Bring ${sp.name}" })
-                    PixelFilterChip("Lead", i in s.game.myLeads, { vm.onToggleLead(i) }, Modifier.semantics { androidx.compose.ui.semantics.contentDescription = "Lead with ${sp.name}" })
+                    PixelFilterChip("Bring", i in s.game.myBrought, { vm.onToggleBring(i) }, Modifier.semantics { contentDescription = "Bring ${sp.name}" })
+                    PixelFilterChip("Lead", i in s.game.myLeads, { vm.onToggleLead(i) }, Modifier.semantics { contentDescription = "Lead with ${sp.name}" })
                 }
             }
         }
