@@ -74,6 +74,14 @@ class SpecialMovesTest {
         assertEquals(rolls(attacker, defender, plain(facade)), rolls(attacker, defender, facade))
     }
 
+    @Test fun badlyPoisonedCountsAsPoison() {
+        val toxic = attacker.copy(status = Status.TOXIC)
+        assertEquals(rolls(attacker.copy(status = Status.POISON), defender, facade), rolls(toxic, defender, facade))
+        assertEquals(rolls(attacker, defender, plain(facade).copy(power = 140)), rolls(toxic, defender, facade))
+        val boost = attacker.copy(ability = "toxicboost")
+        assertTrue(rolls(boost.copy(status = Status.TOXIC), defender, plain(facade)).max() > rolls(boost, defender, plain(facade)).max())
+    }
+
     @Test fun weatherBallTakesTheWeathersTypeAndDoublesInPower() {
         for ((weather, type) in listOf(Weather.SUN to "Fire", Weather.RAIN to "Water", Weather.SAND to "Rock", Weather.SNOW to "Ice")) {
             val f = singles.copy(weather = weather)

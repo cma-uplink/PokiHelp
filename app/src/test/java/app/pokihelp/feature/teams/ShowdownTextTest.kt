@@ -147,4 +147,40 @@ class ShowdownTextTest {
         assertEquals("roughskin", r.slots[0].ability)
         assertTrue(r.notes.isEmpty())
     }
+
+    // ---- Single-set helpers ----
+
+    @Test fun parseSetReadsTheFirstSetOfATeamAndSaysSo() {
+        val r = parseShowdownSet(paste, data)
+        val slot = r.slot!!
+        assertEquals("garchomp", slot.speciesId)
+        assertEquals("lifeorb", slot.item)
+        assertEquals(Nature.JOLLY, slot.nature)
+        assertEquals(Stats(2, 32, 0, 0, 0, 32), slot.sp)
+        assertEquals(listOf("Only the first Pokémon was used."), r.notes)
+    }
+
+    @Test fun parseSetOfOneSetHasNoNotesAndNotesComeFromThatSetOnly() {
+        val one = "Incineroar @ Sitrus Berry\nAbility: Intimidate\n- Fake Out\n- Mystery Move"
+        val r = parseShowdownSet(one, data)
+        assertEquals("incineroar", r.slot!!.speciesId)
+        assertEquals(listOf("Fake Out", null), r.slot!!.moves.take(2).map { id -> id?.let { data.movesById[it]?.name } })
+        assertEquals(listOf("Incineroar: unknown move \"Mystery Move\" was dropped."), r.notes)
+    }
+
+    @Test fun parseSetWithNothingReadable() {
+        assertNull(parseShowdownSet("", data).slot)
+        assertEquals(listOf("No Pokémon found in the text."), parseShowdownSet("  \n\n", data).notes)
+        val junk = parseShowdownSet("hello world", data)
+        assertNull(junk.slot)
+        assertEquals(1, junk.notes.size)
+    }
+
+    @Test fun formatSetRoundTripsAndEmptySlotIsBlank() {
+        val slot = parseShowdownSet(paste, data).slot!!
+        val text = formatShowdownSet(slot, data)
+        assertTrue(text, text.startsWith("Garchomp @ Life Orb\nAbility: Rough Skin\n"))
+        assertEquals(slot, parseShowdownSet(text, data).slot)
+        assertEquals("", formatShowdownSet(app.pokihelp.core.data.TeamSlot(), data))
+    }
 }

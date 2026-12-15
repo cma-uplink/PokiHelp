@@ -47,6 +47,7 @@ import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.SlabRamp
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.art.OwnSprites
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
@@ -112,6 +113,9 @@ fun SpriteSlot(
             val scale = Sprites.pixelScale(Sprites.GEN5_PX, boxPx)
             var useHome by remember(url) { mutableStateOf(Sprites.isGen5Missing(url)) }
             var loaded by remember(url) { mutableStateOf(false) }
+            // No gen5 file (or it failed): a sprite drawn in code for this form replaces today's fallback (spec J §3).
+            val own = remember(spriteId) { OwnSprites.forId(spriteId) }
+            if (own != null && useHome) { PixelImage(own, size * 0.8f, null); return@Box }
             // Smooth style, tiles too small to crop safely, or no gen5 art (e.g. new Champions forms) -> HOME render;
             // a failed HOME (offline, not saved) tries the gen5 picture, which loads from disk once saved.
             if (slotSource(style == SpriteStyle.Smooth, scale, gen5Failed = useHome, homeFailed = homeFailed) == SlotSource.Home) smooth() else {
