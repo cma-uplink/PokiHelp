@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LastCalcTest {
@@ -44,7 +45,8 @@ class LastCalcTest {
     }
 
     @Test fun trickRoomAndCompareRoundTrip() {
-        val i = base.copy(trickRoom = true, compare = base.attacker.copy(moveId = "dragonclaw"))
+        val i = toggleCompare(base.copy(trickRoom = true)).copy(attacker = base.attacker.copy(moveId = "dragonclaw"), trickRoom = false)
+        assertTrue(i.compareField!!.trickRoom)
         assertEquals(i, decodeLastCalc(encodeLastCalc(i), data))
     }
 
