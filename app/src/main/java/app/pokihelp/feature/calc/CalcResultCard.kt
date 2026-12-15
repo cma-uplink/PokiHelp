@@ -83,7 +83,7 @@ import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
-private fun countUp(target: Double): Double {
+internal fun countUp(target: Double): Double {
     val reduced = rememberReducedMotion()
     if (LocalInspectionMode.current || reduced) return target
     val anim = remember { Animatable(0f) }
@@ -180,7 +180,7 @@ private fun BigPercent(text: String, finalText: String, bigSp: Int) {
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
+internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val seg = hpSegments(r)
     val types = LocalPokiTypeColors.current
     val safe = types["grass"].accent
@@ -219,7 +219,7 @@ private fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun RollsList(groups: List<RollGroup>) {
+internal fun RollsList(groups: List<RollGroup>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         groups.forEach { g ->
             g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
