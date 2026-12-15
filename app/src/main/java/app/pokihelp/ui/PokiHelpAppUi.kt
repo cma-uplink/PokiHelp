@@ -40,6 +40,33 @@ import app.pokihelp.feature.teams.history.HistoryScreen
 import app.pokihelp.feature.teams.history.TeamDiffScreen
 import app.pokihelp.feature.teams.weakness.MatchFinderScreen
 import app.pokihelp.feature.teams.weakness.WeaknessScreen
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.ProDense
+import app.pokihelp.core.designsystem.StandardDense
+import app.pokihelp.core.domain.replay.replayIdOf
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.drills.DRILLS_READY
+import app.pokihelp.feature.drills.DrillsScreen
+import app.pokihelp.feature.export.TeamSheetScreen
+import app.pokihelp.feature.meta.META_READY
+import app.pokihelp.feature.meta.MetaScreen
+import app.pokihelp.feature.meta.TournamentScreen
+import app.pokihelp.feature.prep.KoOddsScreen
+import app.pokihelp.feature.prep.MassCalcScreen
+import app.pokihelp.feature.prep.OptimizerScreen
+import app.pokihelp.feature.pro.ANY_PRO_READY
+import app.pokihelp.feature.pro.ProHubScreen
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.ranked.MatchEditScreen
+import app.pokihelp.feature.ranked.MatchLogScreen
+import app.pokihelp.feature.ranked.MatchStatsScreen
+import app.pokihelp.feature.ranked.SeasonsScreen
+import app.pokihelp.feature.replay.REPLAY_READY
+import app.pokihelp.feature.replay.ReplayScreen
+import app.pokihelp.feature.tracker.TrackerScreen
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.foundation.layout.Column
@@ -201,6 +228,32 @@ object Routes {
     /** [b] may be "now". */
     fun teamDiff(id: String, a: String, b: String) = "teamdiff/$id/$a/$b"
 
+    // Pro tools (pro spec 4.4). Ids are URL-safe; a replay link is URL-encoded.
+    const val PRO = "pro"
+    const val TOURNAMENT = "tournament/{id}"
+    fun tournament(id: String) = "tournament/$id"
+    const val OPTIMIZER = "optimizer?team={team}&slot={slot}"
+    fun optimizer(team: String? = null, slot: Int? = null) = query("optimizer", "team" to team, "slot" to slot?.toString())
+    const val MASS_CALC = "masscalc?team={team}&slot={slot}"
+    fun massCalc(team: String? = null, slot: Int? = null) = query("masscalc", "team" to team, "slot" to slot?.toString())
+    const val KO_ODDS = "koodds"
+    const val TRACKER = "tracker?team={team}"
+    fun tracker(team: String? = null) = query("tracker", "team" to team)
+    const val REPLAY = "replay?link={link}"
+    fun replay(link: String? = null) = query("replay", "link" to link?.let { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") })
+    const val MATCHES = "matches?team={team}"
+    fun matches(team: String? = null) = query("matches", "team" to team)
+    const val MATCH_EDIT = "match/{id}"
+    /** [id] "new" adds a match. */
+    fun match(id: String) = "match/$id"
+    const val MATCH_STATS = "matchstats?team={team}"
+    fun matchStats(team: String? = null) = query("matchstats", "team" to team)
+    const val SEASONS = "seasons"
+    const val DRILLS = "drills?mode={mode}"
+    fun drills(mode: String? = null) = query("drills", "mode" to mode)
+    const val TEAM_SHEET = "teamsheet/{team}"
+    fun teamSheet(team: String) = "teamsheet/$team"
+
     /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
     fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -238,6 +291,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val reducedMotionPref by prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
     val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false)
+    val proModePref by prefs.proMode.collectAsStateWithLifecycle(false)
+    val proMode = PRO_MODE_READY && proModePref
+    val metaSource by container.meta.metaSource.collectAsStateWithLifecycle()
     val dark = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -274,6 +330,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
     // Teams' "Open in calc" hands over the whole set the same way.
     val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
+    // Vs the meta's "Open in calc" hands a whole matchup to the Calc tab the same way.
+    val calcMatchups = remember { Channel<CalcInputs>(Channel.CONFLATED) }
     // Home's "Open in Dex" hands its search query to the Dex tab the same way.
     val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
@@ -288,11 +346,20 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
+    // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
+    LaunchedEffect(container) {
+        if (REPLAY_READY) container.incoming.filterNotNull().collect { t ->
+            if (replayIdOf(t) != null && container.incoming.compareAndSet(t, null)) nav.navigate(Routes.replay(t)) { launchSingleTop = true }
+        }
+    }
     LaunchedEffect(shortcuts) {
         shortcuts.collect { s -> if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route) }
     }
 
-    CompositionLocalProvider(LocalAppContainer provides container) {
+    CompositionLocalProvider(
+        LocalAppContainer provides container, LocalProMode provides proMode,
+        LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
+    ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {
             val tab = tabs.firstOrNull { it.route == route }
@@ -305,7 +372,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .sceneBackdrop(backdropFor(route)) { contentArea } // full width, behind the Scaffold; still
+                        .sceneBackdrop(if (proMode) null else backdropFor(route)) { contentArea } // full width, behind the Scaffold; still
                         // Both inset modifiers are always present and only their insets change: adding them back after Detail
                         // (which had neither) left the padding blind to the new consume, so the start cutout was padded twice.
                         // The rail already padded the start-side bars and cutout.
@@ -347,6 +414,19 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.META_CHECK -> "Meta check" to VoxelIcons.meta
                             Routes.TEAM_HISTORY -> "History" to VoxelIcons.teams
                             Routes.TEAM_DIFF -> "Compare versions" to VoxelIcons.teams
+                            Routes.PRO -> "Pro tools" to VoxelIcons.calc
+                            Routes.TOURNAMENT -> "Tournament" to VoxelIcons.meta
+                            Routes.OPTIMIZER -> "Spread optimizer" to VoxelIcons.tiers
+                            Routes.MASS_CALC -> "Vs the meta" to VoxelIcons.calc
+                            Routes.KO_ODDS -> "KO odds" to VoxelIcons.calc
+                            Routes.TRACKER -> "Battle tracker" to VoxelIcons.teams
+                            Routes.REPLAY -> "Replay review" to VoxelIcons.meta
+                            Routes.MATCHES -> "Match log" to VoxelIcons.teams
+                            Routes.MATCH_EDIT -> "Match" to VoxelIcons.teams
+                            Routes.MATCH_STATS -> "Match stats" to VoxelIcons.meta
+                            Routes.SEASONS -> "Season goals" to VoxelIcons.meta
+                            Routes.DRILLS -> "Pro drills" to VoxelIcons.tiers
+                            Routes.TEAM_SHEET -> "Team sheet" to VoxelIcons.teams
                             else -> "Regulation" to VoxelIcons.regulation
                         }
                         // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
@@ -390,6 +470,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                             onOpenSpeed = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                             onOpenTypeChart = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.TYPE_CHART) { launchSingleTop = true } },
                                             onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
+                                            onOpenPro = if (ANY_PRO_READY) ({ open(entry, Routes.PRO) }) else null,
+                                            onOpenDrills = if (DRILLS_READY) ({ open(entry, Routes.drills()) }) else null,
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -406,7 +488,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                     } ?: LoadingSkeleton()
                                 }
                             } }
-                            composable(Routes.CALC) { Dissolving {
+                            composable(Routes.CALC) { entry -> Dissolving {
                                 data?.let {
                                     CalcScreen(
                                         it, remember(calcRequests) { calcRequests.receiveAsFlow() }, remember(calcSets) { calcSets.receiveAsFlow() }, snackbar,
@@ -414,6 +496,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         appScope = scope,
                                         onSpeedTiers = { nav.navigate(Routes.SPEED) { launchSingleTop = true } },
                                         onCounters = { nav.navigate(Routes.counters()) { launchSingleTop = true } },
+                                        matchups = calcMatchups,
+                                        onOpenTool = { r -> open(entry, r) },
+                                        onProGo = { r -> goTop(r) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -444,12 +529,19 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         onOpenMetaCheck = { open(entry, Routes.metaCheck(entry.arguments?.getString("id").orEmpty())) },
                                         onOpenHistory = { open(entry, Routes.teamHistory(entry.arguments?.getString("id").orEmpty())) },
                                         onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                        onOpenTool = { r -> open(entry, r) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
-                            composable(Routes.META) { Dissolving { ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.") } }
+                            composable(Routes.META) { entry -> Dissolving {
+                                val d = data
+                                if (META_READY && d != null) MetaScreen(
+                                    d, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }, onOpenTournament = { id -> open(entry, Routes.tournament(id)) },
+                                    onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
+                                ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
+                            } }
                             composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
-                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTop(r) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -542,6 +634,57 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             } }
                             composable(Routes.TEAM_DIFF, arguments = listOf(str("id"), str("a"), str("b"))) { entry -> Dissolving {
                                 data?.let { TeamDiffScreen(it, entry.arg("id").orEmpty(), entry.arg("a").orEmpty(), entry.arg("b").orEmpty()) } ?: LoadingSkeleton()
+                            } }
+                            // Pro tools (pro spec 4.3/4.4): each route calls its hook screen; entry points stay hidden behind the flags.
+                            val int = { name: String -> navArgument(name) { type = NavType.IntType; defaultValue = -1 } }
+                            fun NavBackStackEntry.slot() = arguments?.getInt("slot")?.takeIf { it >= 0 }
+                            composable(Routes.PRO) { entry -> Dissolving {
+                                data?.let { ProHubScreen(it, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.TOURNAMENT, arguments = listOf(str("id"))) { entry -> Dissolving {
+                                data?.let { TournamentScreen(it, entry.arg("id").orEmpty(), onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
+                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot()) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
+                                data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.KO_ODDS) { Dissolving { data?.let { KoOddsScreen(it) } ?: LoadingSkeleton() } }
+                            composable(Routes.TRACKER, arguments = listOf(optional("team"))) { entry -> Dissolving {
+                                data?.let {
+                                    TrackerScreen(
+                                        it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
+                                        onOpenMatch = { id -> open(entry, Routes.match(id)) }, onSwitchTool = { r -> goTop(r) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.REPLAY, arguments = listOf(optional("link"))) { entry -> Dissolving {
+                                data?.let { ReplayScreen(it, entry.arg("link"), onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MATCHES, arguments = listOf(optional("team"))) { entry -> Dissolving {
+                                data?.let {
+                                    val team = entry.arg("team")
+                                    MatchLogScreen(
+                                        it, team, onOpenMatch = { id -> open(entry, Routes.match(id)) }, onOpenStats = { t -> open(entry, Routes.matchStats(t)) },
+                                        onOpenSeasons = { open(entry, Routes.SEASONS) }, onTrack = { open(entry, Routes.tracker(team)) },
+                                    )
+                                } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MATCH_EDIT, arguments = listOf(str("id"))) { entry -> Dissolving {
+                                data?.let { MatchEditScreen(it, entry.arg("id").orEmpty(), onDone = dropUnlessResumed { nav.popBackStack() }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.MATCH_STATS, arguments = listOf(optional("team"))) { entry -> Dissolving {
+                                data?.let { MatchStatsScreen(it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.SEASONS) { entry -> Dissolving {
+                                data?.let { SeasonsScreen(it, onOpenMatches = { open(entry, Routes.matches()) }) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.DRILLS, arguments = listOf(optional("mode"))) { entry -> Dissolving {
+                                data?.let { DrillsScreen(it, entry.arg("mode")) } ?: LoadingSkeleton()
+                            } }
+                            composable(Routes.TEAM_SHEET, arguments = listOf(str("team"))) { entry -> Dissolving {
+                                data?.let { TeamSheetScreen(it, entry.arg("team").orEmpty()) } ?: LoadingSkeleton()
                             } }
                         }
                     }

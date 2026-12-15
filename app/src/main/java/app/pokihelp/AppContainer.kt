@@ -7,6 +7,9 @@ import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.TeamEditBus
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
+import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.pro.MatchLogStore
+import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
@@ -27,7 +30,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -64,9 +66,19 @@ class AppContainer(context: Context) {
     val collection = CollectionStore(context.collectionDataStore)
     val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope)
     val teamEdits = TeamEditBus(teamSaver)
-    // Read once, on first use; a broken sample file means no meta teams (BrainHub catches it).
-    private val sampleMetaTeams by lazy { samples.metaTeams() }
-    val brainHub = BrainHub(collection.state, preferences.format, flow { emit(sampleMetaTeams) })
+    // Pro tools (pro spec 4.2): usage and tournament files, fetched beside champions.json; the match log.
+    val meta = MetaRepository(
+        bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
+        dir = File(context.filesDir, "meta"),
+        fetcher = OkHttpFetcher(http),
+        baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
+    )
+    val matches = MatchLogStore(context.matchesDataStore)
+    init {
+        appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+    }
+    // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
+    val brainHub = BrainHub(collection.state, preferences.format, meta.brainMetaTeams(samples))
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(

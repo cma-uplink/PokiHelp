@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Battle plan: the opponent list is now headed "Load a meta team", ready for real tournament teams. The teams are still the Sample teams for now.
+
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
 - Team brain engine: real team scores, checklist fixes, suggestions, items, builds, weak-spot fixes and battle plans, worked out from Champions data and the Sample meta teams.

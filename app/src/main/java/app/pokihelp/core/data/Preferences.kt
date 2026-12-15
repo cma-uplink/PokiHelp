@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
 
 enum class BattleFormat { DOUBLES, SINGLES }
+
+/** Showdown's limit on user names. */
+const val SHOWDOWN_NAME_MAX = 18
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
@@ -29,6 +32,8 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
+    private val proModeKey = booleanPreferencesKey("pro_mode")
+    private val showdownNameKey = stringPreferencesKey("showdown_name")
 
     val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -66,6 +71,14 @@ class Preferences(private val store: DataStore<Prefs>) {
             p[recentSearchesKey] = (listOf(q) + old.filter { !it.equals(q, ignoreCase = true) }).take(8).joinToString("\n")
         }
     }
+
+    /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
+    val proMode: Flow<Boolean> = store.data.map { it[proModeKey] ?: false }.distinctUntilChanged()
+    suspend fun setProMode(v: Boolean) { store.edit { it[proModeKey] = v } }
+
+    /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
+    val showdownName: Flow<String> = store.data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
+    suspend fun setShowdownName(v: String) { store.edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) } }
 
     suspend fun clearRecentSearches() { store.edit { it.remove(recentSearchesKey) } }
 
