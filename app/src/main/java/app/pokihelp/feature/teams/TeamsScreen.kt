@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.material3.SnackbarDuration
@@ -72,7 +73,7 @@ import kotlinx.coroutines.launch
 data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
 
 fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams.map { t ->
-    TeamListItem(t.id, t.name.ifBlank { "Untitled team" }, t.slots.map { s ->
+    TeamListItem(t.id, teamLabel(t.name), t.slots.map { s ->
         s.speciesId?.let(data.speciesById::get)?.let { TeamMember(it.spriteId, it.types.first(), it.name) } ?: TeamMember(null, "normal", "Empty slot")
     }, t.folder)
 }
@@ -224,21 +225,22 @@ fun TeamsContent(
         }
         return
     }
+    val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyVerticalGrid(
-        GridCells.Fixed(if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
-        verticalArrangement = Arrangement.spacedBy(Rhythm.block), horizontalArrangement = Arrangement.spacedBy(Rhythm.block),
+        GridCells.Fixed(perRow), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
+        horizontalArrangement = Arrangement.spacedBy(Rhythm.block), // each item brings its own space above it
     ) {
-        if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
+        if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.padding(bottom = Rhythm.block)) { unreadableNote() } }
         item(span = { GridItemSpan(maxLineSpan) }) { actions() }
         // Once a folder exists its heading names each group, so "My teams" never stands over nothing.
         val groups = groupByFolder(items) { it.folder }
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.teams)
+            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section), icon = VoxelIcons.teams)
         }
-        items(g.items, key = { it.id }) { t ->
-            TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) }) {
+        itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
+            TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {
                 PixelIconButton(ShareIcons.more, "Options for ${t.name}", { teamOptions = t.id })
             }
         } }
@@ -252,11 +254,11 @@ private val ACTIONS_MAX = 420.dp
 internal fun teamsMenu(
     onImport: () -> Unit, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    SheetAction("Paste team", PixelIcons.copy, "Copy a Showdown team first.", onImport),
-    SheetAction("Scan QR", ShareIcons.qr, "Read a team code from a friend's phone.", onScan),
-    onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own.", it) },
-    onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save all your teams to a file.", it) },
-    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring teams back from a backup file.", it) },
+    SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", onImport),
+    SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
+    onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own", it) },
+    onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save your teams to a file", it) },
+    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Load teams from a backup", it) },
 )
 
 @Composable

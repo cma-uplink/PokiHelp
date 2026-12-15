@@ -1,5 +1,8 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
@@ -199,6 +202,7 @@ fun SeasonsContent(
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
     var sheet by rememberSaveable(stateSaver = SheetSaver) { mutableStateOf<SeasonSheet?>(null) }
+    var more by rememberSaveable { mutableStateOf(false) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
     val current = currentSeason(seasons, today)
     val others = seasons.filter { it.id != current?.id }.sortedByDescending { it.startDate }
@@ -206,13 +210,18 @@ fun SeasonsContent(
     fun newSeason() { sheet = EditSeason(defaultSeason(today, UUID.randomUUID().toString()), isNew = true) }
     Column(
         modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+            .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (current == null) SectionCard("No season running", icon = ProIcons.trophy, trailing = { HelpButton(SeasonHelp) }) {
             Text("Start a season to set goals for it.", style = t.body)
             PixelButton("New season", { newSeason() }, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
-        } else SectionCard(current.name, icon = ProIcons.trophy, trailing = { HelpButton(SeasonHelp) }) {
+        } else SectionCard(current.name, icon = ProIcons.trophy, trailing = {
+            Row {
+                HelpButton(SeasonHelp)
+                PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true })
+            }
+        }) {
             val inSeason = seasonMatches(current, matches, zone)
             Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.table14)
             if (current.goals.isEmpty()) Text("No goals yet. Add one to track it here.", style = t.body, color = c.onSurfaceVariant)
@@ -233,10 +242,10 @@ fun SeasonsContent(
                 PixelButton("Log rating", { sheet = LogRating(current.id) }, Modifier.weight(1f), shorter = listOf("Rating"))
                 PixelButton("Add goal", { sheet = AddGoal(current.id, null) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, shorter = listOf("Goal"))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                PixelButton("Edit season", { sheet = EditSeason(current, isNew = false) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = listOf("Edit"))
-                PixelButton("New season", { newSeason() }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = listOf("New"))
-            }
+            if (more) ActionSheet(current.name, listOf(
+                SheetAction("Edit season", PixelIcons.calendar, "Its name and dates") { sheet = EditSeason(current, isNew = false) },
+                SheetAction("New season", PixelIcons.plus, "Start another one") { newSeason() },
+            )) { more = false }
             SwitchRow("Weekly reminder", "Sundays at 18:00 with what is left to do.", current.reminder) { onReminder(current.id, it) }
             if (notifyOff) {
                 StatusTag(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)

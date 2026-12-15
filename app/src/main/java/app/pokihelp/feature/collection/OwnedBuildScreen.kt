@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -95,7 +96,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {

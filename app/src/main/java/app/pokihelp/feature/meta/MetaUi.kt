@@ -144,7 +144,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f)) {
             Text(
-                breakAfterHyphen(row.name), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
+                glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
                 maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
             if (plan.style == UsageRowStyle.FULL) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, width = 72.dp)
@@ -156,6 +156,12 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
             if (plan.spark) Modifier.widthIn(min = 20.dp + with(density) { TREND_WIDTH.toDp() }) else Modifier, horizontalAlignment = Alignment.End,
         ) { value() }
     }
+}
+
+/** Display-only: "Mega Charizard Y" wraps before "Charizard", so the last letter never stands alone. */
+internal fun glueShortTail(name: String): String {
+    val i = name.lastIndexOf(' ')
+    return if (i > 0 && name.length - i <= 2) name.replaceRange(i, i + 1, "\u00A0") else name
 }
 
 /** Two digits and "Down 0.6" in the 14sp table style (0.6em a character). */

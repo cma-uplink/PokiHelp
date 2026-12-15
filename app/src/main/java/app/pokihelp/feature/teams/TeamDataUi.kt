@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Rhythm
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -101,19 +102,13 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
 /** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
-    // The options button's 48dp target already gives the heading its room; a heading without one gets the same height.
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        // The count drops under a long name instead of squeezing it.
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-            SectionHeader(folder ?: "No folder")
-            Text(
-                if (count == 1) "1 team" else "$count teams", Modifier.padding(bottom = Dense.headerGap),
-                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) {
+    // The options button's 48dp target carries 6dp of air of its own.
+    SectionHeader(folder ?: "No folder", Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp)) {
+        Text(if (count == 1) "1 team" else "$count teams", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (folder != null) PixelIconButton(ShareIcons.more, "Options for folder $folder", { onOptions(folder) })
     }
+}
 
 /** Pick a folder (or No folder) for [teamName], or type a new one. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -121,7 +116,7 @@ internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Un
 internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List<String>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelFilterChip("No folder", current == null, { onMove("") })
@@ -139,7 +134,7 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
 internal fun FolderNameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Rename folder", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name", "Folder name")
             PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null)

@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.collection.ownedBuildActions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +95,6 @@ import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.collection.COLLECTION_READY
-import app.pokihelp.feature.collection.OwnedBuildActions
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.EditorBrainOverview
 import app.pokihelp.feature.teams.brainui.SlotTipsCard
@@ -235,8 +238,8 @@ fun TeamEditorContent(
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     val slot = state.slots[selected]
-    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
             if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
             // One Share button beside the name keeps the header to a single row.
@@ -319,35 +322,34 @@ private fun SlotEditor(
     data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {},
 ) {
     val view = state.slots[index]
-    var prepOpen by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         PixelCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
+                PixelIconButton(ShareIcons.more, "More for ${species.name}", { moreOpen = true })
             }
-            // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
-                PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
-                PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
-                if (COLLECTION_READY && data != null) OwnedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) // H5
-                // Pro prep tools behind one button, so the row stays short (house rule: no rows of 3+ wide buttons).
-                if (PREP_READY) PixelButton("Prep", { prepOpen = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Prep tools for ${species.name}")
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PixelButton("Change", { onPick(Sheet.SPECIES) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+                PixelButton("Open in calc", onOpenInCalc, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
             }
-            if (prepOpen) ActionSheet(
-                "Prep ${species.name}",
-                listOf(
-                    SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) },
-                    SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) },
+            // Everything else about this slot: its builds in My Pokémon (H5), the pro prep tools and Remove.
+            val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) else emptyList()
+            if (moreOpen) ActionSheet(
+                species.name,
+                builds + listOfNotNull(
+                    if (PREP_READY) SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) } else null,
+                    if (PREP_READY) SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) } else null,
+                    SheetAction("Remove", PixelIcons.cross, "Empty this slot") { actions.onClearSlot(index) },
                 ),
-            ) { prepOpen = false }
+            ) { moreOpen = false }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 view.abilities.forEach { a ->
@@ -431,7 +433,7 @@ private fun Overview(
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         TeamNoteCard(state.team.note, actions::onNote)
         if (EDITOR_BRAIN_READY && data != null) EditorBrainOverview(data, state, actions, onOpenWeakness, onOpenCounters) // H6
         PixelCard {
@@ -489,7 +491,6 @@ private fun TeamProToolsCard(teamId: String, onOpen: (String) -> Unit) = PixelCa
 }
 
 /** H13's entry: the bring-4 planner and the meta check. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelCard {
     PixelText("Battle plan")
@@ -499,9 +500,9 @@ private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelC
         else "Pick your 4 against a team, or test against ${meta.teams} top tournament teams.",
         style = MaterialTheme.pokiType.body,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Plan vs a team", onPlan, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
-        PixelButton("Check vs meta", onMetaCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.meta)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PixelButton("Plan vs a team", onPlan, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("Plan"))
+        PixelButton("Check vs meta", onMetaCheck, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.meta, shorter = listOf("Check"))
     }
 }
 
@@ -628,7 +629,7 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
     ) {
         Box(Modifier.width(chipWidth)) { TypeChip(cov.type) }
         FlowRow(
-            Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(counts, style = MaterialTheme.pokiType.body)

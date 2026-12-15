@@ -1,5 +1,8 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,11 +127,13 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
     val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
     Box(Modifier.fillMaxSize()) {
         MetaList(rememberLazyListState()) {
-            item(key = "header") { TournamentTop(t, f.label, f.source, hiddenTeamsNote(t.teams.size - teams.size), Capped) }
+            // The Stat Points note is said once at the top when it holds for every team, else on the teams it is about.
+            val allGuessed = teams.all { it.spGuessed }
+            item(key = "header") { TournamentTop(t, f.label, f.source, allGuessed, hiddenTeamsNote(t.teams.size - teams.size), Capped) }
             items(teams.chunked(perRow), key = { row -> "t-" + row.first().placing }) { row ->
-                Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     row.forEach { team ->
-                        TeamCard(t, team, data, megaTypes, !writing, { vm.onCopy(t, team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
+                        TeamCard(t, team, data, megaTypes, team.spGuessed && !allGuessed, !writing, { vm.onCopy(t, team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
                     }
                     if (row.size < perRow) Spacer(Modifier.weight(1f))
                 }
@@ -140,14 +145,14 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
 }
 
 @Composable
-private fun TournamentTop(t: Tournament, label: String, source: String, hiddenNote: String?, modifier: Modifier) {
+private fun TournamentTop(t: Tournament, label: String, source: String, spNote: Boolean, hiddenNote: String?, modifier: Modifier) {
     val uri = LocalUriHandler.current
     val link = safeLink(t.url)
     PixelCard(modifier) {
         Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
         Body("${tournamentLine(t)} · ${t.regulation}")
         SourceLine(label, "$source · ${t.teams.size} top teams", null)
-        Body(SP_NOTE)
+        if (spNote) Body(SP_NOTE)
         hiddenNote?.let { Body(it) }
         if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
     }
@@ -157,7 +162,7 @@ private fun TournamentTop(t: Tournament, label: String, source: String, hiddenNo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TeamCard(
-    t: Tournament, team: TourTeam, data: GameData, megaTypes: Map<String, List<String>>, copyEnabled: Boolean, onCopy: () -> Unit, onText: () -> Unit,
+    t: Tournament, team: TourTeam, data: GameData, megaTypes: Map<String, List<String>>, spNote: Boolean, copyEnabled: Boolean, onCopy: () -> Unit, onText: () -> Unit,
     onOpenPokemon: (String) -> Unit, modifier: Modifier,
 ) {
     var sets by rememberSaveable(t.id, team.placing) { mutableStateOf(false) }
@@ -167,8 +172,16 @@ private fun TeamCard(
             Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
             Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            mons.forEach { (sp, item) -> SpriteWithItem(sp, item, megaTypes) { onOpenPokemon(sp.id) } }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val perRow = if (maxWidth >= 48.dp * mons.size) mons.size else (mons.size + 1) / 2 // one row of 48dp targets, else two even rows
+            Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                if (mons.isNotEmpty()) mons.chunked(perRow).forEach { row ->
+                    Row(Modifier.widthIn(max = 72.dp * perRow)) {
+                        row.forEach { (sp, item) -> Box(Modifier.weight(1f)) { SpriteWithItem(sp, item, megaTypes) { onOpenPokemon(sp.id) } } }
+                        repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
         // A full-width toggle row rather than a third button.
         Row(
@@ -187,10 +200,10 @@ private fun TeamCard(
                 Text(s.moves.filterNotNull().joinToString(" · ") { data.movesById[it]?.name ?: it }, style = MaterialTheme.pokiType.body)
             }
         }
-        if (team.spGuessed) Body(SP_NOTE)
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            PixelButton("Showdown text", onText, style = PixelButtonStyle.Secondary, shorter = listOf("Text"), spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
-            PixelButton("Copy to My teams", onCopy, icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
+        if (spNote) Body(SP_NOTE)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Copy to My teams", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
+            PixelButton("Text", onText, style = PixelButtonStyle.Secondary, spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
         }
     }
 }

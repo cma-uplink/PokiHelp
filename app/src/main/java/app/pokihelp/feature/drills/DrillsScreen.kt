@@ -1,5 +1,8 @@
 package app.pokihelp.feature.drills
 
+import app.pokihelp.feature.teams.teamLabel
+import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import app.pokihelp.core.designsystem.components.PixelText
@@ -197,8 +200,8 @@ fun DrillsContent(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
@@ -257,24 +260,18 @@ private fun StartCard(
             today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
         }
         if (mode == DrillMode.LEAD) {
-            val side = leadTeam?.let { breakAfterHyphen(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Practice as", style = MaterialTheme.pokiType.body)
-                PixelButton(side, { choosing = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Practice as $side. Change")
-            }
+            val side = leadTeam?.let { teamLabel(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
+            PickerField("Practice as", side, { choosing = true })
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Daily drill", { onStart(true) }, icon = PixelIcons.calendar, shorter = listOf("Daily"))
-            PixelButton("Practice", { onStart(false) }, style = PixelButtonStyle.Secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Daily drill", { onStart(true) }, Modifier.weight(1f), icon = PixelIcons.calendar, shorter = listOf("Daily"))
+            PixelButton("Practice", { onStart(false) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
         }
         HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It always uses tournament teams for both sides." else DAILY_NOTE)
     }
     if (choosing) {
         val actions = listOf(SheetAction("A tournament team", PixelIcons.teams, "Two tournament teams face each other.") { onTeam(null) }) +
-            teams.map { t -> SheetAction(breakAfterHyphen(t.name.ifBlank { "Untitled team" }), PixelIcons.teams) { onTeam(t.id) } }
+            teams.map { t -> SheetAction(teamLabel(t.name), PixelIcons.teams) { onTeam(t.id) } }
         ActionSheet("Practice as", if (teams.isEmpty()) actions + SheetAction("No full teams yet", PixelIcons.info, "Teams of six can be used here.") {} else actions) {
             choosing = false
         }
