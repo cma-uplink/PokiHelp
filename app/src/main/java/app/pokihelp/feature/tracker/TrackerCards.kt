@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -97,15 +100,15 @@ internal fun TheirCard(data: GameData, st: TrackerState, j: Int, vm: TrackerView
     val sp = m.megaForm?.let(data.speciesById::get) ?: data.speciesById[speciesId] ?: return
     val opp = st.opp?.get(j)
     var choosingMega by rememberSaveable { mutableStateOf(false) }
-    val forms = megaForms(data, speciesId)
+    val forms = remember(data, speciesId) { megaForms(data, speciesId) }
     val canMega = m.megaForm == null && forms.isNotEmpty() && st.read.theirs.none { it.megaForm != null }
     PixelCard(modifier) {
         MonHeader(sp, "Theirs", hpText(m, false), m.fainted, if (canMega && !m.fainted) {
             { PixelButton("Mega", { if (forms.size == 1) vm.log(LoggedEvent.Mega(ref, forms[0].id)) else choosingMega = true }, style = PixelButtonStyle.Secondary, spokenText = "${sp.name} Mega Evolved") }
         } else null)
-        if (!m.fainted) PercentChips(m.hp, sp.name) { vm.log(LoggedEvent.Hp(ref, it)) }
+        if (!m.fainted) HpEntry(m.hp, 100, percent = true, sp.name, { vm.setHp(ref, it) }, { vm.stepHp(ref, it) })
         if (opp == null) SkeletonBlock(Modifier.fillMaxWidth().height(48.dp)) else GuessLines(data, opp, st.read.facts[j], opp.speedNow)
-        if (!m.fainted) StatusAndStages(sp.name, m, ref, showAttack = false, vm::log)
+        if (!m.fainted) StatusAndStages(sp.name, m, ref, showAttack = false, vm)
     }
     if (choosingMega) app.pokihelp.feature.teams.ActionSheet(
         "Which Mega?", forms.map { f -> app.pokihelp.feature.teams.SheetAction(f.name, PixelIcons.sparkle) { vm.log(LoggedEvent.Mega(ref, f.id)) } },
@@ -128,12 +131,8 @@ internal fun MyCard(data: GameData, st: TrackerState, i: Int, vm: TrackerViewMod
             { PixelButton("Mega", { vm.log(LoggedEvent.Mega(ref, mega!!.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolve ${base.name}") }
         } else null)
         if (!m.fainted) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                PixelIconButton(PixelIcons.minus, "${base.name} HP down 1", { vm.log(LoggedEvent.Hp(ref, m.hp - 1)) })
-                HpField(m.hp, m.maxHp, base.name) { vm.log(LoggedEvent.Hp(ref, it)) }
-                PixelIconButton(PixelIcons.plus, "${base.name} HP up 1", { vm.log(LoggedEvent.Hp(ref, m.hp + 1)) })
-            }
-            StatusAndStages(base.name, m, ref, showAttack = true, vm::log)
+            HpEntry(m.hp, m.maxHp, percent = false, base.name, { vm.setHp(ref, it) }, { vm.stepHp(ref, it) })
+            StatusAndStages(base.name, m, ref, showAttack = true, vm)
             if (slot.item != null && !m.itemGone && mega == null) {
                 PixelButton("Item used up", { vm.log(LoggedEvent.Item(ref, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "${base.name}'s item was used up or lost")
             } else if (m.itemGone) Text("Item used up", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -143,36 +142,44 @@ internal fun MyCard(data: GameData, st: TrackerState, i: Int, vm: TrackerViewMod
 
 private val HP_CHIPS = listOf(100, 75, 50, 25, 10, 0)
 
-/** Their HP: quick chips and a 1% stepper. */
+/**
+ * An HP entry: quick chips for a percent ([percent]), then - / number field / + for the exact value. The steppers report a change,
+ * so the caller applies each tap to its latest value; the field reports every valid number as it is typed, so nothing is lost
+ * when another button is tapped while it has focus.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PercentChips(value: Int, who: String, onSet: (Int) -> Unit) {
+internal fun HpEntry(value: Int, max: Int, percent: Boolean, who: String, onSet: (Int) -> Unit, onStep: (Int) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(0.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-        HP_CHIPS.forEach { v -> PixelFilterChip("$v%", value == v, { onSet(v) }, Modifier.semantics { contentDescription = "$who HP $v percent" }) }
-        Row {
-            PixelIconButton(PixelIcons.minus, "$who HP down 1 percent", { onSet((value - 1).coerceAtLeast(0)) })
-            PixelIconButton(PixelIcons.plus, "$who HP up 1 percent", { onSet((value + 1).coerceAtMost(100)) })
+        if (percent) HP_CHIPS.forEach { v -> PixelFilterChip("$v%", value == v, { onSet(v) }) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            PixelIconButton(PixelIcons.minus, "$who HP down 1", { onStep(-1) })
+            HpField(value, max, if (percent) "%" else "/ $max", who, onSet)
+            PixelIconButton(PixelIcons.plus, "$who HP up 1", { onStep(1) })
         }
     }
 }
 
-/** My HP as a number; Done (or leaving the field) logs it. */
 @Composable
-internal fun HpField(value: Int, max: Int, who: String, onSet: (Int) -> Unit) {
+private fun HpField(value: Int, max: Int, unit: String, who: String, onSet: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
     var text by remember(value) { mutableStateOf(value.toString()) }
-    fun commit() { text.toIntOrNull()?.coerceIn(0, max)?.let { if (it != value) onSet(it) } ?: run { text = value.toString() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         BasicTextField(
-            text, { t -> text = t.filter(Char::isDigit).take(4) },
-            Modifier.width(72.dp).heightIn(min = 48.dp).semantics { contentDescription = "$who HP, out of $max" }
-                .onFocusChanged { if (!it.isFocused) commit() }
+            text,
+            { t ->
+                text = t.filter(Char::isDigit).take(3)
+                text.toIntOrNull()?.coerceIn(0, max)?.let { if (it != value) onSet(it) }
+            },
+            Modifier.width(64.dp).heightIn(min = 48.dp).semantics { contentDescription = "$who HP, out of $max" }
+                .onFocusChanged { if (!it.isFocused) text = value.toString() } // an emptied field shows the HP again
                 .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
             textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit() }),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         )
-        Text("/ $max", style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        Text(unit, style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
     }
 }
 
@@ -180,25 +187,25 @@ private val STATUSES = listOf(Status.PARALYSIS, Status.BURN)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatusAndStages(who: String, m: MonNow, ref: Ref, showAttack: Boolean, log: (LoggedEvent) -> Unit) {
+private fun StatusAndStages(who: String, m: MonNow, ref: Ref, showAttack: Boolean, vm: TrackerViewModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(0.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         STATUSES.forEach { st ->
-            PixelFilterChip(st.label, m.status == st, { log(LoggedEvent.SetStatus(ref, if (m.status == st) Status.NONE else st)) }, leading = { StatusIcon(st, size = 16.dp) })
+            PixelFilterChip(st.label, m.status == st, { vm.log(LoggedEvent.SetStatus(ref, if (m.status == st) Status.NONE else st)) }, leading = { StatusIcon(st, size = 16.dp) })
         }
         if (m.status != Status.NONE && m.status !in STATUSES) Text(m.status.label, style = MaterialTheme.pokiType.body)
-        StageStepper("Speed", m.spe, who) { log(LoggedEvent.Stage(ref, SPE, it)) }
-        if (showAttack) StageStepper("Attack", m.atk, who) { log(LoggedEvent.Stage(ref, ATK, it)) }
+        StageStepper("Speed", m.spe, who) { vm.stepStage(ref, SPE, it) }
+        if (showAttack) StageStepper("Attack", m.atk, who) { vm.stepStage(ref, ATK, it) }
     }
 }
 
 private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
 
 @Composable
-private fun StageStepper(label: String, value: Int, who: String, onSet: (Int) -> Unit) {
+private fun StageStepper(label: String, value: Int, who: String, onStep: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("$label ${signed(value)}", style = MaterialTheme.pokiType.table14)
-        PixelIconButton(PixelIcons.minus, "$who $label stage down", { onSet((value - 1).coerceAtLeast(-6)) }, enabled = value > -6)
-        PixelIconButton(PixelIcons.plus, "$who $label stage up", { onSet((value + 1).coerceAtMost(6)) }, enabled = value < 6)
+        PixelIconButton(PixelIcons.minus, "$who $label stage down", { onStep(-1) }, enabled = value > -6)
+        PixelIconButton(PixelIcons.plus, "$who $label stage up", { onStep(1) }, enabled = value < 6)
     }
 }
 
@@ -209,50 +216,59 @@ private fun theirName(data: GameData, s: TrackerSession, j: Int?) = j?.let { nam
 @Composable
 internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?) {
     var open by rememberSaveable { mutableStateOf(true) }
-    val s = st.session
     SectionCard("Live calcs", icon = VoxelIcons.calc, trailing = {
         PixelIconButton(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, if (open) "Hide live calcs" else "Show live calcs", { open = !open })
     }) {
         if (!open) return@SectionCard
+        burnNote(st.read)?.let { HonestyNote(it) }
         val ms = live?.matchups
+        // Worked out for an earlier log: dimmed until the new numbers arrive. Names always come from the same moment as the numbers.
+        val stale = live != null && live.session != st.session
+        if (stale) Text(UPDATING, style = MaterialTheme.pokiType.body)
         when {
             st.error || live?.error == true -> HonestyNote(ENGINE_ERROR)
             live == null || ms == null -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
             ms.isEmpty() -> Text("Nothing to compare: one side has no Pokémon out.", style = MaterialTheme.pokiType.body)
-            else -> ms.forEachIndexed { k, mu ->
+            else -> Column(Modifier.alpha(if (stale) 0.45f else 1f), verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap)) { ms.forEachIndexed { k, mu ->
                 if (k > 0) DashedDivider()
-                val me = mineName(data, s, live.mineAt.getOrNull(mu.mine))
-                val them = theirName(data, s, live.theirsAt.getOrNull(mu.theirs))
+                val me = mineName(data, live.session, live.mineAt.getOrNull(mu.mine))
+                val them = theirName(data, live.session, live.theirsAt.getOrNull(mu.theirs))
                 val body = MaterialTheme.pokiType.body
                 Text("$me → $them: " + (mu.myBest?.let { hitLine(data, it) } ?: "no damaging move"), style = body)
                 Text("$them → $me: " + (mu.theirBest?.let { hitLine(data, it) } ?: "no known damaging move"), style = body)
                 Text(firstLine(mu.theyFirstChance), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            } }
         }
     }
 }
 
 /** Turn ideas (spec 6.4, 8.4): collapsed by default; the advisor's limits are always shown. */
 @Composable
-internal fun IdeasCard(data: GameData, st: TrackerState, live: LiveState?, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
-    val open = ideas != IdeasState.Closed
-    val s = st.session
+internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
     SectionCard("Turn ideas", icon = VoxelIcons.tiers) {
         HonestyNote(ADVISOR_NOTE)
         PixelButton(
             if (open) "Hide turn ideas" else "Show turn ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
             icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"),
         )
+        if (!open) return@SectionCard
+        burnNote(st.read)?.let { HonestyNote(it) }
+        // Ideas for an earlier log are hidden, never shown as advice for this turn.
+        if (ideas is IdeasState.Ready && ideas.live.session != st.session || ideas == IdeasState.Closed || ideas == IdeasState.Working) {
+            Text(UPDATING, style = MaterialTheme.pokiType.body)
+            PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
+            return@SectionCard
+        }
         when (ideas) {
-            IdeasState.Closed -> Unit
-            IdeasState.Working -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
+            IdeasState.Closed, IdeasState.Working -> Unit
             IdeasState.Failed -> HonestyNote("Turn ideas are unavailable right now.")
             is IdeasState.Ready -> if (ideas.ideas.isEmpty()) Text("No ideas: none of yours is out.", style = MaterialTheme.pokiType.body)
             else ideas.ideas.forEachIndexed { k, idea ->
                 if (k > 0) DashedDivider()
-                val mine = live?.mineAt.orEmpty().map { mineName(data, s, it) }
-                val theirs = live?.theirsAt.orEmpty().map { theirName(data, s, it) }
-                val bench = live?.bench.orEmpty().map { mineName(data, s, it) }
+                val at = ideas.live
+                val mine = at.mineAt.map { mineName(data, at.session, it) }
+                val theirs = at.theirsAt.map { theirName(data, at.session, it) }
+                val bench = at.bench.map { mineName(data, at.session, it) }
                 Text("${k + 1}. " + actionsLine(data, idea.actions, mine, theirs, bench), style = MaterialTheme.pokiType.cardTitle)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     RiskTag(idea.risk)
@@ -264,23 +280,25 @@ internal fun IdeasCard(data: GameData, st: TrackerState, live: LiveState?, ideas
     }
 }
 
+private const val UPDATING = "Updating for your latest log…"
+
 /** Which log sheet is open. */
 enum class LogSheet { MOVE, ITEM, ABILITY, SWITCH, FAINTED }
 
-private class Tile(val label: String, val icon: ImageVector, val spoken: String, val enabled: Boolean = true, val onClick: () -> Unit)
+private class Tile(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /** The log bar (spec 8.4), above the gesture inset: seven big tiles, one row when each gets 52dp, else 4 + 3. */
 @Composable
 internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
     var sheet by rememberSaveable { mutableStateOf<LogSheet?>(null) }
     val tiles = listOf(
-        Tile("Move", TrackerIcons.move, "Log a move") { sheet = LogSheet.MOVE },
-        Tile("Switch", PixelIconsHd.swap, "Log a switch") { sheet = LogSheet.SWITCH },
-        Tile("Item", TrackerIcons.item, "Log an item") { sheet = LogSheet.ITEM },
-        Tile("Ability", TrackerIcons.ability, "Log an ability") { sheet = LogSheet.ABILITY },
-        Tile("Fainted", TrackerIcons.fainted, "Log a faint") { sheet = LogSheet.FAINTED },
-        Tile("Next turn", TrackerIcons.nextTurn, "Next turn") { vm.onNextTurn() },
-        Tile("Undo", TrackerIcons.undo, "Undo the last log", st.session.canUndo) { vm.onUndo() },
+        Tile("Move", TrackerIcons.move) { sheet = LogSheet.MOVE },
+        Tile("Switch", PixelIconsHd.swap) { sheet = LogSheet.SWITCH },
+        Tile("Item", TrackerIcons.item) { sheet = LogSheet.ITEM },
+        Tile("Ability", TrackerIcons.ability) { sheet = LogSheet.ABILITY },
+        Tile("Fainted", TrackerIcons.fainted) { sheet = LogSheet.FAINTED },
+        Tile("Next turn", TrackerIcons.nextTurn) { vm.onNextTurn() },
+        Tile("Undo", TrackerIcons.undo, st.session.canUndo) { vm.onUndo() },
     )
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         DashedDivider()
@@ -308,12 +326,13 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
 @Composable
 private fun LogTile(t: Tile, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
+    val narrow = LocalNarrowWindow.current // two rows there: shorter tiles leave more room for the cards
     PixelSurface(
-        modifier.heightIn(min = 56.dp).semantics { contentDescription = t.spoken }, shape = PixelShapes.c4, color = c.surfaceContainerLowest,
+        modifier.heightIn(min = if (narrow) 48.dp else 56.dp), shape = PixelShapes.c4, color = c.surfaceContainerLowest,
         contentColor = c.onSurface, shadow = 2.dp, onClick = t.onClick, enabled = t.enabled,
     ) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            PixelImage(t.icon, 24.dp, null)
+        Column(Modifier.fillMaxWidth().padding(vertical = if (narrow) 2.dp else 4.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PixelImage(t.icon, if (narrow) 16.dp else 24.dp, null)
             PixelText(t.label, maxLines = 2, color = if (t.enabled) c.onSurface else c.onSurfaceVariant)
         }
     }

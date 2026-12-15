@@ -93,21 +93,30 @@ data class TrackerSession(
     val stage: TrackerStage = TrackerStage.SETUP,
 ) {
     val doubles: Boolean get() = format == BattleFormat.DOUBLES
-    val game: GameLog get() = games.last()
-    val gameNumber: Int get() = games.size
+    val game: GameLog get() = games.lastOrNull() ?: GameLog()
+    val gameNumber: Int get() = games.size.coerceAtLeast(1)
 
     fun withGame(change: (GameLog) -> GameLog): TrackerSession = copy(games = games.dropLast(1) + change(game))
 
-    /** [event] added to the current turn. */
-    fun log(event: LoggedEvent): TrackerSession = withGame { g -> g.copy(turns = g.turns.dropLast(1) + listOf(g.turns.last() + event)) }
+    /**
+     * [event] added to the current turn. An HP or stage edit right after another one on the same Pokémon (and stat) replaces it,
+     * so stepper taps and typing are one log and one undo.
+     */
+    fun log(event: LoggedEvent): TrackerSession = withGame { g ->
+        val turn = g.turns.lastOrNull().orEmpty()
+        val last = turn.lastOrNull()
+        val same = (event is LoggedEvent.Hp && last is LoggedEvent.Hp && last.ref == event.ref) ||
+            (event is LoggedEvent.Stage && last is LoggedEvent.Stage && last.ref == event.ref && last.stat == event.stat)
+        g.copy(turns = g.turns.dropLast(1) + listOf((if (same) turn.dropLast(1) else turn) + event))
+    }
 
     fun nextTurn(): TrackerSession = withGame { g -> g.copy(turns = g.turns + listOf(emptyList())) }
 
-    val canUndo: Boolean get() = game.turns.size > 1 || game.turns.last().isNotEmpty()
+    val canUndo: Boolean get() = game.turns.size > 1 || game.turns.lastOrNull().orEmpty().isNotEmpty()
 
     /** Removes the last event; an empty turn goes first (undoing "Next turn"). The leads are not events and stay. */
     fun undo(): TrackerSession = withGame { g ->
-        val last = g.turns.last()
+        val last = g.turns.lastOrNull() ?: return@withGame g.copy(turns = listOf(emptyList()))
         when {
             last.isNotEmpty() -> g.copy(turns = g.turns.dropLast(1) + listOf(last.dropLast(1)))
             g.turns.size > 1 -> g.copy(turns = g.turns.dropLast(1))

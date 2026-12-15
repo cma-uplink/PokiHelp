@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.pro.MatchLogStore
@@ -29,10 +30,15 @@ import app.pokihelp.feature.battle.filledCount
 import app.pokihelp.feature.battle.leadCount
 import app.pokihelp.feature.battle.pickCount
 import app.pokihelp.feature.battle.sixSlots
+import app.pokihelp.feature.ranked.CapOutcome
+import app.pokihelp.feature.ranked.FULL_TOO_OLD
+import app.pokihelp.feature.ranked.capOutcome
+import app.pokihelp.feature.teams.slotWithSpecies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,10 +47,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -52,37 +58,62 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
-/** One of theirs: the belief, whether the logs stopped fitting, and its Speed now and with no boosts (for the preview and records). */
+/** One of theirs: the belief, whether the current game's logs stopped fitting, and its Speed now and with no boosts. */
 data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange)
 
-/** The session, its replay and (once worked out, off the main thread) every belief; [error]: the engine failed. */
-data class TrackerState(val session: TrackerSession, val read: TrackerRead, val opp: Map<Int, OppRead>?, val engine: BattleEngine?, val error: Boolean = false)
+/** The session and its replay, worked out at once on every change (cheap and pure); [read] is null when the log can't be replayed. */
+class Current(val session: TrackerSession, val read: TrackerRead?)
 
-/** Live numbers for the current position: the engine's view, who is where (session indices) and the matchups. */
-data class LiveState(val view: BattleView, val mineAt: List<Int?>, val theirsAt: List<Int?>, val bench: List<Int>, val matchups: List<LiveMatchup>?, val error: Boolean = false)
+/** Beliefs for [session] (the log they were worked out for). [error]: the engine failed. */
+class BeliefState(val session: TrackerSession, val opp: Map<Int, OppRead>?, val engine: BattleEngine?, val error: Boolean = false)
+
+/**
+ * What the screen draws: the current session and replay, plus the latest beliefs. [stale]: the beliefs are from an earlier log and
+ * are being worked out again.
+ */
+data class TrackerState(val session: TrackerSession, val read: TrackerRead, val opp: Map<Int, OppRead>?, val engine: BattleEngine?,
+                        val error: Boolean = false, val stale: Boolean = false)
+
+/** Live numbers for one position: [session] is what they were worked out for; names come from [mineAt]/[theirsAt]/[bench] of the same moment. */
+data class LiveState(val session: TrackerSession, val view: BattleView, val mineAt: List<Int?>, val theirsAt: List<Int?>, val bench: List<Int>,
+                     val matchups: List<LiveMatchup>?, val error: Boolean = false)
 
 sealed interface IdeasState {
     data object Closed : IdeasState
     data object Working : IdeasState
-    data class Ready(val ideas: List<TurnIdea>) : IdeasState
+    /** [live] holds the position and names the ideas were worked out for. */
+    data class Ready(val live: LiveState, val ideas: List<TurnIdea>) : IdeasState
     data object Failed : IdeasState
 }
 
 /** The Suggested bring from the brain; [note] says why there is none. */
 data class PlanState(val plan: BringPlan?, val note: String?)
 
+/** End game save: [ConfirmDrop] = the log is full and saving removes the oldest match; [Done] closes the sheet. */
+sealed interface EndState {
+    data object Idle : EndState
+    data object Saving : EndState
+    data object ConfirmDrop : EndState
+    data class Failed(val message: String) : EndState
+    data object Done : EndState
+}
+
 const val ENGINE_ERROR = "Numbers are unavailable right now. Logging still works."
+const val BROKEN_LOG = "This battle's log couldn't be read. End it to start a new one."
+const val SAVE_FAILED = "Couldn't save the battle on this phone. It stays open here."
+/** Taps on Next turn or Undo closer than this count once (a double tap under pressure). */
+const val TAP_GAP_MS = 400L
 
 /**
- * The battle tracker (spec 8.4, 8.5). The session is the single source; every change is saved. Beliefs are the engine's prior
- * plus a fold of the observations, on [Dispatchers.Default], latest only; an appended log continues from the cached belief.
+ * The battle tracker (spec 8.4, 8.5). The session is the single source: every change replays it at once and saves it; beliefs,
+ * live numbers and turn ideas follow on [Dispatchers.Default], latest only, each tagged with the session they belong to.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackerViewModel(
     private val data: GameData,
     val teams: Flow<List<Team>>,
     private val brains: Flow<TeamBrain>,
-    usage: Flow<UsageFile?>,
+    val usage: Flow<UsageFile?>,
     private val appFormat: Flow<BattleFormat>,
     private val store: TrackerStore,
     private val matches: MatchLogStore,
@@ -91,9 +122,10 @@ class TrackerViewModel(
     private val engineFor: (UsageFormat?) -> BattleEngine = { BattleEngines.create(data, it) },
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
     val load = MutableStateFlow<TrackerLoad?>(null)
-    val session = MutableStateFlow<TrackerSession?>(null)
+    val current = MutableStateFlow<Current?>(null)
     /** "Battle in progress: Resume / End" after a restart (spec 10). */
     val resumePrompt = MutableStateFlow(false)
     /** A one-off line for the screen (paste notes, save results). */
@@ -101,53 +133,71 @@ class TrackerViewModel(
     /** The last match saved, for "Open match". */
     val lastSaved = MutableStateFlow<String?>(null)
     val ideasOpen = MutableStateFlow(false)
+    val endState = MutableStateFlow<EndState>(EndState.Idle)
     private val saveLock = Mutex()
+    private var lastTap = Long.MIN_VALUE / 2
+    /** An unreadable stored battle is kept until the user starts a new one (or ends it). */
+    private var keepUnreadable = false
+    @Volatile private var lastEngine: BattleEngine? = null
+
+    val session: TrackerSession? get() = current.value?.session
 
     init {
         viewModelScope.launch {
             val l = store.session.first()
             val stored = l.session
-            session.value = stored ?: fresh(appFormat.first())
+            keepUnreadable = l.unreadable
+            setSession(stored ?: fresh(appFormat.first()))
             resumePrompt.value = stored != null && stored.stage != TrackerStage.SETUP
             load.value = l
-            if (stored == null) routeTeamId?.let { id -> teams.first().firstOrNull { it.id == id }?.let(::onTeam) }
+            // From a team's "Track a battle": that team, unless a battle is already past set up.
+            if (stored == null || stored.stage == TrackerStage.SETUP) routeTeamId?.let { id ->
+                teams.first().firstOrNull { it.id == id }?.takeIf { it.id != session?.teamId }?.let(::onTeam)
+            }
         }
     }
 
     private fun fresh(format: BattleFormat) = TrackerSession(id = newId(), startedAt = now(), format = format)
 
+    private fun setSession(s: TrackerSession) {
+        current.value = Current(s, try { readSession(s, data) } catch (e: Exception) { null })
+    }
+
     private fun edit(change: (TrackerSession) -> TrackerSession) {
-        val s = session.value ?: return
+        val s = session ?: return
         val next = change(s)
         if (next == s) return
-        session.value = next
+        setSession(next)
         persist()
     }
 
     /** Saves the latest session; never after a failed read (TeamsStore rule). Runs on the app scope so leaving the screen can't drop it. */
-    private fun persist() {
-        if (load.value?.error != false) return
-        saveScope.launch { saveLock.withLock { store.save(session.value) } }
+    private fun persist(clear: Boolean = false) {
+        if (load.value?.error != false || keepUnreadable) return
+        saveScope.launch {
+            val ok = saveLock.withLock { store.save(if (clear) null else session) }
+            if (!ok) message.value = SAVE_FAILED
+        }
     }
 
-    private val engines: Flow<BattleEngine> = combine(usage, session.map { it?.format }.distinctUntilChanged()) { file, f ->
+    private val engines: Flow<BattleEngine> = combine(usage, current.map { it?.session?.format }.distinctUntilChanged()) { file, f ->
         if (f == BattleFormat.SINGLES) file?.singles else file?.doubles
     }.distinctUntilChanged().map { engineFor(it) }
 
     private val cache = HashMap<String, Cached>()
-    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief, val misfit: Boolean)
+    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief, val misfitAt: List<Int>)
 
-    val state: StateFlow<TrackerState?> = combine(session, engines) { s, e -> s to e }
-        .mapLatest { (s, e) ->
-            s ?: return@mapLatest null
+    val beliefs: StateFlow<BeliefState?> = combine(current, engines) { c, e -> c to e }
+        .mapLatest { (c, e) ->
+            lastEngine = e
+            val read = c?.read ?: return@mapLatest null
             withContext(Dispatchers.Default) {
-                val read = readSession(s, data)
                 try {
-                    TrackerState(s, read, beliefs(s, read, e), e)
-                } catch (c: CancellationException) {
-                    throw c
+                    BeliefState(c.session, beliefs(c.session, read, e), e)
+                } catch (x: CancellationException) {
+                    throw x
                 } catch (x: Exception) {
-                    TrackerState(s, read, null, null, error = true)
+                    BeliefState(c.session, null, null, error = true)
                 }
             }
         }
@@ -161,68 +211,88 @@ class TrackerViewModel(
         val base = field.copy(theirTailwind = false, trickRoom = false)
         return s.oppPreview.withIndex().mapNotNull { (j, sp) ->
             sp ?: return@mapNotNull null
-            val (belief, misfit) = fold(engine, inf, sp, read.observations[j], cancel)
+            val (belief, misfitAt) = fold(engine, inf, sp, read.observations[j], cancel)
             val m = read.theirs[j]
             val now = if (m.active) inf.speed(belief, theirStateOf(m, field), field) else inf.speed(belief, TheirSpeedState(), base)
-            j to OppRead(belief, misfit, now, inf.speed(belief, TheirSpeedState(), base))
+            // Only this game's logs can be undone, so only they raise the misfit note.
+            j to OppRead(belief, misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
         }.toMap()
     }
 
-    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Pair<Belief, Boolean> {
+    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Pair<Belief, List<Int>> {
         val c = synchronized(cache) { cache[species] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
         val fast = inf as? DefaultSetInference
         var b = c?.belief ?: fast?.prior(species, cancel) ?: inf.prior(species)
-        var misfit = c?.misfit ?: false
-        for (o in obs.drop(c?.obs?.size ?: 0)) {
+        val misfitAt = c?.misfitAt?.toMutableList() ?: mutableListOf()
+        for (k in (c?.obs?.size ?: 0) until obs.size) {
             cancel()
-            if (inf.evidence(b, o) < MISFIT) misfit = true
+            val o = obs[k]
+            if (inf.evidence(b, o) < MISFIT) misfitAt += k
             b = fast?.update(b, o, cancel) ?: inf.update(b, o)
         }
-        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b, misfit) }
-        return b to misfit
+        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b, misfitAt) }
+        return b to misfitAt
     }
 
-    val live: StateFlow<LiveState?> = state.mapLatest { st ->
-        val s = st?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@mapLatest null
-        val opp = st.opp ?: return@mapLatest null
-        val live = liveView(s, st.read, opp)
-        val engine = st.engine ?: return@mapLatest live
-        try {
-            live.copy(matchups = withContext(Dispatchers.Default) { engine.matchups(live.view) })
-        } catch (c: CancellationException) {
-            throw c
-        } catch (x: Exception) {
-            live.copy(error = true)
-        }
+    /** The screen's state: always the current session and replay, with the latest beliefs (stale ones flagged). */
+    fun stateOf(c: Current?, b: BeliefState?): TrackerState? {
+        val read = c?.read ?: return null
+        val match = b?.takeIf { it.session.oppPreview == c.session.oppPreview && it.session.format == c.session.format }
+        return TrackerState(c.session, read, match?.opp, match?.engine, match?.error == true, stale = b?.session != c.session)
+    }
+
+    val live: StateFlow<LiveState?> = combine(current, beliefs) { c, b -> c to b }.transformLatest { (c, b) ->
+        val s = c?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@transformLatest emit(null)
+        val read = c.read ?: return@transformLatest emit(null)
+        // Beliefs for an earlier log: keep the last numbers on screen (marked stale there) until these catch up.
+        if (b?.session != s) return@transformLatest
+        val opp = b.opp ?: return@transformLatest emit(null)
+        val engine = b.engine
+        emit(
+            try {
+                val live = liveView(s, read, opp)
+                live.copy(matchups = engine?.let { e -> withContext(Dispatchers.Default) { e.matchups(live.view) } }, error = engine == null)
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                null
+            },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val ideas: StateFlow<IdeasState> = combine(state, ideasOpen) { st, open -> st to open }.mapLatest { (st, open) ->
-        if (!open) return@mapLatest IdeasState.Closed
-        val s = st?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@mapLatest IdeasState.Closed
-        val opp = st.opp ?: return@mapLatest IdeasState.Working
-        val engine = st.engine ?: return@mapLatest IdeasState.Failed
-        try {
-            val view = liveView(s, st.read, opp).view
-            IdeasState.Ready(withContext(Dispatchers.Default) { engine.turnIdeas(view, 3) { ensureActive() } })
-        } catch (c: CancellationException) {
-            throw c
-        } catch (x: Exception) {
-            IdeasState.Failed
-        }
+    val ideas: StateFlow<IdeasState> = combine(current, beliefs, ideasOpen) { c, b, open -> Triple(c, b, open) }.transformLatest { (c, b, open) ->
+        if (!open) return@transformLatest emit(IdeasState.Closed)
+        val s = c?.session?.takeIf { it.stage == TrackerStage.BATTLE } ?: return@transformLatest emit(IdeasState.Closed)
+        val read = c.read ?: return@transformLatest emit(IdeasState.Failed)
+        if (b?.session != s) return@transformLatest // stale ideas stay, marked stale on screen
+        val opp = b.opp ?: return@transformLatest emit(IdeasState.Failed)
+        val engine = b.engine ?: return@transformLatest emit(IdeasState.Failed)
+        emit(
+            try {
+                val live = liveView(s, read, opp)
+                IdeasState.Ready(live, withContext(Dispatchers.Default) { engine.turnIdeas(live.view, 3) { ensureActive() } })
+            } catch (x: CancellationException) {
+                throw x
+            } catch (x: Exception) {
+                IdeasState.Failed
+            },
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IdeasState.Closed)
 
-    val plan: StateFlow<PlanState?> = combine(session.map { s -> s?.takeIf { it.stage == TrackerStage.PREVIEW }?.let { Triple(it.slots, it.oppPreview, it.doubles) } }.distinctUntilChanged(), brains) { k, b -> k to b }
+    val plan: StateFlow<PlanState?> = combine(
+        current.map { c -> c?.session?.takeIf { it.stage == TrackerStage.PREVIEW }?.let { Triple(it.slots, it.oppPreview, it.doubles) } }.distinctUntilChanged(), brains,
+    ) { k, b -> k to b }
         .mapLatest { (k, brain) ->
             val (slots, preview, doubles) = k ?: return@mapLatest null
             if (brain.context.doubles != doubles) return@mapLatest PlanState(null, "Suggested picks follow the app's format. Switch it to ${if (doubles) "Doubles" else "Singles"} to see them.")
-            val opp = preview.filterNotNull().mapNotNull { data.speciesById[it] }.map { app.pokihelp.feature.teams.slotWithSpecies(app.pokihelp.core.data.TeamSlot(), it) }
+            val opp = preview.filterNotNull().mapNotNull { data.speciesById[it] }.map { slotWithSpecies(TeamSlot(), it) }
             try {
                 val p = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(slots), opp) { ensureActive() } }
                 // The plan fills the picks while none are made yet (spec 8.4: defaults from the plan).
                 edit { s -> if (s.stage == TrackerStage.PREVIEW && s.game.myBrought.isEmpty()) s.withGame { it.copy(myBrought = p.bring, myLeads = p.lead) } else s }
                 PlanState(p, null)
-            } catch (c: CancellationException) {
-                throw c
+            } catch (x: CancellationException) {
+                throw x
             } catch (x: Exception) {
                 PlanState(null, app.pokihelp.feature.teams.brainui.UNAVAILABLE)
             }
@@ -233,12 +303,10 @@ class TrackerViewModel(
     fun onDiscard() {
         resumePrompt.value = false
         ideasOpen.value = false
-        viewModelScope.launch { session.value = fresh(appFormat.first()); persistClear() }
-    }
-
-    private fun persistClear() {
-        if (load.value?.error != false) return
-        saveScope.launch { saveLock.withLock { store.save(null) } }
+        keepUnreadable = false
+        val format = session?.format ?: BattleFormat.DOUBLES
+        setSession(fresh(format))
+        persist(clear = true)
     }
 
     // Set up
@@ -258,7 +326,12 @@ class TrackerViewModel(
     fun onSetName(name: String) = edit { it.copy(setName = name.take(40)) }
 
     fun canStart(s: TrackerSession): Boolean = filledCount(s.slots) >= pickCount(s.doubles) && s.oppPreview.any { it != null }
-    fun onStart() = edit { s -> if (!canStart(s)) s else s.copy(stage = TrackerStage.PREVIEW, startedAt = now(), setId = if (s.bestOf3) s.setId ?: newId() else null) }
+    fun onStart() {
+        val s = session ?: return
+        if (!canStart(s)) return
+        keepUnreadable = false // a new battle replaces an unreadable one
+        edit { it.copy(stage = TrackerStage.PREVIEW, startedAt = now(), setId = if (it.bestOf3) it.setId ?: newId() else null) }
+    }
 
     // Preview
     fun onToggleBring(slot: Int) = edit { s ->
@@ -279,46 +352,99 @@ class TrackerViewModel(
         }
     }
     fun onTheirLead(index: Int) = edit { s ->
-        s.withGame { g -> if (index in g.oppLeads) g.copy(oppLeads = g.oppLeads - index) else if (g.oppLeads.size < positions(s.doubles)) g.copy(oppLeads = g.oppLeads + index) else g }
+        s.withGame { g -> if (index in g.oppLeads) g.copy(oppLeads = g.oppLeads - index) else if (g.oppLeads.size < theirLeadCount(s)) g.copy(oppLeads = g.oppLeads + index) else g }
     }
     fun onUsePlan(p: BringPlan) = edit { s -> s.withGame { it.copy(myBrought = p.bring, myLeads = p.lead) } }
-    fun canBattle(s: TrackerSession) = s.game.myBrought.size == pickCount(s.doubles) && s.game.myLeads.size == leadCount(s.doubles)
-    fun onBattle() = edit { s -> if (canBattle(s)) s.copy(stage = TrackerStage.BATTLE) else s }
+    /** Their leads are seen at the start of every battle: asking for them now saves the "log a Switch" taps on turn 1. */
+    fun theirLeadCount(s: TrackerSession) = minOf(positions(s.doubles), s.oppPreview.count { it != null })
+    fun canBattle(s: TrackerSession) = s.game.myBrought.size == pickCount(s.doubles) && s.game.myLeads.size == leadCount(s.doubles) &&
+        s.game.oppLeads.size == theirLeadCount(s)
+    /** Starts the game; its match id is fixed now, so saving it twice can only replace, never duplicate. */
+    fun onBattle() = edit { s -> if (canBattle(s)) s.copy(stage = TrackerStage.BATTLE).withGame { it.copy(matchId = it.matchId ?: newId()) } else s }
     fun onBackToSetup() = edit { it.copy(stage = TrackerStage.SETUP) }
 
     // Battle
     fun log(e: LoggedEvent) = edit { it.log(e) }
-    fun onNextTurn() = edit { it.nextTurn() }
-    fun onUndo() = edit { it.undo() }
+
+    private fun tapAllowed(): Boolean {
+        val t = clock()
+        if (t - lastTap < TAP_GAP_MS) return false
+        lastTap = t
+        return true
+    }
+    fun onNextTurn() { if (tapAllowed()) edit { it.nextTurn() } }
+    fun onUndo() { if (tapAllowed()) edit { it.undo() } }
     fun onIdeas(open: Boolean) { ideasOpen.value = open }
 
-    /** Saves the game to the match log; a single game then ends the session, a set waits for "Next game" or "End set". */
-    fun onEndGame(result: MatchResult, note: String) {
-        val st = state.value ?: return
-        val s = st.session
-        val speeds = st.opp.orEmpty().mapValues { it.value.speedBase }
-        val record = matchRecordOf(s, st.read, speeds, result, note, s.game.matchId ?: newId(), now())
-        viewModelScope.launch {
-            val ok = matches.update { list -> listOf(record) + list.filterNot { it.id == record.id } }
-            if (!ok) { message.value = "Couldn't save to the match log. Try again."; return@launch }
-            lastSaved.value = record.id
-            ideasOpen.value = false
-            if (s.bestOf3) {
-                edit { it.withGame { g -> g.copy(result = result, note = note.trim(), matchId = record.id) } }
-                message.value = "Game ${s.gameNumber} saved."
-            } else {
-                session.value = fresh(s.format)
-                persistClear()
-                message.value = "Saved to the match log."
+    /** HP set to a value (chips, the number field); repeated edits on one Pokémon are one log. */
+    fun setHp(ref: Ref, hp: Int) = edit { s -> s.log(LoggedEvent.Hp(ref, hp)) }
+    /** A stepper: [delta] applied to the latest HP, so quick taps all count. */
+    fun stepHp(ref: Ref, delta: Int) {
+        val m = monOf(ref) ?: return
+        setHp(ref, (m.hp + delta).coerceIn(0, m.maxHp))
+    }
+    fun stepStage(ref: Ref, stat: String, delta: Int) {
+        val m = monOf(ref) ?: return
+        val now = if (stat == SPE) m.spe else m.atk
+        log(LoggedEvent.Stage(ref, stat, (now + delta).coerceIn(-6, 6)))
+    }
+    private fun monOf(ref: Ref): MonNow? = current.value?.read?.let { r -> (if (ref.mine) r.mine else r.theirs).getOrNull(ref.index) }
+
+    /**
+     * Saves the game to the match log under its fixed id, once: a second call while saving does nothing, and a retry replaces.
+     * The write runs on the app scope and can't be cancelled by leaving the screen. A full log asks first ([EndState.ConfirmDrop]).
+     */
+    fun onEndGame(result: MatchResult, note: String, dropOldest: Boolean = false) {
+        if (endState.value == EndState.Saving) return
+        val c = current.value ?: return
+        val read = c.read ?: return
+        val s = c.session
+        val id = s.game.matchId ?: newId().also { mid -> edit { it.withGame { g -> g.copy(matchId = mid) } } }
+        endState.value = EndState.Saving
+        saveScope.launch {
+            withContext(NonCancellable) {
+              try {
+                val speeds = lastEngine?.let { e ->
+                    try { withContext(Dispatchers.Default) { beliefs(s, read, e) }.mapValues { it.value.speedBase } } catch (x: Exception) { null }
+                }.orEmpty()
+                val record = matchRecordOf(s, read, speeds, result, note, id, now())
+                val log = matches.state.first()
+                val outcome = if (log.error) null else capOutcome(log.matches, log.unreadable, record)
+                when {
+                    outcome == CapOutcome.TOO_OLD -> endState.value = EndState.Failed(FULL_TOO_OLD)
+                    outcome == CapOutcome.DROPS_OLDEST && !dropOldest -> endState.value = EndState.ConfirmDrop
+                    !matches.update { list -> list.filterNot { it.id == record.id } + record } -> endState.value = EndState.Failed("Couldn't save to the match log. Try again.")
+                    else -> {
+                        lastSaved.value = record.id
+                        ideasOpen.value = false
+                        // The battle may have been ended meanwhile; only the game that was saved is marked.
+                        if (session?.id == s.id && session?.gameNumber == s.gameNumber) {
+                            if (s.bestOf3) {
+                                edit { it.withGame { g -> g.copy(result = result, note = note.trim(), matchId = record.id) } }
+                                message.value = "Game ${s.gameNumber} saved."
+                            } else {
+                                setSession(fresh(s.format))
+                                persist(clear = true)
+                                message.value = if (outcome == CapOutcome.DROPS_OLDEST) "Saved to the match log. Your oldest match was removed." else "Saved to the match log."
+                            }
+                        }
+                        endState.value = EndState.Done
+                    }
+                }
+              } catch (x: Exception) { // never stuck on "Saving"
+                endState.value = EndState.Failed("Couldn't save to the match log. Try again.")
+              }
             }
         }
     }
+    fun onEndHandled() { if (endState.value != EndState.Saving) endState.value = EndState.Idle }
+
     fun onNextGame() = edit { s -> if (s.game.result == null) s else s.copy(games = s.games + GameLog(), stage = TrackerStage.PREVIEW) }
     fun onEndSet() {
-        val s = session.value ?: return
+        val s = session ?: return
         ideasOpen.value = false
-        session.value = fresh(s.format)
-        persistClear()
+        setSession(fresh(s.format))
+        persist(clear = true)
         message.value = "Set ended."
     }
     fun onMessageShown() { message.value = null }
@@ -344,11 +470,11 @@ fun liveView(s: TrackerSession, read: TrackerRead, opp: Map<Int, OppRead>): Live
             j?.let {
                 val m = read.theirs[it]
                 TheirMon(s.oppPreview[it]!!, opp.getValue(it).belief, m.hp.toDouble(), theirStateOf(m, field),
-                    firstTurnOut = !m.moved, protectedLastTurn = m.lastMove in PROTECT_MOVES && m.lastMoveTurn == read.turn - 1)
+                    firstTurnOut = firstTurnOut(m, read.turn), protectedLastTurn = m.lastMove in PROTECT_MOVES && m.lastMoveTurn == read.turn - 1)
             }
         },
         bench = bench.map { myMonOf(s.slots[it], read.mine[it], read.turn) },
         field = field, turn = read.turn,
     )
-    return LiveState(view, mineAt, theirsAt, bench, null)
+    return LiveState(s, view, mineAt, theirsAt, bench, null)
 }

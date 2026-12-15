@@ -15,11 +15,15 @@ import app.pokihelp.core.domain.pro.SPEED_DROP_MOVES
 import app.pokihelp.core.domain.pro.TheirSpeedState
 import app.pokihelp.feature.teams.slotStats
 
-/** A Pokémon right now in the current game. [hp]: mine in HP, theirs in percent ([maxHp] 100). [stint]: moves since it came in. */
+/**
+ * A Pokémon right now in the current game. [hp]: mine in HP, theirs in percent ([maxHp] 100). [stint]: moves since it came in.
+ * [firstActTurn]: the first turn it can act after coming in (Fake Out works only then). [manualFrom]: its HP before an HP edit made
+ * this turn, so a hit logged after the edit still reads the damage.
+ */
 data class MonNow(
     val hp: Int, val maxHp: Int, val status: Status = Status.NONE, val spe: Int = 0, val atk: Int = 0, val megaForm: String? = null,
     val itemGone: Boolean = false, val position: Int? = null, val moved: Boolean = false, val stint: Set<String> = emptySet(),
-    val lastMove: String? = null, val lastMoveTurn: Int = 0,
+    val lastMove: String? = null, val lastMoveTurn: Int = 0, val firstActTurn: Int = 0, val manualFrom: Int? = null,
 ) {
     val fainted: Boolean get() = hp <= 0
     val active: Boolean get() = position != null && !fainted
@@ -40,7 +44,7 @@ data class GameSummary(val number: Int, val oppLeads: List<Int>, val oppBrought:
 class TrackerRead(
     val mine: List<MonNow>, val theirs: List<MonNow>, val field: Map<FieldKey, FieldEntry>, val turn: Int,
     val observations: List<List<Observation>>, val facts: List<SeenFacts>, val oppLeads: List<Int>, val oppBrought: List<Int>,
-    val history: List<GameSummary>,
+    val history: List<GameSummary>, val gameStart: List<Int>, val speedEvidence: List<Boolean>,
 ) {
     fun fieldState(doubles: Boolean): FieldState = fieldStateOf(field, doubles)
     fun turnsLeft(key: FieldKey): Int = field[key]?.let { key.turns - (turn - it.setTurn) } ?: 0
@@ -59,10 +63,13 @@ private fun fieldStateOf(field: Map<FieldKey, FieldEntry>, doubles: Boolean) = F
     theirReflect = FieldKey.THEIR_REFLECT in field, theirLightScreen = FieldKey.THEIR_LIGHT_SCREEN in field, theirAuroraVeil = FieldKey.THEIR_VEIL in field,
 )
 
+/** Its first turn out, from when it came in (not from what was logged): logging every move is not required. */
+fun firstTurnOut(m: MonNow, turn: Int) = turn <= m.firstActTurn
+
 /** My Pokémon as the engine sees it on [turn]. */
 fun myMonOf(slot: TeamSlot, m: MonNow, turn: Int) = MyMon(
     slot, mega = m.megaForm != null, hp = m.hp, maxHp = m.maxHp, speedStage = m.spe, paralyzed = m.status == Status.PARALYSIS,
-    atkStage = m.atk, firstTurnOut = !m.moved, protectedLastTurn = m.lastMove in PROTECT_MOVES && m.lastMoveTurn == turn - 1, itemGone = m.itemGone,
+    atkStage = m.atk, firstTurnOut = firstTurnOut(m, turn), protectedLastTurn = m.lastMove in PROTECT_MOVES && m.lastMoveTurn == turn - 1, itemGone = m.itemGone,
 )
 
 fun theirStateOf(m: MonNow, field: FieldState) = TheirSpeedState(
@@ -125,25 +132,33 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 else -> Unit
             }
         }
-        var game: Game? = null
-        s.games.forEachIndexed { gi, g ->
-            game = Game(g).also { it.play() }
-            if (gi < s.games.lastIndex) history += GameSummary(gi + 1, game!!.leads(), game!!.appeared.toList(), g.note)
+        val games = s.games.ifEmpty { listOf(GameLog()) }
+        var start = List(n) { 0 }
+        var now: Game? = null
+        games.forEachIndexed { gi, g ->
+            val current = gi == games.lastIndex
+            if (current) start = obs.map { it.size }
+            now = Game(g, current).also { it.play() }
+            if (!current) history += GameSummary(gi + 1, now!!.leads(), now!!.appeared.toList(), g.note)
         }
-        val now = game!!
-        return TrackerRead(now.mine, now.theirs, now.activeField(now.turn), now.turn, obs, facts, now.leads(), now.appeared.toList(), history)
+        val g = now!!
+        val speedEvidence = obs.map { list -> list.any { it is Observation.Order } }
+        return TrackerRead(g.mine, g.theirs, g.activeField(g.turn), g.turn, obs, facts, g.leads(), g.appeared.toList(), history, start, speedEvidence)
     }
 
     /** A move's snapshot: who was out and how, when it was used (order observations use the earlier move's moment). */
     class Snap(val field: FieldState, val mine: Map<Int, MyMon>, val theirs: Map<Int, TheirSpeedState>)
     class Used(val user: Ref, val moveId: String, val snap: Snap)
 
-    inner class Game(val g: GameLog) {
+    /** [current]: the game being played; "one Mega per battle" facts stay in their own game (an earlier game's Mega says nothing now). */
+    inner class Game(val g: GameLog, val current: Boolean) {
         val mine = s.slots.map { maxHpOf(data, it).let { hp -> MonNow(hp, hp) } }.toMutableList()
         val theirs = MutableList(n) { MonNow(100, 100) }
         val field = mutableMapOf<FieldKey, FieldEntry>()
         val appeared = linkedSetOf<Int>()
         var turn = 1
+        var movesThisTurn = 0
+        var megaThisTurn = emptyMap<Ref, String>()
 
         fun side(mine: Boolean) = if (mine) this.mine else theirs
         fun mon(r: Ref) = side(r.mine).getOrNull(r.index)
@@ -153,16 +168,21 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         fun enter(r: Ref, position: Int) {
             val list = side(r.mine)
             for (i in list.indices) if (list[i].position == position || i == r.index) list[i] = list[i].copy(position = null)
-            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0) }
+            // A switch after a move this turn acts next turn; one logged before any move (a replacement) acts this turn.
+            val acts = if (movesThisTurn > 0) turn + 1 else turn
+            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, firstActTurn = acts, manualFrom = null) }
             if (!r.mine) appeared += r.index
         }
 
         fun activeField(t: Int) = field.filter { (k, e) -> k.turns - (t - e.setTurn) > 0 }
 
+        /** A Mega logged anywhere in this turn happened before its moves (it evolves at the start of the turn). */
+        fun withMega(r: Ref, m: MonNow) = megaThisTurn[r]?.let { m.copy(megaForm = it) } ?: m
+
         fun snap(): Snap {
             val f = fieldStateOf(activeField(turn), s.doubles)
-            val my = mine.withIndex().filter { it.value.active }.associate { (i, m) -> i to myMonOf(s.slots[i], m, turn) }
-            val th = theirs.withIndex().filter { it.value.active }.associate { (j, m) -> j to theirStateOf(m, f) }
+            val my = mine.withIndex().filter { it.value.active }.associate { (i, m) -> i to myMonOf(s.slots[i], withMega(Ref(true, i), m), turn) }
+            val th = theirs.withIndex().filter { it.value.active }.associate { (j, m) -> j to theirStateOf(withMega(Ref(false, j), m), f) }
             return Snap(f, my, th)
         }
 
@@ -171,6 +191,9 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             g.oppLeads.forEachIndexed { p, j -> if (j in theirs.indices) enter(Ref(false, j), p) }
             g.turns.forEachIndexed { ti, events ->
                 turn = ti + 1
+                movesThisTurn = 0
+                megaThisTurn = events.filterIsInstance<LoggedEvent.Mega>().associate { it.ref to it.formId }
+                for (side in listOf(mine, theirs)) for (i in side.indices) side[i] = side[i].copy(manualFrom = null)
                 field.keys.retainAll(activeField(turn).keys)
                 val used = mutableListOf<Used>()
                 events.forEach { apply(it, used) }
@@ -181,7 +204,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             when (e) {
                 is LoggedEvent.Move -> move(e, used)
                 is LoggedEvent.SwitchIn -> if (mon(e.ref) != null) enter(e.ref, e.position)
-                is LoggedEvent.Hp -> set(e.ref) { it.copy(hp = e.hp.coerceIn(0, it.maxHp)) }
+                is LoggedEvent.Hp -> set(e.ref) { it.copy(hp = e.hp.coerceIn(0, it.maxHp), manualFrom = it.manualFrom ?: it.hp) }
                 is LoggedEvent.Item -> {
                     if (!e.ref.mine && e.seen && mon(e.ref) != null) seeItem(e.ref.index, e.itemId)
                     if (e.gone) set(e.ref) { it.copy(itemGone = true) }
@@ -191,7 +214,7 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                     set(e.ref) { it.copy(megaForm = e.formId) }
                     if (!e.ref.mine) {
                         reveal(e.ref.index, Observation.MegaEvolved(e.formId))
-                        for (k in 0 until n) if (k != e.ref.index && s.oppPreview[k] != null) obs[k] += Observation.MegaElsewhere
+                        if (current) for (k in 0 until n) if (k != e.ref.index && s.oppPreview[k] != null) obs[k] += Observation.MegaElsewhere
                     }
                 }
                 is LoggedEvent.SetStatus -> set(e.ref) { it.copy(status = e.status) }
@@ -228,24 +251,30 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 val after = e.hp.getOrNull(i)
                 val target = mon(t) ?: return@forEachIndexed
                 if (e.missed) return@forEachIndexed
+                // HP edited on the card before the hit was logged: the hit's damage counts from the HP before that edit.
+                val before = if (after != null && after == target.hp && target.manualFrom != null) target.manualFrom else target.hp
                 if (after != null) {
                     val burnt = user.status == Status.BURN && m?.category == "Physical" // the calc doesn't model burn: a burnt hit would mislead
-                    if (damaging && t.mine != e.user.mine && !burnt && after < target.hp) {
+                    if (damaging && t.mine != e.user.mine && !burnt && after < before) {
                         if (e.user.mine) snap.mine[e.user.index]?.let { me ->
-                            obs[t.index] += Observation.TookHit(me, e.moveId, snap.field, e.crit, spread, target.hp.toDouble(), after.toDouble(), theirStateOf(target, snap.field))
+                            val state = snap.theirs[t.index]?.copy(hpPercent = before.toDouble()) ?: theirStateOf(target.copy(hp = before), snap.field)
+                            obs[t.index] += Observation.TookHit(me, e.moveId, snap.field, e.crit, spread, before.toDouble(), after.toDouble(), state)
                         } else snap.mine[t.index]?.let { me ->
-                            obs[e.user.index] += Observation.DealtHit(me, e.moveId, snap.field, e.crit, spread, target.hp - after.coerceAtLeast(0), theirStateOf(user, snap.field))
+                            val state = snap.theirs[e.user.index] ?: theirStateOf(user, snap.field)
+                            obs[e.user.index] += Observation.DealtHit(me.copy(hp = before), e.moveId, snap.field, e.crit, spread, before - after.coerceAtLeast(0), state)
                         }
                     }
-                    set(t) { it.copy(hp = after.coerceIn(0, it.maxHp)) }
+                    set(t) { it.copy(hp = after.coerceIn(0, it.maxHp), manualFrom = null) }
                 }
-                if (e.moveId in SPEED_DROP_MOVES && t.mine != e.user.mine) set(t) { it.copy(spe = (it.spe - 1).coerceAtLeast(-6)) }
+                // Icy Wind / Electroweb: a target whose HP didn't drop (Protect, immunity) keeps its Speed.
+                if (e.moveId in SPEED_DROP_MOVES && t.mine != e.user.mine && (after == null || after < before)) set(t) { it.copy(spe = (it.spe - 1).coerceAtLeast(-6)) }
             }
             if (!e.missed) when {
                 e.moveId == "trickroom" -> if (FieldKey.TRICK_ROOM in activeField(turn)) field.remove(FieldKey.TRICK_ROOM) else field[FieldKey.TRICK_ROOM] = FieldEntry(ON, turn)
                 else -> fieldFromMove(e.moveId, e.user.mine)?.let { (k, v) -> field[k] = FieldEntry(v, turn) }
             }
             set(e.user) { it.copy(moved = true, stint = it.stint + e.moveId, lastMove = e.moveId, lastMoveTurn = turn) }
+            movesThisTurn++
             used += Used(e.user, e.moveId, snap)
         }
     }
@@ -270,4 +299,15 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
         "adjacentAllyOrSelf" -> Aim.Pick(ally + user)
         else -> Aim.None
     }.let { if (it is Aim.Pick && it.options.size <= 1) (if (it.options.isEmpty()) Aim.None else Aim.All(it.options)) else it }
+}
+
+/**
+ * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
+ * [event] is what "Log hit" logs, with no HP for a target left unset.
+ */
+data class HitEntry(val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false) {
+    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)))
+    /** [delta] from the chosen value, or from [now] when nothing is chosen yet. */
+    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (hp[target] ?: now) + delta, max)
+    fun event(missed: Boolean = false) = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed)
 }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.feature.ranked.FULL_DROPS_OLDEST
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.core.domain.normalizeForSearch
@@ -70,18 +72,15 @@ internal fun activeRefs(read: TrackerRead): List<Ref> =
     read.theirs.withIndex().filter { it.value.active }.sortedBy { it.value.position }.map { Ref(false, it.index) } +
         read.mine.withIndex().filter { it.value.active }.sortedBy { it.value.position }.map { Ref(true, it.index) }
 
-/** Two labelled chip groups, "Theirs" then "Yours". */
-@OptIn(ExperimentalLayoutApi::class)
+/** Two labelled groups of rows, "Theirs" then "Yours". */
 @Composable
-private fun WhoChips(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: (Ref) -> Unit) {
+private fun WhoRows(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: (Ref) -> Unit) {
     if (refs.isEmpty()) { HonestyNote("No Pokémon to choose. Log a Switch first."); return }
     listOf(false to "Theirs", true to "Yours").forEach { (mine, label) ->
         val group = refs.filter { it.mine == mine }
         if (group.isEmpty()) return@forEach
         SubHeading(label)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            group.forEach { r -> PixelFilterChip(refName(data, s, r), false, { onPick(r) }) }
-        }
+        group.forEach { r -> ChoiceRow(refName(data, s, r), null) { onPick(r) } }
     }
 }
 
@@ -107,8 +106,9 @@ private fun SearchList(placeholder: String, names: List<Pair<String, String>>, o
 }
 
 /**
- * "Move" (spec 8.4): who, then the move (theirs: seen and likely first, then search; mine: the build), then the target, then
- * HP after the hit. A single foe's HP chip logs at once; Missed logs at once.
+ * "Move" (spec 8.4): who, then the move (theirs: seen and likely first, then search; mine: the build), then the target, then HP
+ * after the hit, exact or by chip; "Log hit" logs it. Moves that deal no damage log as soon as they are chosen. One sheet whose
+ * content changes, so it never slides in again between steps.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -118,70 +118,65 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     val actives = activeRefs(read)
     var who by remember { mutableStateOf<Ref?>(null) }
     var move by remember { mutableStateOf<String?>(null) }
-    var targets by remember { mutableStateOf<List<Ref>?>(null) }
-    var crit by remember { mutableStateOf(false) }
-    var hp by remember { mutableStateOf(mapOf<Ref, Int>()) }
-    fun done(missed: Boolean = false) {
-        val ts = targets.orEmpty()
-        log(LoggedEvent.Move(who!!, move!!, ts, if (missed) emptyList() else ts.map { hp[it] }, crit = crit, missed = missed))
-        onDismiss()
+    var hit by remember { mutableStateOf<HitEntry?>(null) }
+    fun done(e: HitEntry, missed: Boolean = false) { log(e.event(missed)); onDismiss() }
+    fun aimed(user: Ref, id: String, targets: List<Ref>) {
+        val e = HitEntry(user, id, targets)
+        if (targets.isEmpty() || data.movesById[id]?.category == "Status") done(e) else hit = e
     }
-    fun damaging(id: String) = data.movesById[id]?.let { it.category != "Status" } == true
-    fun pickMove(id: String) {
-        move = id
-        when (val aim = aimOf(data, id, who!!, actives)) {
-            is Aim.Pick -> targets = null
-            is Aim.All -> targets = aim.targets
-            Aim.None -> targets = emptyList()
+    fun pickMove(user: Ref, id: String) {
+        when (val aim = aimOf(data, id, user, actives)) {
+            is Aim.Pick -> move = id
+            is Aim.All -> { move = id; aimed(user, id, aim.targets) }
+            Aim.None -> aimed(user, id, emptyList())
         }
-        if (targets != null && (targets!!.isEmpty() || !damaging(id))) done()
     }
     val w = who
     val m = move
-    val ts = targets
-    when {
-        w == null -> LogSheetFrame("Who used a move?", onDismiss) { WhoChips(data, s, actives) { who = it } }
-        m == null -> LogSheetFrame("${refName(data, s, w)} used", onDismiss, onBack = { who = null }) {
-            if (w.mine) {
-                s.slots[w.index].moves.filterNotNull().forEach { id -> ChoiceRow(moveName(data, id), null) { pickMove(id) } }
+    val h = hit
+    val title = when {
+        w == null -> "Who used a move?"
+        m == null -> "${refName(data, s, w)} used"
+        h == null -> "${moveName(data, m)} on"
+        else -> "HP after ${moveName(data, m)}"
+    }
+    val back: (() -> Unit)? = when {
+        w == null -> null
+        m == null -> ({ who = null })
+        h == null -> ({ move = null })
+        else -> ({ hit = null; if (aimOf(data, m, w, actives) !is Aim.Pick) move = null })
+    }
+    LogSheetFrame(title, onDismiss, back) {
+        when {
+            w == null -> WhoRows(data, s, actives) { who = it }
+            m == null -> if (w.mine) {
+                s.slots[w.index].moves.filterNotNull().forEach { id -> ChoiceRow(moveName(data, id), null) { pickMove(w, id) } }
             } else {
-                val belief = st.opp?.get(w.index)?.belief
-                belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
-                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p)) { pickMove(g.moveId) }
+                st.opp?.get(w.index)?.belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
+                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else guess(g.p)) { pickMove(w, g.moveId) }
                 }
                 DashedDivider()
                 val sp = data.speciesById[s.oppPreview[w.index]]
                 val all = remember(sp) { sp?.learnset.orEmpty().mapNotNull(data.movesById::get).sortedBy { it.name }.map { it.id to it.name } }
-                SearchList("Search all its moves", all) { pickMove(it) }
+                SearchList("Search all its moves", all) { pickMove(w, it) }
             }
-        }
-        ts == null -> LogSheetFrame("${moveName(data, m)} on", onDismiss, onBack = { move = null }) {
-            val aim = aimOf(data, m, w, actives) as? Aim.Pick
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                aim?.options.orEmpty().forEach { r ->
-                    PixelFilterChip(refName(data, s, r) + if (r.mine) " (yours)" else " (theirs)", false, {
-                        targets = listOf(r)
-                        if (!damaging(m)) done()
-                    })
+            h == null -> (aimOf(data, m, w, actives) as? Aim.Pick)?.options.orEmpty().forEach { r ->
+                ChoiceRow(refName(data, s, r), if (r.mine) "yours" else "theirs") { aimed(w, m, listOf(r)) }
+            }
+            else -> {
+                h.targets.forEach { t ->
+                    val now = (if (t.mine) read.mine else read.theirs)[t.index]
+                    val label = refName(data, s, t)
+                    SubHeading(label + if (t.mine) ": HP left" else ": HP now")
+                    HpEntry(h.hp[t] ?: now.hp, now.maxHp, percent = !t.mine, label, { v -> hit = hit?.set(t, v, now.maxHp) }, { d -> hit = hit?.step(t, d, now.hp, now.maxHp) })
                 }
-            }
-        }
-        else -> LogSheetFrame("HP after ${moveName(data, m)}", onDismiss, onBack = { if (aimOf(data, m, w, actives) is Aim.Pick) targets = null else move = null }) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                PixelFilterChip("Crit", crit, { crit = !crit })
-                PixelButton("Missed", { done(missed = true) }, style = PixelButtonStyle.Secondary, spokenText = "It missed: log it")
-            }
-            ts.forEach { t ->
-                val now = (if (t.mine) read.mine else read.theirs)[t.index]
-                SubHeading(refName(data, s, t) + if (t.mine) ": HP left" else ": HP now")
-                if (t.mine) HpField(hp[t] ?: now.hp, now.maxHp, refName(data, s, t)) { v -> hp = hp + (t to v) }
-                else PercentChips(hp[t] ?: now.hp, refName(data, s, t)) { v ->
-                    hp = hp + (t to v)
-                    if (ts.size == 1) done()
+                Text("The closer the HP, the better the read on their set. Leave it if you didn't see it.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    PixelFilterChip("Crit", h.crit, { hit = hit?.let { it.copy(crit = !it.crit) } })
+                    PixelButton("Missed", { done(h, missed = true) }, style = PixelButtonStyle.Secondary, spokenText = "It missed: log it")
                 }
+                PixelButton("Log hit", { hit?.let { done(it) } }, Modifier.fillMaxWidth())
             }
-            Text("HP after the hit narrows their set. Skip it with Done if you didn't see it.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            PixelButton("Done", { done() }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -193,15 +188,15 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     var who by remember { mutableStateOf<Ref?>(null) }
     var gone by remember { mutableStateOf(false) }
     val w = who
-    if (w == null) LogSheetFrame("Whose item?", onDismiss) { WhoChips(data, s, activeRefs(st.read)) { who = it } }
-    else LogSheetFrame("${refName(data, s, w)}'s item", onDismiss, onBack = { who = null }) {
+    LogSheetFrame(if (w == null) "Whose item?" else "${refName(data, s, w)}'s item", onDismiss, if (w == null) null else ({ who = null })) {
+        if (w == null) { WhoRows(data, s, activeRefs(st.read)) { who = it }; return@LogSheetFrame }
         if (w.mine) {
             PixelButton("Used up or lost", { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }, Modifier.fillMaxWidth())
             return@LogSheetFrame
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
         fun pick(id: String?) { log(LoggedEvent.Item(w, id, gone = gone)); onDismiss() }
-        st.opp?.get(w.index)?.belief?.itemShares().orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), pct(it.p)) { pick(it.value) } }
+        st.opp?.get(w.index)?.belief?.itemShares().orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p)) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
         DashedDivider()
@@ -216,19 +211,18 @@ internal fun AbilitySheet(data: GameData, st: TrackerState, log: (LoggedEvent) -
     val s = st.session
     var who by remember { mutableStateOf<Ref?>(null) }
     val w = who
-    if (w == null) LogSheetFrame("Whose ability?", onDismiss) { WhoChips(data, s, activeRefs(st.read).filter { !it.mine }) { who = it } }
-    else LogSheetFrame("${refName(data, s, w)}'s ability", onDismiss, onBack = { who = null }) {
+    LogSheetFrame(if (w == null) "Whose ability?" else "${refName(data, s, w)}'s ability", onDismiss, if (w == null) null else ({ who = null })) {
+        if (w == null) { WhoRows(data, s, activeRefs(st.read).filter { !it.mine }) { who = it }; return@LogSheetFrame }
         val id = s.oppPreview[w.index] ?: return@LogSheetFrame
         val shares = st.opp?.get(w.index)?.belief?.abilityShares().orEmpty().associate { it.value to it.p }
         val ids = (listOfNotNull(data.speciesById[id]).flatMap(::abilityIds) + megaForms(data, id).flatMap(::abilityIds)).distinct()
         ids.sortedByDescending { shares[it] ?: 0.0 }.forEach { a ->
-            ChoiceRow(abilityName(data, a), shares[a]?.let(::pct)) { log(LoggedEvent.Ability(w, a)); onDismiss() }
+            ChoiceRow(abilityName(data, a), shares[a]?.let(::guess)) { log(LoggedEvent.Ability(w, a)); onDismiss() }
         }
     }
 }
 
 /** "Switch": who comes in; in Doubles, which one it replaces when both are still out. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SwitchSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) {
     val s = st.session
@@ -242,21 +236,21 @@ internal fun SwitchSheet(data: GameData, st: TrackerState, log: (LoggedEvent) ->
         val free = (0 until n).firstOrNull { occupant(r.mine, it) == null }
         if (free != null) commit(r, free) else if (n == 1) commit(r, 0) else incoming = r
     }
-    if (inc == null) LogSheetFrame("Who comes in?", onDismiss) {
+    LogSheetFrame(if (inc == null) "Who comes in?" else "${refName(data, s, inc)} replaces", onDismiss, if (inc == null) null else ({ incoming = null })) {
+        if (inc != null) {
+            (0 until n).forEach { p -> occupant(inc.mine, p)?.let { o -> ChoiceRow(refName(data, s, Ref(inc.mine, o)), null) { commit(inc, p) } } }
+            return@LogSheetFrame
+        }
         val theirs = s.oppPreview.indices.filter { s.oppPreview[it] != null && read.theirs[it].position == null && !read.theirs[it].fainted }.map { Ref(false, it) }
         val mine = s.game.myBrought.filter { read.mine[it].position == null && !read.mine[it].fainted }.map { Ref(true, it) }
-        WhoChips(data, s, theirs + mine, ::choose)
-    } else LogSheetFrame("${refName(data, s, inc)} replaces", onDismiss, onBack = { incoming = null }) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            (0 until n).forEach { p -> occupant(inc.mine, p)?.let { o -> PixelFilterChip(refName(data, s, Ref(inc.mine, o)), false, { commit(inc, p) }) } }
-        }
+        WhoRows(data, s, theirs + mine, ::choose)
     }
 }
 
 /** "Fainted": logs HP 0. */
 @Composable
 internal fun FaintSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) =
-    LogSheetFrame("Who fainted?", onDismiss) { WhoChips(data, st.session, activeRefs(st.read)) { log(LoggedEvent.Hp(it, 0)); onDismiss() } }
+    LogSheetFrame("Who fainted?", onDismiss) { WhoRows(data, st.session, activeRefs(st.read)) { log(LoggedEvent.Hp(it, 0)); onDismiss() } }
 
 /** Every field toggle; each tap logs at once (and can be undone). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -292,17 +286,26 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
     PixelButton("Done", onDismiss, Modifier.fillMaxWidth())
 }
 
-/** "End game": result, a note, Save (spec 8.4). */
+/** "End game": result, a note, Save (spec 8.4). Stays open with its text until the save worked; a full log asks before it drops a match. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EndGameSheet(onSave: (MatchResult, String) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("End game", onDismiss) {
-    var result by remember { mutableStateOf<MatchResult?>(null) }
-    var note by remember { mutableStateOf("") }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        MatchResult.entries.forEach { r -> PixelFilterChip(r.label, result == r, { result = r }) }
+internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean) -> Unit, onDismiss: () -> Unit) {
+    var result by rememberSaveable { mutableStateOf<MatchResult?>(null) }
+    var note by rememberSaveable { mutableStateOf("") }
+    LogSheetFrame("End game", onDismiss) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            MatchResult.entries.forEach { r -> PixelFilterChip(r.label, result == r, { result = r }) }
+        }
+        PixelTextBox(note, { note = it.take(500) }, "Note", "Note: what worked, what to change", singleLine = false)
+        if (state is EndState.Failed) HonestyNote(state.message)
+        if (state == EndState.ConfirmDrop) HonestyNote(FULL_DROPS_OLDEST)
+        val confirm = state == EndState.ConfirmDrop
+        PixelButton(
+            if (confirm) "Save and remove the oldest" else "Save", { result?.let { onSave(it, note, confirm) } }, Modifier.fillMaxWidth(),
+            enabled = result != null && state != EndState.Saving, shorter = if (confirm) listOf("Save, drop oldest") else emptyList(),
+            spokenText = if (confirm) "Save and remove your oldest match" else "Save to the match log",
+        )
     }
-    PixelTextBox(note, { note = it.take(500) }, "Note", "Note: what worked, what to change", singleLine = false)
-    PixelButton("Save", { result?.let { onSave(it, note) } }, Modifier.fillMaxWidth(), enabled = result != null, spokenText = "Save to the match log")
 }
 
 /** "Paste their team": Showdown text or an open team sheet. */

@@ -16,19 +16,27 @@ import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** A guess as a whole percent: "46%", "<1%", ">99%". */
+/** A guess as a whole percent: "46%", "0%", "<1%", ">99%", "100%". */
 fun pct(p: Double): String = when {
+    p <= 0.0 -> "0%"
     p < 0.005 -> "<1%"
-    p > 0.995 && p < 1.0 -> ">99%"
+    p >= 1.0 -> "100%"
+    p > 0.995 -> ">99%"
     else -> "${(p * 100).roundToInt()}%"
 }
 
-/** How sure a guess is, in one word that goes with its percent. */
-fun sureWord(p: Double): String = when {
-    p >= 0.9 -> "sure"
-    p >= 0.6 -> "likely"
-    p >= 0.3 -> "maybe"
-    else -> "unlikely"
+/**
+ * How sure a guess is, in one word that goes with its percent, judged on the percent shown (so "90%" never reads "likely").
+ * Usage-based guesses are never called sure.
+ */
+fun sureWord(p: Double): String {
+    val shown = (p * 100).roundToInt()
+    return when {
+        shown >= 90 -> "very likely"
+        shown >= 60 -> "likely"
+        shown >= 30 -> "maybe"
+        else -> "unlikely"
+    }
 }
 
 /** "46% (maybe)". */
@@ -97,6 +105,21 @@ fun actionsLine(data: GameData, actions: List<Action>, mine: List<String>, their
 /** A narrowed speed range worth keeping: under 40 points wide (spec 8.4). */
 fun narrowSpeed(r: SpeedRange?): SpeedRange? = r?.takeIf { it.max - it.min < 40 }
 
+/** The range only when the log narrowed it (a speed-order read for that Pokémon); a prior from usage alone is a guess, not a fact. */
+fun observedSpeed(read: TrackerRead, j: Int, r: SpeedRange?): SpeedRange? = narrowSpeed(r)?.takeIf { read.speedEvidence.getOrNull(j) == true }
+
+/** Shown while a Pokémon out is burned: the engine's numbers don't count burn. */
+fun burnNote(read: TrackerRead): String? =
+    if ((read.mine + read.theirs).any { it.active && it.status == app.pokihelp.core.domain.damage.Status.BURN })
+        "Burn isn't counted in these numbers: a burned Pokémon's physical hits do about half." else null
+
+/** Where the guesses come from: the usage file's label and a line such as "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles". */
+fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean): Pair<String, String>? {
+    val f = file ?: return null
+    val format = (if (doubles) f.doubles else f.singles) ?: return null
+    return f.label to app.pokihelp.feature.pro.usageSourceText(f.label, format)
+}
+
 /** "Garchomp: Choice Scarf, Rough Skin, Earthquake, Rock Slide · Speed 196-203"; null when nothing was seen. */
 fun factLine(data: GameData, speciesId: String, f: SeenFacts, speed: SpeedRange?): String? {
     val bits = buildList {
@@ -127,7 +150,7 @@ fun matchRecordOf(
     val reveals = s.oppPreview.mapIndexedNotNull { j, sp ->
         sp ?: return@mapIndexedNotNull null
         val f = read.facts[j]
-        val speed = narrowSpeed(speeds[j])
+        val speed = observedSpeed(read, j, speeds[j])
         if (!f.itemKnown && f.ability == null && f.moves.isEmpty() && speed == null) null
         else Reveal(sp, f.item, f.ability, f.moves, speed?.min, speed?.max)
     }
