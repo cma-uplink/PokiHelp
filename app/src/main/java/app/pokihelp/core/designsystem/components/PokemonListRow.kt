@@ -16,8 +16,6 @@ import app.pokihelp.core.designsystem.pixelBorder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.Density
 private val ROW_GAP = 10.dp
 
 /** 56dp row: 40dp sprite tile, small muted dex number, Inter 600 name, small type chips, optional inline value ("600 BST"). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
@@ -87,8 +84,8 @@ fun PokemonListRow(
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
                     Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[placement.styleIndex], textAlign = TextAlign.Start)
                 }
-                // FlowRow: a second type wraps to its own line instead of being ellipsized.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                // A second type wraps to its own line instead of being ellipsized; the symbols go before that happens.
+                TypeChipFlow { types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 if (trailingBelow) TrailingValue(trailingValue!!, trailingLabel, trailingIcon)
             }
             if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel, trailingIcon)

@@ -97,6 +97,7 @@ import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.chipSymbolWidth
 import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.realName
@@ -135,13 +136,13 @@ fun SpeedScreen(
 private val STAGES = listOf(-1, 1, 2)
 
 /** Measured widths of one table, in dp; they follow the font scale. */
-private data class TableWidths(val rank: Float, val col: Float, val you: Float, val nameMin: Float)
+private data class TableWidths(val rank: Float, val col: Float, val you: Float, val nameMin: Float, val symbolPair: Float)
 
 /** The table's name style: body size at SemiBold, a step down from card titles so a long name keeps one line. */
 @Composable
 private fun nameStyle(): TextStyle = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold)
 
-private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d: Density, youChars: Int, roster: List<Species>): TableWidths = with(d) {
+private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d: Density, youChars: Int, roster: List<Species>, symbolDp: Float): TableWidths = with(d) {
     fun w(s: String, st: TextStyle) = m.measure(s, st, softWrap = false, maxLines = 1).size.width.toDp().value
     // The widest pair of small type chips in the roster (label at 11sp, 6dp padding each side, a little border slack, 4dp apart):
     // the name block must hold it on one line, so a row never grows a second chip line.
@@ -154,6 +155,7 @@ private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d
         you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.table14) + 1f,
         // A typical long name ("Garchomp-Mega", 13 letters) on one line; longer ones end in a middle "…".
         nameMin = maxOf(w("Garchomp-Mega", name), pair),
+        symbolPair = pair + 2 * symbolDp,
     )
 }
 
@@ -182,7 +184,8 @@ fun SpeedContent(
     val firstRow = state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }
     val labels = firstRow?.labels ?: listOf("0 SP", "32 SP", "Max")
     val chars = diffChars(state.entries)
-    val widths = remember(chars, type, density, state.roster) { measureWidths(measurer, type, name, density, chars, state.roster) }
+    val symbolDp = chipSymbolWidth(ChipSize.Sm).value
+    val widths = remember(chars, type, density, state.roster, symbolDp) { measureWidths(measurer, type, name, density, chars, state.roster, symbolDp) }
     val pinned = state.pinned != null
     BoxWithConstraints(modifier.fillMaxSize()) {
         // The You column only takes room while something is pinned; pinning may drop a column once (owner: fine).
@@ -266,6 +269,9 @@ fun SpeedContent(
 private data class Table(val spec: TableSpec, val w: TableWidths, val labels: List<String>, val pinned: Boolean) {
     /** Indices of [labels] shown as columns: the last [TableSpec.valueCols]. */
     val shown: List<Int> get() = labels.indices.toList().takeLast(spec.valueCols)
+
+    /** Type symbols in every row, or in none: only when the widest pair of chips still fits its one line with them. */
+    val typeSymbols: Boolean get() = spec.nameDp >= w.symbolPair
 }
 
 internal val SPEED_HELP = HelpTopic(
@@ -510,7 +516,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
                 Row(
                     Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                ) { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = table.typeSymbols) } }
             }
         },
         cells = {

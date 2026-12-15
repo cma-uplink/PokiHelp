@@ -95,7 +95,7 @@ internal object StatusArt {
 
     // ---- Geometry (pixel centres on the n grid) ----
 
-    private fun segDist(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
+    internal fun segDist(px: Double, py: Double, ax: Double, ay: Double, bx: Double, by: Double): Double {
         val dx = bx - ax; val dy = by - ay
         val t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)).coerceIn(0.0, 1.0)
         return hypot(px - ax - t * dx, py - ay - t * dy)

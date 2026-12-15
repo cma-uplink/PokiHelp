@@ -63,7 +63,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -87,6 +86,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.calc.SpeciesPickerSheet
@@ -308,10 +308,9 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
 private val HERO_SPRITE = 80.dp
 
 /** One small row under the name: type chips, the legal badge and the Shiny toggle; pieces wrap whole, never ellipsize. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+    TypeChipFlow(lineGap = 0.dp) {
         state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
         StatusBadge(state.species.isUpcoming)
         ShinyToggle(state, actions, c)

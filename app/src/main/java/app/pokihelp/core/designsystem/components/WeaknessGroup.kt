@@ -3,8 +3,6 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,7 +54,6 @@ fun multiplierSpoken(multiplier: Double): String = when (multiplier) {
 }
 
 /** One WeaknessGroup card: 48×32 Departure Mono pill (density pass; was 56×40), label word, type chips. An empty [types] list reads "None". */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
     val c = MaterialTheme.colorScheme
@@ -86,7 +83,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
-            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            else TypeChipFlow {
                 types.forEach { TypeChip(it, size = ChipSize.Sm) }
             }
         }

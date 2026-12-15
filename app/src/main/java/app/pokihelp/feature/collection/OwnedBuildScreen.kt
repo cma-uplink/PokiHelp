@@ -43,6 +43,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -103,7 +104,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")

@@ -30,6 +30,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.isRoomyWindow
+import app.pokihelp.core.designsystem.components.chipSymbolWidth
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -73,7 +75,9 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                         .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.widthIn(min = 80.dp)) { TypeChip(o.move.type, size = ChipSize.Sm) } // fixed width keeps the names aligned
+                    val symbol = isRoomyWindow()
+                    // A fixed width keeps the names aligned.
+                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Sm) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Sm, symbol = symbol) }
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(

@@ -73,6 +73,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.ui.LocalAppContainer
@@ -284,7 +285,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     Text(breakAfterHyphen(s.name), Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
-                    s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+                    s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = false) } // the name needs the room
                 }
             }
             // A filtered search lists every match in the Dex, with its sort and type chips.
@@ -298,7 +299,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
         SectionCard("Moves · ${r.moves.size}", h) {
             r.moves.forEach { m ->
                 ResultRow({ onOpen(Routes.move(m.id)) }) {
-                    TypeChip(m.type, size = ChipSize.Sm)
+                    TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
                     Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
