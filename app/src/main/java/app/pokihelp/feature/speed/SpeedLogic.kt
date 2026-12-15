@@ -8,6 +8,10 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
+import app.pokihelp.core.domain.damage.applyStage
+import app.pokihelp.core.domain.damage.chain
+import app.pokihelp.core.domain.damage.modify
+import kotlinx.serialization.Serializable
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Weather
@@ -22,6 +26,7 @@ import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.slotStats
 
 /** The tiers a player can rank by. BST has no level-50 form: it is the base stat total. */
+@Serializable
 enum class StatKind(val label: String, val stat: Stat?) {
     HP("HP", Stat.HP), ATK("Atk", Stat.ATK), DEF("Def", Stat.DEF), SPA("SpA", Stat.SPA), SPD("SpD", Stat.SPD), SPE("Spe", Stat.SPE), BST("BST", null);
 
@@ -30,6 +35,7 @@ enum class StatKind(val label: String, val stat: Stat?) {
 }
 
 /** Nature effect on the ranked stat only (the other stat a real nature lowers is irrelevant here). */
+@Serializable
 enum class SpeedNature(val label: String) { NEUTRAL("Neutral"), PLUS("+10%"), MINUS("-10%") }
 
 private fun spStats(kind: StatKind, sp: Int): Stats {
@@ -47,27 +53,20 @@ fun statValue(base: Stats, kind: StatKind, sp: Int, nature: SpeedNature): Int {
  * Stage, Scarf, Tailwind, paralysis for one Pokemon. Tailwind here is the field effect (the screen sets it globally).
  * [weatherAbility]: Swift Swim, Chlorophyll, Sand Rush or Slush Rush in its weather (2x).
  */
+@Serializable
 data class SpeedMods(
     val stage: Int = 0, val tailwind: Boolean = false, val scarf: Boolean = false, val paralyzed: Boolean = false,
     val weatherAbility: Boolean = false,
 )
 
-/** Showdown chainModify: folds 4096-based modifiers into one. */
-private fun chain(m: Int, by: Int) = (m * by + 2048) shr 12
-
 /**
- * Showdown/Champions order: stage first (integer, floored, like the calc's applyStage), then Scarf 1.5x, Tailwind 2x and
- * paralysis 0.5x chained in 4096ths and applied once with pokeRound (half rounds down).
+ * The calc's finalSpeed order, with its own helpers: stage first (floored), then Tailwind, the weather ability and Scarf chained
+ * in 4096ths and applied once (half rounds down), then paralysis halves the result (floored). Scarf + paralysis on 169 = 126.
  */
 fun effectiveSpeed(speed: Int, mods: SpeedMods): Int {
-    val st = mods.stage.coerceIn(-6, 6)
-    val s = if (st >= 0) speed * (2 + st) / 2 else speed * 2 / (2 - st)
-    var m = 4096
-    if (mods.scarf) m = chain(m, 6144)
-    if (mods.tailwind) m = chain(m, 8192)
-    if (mods.weatherAbility) m = chain(m, 8192)
-    if (mods.paralyzed) m = chain(m, 2048)
-    return (s * m + 2047) / 4096
+    val m = chain(listOfNotNull(8192.takeIf { mods.tailwind }, 8192.takeIf { mods.weatherAbility }, 6144.takeIf { mods.scarf }))
+    val s = modify(applyStage(speed, mods.stage), m)
+    return if (mods.paralyzed) s * 50 / 100 else s
 }
 
 /** The three benchmarks: 0 SP neutral, 32 SP neutral, 32 SP with a +10% nature. */
@@ -190,8 +189,11 @@ fun buildEntries(rows: List<StatRow>, ascending: Boolean, reversed: Boolean, pin
 }
 
 /** The pinned Pokemon's choices. Stage/Scarf/paralysis apply to it only (Spe); SP and nature apply to any stat that has them. */
+@Serializable
 data class PinConfig(val speciesId: String, val sp: Int = 32, val nature: SpeedNature = SpeedNature.PLUS, val mods: SpeedMods = SpeedMods())
 
+/** Saved across process death (SpeedViewModel), so every field must stay serializable. */
+@Serializable
 data class SpeedInputs(
     val kind: StatKind = StatKind.SPE, val lowestFirst: Boolean = false, val tailwind: Boolean = false, val trickRoom: Boolean = false,
     val query: String = "", val types: Set<String> = emptySet(), val pin: PinConfig? = null,
@@ -209,11 +211,27 @@ data class SpeedUiState(
     val meta: MetaSpeedShare? = null, val usage: UsageFile? = null, val doubles: Boolean = true,
 )
 
-/** "Outspeeds 71% of the top 50"; in Trick Room the slower side moves first, so it counts the faster ones. */
+/** "Outspeeds 71% of the top 50, ties 2"; in Trick Room the slower side moves first, so it counts the faster ones. Ties are their own count. */
 fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
     val n = if (trickRoom) m.outspedBy.size else m.outspeeds.size
     val pct = if (m.total == 0) 0 else Math.round(n * 100.0 / m.total).toInt()
-    return (if (trickRoom) "Moves first vs $pct% of the top ${m.total}" else "Outspeeds $pct% of the top ${m.total}")
+    val ties = if (m.ties.isEmpty()) "" else ", ties ${m.ties.size}"
+    return (if (trickRoom) "Moves first vs $pct% of the top ${m.total}" else "Outspeeds $pct% of the top ${m.total}") + ties
+}
+
+/**
+ * [MetaSpeed]'s top list, with [weather] doubling each meta Pokémon whose most used ability doubles Speed in it (Swift Swim
+ * in Rain...), so the pin's own weather ability is matched on their side. Tailwind is not applied: it doubles everyone.
+ */
+fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
+    val base = MetaSpeed.outspeedShare(speed, doubles, data, usage) ?: return null
+    if (weather == Weather.NONE) return base
+    val mons = (if (doubles) usage?.doubles else usage?.singles)?.pokemon.orEmpty().associateBy { it.id }
+    val all = (base.outspeeds + base.ties + base.outspedBy)
+        .map { e -> if (doublesSpeedIn(mons[e.id]?.abilities?.maxByOrNull { it.p }?.id, weather)) e.copy(speed = e.speed * 2) else e }
+        .sortedBy { mons[it.id]?.rank ?: Int.MAX_VALUE }
+    val faster = all.filter { speed > it.speed }
+    return MetaSpeedShare(faster.size.toDouble() / all.size, faster, all.filter { it.speed == speed }, all.filter { it.speed < speed })
 }
 
 /** Tailwind and Trick Room only mean something for Spe; they are ignored for every other stat. */
@@ -237,6 +255,6 @@ fun buildSpeedState(
     val team = teams.firstOrNull { it.id == inputs.teamId } ?: teams.firstOrNull()
     val teamRows = if (inputs.teamMode && team != null) teamSpeedRows(data, team.slots, value.takeIf { pinned != null }, inputs.myTailwind, trickRoom, weather) else emptyList()
     // Tailwind doubles the whole list, so it is left out here: the meta Speeds are unmodified.
-    val meta = if (spe && !inputs.teamMode && pinned != null) MetaSpeed.outspeedShare(effectiveSpeed(base, own), doubles, data, usage) else null
+    val meta = if (spe && !inputs.teamMode && pinned != null) metaSpeedIn(effectiveSpeed(base, own), weather, doubles, data, usage) else null
     return SpeedUiState(inputs, entries, roster, pinned, base, value, teams, team, teamRows, meta, usage, doubles)
 }

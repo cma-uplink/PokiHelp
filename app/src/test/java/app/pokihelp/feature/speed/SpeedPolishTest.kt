@@ -5,6 +5,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.domain.MetaSpeedEntry
@@ -22,6 +23,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.lifecycle.SavedStateHandle
 
 /** J3: weather on the list and the pin, the You difference column, the meta outspeed share, the new actions. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -84,8 +86,8 @@ class SpeedPolishTest {
         val st = buildSpeedState(data, garchomp, usage = usage)
         val m = st.meta!!
         assertEquals(listOf("rillaboom", "incineroar"), m.outspeeds.map { it.id })
-        assertEquals("Outspeeds 67% of the top 3", metaSpeedText(m, trickRoom = false))
-        assertEquals("Moves first vs 0% of the top 3", metaSpeedText(m, trickRoom = true))
+        assertEquals("Outspeeds 67% of the top 3, ties 1", metaSpeedText(m, trickRoom = false))
+        assertEquals("Moves first vs 0% of the top 3, ties 1", metaSpeedText(m, trickRoom = true))
         // Tailwind doubles the whole list, so the meta compare ignores it; Scarf is the pin's own and counts.
         assertEquals(m, buildSpeedState(data, garchomp.copy(tailwind = true), usage = usage).meta)
         val scarf = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true)))
@@ -126,6 +128,97 @@ class SpeedPolishTest {
             assertNotNull(vm.state.value.meta)
             formatFlow.value = BattleFormat.SINGLES
             assertNull(vm.state.value.meta)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    // Review fixes
+
+    @Test fun scarfAndParalysisMatchTheCalc() {
+        assertEquals(126, effectiveSpeed(169, SpeedMods(scarf = true, paralyzed = true))) // calc: 253, then 253 * 50 / 100
+        val pin = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true, paralyzed = true)))
+        assertEquals(126, buildSpeedState(data, pin).pinnedValue)
+        assertEquals(84, effectiveSpeed(169, SpeedMods(paralyzed = true)))
+        assertEquals(253, effectiveSpeed(169, SpeedMods(tailwind = true, paralyzed = true))) // 338 halved
+    }
+
+    @Test fun theYouColumnReservesTheWidestDifference() {
+        assertEquals(4, diffChars(buildSpeedState(data, SpeedInputs()).entries)) // unpinned: the ordinary 4
+        assertEquals(4, diffChars(buildSpeedState(data, garchomp).entries)) // an ordinary pin keeps the same width: no reflow
+        val fast = garchomp.copy(tailwind = true, pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true, stage = 2)))
+        val st = buildSpeedState(data, fast)
+        val widest = st.entries.filterIsInstance<SpeedEntry.Tier>().maxOf { signedDiff(it.diff!!).length }
+        assertTrue(widest >= 4)
+        assertEquals(widest.coerceAtLeast(4), diffChars(st.entries)) // "+1014" gets 5, never clipped
+        assertEquals("+1014", signedDiff(1014))
+    }
+
+    @Test fun narrowLargeTextPutsThePinnedValueUnderTheName() {
+        // 320dp at 1.3: a 288dp row, a 68dp You column and ~120dp words: stacked, so the pinned row puts its value under the name.
+        assertFalse(tierNumbersBeside(288f, 3, 68f, 120f))
+    }
+
+    @Test fun inputsSurviveProcessDeath() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val handle = SavedStateHandle()
+            val vm = SpeedViewModel(data, saved = handle)
+            vm.onPin("garchomp")
+            vm.onPinMods(SpeedMods(scarf = true, stage = -1))
+            vm.onWeather(Weather.RAIN)
+            vm.onTypes(setOf("Dragon"))
+            vm.onTailwind(true)
+            val restored = SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to handle.get<String>("speed-inputs"))))
+            assertEquals(vm.state.value.inputs, restored.state.value.inputs)
+            assertEquals(vm.state.value.pinnedValue, restored.state.value.pinnedValue)
+            // Unreadable saved data starts fresh instead of crashing.
+            assertEquals(SpeedInputs(), SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to "{bad"))).state.value.inputs)
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test fun trickRoomAndTieShowTheRealMargin() {
+        // Trick Room: yours is 20 slower (down arrow, "-20") and moves first (green).
+        assertEquals(Order.FIRST, orderOf(100, 120, reversed = true))
+        assertEquals("Yours is 20 slower, you move first.", diffSpoken(-20, Order.FIRST, StatKind.SPE, null))
+        assertTrue(SPEED_HELP.lines.any { "Trick Room" in it && "down arrow turns green" in it })
+        // Pin at 122 = Garchomp's 0 SP: a tie on that column, but its Max (169) is 47 ahead, and that number is kept.
+        val st = buildSpeedState(data, SpeedInputs(pin = PinConfig("garchomp", 0, SpeedNature.NEUTRAL)))
+        val row = st.entries.filterIsInstance<SpeedEntry.Tier>().first { it.row.species.id == "garchomp" }
+        assertEquals(Order.TIE, row.vsPinned)
+        assertEquals(-47, row.diff)
+        assertEquals("Ties yours at 0 SP 122.", diffSpoken(row.diff!!, row.vsPinned!!, StatKind.SPE, row.tie))
+    }
+
+    @Test fun metaWeatherDoublesMetaSwiftSwimUsers() {
+        val rain = usageFile(
+            doubles = format(
+                mon("basculegion", 1, 0.3, abilities = listOf(Share("swiftswim", 0.9), Share("adaptability", 0.1))),
+                mon("incineroar", 2, 0.2),
+            ),
+        )
+        val dry = metaSpeedIn(150, Weather.NONE, true, data, rain)!!
+        val wet = metaSpeedIn(150, Weather.RAIN, true, data, rain)!!
+        val bascDry = (dry.outspeeds + dry.ties + dry.outspedBy).first { it.id == "basculegion" }.speed
+        val bascWet = (wet.outspeeds + wet.ties + wet.outspedBy).first { it.id == "basculegion" }.speed
+        assertEquals(bascDry * 2, bascWet)
+        assertEquals(listOf("basculegion"), wet.outspedBy.map { it.id }) // now faster than 150
+        assertEquals(dry, metaSpeedIn(150, Weather.SUN, true, data, rain)) // no Chlorophyll user: unchanged
+    }
+
+    @Test fun stagesAreSpokenAndModeSwitchClearsTheChips() {
+        assertEquals("Speed stage minus 1", stageSpoken(-1))
+        assertEquals("Speed stage plus 2", stageSpoken(2))
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            val vm = SpeedViewModel(data)
+            vm.onPin("garchomp")
+            vm.onPinMods(SpeedMods(scarf = true))
+            vm.onTeamMode(true)
+            assertEquals(SpeedMods(), vm.state.value.inputs.pin!!.mods)
+            assertEquals("garchomp", vm.state.value.inputs.pin!!.speciesId)
         } finally {
             Dispatchers.resetMain()
         }

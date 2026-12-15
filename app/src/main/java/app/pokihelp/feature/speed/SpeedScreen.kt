@@ -19,6 +19,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.createSavedStateHandle
+import app.pokihelp.core.designsystem.PokiTypography
+import app.pokihelp.core.designsystem.components.nameWords
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -108,7 +118,7 @@ fun SpeedScreen(
     val container = LocalAppContainer.current
     val vm: SpeedViewModel = viewModel(
         key = "speed-${data.dataVersion}",
-        factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams, container.meta.usage, container.preferences.format) } },
+        factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams, container.meta.usage, container.preferences.format, createSavedStateHandle()) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize()) {
@@ -130,7 +140,22 @@ fun SpeedContent(
     var typePicker by rememberSaveable { mutableStateOf(false) }
     val i = state.inputs
     val spe = i.kind == StatKind.SPE
-    LazyColumn(modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    // Stable per-row callbacks: rows get the id-taking function, not a fresh lambda each recomposition.
+    val openLatest = rememberUpdatedState(onOpenPokemon)
+    val openId = remember { { id: String -> openLatest.value(id) } }
+    val pinId = remember(actions) { { id: String -> actions.onPin(id) } }
+    val measurer = rememberTextMeasurer()
+    val type = MaterialTheme.pokiType
+    val density = LocalDensity.current
+    val pad = screenPadding()
+    val valueCount = state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.shownValues?.size ?: 3
+    val words = remember(state.roster, type, density) { widestNameWordDp(state.roster, measurer, type, density) }
+    val chars = diffChars(state.entries)
+    val diffW = remember(chars, type, density) { diffWidth(chars, measurer, type, density) }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+    // One placement for the whole list from the roster's widest word, with the You column counted pinned or not: pinning never reflows.
+    val layout = TierLayout(tierNumbersBeside((maxWidth - pad * 2).value, valueCount, diffW.value, words), diffW)
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SegmentedControl(listOf("All Pokémon", "My team"), if (i.teamMode) 1 else 0, { actions.onTeamMode(it == 1) }, Modifier.weight(1f))
@@ -157,7 +182,7 @@ fun SpeedContent(
                     Text("This team has no Pokémon yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // No keys: a team may hold the same species twice.
-                items(state.teamRows) { r -> TeamSpeedRowView(r) { onOpenPokemon(r.species.id) } }
+                items(state.teamRows) { r -> TeamSpeedRowView(r, openId) }
             }
         } else {
             item {
@@ -182,7 +207,7 @@ fun SpeedContent(
                     // Trick Room forces turn order (slowest first), so the sort toggle then reads "Slowest first" and is off.
                     val forced = spe && i.trickRoom
                     ColumnHeader(
-                        state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList(), diff = state.pinned != null,
+                        state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }?.labels ?: emptyList(), diffW = layout.diffW.takeIf { state.pinned != null },
                     ) { SortToggle(i.lowestFirst || forced, forced) { actions.onLowestFirst(!i.lowestFirst) } }
                 }
             }
@@ -191,16 +216,18 @@ fun SpeedContent(
             }
             items(state.entries, key = { if (it is SpeedEntry.Tier) it.row.species.id else "pinned" }) { e ->
                 when (e) {
-                    is SpeedEntry.Tier -> TierRow(e, onOpen = { onOpenPokemon(e.row.species.id) }, onPin = { actions.onPin(e.row.species.id) })
-                    is SpeedEntry.Pinned -> PinnedLine(e) { adjust = true }
+                    is SpeedEntry.Tier -> TierRow(e, layout, openId, pinId)
+                    is SpeedEntry.Pinned -> PinnedLine(e, layout) { adjust = true }
                 }
             }
         }
     }
+    }
     if (adjust && state.pinned != null) AdjustSheet(state, actions, onPick = { adjust = false; picker = true }, onDismiss = { adjust = false })
-    if (picker) PickerSheet(state.roster, { actions.onPin(it); picker = false }, { picker = false })
-    // A Pokémon has at most two types, and the filter keeps those with all picked types.
-    if (typePicker) TypePickerSheet(i.types, max = 2) { actions.onTypes(it); typePicker = false }
+    // Saveable flags can come back after process death: only reopen a sheet that still has something to show.
+    if (picker && state.roster.isNotEmpty()) PickerSheet(state.roster, { actions.onPin(it); picker = false }, { picker = false })
+    // A Pokémon has at most two types, and the filter keeps those with all picked types. The filter is All Pokémon only.
+    if (typePicker && !i.teamMode) TypePickerSheet(i.types, max = 2) { actions.onTypes(it); typePicker = false }
 }
 
 internal val SPEED_HELP = HelpTopic(
@@ -208,13 +235,18 @@ internal val SPEED_HELP = HelpTopic(
     lines = listOf(
         "Every Pokémon's stat at level 50: with 0 SP, with 32 SP, and Max (32 SP and a +10% nature).",
         "Tap a Pokémon to open its page. Hold it to compare it as You.",
-        "The You column shows how far yours is ahead (green arrow up) or behind (red arrow down). Tie means equal.",
+        "The You column is yours minus that Pokémon (its Max). The arrow points up when yours is higher or faster and down when lower or slower.",
+        "Green means yours moves first (or has more); red means it moves after (or has less). In Trick Room the slower Pokémon moves first, so a down arrow turns green and an up arrow red.",
+        "Tie means equal in one of the columns; the number under Tie is the Max difference.",
         "Field: Sun, Rain, Sand and Snow double Chlorophyll, Swift Swim, Sand Rush and Slush Rush users. Tailwind doubles everyone. Trick Room lets the slowest move first.",
         "Your Pokémon: Choice Scarf is x1.5, paralysis halves Speed, stages are -1, +1 and +2.",
-        "Outspeeds X% counts the 50 most used Pokémon of the ladder at their most common Speed, with no modifiers.",
+        "Outspeeds X% counts the 50 most used Pokémon of the ladder at their most common Speed. Weather doubles those whose most used ability is its Speed ability; Tailwind is left out because it doubles everyone. Ties are counted on their own.",
     ),
     example = "Hold Garchomp, then tap Choice Scarf: its Speed goes from 169 to 253, and the You column shows who it now outspeeds.",
 )
+
+/** "Speed stage minus 1" / "plus 2": the chip shows only "-1" / "+2". */
+internal fun stageSpoken(st: Int) = "Speed stage " + (if (st > 0) "plus $st" else "minus ${-st}")
 
 private fun weatherLabel(w: Weather) = w.name.lowercase().replaceFirstChar { it.uppercase() }
 
@@ -261,9 +293,15 @@ private fun PinChips(m: SpeedMods, actions: SpeedActions, title: String) = FlowR
     GroupLabel(title)
     PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) })
     PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) })
-    GroupLabel("Stage")
-    STAGES.forEach { st ->
-        PixelFilterChip(if (st > 0) "+$st" else "$st", m.stage == st, { actions.onPinMods(m.copy(stage = if (m.stage == st) 0 else st)) })
+    // Label and chips stay on one line together, so "Stage" never wraps away from them.
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        GroupLabel("Stage")
+        STAGES.forEach { st ->
+            PixelFilterChip(
+                if (st > 0) "+$st" else "$st", m.stage == st, { actions.onPinMods(m.copy(stage = if (m.stage == st) 0 else st)) },
+                Modifier.semantics { contentDescription = stageSpoken(st) },
+            )
+        }
     }
 }
 
@@ -324,7 +362,8 @@ private fun PinSummary(state: SpeedUiState, onAdjust: () -> Unit, onPick: () -> 
     PixelSurface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow, shadow = 2.dp) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
-            Column(Modifier.weight(1f)) {
+            // Polite live region: a long-press pin (or any change to it) is read out without moving focus.
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(text, style = MaterialTheme.pokiType.body, maxLines = 2)
                 state.metaLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
@@ -370,8 +409,21 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
 }
 
 private val NUM_W = 48.dp
-/** The You difference column: an arrow and "+120" / "-210" on one line at font 1.3. */
-private val DIFF_W = 64.dp
+private val GAP = 8.dp
+
+/** One placement for all tier rows: numbers beside the name or under it, and the You column's width. */
+internal data class TierLayout(val beside: Boolean, val diffW: Dp)
+
+/** The You column: arrow, 2dp, then [chars] characters of the table font (measured, so it follows the font scale). */
+private fun diffWidth(chars: Int, m: TextMeasurer, t: PokiTypography, d: androidx.compose.ui.unit.Density): Dp = with(d) {
+    (m.measure("+" + "8".repeat(chars - 1), t.table14, softWrap = false, maxLines = 1).size.width.toDp() + Dense.glyph + 2.dp + 1.dp)
+}
+
+/** Widest single name word of the roster in the row's name style (a name never breaks inside a word, so this must fit). */
+private fun widestNameWordDp(roster: List<Species>, m: TextMeasurer, t: PokiTypography, d: androidx.compose.ui.unit.Density): Float = with(d) {
+    roster.flatMap { nameWords(it.name) }.distinct().sortedByDescending { it.length }.take(16)
+        .maxOfOrNull { m.measure(it, t.cardTitle, softWrap = false, maxLines = 1).size.width.toDp().value } ?: 0f
+}
 /** Row sprite (density pass; was 48). */
 private val TIER_SPRITE = 40.dp
 
@@ -382,7 +434,14 @@ private fun Num(v: Int, bold: Boolean = false, small: Int? = null) = Column(Modi
     if (small != null) Text(small.toString(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 }
 
-/** "+12" / "-5" for the You column; 0 is never shown (it is a tie). */
+/**
+ * Characters the You column reserves: the widest difference shown, at least 4 ("+120" / "-210"), so a pin with ordinary values
+ * never changes the list layout and a "+1014" is never clipped.
+ */
+internal fun diffChars(entries: List<SpeedEntry>): Int =
+    maxOf(4, entries.maxOfOrNull { e -> (e as? SpeedEntry.Tier)?.diff?.let { signedDiff(it).length } ?: 0 } ?: 0)
+
+/** "+12" / "-5" for the You column. */
 internal fun signedDiff(d: Int) = if (d > 0) "+$d" else "$d"
 
 /** What TalkBack reads for the You column, e.g. "Yours is 12 faster, you move first." [tie] is "Max 169" when one benchmark ties. */
@@ -393,14 +452,15 @@ internal fun diffSpoken(diff: Int, order: Order, kind: StatKind, tie: String?): 
 }
 
 @Composable
-private fun ColumnHeader(labels: List<String>, diff: Boolean, lead: @Composable () -> Unit) = Row(
+private fun ColumnHeader(labels: List<String>, diffW: Dp?, lead: @Composable () -> Unit) = Row(
     Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     Box(Modifier.weight(1f)) { lead() }
     // Caption size so "32 SP" stays on one line at large text; if it still cannot, it wraps at the space rather than clipping.
     Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEach { Text(it, Modifier.width(NUM_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End) }
-        if (diff) Text("You", Modifier.width(DIFF_W), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End)
+        // Same caption style as the other column headers beside it.
+        if (diffW != null) Text("You", Modifier.width(diffW), style = MaterialTheme.pokiType.caption, textAlign = TextAlign.End)
     }
 }
 
@@ -410,30 +470,36 @@ private fun verdictIcon(o: Order, kind: StatKind) = when {
     else -> if (o == Order.FIRST) PixelIcons.plus else PixelIcons.minus
 }
 
-/** True when the name column keeps room for a whole word beside [valueCount] number columns; otherwise the numbers drop below the name. */
-internal fun tierNumbersBeside(widthDp: Float, valueCount: Int, fontScale: Float): Boolean {
-    val nameRoom = widthDp - TIER_SPRITE.value - valueCount * NUM_W.value - (valueCount + 1) * 8f
-    return nameRoom >= 120f * fontScale
+/** True when the widest name word still fits beside [valueCount] number columns and the You column ([diffDp], counted even unpinned); otherwise the numbers drop below the name. */
+internal fun tierNumbersBeside(rowDp: Float, valueCount: Int, diffDp: Float, widestWordDp: Float): Boolean {
+    val nameRoom = rowDp - TIER_SPRITE.value - valueCount * NUM_W.value - (valueCount + 1) * GAP.value - (diffDp + GAP.value)
+    return nameRoom >= widestWordDp
 }
 
-/** Arrow and signed difference, coloured by the verdict (green: yours goes first or has more; red: after or less). */
+/**
+ * Arrow by the sign (up: yours is higher or faster), colour by the verdict (green: yours moves first or has more; red: after or
+ * less), so in Trick Room a down arrow is green. A tie on any column reads "Tie", with the Max difference under it when Max differs.
+ */
 @Composable
-private fun DiffCell(diff: Int, order: Order) {
+private fun DiffCell(diff: Int, order: Order, width: Dp) {
     val c = when (order) {
         Order.FIRST -> MaterialTheme.pokiColors.success
         Order.LAST -> MaterialTheme.colorScheme.error
         Order.TIE -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(Modifier.width(DIFF_W), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-        PixelIcon(if (order == Order.TIE) PixelIcons.compare else if (diff > 0) PixelIcons.arrowUp else PixelIcons.arrowDown, null, tint = c)
-        Text(if (order == Order.TIE) "Tie" else signedDiff(diff), style = MaterialTheme.pokiType.table14, color = c, maxLines = 1, softWrap = false)
+    Column(Modifier.width(width), horizontalAlignment = Alignment.End) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            PixelIcon(if (order == Order.TIE) PixelIcons.compare else if (diff > 0) PixelIcons.arrowUp else PixelIcons.arrowDown, null, tint = c)
+            Text(if (order == Order.TIE) "Tie" else signedDiff(diff), style = MaterialTheme.pokiType.table14, color = c, maxLines = 1, softWrap = false)
+        }
+        if (order == Order.TIE && diff != 0) Text(signedDiff(diff), style = MaterialTheme.pokiType.table14, color = c, maxLines = 1, softWrap = false)
     }
 }
 
-/** Tap opens the Pokémon page (B3); a long press pins it as You. */
+/** Tap opens the Pokémon page (B3); a long press pins it as You. [layout] is the list's, so every row places its numbers alike. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun TierRow(e: SpeedEntry.Tier, onOpen: () -> Unit, onPin: () -> Unit) {
+private fun TierRow(e: SpeedEntry.Tier, layout: TierLayout, onOpen: (String) -> Unit, onPin: (String) -> Unit) {
     val r = e.row
     val s = r.species
     val vals = r.shownValues
@@ -441,38 +507,34 @@ private fun TierRow(e: SpeedEntry.Tier, onOpen: () -> Unit, onPin: () -> Unit) {
     val diff = e.diff?.takeIf { order != null }
     val spoken = "${s.name}. ${r.kind.label} " + vals.joinToString(", ") + "." + (if (order != null && diff != null) " " + diffSpoken(diff, order, r.kind, e.tie) else "")
     val showRaw = r.shown != r.raw
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val extra = if (diff != null) DIFF_W.value + 8f else 0f
-    val beside = tierNumbersBeside(maxWidth.value - extra, vals.size, LocalDensity.current.fontScale)
     val raws = r.rawValues
     @Composable
-    fun Numbers(m: Modifier = Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    fun Numbers(m: Modifier = Modifier) = Row(m, horizontalArrangement = Arrangement.spacedBy(GAP), verticalAlignment = Alignment.CenterVertically) {
         vals.forEachIndexed { idx, v -> Num(v, bold = idx == vals.lastIndex, small = if (showRaw) raws[idx] else null) }
-        if (order != null && diff != null) DiffCell(diff, order)
+        if (order != null && diff != null) DiffCell(diff, order, layout.diffW)
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin)
-            .combinedClickable(onClickLabel = "Open ${s.name}", onLongClickLabel = "Compare as You", onLongClick = onPin, onClick = onOpen)
+            .combinedClickable(role = Role.Button, onClickLabel = "Open ${s.name}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP),
     ) {
         SpriteSlot(s.spriteId, s.types.first(), TIER_SPRITE, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            // Wraps only at spaces and after hyphens, a short last segment kept glued ("Garchomp-" / "Mega-Z"); never cut.
+            // Wraps only at spaces and after hyphens, a short last segment kept glued ("Garchomp-" / "Mega-Z"); the layout keeps every word whole.
             Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = MaterialTheme.pokiType.cardTitle)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
-            if (!beside) Numbers(Modifier.fillMaxWidth().wrapContentWidth(Alignment.End))
+            if (!layout.beside) Numbers(Modifier.fillMaxWidth().wrapContentWidth(Alignment.End))
         }
-        if (beside) Numbers()
-    }
+        if (layout.beside) Numbers()
     }
 }
 
 @Composable
-private fun TeamSpeedRowView(r: TeamSpeedRow, onOpen: () -> Unit) {
+private fun TeamSpeedRowView(r: TeamSpeedRow, onOpen: (String) -> Unit) {
     val s = r.species
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).clickable(onClickLabel = "Open ${s.name}", onClick = onOpen)
+        Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).clickable(role = Role.Button, onClickLabel = "Open ${s.name}") { onOpen(s.id) }
             .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -495,23 +557,36 @@ private fun TeamSpeedRowView(r: TeamSpeedRow, onOpen: () -> Unit) {
     }
 }
 
-/** Where yours sits in the list: one slim row with a primary edge, its value under the Max column. Tap to adjust. */
+/**
+ * Where yours sits in the list: one slim row with a primary edge. Beside layout: the value under the Max column. Stacked layout
+ * (narrow, large text): the value under the name. The name is one line and ends in "…" when short of room, never cut mid-word.
+ */
 @Composable
-private fun PinnedLine(e: SpeedEntry.Pinned, onAdjust: () -> Unit) {
+private fun PinnedLine(e: SpeedEntry.Pinned, layout: TierLayout, onAdjust: () -> Unit) {
     val edge = MaterialTheme.colorScheme.primary
+    @Composable
+    fun Name(m: Modifier) = Text(e.species.name, m.realName(e.species.name), style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    @Composable
+    fun Value(m: Modifier = Modifier) =
+        Text(e.value.toString(), m, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .drawBehind { drawRect(edge, size = Size(3.dp.toPx(), size.height)) }
-            .clickable(onClickLabel = "Adjust", onClick = onAdjust)
+            .clickable(role = Role.Button, onClickLabel = "Adjust", onClick = onAdjust)
             .semantics(mergeDescendants = true) { contentDescription = "Yours: ${e.species.name}, ${e.kind.label} ${e.value}" }
-            .padding(start = 3.dp + Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 3.dp + Spacing.sm, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(GAP),
     ) {
         Text("You", style = MaterialTheme.pokiType.label, color = edge, maxLines = 1)
-        Text(breakAfterHyphen(e.species.name), Modifier.weight(1f).realName(e.species.name), style = MaterialTheme.pokiType.body)
-        Text(e.value.toString(), Modifier.width(NUM_W), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1)
-        Spacer(Modifier.width(DIFF_W)) // keeps the value in line with the rows' Max column
+        if (layout.beside) {
+            Name(Modifier.weight(1f))
+            Value(Modifier.width(NUM_W))
+            Spacer(Modifier.width(layout.diffW)) // keeps the value in line with the rows' Max column
+        } else Column(Modifier.weight(1f)) {
+            Name(Modifier)
+            Value()
+        }
     }
 }
 
