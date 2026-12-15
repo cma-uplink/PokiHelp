@@ -77,13 +77,25 @@ fun monthText(month: String): String {
 fun usageSourceText(label: String, f: UsageFormat): String =
     "$label · ${f.regulation} · ${monthText(f.month)} · ${f.cutoff}+ · ${NumberFormat.getIntegerInstance(Locale.US).format(f.battles)} battles"
 
-/** The source text without its battle count ("Smogon · Reg M-C · Nov 2026 · 1630+"); the count stays in the details. */
+/** The source text without its battle count and rating ("Smogon · Reg M-C · Nov 2026"); both stay in the details. */
 fun shortSource(source: String): String =
-    source.split(" · ").filterNot { it.endsWith(" battles") }.joinToString(" · ").ifBlank { source }
+    source.split(" · ").filterNot { it.endsWith(" battles") || RATING.matches(it) }.joinToString(" · ").ifBlank { source }
+
+private val RATING = Regex("""\d+\+""")
+
+/** Who Smogon is and what "1630+" means, for players who have never heard of either. */
+fun smogonNote(cutoff: String): String =
+    "Smogon is a competitive Pokémon community. Each month it counts online Pokémon Showdown battles. Players rated around $cutoff or higher count the most."
+
+/** The note for a usage [source] line ("Smogon · … · 1630+ · …"), or null for any other source. */
+fun sourceNote(source: String): String? {
+    val parts = source.split(" · ")
+    return if (parts.first() == "Smogon") parts.firstOrNull(RATING::matches)?.let { smogonNote(it.dropLast(1)) } else null
+}
 
 /**
  * Where numbers come from (spec 8.0), one compact row like the Meta tab's: info glyph, the short source, and a small 48dp
- * "Source" link that opens [url]. Tapping the text shows the full [source] (battle count) when it is longer. Sample data
+ * "Source" link that opens [url]. Tapping the text shows the full [source] and who it is, when there is more to show. Sample data
  * ([label] "Sample") shows the Sample tag instead.
  */
 @Composable
@@ -120,7 +132,9 @@ fun SourceLine(label: String, source: String, url: String?, modifier: Modifier =
                 ) { Text("Source", style = MaterialTheme.pokiType.body, color = c.primary, textDecoration = TextDecoration.Underline) }
             }
         }
-        if (open) Text(source, Modifier.padding(start = 22.dp, bottom = Spacing.xs), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+        if (open) Column(Modifier.padding(start = 22.dp, bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOfNotNull(source, sourceNote(source)).forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+        }
     }
 }
 
