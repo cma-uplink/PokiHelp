@@ -61,14 +61,19 @@ class SettingsViewModel(
 
 enum class OfflineIcon { Saved, Downloading, Waiting }
 
-/** The Offline pictures row: an icon plus words, never colour alone; Download now only when some are missing and no pass runs. */
-data class OfflineStatus(val icon: OfflineIcon, val text: String, val canDownload: Boolean)
+/** The Offline pictures row: an icon plus words, never colour alone; Download now only when something is left and no pass runs. [note]: what it would add. */
+data class OfflineStatus(val icon: OfflineIcon, val text: String, val canDownload: Boolean, val note: String? = null)
 
-fun offlineStatus(p: SpriteProgress): OfflineStatus = when {
-    p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
-    p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
-    p.running -> OfflineStatus(OfflineIcon.Downloading, "Downloading · ${p.saved} of ${p.total}", canDownload = false)
-    else -> OfflineStatus(OfflineIcon.Waiting, "${p.saved} of ${p.total} saved · ${megabytes(p.bytes)}", canDownload = true)
+fun offlineStatus(p: SpriteProgress): OfflineStatus {
+    val note = if (p.extraBytes > 0 && !p.running) "Download now adds the large pictures, about ${megabytes(p.extraBytes)}." else null
+    return when {
+        p.total == 0 -> OfflineStatus(OfflineIcon.Waiting, "Checking…", canDownload = false)
+        p.saved >= p.total && p.extraBytes == 0L -> OfflineStatus(OfflineIcon.Saved, "All saved · ${megabytes(p.bytes)}", canDownload = false)
+        // The pixel sprites are everything the app needs offline; a re-check of old 404s runs unseen.
+        p.saved >= p.total -> OfflineStatus(OfflineIcon.Saved, "Pixel sprites saved · ${megabytes(p.bytes)}", canDownload = !p.running, note)
+        p.running -> OfflineStatus(OfflineIcon.Downloading, "Downloading · ${p.saved} of ${p.total}", canDownload = false)
+        else -> OfflineStatus(OfflineIcon.Waiting, "${p.saved} of ${p.total} saved · ${megabytes(p.bytes)}", canDownload = true, note)
+    }
 }
 
 /** Whole megabytes, rounded up so a few saved pictures never read "0 MB". */

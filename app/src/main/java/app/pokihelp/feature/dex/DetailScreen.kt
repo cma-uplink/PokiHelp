@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.TitleSp
 import app.pokihelp.core.designsystem.scaledBy
@@ -314,6 +315,7 @@ private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
         StatusBadge(state.species.isUpcoming)
+        if (state.species.isUpcoming) NotInChampionsNote()
         ShinyToggle(state, actions, c)
     }
 
