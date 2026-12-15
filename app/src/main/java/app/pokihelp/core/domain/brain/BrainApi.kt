@@ -98,7 +98,7 @@ enum class FitLevel(val label: String, val min: Double) { STRONG("Strong", 75.0)
 
 enum class PlanJob(val label: String) {
     CHOSEN("Your pick"), SETTER("Setter"), BACKUP_SETTER("Backup setter"), PROTECTOR("Protects the setter"), ATTACKER("Attacker"),
-    COVER("Covers a weakness"), INDEPENDENT("Works without it"), SUPPORT("Support"),
+    COVER("Covers a weakness"), INDEPENDENT("Works without it"), SPEED("Speed support"), SUPPORT("Support"),
 }
 
 /** The plan team next to the best overall six: at most 3 [lines], and the species ids swapped. */

@@ -116,6 +116,9 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         else -> plan.weather != null && plan.weather in m.sets
     }
 
+    /** A setter that would knock itself out. Never proposed; a build the user saved keeps its moves. */
+    fun throwsItselfAway(m: Member): Boolean = plan.needsSetter && sets(m) && m.moveIds.any { it in SELF_KO_MOVES }
+
     /** Brings a weather that would replace the plan's. */
     fun clashes(m: Member): Boolean = plan.weather != null && FIELD_SETTER_ABILITIES[m.ability]?.let { it.weather && it != plan.weather } == true
 

@@ -149,6 +149,39 @@ class BestSixPlanTest {
         assertTrue(seen > 0)
     }
 
+    @Test fun settersNeverKnockThemselvesOutUnlessTheUserSavedIt() {
+        val ids = listOf("torkoal", "venusaur", "hatterene", "gengar", "metagross", "froslass", "abomasnow", "hippowdon", "pelipper", "incineroar", "garchomp", "charizard")
+        val b = fresh(owned = ids.map { OwnedEntry(it) })
+        for (plan in plans.filter { it.needsSetter }) for (must in listOf(emptySet(), ids.filter { id -> b.judge(plan).setterWays(data.speciesById.getValue(id)).isNotEmpty() }.take(3).toSet())) {
+            val t = b.bestSix(BestSixOptions(plan = plan, mustInclude = must, budgetMs = 60_000))
+            t.slots.map { b.member(it)!! }.filter(b.judge(plan)::sets).forEach { m -> assertTrue("$plan ${m.id} ${m.moveIds}", m.moveIds.none { it in SELF_KO_MOVES }) }
+        }
+        // Torkoal's best attack is Eruption, so its nature never lowers Sp. Atk.
+        b.bestSix(BestSixOptions(plan = TeamPlan.SUN, mustInclude = setOf("torkoal"), budgetMs = 60_000)).slots.single { it.speciesId == "torkoal" }
+            .let { if ("eruption" in it.moves) assertTrue("${it.nature}", it.nature.minus != app.pokihelp.core.domain.Stat.SPA) }
+        // Nor does the Pokémon a team is built around.
+        assertTrue(run(TeamPlan.AROUND, b, "torkoal").slots.single { it.speciesId == "torkoal" }.moves.none { it in SELF_KO_MOVES })
+        // A saved build keeps its moves.
+        val mine = mon("torkoal", "eruption", "selfdestruct", "protect", "bodypress", ability = "drought", item = "heatrock")
+        val saved = fresh(owned = ids.drop(1).filter { it != "charizard" }.map { OwnedEntry(it) } + OwnedEntry("torkoal", listOf(OwnedBuild("t", "Mine", mine))))
+        val t = saved.bestSix(BestSixOptions(plan = TeamPlan.SUN, budgetMs = 60_000))
+        val torkoal = t.members.single { it.candidate.speciesId == "torkoal" }.candidate
+        if (torkoal.source == BuildSource.OWNED_BUILD) assertTrue("selfdestruct" in torkoal.slot.moves) else assertTrue("selfdestruct" !in torkoal.slot.moves)
+        assertEquals(mine, cleanBuild(data, mine).first) // never edited
+    }
+
+    @Test fun everyJobLabelIsBackedByItsReason() {
+        val sun = fresh(owned = listOf("torkoal", "venusaur", "hatterene", "farigiraf", "camerupt", "gengar", "charizard", "garchomp", "whimsicott", "sylveon", "incineroar", "corviknight", "tyranitar", "kingambit").map { OwnedEntry(it) })
+            .bestSix(BestSixOptions(plan = TeamPlan.SUN, budgetMs = 60_000))
+        sun.members.firstOrNull { it.candidate.speciesId == "whimsicott" && "tailwind" in it.candidate.slot.moves }?.let { assertEquals(PlanJob.SPEED, sun.plan!!.jobs[it.slotIndex]) }
+        for (t in results.values + sun) t.members.forEach { p ->
+            val job = t.plan!!.jobs[p.slotIndex]
+            val keys = p.reasons.map { it.key }
+            val needs = PlanWriter.JOB_REASON[job]
+            if (needs != null) assertEquals("${t.plan!!.plan} ${p.candidate.speciesId} $job ${p.reasons.map { it.text }}", needs, keys.first())
+        }
+    }
+
     @Test fun reasonsMatchTheFacts() {
         val t = results.getValue(TeamPlan.TAILWIND)
         val judge = brain.judge(TeamPlan.TAILWIND)

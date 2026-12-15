@@ -66,7 +66,10 @@ class BestSix(private val brain: DefaultTeamBrain) {
             for (x in extra) { if (nums.size >= TEAM_SIZE) break; if (nums.add(x.num)) pool += x }
         }
         onProgress(0.3f)
-        if (judge != null) pool += planEntries(judge, pool, notOwned, mustInclude, checkCancel)
+        if (judge != null) {
+            pool += planEntries(judge, pool, notOwned, mustInclude, checkCancel)
+            pool.removeAll { it.e.candidate.source == BuildSource.PROPOSED && judge.throwsItselfAway(it.m) }
+        }
         // What the plan's result is compared with; kept by the brain, so only the first plan of a pool pays for it.
         val overall = if (judge == null) null else brain.overall(options, checkCancel)
         deadline = System.nanoTime() + options.budgetMs * 1_000_000
@@ -170,7 +173,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         if (judge == null || overall == null) return top
         val six = overall.slots.map { brain.member(it) ?: return top }
         val least = judge.fit(six)
-        if (judge.fit(top.members) >= least || needsSetter && six.none(judge::sets)) return top
+        if (judge.fit(top.members) >= least || needsSetter && (six.none(judge::sets) || six.any(judge::throwsItselfAway))) return top
         return teams.filter { judge.fit(it.members) >= least }.maxByOrNull(::value) ?: Finished(emptyList(), overall.slots, six, overall.score, overall.members)
     }
 
@@ -185,7 +188,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) return@map c.slot
             val others = members.filterIndexed { j, _ -> j != i }
-            if (judge == null) return@map brain.builds.propose(slotWithSpecies(TeamSlot(), team[i].m.species), others).slot.also { s -> brain.member(s)?.let { members[i] = it } }
+            if (judge == null) return@map brain.builds.propose(slotWithSpecies(TeamSlot(), team[i].m.species), others, brain.builds.needs(others, plan)).slot.also { s -> brain.member(s)?.let { members[i] = it } }
             // A plan build is only traded for one made among these teammates when the plan is no worse for it.
             val s = planBuild(team[i].m.species, judge, others, team[i].way, team[i].m.form.megaItem)
             val m = brain.member(s)!!

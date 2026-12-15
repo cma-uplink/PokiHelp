@@ -46,11 +46,18 @@ class TeamNeeds(
     val physicalThreats = threats.count { it.physical }
     val spreadThreats = threats.count { it.spreadMoves.isNotEmpty() }
 
+    /** Whether a build with this ability and these moves sets the plan up. */
+    fun setsPlan(ability: String?, form: Species, moves: List<String>): Boolean = when (plan) {
+        TeamPlan.TRICK_ROOM -> "trickroom" in moves
+        TeamPlan.TAILWIND -> "tailwind" in moves
+        else -> plan.weather != null && (plan.weather == FIELD_SETTER_ABILITIES[if (form.isMega) form.abilities.slot0 else ability] || moves.any { FIELD_SETTER_MOVES[it] == plan.weather })
+    }
+
     /** A plan member too slow to race: Speed SP would buy it nothing (Tailwind does reward them). */
     fun slowBuild(spe: Int): Boolean = (plan.weather != null || plan == TeamPlan.ATTACK) && spe <= PLAN_SLOW_SPEED
 
     /** Whether a member with base Speed [spe] is built for a slow team. A plan decides it; today's teams go slow from two slow members. */
-    fun trTeam(spe: Int): Boolean = if (plan == TeamPlan.OVERALL) trSetter || slowOthers + (if (spe <= SLOW_BASE_SPEED) 1 else 0) >= 2 else trSetter
+    fun trTeam(spe: Int): Boolean = if (plan == TeamPlan.OVERALL || plan == TeamPlan.AROUND) trSetter || slowOthers + (if (spe <= SLOW_BASE_SPEED) 1 else 0) >= 2 else trSetter
 }
 
 /** Extra move value of [SOFTEN_MOVES] in the bulky plan. */
@@ -107,7 +114,11 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val firstAbility = chooseAbility(species, form, known.mapTo(HashSet()) { it.id }, needs, slot).first
         val moves = needs.plan.weather?.let { w -> known.map { inWeather(it, form, firstAbility, w) } } ?: known
         val trTeam = needs.trTeam(form.baseStats.spe)
-        val picks = pickMoves(form, firstAbility, moves, needs, trTeam, forced)
+        val first = pickMoves(form, firstAbility, moves, needs, trTeam, forced)
+        val kept = needs.plan == TeamPlan.AROUND || needs.setsPlan(firstAbility, form, first.map { it.move.id }) // the team is built on it staying
+        val picks = if (kept && first.any { it.move.id in SELF_KO_MOVES }) {
+            pickMoves(form, firstAbility, moves.filter { it.id !in SELF_KO_MOVES }, needs, trTeam, forced)
+        } else first
         val (ability, abilityReasons) = chooseAbility(species, form, picks.mapTo(HashSet()) { it.move.id }, needs, slot)
         val attacks = picks.map { it.move }.filter { it.isAttack() }
         val support = attacks.size < 2
@@ -116,8 +127,11 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val tank = support || needs.plan == TeamPlan.BULKY
         val w = needs.plan.weather?.asWeather()
         val slow = needs.slowBuild(form.baseStats.spe) && !(w != null && doublesSpeedIn(battleAbility(slot.copy(ability = ability), form), w))
-        // A plan build picks its nature and Stat Points by the attacks that use its Attack or Sp. Atk (not Body Press, not Explosion).
-        val aimed = if (needs.plan == TeamPlan.OVERALL) attacks else attacks.filter { it.id !in DEF_AS_ATTACK && it.id !in AWKWARD_MOVES }.ifEmpty { attacks }
+        // A plan build raises the stat behind its best attack (not Body Press or Explosion), so Eruption never comes with Adamant.
+        val aimed = if (needs.plan == TeamPlan.OVERALL) attacks else {
+            val own = attacks.filter { it.id !in DEF_AS_ATTACK && it.id !in AWKWARD_MOVES }.ifEmpty { attacks }
+            own.filter { it.category == own.first().category }
+        }
         val (nature, natureReasons) = chooseNature(form, picks.map { it.move }, aimed, tank, trMember, needs, slow)
         val (sp, spReasons, target) = chooseSp(form, nature, aimed, tank, trMember, needs, slow)
         val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { picks.getOrNull(it)?.move?.id })

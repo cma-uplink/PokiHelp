@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.damage.doublesSpeedIn
@@ -56,7 +57,7 @@ internal class PlanWriter(
             val bad = badFor(s)
             if (bad.isEmpty()) "${s.name} loses to none of the $top top threats" else "Partners beat ${bad.count { k -> facts.any { it.m !== s && it.off[k].value >= 1.0 } }} of the ${bad.size} top threats ${s.name} doesn't"
         }.orEmpty()
-        else -> "${setters.size} Pokémon ${if (setters.size == 1) "sets" else "set"} $name up, and ${n(gainers.size, "attacker gains", "attackers gain")} from it"
+        else -> "${setters.size} Pokémon ${if (setters.size == 1) "sets" else "set"} $name up, and ${gainers.size} ${if (gainers.size == 1) "gains" else "gain"} from it"
     }
 
     private fun payoff(): String? {
@@ -159,6 +160,7 @@ internal class PlanWriter(
             f === setter -> PlanJob.SETTER
             f.setter > 0 -> PlanJob.BACKUP_SETTER
             plan.needsSetter && f === protector -> PlanJob.PROTECTOR
+            speedMove(f.m) != null && f.powerOn < hit -> PlanJob.SPEED
             f.gain >= GAINS && f.attacker -> PlanJob.ATTACKER
             plan.needsSetter && f.protects > 0 -> PlanJob.PROTECTOR
             plan == TeamPlan.BULKY && judge.softens(f.m) -> PlanJob.SUPPORT
@@ -169,6 +171,9 @@ internal class PlanWriter(
             else -> PlanJob.SUPPORT
         }
     }
+
+    /** What an average attacker here does to a top threat: a Speed move on a weaker hitter is its main reason to be here. */
+    private val hit = facts.filter { it.attacker }.map { it.powerOn }.ifEmpty { listOf(0.0) }.average()
 
     /** Taking it out leaves the team weaker to a type. */
     private fun covers(i: Int): Boolean {
@@ -232,14 +237,24 @@ internal class PlanWriter(
         /** From here on a member is said to gain from the plan. */
         const val GAINS = 0.25
 
+        /** The reason that stands behind a job label. */
+        val JOB_REASON = mapOf(
+            PlanJob.SETTER to "plan:set", PlanJob.BACKUP_SETTER to "plan:set", PlanJob.PROTECTOR to "plan:protect", PlanJob.SPEED to "plan:speedteam",
+            PlanJob.COVER to "plan:cover", PlanJob.INDEPENDENT to "plan:wins",
+        )
+
         /** The plan's own numbers first, then what the member adds to the team; at most three per member. */
         fun pickReasons(brain: DefaultTeamBrain, report: PlanReport, members: List<Member>, picks: List<MemberPick>): List<MemberPick> {
             val judge = brain.judge(report.plan)
             return picks.mapIndexed { i, p ->
-                val own = listOfNotNull(changeNote(brain, p.candidate)) + planReasons(brain, judge, report, judge.facts(members[i]), report.jobs[i])
+                val cover = coverReason(members, i)
+                val job = report.jobs[i]
+                // The reason behind the job label always comes first.
+                val own = (listOfNotNull(cover.takeIf { job == PlanJob.COVER }, changeNote(brain, p.candidate)) + planReasons(brain, judge, report, judge.facts(members[i]), job))
+                    .sortedBy { if (it.key == JOB_REASON[job]) 0 else 1 }
                 // What it costs the team is said once, under "Watch out for".
                 val rest = p.reasons.filter { r -> r.key != "solo:bst" && !r.key.startsWith("weak:") && (r.tone == Tone.GOOD || r.tone == Tone.INFO) }
-                p.copy(reasons = (own + listOfNotNull(coverReason(members, i)) + rest).distinctBy { it.text }.take(3).ifEmpty { p.reasons })
+                p.copy(reasons = (own + listOfNotNull(cover) + rest).distinctBy { it.text }.take(3).ifEmpty { p.reasons })
             }
         }
 
@@ -251,6 +266,9 @@ internal class PlanWriter(
             val who = if (weak.size <= 2) weak.joinToString(" and ") { it.name } else "${weak.size} teammates"
             return Reason("plan:cover", "${if (members[i].takes[t] == 0.0) "Immune to" else "Resists"} ${ALL_TYPES[t]}, which $who ${if (weak.size == 1) "is" else "are"} weak to", 0.0, Tone.GOOD)
         }
+
+        /** A move that speeds the team up or slows both foes down. */
+        private fun speedMove(m: Member): Move? = m.moves.firstOrNull { it.id == "tailwind" } ?: m.moves.firstOrNull { it.id == "icywind" || it.id == "electroweb" }
 
         private fun planReasons(brain: DefaultTeamBrain, judge: PlanJudge, report: PlanReport, f: PlanFacts, job: PlanJob): List<Reason> = buildList {
             val plan = report.plan
@@ -264,6 +282,8 @@ internal class PlanWriter(
                 else if (top > 0) good("set", "Survives one hit from ${f.survives(1)} of $top top threats while it sets $name")
             }
             if (job == PlanJob.PROTECTOR) good("protect", (if (FAKE_OUT in f.m.moveIds) "Fake Out keeps one foe off" else "${f.m.moves.first { it.id in REDIRECT_MOVES }.name} pulls attacks away from") + " ${report.setterName ?: "the setter"} for a turn")
+            if (job == PlanJob.SPEED) speedMove(f.m)?.let { good("speedteam", if (it.id == "tailwind") "Tailwind doubles the whole team's Speed for 4 turns" else "${it.name} slows both foes") }
+            if (job == PlanJob.SUPPORT && judge.softens(f.m)) good("soften", (if (f.m.ability == INTIMIDATE) "Intimidate lowers both foes' Attack" else "${f.m.moves.first { it.id in SOFTEN_MOVES || it.id in SCREEN_MOVES || it.id in REDIRECT_MOVES }.name} makes their hits easier to take"))
             if (f.gain >= GAINS && plan.weather == null) good("first", "In $name it moves before ${f.firstOn} of $foes meta Pokémon (${f.firstOff} without)")
             if (plan.weather != null) {
                 if (doublesSpeedIn(f.m.ability, plan.weather.asWeather()!!)) good("speed", "${ability()} doubles its Speed in $name: moves before ${f.firstOn} of $foes meta Pokémon (${f.firstOff} without)")
@@ -283,7 +303,7 @@ internal class PlanWriter(
             return Reason("plan:change", "Change your saved build: " + changes(mine, c.slot, data.movesById::get, data.abilitiesById::get), 0.0, Tone.INFO)
         }
 
-        private fun changes(from: TeamSlot, to: TeamSlot, move: (String) -> app.pokihelp.core.data.Move?, ability: (String) -> app.pokihelp.core.data.Ability?): String = buildList {
+        private fun changes(from: TeamSlot, to: TeamSlot, move: (String) -> Move?, ability: (String) -> app.pokihelp.core.data.Ability?): String = buildList {
             val added = to.moves.filterNotNull().filter { it !in from.moves }.mapNotNull { move(it)?.name }
             if (added.isNotEmpty()) add("add ${added.joinToString(", ")}")
             if (from.nature != to.nature) add("${to.nature.displayName} nature")

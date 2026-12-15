@@ -232,7 +232,7 @@ fun swapLine(added: List<String>, removed: List<String>): String = when {
 @Composable
 internal fun JobTag(job: PlanJob) = StatusTag(
     job.label,
-    when (job) { PlanJob.SETTER, PlanJob.BACKUP_SETTER -> PixelIcons.sparkle; PlanJob.CHOSEN -> PixelIcons.star; else -> PixelIcons.check },
+    when (job) { PlanJob.SETTER, PlanJob.BACKUP_SETTER -> PixelIcons.sparkle; PlanJob.CHOSEN -> PixelIcons.star; PlanJob.SPEED -> PixelIcons.bolt; else -> PixelIcons.check },
     if (job == PlanJob.SETTER || job == PlanJob.CHOSEN) StatusTone.GOOD else StatusTone.NEUTRAL,
 )
 
@@ -260,7 +260,7 @@ private val SAMPLE_READY = mapOf(
 )
 
 private val SAMPLE_REPORT = PlanReport(
-    TeamPlan.TRICK_ROOM, 89.0, "2 Pokémon set Trick Room up, and 5 attackers gain from it", null,
+    TeamPlan.TRICK_ROOM, 89.0, "2 Pokémon set Trick Room up, and 5 gain from it", null,
     listOf(
         "Lead Gengar and Incineroar. Incineroar's Fake Out stops one foe on the turn Trick Room goes up.",
         "Then Sylveon moves before 30 of 33 meta Pokémon, up from 3 without Trick Room.",
