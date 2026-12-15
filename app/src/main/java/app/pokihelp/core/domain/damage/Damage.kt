@@ -9,10 +9,13 @@ import kotlinx.serialization.Serializable
 enum class Weather { NONE, SUN, RAIN, SAND, SNOW }
 enum class Terrain { NONE, GRASSY, ELECTRIC, PSYCHIC, MISTY }
 
-/** Non-volatile status. Toxic counts as poison: the calc does not track turns. */
+/** Non-volatile status. [TOXIC] (badly poisoned) counts as poison everywhere: the calc does not track turns. */
 @Serializable
 enum class Status(val label: String) {
-    NONE("Healthy"), BURN("Burned"), POISON("Poisoned"), PARALYSIS("Paralyzed"), SLEEP("Asleep"), FREEZE("Frozen");
+    NONE("Healthy"), BURN("Burned"), POISON("Poisoned"), TOXIC("Badly poisoned"), PARALYSIS("Paralyzed"), SLEEP("Asleep"), FREEZE("Frozen");
+
+    /** Poisoned or badly poisoned (Merciless, Toxic Boost, Venoshock, Barb Barrage, Facade). */
+    val poisoned: Boolean get() = this == POISON || this == TOXIC
 }
 
 data class Battler(
@@ -137,7 +140,7 @@ fun calcDamage(
     val groundedAtk = isGrounded(attacker, atkAbility, attacker.item)
     val megaSol = atkAbility == "megasol"
 
-    val crit = (field.crit || move.willCrit || atkAbility == "merciless" && defender.status == Status.POISON) &&
+    val crit = (field.crit || move.willCrit || atkAbility == "merciless" && defender.status.poisoned) &&
         defAbility !in setOf("battlearmor", "shellarmor")
 
     // Type: -ate abilities turn Normal moves (not Weather Ball or Terrain Pulse), Liquid Voice turns sound moves into Water.
@@ -211,7 +214,7 @@ fun calcDamage(
             atkAbility == "strongjaw" && move.has("bite") || atkAbility == "steelyspirit" && type == "Steel" ||
             atkAbility == "sharpness" && move.has("slicing") -> bp.add(6144, atkAbility)
         // Champions: Toxic Boost doubles base power (Showdown champions mod).
-        atkAbility == "toxicboost" && attacker.status == Status.POISON && physical -> bp.add(8192, atkAbility)
+        atkAbility == "toxicboost" && attacker.status.poisoned && physical -> bp.add(8192, atkAbility)
         atkAbility == "flareboost" && attacker.burned && !physical -> bp.add(6144, atkAbility)
     }
     val aura = "${type.lowercase()}aura"
