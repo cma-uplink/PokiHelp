@@ -11,6 +11,7 @@
 - Damage Calc: "Badly poisoned" (Toxic) is a status choice, counted like poison (Toxic Boost, Merciless, Venoshock, Barb Barrage, Facade, Guts).
 - Type chart redesign: pick one or two types from a compact grid to get clean ×4 / ×2 / ½ / ¼ / ×0 rows, and below it the full 18×18 chart. The chart pans sideways with its labels fixed in place, and tapping a cell, row or column traces it.
 - Matchup finder reads as a question: "Show Pokémon that [resist / are immune to / are weak to] all of: [types]". Results are grouped by how well each Pokémon matches, and each one says why ("Levitate: immune to Ground"). There is an "Owned first" option and a help button on both screens.
+- Stat tiers: tap a Pokémon to open its page, hold it to compare it as You. Types are picked in a sheet. Your Pokémon shows as a slim row, and each row shows how far ahead or behind yours is (+12 / -5). On Speed: weather (doubling Swift Swim, Chlorophyll, Sand Rush and Slush Rush users), Tailwind, Trick Room, Choice Scarf, paralysis and stages, plus "Outspeeds X% of the top 50" from the ladder usage.
 - Team sheet: print a team as a tournament-style team list (open sheet, or full with nature and Stat Points), with an optional cheat sheet page of speed tiers and key calcs against the most used Pokémon. Save it as a PDF, save page 1 as a picture or share it. Open it from a team's Pro tools card or the Pro tools hub.
 
 ## 0.12.0
