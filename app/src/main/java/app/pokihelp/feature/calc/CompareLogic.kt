@@ -76,9 +76,6 @@ private fun chance(p: Double): String = when {
     else -> one((p * 100).coerceIn(0.1, 99.9)).removeSuffix(".0") + "%"
 }
 
-/** "2HKO", "62.5% 2HKO", "no KO" (nothing within the calc's look-ahead or no effect). */
-private fun koWords(ko: KoResult?) = if (ko == null) "no KO" else badgeText(ko)
-
 /** Average damage of one use, in % of max HP, from the calc's own rolls and hit odds; [misses] also counts accuracy. */
 fun MoveDamage.expectedPercent(misses: Boolean = false): Double {
     if (effectiveness == 0.0) return 0.0
@@ -92,106 +89,126 @@ private const val SAME_CHANCE = 0.0005
 /** The first number of uses where [x]'s KO chance is ahead of [y]'s; null when it never is. */
 private fun leadsAt(x: List<Double>, y: List<Double>): Int? = x.indices.firstOrNull { x[it] - y[it] > SAME_CHANCE }?.plus(1)
 
-private val CompareColumn.missPercent: Int get() = if (immune) 0 else 100 - (damage.accuracy ?: 100)
+/** Who is ahead on KO chance first ([at] uses), and from how many uses the other side is ahead ([otherAt]; null: never). */
+private class KoLead(val side: CompareColumn, val at: Int, val otherAt: Int?)
 
-/** "misses 30% of the time", or for moves that roll accuracy on every hit "can miss each hit (10%)". */
-private fun missWords(c: CompareColumn) = if (c.damage.multiAccuracy) "can miss each hit (${c.missPercent}%)" else "misses ${c.missPercent}% of the time"
-
-/** What [c] can do by [n] uses: "always KOs in 2", "KOs in 2 if it hits", or "is likelier to KO in 2". */
-private fun laterKo(c: CompareColumn, n: Int) = when {
-    c.curve[n - 1] < SURE_KO -> "is likelier to KO in $n"
-    c.missPercent > 0 -> "KOs in $n if it hits"
-    else -> "always KOs in $n"
+private fun koLead(a: CompareColumn, b: CompareColumn, curve: (CompareColumn) -> List<Double>): KoLead? {
+    val x = leadsAt(curve(a), curve(b))
+    val y = leadsAt(curve(b), curve(a))
+    return if (x == null && y == null) null else if (y == null || x != null && x < y) KoLead(a, x!!, y) else KoLead(b, y, x)
 }
 
-/** "has a 7.8% chance to KO in 2", or [laterKo] when it is certain. */
-private fun koFact(c: CompareColumn, n: Int) =
-    if (c.curve[n - 1] < SURE_KO) "has a ${chance(c.curve[n - 1])} chance to KO in $n" else laterKo(c, n)
+/** Who does more damage per use on average, counting misses or not; null when it reads the same (under 0.1% of HP). */
+private fun harder(a: CompareColumn, b: CompareColumn, misses: Boolean): CompareColumn? {
+    val gap = b.damage.expectedPercent(misses) - a.damage.expectedPercent(misses)
+    return if (Math.abs(gap) < 0.05) null else if (gap > 0) b else a
+}
+
+private val CompareColumn.missPercent: Int get() = if (immune) 0 else 100 - (damage.accuracy ?: 100)
+
+/** "misses 30% of the time", or for moves that roll accuracy on every hit "each hit can miss (10% chance)". */
+private fun missWords(c: CompareColumn) = if (c.damage.multiAccuracy) "each hit can miss (${c.missPercent}% chance)" else "misses ${c.missPercent}% of the time"
+
+/** A move is used, not "hit", so a move with several hits never reads wrong. */
+private fun uses(n: Int) = if (n == 1) "1 use" else "$n uses"
+
+/** "2HKO", "64% 3HKO", "no KO" from a KO curve, skipping chances too small to show. */
+private fun koWords(curve: List<Double>): String =
+    curve.indexOfFirst { it > SAME_CHANCE }.let { i -> if (i < 0) "no KO" else badgeText(KoResult(i + 1, if (curve[i] >= SURE_KO) 1.0 else curve[i])) }
 
 /**
- * The plain-words verdict, in this order:
+ * The plain-words verdict. Every number and every winner counts misses; a phrase that doesn't says "when it hits" or "when it
+ * lands". In this order:
  * - a move with no effect;
- * - a KO lead at every number of uses: "A KOs faster: 2HKO vs 3HKO", "B is likelier to KO in 2: 62.5% vs 7.8%". When the other
- *   side hits harder it says both, with the odds and, when the calc shows it, the cause ([conflictReason]). When counting misses
- *   ends that lead, no side wins: "B KOs faster when it hits, but misses 30% of the time";
- * - each side ahead at a different number of uses: "A has a 10% chance to KO in 2, but B always KOs in 3";
- * - the same KO: the average damage decides, as a share of [defender]'s HP.
+ * - a KO lead that misses undo: "B KOs faster when it hits, but misses 30% of the time", no winner;
+ * - a KO lead at every number of uses: "A KOs faster: 2HKO vs 3HKO", "B is likelier to KO in 2 uses: 64% vs 40%". When the other
+ *   side hits harder it says both, with the odds and, when the calc shows it, the cause ([conflictReason]), and no winner;
+ * - each side ahead at a different number of uses: "A has a 10% chance to KO in 2 uses, but B always KOs in 3 uses";
+ * - the same KO chances: the average damage decides, as a share of [defender]'s HP.
  * [sitrus]: the defender holds a Sitrus Berry. [checkCancel] runs before every extra KO calc.
  */
 fun compareVerdict(a: CompareColumn, b: CompareColumn, sitrus: Boolean, defender: String, checkCancel: () -> Unit = {}): CompareVerdict {
     if (a.immune && b.immune) return CompareVerdict("Neither move has any effect on $defender", CompareWinner.SAME)
     if (a.immune) return CompareVerdict("A has no effect on $defender", CompareWinner.B, missNotes(b))
     if (b.immune) return CompareVerdict("B has no effect on $defender", CompareWinner.A, missNotes(a))
-    fun winner(c: CompareColumn) = if (c === a) CompareWinner.A else CompareWinner.B
-    val gap = b.damage.expectedPercent() - a.damage.expectedPercent()
-    val harder = if (Math.abs(gap) < 0.05) null else if (gap > 0) b else a // under the 0.1% shown: the same
-    val aLeads = leadsAt(a.curve, b.curve)
-    val bLeads = leadsAt(b.curve, a.curve)
-    if (aLeads == null && bLeads == null) return damageVerdict(a, b, harder, defender)
+    fun other(c: CompareColumn) = if (c === a) b else a
+    val real = koLead(a, b) { it.missCurve } ?: return damageVerdict(a, b, defender)
+    val ifHits = koLead(a, b) { it.curve }?.takeIf { it.otherAt == null } // ahead at every number of uses, or nothing
 
-    val win = if (bLeads == null || aLeads != null && aLeads < bLeads) a else b
-    val lose = if (win === a) b else a
-    val n = (if (win === a) aLeads else bLeads)!!
-    val loseLeads = if (win === a) bLeads else aLeads
-    val p = win.curve[n - 1]
-    val q = lose.curve[n - 1]
-    val odds = if (q > SAME_CHANCE) " (${lose.label}: ${chance(q)})" else ""
-    if (loseLeads != null) { // the curves cross: each side is ahead at some point
-        if (harder === lose) return CompareVerdict(
-            "${lose.label} hits harder, but ${win.label} ${koFact(win, n)}$odds", CompareWinner.SAME, listOf("${lose.label} ${laterKo(lose, loseLeads)}.") + missNotes(a, b),
-        )
-        return CompareVerdict("${win.label} ${koFact(win, n)}, but ${lose.label} ${laterKo(lose, loseLeads)}", CompareWinner.SAME, missNotes(a, b))
-    }
-    val sure = p >= SURE_KO && q <= SAME_CHANCE
-    val loseWithMisses = leadsAt(lose.missCurve, win.missCurve)
-    if (loseWithMisses != null) { // only [win]'s misses can do this
-        val text = "${win.label} ${if (sure) "KOs faster" else "is likelier to KO in $n"} when it hits, but ${missWords(win)}"
-        val other = when {
-            leadsAt(win.missCurve, lose.missCurve) == null -> "Counting misses, ${lose.label} is likelier to KO."
-            lose.missCurve[loseWithMisses - 1] >= SURE_KO -> "${lose.label} always KOs in $loseWithMisses."
-            else -> "Counting misses, ${lose.label} is likelier to KO in $loseWithMisses."
-        }
-        return CompareVerdict(text, CompareWinner.SAME, listOf(other) + missNotes(lose))
-    }
-    if (harder === lose) return CompareVerdict(
-        "${lose.label} hits harder, but ${win.label} ${koFact(win, n)}$odds", CompareWinner.SAME,
-        listOfNotNull(conflictReason(win, lose, sitrus, checkCancel)?.let { "$it." }) + missNotes(a, b),
-    )
-    val text = if (sure) "${win.label} KOs faster: ${koWords(win.ko)} vs ${koWords(lose.ko)}" else "${win.label} is likelier to KO in $n: ${chance(p)} vs ${chance(q)}"
-    return CompareVerdict(text, winner(win), missNotes(a, b))
-}
-
-/** The same KO on both sides: who does more on average, by how much of [defender]'s HP, and whether misses undo it. */
-private fun damageVerdict(a: CompareColumn, b: CompareColumn, harder: CompareColumn?, defender: String): CompareVerdict {
-    if (harder == null) {
-        val risky = listOf(a, b).maxBy { it.missPercent }.takeIf { a.missPercent != b.missPercent }
-        if (risky != null) return CompareVerdict("Same damage, but ${risky.label} ${missWords(risky)}", if (risky === a) CompareWinner.B else CompareWinner.A)
-        val alike = Math.abs(a.damage.minPercent - b.damage.minPercent) < 0.05 && Math.abs(a.damage.maxPercent - b.damage.maxPercent) < 0.05
-        return CompareVerdict(if (alike) "Same damage" else "Same damage on average", CompareWinner.SAME, missNotes(a, b))
-    }
-    val other = if (harder === a) b else a
-    val lo = harder.damage.minPercent - other.damage.minPercent
-    val hi = harder.damage.maxPercent - other.damage.maxPercent
-    // Ahead at both ends: the range. Else (roll widths or hit counts differ) the gap between the two averages.
-    val both = lo >= 0.05 && hi >= 0.05
-    val (x, y) = listOf(lo, hi).sorted()
-    val mean = harder.damage.expectedPercent() - other.damage.expectedPercent()
-    val more = "${if (!both) one(mean) else if (one(x) == one(y)) one(x) else "${one(x)}–${one(y)}"}% more of $defender's HP"
-    val average = if (both) "" else " on average"
-    val who = if (harder === a) CompareWinner.A else CompareWinner.B
-    if (harder.missPercent > other.missPercent) {
-        val stillAhead = harder.damage.expectedPercent(misses = true) > other.damage.expectedPercent(misses = true)
+    if (ifHits != null && (real.side !== ifHits.side || real.otherAt != null)) { // only this side's own misses can do that
+        val risky = ifHits.side
+        val safe = other(risky)
+        val sure = risky.curve[ifHits.at - 1] >= SURE_KO && safe.curve[ifHits.at - 1] <= SAME_CHANCE
+        val at = if (real.side === safe) real.at else real.otherAt!!
+        val p = safe.missCurve[at - 1]
+        val versus = if (real.otherAt == null) ": ${chance(p)} vs ${chance(risky.missCurve[at - 1])}" else ""
         return CompareVerdict(
-            "${harder.label} hits harder$average, but ${missWords(harder)}", if (stillAhead) who else CompareWinner.SAME,
-            listOf("When it hits: $more.") + missNotes(other),
+            "${risky.label} ${if (sure) "KOs faster" else "is likelier to KO in ${uses(ifHits.at)}"} when it hits, but ${missWords(risky)}", CompareWinner.SAME,
+            listOf(if (p >= SURE_KO) "${safe.label} always KOs in ${uses(at)}." else "Counting misses, ${safe.label} is likelier to KO in ${uses(at)}$versus.") + missNotes(safe),
         )
     }
-    return CompareVerdict("${harder.label} hits harder$average: $more", who, missNotes(a, b))
+
+    val win = real.side
+    val lose = other(win)
+    val n = real.at
+    val p = win.missCurve[n - 1]
+    val q = lose.missCurve[n - 1]
+    val fact = if (p >= SURE_KO) "always KOs in ${uses(n)}" else "has a ${chance(p)} chance to KO in ${uses(n)}"
+    val later = real.otherAt?.let { "${lose.label} ${if (lose.missCurve[it - 1] >= SURE_KO) "always KOs" else "is likelier to KO"} in ${uses(it)}" }
+    if (harder(a, b, misses = false) === lose) {
+        val hits = if (harder(a, b, misses = true) === lose) "hits harder" else "hits harder when it lands"
+        val odds = if (q > SAME_CHANCE) " (${lose.label}: ${chance(q)})" else ""
+        // The cause is about what hits do, so it only explains a lead that is there without misses too.
+        val why = if (later == null && ifHits != null) conflictReason(win, lose, sitrus, checkCancel) else null
+        return CompareVerdict("${lose.label} $hits, but ${win.label} $fact$odds", CompareWinner.SAME, listOfNotNull(later ?: why).map { "$it." } + missNotes(a, b))
+    }
+    if (later != null) return CompareVerdict("${win.label} $fact, but $later", CompareWinner.SAME, missNotes(a, b))
+    val text = if (p >= SURE_KO && q <= SAME_CHANCE) "${win.label} KOs faster: ${badgeText(KoResult(n, 1.0))} vs ${koWords(lose.missCurve)}"
+    else "${win.label} is likelier to KO in ${uses(n)}: ${chance(p)} vs ${chance(q)}"
+    return CompareVerdict(text, if (win === a) CompareWinner.A else CompareWinner.B, missNotes(a, b))
 }
 
-/** "A misses 10% of the time, B misses 30% of the time." for the columns that can miss; empty when none can. */
-private fun missNotes(vararg columns: CompareColumn): List<String> =
-    columns.filter { it.missPercent > 0 }.joinToString(", ") { "${it.label} ${missWords(it)}" }.takeIf { it.isNotEmpty() }?.let { listOf("$it.") }.orEmpty()
+/** The same KO chances on both sides: who does more on average counting misses, by how much of [defender]'s HP. */
+private fun damageVerdict(a: CompareColumn, b: CompareColumn, defender: String): CompareVerdict {
+    fun winner(c: CompareColumn) = if (c === a) CompareWinner.A else CompareWinner.B
+    fun other(c: CompareColumn) = if (c === a) b else a
+    val hits = harder(a, b, misses = false)
+    val real = harder(a, b, misses = true)
+    if (hits == null) {
+        val alike = Math.abs(a.damage.minPercent - b.damage.minPercent) < 0.05 && Math.abs(a.damage.maxPercent - b.damage.maxPercent) < 0.05
+        val same = if (alike) "Same damage" else "Same damage on average"
+        if (real == null) return CompareVerdict(same, CompareWinner.SAME, missNotes(a, b))
+        return CompareVerdict("$same, but ${other(real).label} ${missWords(other(real))}", winner(real), missNotes(real))
+    }
+    val less = other(hits)
+    val more = "${one(Math.abs(a.damage.expectedPercent(misses = true) - b.damage.expectedPercent(misses = true)))}% more of $defender's HP"
+    if (real !== hits) return CompareVerdict(
+        "${hits.label} hits harder, but ${missWords(hits)}", CompareWinner.SAME,
+        listOf(if (real == null) "Counting misses, both do the same damage on average." else "Counting misses, ${real.label} does $more.") + missNotes(less),
+    )
+    if (hits.missPercent == 0 && less.missPercent == 0) {
+        val lo = hits.damage.minPercent - less.damage.minPercent
+        val hi = hits.damage.maxPercent - less.damage.maxPercent
+        // Ahead at both ends: the range. Else (roll widths or hit counts differ) the gap between the two averages.
+        if (lo < 0.05 || hi < 0.05) return CompareVerdict("${hits.label} hits harder on average: $more", winner(hits))
+        val (x, y) = listOf(lo, hi).sorted()
+        return CompareVerdict("${hits.label} hits harder: ${if (one(x) == one(y)) one(x) else "${one(x)}–${one(y)}"}% more of $defender's HP", winner(hits))
+    }
+    fun kept(c: CompareColumn) = c.damage.expectedPercent(misses = true) / c.damage.expectedPercent()
+    if (kept(hits) < kept(less) - 1e-9) return CompareVerdict(
+        "${hits.label} hits harder, but ${missWords(hits)}", winner(hits), listOf("Counting misses, it still does $more.") + missNotes(less),
+    )
+    return CompareVerdict("${hits.label} hits harder, counting misses: $more", winner(hits), missNotes(a, b))
+}
+
+/** "Both miss 20% of the time.", "A misses 10% of the time, B misses 30% of the time."; empty when no column can miss. */
+private fun missNotes(vararg columns: CompareColumn): List<String> {
+    val risky = columns.filter { it.missPercent > 0 }
+    if (risky.isEmpty()) return emptyList()
+    if (risky.size == 2 && risky.none { it.damage.multiAccuracy } && risky[0].missPercent == risky[1].missPercent) return listOf("Both miss ${risky[0].missPercent}% of the time.")
+    val words = risky.joinToString(", ") { if (it.damage.multiAccuracy) "each of ${it.label}'s hits can miss (${it.missPercent}% chance)" else "${it.label} ${missWords(it)}" }
+    return listOf(words.replaceFirstChar { it.uppercase() } + ".")
+}
 
 /** Chance that a one-hit move's first use leaves the target alive at half HP or less, where it eats its Sitrus Berry. */
 private fun sitrusChance(d: MoveDamage): Double = d.rolls.count { d.startHp - it in 1..d.defenderHp / 2 } / d.rolls.size.toDouble()
@@ -331,14 +348,12 @@ fun compareView(data: GameData, inputs: CalcInputs, checkCancel: () -> Unit = {}
     )
 }
 
-/** KO shorthand as TalkBack should say it: "2HKO" is "knocks out in 2 hits", "7.8% 2HKO" a "7.8% chance to knock out in 2 hits". */
+/** KO shorthand as TalkBack should say it: "2HKO" is "knocks out in 2 uses", "7.8% 2HKO" a "7.8% chance to knock out in 2 uses". */
 fun spokenKo(text: String): String {
-    fun hits(n: String) = if (n == "O" || n == "1") "1 hit" else "$n hits"
+    fun count(n: String) = uses(if (n == "O") 1 else n.toInt())
     return text
-        .replace(Regex("([\\d.]+%) ([O\\d])HKO")) { "${it.groupValues[1]} chance to knock out in ${hits(it.groupValues[2])}" }
-        .replace(Regex("([O\\d])HKO")) { "knocks out in ${hits(it.groupValues[1])}" }
-        .replace(Regex("KOs in (\\d)")) { "knocks out in ${hits(it.groupValues[1])}" }
-        .replace(Regex("KO in (\\d)")) { "knock out in ${hits(it.groupValues[1])}" }
+        .replace(Regex("([\\d.]+%) ([O\\d])HKO")) { "${it.groupValues[1]} chance to knock out in ${count(it.groupValues[2])}" }
+        .replace(Regex("([O\\d])HKO")) { "knocks out in ${count(it.groupValues[1])}" }
         .replace("KOs", "knocks out").replace("no KO", "no knockout").replace("KO", "knock out").replace(" vs ", " versus ").replace("–", " to ")
 }
 
@@ -358,6 +373,15 @@ fun diffSpoken(r: DiffRow): String {
 
 /** How much to shrink text whose widest word is [widestPx] so it fits [availablePx]; a little spare for rounding. */
 fun wordScale(widestPx: Int, availablePx: Int): Float = if (widestPx <= availablePx) 1f else availablePx * 0.98f / widestPx
+
+/**
+ * What the card shows in [cardDp] of width. [full]: moves and items in the A and B columns and three buttons in the title row;
+ * else only sprite, name, damage and KO, and two actions. [threeColumns]: the table's labels sit beside their values.
+ */
+data class CompareLayout(val full: Boolean, val threeColumns: Boolean)
+
+/** Both limits grow with the text, so a large font gets the same calm layout as a small screen. */
+fun compareLayout(cardDp: Float, fontScale: Float) = CompareLayout(full = cardDp >= 250 * fontScale, threeColumns = cardDp >= 345 * fontScale)
 
 const val HEADER_SPRITE_DP = 32
 

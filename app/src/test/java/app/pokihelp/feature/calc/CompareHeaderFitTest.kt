@@ -37,4 +37,21 @@ class CompareHeaderFitTest {
         assertTrue(beside("Incineroar", 411, 1f))
         assertFalse(beside("Tatsugiri-Stretchy-Mega", 411, 1f))
     }
+
+    @Test fun smallScreensGetTheShortColumnsAndStackedLabels() {
+        assertEquals(CompareLayout(full = false, threeColumns = false), compareLayout(card(320), 1.3f))
+        assertEquals(CompareLayout(full = true, threeColumns = false), compareLayout(card(360), 1f))
+        assertEquals(CompareLayout(full = true, threeColumns = true), compareLayout(card(411), 1f))
+    }
+
+    /** In both table layouts every ability, item and move keeps its words whole at full size, on common widths. */
+    @Test fun tableWordsKeepTheirSize() {
+        val d = RealData.data
+        val words = (d.abilities.filter { it.champions }.map { it.name } + d.items.map { it.name } + d.moves.map { it.name }).flatMap(::nameWords).distinct()
+        for ((screen, scale) in listOf(360 to 1f, 382 to 1f, 391 to 1f, 411 to 1f)) {
+            val card = card(screen)
+            val cell = if (compareLayout(card, scale).threeColumns) (card - 24) / 2.8f else (card - 12) / 2
+            for (w in words) assertTrue("$w at $screen: ${dp(w, 14f, scale)} of $cell", dp(w, 14f, scale) <= cell)
+        }
+    }
 }

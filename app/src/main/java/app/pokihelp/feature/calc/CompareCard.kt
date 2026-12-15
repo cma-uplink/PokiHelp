@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,17 +38,21 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.HelpSheet
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -63,56 +68,56 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.share.ShareIcons
 
-/** Side by side needs this much width per unit of font scale; below it (320dp at 1.3) A sits above B. */
-private val SIDE_BY_SIDE = 240.dp
-
-/** The same for the table's three columns; below it a row's label sits above its two cells, so long words keep their size. */
-private val THREE_COLUMNS = 330.dp
-
-
-/** The pinned attacker A and the live attacker B against the same defender: two columns, a plain verdict, then what differs. */
+/**
+ * The pinned attacker A and the live attacker B against the same defender, the answer first: verdict, then A and B side by side
+ * at every width, then only what differs. Vertical gaps are [Rhythm]'s.
+ */
 @Composable
 internal fun CompareCard(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier) {
     if (state.inputs.compare == null) return
-    // A newer edit cancels the running calc; the card keeps the last answer meanwhile, so it never blinks.
-    val view by produceState<CompareView?>(null, state.inputs) { actions.compare(state.inputs)?.let { value = it } }
-    view?.let { CompareCardContent(it, actions, modifier) } ?: SkeletonBlock(modifier.fillMaxWidth().height(240.dp))
+    // A newer edit cancels the running calc; the card keeps the last answer meanwhile, so it never blinks or changes height.
+    val view by produceState(actions.lastCompare(state.inputs), state.inputs) { actions.compare(state.inputs)?.let { value = it } }
+    view?.let { CompareCardContent(it, actions, modifier) } ?: SkeletonBlock(modifier.fillMaxWidth().height(360.dp))
 }
 
 @Composable
 private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: Modifier = Modifier) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val scale = LocalDensity.current.fontScale
     SectionCard(title = null, modifier) {
-        CompareHeader(v.defender, actions)
-        Text("A is saved. Change the calc below to see B.", style = MaterialTheme.pokiType.body, color = muted)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= SIDE_BY_SIDE * LocalDensity.current.fontScale) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    CompareSide(v.a, v.defender.name, Modifier.weight(1f))
-                    CompareSide(v.b, v.defender.name, Modifier.weight(1f))
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    CompareSide(v.a, v.defender.name)
-                    DashedDivider()
-                    CompareSide(v.b, v.defender.name)
+            val width = maxWidth
+            val layout = compareLayout(width.value, scale)
+            Column {
+                CompareHeader(v.defender, actions, layout.full, width)
+                Spacer(Modifier.height(Rhythm.header))
+                VerdictBanner(v.verdict)
+                Spacer(Modifier.height(Rhythm.block))
+                CompareSides(v, layout.full, (width - Rhythm.block) / 2)
+                v.speed?.let { Spacer(Modifier.height(Rhythm.block)); IconLine(PixelIcons.bolt, it) }
+                if (v.rows.isEmpty()) {
+                    Spacer(Modifier.height(Rhythm.block))
+                    Text("A is saved. Change the calc below to see B.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Spacer(Modifier.height(Rhythm.section))
+                    DiffTable(v.rows, layout.threeColumns)
                 }
             }
         }
-        VerdictBanner(v.verdict)
-        v.speed?.let { IconLine(PixelIcons.bolt, it) }
-        DiffTable(v.rows)
     }
 }
 
 /**
- * "Compare · vs [sprite] Incineroar" beside the three buttons when all of it fits on that line; else "vs [sprite] name" gets the
- * full width below, where every name in the data keeps its words whole (CompareHeaderFitTest).
+ * Title row: "Compare" and its actions. With room, the target sits beside the title and help, swap and close are buttons; else
+ * the target has its own line, where every name in the data keeps its words whole (CompareHeaderFitTest), and help and swap
+ * share one menu.
  */
 @Composable
-private fun CompareHeader(defender: Species, actions: CalcActions) {
+private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean, width: Dp) {
     val title = MaterialTheme.typography.titleMedium
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()
@@ -125,24 +130,37 @@ private fun CompareHeader(defender: Species, actions: CalcActions) {
             WholeWords(defender.name, body, Modifier.weight(1f, fill = false))
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val beside = headerFitsBeside((px("Compare", title) + px("· vs", body) + px(defender.name, body)) / density.density, maxWidth.value)
-        Column {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${defender.name}" },
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Compare", style = title, softWrap = false)
-                    if (beside) versus("· vs", Modifier.weight(1f, fill = false))
-                }
-                HelpButton(COMPARE_HELP)
-                PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
-                PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
-            }
-            if (!beside) versus("vs", Modifier.fillMaxWidth().clearAndSetSemantics {}) // the heading already says the name
+    val beside = full && headerFitsBeside((px("Compare", title) + px("· vs", body) + px(defender.name, body)) / density.density, width.value)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clearAndSetSemantics { heading(); contentDescription = "Compare, against ${defender.name}" },
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Compare", style = title, softWrap = false)
+            if (beside) versus("· vs", Modifier.weight(1f, fill = false))
         }
+        if (full) {
+            HelpButton(COMPARE_HELP)
+            PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
+        } else CompareMenu(actions)
+        PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
     }
+    if (!beside) versus("vs", Modifier.fillMaxWidth().clearAndSetSemantics {}) // the heading already says the name
+}
+
+@Composable
+private fun CompareMenu(actions: CalcActions) {
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var help by rememberSaveable { mutableStateOf(false) }
+    PixelIconButton(ShareIcons.more, "Compare options", { menu = true })
+    if (menu) ActionSheet(
+        "Compare",
+        listOf(
+            SheetAction("Swap A and B", PixelIcons.swap, "The saved attacker becomes the live one.") { actions.onSwapCompare() },
+            SheetAction("How Compare works", PixelIcons.info) { help = true },
+        ),
+    ) { menu = false }
+    if (help) HelpSheet(COMPARE_HELP) { help = false }
 }
 
 /** "A" or "B" on a tile: A in the calm colour (saved), B in the gold of the live calc. */
@@ -156,31 +174,54 @@ private fun SideBadge(label: String) {
 
 private fun sideWord(label: String) = if (label == "A") "pinned" else "now"
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Two equal columns. Each text row takes the taller side's line count, so bars, ranges and badges line up across. [full] adds
+ * the move and item; without room they wait in "What's different", and the result card below always shows B's.
+ */
 @Composable
-private fun CompareSide(side: CompareColumn, defender: String, modifier: Modifier = Modifier) {
-    val summary = compareSummary(side, defender)
-    // TalkBack hears the column as one sentence.
-    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SideBadge(side.label)
-            Text(sideWord(side.label), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
+    val measurer = rememberTextMeasurer()
+    val px = with(LocalDensity.current) { width.roundToPx() }
+    val itemPx = with(LocalDensity.current) { (width - ITEM_TILE - ITEM_GAP).roundToPx() }
+    @Composable fun lines(style: TextStyle, available: Int, text: (CompareColumn) -> String): Int =
+        listOf(v.a, v.b).maxOf { measurer.measure(breakAfterHyphen(text(it)), style, constraints = Constraints(maxWidth = available)).lineCount }
+    val name = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
+    val body = MaterialTheme.pokiType.body
+    val nameLines = lines(name, px) { it.species.name }
+    val moveLines = lines(body, px) { it.move.name }
+    val itemLines = lines(body, itemPx) { it.itemName }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        for (side in listOf(v.a, v.b)) {
+            val summary = compareSummary(side, v.defender.name)
+            // TalkBack hears the column as one sentence.
+            Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = summary }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    SpriteSlot(side.species.spriteId, side.species.types.first(), 56.dp, contentDescription = null)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SideBadge(side.label)
+                        Text(sideWord(side.label), style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
+                    }
+                }
+                WholeWords(side.species.name, name, minLines = nameLines)
+                if (full) {
+                    WholeWords(side.move.name, body, minLines = moveLines)
+                    TypeChip(side.move.type, size = ChipSize.Sm)
+                    Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
+                        side.itemId?.let { ItemTile(it, side.species.types.takeIf { side.species.isMega }, size = ITEM_TILE) } ?: Spacer(Modifier.height(ITEM_TILE))
+                        WholeWords(side.itemName, body, Modifier.weight(1f), minLines = itemLines)
+                    }
+                }
+                Spacer(Modifier.height(0.dp)) // 8dp to the numbers, which belong together
+                MiniHpBar(side.damage)
+                WholeWords(side.range, MaterialTheme.pokiType.table14.copy(fontWeight = FontWeight.Medium))
+                KoVerdictBadge(side.badge, side.kind, compact = true)
+            }
         }
-        SpriteSlot(side.species.spriteId, side.species.types.first(), 56.dp, contentDescription = null)
-        WholeWords(side.species.name, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            WholeWords(side.move.name, MaterialTheme.pokiType.body)
-            TypeChip(side.move.type, size = ChipSize.Sm)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            side.itemId?.let { ItemTile(it, side.species.types.takeIf { side.species.isMega }, size = 24.dp) }
-            WholeWords(side.itemName, MaterialTheme.pokiType.body, Modifier.weight(1f))
-        }
-        MiniHpBar(side.damage)
-        Text(side.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
-        KoVerdictBadge(side.badge, side.kind, compact = true)
     }
 }
+
+private val ITEM_TILE = 24.dp
+private val ITEM_GAP = 6.dp
 
 /** The result card's HP bar in small: green is left for sure, hatched yellow is the roll range, the rest is gone. */
 @Composable
@@ -227,12 +268,12 @@ private fun VerdictBanner(verdict: CompareVerdict) {
 
 /** [text] wrapped only at spaces and after hyphens, with no word ever split: when its longest word is wider than the space, the text shrinks until that word fits. */
 @Composable
-private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+private fun WholeWords(text: String, style: TextStyle, modifier: Modifier = Modifier, minLines: Int = 1) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val widest = remember(text, style, measurer) { nameWords(text).maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } }
         val scale = wordScale(widest, constraints.maxWidth)
-        Text(breakAfterHyphen(text), style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale))
+        Text(breakAfterHyphen(text), style = if (scale == 1f) style else style.copy(fontSize = style.fontSize * scale), minLines = minLines)
     }
 }
 
@@ -245,52 +286,52 @@ private fun IconLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 
 private const val LABEL_WEIGHT = 0.8f
 
-/** Only what differs, A beside B under the same badges as the columns. Past [COMPARE_ROWS_SHOWN] rows the rest waits behind a row. */
+/**
+ * Only what differs, A beside B. [wide]: label, A and B in three columns; else each label sits above its two values, in the same
+ * halves as the columns above. Past [COMPARE_ROWS_SHOWN] rows the rest waits behind a row.
+ */
 @Composable
-private fun DiffTable(rows: List<DiffRow>) {
+private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
+    val body = MaterialTheme.pokiType.body
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    if (rows.isEmpty()) {
-        Text("A and B are the same so far.", style = MaterialTheme.pokiType.body, color = muted)
-        return
-    }
     var all by rememberSaveable { mutableStateOf(false) }
     val folds = rows.size > COMPARE_ROWS_SHOWN
-    val title: @Composable (Modifier) -> Unit = { Text("What's different", it, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium) }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= THREE_COLUMNS * LocalDensity.current.fontScale
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Column(Modifier.clearAndSetSemantics { heading(); contentDescription = "What's different" }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                if (!wide) title(Modifier)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (wide) title(Modifier.weight(LABEL_WEIGHT))
-                    Row(Modifier.weight(1f)) { SideBadge("A") }
-                    Row(Modifier.weight(1f)) { SideBadge("B") }
-                }
+    val title: @Composable (Modifier) -> Unit = { Text("What's different", it, style = body, fontWeight = FontWeight.Medium) }
+    val gap = Arrangement.spacedBy(Rhythm.block)
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+        Column(Modifier.clearAndSetSemantics { heading(); contentDescription = "What's different" }, verticalArrangement = Arrangement.spacedBy(Rhythm.header)) {
+            if (!wide) title(Modifier)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                if (wide) title(Modifier.weight(LABEL_WEIGHT))
+                Row(Modifier.weight(1f)) { SideBadge("A") }
+                Row(Modifier.weight(1f)) { SideBadge("B") }
             }
-            (if (all || !folds) rows else rows.take(COMPARE_ROWS_SHOWN)).forEach { r ->
-                DashedDivider()
-                Column(Modifier.fillMaxWidth().padding(vertical = Spacing.xs).clearAndSetSemantics { contentDescription = diffSpoken(r) }) {
-                    if (!wide) Text(r.label, style = MaterialTheme.pokiType.body, color = muted)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        if (wide) Text(r.label, Modifier.weight(LABEL_WEIGHT), style = MaterialTheme.pokiType.body, color = muted)
-                        DiffCellView(r.a, Modifier.weight(1f))
-                        DiffCellView(r.b, Modifier.weight(1f))
-                    }
-                }
-            }
-            if (folds) ExpandRow(if (all) "Show fewer" else "Show all differences", all, { all = !all }, "the differences", trailing = if (all) null else "${rows.size - COMPARE_ROWS_SHOWN} more")
         }
+        (if (all || !folds) rows else rows.take(COMPARE_ROWS_SHOWN)).forEach { r ->
+            DashedDivider()
+            Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = diffSpoken(r) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                if (!wide) Text(r.label, style = body, color = muted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {
+                    if (wide) Text(r.label, Modifier.weight(LABEL_WEIGHT), style = body, color = muted)
+                    DiffCellView(r.a, Modifier.weight(1f))
+                    DiffCellView(r.b, Modifier.weight(1f))
+                }
+            }
+        }
+        if (folds) ExpandRow(if (all) "Show fewer" else "Show all differences", all, { all = !all }, "the differences", trailing = if (all) null else "${rows.size - COMPARE_ROWS_SHOWN} more")
     }
 }
 
-/** Art above the words, so a narrow cell never squeezes a name beside a sprite. */
+/** Small art beside the words, a Pokémon's sprite above its name; chips and arrows below. */
 @Composable
 private fun DiffCellView(cell: DiffCell, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         cell.species?.let { SpriteSlot(it.spriteId, it.types.first(), 40.dp, contentDescription = null) }
-        cell.itemId?.let { ItemTile(it, cell.megaTypes, size = 24.dp) }
-        cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }
-        WholeWords(cell.text, MaterialTheme.pokiType.body)
+        Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
+            cell.itemId?.let { ItemTile(it, cell.megaTypes, size = ITEM_TILE) }
+            cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }
+            WholeWords(cell.text, MaterialTheme.pokiType.body, Modifier.weight(1f))
+        }
         cell.moveType?.let { TypeChip(it, size = ChipSize.Sm) }
         cell.nature?.let { NatureArrows(it) }
     }
@@ -321,7 +362,9 @@ private val previewCompare: CompareView get() {
     return compareView(previewCalcData, i.copy(attacker = i.attacker.copy(item = "choiceband", nature = Nature.JOLLY)))!!
 }
 
-@Preview(showBackground = true, widthDp = 411) @Composable private fun CompareLight() =
+@Preview(showBackground = true, widthDp = 411) @Composable private fun Compare411Light() =
     PokiHelpTheme(darkTheme = false) { Surface { CompareCardContent(previewCompare, object : CalcActions {}) } }
-@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, backgroundColor = 0xFF1B1B1F) @Composable private fun CompareNarrowDark() =
+@Preview(showBackground = true, widthDp = 360) @Composable private fun Compare360Light() =
+    PokiHelpTheme(darkTheme = false) { Surface { CompareCardContent(previewCompare, object : CalcActions {}) } }
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, backgroundColor = 0xFF1B1B1F) @Composable private fun Compare320Dark() =
     PokiHelpTheme(darkTheme = true) { Surface { CompareCardContent(previewCompare, object : CalcActions {}) } }

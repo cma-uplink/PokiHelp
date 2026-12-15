@@ -243,12 +243,16 @@ fun attackerMovesLast(inputs: CalcInputs, data: GameData, attacker: Side = input
     return if (inputs.trickRoom) a >= d else a <= d
 }
 
-/** After [which]'s ability changes: a weather or terrain setter (Drought, Electric Surge...) sets the field, as on switching in. */
+/**
+ * After [which]'s ability changes: a weather or terrain setter (Drought, Electric Surge...) sets the field, as on switching in.
+ * The defender is the same for both sides of Compare, so its weather or terrain also reaches the field A was pinned on.
+ */
 fun withSetter(inputs: CalcInputs, data: GameData, which: CalcSide): CalcInputs {
     val side = if (which == CalcSide.ATTACKER) inputs.attacker else inputs.defender
     val ability = abilityOf(side, data.speciesById.getValue(side.speciesId))
-    val f = inputs.field
-    return inputs.copy(field = f.copy(weather = WEATHER_SETTERS[ability] ?: f.weather, terrain = TERRAIN_SETTERS[ability] ?: f.terrain))
+    fun set(f: Field) = f.copy(weather = WEATHER_SETTERS[ability] ?: f.weather, terrain = TERRAIN_SETTERS[ability] ?: f.terrain)
+    val pinned = inputs.compareField
+    return inputs.copy(field = set(inputs.field), compareField = if (which == CalcSide.DEFENDER) pinned?.copy(field = set(pinned.field)) else pinned)
 }
 
 /** "Drought sets Sun": each side's weather or terrain setter, and whether the field still shows what it set. */
