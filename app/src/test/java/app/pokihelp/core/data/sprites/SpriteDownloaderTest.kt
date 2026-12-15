@@ -98,10 +98,12 @@ class SpriteDownloaderTest {
         assertTrue(store.savedIds(SpriteSet.Gen5).isEmpty())
         assertEquals(7, d.progress.value.saved) // 6 saved + 1 missing count as done
         urls.clear()
-        answer = { SpriteFetch.Body(PNG) }
+        answer = { url -> SpriteFetch.Body(if (url.endsWith(".gif")) "GIF89a".toByteArray() else PNG) }
         d.pass(two, manual = false)
-        assertEquals(listOf(SpriteSet.Gen5.url("gardevoir")), urls) // the failure is retried on a later pass, the 404 is not
-        assertEquals(8, d.progress.value.saved)
+        // The failure is retried on a later pass, the 404 is not; the 404'd form now wants its ani still.
+        assertEquals(listOf(SpriteSet.Gen5.url("gardevoir"), SpriteSet.Ani.url("garchomp")), urls)
+        assertEquals(setOf("garchomp"), store.savedIds(SpriteSet.Ani))
+        assertEquals(9, d.progress.value.saved)
     }
 
     @Test fun progressStartsFromWhatIsAlreadyDone() = runTest {
