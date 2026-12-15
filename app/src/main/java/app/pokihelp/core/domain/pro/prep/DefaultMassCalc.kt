@@ -5,6 +5,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.koByUse
@@ -53,8 +54,8 @@ object DefaultMassCalc : MassCalc {
             val theirSpeed = effectiveSpeed(topStats.spe, SpeedMods(scarf = threat.slot.item == "choicescarf"))
             MassRow(
                 threat,
-                myHit = bestHit(data, me, myMoves, sides.first().first, options.doubles)?.move?.id?.let { cell(data, field, sides.map { (s, w) -> Triple(me, s, w) }, it) },
-                theirHit = bestHit(data, sides.first().first, theirMoves, me, options.doubles)?.move?.id?.let { cell(data, field, sides.map { (s, w) -> Triple(s, me, w) }, it) },
+                myHit = bestHit(data, me, myMoves, sides.first().first, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(me, s, w) }, it.move.id, it.damage) },
+                theirHit = bestHit(data, sides.first().first, theirMoves, me, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(s, me, w) }, it.move.id, it.damage) },
                 speed = SpeedCompare(mySpeed, theirSpeed, orderOf(mySpeed, theirSpeed, reversed = false)),
             )
         }
@@ -76,9 +77,9 @@ object DefaultMassCalc : MassCalc {
         return if (parsed.isEmpty() || sum <= 0.0) listOf(threat.slot to 1.0) else parsed.map { it.first to it.second / sum }
     }
 
-    /** [moveId] for every (attacker, defender, weight): range over all, KO odds weighted per use count. */
-    private fun cell(data: GameData, field: Field, pairs: List<Triple<Side, Side, Double>>, moveId: String): CalcCell {
-        val results = pairs.map { (a, d, w) -> Triple(damageOf(data, CalcInputs(a.copy(moveId = moveId), d, field)), d, w) }
+    /** [moveId] for every (attacker, defender, weight): range over all, KO odds weighted per use count. [first]: the first pair's damage, already worked out. */
+    private fun cell(data: GameData, field: Field, pairs: List<Triple<Side, Side, Double>>, moveId: String, first: MoveDamage): CalcCell {
+        val results = pairs.mapIndexed { i, (a, d, w) -> Triple(if (i == 0) first else damageOf(data, CalcInputs(a.copy(moveId = moveId), d, field)), d, w) }
         val weighted = DoubleArray(MAX_HITS)
         for ((md, d, w) in results) {
             if (md.effectiveness == 0.0) continue // a blocked hit never KOs
