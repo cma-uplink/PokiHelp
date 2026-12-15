@@ -270,7 +270,7 @@ class TeamBrainTest {
         val start = System.nanoTime()
         val best = brain.bestSix()
         val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("took $ms ms", ms <= BestSixOptions().budgetMs + 200)
+        assertTrue("took $ms ms", ms <= BestSixOptions().budgetMs + 1000) // wall clock: slack for slow CI runners; still proves the budget stops the search
         assertEquals(6, best.slots.count { it.speciesId != null })
         assertTrue(best.evaluated > 0)
     }
