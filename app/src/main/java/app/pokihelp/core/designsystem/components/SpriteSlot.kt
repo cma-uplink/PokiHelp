@@ -4,6 +4,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import androidx.compose.runtime.key
+import android.graphics.Bitmap
+import android.graphics.Rect
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import coil3.request.allowHardware
+import coil3.toBitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -123,7 +133,9 @@ fun SpriteSlot(
         val living = if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
-        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {
+        // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).
+        val clip = if (stage == STAGE_ANI) Modifier else Modifier.clip(RectangleShape)
+        Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).then(clip), contentAlignment = Alignment.BottomCenter) {
             if (spriteId == null || id == null || url == null) { silhouette(); return@Box }
             if (stage == STAGE_ANI && aniUrl != null) {
                 key(aniUrl) {
@@ -188,40 +200,69 @@ internal fun showCrystal(stage: Int, gen5Failed: Boolean, homeFailed: Boolean, p
     stage == STAGE_BASE && homeFailed && (gen5Failed || !pixelFits)
 
 /**
- * The first frame of a Showdown ani GIF (the platform decoder reads only that frame; no GIF decoder is added), centred at
- * a whole-number scale with no filtering: the largest multiple that fits [box], or 1/n when the picture is bigger.
+ * The first frame of a Showdown ani GIF (the platform decoder reads only that frame; no GIF decoder is added), cut to its
+ * opaque area and stood on the slot's ground line at [aniScale], so it matches the gen5 sprites around it.
  */
 @Composable
 private fun AniStill(url: String, box: Dp, loading: @Composable () -> Unit, onError: (AsyncImagePainter.State.Error) -> Unit) {
     val context = LocalPlatformContext.current
-    // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files); the original size so the whole-number
-    // scale is worked out from the picture's real pixels.
-    val request = remember(url) { ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).build() }
-    var px by remember(url) { mutableStateOf<Pair<Int, Int>?>(null) }
+    // The same AsyncImage path as the gen5 sprites (network, disk cache, saved files), at the original size; a software
+    // bitmap, because the opaque area is read from its pixels.
+    val request = remember(url) { ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).allowHardware(false).build() }
+    var still by remember(url) { mutableStateOf<Pair<Bitmap, Rect>?>(null) }
     val density = LocalDensity.current
-    val boxPx = with(density) { box.roundToPx() }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val drawn = px?.let { (w, h) -> aniDrawPx(w, h, boxPx) }
-        if (drawn == null) loading()
-        AsyncImage(
-            model = request, contentDescription = null,
-            // Laid out (invisibly) while it loads, so it is measured and drawn like any other slot picture.
-            modifier = if (drawn == null) Modifier.size(box).graphicsLayer { alpha = 0f }
-            else Modifier.requiredSize(with(density) { drawn.first.toDp() }, with(density) { drawn.second.toDp() }),
-            contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.None,
-            onState = {
-                if (it is AsyncImagePainter.State.Success) px = it.result.image.width to it.result.image.height
-                if (it is AsyncImagePainter.State.Error) onError(it)
-            },
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        val (bitmap, cut) = still ?: run {
+            loading()
+            // Laid out (invisibly) while it loads, so it is measured like any other slot picture.
+            AsyncImage(
+                model = request, contentDescription = null, modifier = Modifier.size(box).graphicsLayer { alpha = 0f },
+                onState = {
+                    if (it is AsyncImagePainter.State.Success) still = it.result.image.toBitmap().let { b -> b to (opaqueBounds(b) ?: Rect(0, 0, b.width, b.height)) }
+                    if (it is AsyncImagePainter.State.Error) onError(it)
+                },
+            )
+            return@Box
+        }
+        val scale = aniScale(cut.width(), cut.height(), with(density) { box.roundToPx() })
+        val painter = remember(bitmap, scale) {
+            BitmapPainter(
+                bitmap.asImageBitmap(), IntOffset(cut.left, cut.top), IntSize(cut.width(), cut.height()),
+                filterQuality = if (scale < 1f) FilterQuality.Low else FilterQuality.None,
+            )
+        }
+        Image(
+            painter, null,
+            Modifier.wrapContentSize(Alignment.BottomCenter, unbounded = true)
+                .size(with(density) { (cut.width() * scale).toDp() }, with(density) { (cut.height() * scale).toDp() }),
+            contentScale = ContentScale.FillBounds,
         )
     }
 }
 
-/** An ani picture's drawn size in px: whole-number up-scaled to fit [boxPx], or divided by the smallest whole number that fits. */
-internal fun aniDrawPx(w: Int, h: Int, boxPx: Int): Pair<Int, Int> {
+/**
+ * The scale of a [w]x[h] trimmed still in a slot whose picture box is [boxPx] (80% of the tile): the gen5 sprites' whole
+ * number, or the largest one under it that fits the tile. Tiles too small for 1x fit it smoothly (below 1), as they do the
+ * HOME renders they show in place of gen5 art.
+ */
+internal fun aniScale(w: Int, h: Int, boxPx: Int): Float {
     val side = maxOf(w, h, 1)
-    return if (side <= boxPx) (boxPx / side).let { k -> w * k to h * k }
-    else ((side + boxPx - 1) / boxPx).let { d -> w / d to h / d }
+    return (Sprites.integerScale(Sprites.GEN5_PX, boxPx) downTo 1).firstOrNull { side * it * 4 <= boxPx * 5 }?.toFloat() ?: (boxPx.toFloat() / side)
+}
+
+/** The opaque bounding box, so a sprite fills its box instead of the sprite's empty margin; null when fully clear. */
+internal fun opaqueBounds(b: Bitmap): Rect? {
+    val w = b.width
+    val h = b.height
+    val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+    var l = w; var t = h; var r = -1; var bt = -1
+    for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 != 0) {
+        if (x < l) l = x
+        if (x > r) r = x
+        if (y < t) t = y
+        if (y > bt) bt = y
+    }
+    return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
 }
 
 /** Sprite plus a decorative cast shadow: the same (memory-cached) image tinted, squashed to 1/4 height on the sprite's ground line. */

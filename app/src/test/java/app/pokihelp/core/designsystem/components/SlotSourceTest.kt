@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.domain.Sprites
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,12 +28,14 @@ class SlotSourceTest {
         assertEquals(STAGE_BASE, standInStage(hasStandIn = true, gen5Missing = true, aniMissing = true))
     }
 
-    @Test fun aniStillsScaleByWholeNumbers() {
-        assertEquals(240 to 180, aniDrawPx(80, 60, 252)) // 3x fits a 252px box
-        assertEquals(80 to 60, aniDrawPx(80, 60, 80))
-        assertEquals(100 to 75, aniDrawPx(200, 150, 120)) // too big: halved
-        assertEquals(66 to 50, aniDrawPx(200, 150, 70)) // a third
-        assertEquals(0 to 0, aniDrawPx(0, 0, 100))
+    /** Boxes are 80% of the tile; 49x89 is Scrafty-Mega's still and 90 the widest one, once trimmed. */
+    @Test fun aniStillsDrawAtTheGen5Scale() {
+        assertEquals(1f, aniScale(49, 89, 84)) // 40dp list slot at 420dpi: was halved
+        assertEquals(1f, aniScale(90, 57, 84))
+        for (box in listOf(84, 118, 168, 176, 192, 240, 300)) // list to hero slots, 420 to 560dpi
+            assertEquals("box $box", Sprites.pixelScale(Sprites.GEN5_PX, box).toFloat(), aniScale(49, 89, box))
+        assertEquals(1f, aniScale(150, 120, 200)) // a bigger picture drops to the whole number that fits the tile
+        assertEquals(50f / 89, aniScale(49, 89, 50)) // too small for 1x: fitted, like the HOME renders there
     }
 
     /** Fresh install, nothing downloaded, nothing known missing: each step is tried live in order. */
