@@ -6,8 +6,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
-import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.intimidateBoosts
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.calc.isCalcItem
@@ -123,7 +123,7 @@ class Member(
     private val grounded0 = "Flying" !in form.types // the calc's own rule: abilities and Air Balloon are not modelled
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
     val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
-    val attackerIntimidated: Battler = attacker.copy(boosts = mapOf(Stat.ATK to -1))
+    val attackerIntimidated: Battler = attacker.copy(boosts = intimidateBoosts(ability))
     /** The calc's defender (defenderBattler). */
     val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
 

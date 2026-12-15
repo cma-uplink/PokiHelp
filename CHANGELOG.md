@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
 - Battle plan: the opponent list is now headed "Load a meta team", ready for real tournament teams. The teams are still the Sample teams for now.
 
 ## 0.12.0

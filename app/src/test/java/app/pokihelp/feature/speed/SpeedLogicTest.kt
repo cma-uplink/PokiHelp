@@ -2,6 +2,7 @@ package app.pokihelp.feature.speed
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.slotStats
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
@@ -127,6 +128,19 @@ class SpeedLogicTest {
         assertEquals(listOf(Order.FIRST, Order.LAST), tr.map { it.order })
         assertNull(teamSpeedRows(data, slots, opponent = null, myTailwind = false, trickRoom = false).first().order)
         assertEquals(Order.TIE, teamSpeedRows(data, slots, opponent = 194, myTailwind = false, trickRoom = false).first().order)
+    }
+
+    @Test fun weatherSpeedAbilitiesDouble() {
+        assertEquals(338, effectiveSpeed(169, SpeedMods(weatherAbility = true)))
+        assertEquals(676, effectiveSpeed(169, SpeedMods(weatherAbility = true, tailwind = true)))
+        val slots = teamOf(TeamSlot(speciesId = "basculegion", ability = "swiftswim"), TeamSlot(speciesId = "basculegion", ability = "adaptability")).slots
+        fun speeds(w: Weather) = teamSpeedRows(data, slots, null, myTailwind = false, trickRoom = false, weather = w).map { it.speed }
+        val base = speeds(Weather.NONE)
+        assertEquals(listOf(base[0] * 2, base[1]), speeds(Weather.RAIN)) // only Swift Swim doubles
+        assertEquals(base, speeds(Weather.SUN))
+        // The screen state passes the weather through for Spe.
+        val state = buildSpeedState(data, SpeedInputs(teamMode = true, weather = Weather.RAIN), teams = listOf(teamOf(*slots.take(1).toTypedArray())))
+        assertEquals(base[0] * 2, state.teamRows.single().speed)
     }
 
     @Test fun aMemberHoldingItsMegaStoneUsesTheMegasSpeed() {
