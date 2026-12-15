@@ -1,13 +1,383 @@
 package app.pokihelp.feature.prep
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.threatSets
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.PixelSlider
+import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.pro.prep.Goal
+import app.pokihelp.core.domain.pro.prep.MAX_GOALS
+import app.pokihelp.core.domain.pro.prep.SpreadPlan
+import app.pokihelp.core.domain.pro.prep.defaultLeftoverOrder
+import app.pokihelp.core.domain.pro.prep.optimizeSpread
+import app.pokihelp.feature.battle.savedTeams
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.calc.MovePickerSheet
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.SpeciesPickerSheet
+import app.pokihelp.feature.calc.Stepper
+import app.pokihelp.feature.calc.SwitchRow
+import app.pokihelp.feature.calc.calcItems
+import app.pokihelp.feature.calc.calcRoster
+import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.itemName
+import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.withSpecies
+import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.feature.speed.SpeedMods
+import app.pokihelp.feature.teams.ItemSheet
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.bestHit
+import app.pokihelp.feature.teams.legalSp
+import app.pokihelp.feature.teams.memberSide
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Gates the spread optimizer, vs the meta and KO odds (P3-P5) and their entry points. PT3 sets it to true in its last commit. */
-const val PREP_READY = false
+const val PREP_READY = true
 
-/** P3, route OPTIMIZER. */
+/** What the optimizer is set to and its last answer; kept across rotation. */
+class OptimizerState : ViewModel() {
+    var ready by mutableStateOf(false)
+    var me by mutableStateOf<Side?>(null)
+    var source by mutableStateOf("")
+    var teamId by mutableStateOf<String?>(null)
+    var index by mutableStateOf<Int?>(null)
+    var calc by mutableStateOf<CalcInputs?>(null)
+    var goals by mutableStateOf(emptyList<Goal>())
+    var order by mutableStateOf(emptyList<Stat>())
+    var plans by mutableStateOf<List<SpreadPlan>?>(null)
+    var running by mutableStateOf(false)
+    var applied by mutableStateOf<Int?>(null)
+    var failed by mutableStateOf(false)
+    var notice by mutableStateOf<String?>(null)
+    private var job: Job? = null
+    private var runs = 0
+
+    fun start(data: GameData, s: PrepStart) {
+        if (ready) return
+        me = s.set.side
+        source = s.set.source
+        teamId = s.set.team?.id
+        index = s.set.index
+        calc = s.calc
+        order = defaultLeftoverOrder(data.speciesById.getValue(s.set.side.speciesId).baseStats)
+        ready = true
+    }
+
+    /** Any change to the question drops the old answer. */
+    fun changed() { job?.cancel(); plans = null; running = false; applied = null; failed = false }
+
+    fun find(data: GameData) {
+        val side = me ?: return
+        val g = goals
+        val o = order
+        changed()
+        running = true
+        val run = ++runs
+        job = viewModelScope.launch {
+            try {
+                safely { withContext(Dispatchers.Default) { optimizeSpread(data, side, g, o) { ensureActive() } } }
+                    .onSuccess { plans = it }.onFailure { failed = true }
+            } finally {
+                if (run == runs) running = false // a newer run owns the flag
+            }
+        }
+    }
+}
+
+/** P3, route OPTIMIZER: Stat Points that meet speed, bulk and KO goals (spec 6.6, 8.6). [onUseInCalc]: optional, for a set from the calc. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?) =
-    ComingSoonScreen("Spread optimizer arrives soon", "Stat Points that meet your speed, bulk and KO goals.")
+fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((CalcInputs) -> Unit)? = null) {
+    val start = rememberPrepStart(data, teamId, slot)
+    val st: OptimizerState = viewModel()
+    LaunchedEffect(start) { start?.let { st.start(data, it) } }
+    val me = st.me
+    if (!st.ready || me == null) {
+        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        return
+    }
+    val container = LocalAppContainer.current
+    val teams by remember { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(null)
+    val doubles = rememberDoubles() ?: run {
+        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        return
+    }
+    val usage = rememberUsage(doubles)
+    val threats = remember(usage, data) { usage?.let { threatSets(it.second, data, 20) }.orEmpty() }
+    var changing by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val total = data.rules.maxSpTotal
+    val team: Team? = st.teamId?.let { id -> teams?.firstOrNull { it.id == id } }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        SectionCard("Spread optimizer", icon = VoxelIcons.tiers) {
+            SetHeader(data, me, st.source, onChange = { changing = true })
+        }
+        SectionCard("Goals") {
+            st.notice?.let { HonestyNote(it) }
+            if (st.goals.isEmpty()) Text("Add up to $MAX_GOALS goals: survive a hit, KO a Pokémon, or outspeed one.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            st.goals.forEachIndexed { i, g ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(goalLabel(data, g), style = MaterialTheme.pokiType.body)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Row(Modifier.weight(1f)) { SwitchRow("Must", null, g.must) { on -> st.goals = st.goals.mapIndexed { j, x -> if (j == i) x.withMust(on) else x }; st.changed() } }
+                        PixelIconButton(PixelIcons.cross, "Remove goal: ${goalLabel(data, g)}", { st.goals = st.goals.filterIndexed { j, _ -> j != i }; st.changed() })
+                    }
+                }
+            }
+            if (st.goals.size >= MAX_GOALS) Text("Remove a goal to add another.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else PixelButton("Add goal", { adding = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
+        }
+        SectionCard("Leftover to") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Stat.entries.forEach { s ->
+                    PixelFilterChip(s.short, s in st.order, { st.order = if (s in st.order) st.order - s else st.order + s; st.changed() })
+                }
+            }
+            Text(
+                if (st.order.isEmpty()) "Leftover SP stay unspent." else "In this order: " + st.order.joinToString(", ") { it.short },
+                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        PixelButton("Find spread", { st.find(data) }, Modifier.fillMaxWidth(), enabled = st.goals.isNotEmpty() && !st.running)
+        if (st.running) PixelProgressBar(null)
+        if (st.failed) HonestyNote(PREP_ERROR)
+        st.plans?.let { plans ->
+            if (plans.isEmpty()) HonestyNote("No spread meets every Must goal. Turn off Must on a goal, or remove one.")
+            plans.forEachIndexed { i, plan ->
+                SectionCard(planTitle(plan, i)) {
+                    Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.table14)
+                    plan.results.forEach { r ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
+                            if (r.met) StatusTag("Met", PixelIcons.check, StatusTone.GOOD) else StatusTag("Missed", PixelIcons.warn, StatusTone.BAD)
+                            Text(r.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+                        }
+                    }
+                    val idx = st.index
+                    val calc = st.calc
+                    // A set from a team only ever goes back to that team slot, never silently to the calc.
+                    val updated = if (team != null && idx != null) applySpread(data, team, idx, me.speciesId, plan.nature, plan.sp) else null
+                    when {
+                        st.applied == i -> StatusTag(if (st.teamId != null) "Saved to ${team?.name?.ifBlank { null } ?: "the team"}" else "Sent to the calc", PixelIcons.check, StatusTone.GOOD)
+                        st.teamId != null && teams == null -> {}
+                        st.teamId != null && team == null -> HonestyNote("That team is gone, so this spread can't be saved to it.")
+                        st.teamId != null && updated == null -> HonestyNote("Slot ${(idx ?: 0) + 1} of ${team?.name ?: "the team"} holds a different Pokémon now, so this spread wasn't saved.")
+                        updated != null -> PixelButton("Use this spread", {
+                            container.teamEdits.apply(updated)
+                            st.applied = i
+                        }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} on ${team?.name}")
+                        onUseInCalc != null && calc != null -> PixelButton("Use in the calc", {
+                            onUseInCalc(calc.copy(attacker = me.copy(nature = plan.nature, sp = plan.sp)))
+                            st.applied = i
+                        }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} in the calc")
+                    }
+                }
+            }
+        }
+        HonestyNote("Exact for these goals with the calc's damage rules: the abilities and items it models count, others don't. Other matchups can change with a new spread.")
+    }
+
+    if (changing) SpeciesPickerSheet(calcRoster(data).filter { defaultMoveId(data, it) != null }, { id ->
+        val species = data.speciesById.getValue(id)
+        st.me = withSpecies(me, species, data)
+        st.source = "Chosen here"
+        st.teamId = null; st.index = null
+        // My KO moves must be its own (a Mega also keeps its base form's moves); say what was dropped instead of losing it quietly.
+        val learns = moveOptions(data, species).mapTo(HashSet()) { it.move.id } + species.learnset +
+            (species.baseSpecies?.let(data.speciesById::get)?.learnset.orEmpty())
+        val kept = st.goals.filter { it !is Goal.Ko || it.moveId in learns }
+        val dropped = st.goals.size - kept.size
+        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${species.name} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
+        st.goals = kept
+        st.order = defaultLeftoverOrder(species.baseStats)
+        st.changed()
+        changing = false
+    }, { changing = false })
+    if (adding) AddGoalSheet(data, me, doubles, threats, onAdd = { st.goals = st.goals + it; st.changed(); adding = false }, onDismiss = { adding = false })
+}
+
+private fun Goal.withMust(on: Boolean): Goal = when (this) {
+    is Goal.Survive -> copy(must = on)
+    is Goal.Ko -> copy(must = on)
+    is Goal.Outspeed -> copy(must = on)
+}
+
+/** The opponent a goal is about: a usage threat's top set, or a custom build. */
+private fun threatSideOf(data: GameData, t: ThreatSet): Side? = battleSpecies(data, t.slot)?.let { memberSide(data, t.slot, it) }
+
+/** "Add goal" (spec 8.6): Survive a hit, KO a Pokémon, or Outspeed; opponents from the top threats or custom. */
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: List<ThreatSet>, onAdd: (Goal) -> Unit, onDismiss: () -> Unit) {
+    var kind by rememberSaveable { mutableIntStateOf(0) } // Survive, KO, Outspeed
+    // Defaults follow the usage data: if it loads while the sheet is open, Top threats becomes the default.
+    var customPick by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val custom = customPick ?: threats.isEmpty()
+    var threatId by rememberSaveable { mutableStateOf<String?>(null) }
+    var speciesId by rememberSaveable { mutableStateOf<String?>(null) }
+    var preset by rememberSaveable { mutableStateOf(Preset.MAX_ATK) }
+    var item by rememberSaveable { mutableStateOf<String?>(null) }
+    var theirMove by rememberSaveable { mutableStateOf<String?>(null) }
+    var myMove by rememberSaveable { mutableStateOf(me.moveId) }
+    var hits by rememberSaveable { mutableIntStateOf(1) }
+    var strict by rememberSaveable { mutableStateOf(true) } // Always / Guaranteed
+    var speedPick by rememberSaveable { mutableStateOf<Int?>(null) } // Threat, Max speed, Number
+    val speedFrom = (speedPick ?: if (threats.isEmpty()) 1 else 0).let { if (it == 0 && threats.isEmpty()) 1 else it }
+    var number by rememberSaveable { mutableIntStateOf(150) }
+    var tailwind by rememberSaveable { mutableStateOf(false) }
+    var scarf by rememberSaveable { mutableStateOf(scarfDefault(me)) }
+    var trickRoom by rememberSaveable { mutableStateOf(false) }
+    var must by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) } // species, item, theirMove, myMove
+    val field = Field(doubles = doubles)
+    val threat = threats.firstOrNull { it.mon.id == threatId }
+
+    // The opponent as the calc sees it; for Survive it attacks with [theirMove] (default: its best hit on me).
+    val opponent: Side? = if (!custom) threat?.let { threatSideOf(data, it) } else speciesId?.let { id ->
+        val sp = data.speciesById.getValue(id)
+        withSpecies(Side(id, preset.nature, legalSp(data, preset.sp), null, null), sp, data)
+            .copy(nature = preset.nature, sp = legalSp(data, preset.sp), item = if (sp.isMega) sp.megaItem else item)
+    }
+    val bestMove = remember(opponent, threat, custom, me, doubles) {
+        opponent?.let { o ->
+            val moves = if (!custom && threat != null) slotMoves(data, threat.slot) else listOfNotNull(defaultMoveId(data, data.speciesById.getValue(o.speciesId)))
+            bestHit(data, o, moves, me, doubles)?.move?.id ?: moves.firstOrNull()
+        }
+    }
+    val attackMove = theirMove ?: bestMove
+    val goal: Goal? = when (kind) {
+        0 -> opponent?.let { o -> attackMove?.let { Goal.Survive(o.copy(moveId = it), hits, field, if (strict) 0.0 else 1.0 / 16, must) } }
+        1 -> opponent?.let { o -> myMove?.let { Goal.Ko(o.copy(moveId = null), it, hits, field, if (strict) 1.0 else 0.5, must) } }
+        else -> {
+            val mods = SpeedMods(tailwind = tailwind, scarf = scarf)
+            when (speedFrom) {
+                0 -> threat?.let { t -> threatSpeed(data, t)?.let { Goal.Outspeed(it, t.label, mods, trickRoom, must) } }
+                1 -> speciesId?.let { id -> Goal.Outspeed(maxSpeed(data, id), "max Speed ${data.speciesById.getValue(id).name}", mods, trickRoom, must) }
+                else -> Goal.Outspeed(number, "Speed $number", mods, trickRoom, must)
+            }
+        }
+    }
+
+    PixelBottomSheet(onDismiss) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Text("Add goal", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            SegmentedControl(listOf("Survive a hit", "KO a Pokémon", "Outspeed"), kind, { kind = it; theirMove = null })
+            if (kind < 2) {
+                if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { customPick = it == 1; theirMove = null })
+                if (!custom) ThreatChips(threats, threatId) { threatId = it; theirMove = null }
+                else {
+                    PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Preset.entries.forEach { p -> PixelFilterChip(p.label, preset == p, { preset = p; theirMove = null }) }
+                    }
+                    if (speciesId?.let { data.speciesById[it]?.isMega } != true) {
+                        PixelButton("Item: ${itemName(data, item)}", { sheet = "item" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    }
+                }
+                if (kind == 0 && opponent != null) {
+                    PixelButton("Their move: ${attackMove?.let { data.movesById[it]?.name } ?: "none"}", { sheet = "theirMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                }
+                if (kind == 1) PixelButton("My move: ${myMove?.let { data.movesById[it]?.name } ?: "none"}", { sheet = "myMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 })
+                SegmentedControl(if (kind == 0) listOf("Always", "15 of 16 rolls") else listOf("Guaranteed", "50% or more"), if (strict) 0 else 1, { strict = it == 0 })
+            } else {
+                SegmentedControl(if (threats.isEmpty()) listOf("Max speed", "Number") else listOf("Threat", "Max speed", "Number"),
+                    if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedPick = if (threats.isEmpty()) it + 1 else it })
+                when (speedFrom) {
+                    0 -> ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
+                    1 -> PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    else -> {
+                        PixelSlider(number, { number = it.coerceAtLeast(1) }, 400, "Target Speed", "$number")
+                        Stepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind })
+                    PixelFilterChip("Scarf", scarf, { scarf = !scarf })
+                    PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom })
+                }
+                if (trickRoom) Text("Trick Room: the goal is to be slower.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SwitchRow("Must", "Every plan meets it, or there is no plan.", must) { must = it }
+            goal?.let { Text(goalLabel(data, it), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            PixelButton("Add", { goal?.let(onAdd) }, Modifier.fillMaxWidth(), enabled = goal != null)
+        }
+    }
+
+    when (sheet) {
+        "species" -> SpeciesPickerSheet(calcRoster(data), { speciesId = it; item = null; theirMove = null; sheet = null }, { sheet = null })
+        "item" -> ItemSheet(calcItems(data), item, emptyMap(), { item = it; sheet = null }, { sheet = null }, data.notInChampionsItems)
+        "theirMove" -> opponent?.let { o -> MovePickerSheet(moveOptions(data, data.speciesById.getValue(o.speciesId)), { theirMove = it; sheet = null }, { sheet = null }) }
+        "myMove" -> MovePickerSheet(moveOptions(data, data.speciesById.getValue(me.speciesId)), { myMove = it; sheet = null }, { sheet = null })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThreatChips(threats: List<ThreatSet>, selected: String?, speed: ((ThreatSet) -> Int?)? = null, onPick: (String) -> Unit) =
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        threats.forEach { t ->
+            val label = speed?.invoke(t)?.let { "${t.label} $it" } ?: t.label
+            PixelFilterChip(label, t.mon.id == selected, { onPick(t.mon.id) })
+        }
+    }
