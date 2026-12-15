@@ -24,9 +24,43 @@ class CalcMechanicsTest {
     @Test fun appliedLineNamesWhatChangedTheNumber() {
         // Default: Garchomp (Life Orb) Earthquake into Intimidate Incineroar, Doubles.
         val s = buildState(d, data)
-        assertEquals("Applied: Life Orb ×1.3", s.applied)
+        assertEquals("Applied: Intimidate Atk −1, Life Orb ×1.3", s.applied)
+        // Off, or a special move it does not touch: not listed.
+        assertEquals("Applied: Life Orb ×1.3", buildState(d.copy(defender = d.defender.copy(intimidate = false)), data).applied)
+        assertEquals("Applied: Life Orb ×1.3", buildState(d.copy(attacker = d.attacker.copy(moveId = "flamethrower")), data).applied)
         val sun = buildState(d.copy(attacker = withSpecies(d.attacker, species("charizard"), data).copy(moveId = "flamethrower"), field = d.field.copy(weather = Weather.SUN)), data)
         assertTrue(sun.applied!!, "Sun: Fire ×1.5" in sun.applied!!)
+    }
+
+    // Showdown: the attacker's ability decides what the defender's Intimidate does; the Applied line names it only when it changed the rolls.
+    private fun facing(ability: String, move: String = "earthquake") = buildState(d.copy(attacker = d.attacker.copy(ability = ability, moveId = move)), data)
+    /** The same attacker with Intimidate off and [boost] on the stepper (the move's attacking stat). */
+    private fun asIf(ability: String, boost: Int, move: String = "earthquake") =
+        buildState(d.copy(attacker = d.attacker.copy(ability = ability, moveId = move, boost = boost), defender = d.defender.copy(intimidate = false)), data)
+
+    @Test fun abilitiesThatBlockIntimidateTakeNoDrop() {
+        for (a in listOf("clearbody", "whitesmoke", "fullmetalbody", "hypercutter", "innerfocus", "oblivious", "owntempo", "scrappy", "mirrorarmor")) {
+            val s = facing(a)
+            assertEquals(a, asIf(a, 0).result.rolls, s.result.rolls)
+            assertEquals(a, "Applied: Life Orb ×1.3", s.applied)
+        }
+    }
+
+    @Test fun abilitiesThatTurnIntimidateAround() {
+        for (a in listOf("defiant", "contrary", "guarddog")) {
+            val s = facing(a)
+            assertEquals(a, asIf(a, 1).result.rolls, s.result.rolls)
+            assertEquals(a, "Applied: ${abilityById(data, a).name} Atk +1 (Intimidate), Life Orb ×1.3", s.applied)
+        }
+        val simple = facing("simple")
+        assertEquals(asIf("simple", -2).result.rolls, simple.result.rolls)
+        assertEquals("Applied: Intimidate Atk −2 (Simple), Life Orb ×1.3", simple.applied)
+        // Competitive: Atk -1 still hurts a physical move; a special move gets SpA +2.
+        assertEquals(asIf("competitive", -1).result.rolls, facing("competitive").result.rolls)
+        assertEquals("Applied: Intimidate Atk −1, Life Orb ×1.3", facing("competitive").applied)
+        val special = facing("competitive", "flamethrower")
+        assertEquals(asIf("competitive", 2, "flamethrower").result.rolls, special.result.rolls)
+        assertEquals("Applied: Competitive SpA +2 (Intimidate), Life Orb ×1.3", special.applied)
     }
 
     @Test fun anAbilityChampionsLacksIsMarkedButCounted() {

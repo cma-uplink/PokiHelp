@@ -68,6 +68,15 @@ class MechanicsTest {
         assertEquals("airballoon", dmg(d = def.copy(types = listOf("Normal"), item = "airballoon"), m = eq).blockedBy)
     }
 
+    @Test fun ironBallMakesGroundNeutralOnAFlyingType() {
+        // Smogon calc: an immune (0x) Ground hit on an Iron Ball holder becomes 1x, ignoring the other type (Skarmory: not 2x).
+        val eq = data("earthquake")
+        assertEquals(1.0, dmg(d = def.copy(types = listOf("Steel", "Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(1.0, dmg(d = def.copy(types = listOf("Flying"), item = "ironball"), m = eq).effectiveness, 0.0)
+        assertEquals(0.0, dmg(d = def.copy(types = listOf("Steel", "Flying")), m = eq).effectiveness, 0.0)
+        assertEquals(2.0, dmg(d = def.copy(types = listOf("Steel"), item = "ironball"), m = eq).effectiveness, 0.0) // no Flying: unchanged
+    }
+
     @Test fun hugePowerDoublesAttack() {
         // A = 200: base floor(4400 / 50) + 2 = 90; min floor(90 * 0.85) = 76
         val r = dmg(a = atk.copy(ability = "hugepower"))
