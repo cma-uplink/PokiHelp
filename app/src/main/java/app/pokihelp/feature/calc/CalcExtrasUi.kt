@@ -107,9 +107,9 @@ val COMPARE_HELP = HelpTopic(
     listOf(
         "Compare pins the attacker as it is now: that is A.",
         "Change anything on the attacker: the live one is B. Both hit the same defender.",
-        "The card lists what differs and how much more or less damage B does.",
+        "The banner says which one does better. The table under it shows only what differs.",
     ),
-    "Pin Garchomp with Life Orb, then give it Choice Band: the B vs A line says how much more or less B does.",
+    "Pin Garchomp with Life Orb, then give it Choice Band: the banner says which one hits harder, and the table shows the two items.",
 )
 
 fun helpFor(tool: CalcTool): HelpTopic = when (tool) {
