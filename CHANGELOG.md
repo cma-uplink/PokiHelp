@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- The Sample tag on usage numbers no longer reads "Tournament" when only the meta teams are real.
+- Tidier details: pop-up sheets open fully so their buttons are never hidden, the stat picker in Stat tiers is one line, and source lines are short. Tap one to read who Smogon is and where the numbers come from.
 - Battle tracker (Pro tools, or Track a battle on a team): pick your team and their six (or paste their open team sheet), see each of theirs' likely item, ability, Speed and moves with a percent and how sure it is, get Suggested 4 with leads, then log the battle in a few taps: moves in the order they happen, HP after hits, switches, items, abilities and the field. Their guesses sharpen as you log, live calcs show damage, KO odds and who moves first, and optional turn ideas come with a risk level and their limits stated. Undo fixes a wrong tap, a battle survives the app closing, Best of 3 carries what you saw into the next game, and each game is saved to the match log.
 - Battle tracker, new look: one screen now shows the turn and field, all four Pokémon with HP and item, a small calc for every matchup (damage, KO chance, who moves first) and the log bar. Tap a Pokémon for exact HP, status, stages and every guess; tap a calc for its full numbers. Log buttons never break a word: what doesn't fit is behind More. Team preview is one row per opponent with Start battle always in reach.
 - Compare in the Damage Calc is easier to follow: A and B sit side by side with their Pokémon, move type, item and HP bar, a plain line says which one does better ("B hits harder: 4.5–5.0% more damage"), and a small table shows only what differs.

@@ -84,7 +84,8 @@ val WIDE_ACTION_ROW = 330.dp
 fun NotOwnedTag(modifier: Modifier = Modifier) = StatusTag("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)
 
 @Composable
-fun SampleTag(modifier: Modifier = Modifier) = StatusTag(LocalMetaSource.current.label, PixelIcons.info, StatusTone.NEUTRAL, modifier) // "Sample" or "Tournament"
+/** [label]: what the numbers beside it come from; by default the brain's meta teams ("Sample" or "Tournament"). */
+fun SampleTag(modifier: Modifier = Modifier, label: String = LocalMetaSource.current.label) = StatusTag(label, PixelIcons.info, StatusTone.NEUTRAL, modifier)
 
 @Composable
 private fun BrainUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
