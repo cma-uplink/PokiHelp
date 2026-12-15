@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
+import app.pokihelp.releaseMain
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.OwnedEntry
@@ -40,7 +41,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -54,7 +54,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackupExtrasTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private class Phone(val settings: DataStore<Prefs> = MemoryPrefsStore(), val matchesDs: DataStore<Prefs> = MemoryPrefsStore()) {
         val scope = CoroutineScope(Dispatchers.Default)
