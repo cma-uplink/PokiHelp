@@ -19,6 +19,12 @@ private const val PLAN_FINISHES = 3
 /** Up to this many teams, each with at most [SHARED_MAX] of the same Pokémon as any other. */
 private const val MAX_TEAMS = 3
 private const val SHARED_MAX = 4
+/** Builds per required job: the strongest Pokémon that can learn its move. */
+private const val JOB_SETS = 4
+private val JOB_MOVES = mapOf(
+    TeamJob.FAKE_OUT to listOf("fakeout"), TeamJob.PIVOT to listOf("partingshot", "uturn", "voltswitch", "flipturn"),
+    TeamJob.REDIRECTION to listOf("followme", "ragepowder"), TeamJob.SPEED to listOf("tailwind", "icywind", "electroweb", "thunderwave"),
+)
 private const val APART_COST = 40.0
 /** Search points a missing required job costs: more than any other difference, so it is only missing when it must be. */
 private const val JOB_COST = 60.0
@@ -72,7 +78,8 @@ class BestSix(private val brain: DefaultTeamBrain) {
             for (x in extra) { if (nums.size >= TEAM_SIZE) break; if (nums.add(x.num)) pool += x }
         }
         onProgress(0.3f)
-        pool += planEntries(judge, pool, notOwned, mustInclude, checkCancel)
+        val jobEntries = jobEntries(judge, pool, options.requiredJobs, mustInclude, checkCancel)
+        pool += planEntries(judge, pool, notOwned, mustInclude, checkCancel) + jobEntries
         pool.removeAll { it.e.candidate.source == BuildSource.PROPOSED && judge.throwsItselfAway(it.m) }
         // What the plan's result is compared with; kept by the brain, so only the first plan of a pool pays for it.
         val overall = if (options.plan == TeamPlan.OVERALL) null else brain.overall(options, checkCancel)
@@ -88,6 +95,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
         FieldKind.entries.forEach { f -> short += bySolo.filter { f in it.m.sets }.take(SHORTLIST_PER_ROLE) }
         val must = mustInclude.sorted().mapNotNull { id -> bySolo.firstOrNull { it.m.id == id } }.distinctBy { it.num }.take(TEAM_SIZE)
         short += must
+        short += jobEntries.filter { it in pool }
         val needsSetter = options.plan.needsSetter
         fun setsUp(e: Entry) = judge.sets(e.m)
         if (needsSetter) short += bySolo.filter(::setsUp).take(BEAM_WIDTH)
@@ -241,6 +249,20 @@ class BestSix(private val brain: DefaultTeamBrain) {
         val start = slotWithSpecies(TeamSlot(item = way?.stone ?: stone), species)
         val slot = brain.builds.propose(start, others, brain.builds.needs(others, judge.plan), listOfNotNull(way?.move)).slot
         return if (way?.ability == null) slot else slot.copy(ability = way.ability)
+    }
+
+    /** For each required job, builds that run its move, from the strongest Pokémon that learn one. */
+    private fun jobEntries(judge: PlanJudge, pool: List<Entry>, jobs: Set<TeamJob>, must: Set<String>, checkCancel: () -> Unit): List<Entry> {
+        if (jobs.isEmpty()) return emptyList()
+        val species = pool.sortedWith(compareBy({ if (it.m.id in must) 0 else 1 }, { -it.solo }, { it.m.id })).distinctBy { it.m.id }
+        return jobs.flatMap { job ->
+            val moves = JOB_MOVES[job] ?: return@flatMap emptyList()
+            species.mapNotNull { x -> moves.firstOrNull { it in x.m.species.learnset }?.let { x to it } }.take(JOB_SETS).mapNotNull { (x, move) ->
+                checkCancel()
+                val slot = planBuild(x.m.species, judge, emptyList(), SetterWay(move = move), x.m.form.megaItem)
+                brain.member(slot)?.let { Entry(PoolEntry(Candidate(slot, x.e.candidate.owned, BuildSource.PROPOSED), emptyList()), it, brain.soloValue(it), SetterWay(move = move)) }
+            }
+        }
     }
 
     /** Builds proposed for the plan: its best setters, and the Pokémon that gain from it. Nobody owned can set it: the best not-owned setters too. */
