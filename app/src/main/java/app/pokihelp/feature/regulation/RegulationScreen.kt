@@ -1,5 +1,9 @@
 package app.pokihelp.feature.regulation
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,18 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SectionCard
-import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 @Composable
 fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionHeader(regulation, icon = VoxelIcons.regulation)
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        Text(regulation, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
         SectionCard("Schedule", icon = VoxelIcons.calendar) {
             EmptyState(BittoPose.Sleeping, "End date not announced yet", "We will show it here once it is published.")
         }

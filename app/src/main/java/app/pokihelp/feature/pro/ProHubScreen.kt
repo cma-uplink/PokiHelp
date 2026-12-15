@@ -1,5 +1,6 @@
 package app.pokihelp.feature.pro
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,13 +118,12 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
         return
     }
     var pickTeam by rememberSaveable { mutableStateOf(false) }
-    val dense = LocalDenseTokens.current
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.sm, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.section),
     ) {
         sections.forEach { s ->
-            Column(verticalArrangement = Arrangement.spacedBy(dense.headerGap)) {
+            Column {
                 SectionHeader(s.title)
                 PixelCard {
                     s.tools.forEach { tool ->
@@ -162,5 +162,7 @@ private val allOn = ProFlags(tracker = true, replay = true, prep = true, sheet =
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1400) @Composable private fun ProHubLight() =
     PokiHelpTheme(darkTheme = false) { Surface { ProHubContent(proHubSections(allOn), emptyList(), {}) } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430, heightDp = 1200) @Composable private fun ProHubDark() =
+@Preview(showBackground = true, widthDp = 360, heightDp = 1200) @Composable private fun ProHubCompact() =
+    PokiHelpTheme(darkTheme = false) { Surface { ProHubContent(proHubSections(allOn), emptyList(), {}) } }
+@Preview(showBackground = true, widthDp = 411, backgroundColor = 0xFF121430, heightDp = 1200) @Composable private fun ProHubDark() =
     PokiHelpTheme(darkTheme = true) { Surface { ProHubContent(proHubSections(allOn), emptyList(), {}) } }

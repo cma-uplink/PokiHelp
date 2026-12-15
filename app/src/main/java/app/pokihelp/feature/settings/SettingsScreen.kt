@@ -1,5 +1,6 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -186,7 +187,7 @@ fun SettingsContent(
 }
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
-    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md), icon = icon)
+    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)
 }
 
 /** Your Showdown name, kept on the phone; replay review uses it to find your side. Typed text stays as typed, saved trimmed. */
@@ -347,7 +348,9 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
     }
 }
 
-@Preview(showBackground = true, heightDp = 1100) @Composable private fun SettingsDownloadingLight() =
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsNarrowLargeText() = SettingsPreview(UpdateState.Idle, false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 1400) @Composable private fun SettingsCompact() = SettingsPreview(UpdateState.Idle, false)
+@Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsDownloadingLight() =
     SettingsPreview(UpdateState.Downloading(previewRelease, 0.42f), false)
 @Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAwaitingDark() =
     SettingsPreview(UpdateState.AwaitingConfirmation(previewRelease), true)
