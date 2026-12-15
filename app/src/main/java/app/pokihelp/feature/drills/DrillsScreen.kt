@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,13 +27,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
@@ -57,6 +62,12 @@ import app.pokihelp.core.domain.drills.LEAD_NOTE
 import app.pokihelp.core.domain.drills.dailySeed
 import app.pokihelp.core.domain.drills.drillModes
 import app.pokihelp.core.domain.drills.drillSet
+import app.pokihelp.core.domain.drills.isFullTeam
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
@@ -65,30 +76,48 @@ import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
+import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 /** Gates pro drills (P9) and the quiz card's Pro drills button. */
 const val DRILLS_READY = true
 
-/** One run of drills: [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size. */
-data class DrillRun(val mode: DrillMode, val seed: Long, val daily: Boolean, val picks: List<Int> = emptyList(), val at: Int = 0)
+/**
+ * One run of drills, its questions frozen when it starts (a later meta update or brain change never swaps a question under
+ * an answer). [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size.
+ * [day]: the UTC day the run started, which a daily score is saved under.
+ */
+@Serializable
+data class DrillRun(
+    val mode: DrillMode, val daily: Boolean, val day: Long, val drills: List<Drill>, val picks: List<Int> = emptyList(), val at: Int = 0,
+)
 
-private val RunSaver = listSaver<DrillRun?, Any>(
-    save = { r -> if (r == null) emptyList() else listOf(r.mode.name, r.seed, r.daily, r.picks.toIntArray(), r.at) },
-    restore = { l -> if (l.isEmpty()) null else DrillRun(DrillMode.valueOf(l[0] as String), l[1] as Long, l[2] as Boolean, (l[3] as IntArray).toList(), l[4] as Int) },
+private val RunSaver = listSaver<DrillRun?, String>(
+    save = { r -> listOfNotNull(r?.let { GameJson.encodeToString(DrillRun.serializer(), it) }) },
+    restore = { l -> l.firstOrNull()?.let { runCatching { GameJson.decodeFromString(DrillRun.serializer(), it) }.getOrNull() } },
 )
 
 fun scoreOf(drills: List<Drill>, picks: List<Int>): Int = picks.indices.count { it < drills.size && picks[it] == drills[it].answer }
 fun scoreText(score: Int, of: Int): String = "$score of $of"
 
+/** The daily drill's day: UTC, so everyone changes day at the same moment. */
+fun utcDay(nowMs: Long = System.currentTimeMillis()): Long = Math.floorDiv(nowMs, DAY_MS)
+private const val DAY_MS = 86_400_000L
+
+/** [run] after picking [i]; unchanged when the current question is already answered or the run is done. */
+fun DrillRun.pick(i: Int): DrillRun = if (picks.size == at && at < drills.size) copy(picks = picks + i) else this
+
 private fun intro(mode: DrillMode) = when (mode) {
     DrillMode.SPEED -> "Two Pokémon and their spreads. Say who moves first."
     DrillMode.OHKO -> "One hit, no crit. Does the attack knock it out?"
-    DrillMode.LEAD -> "Two tournament teams. Pick the lead pair for your side."
+    DrillMode.LEAD -> "Two teams. Pick the lead pair for your side."
 }
+
+const val DAILY_NOTE = "Daily drill: the same questions for everyone on the same UTC day, format and meta data version."
 
 /** P9, route DRILLS; [mode] is a DrillMode name, or null for the mode picker. */
 @Composable
@@ -96,38 +125,59 @@ fun DrillsScreen(data: GameData, mode: String?) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val store = remember(appContext) { DrillScoreStore(appContext.drillsDataStore) }
-    val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
     val usageFile by container.meta.usage.collectAsStateWithLifecycle()
     val tournaments by container.meta.tournaments.collectAsStateWithLifecycle()
-    val brain by remember(data) { container.brainHub.brains(data) }.collectAsStateWithLifecycle(null)
-    val epochDay = remember { LocalDate.now().toEpochDay() }
-    val scores by remember(store, epochDay) { store.scores(epochDay) }.collectAsStateWithLifecycle(DrillScores())
+    val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
+    // Ticks over at UTC midnight while the screen stays open.
+    val day by produceState(utcDay()) { while (true) { delay(((value + 1) * DAY_MS - System.currentTimeMillis()).coerceAtLeast(1_000)); value = utcDay() } }
+    val scores by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(DrillScores())
     var picked by rememberSaveable { mutableStateOf(DrillMode.entries.firstOrNull { it.name == mode } ?: DrillMode.SPEED) }
     var run by rememberSaveable(stateSaver = RunSaver) { mutableStateOf<DrillRun?>(null) }
+    var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
+    var building by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
     val doubles = format == BattleFormat.DOUBLES
     val modes = drillModes(doubles)
     val current = picked.takeIf { it in modes } ?: modes.first()
     val usage = if (doubles) usageFile?.doubles else usageFile?.singles
-    val live = run?.takeIf { it.mode == current }
-    val drills by produceState<List<Drill>?>(null, live?.mode, live?.seed, usage, tournaments, brain, data) {
-        value = null
-        val r = live ?: return@produceState
-        val b = brain
-        if (r.mode == DrillMode.LEAD && b == null) return@produceState // the brain is still loading
-        value = withContext(Dispatchers.Default) { drillSet(data, usage, tournaments, b, r.mode, r.seed) }
+    val fullTeams = teamsState?.teams.orEmpty().filter { isFullTeam(data, it.slots) }
+    val leadTeam = fullTeams.firstOrNull { it.id == leadTeamId }
+    fun record(r: DrillRun) {
+        container.appScope.launch { store.record(r.mode, scoreOf(r.drills, r.picks), r.day, r.daily) }
     }
     DrillsContent(
-        data, modes, current, usageFile, usage, tournaments, scores, live, drills,
+        data, modes, current, usageFile, usage, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
+        fullTeams, leadTeam,
         onMode = { picked = it },
-        onStart = { daily -> run = DrillRun(current, if (daily) dailySeed(epochDay, current) else Random.nextLong(), daily) },
-        onPick = { i -> run = live?.takeIf { it.picks.size == it.at }?.let { it.copy(picks = it.picks + i) } ?: run },
-        onNext = {
-            val r = live ?: return@DrillsContent
-            val list = drills ?: return@DrillsContent
-            val next = r.copy(at = r.at + 1)
-            run = next
-            if (next.at == list.size) container.appScope.launch { store.record(r.mode, scoreOf(list, r.picks), epochDay.takeIf { r.daily }) }
+        onTeam = { leadTeamId = it },
+        onStart = { daily ->
+            val m = current
+            val today = utcDay()
+            val seed = if (daily) dailySeed(today, m) else Random.nextLong()
+            val mine = leadTeam.takeIf { !daily && m == DrillMode.LEAD } // the daily uses shared data only
+            val u = usage
+            val t = tournaments
+            building?.cancel()
+            building = scope.launch {
+                // A brain of our own, from game data alone: no owned Pokémon or user teams reach the daily set, and no other
+                // screen shares its caches across threads.
+                val list = withContext(Dispatchers.Default) {
+                    val brain = if (m == DrillMode.LEAD) BrainFactory.create(BrainContext(data, doubles, emptyList(), emptyList())) else null
+                    drillSet(data, u, t, brain, m, seed, mine = mine)
+                }
+                run = DrillRun(m, daily, today, list)
+                building = null
+            }
         },
+        onPick = { i ->
+            val r = run ?: return@DrillsContent
+            val next = r.pick(i)
+            run = next
+            if (next !== r && next.picks.size == next.drills.size) record(next) // saved on the last pick, not on "See score"
+        },
+        onNext = { run = run?.let { it.copy(at = it.at + 1) } },
     )
 }
 
@@ -135,8 +185,8 @@ fun DrillsScreen(data: GameData, mode: String?) {
 @Composable
 fun DrillsContent(
     data: GameData, modes: List<DrillMode>, current: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?,
-    scores: DrillScores, run: DrillRun?, drills: List<Drill>?,
-    onMode: (DrillMode) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
+    scores: DrillScores, run: DrillRun?, building: Boolean, teams: List<Team>, leadTeam: Team?,
+    onMode: (DrillMode) -> Unit, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -150,14 +200,13 @@ fun DrillsContent(
             }
             DataLabel(current, usageFile, usage, tournaments)
             val best = scores.best[current]
+            val drills = run?.drills
             when {
-                run == null -> StartCard(current, best, scores.today[current], onStart)
-                drills == null -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
-                drills.isEmpty() -> SectionCard(current.label) {
-                    Text(
-                        if (current == DrillMode.LEAD) "Lead drills need two tournament teams of six." else "Not enough usage data for this drill yet.",
-                        style = MaterialTheme.pokiType.body,
-                    )
+                building -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
+                run == null || drills == null -> StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                drills.isEmpty() -> {
+                    HonestyNote(if (current == DrillMode.LEAD) "Lead drills need tournament teams of six." else "Not enough usage data for this drill yet.")
+                    StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
                 }
                 run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, best) { onStart(false) }
                 else -> QuestionCard(data, drills[run.at], run.at, drills.size, run.picks.getOrNull(run.at), onPick, onNext)
@@ -187,21 +236,42 @@ private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat
         usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl)
         else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
     }
-    if (mode == DrillMode.OHKO) HonestyNote("Abilities that change damage are not counted.")
+    if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StartCard(mode: DrillMode, best: Int?, today: Int?, onStart: (daily: Boolean) -> Unit) {
+private fun StartCard(
+    mode: DrillMode, best: Int?, today: Int?, teams: List<Team>, leadTeam: Team?, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit,
+) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
     SectionCard(mode.label, icon = ProIcons.drill) {
         Text(intro(mode), style = MaterialTheme.pokiType.body)
         if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
             today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
         }
+        if (mode == DrillMode.LEAD) {
+            val side = leadTeam?.let { breakAfterHyphen(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Practice as", style = MaterialTheme.pokiType.body)
+                PixelButton(side, { choosing = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Practice as $side. Change")
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("Daily drill", { onStart(true) }, icon = PixelIcons.calendar, shorter = listOf("Daily"))
             PixelButton("Practice", { onStart(false) }, style = PixelButtonStyle.Secondary)
+        }
+        HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It always uses tournament teams for both sides." else DAILY_NOTE)
+    }
+    if (choosing) {
+        val actions = listOf(SheetAction("A tournament team", PixelIcons.teams, "Two tournament teams face each other.") { onTeam(null) }) +
+            teams.map { t -> SheetAction(breakAfterHyphen(t.name.ifBlank { "Untitled team" }), PixelIcons.teams) { onTeam(t.id) } }
+        ActionSheet("Practice as", if (teams.isEmpty()) actions + SheetAction("No full teams yet", PixelIcons.info, "Teams of six can be used here.") {} else actions) {
+            choosing = false
         }
     }
 }
@@ -233,7 +303,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
             val right = pick != null && i == drill.answer
             val wrong = pick == i && i != drill.answer
             PixelButton(
-                o, { onPick(i) }, Modifier.fillMaxWidth(),
+                if (right) "Answer: $o" else if (wrong) "Your pick: $o" else o, { onPick(i) }, Modifier.fillMaxWidth(),
                 style = if (right) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
                 icon = if (right) PixelIcons.check else if (wrong) PixelIcons.cross else null,
                 enabled = pick == null,
@@ -241,8 +311,11 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
             )
         }
         if (pick != null) {
-            if (pick == drill.answer) StatusTag("Right", PixelIcons.check, StatusTone.GOOD) else StatusTag("Not quite", PixelIcons.warn, StatusTone.BAD)
-            Text(drill.explanation, style = MaterialTheme.pokiType.body)
+            // A live region, so TalkBack reads the result as soon as it appears.
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (pick == drill.answer) StatusTag("Right", PixelIcons.check, StatusTone.GOOD) else StatusTag("Not quite", PixelIcons.warn, StatusTone.BAD)
+                Text(drill.explanation, style = MaterialTheme.pokiType.body)
+            }
             PixelButton(if (at + 1 == size) "See score" else "Next", onNext, Modifier.fillMaxWidth())
         }
     }
@@ -264,11 +337,11 @@ private val previewDrill = Drill(
 )
 
 @Composable private fun DrillsSample(run: DrillRun?) = DrillsContent(
-    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, run?.let { listOf(previewDrill) },
-    {}, {}, {}, {},
+    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
+    {}, {}, {}, {}, {},
 )
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 900) @Composable private fun DrillsQuestionLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, 1, false, listOf(0))) } }
+    PokiHelpTheme(darkTheme = false) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, false, 0, listOf(previewDrill), listOf(0))) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DrillsStartDark() =
     PokiHelpTheme(darkTheme = true) { Surface { DrillsSample(null) } }

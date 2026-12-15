@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.drills
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.TourTeam
@@ -17,16 +18,17 @@ import app.pokihelp.core.domain.brain.LEAD_DOUBLES
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SURE_KO
+import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.finalSpeed
 import app.pokihelp.core.domain.damage.koByUse
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.itemName
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.speed.Order
-import app.pokihelp.feature.speed.SpeedMods
-import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.legalSp
@@ -34,11 +36,13 @@ import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.feature.teams.threatSide
+import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
 enum class DrillMode(val label: String) { SPEED("Who moves first?"), OHKO("Does it OHKO?"), LEAD("Best lead") }
 
 /** [sprites]: species ids (the battle form: a Mega when it holds its stone). LEAD: my six, then their six. */
+@Serializable
 data class Drill(val mode: DrillMode, val prompt: String, val options: List<String>, val answer: Int, val explanation: String, val sprites: List<String>)
 
 const val DRILL_POOL = 40
@@ -49,20 +53,24 @@ private const val REDRAWS = 50
 /** The modes a format offers: LEAD is Doubles only. */
 fun drillModes(doubles: Boolean): List<DrillMode> = if (doubles) DrillMode.entries else DrillMode.entries - DrillMode.LEAD
 
-/** The daily set: the same questions for everyone on [epochDay]. */
+/** The daily set: the same questions for everyone on [epochDay] (a UTC day) with the same meta files. */
 fun dailySeed(epochDay: Long, mode: DrillMode): Long = epochDay * 31 + mode.ordinal
 
 /**
  * Spec 6.8: [count] drills of [mode], the same for the same [seed] and inputs. SPEED and OHKO draw from the top 40 usage
  * sets, or the team roster with default builds when [usage] is null. LEAD needs a Doubles [brain] and two tournament teams
- * of six; otherwise it gives no drills (as does any mode without enough Pokémon).
+ * of six ([mine]: the user's team of six against tournament teams); otherwise it gives no drills (as does any mode without
+ * enough Pokémon). Nothing but the arguments decides the set.
  */
-fun drillSet(data: GameData, usage: UsageFormat?, tournaments: TournamentFile?, brain: TeamBrain?, mode: DrillMode, seed: Long, count: Int = 10): List<Drill> {
+fun drillSet(
+    data: GameData, usage: UsageFormat?, tournaments: TournamentFile?, brain: TeamBrain?, mode: DrillMode, seed: Long, count: Int = 10,
+    mine: Team? = null,
+): List<Drill> {
     val rnd = Random(seed)
     return when (mode) {
         DrillMode.SPEED -> pool(data, usage).let { p -> if (p.distinctBy { it.slot.speciesId }.size < 2) emptyList() else List(count) { speedDrill(data, p, rnd) } }
         DrillMode.OHKO -> ohkoDrills(data, pool(data, usage), rnd, count)
-        DrillMode.LEAD -> leadDrills(data, tournaments, brain, rnd, count)
+        DrillMode.LEAD -> leadDrills(data, tournaments, brain, rnd, count, mine)
     }
 }
 
@@ -82,8 +90,11 @@ private fun pool(data: GameData, usage: UsageFormat?): List<DrillMon> {
         val base = data.speciesById.getValue(t.slot.speciesId!!)
         val attacks = supported(data, base)
         val move = t.mon.moves.sortedByDescending { it.p }.firstOrNull { it.id in attacks }?.id ?: defaultMoveId(data, base)
-        val second = t.mon.spreads.sortedByDescending { it.p }.mapNotNull { parseSpread(it.spread, data.rules) }.getOrNull(1)
-        DrillMon(t.label, t.slot, form, second?.let { (n, sp) -> n to legalSp(data, sp) }, t.mon.items.mapTo(HashSet()) { it.id }, move)
+        // The next usable spread after the one the set uses (topSet skips unreadable spreads, so this is never the same build).
+        val top = t.slot.nature to t.slot.sp
+        val second = t.mon.spreads.sortedByDescending { it.p }.mapNotNull { parseSpread(it.spread, data.rules)?.let { (n, sp) -> n to legalSp(data, sp) } }
+            .firstOrNull { it != top }
+        DrillMon(t.label, t.slot, form, second, t.mon.items.mapTo(HashSet()) { it.id }, move)
     }
 }
 
@@ -107,11 +118,23 @@ private fun speedDrill(data: GameData, p: List<DrillMon>, rnd: Random): Drill {
         val holders = mons.indices.filter { "choicescarf" in mons[it].items }
         if (holders.isEmpty()) mod = Mod.NONE else if (side !in holders) side = holders.first()
     }
-    val raw = mons.indices.map { slotStats(data, mons[it].slot.copy(nature = builds[it].first, sp = builds[it].second), mons[it].form)!!.spe }
-    val eff = mons.indices.map { i ->
-        val on = i == side
-        effectiveSpeed(raw[i], SpeedMods(tailwind = on && mod == Mod.TAILWIND, scarf = on && mod == Mod.SCARF, paralyzed = on && mod == Mod.PARALYSIS))
+    if (mod == Mod.PARALYSIS) { // Electric types can't be paralyzed
+        val open = mons.indices.filter { "Electric" !in mons[it].form.types }
+        if (open.isEmpty()) mod = Mod.NONE else if (side !in open) side = open.first()
     }
+    val raw = mons.indices.map { slotStats(data, mons[it].slot.copy(nature = builds[it].first, sp = builds[it].second), mons[it].form)!!.spe }
+    val sides = mons.indices.map { i ->
+        val m = mons[i]
+        val on = i == side
+        // No held item counts but a drawn Scarf (a Mega keeps its stone, which changes no Speed).
+        memberSide(data, m.slot.copy(nature = builds[i].first, sp = builds[i].second), m.form).copy(
+            item = if (m.form.isMega) m.form.megaItem else "choicescarf".takeIf { on && mod == Mod.SCARF },
+            status = if (on && mod == Mod.PARALYSIS) Status.PARALYSIS else Status.NONE,
+        )
+    }
+    // The calc's own turn-order Speed, so Quick Feet and every other modifier it knows match the calc.
+    val eff = mons.indices.map { i -> finalSpeed(defenderBattler(data, sides[i]), tailwind = i == side && mod == Mod.TAILWIND, field = Field()) }
+    val quickFeet = mod == Mod.PARALYSIS && defenderBattler(data, sides[side]).ability == "quickfeet"
     val order = orderOf(eff[0], eff[1], reversed = mod == Mod.TRICK_ROOM)
     val answer = when (order) { Order.FIRST -> 0; Order.LAST -> 1; Order.TIE -> 2 }
     val who = mons[side].name
@@ -120,7 +143,7 @@ private fun speedDrill(data: GameData, p: List<DrillMon>, rnd: Random): Drill {
         Mod.TAILWIND -> " Tailwind is up on $who's side."
         Mod.TRICK_ROOM -> " Trick Room is up."
         Mod.SCARF -> " $who holds a Choice Scarf."
-        Mod.PARALYSIS -> " $who is paralyzed."
+        Mod.PARALYSIS -> if (quickFeet) " $who is paralyzed and has Quick Feet." else " $who is paralyzed."
     }
     fun named(i: Int) = "${builds[i].first.displayName} ${mons[i].name} (${builds[i].second.spe} Spe SP)"
     fun line(i: Int): String {
@@ -129,6 +152,7 @@ private fun speedDrill(data: GameData, p: List<DrillMon>, rnd: Random): Drill {
             i != side || mod == Mod.NONE || mod == Mod.TRICK_ROOM -> ""
             mod == Mod.TAILWIND -> "; with Tailwind ${eff[i]}"
             mod == Mod.SCARF -> "; with Choice Scarf ${eff[i]}"
+            quickFeet -> "; paralyzed with Quick Feet (1.5x) ${eff[i]}"
             else -> "; paralyzed ${eff[i]}"
         }
         return "$base$with."
@@ -147,7 +171,8 @@ private fun ohkoDrill(data: GameData, a: DrillMon, d: DrillMon): Drill? {
     val atk = memberSide(data, a.slot, a.form).copy(moveId = moveId, intimidate = false)
     val def = memberSide(data, d.slot, d.form).copy(intimidate = false)
     val dmg = damageOf(data, CalcInputs(atk, def, Field(doubles = true, spreadHitsMultiple = false)))
-    if (dmg.effectiveness == 0.0) return null
+    // Sturdy and Focus Sash make every full-HP OHKO a "Never" whatever the numbers say: such defenders are not drawn.
+    if (dmg.effectiveness == 0.0 || dmg.sturdy || dmg.sash) return null
     val p = dmg.koByUse(1, sitrus = false).first()
     val answer = when { p >= SURE_KO -> 0; p <= 0.0 -> 2; else -> 1 }
     val move = data.movesById.getValue(moveId)
@@ -156,12 +181,12 @@ private fun ohkoDrill(data: GameData, a: DrillMon, d: DrillMon): Drill? {
     val item = atk.item?.let { "${itemName(data, it)}, " } ?: ""
     val build = "$item${a.slot.nature.displayName} $atkSp $stat into ${d.slot.sp.hp} HP ${d.slot.nature.displayName}"
     val verdict = when (answer) {
-        0 -> "Always OHKOs."
+        0 -> if ((dmg.accuracy ?: 100) < 100) "Always OHKOs when it hits (${dmg.accuracy}% accurate)." else "Always OHKOs."
         1 -> "OHKOs ${Math.round(p * 100).coerceIn(1, 99)}% of the time."
         else -> "Never OHKOs without a crit."
     }
     return Drill(
-        DrillMode.OHKO, "Does ${a.name}'s ${move.name} OHKO ${d.name}? One hit, no crit.", OHKO_OPTIONS, answer,
+        DrillMode.OHKO, "Does ${a.name}'s ${move.name} OHKO ${d.name}? One hit, no crit, if it hits.", OHKO_OPTIONS, answer,
         "${move.name}: ${formatRange(dmg.minPercent, dmg.maxPercent)} ($build). $verdict", listOf(a.form.id, d.form.id),
     )
 }
@@ -190,10 +215,17 @@ private fun ohkoDrills(data: GameData, p: List<DrillMon>, rnd: Random, count: In
 
 private fun teamName(t: Tournament, team: TourTeam) = "${ordinal(team.placing)} · ${t.name}"
 
-private fun leadDrills(data: GameData, tournaments: TournamentFile?, brain: TeamBrain?, rnd: Random, count: Int): List<Drill> {
+/** Six slots whose species all resolve in [data]: the only teams LEAD uses, so sprites split six and six. */
+fun isFullTeam(data: GameData, slots: List<TeamSlot>): Boolean = slots.size == TEAM_SIZE && slots.all { it.speciesId in data.speciesById }
+
+private fun leadDrills(data: GameData, tournaments: TournamentFile?, brain: TeamBrain?, rnd: Random, count: Int, mine: Team?): List<Drill> {
     if (brain == null || !brain.context.doubles || tournaments == null) return emptyList()
-    val teams = tournaments.tournaments.flatMap { t -> t.teams.map { t to it } }
-        .filter { (_, team) -> team.slots.size == TEAM_SIZE && team.slots.all { it.speciesId in data.speciesById } }
+    val teams = tournaments.tournaments.flatMap { t -> t.teams.filter { isFullTeam(data, it.slots) }.map { teamName(t, it) to it.slots } }
+    if (mine != null) {
+        if (!isFullTeam(data, mine.slots) || teams.isEmpty()) return emptyList()
+        val name = mine.name.ifBlank { "Your team" }
+        return List(count) { leadDrill(data, brain, name to mine.slots, teams[rnd.nextInt(teams.size)]) }.filterNotNull()
+    }
     if (teams.size < 2) return emptyList()
     return List(count) {
         val i = rnd.nextInt(teams.size)
@@ -203,9 +235,9 @@ private fun leadDrills(data: GameData, tournaments: TournamentFile?, brain: Team
 }
 
 /** Null when the brain's lead is not a pair (it always is for a Doubles brain with six Pokémon). */
-private fun leadDrill(data: GameData, brain: TeamBrain, mine: Pair<Tournament, TourTeam>, theirs: Pair<Tournament, TourTeam>): Drill? {
-    val slots = mine.second.slots
-    val plan = brain.bringFour(slots, theirs.second.slots)
+private fun leadDrill(data: GameData, brain: TeamBrain, mine: Pair<String, List<TeamSlot>>, theirs: Pair<String, List<TeamSlot>>): Drill? {
+    val slots = mine.second
+    val plan = brain.bringFour(slots, theirs.second)
     fun id(i: Int) = slots[i].speciesId!!
     fun label(pair: List<Int>) = pair.joinToString(" + ") { data.speciesById.getValue(id(it)).name }
     val bring = plan.bring.sorted()
@@ -216,7 +248,7 @@ private fun leadDrill(data: GameData, brain: TeamBrain, mine: Pair<Tournament, T
     val why = plan.reasons.filter { it.key.startsWith("lead") }.ifEmpty { plan.reasons.take(2) }
         .joinToString(" ") { it.text.trimEnd('.') + "." }.ifEmpty { "The brain rates this pair highest." }
     return Drill(
-        DrillMode.LEAD, "You: ${teamName(mine.first, mine.second)}. Them: ${teamName(theirs.first, theirs.second)}. Which two should lead?",
-        pairs.map(::label), pairs.indexOf(answer), why, slots.map { it.speciesId!! } + theirs.second.slots.map { it.speciesId!! },
+        DrillMode.LEAD, "You: ${mine.first}. Them: ${theirs.first}. Which two should lead?",
+        pairs.map(::label), pairs.indexOf(answer), why, slots.map { it.speciesId!! } + theirs.second.map { it.speciesId!! },
     )
 }

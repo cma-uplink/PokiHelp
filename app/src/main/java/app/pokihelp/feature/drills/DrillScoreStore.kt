@@ -2,6 +2,7 @@ package app.pokihelp.feature.drills
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -13,7 +14,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
-val Context.drillsDataStore: DataStore<Preferences> by preferencesDataStore(name = "drills")
+// Scores are cheap to lose: a corrupt file starts over empty instead of failing every read and write.
+val Context.drillsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "drills", corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+/** Daily scores older than this many days are deleted on the next save. */
+const val DAILY_KEEP_DAYS = 30
 
 /** Best score per mode, and today's daily score per mode (absent = not played). */
 data class DrillScores(val best: Map<DrillMode, Int> = emptyMap(), val today: Map<DrillMode, Int> = emptyMap())
@@ -32,11 +39,16 @@ class DrillScoreStore(private val store: DataStore<Preferences>) {
             )
         }
 
-    /** Raises the best score; [dailyEpochDay] set: the day's first daily score is kept (a replay doesn't change it). */
-    suspend fun record(mode: DrillMode, score: Int, dailyEpochDay: Long? = null): Boolean = try {
+    /**
+     * Raises the best score; [daily]: the score of [day]'s daily drill, where the day's first score is kept (a replay doesn't
+     * change it). Daily keys more than [DAILY_KEEP_DAYS] before [day] are deleted.
+     */
+    suspend fun record(mode: DrillMode, score: Int, day: Long, daily: Boolean): Boolean = try {
         store.edit { p ->
             p[bestKey(mode)] = maxOf(score, p[bestKey(mode)] ?: 0)
-            if (dailyEpochDay != null) dailyKey(dailyEpochDay, mode).let { k -> if (p[k] == null) p[k] = score }
+            if (daily) dailyKey(day, mode).let { k -> if (p[k] == null) p[k] = score }
+            p.asMap().keys.filter { k -> k.name.startsWith("daily_") && (k.name.split('_').getOrNull(1)?.toLongOrNull() ?: day) < day - DAILY_KEEP_DAYS }
+                .forEach { p.remove(it) }
         }
         true
     } catch (e: IOException) {
