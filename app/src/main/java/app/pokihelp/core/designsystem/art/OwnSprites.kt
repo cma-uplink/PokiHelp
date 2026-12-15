@@ -53,13 +53,6 @@ object OwnSprites {
     /** The sprite id to draw under the badge when [id]'s own file is missing, or null when [id] has no stand-in. */
     fun baseOf(id: String): String? = if (id in TYPES) BASE_IDS[id] ?: id.substringBeforeLast("-mega") else null
 
-    /** Stand-in forms the data marks "upcoming": their stand-in also says [NOT_IN_CHAMPIONS] (owner ruling). */
-    private val UPCOMING = setOf("darkrai-mega", "magearna-mega", "magearna-originalmega", "zeraora-mega", "zygarde-mega")
-    const val NOT_IN_CHAMPIONS = "Not in Champions yet"
-
-    /** True when [id]'s stand-in is for a form not in Champions yet. */
-    fun notInChampions(id: String): Boolean = id in UPCOMING
-
     /** The badge's letter for a lettered Mega ("X" or "Y"), else null. */
     fun mark(id: String): String? = id.substringAfterLast("-mega", "").uppercase().takeIf { it == "X" || it == "Y" }
 

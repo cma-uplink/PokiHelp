@@ -16,9 +16,19 @@ class SlotSourceTest {
     @Test fun bothFailedEndsOnHomeAndItsSilhouette() =
         assertEquals(SlotSource.Home, slotSource(smooth = true, scale = 2, gen5Failed = true, homeFailed = true))
 
-    @Test fun boxTooSmallForWholePixelsNeverDrawsGen5() {
+    /** Offline only the pixel sprites are saved, so a small slot must not end on the egg. */
+    @Test fun boxTooSmallForWholePixelsDrawsGen5OnlyWhenHomeFails() {
         assertEquals(SlotSource.Home, slotSource(smooth = false, scale = 0, gen5Failed = false, homeFailed = false))
-        assertEquals(SlotSource.Home, slotSource(smooth = true, scale = 0, gen5Failed = false, homeFailed = true))
+        assertEquals(SlotSource.Gen5, slotSource(smooth = false, scale = 0, gen5Failed = false, homeFailed = true))
+        assertEquals(SlotSource.Home, slotSource(smooth = false, scale = 0, gen5Failed = true, homeFailed = true))
+    }
+
+    /** A slot starts with HOME failed for it, so even a 32dp tile draws its pixel sprite instead of Showdown's grey ball. */
+    @Test fun aPlaceholderHomePictureCountsAsMissing() {
+        assertEquals(false, Sprites.hasHome("floette-eternal"))
+        assertEquals(true, Sprites.hasHome("garchomp"))
+        assertEquals(SlotSource.Gen5, slotSource(smooth = false, scale = 0, gen5Failed = false, homeFailed = !Sprites.hasHome("floette-eternal")))
+        assertEquals(SlotSource.Gen5, slotSource(smooth = true, scale = 1, gen5Failed = false, homeFailed = !Sprites.hasHome("floette-eternal")))
     }
 
     @Test fun aMissingFormFallsBackToItsAniStillThenItsBaseForm() {
@@ -47,11 +57,11 @@ class SlotSourceTest {
         assertEquals(STAGE_ANI, stage) // the ani still loads live; no crystal, no badge
         // Darkrai-Mega: the ani request 404s too -> the base form, live.
         assertEquals(STAGE_BASE, standInStage(hasStandIn = true, gen5Missing = true, aniMissing = true))
-        assertEquals(false, showCrystal(STAGE_BASE, gen5Failed = false, homeFailed = false, pixelFits = true)) // loading base gen5
-        assertEquals(false, showCrystal(STAGE_BASE, gen5Failed = true, homeFailed = false, pixelFits = true)) // tries base HOME next
-        assertEquals(true, showCrystal(STAGE_BASE, gen5Failed = true, homeFailed = true, pixelFits = true)) // both failed
-        assertEquals(true, showCrystal(STAGE_BASE, gen5Failed = false, homeFailed = true, pixelFits = false)) // small slot: HOME only
-        assertEquals(false, showCrystal(STAGE_ANI, gen5Failed = true, homeFailed = true, pixelFits = true))
-        assertEquals(false, showCrystal(STAGE_OWN, gen5Failed = true, homeFailed = true, pixelFits = true))
+        assertEquals(false, showCrystal(STAGE_BASE, gen5Failed = false, homeFailed = false)) // loading base gen5
+        assertEquals(false, showCrystal(STAGE_BASE, gen5Failed = true, homeFailed = false)) // tries base HOME next
+        assertEquals(true, showCrystal(STAGE_BASE, gen5Failed = true, homeFailed = true)) // both failed
+        assertEquals(false, showCrystal(STAGE_BASE, gen5Failed = false, homeFailed = true)) // a small slot tries HOME first, then gen5
+        assertEquals(false, showCrystal(STAGE_ANI, gen5Failed = true, homeFailed = true))
+        assertEquals(false, showCrystal(STAGE_OWN, gen5Failed = true, homeFailed = true))
     }
 }

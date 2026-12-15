@@ -53,18 +53,21 @@ class OkHttpSpriteFetcher(private val client: OkHttpClient) : SpriteFetcher {
     }
 }
 
-/** Unmetered means not metered and with internet, VALIDATED not required (spec §3); any other active network is Metered. Needs ACCESS_NETWORK_STATE. */
+/**
+ * Unmetered means not metered and with internet; any other active network is Metered. Downloads don't need VALIDATED (some
+ * working networks never get it), but only a validated one may say that a picture doesn't exist. Needs ACCESS_NETWORK_STATE.
+ */
 class AndroidNetworkCheck(context: Context) : NetworkCheck {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
 
-    override fun current(): NetworkKind {
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return NetworkKind.None
+    override fun current(): NetworkState {
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return NetworkState(NetworkKind.None, validated = false)
         val unmetered = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        return if (unmetered) NetworkKind.Unmetered else NetworkKind.Metered
+        return NetworkState(if (unmetered) NetworkKind.Unmetered else NetworkKind.Metered, caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
     }
 
-    override fun changes(): Flow<NetworkKind> = callbackFlow {
+    override fun changes(): Flow<NetworkState> = callbackFlow {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { trySend(current()) }
             override fun onLost(network: Network) { trySend(current()) }

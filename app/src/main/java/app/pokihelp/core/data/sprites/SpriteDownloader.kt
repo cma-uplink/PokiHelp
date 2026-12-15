@@ -2,6 +2,8 @@ package app.pokihelp.core.data.sprites
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.art.OwnSprites
+import app.pokihelp.core.domain.Sprites
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -13,23 +15,31 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Offline-pictures status. [saved] counts pictures saved or recorded missing (both are done); [bytes] is the saved files' size. */
-data class SpriteProgress(val saved: Int = 0, val total: Int = 0, val bytes: Long = 0, val running: Boolean = false)
+/**
+ * Offline-pictures status. [saved] of [total] counts forms, normal and shiny (see [SpriteShelf.progress]); [bytes] is the saved
+ * files' size; [extraBytes] is about what the HOME renders not saved yet would add, which only Download now fetches.
+ */
+data class SpriteProgress(val saved: Int = 0, val total: Int = 0, val bytes: Long = 0, val running: Boolean = false, val extraBytes: Long = 0)
 
 enum class NetworkKind { None, Metered, Unmetered }
 
+/** [validated]: Android reached the internet through it, so it is not a sign-in page. */
+data class NetworkState(val kind: NetworkKind, val validated: Boolean)
+
 interface NetworkCheck {
-    fun current(): NetworkKind
+    fun current(): NetworkState
     /** Emits [current] at once and again whenever the default network changes. */
-    fun changes(): Flow<NetworkKind>
+    fun changes(): Flow<NetworkState>
 }
 
 sealed interface SpriteFetch {
@@ -46,88 +56,137 @@ fun interface SpriteFetcher { suspend fun fetch(url: String): SpriteFetch }
 internal const val MAX_IN_FLIGHT = 2
 internal const val MAX_FAILURES_IN_A_ROW = 5
 
-/** Pass rounds: the sprites, then the ani stills of forms found missing in the first round. */
-internal const val MAX_ROUNDS = 2
+/** A picture Showdown has always had: a 404 counts only when this one still loads. */
+internal const val KNOWN_ID = "pikachu"
+
+/** Waits between passes that stopped early while the app stays open: this long, doubling up to the cap. */
+internal const val FIRST_RETRY_MS = 30_000L
+internal const val MAX_RETRY_MS = 30 * 60_000L
+
+/** How a pass ended. [Stopped]: the network, the failure cap or an error cut it short, so it isn't finished. */
+internal enum class PassEnd { Complete, SomeFailed, Stopped }
 
 /** The data's sprite ids plus the base forms the Mega stand-ins draw (some, like Darkrai, are not in the Champions data). */
 internal fun neededIds(data: GameData): List<String> =
     spriteIds(data).let { ids -> (ids + ids.mapNotNull(OwnSprites::baseOf)).filter(::isSafeSpriteId).distinct() }
 
 /**
- * Saves every picture the data needs by itself, from the app's own scope (no screen, no tap): automatically on unmetered
- * networks, on any network for Download now. Resumable: saved and recorded-missing pictures are never fetched again.
+ * Saves the pictures the app needs offline by itself (no screen, no tap), on unmetered networks: the pixel sprites, and for
+ * forms with none their ani still and HOME render. Download now also saves every other HOME render, on any network.
+ * Resumable: saved pictures are never fetched again, and 404s only when due.
  */
 class SpriteDownloader(
     private val store: SpriteStore,
     private val fetcher: SpriteFetcher,
     private val network: NetworkCheck,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val _progress = MutableStateFlow(SpriteProgress())
     val progress: StateFlow<SpriteProgress> = _progress.asStateFlow()
     private val nowTaps = MutableStateFlow(0)
     private var handledTaps = 0
 
-    /** Settings "Download now": the next pass may use a metered network. */
+    /** Settings "Download now": passes take everything on any network until one finishes. */
     fun downloadNow() = nowTaps.update { it + 1 }
 
-    /** Collect for the app's lifetime: one pass per data change, network change or Download-now tap. Cancelling stops the pass. */
-    suspend fun runInBackground(data: Flow<GameData?>) {
+    /**
+     * Collect for the app's lifetime. Starts when the app first comes to the foreground ([open]); then one pass per data
+     * change, network change (becoming validated too) or Download-now tap. A pass that stopped early runs again when the
+     * app comes back, or after a growing delay while it stays open. An error ends the pass, never the loop.
+     */
+    suspend fun runInBackground(data: Flow<GameData?>, open: StateFlow<Boolean>) {
+        open.first { it }
         // distinct: capability callbacks (signal strength and the like) fire often and must not restart passes
         combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged()) { d, taps, _ -> d to taps }.collectLatest { (d, taps) ->
-            val manual = taps != handledTaps
-            handledTaps = taps
-            pass(d, manual)
-        }
-    }
-
-    /** A recreated activity starts collecting before the old pass has finished; passes take turns instead of overlapping. */
-    private val passLock = Mutex()
-
-    internal suspend fun pass(data: GameData, manual: Boolean): Unit = passLock.withLock { passLocked(data, manual) }
-
-    private suspend fun passLocked(data: GameData, manual: Boolean): Unit = withContext(io) {
-        store.deleteParts()
-        val ids = neededIds(data)
-        val failuresInARow = AtomicInteger()
-        // Rounds: a 404 recorded in one round makes that form's ani still wanted, fetched in the next round of the same pass.
-        repeat(MAX_ROUNDS) {
-            val todo = store.wanted(ids)
-            val total = SpriteSet.entries.sumOf { store.candidates(it, ids).size }
-            _progress.value = SpriteProgress(total - todo.size, total, store.bytesSaved())
-            if (todo.isEmpty() || !allowed(manual) || failuresInARow.get() >= MAX_FAILURES_IN_A_ROW) return@withContext
-            _progress.update { it.copy(running = true) }
-            val queue = ConcurrentLinkedQueue(todo)
-            try {
-                coroutineScope {
-                    repeat(MAX_IN_FLIGHT) {
-                        launch {
-                            while (failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)) {
-                                val (set, id) = queue.poll() ?: break
-                                val done = when (val r = fetcher.fetch(set.url(id))) {
-                                    is SpriteFetch.Body -> store.save(set, id, r.bytes).also { saved ->
-                                        if (saved) _progress.update { p -> p.copy(saved = p.saved + 1, bytes = p.bytes + r.bytes.size) }
-                                    }
-                                    SpriteFetch.NotFound -> {
-                                        store.recordMissing(set, id)
-                                        _progress.update { p -> p.copy(saved = p.saved + 1) }
-                                        true
-                                    }
-                                    SpriteFetch.Failed -> false
-                                }
-                                if (done) failuresInARow.set(0) else failuresInARow.incrementAndGet()
-                            }
-                        }
-                    }
+            var wait = FIRST_RETRY_MS
+            while (true) {
+                if (network.current().kind != NetworkKind.None) Sprites.retries.update { it + 1 }
+                val manual = taps != handledTaps
+                val end = try {
+                    pass(d, manual)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    PassEnd.Stopped
                 }
-            } finally {
-                _progress.update { it.copy(running = false) }
+                // Only a pass that ran to its end uses the tap up: a network change or a stop leaves it manual.
+                if (manual && end != PassEnd.Stopped) handledTaps = taps
+                if (end == PassEnd.Complete) {
+                    open.first { !it }
+                    open.first { it } // reopened: 404s may be due by now
+                    wait = FIRST_RETRY_MS
+                } else if (cameBack(open, wait)) wait = FIRST_RETRY_MS else wait = minOf(wait * 2, MAX_RETRY_MS)
             }
         }
     }
 
+    /** False once [wait] has passed with the app open; true when the app was left (or not open) and came back. */
+    private suspend fun cameBack(open: StateFlow<Boolean>, wait: Long): Boolean {
+        if (open.value && withTimeoutOrNull(wait) { open.first { !it } } == null) return false
+        open.first { it }
+        return true
+    }
+
+    /** Passes take turns instead of overlapping. */
+    private val passLock = Mutex()
+
+    internal suspend fun pass(data: GameData, manual: Boolean): PassEnd = passLock.withLock { passLocked(data, manual) }
+
+    private suspend fun passLocked(data: GameData, manual: Boolean): PassEnd = withContext(io) {
+        store.deleteParts()
+        val shelf = store.shelf(neededIds(data), data.dataVersion, now())
+        fun show(running: Boolean) { _progress.value = shelf.progress(full = manual, running = running) }
+        show(false)
+        if (shelf.done(manual)) return@withContext PassEnd.Complete
+        val failuresInARow = AtomicInteger()
+        fun goOn() = failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)
+        val showdown = KnownFile()
+        try {
+            // Set by set: a set's 404s decide what its stand-in sets fetch.
+            for (set in SpriteSet.entries) {
+                if (!goOn()) return@withContext PassEnd.Stopped
+                val queue = ConcurrentLinkedQueue(shelf.wanted(set, manual))
+                if (queue.isEmpty()) continue
+                show(true)
+                coroutineScope {
+                    repeat(MAX_IN_FLIGHT) {
+                        launch {
+                            while (goOn()) {
+                                val id = queue.poll() ?: break
+                                val r = fetcher.fetch(set.url(id))
+                                if (r is SpriteFetch.Body && store.save(set, id, r.bytes)) {
+                                    shelf.onSaved(set, id, r.bytes.size)
+                                    failuresInARow.set(0)
+                                } else if (r is SpriteFetch.NotFound && showdown.answers()) {
+                                    // Says nothing about the connection, so it leaves the failure count alone.
+                                    store.recordMissing(set, id, data.dataVersion, now())
+                                    shelf.onMissing(set, id)
+                                } else failuresInARow.incrementAndGet()
+                                show(true)
+                            }
+                        }
+                    }
+                }
+            }
+            if (!goOn()) PassEnd.Stopped else if (shelf.done(manual)) PassEnd.Complete else PassEnd.SomeFailed
+        } finally {
+            show(false)
+        }
+    }
+
+    /** Whether a 404 can be believed: a validated network, and a server that still has [KNOWN_ID] (asked once a pass, at the first 404). */
+    private inner class KnownFile {
+        private val lock = Mutex()
+        private var loads: Boolean? = null
+
+        suspend fun answers(): Boolean = network.current().validated && lock.withLock {
+            loads ?: ((fetcher.fetch(SpriteSet.Gen5.url(KNOWN_ID)) as? SpriteFetch.Body)?.bytes?.isPng() == true).also { loads = it }
+        }
+    }
+
     /** Checked before every request, so a run stops quietly when the network turns metered or drops. */
-    private fun allowed(manual: Boolean) = when (network.current()) {
+    private fun allowed(manual: Boolean) = when (network.current().kind) {
         NetworkKind.Unmetered -> true
         NetworkKind.Metered -> manual
         NetworkKind.None -> false

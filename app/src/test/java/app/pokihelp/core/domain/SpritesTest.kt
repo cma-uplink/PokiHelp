@@ -35,5 +35,8 @@ class SpritesTest {
         Sprites.markGen5Missing(u)
         assertEquals(true, Sprites.isGen5Missing(u))
         assertEquals(false, Sprites.isGen5Missing(Sprites.gen5("mega-z-test", shiny = true)))
+        assertEquals(false, Sprites.isGen5Missing(u, now = System.currentTimeMillis() + Sprites.LIVE_404_MS + 1)) // a live 404 is only trusted for a while
+        Sprites.clearGen5Missing(u)
+        assertEquals(false, Sprites.isGen5Missing(u))
     }
 }

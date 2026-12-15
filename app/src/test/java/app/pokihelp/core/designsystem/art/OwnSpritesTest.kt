@@ -1,6 +1,7 @@
 package app.pokihelp.core.designsystem.art
 
 import androidx.compose.ui.graphics.toArgb
+import app.pokihelp.TestData
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -24,10 +25,6 @@ class OwnSpritesTest {
         }
         for (id in listOf("scrafty-mega", "falinks-mega", "barbaracle-mega", "scolipede-mega")) assertNotNull(id, OwnSprites.forId(id))
         OwnSprites.TYPES.forEach { (id, types) -> assertEquals(id, byId[id], types) }
-        val upcoming = species.map { it.jsonObject }.filter { it.getValue("status").jsonPrimitive.content == "upcoming" }
-            .map { it.getValue("spriteId").jsonPrimitive.content }.filter { it in OwnSprites.TYPES }.toSet()
-        assertEquals(upcoming, OwnSprites.TYPES.keys.filter(OwnSprites::notInChampions).toSet())
-        assertEquals("Not in Champions yet", OwnSprites.NOT_IN_CHAMPIONS)
         assertNull(OwnSprites.forId("garchomp-mega")) // has a gen5 file
     }
 
@@ -92,5 +89,14 @@ class OwnSpritesTest {
             listOf(null, "X", "Y").map { "badge ${it ?: "plain"} 6x" to OwnSprites.badge(it).pixels().scaled(6) }
         ArtPreview.sheet("mega-stand-in.png", cells, 0xFFECE7DD.toInt(), columns = 3)
         ArtPreview.sheet("mega-stand-in-dark.png", cells, 0xFF424456.toInt(), columns = 3)
+    }
+
+    /** "Not in Champions yet" comes from the data's status alone: a release, or a new upcoming form, needs no app change. */
+    @Test fun theNotInChampionsMarkFollowsTheDataNotAList() {
+        assertTrue(TestData.darkraiMega.isUpcoming)
+        assertTrue(!TestData.darkraiMega.copy(status = "legal").isUpcoming)
+        assertTrue(TestData.garchompMega.copy(id = "newmega", spriteId = "new-mega", status = "upcoming").isUpcoming)
+        val ui = File("src/main/java").walk().filter { it.extension == "kt" && "NotInChampionsNote()" in it.readText() && "isUpcoming" in it.readText() }.map { it.name }.toSet()
+        assertTrue("$ui", ui.containsAll(listOf("DetailScreen.kt", "HomeScreen.kt", "TeamSheets.kt", "SpriteViewer.kt")))
     }
 }
