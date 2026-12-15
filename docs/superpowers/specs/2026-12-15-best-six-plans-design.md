@@ -56,3 +56,38 @@ Every sentence must come from a computed fact. No filler, no claim the engine di
 - Layout follows `small-brief.md`: two columns of plan cards at 360dp and up, one column at 320dp with large text, rhythm tokens, nothing cut in the middle of a word.
 - TalkBack reads each card as one item with its state. Plan choice is a radio group.
 - Tests: OVERALL equals today's result; every must-have plan contains a setter whenever one exists; a plan team's fit is at least the overall team's fit for that plan; determinism; budget and cancel; readiness counts; reasons match the facts; one-column and two-column layout rule.
+
+## 8. Play it like a Doubles player (added after the owner's review; overrides sections 4 and 5 where they differ)
+
+The owner, about the first Sun result: "it seems like u just putting things together". They are right. Adding up one-on-one duels does not build a Doubles team. Their example of a plan that makes sense: lead Charizard and Venusaur, Mega Evolve to get the sun, Heat Wave, and Venusaur moves at double Speed.
+
+Evidence from our own tournaments.json (137 top teams, Reg M-D): 28 use Charizardite Y, 0 use Torkoal. Those Charizard run Protect (28), Heat Wave (27), Weather Ball (27), Solar Beam (13). The engine had picked Fire Blast and Air Slash. Venusaur (5): Sludge Bomb and Protect (5), Leaf Storm (4), Sleep Powder (3), Focus Sash (4). Share of all teams with a move: Protect 100%, Fake Out 74%, Tailwind 56%, Trick Room 30%, Helping Hand 25%, Follow Me 13%, Rage Powder 7%.
+
+### 8.1 Openings
+A new, separately tested part of the brain plays the first 3 turns of a Doubles battle for a lead pair and its two back Pokémon, against strong foe leads taken from the top tournament teams. Reuse the pro engine's pieces (FoeModel, Odds, TurnAdvisor) where they fit; do not write a second damage path. It must handle:
+- **Turn order:** real Speed with items, Tailwind, Trick Room, weather Speed abilities and priority. Mega Evolution happens before moves, so Charizard-Mega-Y's sun already boosts that turn's Heat Wave and, under the current generation's rule that Speed changes count at once, Venusaur's Chlorophyll. Check that rule against Showdown's code before relying on it.
+- **Entry effects:** weather and terrain, which side's weather stays, Intimidate, Defiant and Competitive.
+- **Support moves as real choices:** Fake Out (first turn out only; blocked by Ghost, Inner Focus, Psychic Terrain, Armor Tail and similar), Follow Me and Rage Powder (who they pull, and who ignores them), Tailwind, Trick Room, Protect, Helping Hand, Wide Guard, Quick Guard, Taunt, Icy Wind and Electroweb, Sleep Powder and Spore, Parting Shot and U-turn, After You.
+- **Attacks:** spread moves hit both foes at reduced power, both allies can focus one foe, HP-scaled moves use the HP left, a move that hits the ally counts against itself.
+- **The foes act too:** they use their own Fake Out, redirection, Protect, speed control and best attacks, and aim at the setter when that is their best play.
+
+Search my sensible action pairs per turn with a small beam, and keep the line that holds up best against the mix of foe leads, not the best case.
+
+### 8.2 What it decides
+- **Leads and back two:** the best opening decides, not the setter's name.
+- **Moves in Doubles:** judged by what they do in openings. A spread attack such as Heat Wave is valued for hitting both foes. Nearly every attacker wants Protect. Accuracy counts.
+- **Who makes the six:** the search's best few teams are replayed through openings, and the winner is the team with the best openings and matchups together. The support a plan needs (Fake Out, redirection, speed control) earns its place by making openings work, never through a flat bonus.
+- **Mega choice:** one Mega per battle, chosen for the plan.
+
+### 8.3 What the player reads
+"How this team works" is the winning opening in plain words, with who does what on turns 1 and 2, then what to do when the foe stops it. The shape: "Lead Charizard and Venusaur. Turn 1: Mega Evolve for sun and use Heat Wave; Venusaur now moves first and puts one foe to sleep. If they have Fake Out, Protect Charizard first. Bring Incineroar in when..." Every clause must come from the simulated line. Add one line on the second-best lead and when to use it.
+
+### 8.4 Acceptance
+The feature does not ship until all of these hold:
+1. A pool with Charizard (Charizardite Y), Venusaur, Torkoal, Whimsicott, Incineroar and Garchomp opens Sun with Charizard, never Torkoal without Trick Room, and Charizard has Heat Wave and Protect.
+2. With Trick Room support in the pool, Torkoal with Eruption becomes a real option, and the text says why.
+3. Tailwind, Trick Room, Rain, Sand and Snow fixtures each open the way a strong player would. Write the expected line first, then test it.
+4. **Benchmark:** give the engine the six of each top tournament team. Its opening score must rank those real teams clearly above random legal teams and above its own old picks, and its chosen sets should overlap strongly with the real ones. Report the numbers and explain the biggest differences. This is a test of the engine only: the app never says "because it is popular".
+5. Speed: the openings step runs off the main thread within 2 seconds more on a mid-range phone, can be cancelled, and reports progress.
+
+State the limits on screen in one line: "Played out for 3 turns against common leads. Real opponents can surprise you."
