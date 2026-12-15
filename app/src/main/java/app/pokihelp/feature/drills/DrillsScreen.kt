@@ -2,6 +2,11 @@ package app.pokihelp.feature.drills
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.PixelShapes
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -300,15 +305,8 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         } else Sprites(drill.sprites)
         Text(drill.prompt, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
         drill.options.forEachIndexed { i, o ->
-            val right = pick != null && i == drill.answer
-            val wrong = pick == i && i != drill.answer
-            PixelButton(
-                if (right) "Answer: $o" else if (wrong) "Your pick: $o" else o, { onPick(i) }, Modifier.fillMaxWidth(),
-                style = if (right) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
-                icon = if (right) PixelIcons.check else if (wrong) PixelIcons.cross else null,
-                enabled = pick == null,
-                spokenText = o + if (right) ", right answer" else if (wrong) ", your answer, not quite" else "",
-            )
+            if (pick == null) PixelButton(o, { onPick(i) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+            else AnsweredOption(o, right = i == drill.answer, picked = i == pick)
         }
         if (pick != null) {
             // A live region, so TalkBack reads the result as soon as it appears.
@@ -317,6 +315,33 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
                 Text(drill.explanation, style = MaterialTheme.pokiType.body)
             }
             PixelButton(if (at + 1 == size) "See score" else "Next", onNext, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * An option after answering: not clickable, but in full contrast (a disabled button would grey it out below AA). The answer is
+ * gold with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
+ */
+@Composable
+private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
+    val c = MaterialTheme.colorScheme
+    val (fill, ink) = when {
+        right -> c.primaryContainer to c.onPrimaryContainer
+        picked -> c.errorContainer to c.onErrorContainer
+        else -> c.surfaceContainerLowest to c.onSurfaceVariant
+    }
+    val label = if (right) "Answer: $text" else if (picked) "Your pick: $text" else text
+    PixelSurface(
+        Modifier.fillMaxWidth(), shape = PixelShapes.c4, color = fill, contentColor = ink, shadow = 2.dp, role = null, tileHeight = 36.dp,
+    ) {
+        Row(
+            Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (right) PixelIcon(PixelIcons.check, null, tint = ink)
+            if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
+            PixelText(label, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
         }
     }
 }
@@ -343,5 +368,7 @@ private val previewDrill = Drill(
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 900) @Composable private fun DrillsQuestionLight() =
     PokiHelpTheme(darkTheme = false) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, false, 0, listOf(previewDrill), listOf(0))) } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430, heightDp = 900) @Composable private fun DrillsAnsweredDark() =
+    PokiHelpTheme(darkTheme = true) { Surface { DrillsSample(DrillRun(DrillMode.SPEED, false, 0, listOf(previewDrill), listOf(0))) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DrillsStartDark() =
     PokiHelpTheme(darkTheme = true) { Surface { DrillsSample(null) } }
