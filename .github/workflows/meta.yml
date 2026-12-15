@@ -1,0 +1,56 @@
+name: Refresh meta data
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "What to rebuild"
+        type: choice
+        options: [both, usage, tournaments]
+        default: both
+  schedule:
+    - cron: "0 7 1-5 * *"   # usage: new Smogon month
+    - cron: "0 7 * * 1"     # usage: weekly
+    - cron: "30 7 * * 1"    # tournaments: weekly
+permissions:
+  contents: write
+concurrency:
+  group: meta-data
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: data-pipeline
+    env:
+      USAGE: ${{ (github.event_name == 'schedule' && github.event.schedule != '30 7 * * 1') || inputs.job == 'both' || inputs.job == 'usage' }}
+      TOURNAMENTS: ${{ (github.event_name == 'schedule' && github.event.schedule == '30 7 * * 1') || inputs.job == 'both' || inputs.job == 'tournaments' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Build usage
+        if: env.USAGE == 'true'
+        run: npm run build-usage
+      - name: Build tournaments
+        if: env.TOURNAMENTS == 'true'
+        run: npm run build-tournaments
+      - name: Commit if changed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd ..
+          if [ -n "$(git status --porcelain data app/src/main/assets/meta)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data app/src/main/assets/meta
+            git commit -m "Refresh meta data"
+            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}" "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "No meta data changes."
+          fi

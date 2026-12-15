@@ -1,0 +1,163 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { buildTournaments } from "../src/meta/build-tournaments.ts";
+import { buildUsage, STATS } from "../src/meta/build-usage.ts";
+import type { HttpResponse } from "../src/meta/http.ts";
+import { API, Pacer, guessSp, lastPage, pickTournaments, regulationOf, teamSlots, type DeckMon, type Standing } from "../src/meta/limitless.ts";
+import { tournamentProblems } from "../src/meta/validate-meta.ts";
+
+const fx = (name: string) => readFileSync(new URL(`fixtures/meta/${name}`, import.meta.url), "utf8");
+const champions = JSON.parse(fx("champions-mini.json"));
+const page = JSON.parse(fx("tournaments-page.json"));
+const standings: Standing[] = JSON.parse(fx("standings.json"));
+const NOW = new Date("2026-12-15T07:30:00Z");
+
+const usage = await buildUsage(async (url) => {
+  const path = url.slice(STATS.length);
+  if (path === "") return "<a href=\"2026-11/\">2026-11/</a>";
+  if (path === "2026-11/") return "<a href=\"gen9championsvgc2026regmc-1630.txt\"></a>";
+  if (path.includes("/chaos/")) return fx("chaos.json");
+  return fx("leads.txt");
+}, champions, null, NOW);
+
+test("regulation: a name hint wins over the format field", () => {
+  const reg = (name: string, format: string) => regulationOf({ name, format });
+  assert.equal(reg("Sketch Academy Sunday Regulation M-D Tournament", "CUSTOM"), "d");
+  assert.equal(reg("VGC Trainer School; champions M/D #2", "M-C"), "d");
+  assert.equal(reg("Sunday Nightmare Invitational 10- MD", "CUSTOM"), "d");
+  assert.equal(reg("Sample Battle Frontier - CHAMPS M-D TOUR #2", "CUSTOM"), "d");
+  assert.equal(reg("Women's League VGC #24", "CUSTOM"), null);
+  assert.equal(reg("Torneo - Juntada diciembre 13", "M-C"), "c");
+});
+
+test("tournament pick: this regulation, 16+ players, last 35 days, most players first", () => {
+  assert.deepEqual(pickTournaments(page, "d", NOW).map((t) => t.players), [39, 24]);
+  assert.deepEqual(pickTournaments(page, "c", NOW).map((t) => t.players), [101]);
+  assert.deepEqual(pickTournaments(page, "d", new Date("2027-02-01T00:00:00Z")), []);
+  assert.equal(lastPage(page, NOW), true); // fewer than 100 on the page
+  const full = Array.from({ length: 100 }, (_, i) => ({ ...page[0], date: i < 99 ? "2026-12-10T00:00:00Z" : "2026-10-01T00:00:00Z" }));
+  assert.equal(lastPage(full, NOW), true);
+  assert.equal(lastPage(full.map((t) => ({ ...t, date: "2026-12-10T00:00:00Z" })), NOW), false);
+});
+
+test("decklists become validated team slots; a misspelt ability drops the team", () => {
+  const results = standings.filter((s) => s.placing !== null).map((s) => teamSlots(s.decklist!, champions, usage.doubles));
+  const bad = results.filter((r) => typeof r === "string");
+  assert.deepEqual(bad, ["ability ligthining rod on raichu"]);
+  const first = results[0] as Exclude<(typeof results)[number], string>;
+  const raichu = first.find((s) => s.speciesId === "raichu")!;
+  assert.deepEqual({ ...raichu, sp: undefined }, {
+    speciesId: "raichu", ability: "lightningrod", item: "raichunitey", nature: "TIMID", sp: undefined,
+    moves: ["zapcannon", "focusblast", "fakeout", "protect"],
+  });
+  assert.equal(first.find((s) => s.speciesId === "sneasler")!.nature, "ADAMANT");
+});
+
+test("team rules: Species Clause, Item Clause, unknown species, unlearnable move, upcoming Mega Stone", () => {
+  const deck: DeckMon[] = structuredClone(standings[0].decklist!);
+  const swap = (i: number, patch: Partial<DeckMon>) => { const d = structuredClone(deck); d[i] = { ...d[i], ...patch }; return d; };
+  assert.equal(teamSlots(swap(1, { ...deck[0] }), champions, null), "Species Clause");
+  assert.equal(teamSlots(swap(2, { item: deck[3].item }), champions, null), "Item Clause");
+  assert.equal(teamSlots(swap(0, { id: "missingno" }), champions, null), "species missingno");
+  assert.equal(teamSlots(swap(0, { id: "charizard-mega-y" }), champions, null), "species charizard-mega-y");
+  assert.match(teamSlots(swap(0, { attacks: ["Zap Cannon", "Protect"] }), champions, null) as string, /^move zapcannon on salamence/);
+  const darkrainite = champions.items.find((i: any) => i.id === champions.species.find((s: any) => s.id === "darkraimega").megaItem).name;
+  assert.equal(teamSlots(swap(0, { item: darkrainite }), champions, null), `item ${darkrainite}`);
+  assert.equal(teamSlots(swap(0, { nature: null }), champions, null), "nature null");
+  const two = teamSlots(swap(0, { attacks: [deck[0].attacks[0], "", deck[0].attacks[1]] }), champions, null);
+  assert.ok(typeof two !== "string", String(two));
+  assert.equal(two[0].moves.length, 4);
+  assert.deepEqual(two[0].moves.slice(2), [null, null]);
+});
+
+test("SP guess: same-nature usage spread, else the top spread, else the nature preset", () => {
+  const sp = (s: string) => { const v = s.split(":")[1].split("/").map(Number); return { hp: v[0], atk: v[1], def: v[2], spa: v[3], spd: v[4], spe: v[5] }; };
+  const sneasler = usage.doubles!.pokemon.find((m) => m.id === "sneasler")!;
+  const adamant = sneasler.spreads.find((s) => s.spread.startsWith("Adamant"))!;
+  assert.deepEqual(guessSp("sneasler", null, "ADAMANT", champions, usage.doubles), sp(adamant.spread));
+  assert.deepEqual(guessSp("sneasler", null, "HASTY", champions, usage.doubles), sp(sneasler.spreads[0].spread));
+  // Charizard holding its Y stone takes the Charizard-Mega-Y entry's spreads.
+  const megaY = usage.doubles!.pokemon.find((m) => m.id === "charizardmegay")!;
+  const modest = megaY.spreads.find((s) => s.spread.startsWith("Modest"))!;
+  assert.deepEqual(guessSp("charizard", "charizarditey", "MODEST", champions, usage.doubles), sp(modest.spread));
+  assert.deepEqual(guessSp("salamence", null, "TIMID", champions, null), { hp: 2, atk: 0, def: 0, spa: 32, spd: 0, spe: 32 });
+  assert.deepEqual(guessSp("salamence", null, "BRAVE", champions, null), { hp: 32, atk: 32, def: 2, spa: 0, spd: 0, spe: 0 });
+  assert.deepEqual(guessSp("salamence", null, "BOLD", champions, null), { hp: 32, atk: 0, def: 0, spa: 32, spd: 0, spe: 2 });
+  assert.deepEqual(guessSp("salamence", null, "SERIOUS", champions, null), { hp: 32, atk: 32, def: 0, spa: 0, spd: 0, spe: 2 });
+});
+
+/** A fake clock: sleeping moves time forward and is recorded. */
+function clock() {
+  let t = 0;
+  const waits: number[] = [];
+  return { now: () => t, wait: async (ms: number) => { waits.push(ms); t += ms; }, waits, tick: (ms: number) => { t += ms; } };
+}
+const res = (status: number, body: unknown = [], rateLimit?: string): HttpResponse =>
+  ({ status, text: JSON.stringify(body), headers: { get: (h: string) => (h === "RateLimit" ? rateLimit ?? null : null) } });
+
+test("pacing: 7 s between calls, the RateLimit window when r <= 2, one 300 s wait on 429, a call budget", async () => {
+  const c = clock();
+  const queue = [res(200), res(200, [], "\"50-in-5min\"; r=2; t=120"), res(429), res(200, { ok: 1 }), res(429), res(429)];
+  const p = new Pacer(async () => { c.tick(500); return queue.shift()!; }, c.wait, c.now, 6);
+  await p.json("a");
+  await p.json("b");
+  assert.deepEqual(c.waits, [7000]); // 7 s after the last answer
+  assert.deepEqual(await p.json("c"), { ok: 1 }); // 429, then the retry succeeds
+  assert.deepEqual(c.waits, [7000, 120_000, 300_000]);
+  await assert.rejects(p.json("d"), /HTTP 429/);
+  assert.equal(p.calls, 6);
+  await assert.rejects(p.json("e"), /budget/);
+  assert.equal(p.calls, 6);
+});
+
+function fakeLimitless() {
+  const urls: string[] = [];
+  const c = clock();
+  const get = async (url: string) => {
+    urls.push(url);
+    if (url.startsWith(`${API}/tournaments?`)) return res(200, page);
+    if (url.endsWith("/standings")) return res(200, standings);
+    if (url.endsWith("/details")) return res(200, { phases: [{ phase: 1, mode: "BO1" }, { phase: 2, mode: "BO3" }] });
+    return res(404);
+  };
+  return { pacer: new Pacer(get, c.wait, c.now), urls, c };
+}
+
+test("build-tournaments: Reg M-D events from names, validated top 8, guessed SP, no player data, newest first", async () => {
+  const { pacer, urls, c } = fakeLimitless();
+  const f = await buildTournaments(pacer, champions, usage.doubles, null, NOW);
+  assert.equal(f.regulation, "Reg M-D");
+  assert.equal(f.label, "Limitless");
+  assert.deepEqual(f.tournaments.map((t) => [t.date, t.players, t.bestOf]), [["2026-12-14", 39, 3], ["2026-12-13", 24, 3]]);
+  const t = f.tournaments[0];
+  assert.equal(t.url, `https://play.limitlesstcg.com/tournament/${t.id}/standings`);
+  assert.deepEqual(t.teams.map((x) => x.placing), [1, 2, 3, 4, 5, 6, 7]); // 8th has the misspelt ability
+  assert.deepEqual([t.teams[0].wins, t.teams[0].losses, t.teams[0].ties, t.teams[0].spGuessed], [9, 2, 0, true]);
+  assert.equal(urls.length, 5); // 1 page + 2 x (standings + details)
+  assert.ok(c.waits.every((w) => w === 7000));
+  const json = JSON.stringify(f);
+  for (const key of ["\"player\"", "\"country\"", "\"decklist\"", "\"organizerId\""]) assert.ok(!json.includes(key), key);
+  assert.deepEqual(tournamentProblems(f, champions), []);
+  const again = await buildTournaments(fakeLimitless().pacer, champions, usage.doubles, null, NOW);
+  assert.equal(JSON.stringify(again), json);
+});
+
+test("build-tournaments falls back to the previous regulation when none qualify", async () => {
+  const f = await buildTournaments(fakeLimitless().pacer, { ...champions, regulation: "Reg M-E" }, usage.doubles, null, NOW);
+  assert.equal(f.regulation, "Reg M-D");
+  assert.ok(f.tournaments.every((t) => t.regulation === "Reg M-D"));
+  await assert.rejects(buildTournaments(fakeLimitless().pacer, { ...champions, regulation: "Reg M-B" }, null, null, NOW), /No Limitless tournament/);
+});
+
+test("tournament validation flags bad SP, bestOf and unknown ids", async () => {
+  const f = await buildTournaments(fakeLimitless().pacer, champions, usage.doubles, null, NOW);
+  const bad = structuredClone(f);
+  bad.tournaments[0].bestOf = 2;
+  bad.tournaments[0].teams[0].slots[0].sp.hp = 40;
+  bad.tournaments[0].teams[0].slots[1].speciesId = "missingno";
+  const p = tournamentProblems(bad, champions);
+  assert.ok(p.some((x) => x.includes("bestOf 2")));
+  assert.ok(p.some((x) => x.includes("SP on")));
+  assert.ok(p.some((x) => x.includes("unknown species missingno")));
+});
