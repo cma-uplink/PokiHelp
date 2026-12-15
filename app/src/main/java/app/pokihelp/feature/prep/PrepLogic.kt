@@ -1,0 +1,161 @@
+package app.pokihelp.feature.prep
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Status
+import kotlin.coroutines.cancellation.CancellationException
+import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
+import app.pokihelp.core.domain.pro.prep.Goal
+import app.pokihelp.core.domain.pro.prep.KoOdds
+import app.pokihelp.core.domain.pro.prep.MassRow
+import app.pokihelp.core.domain.pro.prep.OddsHit
+import app.pokihelp.core.domain.pro.prep.SpreadPlan
+import app.pokihelp.core.domain.pro.prep.chanceText
+import app.pokihelp.core.domain.statsAt50
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.defaultAbility
+import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.speed.SpeedMods
+import app.pokihelp.feature.speed.effectiveSpeed
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.memberSide
+import app.pokihelp.feature.teams.slotStats
+
+/** The set a prep tool works on: as the calc sees it ([side]) and as a team slot ([slot]); [team]/[index] when it came from a team. */
+data class PrepSet(val side: Side, val slot: TeamSlot, val source: String, val team: Team? = null, val index: Int? = null)
+
+/** Supported damaging moves of [slot]'s battle form, in slot order. */
+fun slotMoves(data: GameData, slot: TeamSlot): List<String> {
+    val species = battleSpecies(data, slot) ?: return emptyList()
+    val ok = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
+    return slot.moves.filterNotNull().filter { it in ok }.distinct()
+}
+
+/** [slot] as the calc sees it (its Mega when it holds the stone), attacking with its first supported move; null when it can't. */
+fun slotSide(data: GameData, slot: TeamSlot): Side? {
+    val species = battleSpecies(data, slot) ?: return null
+    val move = slotMoves(data, slot).firstOrNull() ?: defaultMoveId(data, species) ?: return null
+    return memberSide(data, slot, species).copy(moveId = move)
+}
+
+/** Team [index] of [team] as a prep set; null for an empty slot or one that can't attack. */
+fun prepSetFromTeam(data: GameData, team: Team, index: Int): PrepSet? {
+    val slot = team.slots.getOrNull(index) ?: return null
+    val side = slotSide(data, slot) ?: return null
+    return PrepSet(side, slot, "${team.name.ifBlank { "Untitled team" }}, slot ${index + 1}", team, index)
+}
+
+/** A calc side as a team slot: a Mega becomes its base holding the stone; its one move is the only move. */
+fun sideToSlot(data: GameData, side: Side): TeamSlot {
+    val species = data.speciesById.getValue(side.speciesId)
+    val base = if (species.isMega) species.baseSpecies?.let(data.speciesById::get) ?: species else species
+    return TeamSlot(
+        speciesId = base.id, ability = if (species.isMega) defaultAbility(base) else side.ability ?: defaultAbility(species),
+        item = if (species.isMega) species.megaItem else side.item, nature = side.nature, sp = side.sp,
+        moves = List(MOVES_PER_SLOT) { if (it == 0) side.moveId else null },
+    )
+}
+
+/** The calc's attacker at full HP, healthy, with no boost or ability switch: a build, not a battle moment. */
+fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, abilityOn = false)
+
+fun prepSetFromCalc(data: GameData, inputs: CalcInputs): PrepSet = freshSide(inputs.attacker).let { PrepSet(it, sideToSlot(data, it), "From the calc") }
+
+/** [team] with slot [index] given [nature] and [sp]; null when that slot no longer battles as [speciesId]. */
+fun applySpread(data: GameData, team: Team, index: Int, speciesId: String, nature: Nature, sp: Stats): Team? {
+    val slot = team.slots.getOrNull(index) ?: return null
+    if (battleSpecies(data, slot)?.id != speciesId) return null
+    return team.copy(slots = team.slots.mapIndexed { i, s -> if (i == index) s.copy(nature = nature, sp = sp) else s })
+}
+
+/** An Outspeed goal starts with Scarf on when the set already holds one. */
+fun scarfDefault(me: Side): Boolean = me.item == "choicescarf"
+
+const val PREP_ERROR = "Couldn't work this out with the current data. Try another Pokémon or move."
+
+/** [block]'s answer, or its failure (never a cancel, which is rethrown), so a stale id shows an error instead of crashing the app. */
+suspend fun <T> safely(block: suspend () -> T): Result<T> =
+    try { Result.success(block()) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
+
+/** "HP 20 · Atk 32 · Def 6 · Spe 8 (66 of 66)": the stats with SP, then the total. */
+fun spLine(sp: Stats, maxTotal: Int): String {
+    val parts = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }
+    return "$parts (${sp.total} of $maxTotal)"
+}
+
+fun planTitle(plan: SpreadPlan, index: Int): String = "Plan ${index + 1}: ${plan.nature.displayName}"
+
+/** The goal before it is checked: "Survive Garchomp Earthquake · 2 hits · always". */
+fun goalLabel(data: GameData, goal: Goal): String {
+    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun move(id: String?) = id?.let { data.movesById[it]?.name ?: it } ?: "?"
+    fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
+    return when (goal) {
+        is Goal.Survive -> "Survive ${name(goal.attacker.speciesId)} ${move(goal.attacker.moveId)} · ${hits(goal.hits)} · " +
+            if (goal.maxKoChance <= 0.0) "always" else "15 of 16 rolls"
+        is Goal.Ko -> "KO ${name(goal.defender.speciesId)} with ${move(goal.moveId)} · ${hits(goal.hits)} · " +
+            if (goal.minKoChance >= 1.0) "guaranteed" else "50% or more"
+        is Goal.Outspeed -> {
+            val mods = listOfNotNull("Tailwind".takeIf { goal.mods.tailwind }, "Scarf".takeIf { goal.mods.scarf }).joinToString("") { " · $it" }
+            (if (goal.under) "Slower than ${goal.label} (${goal.target}) · Trick Room" else "Outspeed ${goal.label} (${goal.target})") + mods
+        }
+    }
+}
+
+/** A threat's Speed from its top set: Scarf counted when it is the top item. */
+fun threatSpeed(data: GameData, threat: ThreatSet): Int? {
+    val species = battleSpecies(data, threat.slot) ?: return null
+    val stats = slotStats(data, threat.slot, species) ?: return null
+    return effectiveSpeed(stats.spe, SpeedMods(scarf = threat.slot.item == "choicescarf"))
+}
+
+/** A species' top Speed: a +Speed nature and full Speed SP. */
+fun maxSpeed(data: GameData, speciesId: String): Int =
+    statsAt50(data.speciesById.getValue(speciesId).baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.JOLLY, data.rules.maxSpPerStat).spe
+
+/** Custom opponent presets: nature and SP. */
+enum class Preset(val label: String, val nature: Nature, val sp: Stats) {
+    MAX_ATK("Max Atk", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32)),
+    MAX_SPA("Max SpA", Nature.MODEST, Stats(2, 0, 0, 32, 0, 32)),
+    BULKY("Bulky", Nature.BOLD, Stats(32, 0, 32, 0, 2, 0)),
+    NONE("No SP", Nature.HARDY, Stats.ZERO),
+}
+
+/** The calc matchup behind a Vs the meta row: my move into the threat's most common spread, or its move into me. */
+fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Boolean, doubles: Boolean, countIntimidate: Boolean): CalcInputs? {
+    val mySpecies = battleSpecies(data, mine) ?: return null
+    val theirSpecies = battleSpecies(data, row.threat.slot) ?: return null
+    val me = memberSide(data, mine, mySpecies).let { if (countIntimidate) it else it.copy(intimidate = false) }
+    val them = memberSide(data, DefaultMassCalc.threatSpreads(data, row.threat, 1).first().first, theirSpecies)
+        .let { if (countIntimidate) it else it.copy(intimidate = false) }
+    val cell = (if (mineAttacks) row.myHit else row.theirHit) ?: return null
+    val field = Field(doubles = doubles)
+    return if (mineAttacks) CalcInputs(me.copy(moveId = cell.moveId), them, field) else CalcInputs(them.copy(moveId = cell.moveId), me, field)
+}
+
+/** "KO by end of turn 1: 12.5%". */
+fun turnLine(turn: Int, p: Double): String = "KO by end of turn ${turn + 1}: ${chanceText(p)}"
+
+/** "Crits add 4.1%" and "Misses cost 9.8% (Rock Slide, 90% accuracy)", at the last turn; only the effects that are counted and change it. */
+fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boolean, countAccuracy: Boolean): List<String> {
+    val last = odds.byTurn.lastOrNull() ?: return emptyList()
+    val out = ArrayList<String>()
+    val crits = last - odds.noCrits.last()
+    if (countCrits && crits > 1e-9) out += "Crits add ${chanceText(crits)}"
+    val misses = odds.alwaysHit.last() - last
+    if (countAccuracy && misses > 1e-9) {
+        val which = hits.filter { it.accuracy < 1.0 }.distinctBy { it.attacker.moveId }
+            .joinToString("; ") { "${data.movesById[it.attacker.moveId]?.name ?: it.attacker.moveId} at ${Math.round(it.accuracy * 100)}%" }
+        out += "Misses cost ${chanceText(misses)}" + if (which.isNotEmpty()) " ($which)" else ""
+    }
+    return out
+}
