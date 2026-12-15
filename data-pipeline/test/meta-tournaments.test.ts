@@ -29,6 +29,13 @@ test("regulation: a name hint wins over the format field", () => {
   assert.equal(reg("Sample Battle Frontier - CHAMPS M-D TOUR #2", "CUSTOM"), "d");
   assert.equal(reg("Women's League VGC #24", "CUSTOM"), null);
   assert.equal(reg("Torneo - Juntada diciembre 13", "M-C"), "c");
+  // Real names from the 2026-12 run, and names that must not be read as a regulation.
+  assert.equal(reg("Sheep Cup#16[Reg M-D](TWD600 to 1st)", "CUSTOM"), "d");
+  assert.equal(reg("🍋Sitrus-Series🍋|Champions-MD|#85", "CUSTOM"), "d");
+  assert.equal(reg("REG. M-D|👑CROWN FIGHT Bo3 TOUR #93👑", "CUSTOM"), "d");
+  assert.equal(reg("Weekly Reg MD", "CUSTOM"), "d");
+  assert.equal(reg("I'm a big fan Cup", "M-C"), "c");
+  assert.equal(reg("Mad Monday", "CUSTOM"), null);
 });
 
 test("tournament pick: this regulation, 16+ players, last 35 days, most players first", () => {
@@ -65,6 +72,8 @@ test("team rules: Species Clause, Item Clause, unknown species, unlearnable move
   const darkrainite = champions.items.find((i: any) => i.id === champions.species.find((s: any) => s.id === "darkraimega").megaItem).name;
   assert.equal(teamSlots(swap(0, { item: darkrainite }), champions, null), `item ${darkrainite}`);
   assert.equal(teamSlots(swap(0, { nature: null }), champions, null), "nature null");
+  assert.equal(teamSlots(swap(0, { nature: "__proto__" }), champions, null), "nature __proto__");
+  assert.equal(teamSlots(swap(0, { item: "Charizardite Y" }), champions, null), "item Charizardite Y on salamence");
   const two = teamSlots(swap(0, { attacks: [deck[0].attacks[0], "", deck[0].attacks[1]] }), champions, null);
   assert.ok(typeof two !== "string", String(two));
   assert.equal(two[0].moves.length, 4);
@@ -111,11 +120,13 @@ test("pacing: 7 s between calls, the RateLimit window when r <= 2, one 300 s wai
   assert.equal(p.calls, 6);
 });
 
-function fakeLimitless() {
+function fakeLimitless(broken: (url: string) => HttpResponse | undefined = () => undefined) {
   const urls: string[] = [];
   const c = clock();
   const get = async (url: string) => {
     urls.push(url);
+    const b = broken(url);
+    if (b) return b;
     if (url.startsWith(`${API}/tournaments?`)) return res(200, page);
     if (url.endsWith("/standings")) return res(200, standings);
     if (url.endsWith("/details")) return res(200, { phases: [{ phase: 1, mode: "BO1" }, { phase: 2, mode: "BO3" }] });
@@ -141,6 +152,17 @@ test("build-tournaments: Reg M-D events from names, validated top 8, guessed SP,
   assert.deepEqual(tournamentProblems(f, champions), []);
   const again = await buildTournaments(fakeLimitless().pacer, champions, usage.doubles, null, NOW);
   assert.equal(JSON.stringify(again), json);
+});
+
+test("build-tournaments skips a tournament whose standings fail or lack a record, but stops on a second 429", async () => {
+  const sketch = page.find((t: any) => t.players === 39).id;
+  const { pacer } = fakeLimitless((u) => (u.includes(sketch) ? res(404) : undefined));
+  const f = await buildTournaments(pacer, champions, usage.doubles, null, NOW);
+  assert.deepEqual(f.tournaments.map((t) => t.players), [24]);
+  const noRecord = standings.map((s) => (s.placing === 1 ? { ...s, record: null } : s));
+  const g = await buildTournaments(fakeLimitless((u) => (u.endsWith("/standings") ? res(200, noRecord) : undefined)).pacer, champions, usage.doubles, null, NOW);
+  assert.ok(g.tournaments.every((t) => t.teams[0].placing === 2));
+  await assert.rejects(buildTournaments(fakeLimitless((u) => (u.endsWith("/standings") ? res(429) : undefined)).pacer, champions, null, null, NOW), /HTTP 429/);
 });
 
 test("build-tournaments falls back to the previous regulation when none qualify", async () => {

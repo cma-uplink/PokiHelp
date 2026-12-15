@@ -105,26 +105,45 @@ const body = ({ version, generatedAt, ...rest }: MetaFile) => rest;
 export const sameMeta = (a: MetaFile, b: MetaFile): boolean => isDeepStrictEqual(body(a), body(b));
 
 /**
- * Builds data/<name>, validates it, and writes it (and app/src/main/assets/meta/<name> when that folder exists) only when the
- * content changed.
- * A failed build or validation exits non-zero with nothing written.
+ * What to write, given data/<name> ([old]), the app asset copy ([asset]; null when missing or unreadable), whether the
+ * asset folder exists, and the new build ([file], whose version is above both old and asset versions). A real file must
+ * always beat whatever is bundled, so a stale or Sample asset is refreshed even when data/ did not change.
+ */
+export function decideWrites<T extends MetaFile>(old: T | null, asset: T | null, hasAssetDir: boolean, file: T): { data?: T; asset?: T } {
+  if (!old || !sameMeta(old, file)) return hasAssetDir ? { data: file, asset: file } : { data: file };
+  if (!hasAssetDir || isDeepStrictEqual(asset, old)) return {};
+  // data/ is current but the asset is not: copy data/ when it already outranks the asset, else publish a higher version.
+  return (asset?.version ?? -Infinity) < old.version ? { asset: old } : { data: file, asset: file };
+}
+
+const readJson = <T>(f: string): T | null => {
+  try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; }
+};
+
+/**
+ * Builds data/<name>, validates it, and writes data/<name> and app/src/main/assets/meta/<name> (only when that folder
+ * exists: PT0 owns it) as decideWrites says. Versions are nextDataVersion(max(data, asset version), today), so they
+ * always exceed the asset's. A failed build or validation exits non-zero with nothing written.
  */
 export async function publishMeta<T extends MetaFile>(name: string, build: (oldVersion: number | null) => Promise<T>, problems: (f: T) => string[]) {
   const out = repoPath(`data/${name}`);
-  const old: T | null = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
-  const file = await build(old?.version ?? null);
+  const assetPath = repoPath(`app/src/main/assets/meta/${name}`);
+  const hasAssetDir = existsSync(dirname(assetPath));
+  const old = existsSync(out) ? readJson<T>(out) : null;
+  const asset = hasAssetDir && existsSync(assetPath) ? readJson<T>(assetPath) : null;
+  const versions = [old?.version, asset?.version].filter((v): v is number => Number.isInteger(v));
+  const file = await build(versions.length ? Math.max(...versions) : null);
   const p = problems(file);
   if (p.length) {
     console.error(`${name}: validation failed (${p.length}):\n` + p.slice(0, 50).join("\n"));
     process.exit(1);
   }
-  if (old && sameMeta(old, file)) { console.log(`${name} unchanged (version ${old.version}). Nothing written.`); return; }
-  const json = JSON.stringify(file);
-  // The app's assets/meta folder belongs to the app (PT0 creates it); the pipeline only refreshes it when it exists.
-  const asset = repoPath(`app/src/main/assets/meta/${name}`);
-  if (existsSync(dirname(asset))) writeFileSync(asset, json);
-  else console.log(`app/src/main/assets/meta missing: wrote data/${name} only.`);
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, json);
-  console.log(`Wrote ${name} version ${file.version}, ${(Buffer.byteLength(json) / 1024).toFixed(0)} KB`);
+  const w = decideWrites(old, asset, hasAssetDir, file);
+  if (!hasAssetDir) console.log(`app/src/main/assets/meta missing: data/${name} only.`);
+  if (!w.data && !w.asset) { console.log(`${name} unchanged (version ${old?.version}). Nothing written.`); return; }
+  if (w.asset) writeFileSync(assetPath, JSON.stringify(w.asset));
+  if (w.data) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify(w.data)); }
+  const v = (w.data ?? w.asset)!;
+  console.log(`Wrote ${name} version ${v.version} to ${[w.data && "data", w.asset && "assets"].filter(Boolean).join(" and ")}, ` +
+    `${(Buffer.byteLength(JSON.stringify(v)) / 1024).toFixed(0)} KB`);
 }

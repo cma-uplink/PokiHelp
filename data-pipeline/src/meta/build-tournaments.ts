@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import { nextDataVersion } from "../version.ts";
 import type { GameData } from "../types.ts";
 import { httpGet, sleep } from "./http.ts";
-import { API, MAX_PAGES, PAGE_SIZE, Pacer, lastPage, pickTournaments, teamSlots, type LimitlessTournament, type Standing } from "./limitless.ts";
+import { API, LimitlessError, MAX_PAGES, PAGE_SIZE, Pacer, lastPage, pickTournaments, teamSlots, type LimitlessTournament, type Standing } from "./limitless.ts";
 import { letterOf, regulationName } from "./smogon.ts";
 import type { Tournament, TournamentFile, UsageFile, UsageFormat } from "./types.ts";
 import { publishMeta, repoPath, tournamentProblems } from "./validate-meta.ts";
@@ -26,17 +26,28 @@ export async function buildTournaments(pacer: Pacer, champions: GameData, usage:
     const tournaments: Tournament[] = [];
     let dropped = 0;
     for (const t of pickTournaments(list, l, now)) {
-      if (pacer.remaining < 2) break; // standings + details
-      const standings: Standing[] = await pacer.json(`${API}/tournaments/${t.id}/standings`);
-      const teams = [];
-      for (const s of standings.filter((x) => x.placing !== null && x.placing >= 1 && x.placing <= 8 && x.decklist?.length === 6)
-        .sort((a, b) => a.placing! - b.placing!)) {
-        const slots = teamSlots(s.decklist!, champions, usage);
-        if (typeof slots === "string") { dropped++; continue; }
-        teams.push({ placing: s.placing!, wins: s.record.wins, losses: s.record.losses, ties: s.record.ties, slots, spGuessed: true });
+      if (pacer.remaining < 2) { // standings + details
+        console.warn(`::warning::Limitless call budget reached (${pacer.calls} calls): later ${regulationName(l)} tournaments left out.`);
+        break;
       }
-      if (teams.length < MIN_TEAMS) continue;
-      const details = await pacer.json(`${API}/tournaments/${t.id}/details`);
+      let standings: Standing[], details: any;
+      const teams = [];
+      try {
+        standings = await pacer.json(`${API}/tournaments/${t.id}/standings`);
+        if (!Array.isArray(standings)) throw new Error("standings is not a list");
+        for (const s of standings.filter((x) => x?.placing != null && x.placing >= 1 && x.placing <= 8 && x.record && x.decklist?.length === 6)
+          .sort((a, b) => a.placing! - b.placing!)) {
+          const slots = teamSlots(s.decklist!, champions, usage);
+          if (typeof slots === "string") { dropped++; continue; }
+          teams.push({ placing: s.placing!, wins: s.record.wins ?? 0, losses: s.record.losses ?? 0, ties: s.record.ties ?? 0, slots, spGuessed: true });
+        }
+        if (teams.length < MIN_TEAMS) continue;
+        details = await pacer.json(`${API}/tournaments/${t.id}/details`);
+      } catch (e) {
+        if (e instanceof LimitlessError && e.fatal) throw e;
+        console.warn(`Skipped tournament ${t.id}: ${(e as Error).message}`);
+        continue;
+      }
       tournaments.push({
         id: t.id, name: t.name, date: t.date.slice(0, 10), players: t.players,
         url: `https://play.limitlesstcg.com/tournament/${t.id}/standings`,

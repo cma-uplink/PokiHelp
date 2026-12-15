@@ -26,7 +26,7 @@ export const NATURES: Record<string, [string | null, string | null]> = {
 /** "Adamant:2/32/0/0/0/32" -> nature and SP; null when malformed or the SP break the data rules. */
 export function parseSpread(s: string, rules: GameData["rules"]): { nature: string; sp: number[] } | null {
   const m = /^([A-Za-z]+):(\d+)\/(\d+)\/(\d+)\/(\d+)\/(\d+)\/(\d+)$/.exec(s);
-  if (!m || !(m[1] in NATURES)) return null;
+  if (!m || !Object.hasOwn(NATURES, m[1])) return null;
   const sp = m.slice(2).map(Number);
   if (sp.some((v) => v > rules.maxSpPerStat) || sp.reduce((a, b) => a + b, 0) > rules.maxSpTotal) return null;
   return { nature: m[1], sp };

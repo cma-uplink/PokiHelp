@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STATS, buildUsage, chooseCurrent } from "../src/meta/build-usage.ts";
 import { formatLetters, letterOf, parseMonths, parseSpread, parseTable, round4, toID } from "../src/meta/smogon.ts";
-import { MAX_BYTES, sameMeta, usageProblems } from "../src/meta/validate-meta.ts";
+import { MAX_BYTES, decideWrites, sameMeta, usageProblems } from "../src/meta/validate-meta.ts";
 import type { UsageFile } from "../src/meta/types.ts";
 
 const fx = (name: string) => readFileSync(new URL(`fixtures/meta/${name}`, import.meta.url), "utf8");
@@ -94,6 +94,7 @@ test("spreads must have a known nature and SP within the data rules", () => {
   assert.equal(parseSpread("Jolly:33/0/0/0/0/0", rules), null);    // 33 > 32
   assert.equal(parseSpread("Silly:2/32/0/0/0/32", rules), null);
   assert.equal(parseSpread("Adamant:2/32/0/0/32", rules), null);
+  assert.equal(parseSpread("constructor:2/32/0/0/0/32", rules), null);
 });
 
 test("build-usage picks the M-C ladder when M-D has no stats yet, with trend months and regulation changes", async () => {
@@ -178,4 +179,30 @@ test("validation: size cap, shares outside 0..1, ranks and unknown ids", async (
   assert.ok(problems.some((p) => p.includes("rank 1, expected 2")));
   assert.ok(problems.some((p) => p.includes("unknown teammate missingno")));
   assert.deepEqual(usageProblems({ ...f, doubles: null, singles: null }, champions), ["no format"]);
+});
+
+test("a missing leads table gives lead null instead of failing the month", async () => {
+  const { get } = fakeSmogon();
+  const f = await buildUsage(async (u) => { if (u.includes("/leads/")) throw new Error(`${u}: HTTP 404`); return get(u); }, champions, null, NOW);
+  assert.ok(f.doubles!.pokemon.every((m) => m.lead === null));
+  assert.deepEqual(usageProblems(f, champions), []);
+});
+
+test("writes: real files always replace a stale or Sample asset; versions only go up", () => {
+  const meta = (version: number, label: string) => ({ version, generatedAt: "t", label });
+  const real = meta(202612150, "Smogon");
+  const next = meta(202612151, "Smogon");
+  // data/ changed: both.
+  assert.deepEqual(decideWrites(meta(202612010, "Old"), null, true, next), { data: next, asset: next });
+  assert.deepEqual(decideWrites(null, null, false, next), { data: next });
+  // Unchanged and asset in sync, or no asset folder: nothing.
+  assert.deepEqual(decideWrites(real, real, true, next), {});
+  assert.deepEqual(decideWrites(real, null, false, next), {});
+  // Unchanged data/, Sample or missing asset with a lower version: copy data/ as it is.
+  assert.deepEqual(decideWrites(real, meta(1, "Sample"), true, next), { asset: real });
+  assert.deepEqual(decideWrites(real, null, true, next), { asset: real });
+  // A Sample asset that outranks data/: publish the new, higher version to both.
+  const high = meta(202612160, "Sample");
+  const above = meta(202612161, "Smogon");
+  assert.deepEqual(decideWrites(real, high, true, above), { data: above, asset: above });
 });

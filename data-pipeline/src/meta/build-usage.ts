@@ -39,7 +39,9 @@ export async function buildUsage(get: Text, champions: GameData, oldVersion: num
     if (!cur) { console.warn(`No ${kind} stats found.`); continue; }
     const format = `${prefix}m${cur.letter}`;
     const chaos = JSON.parse(await get(`${STATS}${cur.month}/chaos/${format}-${CUTOFF}.json`));
-    const leadsTxt = await get(`${STATS}${cur.month}/leads/${format}-${CUTOFF}.txt`);
+    // No leads table: entries get lead null rather than losing the whole month.
+    const leadsTxt = await get(`${STATS}${cur.month}/leads/${format}-${CUTOFF}.txt`)
+      .catch((e: Error) => (console.warn(`No ${kind} leads: ${e.message}`), ""));
     const history: HistoryMonth[] = [];
     const at = months.indexOf(cur.month);
     for (const month of months.slice(at + 1, at + 1 + TREND_MONTHS)) {

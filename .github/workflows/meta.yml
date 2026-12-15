@@ -19,6 +19,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: data-pipeline
@@ -33,24 +34,35 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: npm test
+      - id: test
+        run: npm test
+      # Each build step runs even if the other failed, and the commit keeps whatever validated; the job still ends red.
       - name: Build usage
-        if: env.USAGE == 'true'
+        if: ${{ !cancelled() && steps.test.outcome == 'success' && env.USAGE == 'true' }}
         run: npm run build-usage
       - name: Build tournaments
-        if: env.TOURNAMENTS == 'true'
+        if: ${{ !cancelled() && steps.test.outcome == 'success' && env.TOURNAMENTS == 'true' }}
         run: npm run build-tournaments
       - name: Commit if changed
+        if: ${{ !cancelled() && steps.test.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd ..
-          if [ -n "$(git status --porcelain data app/src/main/assets/meta)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add data app/src/main/assets/meta
-            git commit -m "Refresh meta data"
-            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}" "HEAD:${GITHUB_REF_NAME}"
-          else
+          paths="data"
+          [ -d app/src/main/assets/meta ] && paths="$paths app/src/main/assets/meta"
+          if [ -z "$(git status --porcelain $paths)" ]; then
             echo "No meta data changes."
+            exit 0
           fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add $paths
+          git commit -m "Refresh meta data"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          for attempt in 1 2 3; do
+            if git pull --rebase "$remote" "${GITHUB_REF_NAME}" && git push "$remote" "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            echo "Push attempt $attempt failed; retrying."
+            sleep $((attempt * 15))
+          done
+          exit 1

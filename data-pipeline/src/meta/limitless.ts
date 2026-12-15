@@ -17,9 +17,14 @@ export interface LimitlessTournament { id: string; game: string; format: string;
 export interface DeckMon { id: string; name?: string; item: string | null; ability: string | null; attacks: string[]; nature: string | null }
 export interface Standing { placing: number | null; record: { wins: number; losses: number; ties: number }; decklist: DeckMon[] | null }
 
-/** Spec 7.3 step 3: a name hint wins ("M-D", "M/D", "MD"), then a format "M-X"; null when unknown (CUSTOM, no hint). */
+/**
+ * Spec 7.3 step 3: a name hint wins, then a format "M-X"; null when unknown (CUSTOM, no hint). A hint needs context:
+ * "Reg"/"Regulation" before it ("Reg MD", "REG. M-D"), a separator ("M-D", "M/D"), or a compact upper-case "MD" token,
+ * so "I'm a ..." is not read as M-A.
+ */
 export function regulationOf(t: { name: string; format: string }): string | null {
-  const byName = /\bM\s*[-/]?\s*([A-E])\b/i.exec(t.name);
+  const byName = /\bReg(?:ulation)?\.?\s*M\s*[-/]?\s*([A-Z])\b/i.exec(t.name) ?? /\bM\s*[-/]\s*([A-Z])\b/i.exec(t.name) ??
+    /\bM([A-H])\b/.exec(t.name);
   if (byName) return byName[1].toLowerCase();
   return /^M-([A-Z])$/.exec(t.format)?.[1].toLowerCase() ?? null;
 }
@@ -43,6 +48,11 @@ export function pickTournaments(list: LimitlessTournament[], letter: string, now
  * Limitless calls, paced (spec 7.3 step 8): 7 s apart, or the RateLimit window when r <= 2; a 429 waits 300 s and retries
  * once, a second failure throws; at most [maxCalls] calls, then throws. Throwing means the job writes nothing.
  */
+/** [fatal]: a second 429 or the call budget; the job must stop. Other failures can skip one tournament. */
+export class LimitlessError extends Error {
+  constructor(message: string, readonly fatal: boolean) { super(message); }
+}
+
 export class Pacer {
   calls = 0;
   private next = 0;
@@ -52,7 +62,7 @@ export class Pacer {
 
   async json(url: string): Promise<any> {
     for (let attempt = 0; ; attempt++) {
-      if (this.calls >= this.maxCalls) throw new Error(`Limitless call budget of ${this.maxCalls} used up`);
+      if (this.calls >= this.maxCalls) throw new LimitlessError(`Limitless call budget of ${this.maxCalls} used up`, true);
       const delay = this.next - this.now();
       if (delay > 0) await this.wait(delay);
       this.calls++;
@@ -61,7 +71,7 @@ export class Pacer {
       const rl = /\br=(\d+);\s*t=(\d+)/.exec(res.headers.get("RateLimit") ?? "");
       if (rl && Number(rl[1]) <= 2) this.next = Math.max(this.next, this.now() + Number(rl[2]) * 1000);
       if (res.status === 429 && attempt === 0) { this.next = Math.max(this.next, this.now() + RETRY_429_MS); continue; }
-      if (res.status !== 200) throw new Error(`${url}: HTTP ${res.status}`);
+      if (res.status !== 200) throw new LimitlessError(`${url}: HTTP ${res.status}`, res.status === 429);
       return JSON.parse(res.text);
     }
   }
@@ -116,11 +126,13 @@ export function teamSlots(deck: DeckMon[], d: GameData, usage: UsageFormat | nul
     if (![s.abilities["0"], s.abilities["1"], s.abilities.H].includes(ability) || notInChampions.has(ability)) return `ability ${m.ability} on ${s.id}`;
     const item = m.item ? toID(m.item) : null;
     if (item !== null && (!items.has(item) || upcomingStones.has(item))) return `item ${m.item}`;
+    const megas = d.species.filter((x) => x.megaItem === item);
+    if (megas.length && !megas.some((x) => toID(x.battleOnly ?? x.baseSpecies) === s.id)) return `item ${m.item} on ${s.id}`;
     const ms = m.attacks.map(toID).filter((x) => x !== "");
     if (ms.length === 0 || ms.length > 4 || new Set(ms).size !== ms.length) return `moves on ${s.id}`;
     const badMove = ms.find((x) => !moves.has(x) || !s.learnset.includes(x));
     if (badMove) return `move ${badMove} on ${s.id}`;
-    if (!m.nature || !(natureName(m.nature) in NATURES)) return `nature ${m.nature}`;
+    if (!m.nature || !Object.hasOwn(NATURES, natureName(m.nature))) return `nature ${m.nature}`;
     const nature = m.nature.toUpperCase();
     slots.push({
       speciesId: s.id, ability, item, nature,
