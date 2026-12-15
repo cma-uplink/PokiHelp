@@ -1,0 +1,132 @@
+package app.pokihelp.core.domain.drills
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.SpreadShare
+import app.pokihelp.core.data.meta.TourTeam
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.StubTeamBrain
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DrillsTest {
+    private val data = RealData.data
+
+    private fun mon(id: String, rank: Int, item: String, ability: String, moves: List<String>, vararg spreads: String, base: String? = null) =
+        MetaFixtures.mon(
+            id, rank, 0.3 - rank * 0.01, base = base, items = listOf(Share(item, 0.6), Share("choicescarf", 0.1)), abilities = listOf(Share(ability, 1.0)),
+            moves = moves.mapIndexed { i, m -> Share(m, 1.0 - i * 0.1) }, spreads = spreads.mapIndexed { i, s -> SpreadShare(s, 0.5 - i * 0.1) },
+        )
+
+    private val usage = MetaFixtures.format(
+        mon("incineroar", 1, "sitrusberry", "intimidate", listOf("fakeout", "flareblitz", "knockoff", "partingshot"), "Careful:32/0/2/0/32/0", "Adamant:32/32/2/0/0/0"),
+        mon("garchomp", 2, "lifeorb", "roughskin", listOf("earthquake", "dragonclaw", "rockslide", "protect"), "Jolly:2/32/0/0/0/32", "Adamant:2/32/0/0/0/32"),
+        mon("whimsicott", 3, "focussash", "prankster", listOf("tailwind", "moonblast", "encore", "protect"), "Timid:2/0/0/32/0/32"),
+        mon("kingambit", 4, "blackglasses", "defiant", listOf("kowtowcleave", "suckerpunch", "ironhead", "protect"), "Adamant:2/32/0/0/0/32"),
+        mon("rotomwash", 5, "sitrusberry", "levitate", listOf("hydropump", "thunderbolt", "willowisp", "protect"), "Modest:2/0/0/32/0/32"),
+        mon("dragapult", 6, "choiceband", "clearbody", listOf("dragondarts", "phantomforce", "uturn", "protect"), "Jolly:2/32/0/0/0/32"),
+        mon("rillaboom", 7, "lifeorb", "grassysurge", listOf("woodhammer", "grassyglide", "fakeout", "uturn"), "Adamant:2/32/0/0/0/32"),
+        mon("pelipper", 8, "damprock", "drizzle", listOf("hurricane", "weatherball", "tailwind", "protect"), "Modest:2/0/0/32/0/32"),
+        mon("sneasler", 9, "lifeorb", "unburden", listOf("closecombat", "direclaw", "fakeout", "protect"), "Jolly:2/32/0/0/0/32"),
+        mon("charizardmegay", 10, "charizarditey", "drought", listOf("heatwave", "solarbeam", "airslash", "protect"), "Timid:2/0/0/32/0/32", base = "charizard"),
+    )
+
+    private fun team(placing: Int, vararg ids: String) = TourTeam(placing, 5, 1, 0, ids.map { TeamSlot(speciesId = it, moves = listOf("protect", null, null, null)) })
+    private val tours = MetaFixtures.tournamentFile(
+        tournaments = listOf(
+            MetaFixtures.tournament("a", 64, teams = listOf(
+                team(1, "incineroar", "garchomp", "whimsicott", "kingambit", "rotomwash", "dragapult"),
+                team(2, "rillaboom", "pelipper", "sneasler", "charizard", "garchomp", "incineroar"),
+                team(3, "garchomp", "whimsicott"), // not six: never used
+            )),
+            MetaFixtures.tournament("b", 32, teams = listOf(team(1, "kingambit", "rotomwash", "dragapult", "rillaboom", "pelipper", "sneasler"))),
+        ),
+    )
+    private fun brain(doubles: Boolean) = StubTeamBrain(BrainContext(data, doubles, emptyList(), emptyList()))
+
+    private fun set(mode: DrillMode, seed: Long, u: Boolean = true, doubles: Boolean = true) =
+        drillSet(data, if (u) usage else null, tours, brain(doubles), mode, seed)
+
+    @Test fun theSameSeedGivesTheSameSetAndAnotherSeedADifferentOne() {
+        for (mode in DrillMode.entries) for (u in listOf(true, false)) {
+            if (mode == DrillMode.LEAD && !u) continue
+            val a = set(mode, 7, u)
+            assertEquals("$mode", 10, a.size)
+            assertEquals("$mode", a, set(mode, 7, u))
+            assertNotEquals("$mode", a, set(mode, 8, u))
+            a.forEach { d -> assertTrue("$mode ${d.answer}", d.answer in d.options.indices); assertEquals(d.options, d.options.distinct()) }
+        }
+    }
+
+    @Test fun theDailySeedDiffersByDayAndMode() {
+        assertEquals(20_000L * 31 + 1, dailySeed(20_000, DrillMode.OHKO))
+        assertNotEquals(dailySeed(20_000, DrillMode.SPEED), dailySeed(20_000, DrillMode.OHKO))
+        assertNotEquals(dailySeed(20_000, DrillMode.SPEED), dailySeed(20_001, DrillMode.SPEED))
+    }
+
+    @Test fun ohkoAnswersMeetTheQuotas() {
+        for (seed in 1L..20L) for (u in listOf(true, false)) {
+            val counts = set(DrillMode.OHKO, seed, u).groupingBy { it.answer }.eachCount()
+            OHKO_OPTIONS.indices.forEach { assertTrue("seed $seed usage $u: $counts", (counts[it] ?: 0) in 3..4) }
+        }
+    }
+
+    @Test fun ohkoExplanationsGiveTheRangeAndTheVerdict() {
+        set(DrillMode.OHKO, 3).forEach { d ->
+            assertEquals(OHKO_OPTIONS, d.options)
+            assertTrue(d.explanation, Regex("""^.+: \d+\.\d–\d+\.\d% \(.+ into \d+ HP \w+\)\. """).containsMatchIn(d.explanation))
+            val verdict = listOf("Always OHKOs.", "OHKOs", "Never OHKOs without a crit.")[d.answer]
+            assertTrue(d.explanation, verdict in d.explanation)
+        }
+    }
+
+    @Test fun speedExplanationsShowTheNumbers() {
+        val two = MetaFixtures.format(usage.pokemon[1].copy(spreads = listOf(SpreadShare("Jolly:2/32/0/0/0/32", 1.0))), usage.pokemon[5].copy(spreads = listOf(SpreadShare("Timid:0/0/0/32/2/32", 1.0))))
+        val drills = drillSet(data, two, null, null, DrillMode.SPEED, 11, count = 40)
+        drills.forEach { d ->
+            assertTrue(d.explanation, d.explanation.startsWith("Garchomp: Jolly, 32 Spe SP = 169") || d.explanation.startsWith("Dragapult: Timid, 32 Spe SP = 213"))
+            assertTrue(d.explanation, "Garchomp: Jolly, 32 Spe SP = 169" in d.explanation && "Dragapult: Timid, 32 Spe SP = 213" in d.explanation)
+            val dragapult = d.options.indexOf("Dragapult moves first")
+            val garchomp = d.options.indexOf("Garchomp moves first")
+            when {
+                d.prompt.endsWith("who moves first?") -> { assertEquals(dragapult, d.answer); assertTrue(d.explanation.endsWith(" Dragapult moves first.")) }
+                "Trick Room" in d.prompt -> assertEquals(garchomp, d.answer)
+            }
+        }
+        assertTrue(drills.any { "Trick Room" in it.prompt })
+        assertTrue(drills.any { it.prompt.endsWith("who moves first?") })
+    }
+
+    @Test fun leadAnswersFollowTheBrain() {
+        val drills = set(DrillMode.LEAD, 5)
+        assertEquals(10, drills.size)
+        drills.forEach { d ->
+            assertEquals(12, d.sprites.size)
+            val mine = d.sprites.take(6).map { data.speciesById.getValue(it).name }
+            val stub = brain(true).bringFour(d.sprites.take(6).map { TeamSlot(speciesId = it) }, emptyList()).lead
+            assertEquals(stub.joinToString(" + ") { mine[it] }, d.options[d.answer])
+            assertEquals(3, d.options.size)
+            assertTrue(d.prompt, d.prompt.startsWith("You: ") && " Them: " in d.prompt)
+        }
+    }
+
+    @Test fun singlesHasNoLeadDrills() {
+        assertTrue(set(DrillMode.LEAD, 5, doubles = false).isEmpty())
+        assertEquals(listOf(DrillMode.SPEED, DrillMode.OHKO), drillModes(doubles = false))
+        assertEquals(DrillMode.entries, drillModes(doubles = true))
+        assertTrue(drillSet(data, usage, null, brain(true), DrillMode.LEAD, 5).isEmpty())
+    }
+
+    @Test fun aSetOfTenIsFast() {
+        set(DrillMode.OHKO, 1); set(DrillMode.SPEED, 1) // warm up
+        for (mode in listOf(DrillMode.SPEED, DrillMode.OHKO)) {
+            // Best of five: one slow run on a busy CI machine is not a regression. Spec limit 90 ms.
+            val best = (1L..5L).minOf { s -> val t = System.nanoTime(); set(mode, s); (System.nanoTime() - t) / 1_000_000 }
+            assertTrue("$mode took $best ms", best < 90)
+        }
+    }
+}
