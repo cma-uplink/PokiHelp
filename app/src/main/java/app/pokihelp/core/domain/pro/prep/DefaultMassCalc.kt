@@ -50,7 +50,7 @@ object DefaultMassCalc : MassCalc {
             // Their moves: the damaging ones among the 6 most used; the threat's own set when none of those hit.
             val listed = threat.mon.moves.sortedByDescending { it.p }.take(THREAT_MOVES).map { it.id }
             val theirMoves = supported(data, threat.slot, listed).ifEmpty { supported(data, threat.slot, threat.slot.moves.filterNotNull()) }
-            val topStats = slotStats(data, spreads.first().first, species)!!
+            val topStats = slotStats(data, spreads.first().first, species) ?: return@mapNotNull null
             val theirSpeed = effectiveSpeed(topStats.spe, SpeedMods(scarf = threat.slot.item == "choicescarf"))
             MassRow(
                 threat,

@@ -77,7 +77,7 @@ class PrepLogicTest {
     @Test fun oddsNotesSayWhatCritsAndMissesChange() {
         val rockSlide = OddsHit(calc.attacker.copy(moveId = "rockslide"), Field(), 0.9, 1.0 / 24, false)
         val odds = KoOdds(byTurn = listOf(0.1, 0.8), noCrits = listOf(0.05, 0.759), alwaysHit = listOf(0.12, 0.898))
-        assertEquals(listOf("Crits add 4.1%", "Misses cost 9.8% (Rock Slide, 90% accuracy)"), oddsNotes(data, odds, listOf(rockSlide), true, true))
+        assertEquals(listOf("Crits add 4.1%", "Misses cost 9.8% (Rock Slide at 90%)"), oddsNotes(data, odds, listOf(rockSlide), true, true))
         assertEquals(emptyList<String>(), oddsNotes(data, odds, listOf(rockSlide), false, false))
         assertEquals("KO by end of turn 2: 87.9%", turnLine(1, 0.879))
     }
@@ -98,5 +98,59 @@ class PrepLogicTest {
         val fresh = partnerSide(data, emptyList(), "incineroar")
         assertEquals(Nature.ADAMANT, fresh.nature)
         assertEquals(32, fresh.sp.atk)
+    }
+
+    @Test fun aCalcSetIsAFreshBuild() {
+        val tired = calc.copy(attacker = calc.attacker.copy(hpPercent = 40, status = app.pokihelp.core.domain.damage.Status.BURN, burned = true, boost = 2))
+        val side = prepSetFromCalc(data, tired).side
+        assertEquals(100, side.hpPercent)
+        assertEquals(app.pokihelp.core.domain.damage.Status.NONE, side.status)
+        assertEquals(false, side.burned)
+        assertEquals(0, side.boost)
+    }
+
+    @Test fun aSpreadGoesOnlyToTheSlotThatStillHoldsThatPokemon() {
+        val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.HARDY, Stats.ZERO, listOf("earthquake", null, null, null))
+        val team = Team("t", "Sand", listOf(slot))
+        val saved = applySpread(data, team, 0, "garchomp", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32))!!
+        assertEquals(Nature.JOLLY, saved.slots[0].nature)
+        assertNull(applySpread(data, team.copy(slots = listOf(slot.copy(speciesId = "incineroar"))), 0, "garchomp", Nature.JOLLY, Stats.ZERO))
+        assertNull(applySpread(data, team, 3, "garchomp", Nature.JOLLY, Stats.ZERO))
+    }
+
+    @Test fun outspeedStartsWithScarfWhenTheSetHoldsOne() {
+        assertEquals(true, scarfDefault(calc.attacker.copy(item = "choicescarf")))
+        assertEquals(false, scarfDefault(calc.attacker))
+    }
+
+    @Test fun safelyTurnsFailuresIntoResultsButKeepsCancels() = kotlinx.coroutines.runBlocking {
+        assertEquals(true, safely { error("stale id") }.isFailure)
+        assertEquals(3, safely { 3 }.getOrNull())
+        val cancelled = runCatching { safely { throw kotlinx.coroutines.CancellationException("stop") } }
+        assertEquals(true, cancelled.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test fun sandAndGrassyChipsSetTheField() {
+        assertEquals(app.pokihelp.core.domain.damage.Weather.SAND, withSand(Field(), true).weather)
+        assertEquals(app.pokihelp.core.domain.damage.Weather.NONE, withSand(withSand(Field(), true), false).weather)
+        assertEquals(app.pokihelp.core.domain.damage.Weather.RAIN, withSand(Field(weather = app.pokihelp.core.domain.damage.Weather.RAIN), false).weather)
+        assertEquals(app.pokihelp.core.domain.damage.Terrain.GRASSY, withGrassy(Field(), true).terrain)
+    }
+
+    @Test fun koOddsStartsEmptyForAnAttackerWithNoMove() {
+        val ditto = calc.copy(attacker = Side("ditto", Nature.HARDY, Stats.ZERO, null, null))
+        val st = KoOddsState()
+        st.start(data, PrepStart(prepSetFromCalc(data, ditto), ditto))
+        assertEquals(emptyList<Side>(), st.turn1)
+        assertNull(app.pokihelp.core.domain.pro.prep.oddsHit(data, ditto.attacker, ditto.defender, Field()))
+    }
+
+    @Test fun changingTheTargetLeavesNoIntimidateBehind() {
+        val st = KoOddsState()
+        st.start(data, PrepStart(prepSetFromCalc(data, calc), calc))
+        assertEquals(-1, st.intimidate) // default calc target is an Intimidate Incineroar
+        st.setTarget(data, "garchomp")
+        assertEquals(0, st.intimidate)
+        assertEquals("garchomp", st.defender!!.speciesId)
     }
 }

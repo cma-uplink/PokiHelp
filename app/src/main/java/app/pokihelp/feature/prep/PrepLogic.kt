@@ -9,6 +9,8 @@ import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.Status
+import kotlin.coroutines.cancellation.CancellationException
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
 import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.KoOdds
@@ -63,7 +65,26 @@ fun sideToSlot(data: GameData, side: Side): TeamSlot {
     )
 }
 
-fun prepSetFromCalc(data: GameData, inputs: CalcInputs): PrepSet = PrepSet(inputs.attacker, sideToSlot(data, inputs.attacker), "From the calc")
+/** The calc's attacker at full HP, healthy, with no boost or ability switch: a build, not a battle moment. */
+fun freshSide(side: Side): Side = side.copy(hpPercent = 100, status = Status.NONE, burned = false, boost = 0, abilityOn = false)
+
+fun prepSetFromCalc(data: GameData, inputs: CalcInputs): PrepSet = freshSide(inputs.attacker).let { PrepSet(it, sideToSlot(data, it), "From the calc") }
+
+/** [team] with slot [index] given [nature] and [sp]; null when that slot no longer battles as [speciesId]. */
+fun applySpread(data: GameData, team: Team, index: Int, speciesId: String, nature: Nature, sp: Stats): Team? {
+    val slot = team.slots.getOrNull(index) ?: return null
+    if (battleSpecies(data, slot)?.id != speciesId) return null
+    return team.copy(slots = team.slots.mapIndexed { i, s -> if (i == index) s.copy(nature = nature, sp = sp) else s })
+}
+
+/** An Outspeed goal starts with Scarf on when the set already holds one. */
+fun scarfDefault(me: Side): Boolean = me.item == "choicescarf"
+
+const val PREP_ERROR = "Couldn't work this out with the current data. Try another Pokémon or move."
+
+/** [block]'s answer, or its failure (never a cancel, which is rethrown), so a stale id shows an error instead of crashing the app. */
+suspend fun <T> safely(block: suspend () -> T): Result<T> =
+    try { Result.success(block()) } catch (e: CancellationException) { throw e } catch (e: Exception) { Result.failure(e) }
 
 /** "HP 20 · Atk 32 · Def 6 · Spe 8 (66 of 66)": the stats with SP, then the total. */
 fun spLine(sp: Stats, maxTotal: Int): String {
@@ -133,7 +154,7 @@ fun oddsNotes(data: GameData, odds: KoOdds, hits: List<OddsHit>, countCrits: Boo
     val misses = odds.alwaysHit.last() - last
     if (countAccuracy && misses > 1e-9) {
         val which = hits.filter { it.accuracy < 1.0 }.distinctBy { it.attacker.moveId }
-            .joinToString(", ") { "${data.movesById[it.attacker.moveId]?.name ?: it.attacker.moveId}, ${Math.round(it.accuracy * 100)}% accuracy" }
+            .joinToString("; ") { "${data.movesById[it.attacker.moveId]?.name ?: it.attacker.moveId} at ${Math.round(it.accuracy * 100)}%" }
         out += "Misses cost ${chanceText(misses)}" + if (which.isNotEmpty()) " ($which)" else ""
     }
     return out

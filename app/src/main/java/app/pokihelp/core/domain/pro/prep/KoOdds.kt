@@ -1,7 +1,9 @@
 package app.pokihelp.core.domain.pro.prep
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MOLD_BREAKERS
 import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
@@ -33,12 +35,22 @@ fun critRate(data: GameData, moveId: String, item: String?, ability: String?): D
     return when (stage) { 0 -> 1.0 / 24; 1 -> 1.0 / 8; 2 -> 0.5; else -> 1.0 }
 }
 
-/** [attacker]'s move as a KO-odds hit on [defender]: its final accuracy (abilities and items counted by the calc) and crit rate. */
-fun oddsHit(data: GameData, attacker: Side, defender: Side, field: Field): OddsHit {
+/**
+ * [attacker]'s move as a KO-odds hit on [defender]: its final accuracy (abilities and items counted by the calc) and crit rate
+ * (none into Battle Armor or Shell Armor unless the attacker has Mold Breaker, as the calc). Null when it has no damaging move.
+ */
+fun oddsHit(data: GameData, attacker: Side, defender: Side, field: Field): OddsHit? {
+    val moveId = attacker.moveId ?: return null
     val md = damageOf(data, CalcInputs(attacker, defender, field))
     val ability = abilityOf(attacker, data.speciesById.getValue(attacker.speciesId))
-    return OddsHit(attacker, field, (md.accuracy ?: 100).coerceIn(0, 100) / 100.0, critRate(data, attacker.moveId!!, attacker.item, ability), md.multiAccuracy)
+    val armored = abilityOf(defender, data.speciesById.getValue(defender.speciesId)) in setOf("battlearmor", "shellarmor") && ability !in MOLD_BREAKERS
+    return OddsHit(attacker, field, (md.accuracy ?: 100).coerceIn(0, 100) / 100.0, if (armored) 0.0 else critRate(data, moveId, attacker.item, ability), md.multiAccuracy)
 }
+
+/** Sand chips [b] unless it is Rock, Ground or Steel, or Magic Guard, Overcoat, Sand Force, Sand Rush, Sand Veil or Safety Goggles protect it. */
+fun takesSandChip(b: Battler): Boolean =
+    b.types.none { it.equals("Rock", true) || it.equals("Ground", true) || it.equals("Steel", true) } &&
+        b.ability !in setOf("magicguard", "overcoat", "sandforce", "sandrush", "sandveil") && b.item != "safetygoggles"
 
 /** Start HP from a percent: ceil(maxHp * percent / 100), at least 1. */
 fun oddsStartHp(maxHp: Int, percent: Double): Int = ceil(maxHp * percent / 100.0).toInt().coerceIn(1, maxHp)
@@ -76,6 +88,8 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
     val turns = input.turns.map { t ->
         t.hits.map { h ->
             checkCancel()
+            // A side with no damaging move (Ditto) does nothing: a sure "0 hits".
+            if (h.attacker.moveId == null) return@map PreparedHit(listOf(List(16) { 0 }), listOf(List(16) { 0 }), listOf(List(16) { 0 }), listOf(List(16) { 0 }), mapOf(0 to 1.0), 1.0, false, 0.0, false, false, null)
             val normal = damageOf(data, CalcInputs(h.attacker, defender, h.field))
             val crit = if (h.critRate > 0.0) damageOf(data, CalcInputs(h.attacker, defender, h.field.copy(crit = true))) else normal
             val blocked = normal.effectiveness == 0.0
@@ -89,8 +103,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
     val sitrus = input.defender.item == "sitrusberry" && startHp > maxHp / 2
     val sash = input.defender.item == "focussash"
     val chip = maxOf(1, maxHp / 16)
-    val sandImmune = defenderBattler.types.any { it.equals("Rock", true) || it.equals("Ground", true) || it.equals("Steel", true) } ||
-        defenderBattler.ability in setOf("magicguard", "overcoat", "sandforce", "sandrush", "sandveil") || defenderBattler.item == "safetygoggles"
+    val sandImmune = !takesSandChip(defenderBattler)
     val grounded = isGrounded(defenderBattler, defenderBattler.ability, defenderBattler.item)
 
     fun run(crits: Boolean, accuracy: Boolean): List<Double> {

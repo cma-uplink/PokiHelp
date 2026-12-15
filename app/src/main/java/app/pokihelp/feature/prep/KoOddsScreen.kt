@@ -57,6 +57,8 @@ import app.pokihelp.core.domain.pro.prep.OddsInput
 import app.pokihelp.core.domain.pro.prep.OddsTurn
 import app.pokihelp.core.domain.pro.prep.koOdds
 import app.pokihelp.core.domain.pro.prep.oddsHit
+import app.pokihelp.core.domain.pro.prep.takesSandChip
+import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.calc.MovePickerSheet
 import app.pokihelp.feature.calc.Side
@@ -101,12 +103,21 @@ class KoOddsState : ViewModel() {
         defender = c.defender.copy(intimidate = false)
         intimidate = if (intimidates(data, c.defender)) -1 else 0
         field = c.field
-        turn1 = listOf(c.attacker)
+        // A calc attacker with no damaging move (Ditto) starts an empty turn: the screen asks for a move.
+        turn1 = listOfNotNull(c.attacker.takeIf { it.moveId != null && it.moveId in data.movesById })
         hp = c.defender.hpPercent
         leftovers = c.defender.item == "leftovers"
         grassy = c.field.terrain == Terrain.GRASSY
         sand = c.field.weather == Weather.SAND
         ready = true
+    }
+
+    /** A new target: a fresh build of [speciesId]; the old target's Leftovers and Intimidate do not carry over. */
+    fun setTarget(data: GameData, speciesId: String) {
+        val old = defender ?: return
+        defender = withSpecies(old, data.speciesById.getValue(speciesId), data).copy(intimidate = false, moveId = null)
+        leftovers = false
+        intimidate = 0
     }
 }
 
@@ -116,6 +127,13 @@ internal fun withIntimidate(data: GameData, side: Side, stage: Int): Side {
     if (stage == 0 || move.category != "Physical" || move.id in TARGET_ATTACK || offenseStat(move) != Stat.ATK) return side
     return side.copy(boost = (side.boost + stage).coerceIn(-6, 6))
 }
+
+/** The field with Sand on or off (a weather set by something else stays when Sand is turned off). */
+internal fun withSand(field: Field, on: Boolean): Field =
+    field.copy(weather = if (on) Weather.SAND else if (field.weather == Weather.SAND) Weather.NONE else field.weather)
+
+internal fun withGrassy(field: Field, on: Boolean): Field =
+    field.copy(terrain = if (on) Terrain.GRASSY else if (field.terrain == Terrain.GRASSY) Terrain.NONE else field.terrain)
 
 /** "1/24" for a crit rate. */
 internal fun critWord(rate: Double): String = when {
@@ -142,14 +160,20 @@ fun KoOddsScreen(data: GameData) {
     var picking by rememberSaveable { mutableStateOf<String?>(null) } // "defender", "t1", "t2"
     var moveFor by rememberSaveable { mutableStateOf<String?>(null) } // "t1:0"
 
-    fun hitsOf(turn: List<Side>) = turn.map { oddsHit(data, withIntimidate(data, it, st.intimidate), defender, st.field) }
+    fun hitsOf(turn: List<Side>) = turn.mapNotNull { oddsHit(data, withIntimidate(data, it, st.intimidate), defender, st.field) }
     val turn2 = if (st.sameTurn2) st.turn1 else st.turn2
     val end = EndOfTurn(leftovers = st.leftovers, grassyHeal = st.grassy, sandChip = st.sand)
-    val hits1 = remember(st.turn1, defender, st.field, st.intimidate) { hitsOf(st.turn1) }
-    val hits2 = remember(turn2, defender, st.field, st.intimidate) { hitsOf(turn2) }
+    // A stale id (data update) gives null here and an error note below, never a crash.
+    val built1 = remember(st.turn1, defender, st.field, st.intimidate) { runCatching { hitsOf(st.turn1) }.getOrNull() }
+    val built2 = remember(turn2, defender, st.field, st.intimidate) { runCatching { hitsOf(turn2) }.getOrNull() }
+    val hits1 = built1.orEmpty()
+    val hits2 = built2.orEmpty()
+    val noMove = hits1.isEmpty() && hits2.isEmpty()
     val input = OddsInput(defender, st.hp.toDouble(), listOf(OddsTurn(hits1, end), OddsTurn(hits2, end)), st.crits, st.accuracy)
-    val odds by produceState<KoOdds?>(null, input) {
-        value = withContext(Dispatchers.Default) { koOdds(data, input) { ensureActive() } }
+    val result by produceState<Result<KoOdds>?>(null, input, noMove) {
+        value = null
+        if (noMove || built1 == null || built2 == null) return@produceState
+        value = safely { withContext(Dispatchers.Default) { koOdds(data, input) { ensureActive() } } }
     }
 
     Column(
@@ -157,7 +181,7 @@ fun KoOddsScreen(data: GameData) {
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         SectionCard("KO odds", icon = VoxelIcons.calc) {
-            Text("Target", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Target", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
         }
         TurnCard(data, "Turn 1", hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
@@ -170,17 +194,24 @@ fun KoOddsScreen(data: GameData) {
             SwitchRow("Count accuracy", null, st.accuracy) { st.accuracy = it }
             Stepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
             Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
-            Text("End of each turn", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelFilterChip("Leftovers", st.leftovers, { st.leftovers = !st.leftovers })
-                PixelFilterChip("Grassy Terrain", st.grassy, { st.grassy = !st.grassy })
-                PixelFilterChip("Sand", st.sand, { st.sand = !st.sand })
+                // The chips set the field too: Grassy Terrain's power changes, Sand's Rock Sp. Def boost.
+                PixelFilterChip("Grassy Terrain", st.grassy, { st.grassy = !st.grassy; st.field = withGrassy(st.field, st.grassy) })
+                PixelFilterChip("Sand", st.sand, { st.sand = !st.sand; st.field = withSand(st.field, st.sand) })
+            }
+            if (st.sand && runCatching { !takesSandChip(defenderBattler(data, defender)) }.getOrDefault(false)) {
+                Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.name ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SectionCard("Result") {
-            val o = odds
-            if (o == null) PixelProgressBar(null)
-            else {
+            val o = result?.getOrNull()
+            when {
+                noMove -> Text("Pick a damaging move: add an attack to turn 1.", style = MaterialTheme.pokiType.body)
+                built1 == null || built2 == null || result?.isFailure == true -> HonestyNote(PREP_ERROR)
+                o == null -> PixelProgressBar(null)
+                else -> {
                 o.byTurn.forEachIndexed { t, p ->
                     val line = turnLine(t, p)
                     Column(Modifier.semantics(mergeDescendants = true) { contentDescription = line }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -189,6 +220,7 @@ fun KoOddsScreen(data: GameData) {
                     }
                 }
                 oddsNotes(data, o, hits1 + hits2, st.crits, st.accuracy).forEach { Text(it, style = MaterialTheme.pokiType.body) }
+                }
             }
             HonestyNote("Uses the calc's damage rules: the abilities and items it models count, others don't. Each hit uses the start HP for HP-based power, and items aren't knocked off or used up between turns except Sitrus Berry and Focus Sash.")
         }
@@ -197,8 +229,7 @@ fun KoOddsScreen(data: GameData) {
     // Sheets: choose the target, add a partner attack, or change a hit's move.
     when (val p = picking) {
         "defender" -> SpeciesPickerSheet(roster, { id ->
-            st.defender = withSpecies(defender, data.speciesById.getValue(id), data).copy(intimidate = false, moveId = null)
-            st.leftovers = false
+            st.setTarget(data, id)
             picking = null
         }, { picking = null })
         "t1", "t2" -> SpeciesPickerSheet(attackerRoster(data, roster), { id ->

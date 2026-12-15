@@ -73,18 +73,18 @@ private val TOPS = listOf(10, 20, 30)
 fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (CalcInputs) -> Unit) {
     val start = rememberPrepStart(data, teamId, slot)
     val doubles = rememberDoubles()
-    val usage = rememberUsage(doubles)
+    val usage = doubles?.let { rememberUsage(it) }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var theirs by rememberSaveable { mutableStateOf(false) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }
     var intimidate by rememberSaveable { mutableStateOf(true) }
     val mine = start?.set?.slot
-    val options = MassOptions(doubles, spreads, intimidate)
+    val options = doubles?.let { MassOptions(it, spreads, intimidate) }
     val threats = remember(usage, data, top) { usage?.let { threatSets(it.second, data, TOPS[top]) }.orEmpty() }
-    val rows by produceState<List<MassRow>?>(null, mine, threats, options) {
+    val result by produceState<Result<List<MassRow>>?>(null, mine, threats, options) {
         value = null
-        if (mine == null) return@produceState
-        value = withContext(Dispatchers.Default) { MassCalcs.create().run(data, mine, threats, options) { ensureActive() } }
+        if (mine == null || options == null) return@produceState
+        value = safely { withContext(Dispatchers.Default) { MassCalcs.create().run(data, mine, threats, options) { ensureActive() } } }
     }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyColumn(
@@ -113,15 +113,18 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                 SwitchRow("Count Intimidate", null, intimidate) { intimidate = it }
             }
         }
+        val rows = result?.getOrNull()
         when {
+            doubles == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Spacing.md)) }
             usage == null -> item { HonestyNote("No usage data yet. Vs the meta needs the monthly usage file; it downloads when the app checks for meta updates.") }
+            result?.isFailure == true -> item { HonestyNote(PREP_ERROR) }
             rows == null -> item { PixelProgressBar(null, Modifier.padding(vertical = Spacing.md)) }
-            rows!!.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
-            else -> items(rows!!.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
+            rows.isEmpty() -> item { HonestyNote("Nothing to show: this Pokémon or the threats aren't in the current game data.") }
+            else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     pair.forEach { row ->
                         MassRowCard(data, row, theirs, Modifier.weight(1f)) {
-                            mine?.let { massCalcInputs(data, it, row, !theirs, doubles, intimidate) }?.let(onOpenCalc)
+                            mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
                         }
                     }
                     repeat(perRow - pair.size) { Row(Modifier.weight(1f)) {} }
@@ -155,6 +158,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
         append("${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
         append(if (cell == null) "No damaging move. " else "$move, ${formatRange(cell.minPercent, cell.maxPercent)}, ${cell.badge}. ")
         append(speedWord(row.speed))
+        append(". Opens in the calc.")
     }
     PixelCard(modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, onClick = onClick) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -167,9 +171,9 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                if (cell == null) Text("No damaging move", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (cell == null || move == null) Text("No damaging move", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else {
-                    Text(move!!, style = MaterialTheme.pokiType.body)
+                    Text(move, style = MaterialTheme.pokiType.body)
                     Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
                     KoVerdictBadge(cell.badge, cell.kind, compact = true)
                 }

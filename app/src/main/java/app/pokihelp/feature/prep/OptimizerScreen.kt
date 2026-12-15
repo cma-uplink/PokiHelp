@@ -101,7 +101,10 @@ class OptimizerState : ViewModel() {
     var plans by mutableStateOf<List<SpreadPlan>?>(null)
     var running by mutableStateOf(false)
     var applied by mutableStateOf<Int?>(null)
+    var failed by mutableStateOf(false)
+    var notice by mutableStateOf<String?>(null)
     private var job: Job? = null
+    private var runs = 0
 
     fun start(data: GameData, s: PrepStart) {
         if (ready) return
@@ -115,7 +118,7 @@ class OptimizerState : ViewModel() {
     }
 
     /** Any change to the question drops the old answer. */
-    fun changed() { job?.cancel(); plans = null; running = false; applied = null }
+    fun changed() { job?.cancel(); plans = null; running = false; applied = null; failed = false }
 
     fun find(data: GameData) {
         val side = me ?: return
@@ -123,9 +126,14 @@ class OptimizerState : ViewModel() {
         val o = order
         changed()
         running = true
+        val run = ++runs
         job = viewModelScope.launch {
-            plans = withContext(Dispatchers.Default) { optimizeSpread(data, side, g, o) { ensureActive() } }
-            running = false
+            try {
+                safely { withContext(Dispatchers.Default) { optimizeSpread(data, side, g, o) { ensureActive() } } }
+                    .onSuccess { plans = it }.onFailure { failed = true }
+            } finally {
+                if (run == runs) running = false // a newer run owns the flag
+            }
         }
     }
 }
@@ -143,14 +151,17 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         return
     }
     val container = LocalAppContainer.current
-    val teams by remember { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
-    val doubles = rememberDoubles()
+    val teams by remember { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(null)
+    val doubles = rememberDoubles() ?: run {
+        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+        return
+    }
     val usage = rememberUsage(doubles)
     val threats = remember(usage, data) { usage?.let { threatSets(it.second, data, 20) }.orEmpty() }
     var changing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val total = data.rules.maxSpTotal
-    val team: Team? = st.teamId?.let { id -> teams.firstOrNull { it.id == id } }
+    val team: Team? = st.teamId?.let { id -> teams?.firstOrNull { it.id == id } }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md),
@@ -160,6 +171,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             SetHeader(data, me, st.source, onChange = { changing = true })
         }
         SectionCard("Goals") {
+            st.notice?.let { HonestyNote(it) }
             if (st.goals.isEmpty()) Text("Add up to $MAX_GOALS goals: survive a hit, KO a Pokémon, or outspeed one.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             st.goals.forEachIndexed { i, g ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -186,6 +198,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         }
         PixelButton("Find spread", { st.find(data) }, Modifier.fillMaxWidth(), enabled = st.goals.isNotEmpty() && !st.running)
         if (st.running) PixelProgressBar(null)
+        if (st.failed) HonestyNote(PREP_ERROR)
         st.plans?.let { plans ->
             if (plans.isEmpty()) HonestyNote("No spread meets every Must goal. Turn off Must on a goal, or remove one.")
             plans.forEachIndexed { i, plan ->
@@ -198,16 +211,22 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                         }
                     }
                     val idx = st.index
+                    val calc = st.calc
+                    // A set from a team only ever goes back to that team slot, never silently to the calc.
+                    val updated = if (team != null && idx != null) applySpread(data, team, idx, me.speciesId, plan.nature, plan.sp) else null
                     when {
-                        st.applied == i -> StatusTag(if (team != null) "Saved to ${team.name.ifBlank { "the team" }}" else "Sent to the calc", PixelIcons.check, StatusTone.GOOD)
-                        team != null && idx != null -> PixelButton("Use this spread", {
-                            container.teamEdits.apply(team.copy(slots = team.slots.mapIndexed { j, s -> if (j == idx) s.copy(nature = plan.nature, sp = plan.sp) else s }))
+                        st.applied == i -> StatusTag(if (st.teamId != null) "Saved to ${team?.name?.ifBlank { null } ?: "the team"}" else "Sent to the calc", PixelIcons.check, StatusTone.GOOD)
+                        st.teamId != null && teams == null -> {}
+                        st.teamId != null && team == null -> HonestyNote("That team is gone, so this spread can't be saved to it.")
+                        st.teamId != null && updated == null -> HonestyNote("Slot ${(idx ?: 0) + 1} of ${team?.name ?: "the team"} holds a different Pokémon now, so this spread wasn't saved.")
+                        updated != null -> PixelButton("Use this spread", {
+                            container.teamEdits.apply(updated)
                             st.applied = i
-                        }, style = PixelButtonStyle.Secondary, spokenText = "Use plan ${i + 1} on ${team.name}")
-                        onUseInCalc != null && st.calc != null -> PixelButton("Use this spread", {
-                            onUseInCalc(st.calc!!.copy(attacker = me.copy(nature = plan.nature, sp = plan.sp)))
+                        }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} on ${team?.name}")
+                        onUseInCalc != null && calc != null -> PixelButton("Use in the calc", {
+                            onUseInCalc(calc.copy(attacker = me.copy(nature = plan.nature, sp = plan.sp)))
                             st.applied = i
-                        }, style = PixelButtonStyle.Secondary, spokenText = "Use plan ${i + 1} in the calc")
+                        }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} in the calc")
                     }
                 }
             }
@@ -220,7 +239,13 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         st.me = withSpecies(me, species, data)
         st.source = "Chosen here"
         st.teamId = null; st.index = null
-        st.goals = st.goals.filter { it !is Goal.Ko || it.moveId in species.learnset } // my KO moves must be its own
+        // My KO moves must be its own (a Mega also keeps its base form's moves); say what was dropped instead of losing it quietly.
+        val learns = moveOptions(data, species).mapTo(HashSet()) { it.move.id } + species.learnset +
+            (species.baseSpecies?.let(data.speciesById::get)?.learnset.orEmpty())
+        val kept = st.goals.filter { it !is Goal.Ko || it.moveId in learns }
+        val dropped = st.goals.size - kept.size
+        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${species.name} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
+        st.goals = kept
         st.order = defaultLeftoverOrder(species.baseStats)
         st.changed()
         changing = false
@@ -242,7 +267,9 @@ private fun threatSideOf(data: GameData, t: ThreatSet): Side? = battleSpecies(da
 @Composable
 private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: List<ThreatSet>, onAdd: (Goal) -> Unit, onDismiss: () -> Unit) {
     var kind by rememberSaveable { mutableIntStateOf(0) } // Survive, KO, Outspeed
-    var custom by rememberSaveable { mutableStateOf(threats.isEmpty()) }
+    // Defaults follow the usage data: if it loads while the sheet is open, Top threats becomes the default.
+    var customPick by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val custom = customPick ?: threats.isEmpty()
     var threatId by rememberSaveable { mutableStateOf<String?>(null) }
     var speciesId by rememberSaveable { mutableStateOf<String?>(null) }
     var preset by rememberSaveable { mutableStateOf(Preset.MAX_ATK) }
@@ -251,10 +278,11 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
     var myMove by rememberSaveable { mutableStateOf(me.moveId) }
     var hits by rememberSaveable { mutableIntStateOf(1) }
     var strict by rememberSaveable { mutableStateOf(true) } // Always / Guaranteed
-    var speedFrom by rememberSaveable { mutableIntStateOf(if (threats.isEmpty()) 1 else 0) } // Threat, Max speed, Number
+    var speedPick by rememberSaveable { mutableStateOf<Int?>(null) } // Threat, Max speed, Number
+    val speedFrom = (speedPick ?: if (threats.isEmpty()) 1 else 0).let { if (it == 0 && threats.isEmpty()) 1 else it }
     var number by rememberSaveable { mutableIntStateOf(150) }
     var tailwind by rememberSaveable { mutableStateOf(false) }
-    var scarf by rememberSaveable { mutableStateOf(false) }
+    var scarf by rememberSaveable { mutableStateOf(scarfDefault(me)) }
     var trickRoom by rememberSaveable { mutableStateOf(false) }
     var must by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) } // species, item, theirMove, myMove
@@ -295,7 +323,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
             Text("Add goal", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             SegmentedControl(listOf("Survive a hit", "KO a Pokémon", "Outspeed"), kind, { kind = it; theirMove = null })
             if (kind < 2) {
-                if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { custom = it == 1; theirMove = null })
+                if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { customPick = it == 1; theirMove = null })
                 if (!custom) ThreatChips(threats, threatId) { threatId = it; theirMove = null }
                 else {
                     PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
@@ -314,7 +342,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                 SegmentedControl(if (kind == 0) listOf("Always", "15 of 16 rolls") else listOf("Guaranteed", "50% or more"), if (strict) 0 else 1, { strict = it == 0 })
             } else {
                 SegmentedControl(if (threats.isEmpty()) listOf("Max speed", "Number") else listOf("Threat", "Max speed", "Number"),
-                    if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedFrom = if (threats.isEmpty()) it + 1 else it })
+                    if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedPick = if (threats.isEmpty()) it + 1 else it })
                 when (speedFrom) {
                     0 -> ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
                     1 -> PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)

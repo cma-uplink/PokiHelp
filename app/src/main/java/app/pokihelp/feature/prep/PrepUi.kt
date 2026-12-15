@@ -49,11 +49,11 @@ internal fun rememberPrepStart(data: GameData, teamId: String?, slot: Int?): Pre
     return start
 }
 
-/** The app's battle format, live. */
+/** The app's battle format, live; null until the saved one is read, so a Singles user never gets a Doubles run first. */
 @Composable
-internal fun rememberDoubles(): Boolean {
-    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
-    return format == BattleFormat.DOUBLES
+internal fun rememberDoubles(): Boolean? {
+    val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
+    return format?.let { it == BattleFormat.DOUBLES }
 }
 
 /** The usage file and the format for [doubles], live; null until loaded or when there is none. */

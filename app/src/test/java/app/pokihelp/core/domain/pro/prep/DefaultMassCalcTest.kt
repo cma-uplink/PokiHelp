@@ -95,8 +95,15 @@ class DefaultMassCalcTest {
         assertEquals(30, all.size)
         val options = doubles.copy(spreads = 3)
         repeat(2) { DefaultMassCalc.run(data, mine, all, options) } // warm up
-        val ms = (1..3).minOf { val t = System.nanoTime(); DefaultMassCalc.run(data, mine, all, options); (System.nanoTime() - t) / 1e6 }
-        println("PERF mass calc $ms ms")
-        assertTrue("mass calc took $ms ms", ms < 150 * 3) // spec JVM limit 150 ms, 3x slack for CI runners
+        val ms = cpuMs { DefaultMassCalc.run(data, mine, all, options) }
+        println("PERF mass calc $ms ms (thread CPU)")
+        assertTrue("mass calc took $ms ms of CPU", ms < 150) // spec 11.2 JVM limit
+    }
+
+    @Test fun aSetWithNoDamagingMoveGivesRowsNotACrash() {
+        val ditto = TeamSlot("ditto", "imposter", null, Nature.HARDY, Stats.ZERO, listOf("transform", null, null, null))
+        val rows = DefaultMassCalc.run(data, ditto, threats, doubles)
+        assertEquals(2, rows.size)
+        assertTrue(rows.all { it.myHit == null })
     }
 }

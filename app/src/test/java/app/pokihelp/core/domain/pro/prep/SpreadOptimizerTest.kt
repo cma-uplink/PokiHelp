@@ -139,8 +139,15 @@ class SpreadOptimizerTest {
             Goal.Survive(base.defender.copy(moveId = "flareblitz", intimidate = false), 2, hard.field, 1.0 / 16, must = false),
         )
         repeat(2) { optimizeSpread(data, hard.attacker, goals, order) } // warm up
-        val ms = (1..3).minOf { val t = System.nanoTime(); optimizeSpread(data, hard.attacker, goals, order); (System.nanoTime() - t) / 1e6 }
-        println("PERF optimizeSpread $ms ms")
-        assertTrue("optimizeSpread took $ms ms", ms < 300 * 3) // spec JVM limit 300 ms, 3x slack for CI runners
+        val ms = cpuMs { optimizeSpread(data, hard.attacker, goals, order) }
+        println("PERF optimizeSpread $ms ms (thread CPU)")
+        assertTrue("optimizeSpread took $ms ms of CPU", ms < 300) // spec 11.2 JVM limit
+    }
+
+    @Test fun aSurviveGoalAgainstNoMoveIsMetNotACrash() {
+        val ditto = Side("ditto", Nature.HARDY, Stats.ZERO, null, null)
+        val plan = optimizeSpread(data, chomp, listOf(Goal.Survive(ditto, 1, Field(), 0.0, must = true)), order).first()
+        assertTrue(plan.results.single().met)
+        assertTrue(plan.results.single().text, plan.results.single().text.contains("no damaging move"))
     }
 }

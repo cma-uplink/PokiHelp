@@ -111,8 +111,10 @@ fun optimizeSpread(data: GameData, me: Side, goals: List<Goal>, leftoverOrder: L
                 })
             }
             is Goal.Survive -> {
-                val stat = defenseStat(data.movesById.getValue(g.attacker.moveId!!))
-                val immune = damageOf(data, CalcInputs(g.attacker, me, g.field)).effectiveness == 0.0
+                // No damaging move, or one missing from the data: nothing to survive.
+                val move = g.attacker.moveId?.let(data.movesById::get)
+                val stat = move?.let(::defenseStat) ?: Stat.DEF
+                val immune = move == null || damageOf(data, CalcInputs(g.attacker, me, g.field)).effectiveness == 0.0
                 PreparedGoal(g, stat, if (immune) true else null, if (immune) emptyMap() else Effect.entries.associateWith { e ->
                     val nature = natureFor(stat, e)
                     fun holds(h: Int, d: Int): Boolean {
@@ -208,10 +210,12 @@ private fun result(data: GameData, me: Side, g: Goal, nature: Nature, sp: Stats,
     return when (g) {
         is Goal.Survive -> {
             val inputs = CalcInputs(g.attacker, mine, g.field)
-            val what = "${name(g.attacker.speciesId)} ${move(g.attacker.moveId!!)}${hitsWord(g.hits)}"
+            val moveId = g.attacker.moveId?.takeIf { it in data.movesById }
+                ?: return GoalResult(g, true, "Survives ${name(g.attacker.speciesId)}: it has no damaging move")
+            val what = "${name(g.attacker.speciesId)} ${move(moveId)}${hitsWord(g.hits)}"
             if (damageOf(data, inputs).effectiveness == 0.0) return GoalResult(g, true, "Survives $what: no effect")
             val p = koWithin(data, inputs, g.hits)
-            val stat = defenseStat(data.movesById.getValue(g.attacker.moveId))
+            val stat = defenseStat(data.movesById.getValue(moveId))
             val needs = "(HP ${sp.hp}, ${stat.short} ${sp[stat]})"
             if (p <= g.maxKoChance + EPS) GoalResult(g, true, "Survives $what: ${chanceText(p)} KO chance $needs")
             else GoalResult(g, false, "Missed: survive $what: ${chanceText(p)} KO chance")

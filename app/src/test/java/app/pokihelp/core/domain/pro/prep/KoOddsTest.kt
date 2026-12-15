@@ -57,7 +57,7 @@ class KoOddsTest {
         val c = CalcInputs(Side("weavile", Nature.JOLLY, Stats(0, 32, 0, 0, 0, 32), null, "tripleaxel"), Side("garchomp", Nature.HARDY, Stats.ZERO, null, null), Field(doubles = false))
         val md = damageOf(data, c)
         assertTrue(md.multiAccuracy)
-        val h = oddsHit(data, c.attacker, c.defender, c.field)
+        val h = oddsHit(data, c.attacker, c.defender, c.field)!!
         assertEquals(0.9, h.accuracy, 1e-12)
         assertTrue(h.perHitAccuracy)
         val odds = koOdds(data, OddsInput(c.defender, 100.0, listOf(OddsTurn(listOf(h), none)), countCrits = false, countAccuracy = true))
@@ -107,11 +107,20 @@ class KoOddsTest {
     @Test fun twoTurnsOfThreeHitsIsFast() {
         val partner = Side("incineroar", Nature.ADAMANT, Stats(32, 32, 0, 0, 0, 2), null, "flareblitz")
         val d = Side("kingambit", Nature.ADAMANT, Stats(32, 32, 0, 0, 0, 2), "sitrusberry", null)
-        val hits = listOf(base.attacker, partner, base.attacker.copy(moveId = "rockslide")).map { oddsHit(data, it, d, Field()) }
+        val hits = listOf(base.attacker, partner, base.attacker.copy(moveId = "rockslide")).map { oddsHit(data, it, d, Field())!! }
         val input = OddsInput(d, 100.0, listOf(OddsTurn(hits, none), OddsTurn(hits, EndOfTurn(true, true, true))), countCrits = true, countAccuracy = true)
         repeat(3) { koOdds(data, input) } // warm up
-        val ms = (1..3).minOf { val t = System.nanoTime(); koOdds(data, input); (System.nanoTime() - t) / 1e6 }
-        println("PERF koOdds $ms ms")
-        assertTrue("koOdds took $ms ms", ms < 60 * 3) // spec JVM limit 60 ms, 3x slack for CI runners
+        val ms = cpuMs { koOdds(data, input) }
+        println("PERF koOdds $ms ms (thread CPU)")
+        assertTrue("koOdds took $ms ms of CPU", ms < 60) // spec 11.2 JVM limit
+    }
+
+    @Test fun aHitWithNoMoveDoesNothingAndArmorStopsCrits() {
+        val ditto = Side("ditto", Nature.HARDY, Stats.ZERO, null, null)
+        val odds = koOdds(data, twoTurns(base.defender, hit(ditto), crits = true, acc = true))
+        assertEquals(listOf(0.0, 0.0), odds.byTurn)
+        val shell = Side("torkoal", Nature.HARDY, Stats.ZERO, null, null).copy(ability = "shellarmor")
+        assertEquals(0.0, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), shell, Field())!!.critRate, 0.0)
+        assertEquals(1.0 / 8, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), base.defender, Field())!!.critRate, 0.0)
     }
 }
