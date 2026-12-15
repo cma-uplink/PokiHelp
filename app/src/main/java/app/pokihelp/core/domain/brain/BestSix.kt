@@ -19,7 +19,9 @@ class BestSix(private val brain: DefaultTeamBrain) {
     }
 
     fun run(options: BestSixOptions, checkCancel: () -> Unit, onProgress: (Float) -> Unit): BestTeam {
-        val deadline = System.nanoTime() + options.budgetMs * 1_000_000
+        // The budget is for the search: it starts after the pool's facts and duels are worked out (step 2), which on a
+        // phone's first run can take longer than the whole budget and left the search with no time ("Checked 2 teams").
+        var deadline = Long.MAX_VALUE
         fun timeUp() = System.nanoTime() > deadline
         var timedOut = false
         var evaluated = 0
@@ -44,6 +46,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
             for (x in extra) { if (nums.size >= TEAM_SIZE) break; if (nums.add(x.num)) pool += x }
         }
         onProgress(0.3f)
+        deadline = System.nanoTime() + options.budgetMs * 1_000_000
         if (pool.isEmpty()) return BestTeam(List(TEAM_SIZE) { TeamSlot() }, scorer.score(emptyList()), emptyList(), 0, false, 0)
 
         // 3. Shortlist

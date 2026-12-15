@@ -21,7 +21,7 @@ fun diffReasons(before: TeamScore, after: TeamScore, limit: Int = 3): List<Reaso
             val delta = new.points - old.points
             Reason(new.key, beforeAfter(old.text, new.text), delta, if (delta > 0) Tone.GOOD else new.tone)
         }
-    } + added
+    } + added.map { if (it.key.startsWith("weak:")) it.copy(text = it.text.dotted()) else it } // type lines read alike everywhere
 }.sortedByDescending { kotlin.math.abs(it.points) }.take(limit)
 
 /** "weak:Ice" for "weak:Ice:2.0": only keys that end in a level (a number, "n/m", "ok") pair up, never two members' facts. */

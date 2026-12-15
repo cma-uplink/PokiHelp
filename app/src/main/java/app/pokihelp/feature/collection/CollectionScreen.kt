@@ -72,7 +72,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.feature.teams.brainui.NotOwnedTag
+import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.megaTypesByItem
@@ -289,15 +289,17 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
     item(key = "bytype") { ByTypeCard(p.byType) }
 }
 
-/** Sprite, name and the Not owned tag (tapping opens the page), two reasons, and "I have it". */
+/**
+ * Sprite and name (tapping opens the page) with "I have it" on the same row, then two reasons. No Not owned tag: the card's
+ * title already says these are ones you don't have (density pass).
+ */
 @Composable
 private fun PickRow(data: GameData, pick: Suggestion, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
     val s = data.speciesById[pick.candidate.speciesId] ?: return
-    Column(Modifier.padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
-        NotOwnedTag()
+    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${s.name}: add to My Pokémon", below = {
         ReasonList(pick.reasons, max = 2)
-        PixelButton("I have it", { vm.add(s.id) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "I have ${s.name}: add to My Pokémon")
+    }) {
+        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
     }
 }
 

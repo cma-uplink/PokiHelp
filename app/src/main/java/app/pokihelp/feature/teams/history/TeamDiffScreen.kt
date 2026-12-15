@@ -43,7 +43,6 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.Grade
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -88,11 +87,16 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         Text(header, Modifier.semantics { heading(); contentDescription = spokenArrows(header) }, style = MaterialTheme.pokiType.title)
         if (score != null) SectionCard("Team grade") {
             fun points(x: Double) = x.roundToInt()
-            fun grade(g: Grade?) = g?.label ?: "none yet"
             val line = "Score ${points(score.before.total)} → ${points(score.after.total)}"
             Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.number22)
             if (score.before.grade != null || score.after.grade != null) {
-                val g = "Grade ${grade(score.before.grade)} → ${grade(score.after.grade)}"
+                val (was, now) = score.before.grade?.label to score.after.grade?.label
+                // A grade needs six Pokémon, so one side can have none.
+                val g = when {
+                    was == null -> "Grade $now (none before: fewer than 6 Pokémon)"
+                    now == null -> "No grade now: fewer than 6 Pokémon (was $was)"
+                    else -> "Grade $was → $now"
+                }
                 Text(g, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(g) }, style = body)
             }
             ReasonList(score.reasons, 3)
