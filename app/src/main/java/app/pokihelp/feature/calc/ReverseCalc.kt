@@ -43,7 +43,7 @@ fun boostingNature(base: Stats, stat: Stat): Nature {
 }
 
 /** Smallest value in [lo]..[hi] where [ok] holds, for an [ok] that stays true once true; null when even [hi] fails. */
-private fun firstTrue(lo: Int, hi: Int, ok: (Int) -> Boolean): Int? {
+internal fun firstTrue(lo: Int, hi: Int, ok: (Int) -> Boolean): Int? {
     if (hi < lo || !ok(hi)) return null
     var a = lo
     var b = hi

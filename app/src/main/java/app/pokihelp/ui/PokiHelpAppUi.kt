@@ -541,7 +541,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
                             composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
-                            composable(Routes.SPEED) { Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTop(r) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTop(r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -549,7 +549,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                     navArgument("team") { type = NavType.StringType; nullable = true; defaultValue = null },
                                 ),
                             ) { entry -> Dissolving {
-                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }) } ?: LoadingSkeleton()
+                                data?.let { CounterScreen(it, entry.arguments?.getString("threat"), entry.arguments?.getString("team"), onOpenTeams = { goTop(Routes.TEAMS) }, onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.TYPE_CHART) { Dissolving { data?.let { TypeChartScreen(it.typeChart) } ?: LoadingSkeleton() } }
                             composable(Routes.REGULATION) { Dissolving { data?.let { RegulationScreen(it.regulation, it.rules) } ?: LoadingSkeleton() } }
@@ -575,6 +575,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                             },
                                             onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
                                             onCompare = { a, b -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.compare(a, b)) },
+                                            onOpenCounters = { sid -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(sid)) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -645,7 +646,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let { TournamentScreen(it, entry.arg("id").orEmpty(), onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.OPTIMIZER, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
-                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot()) } ?: LoadingSkeleton()
+                                data?.let { OptimizerScreen(it, entry.arg("team"), entry.slot(), onUseInCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }) } ?: LoadingSkeleton()
                             } }
                             composable(Routes.MASS_CALC, arguments = listOf(optional("team"), int("slot"))) { entry -> Dissolving {
                                 data?.let { MassCalcScreen(it, entry.arg("team"), entry.slot(), onOpenCalc = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) }) } ?: LoadingSkeleton()

@@ -1,5 +1,19 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.components.TrendChart
+import androidx.compose.foundation.layout.height
+import app.pokihelp.feature.meta.LADDER_NOTE
+import app.pokihelp.feature.meta.ShareLineRow
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.trendPoints
+import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.pro.TrendWord
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.pro.percentText
 import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -141,17 +155,18 @@ private fun StatLine(row: StatRow, accent: Color) {
     }
 }
 
-/** Usage tab: handoff §5 sample for base Garchomp only; empty states everywhere else. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Usage tab (pro spec 8.2/10): real ladder numbers for the app's format, the trend, sets and teammates, and tournament use. */
 @Composable
-internal fun UsageTab(usage: UsageView?, name: String) {
-    if (usage == null) {
-        EmptyState(
-            BittoPose.Sleeping, "No usage stats for $name yet",
-            "Live ladder and tournament numbers arrive with Meta. The design's sample covers base Garchomp only.",
-        )
+internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false) {
+    if (loading) {
+        SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(200.dp))
         return
     }
+    if (usage == null) {
+        EmptyState(BittoPose.Sleeping, "No usage stats yet", "Meta data hasn't loaded. Open the Meta tab and tap Check now.")
+        return
+    }
+    val e = usage.entry
     var source by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Surface(
@@ -159,66 +174,96 @@ internal fun UsageTab(usage: UsageView?, name: String) {
             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(usageHeadline(usage.ladderUsage), style = MaterialTheme.typography.titleMedium)
-                Text("When brought, it wins ${formatPercent(usage.winRate)} of its games.", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        SampleNote()
-        Column {
-            SectionHeader(usage.regulation, icon = VoxelIcons.regulation)
-            SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
-        }
-        if (source == 1) {
-            EmptyState(BittoPose.Sleeping, "No tournament numbers yet", "Tournament usage for $name arrives with Meta.")
-        } else {
-            UsageBar("Usage", usage.ladderUsage)
-            UsageBar("Brought to battle when on a team", usage.brought)
-            UsageBar("Win rate when brought", usage.winRate)
-            SectionCard(null) {
-                Text("MOST COMMON BUILD", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text("${usage.item} · ${usage.ability}", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    usage.moves.forEach { BuildMove(it) }
+                if (e == null) {
+                    Text("No usage data yet", style = MaterialTheme.typography.titleMedium)
+                    Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text("Used on ${percentText(e.usage)} of ${usage.formatName} teams", style = MaterialTheme.typography.titleMedium)
+                    Text(usageSummary(e), style = MaterialTheme.typography.bodyMedium)
+                    e.mover?.let { TrendWord(it.kind, it.delta) }
                 }
-                Text("The common SP spread isn't in the sample data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SectionCard("Usage trend") {
-            EmptyState(BittoPose.Thinking, "Not enough data yet", "The trend line appears once there are a few weeks of live numbers.")
+        SourceLine(usage.label, usage.source, usage.url)
+        HonestyNote(listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.").joinToString(" "))
+        if (e == null) return@Column
+        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
+        if (source == 1) {
+            TournamentUse(usage.tour, name)
+            return@Column
         }
-        SectionCard("Common teammates") {
-            EmptyState(BittoPose.NoTeams, "Teammates arrive with Meta", "Live team data will show who $name is paired with.")
-        }
+        UsageTrend(e)
+        ShareCard("Items", e.items.take(6), e.otherItems.takeIf { it > 0.001 }?.let { "Other items" to it })
+        ShareCard("Abilities", e.abilities.take(3))
+        ShareCard("Moves", e.moves.take(10))
+        ShareCard("Stat Point spreads", e.spreads.take(5), e.otherSpreads.takeIf { it > 0.001 }?.let { "Other spreads" to it })
+        ShareCard("Common teammates", e.teammates.take(8), sprites = true)
+    }
+}
+
+/** "Rank 1 on the ladder · last month 35.6% · lead share 8.0%". */
+internal fun usageSummary(e: UsageEntry): String = listOfNotNull(
+    "Rank ${e.rank} on the ladder",
+    e.prevUsage?.let { "last month ${percentText(it)}" } ?: "not used last month",
+    e.lead?.let { "lead share ${percentText(it)}" },
+).joinToString(" · ")
+
+@Composable
+private fun UsageTrend(e: UsageEntry) {
+    val points = trendPoints(e.trend) ?: return
+    val months = e.months.takeLast(points.size)
+    val max = points.max().takeIf { it > 0 } ?: return
+    val from = months.firstOrNull()?.let(::monthText).orEmpty()
+    val to = months.lastOrNull()?.let(::monthText).orEmpty()
+    SectionCard("Usage trend") {
+        TrendChart(points.map { (it / max * 0.9).toFloat() }, "Usage trend: ${percentText(points.first())} in $from, ${percentText(points.last())} in $to")
+        Text(
+            "$from to $to · high ${percentText(max)} · now ${percentText(points.last())}",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val changed = e.regChanges.filter { it in months && it != months.first() }
+        if (changed.isNotEmpty()) HonestyNote("The regulation changed in ${changed.joinToString(", ") { monthText(it) }}.")
     }
 }
 
 @Composable
-private fun SampleNote() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    PixelIcon(PixelIcons.info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("Sample numbers from the design handoff, not live data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun BuildMove(move: Move) {
-    val dot = LocalPokiTypeColors.current[move.type].chip // decorative; the name carries the meaning
-    Surface(shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Row(
-            Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.size(8.dp).background(dot, RectangleShape))
-            Text(move.name, style = MaterialTheme.typography.labelLarge)
-        }
+private fun ShareCard(title: String, lines: List<ShareLine>, other: Pair<String, Double>? = null, sprites: Boolean = false) {
+    if (lines.isEmpty()) return
+    SectionCard(title) {
+        lines.forEach { l -> ShareLineRow(l.label, l.p, spriteId = l.spriteId.takeIf { sprites }, type = l.type) }
+        other?.let { (label, p) -> ShareLineRow(label, p) }
     }
 }
 
-/** No counter data exists for any species (handoff §5 gives none), so this is always an empty state. */
 @Composable
-internal fun CountersTab(name: String, onSeeMatchups: () -> Unit) {
+private fun TournamentUse(tour: TourPresence?, name: String) {
+    if (tour == null) {
+        EmptyState(BittoPose.Sleeping, "No tournament numbers here", "Tournament teams are Doubles only. Switch to Doubles at the top to see them.")
+        return
+    }
+    SectionCard("Top tournament teams") {
+        Text(
+            if (tour.teams == 0) "$name isn't on any of the ${tour.ofTeams} top teams in the latest tournaments."
+            else "On ${tour.teams} of ${tour.ofTeams} top teams, in ${tour.events} ${if (tour.events == 1) "event" else "events"}.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        tour.best.forEach { Text(it, style = MaterialTheme.pokiType.body) }
+        HonestyNote("From Limitless tournament results. The Meta tab's Teams list has every team.")
+    }
+}
+
+/** The counter finder runs this Pokémon against the user's team; Matchups shows its type weaknesses. */
+@Composable
+internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups: () -> Unit) {
     EmptyState(
-        BittoPose.Thinking, "Counters arrive with Meta data",
-        "PokiHelp will rank the Pokémon that beat $name once live usage data is in. Until then, Matchups shows its type weaknesses.",
-        action = { OutlinedButton(onClick = onSeeMatchups, modifier = Modifier.heightIn(min = 48.dp), shape = PixelShapes.c4) { Text("See matchups") } },
+        BittoPose.Thinking, "Who beats $name?",
+        "The counter finder runs $name against your team, counting abilities, items and Speed. Matchups shows its type weaknesses.",
+        action = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
+                PixelButton("Open counter finder", onOpenCounters, icon = PixelIcons.shield)
+                PixelButton("See matchups", onSeeMatchups, style = PixelButtonStyle.Secondary)
+            }
+        },
     )
 }
 

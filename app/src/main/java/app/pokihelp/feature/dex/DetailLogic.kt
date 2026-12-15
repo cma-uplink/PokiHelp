@@ -4,7 +4,14 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.PokemonSample
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.TourTeam
+import app.pokihelp.core.data.meta.TournamentFile
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.trendOf
+import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.GROUP_ORDER
 import app.pokihelp.core.domain.Nature
@@ -25,15 +32,46 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
 data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
-data class UsageView(
-    val regulation: String,
-    val ladderUsage: Double,
-    val brought: Double,
-    val winRate: Double,
-    val item: String,
-    val ability: String,
-    val moves: List<Move>,
+/** What the Usage tab needs from the meta files, live: the app's format and both files. */
+data class DetailMeta(val doubles: Boolean = true, val usage: UsageFile? = null, val tournaments: TournamentFile? = null)
+
+/** One option and its share; [spriteId]/[type] for teammates. */
+data class ShareLine(val id: String, val label: String, val p: Double, val spriteId: String? = null, val type: String? = null)
+
+/** Top-8 tournament teams that used this Pokémon: [teams] of [ofTeams], in [events] events; [best] "1st · Cup" lines. */
+data class TourPresence(val teams: Int, val ofTeams: Int, val events: Int, val best: List<String>)
+
+/** One Pokémon's ladder numbers in one format. [trend] per [months], oldest first (null: absent that month). */
+data class UsageEntry(
+    val rank: Int, val usage: Double, val prevUsage: Double?, val mover: MoverRow?, val lead: Double?,
+    val trend: List<Double?>, val months: List<String>, val regChanges: List<String>,
+    val items: List<ShareLine>, val abilities: List<ShareLine>, val moves: List<ShareLine>, val spreads: List<ShareLine>,
+    val teammates: List<ShareLine>, val otherItems: Double, val otherSpreads: Double,
 )
+
+/** The Usage tab: where the numbers come from, and this Pokémon's [entry] (null: no numbers for it in this format). */
+data class UsageView(
+    val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
+    val entry: UsageEntry?, val tour: TourPresence?,
+)
+
+/**
+ * One-shot "open on this tab" for the next Pokémon page of an id: the Meta tab opens pages on Usage. The last request wins,
+ * a page of another id leaves it alone, and it expires after [TAB_REQUEST_TTL_MS] so a dropped tap never applies later.
+ */
+object DetailTabRequest {
+    const val TAB_REQUEST_TTL_MS = 3_000L
+    private var pending: Triple<String, DetailTab, Long>? = null
+    @Synchronized fun request(id: String, tab: DetailTab, now: Long = System.currentTimeMillis()) { pending = Triple(id, tab, now) }
+    /** The tab asked for [id], once; null for another id (whose request stays) or an expired one (dropped). */
+    @Synchronized fun take(id: String, now: Long = System.currentTimeMillis()): DetailTab? {
+        val p = pending ?: return null
+        if (now - p.third !in 0..TAB_REQUEST_TTL_MS) { pending = null; return null }
+        if (p.first != id) return null
+        pending = null
+        return p.second
+    }
+}
 
 data class DetailInputs(
     val speciesId: String,
@@ -68,6 +106,7 @@ data class DetailUiState(
     val usage: UsageView?,
     val canOpenInCalc: Boolean,
     val favorite: Boolean,
+    val usageLoading: Boolean = false, // true until the meta files and the format have been read once
 ) {
     /** The base form's id: favourites and the form switcher hang off it. */
     val rootId: String get() = group.first().id
@@ -165,21 +204,59 @@ fun megaNotes(data: GameData, group: List<Species>, species: Species): List<Stri
         "${displayName(m)} has $ability. Switch to ${formLabel(m)} above to see it."
     }
 
-fun usageView(sample: PokemonSample?, data: GameData): UsageView? = sample?.let { s ->
-    UsageView(
-        regulation = s.regulation, ladderUsage = s.ladderUsage, brought = s.brought, winRate = s.winRate,
-        item = data.itemsById[s.build.item]?.name ?: s.build.item,
-        ability = data.abilitiesById[s.build.ability]?.name ?: s.build.ability,
-        moves = s.build.moves.mapNotNull(data.movesById::get),
+/** "Adamant:2/32/0/0/0/32" -> "Adamant · 2 HP / 32 Atk / 32 Spe"; zero stats left out; anything malformed as it is. */
+fun spreadText(spread: String): String {
+    val (nature, numbers) = spread.split(':').takeIf { it.size == 2 } ?: return spread
+    val sp = numbers.split('/').map { it.trim().toIntOrNull() ?: return spread }.takeIf { it.size == 6 } ?: return spread
+    val parts = Stat.entries.zip(sp).filter { it.second > 0 }.joinToString(" / ") { (st, v) -> "$v ${st.short}" }
+    return "${nature.trim()} · ${parts.ifEmpty { "no SP" }}"
+}
+
+/** Tournament teams using [species]: a base counts every slot of its species, a Mega only the slots holding its stone. Null without a tournament file. */
+fun tourPresence(file: TournamentFile?, species: Species): TourPresence? {
+    val all = file?.tournaments?.flatMap { t -> t.teams.map { t to it } } ?: return null
+    if (all.isEmpty()) return null
+    fun uses(team: TourTeam) = team.slots.any { s ->
+        if (species.isMega) s.speciesId == species.baseSpecies && s.item == species.megaItem else s.speciesId == species.id
+    }
+    val hits = all.filter { uses(it.second) }
+    val best = hits.sortedWith(compareBy({ it.second.placing }, { -it.first.players }, { it.first.id })).take(3).map { (t, team) -> "${ordinal(team.placing)} · ${t.name}" }
+    return TourPresence(hits.size, all.size, hits.map { it.first.id }.distinct().size, best)
+}
+
+/** The Usage tab from the real meta files for the app's format; null when the usage file has no numbers for that format. */
+fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
+    val file = meta.usage ?: return null
+    val f = (if (meta.doubles) file.doubles else file.singles) ?: return null
+    val mon = f.pokemon.firstOrNull { it.id == species.id }
+    fun named(list: List<Share>, name: (String) -> String?) = list.mapNotNull { s -> name(s.id)?.let { ShareLine(s.id, it, s.p) } }
+    val entry = mon?.let { m ->
+        UsageEntry(
+            rank = m.rank, usage = m.usage, prevUsage = m.prevUsage, mover = trendOf(f, m),
+            lead = m.lead, trend = m.trend, months = f.months, regChanges = f.regChanges,
+            items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name },
+            abilities = named(m.abilities) { data.abilitiesById[it]?.name },
+            moves = named(m.moves) { data.movesById[it]?.name },
+            spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p) },
+            teammates = m.teammates.mapNotNull { s -> data.speciesById[s.id]?.let { ShareLine(s.id, displayName(it), s.p, it.spriteId, it.types.first()) } },
+            otherItems = m.otherItems, otherSpreads = m.otherSpreads,
+        )
+    }
+    return UsageView(
+        formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
+        updated = file.generatedAt, regulationNote = if (f.regulation.equals(data.regulation, ignoreCase = true)) null else
+            "Usage from ${f.regulation}. Pokémon new in ${data.regulation} have no numbers yet.",
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null,
     )
 }
 
 fun buildDetail(
     inputs: DetailInputs,
     data: GameData,
-    samples: List<PokemonSample>,
+    meta: DetailMeta,
     favorites: Set<String>,
     calcAttackers: Set<String>,
+    usage: (Species) -> UsageView? = { usageView(meta, it, data) },
 ): DetailUiState {
     val species = data.speciesById.getValue(inputs.speciesId)
     val group = formGroup(data, species)
@@ -201,7 +278,7 @@ fun buildDetail(
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
-        usage = usageView(samples.firstOrNull { it.speciesId == species.id }, data),
+        usage = usage(species),
         canOpenInCalc = species.id in calcAttackers,
         favorite = group.first().id in favorites,
     )
