@@ -91,6 +91,14 @@ internal fun Pixels.hairlines(): List<Pair<Int, Int>> {
 
 internal fun Pixels.tinted(argb: Int): Pixels = Array(size) { y -> IntArray(this[y].size) { x -> if (this[y][x] != 0) argb else 0 } }
 
+/** Each pixel's channels times [argb]'s, as BlendMode.Modulate tints the shaded arrows. */
+internal fun Pixels.multiplied(argb: Int): Pixels = Array(size) { y ->
+    IntArray(this[y].size) { x ->
+        val c = this[y][x]
+        if (c == 0) 0 else (0..3).fold(0) { acc, i -> val s = 8 * i; acc or (((c ushr s and 255) * (argb ushr s and 255) / 255) shl s) }
+    }
+}
+
 internal fun Pixels.scaled(k: Int): Pixels = Array(size * k) { y -> IntArray(this[0].size * k) { x -> this[y / k][x / k] } }
 
 /** [a] then [b] to its right, top-aligned, [gap] clear pixels apart. */

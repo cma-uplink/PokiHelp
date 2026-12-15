@@ -9,7 +9,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.statsAt50
-import app.pokihelp.feature.calc.CALC_ITEMS
+import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.defaultMoveId
@@ -62,7 +62,7 @@ fun duplicateTeam(team: Team, newId: String, existing: List<String>): Team = tea
 
 /**
  * A team slot as the calc's attacker: species, nature, SP (clamped to the rules), item and first supported move.
- * Not representable, so left out: the ability (Intimidate included: the calc keeps it on the defender card, so a hidden flag on the attacker would only bite after a Swap), the item when it is not one of CALC_ITEMS,
+ * The ability carries over, but its Intimidate switch starts off (it would only bite after a Swap). Left out: a Mega Stone (the calc gives each Mega its own),
  * moves 2-4 and unsupported moves, and level (the calc is always L50). Null when the species can't attack in the calc.
  */
 fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
@@ -70,7 +70,8 @@ fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
     val supported = moveOptions(data, species).filter { it.supported }.map { it.move.id }.toSet()
     return Side(
         speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
-        item = slot.item?.takeIf { it in CALC_ITEMS },
+        item = slot.item?.takeIf { isCalcItem(data, it) },
+        ability = slot.ability?.takeIf { !species.isMega && it in data.abilitiesById },
         moveId = slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
     )
 }

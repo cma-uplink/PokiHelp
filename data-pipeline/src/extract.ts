@@ -5,6 +5,9 @@ const toID = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
 const CODE_TO_MULT: Record<number, number> = { 1: 2, 2: 0.5, 3: 0 };
 // Max SP per stat, from Showdown sim/team-validator.ts ("more than 32 Stat Points").
 const MAX_SP_PER_STAT = 32;
+// Showdown move flags the damage calc reads: Tough Claws, Iron Fist, Strong Jaw, Punk Rock, Mega Launcher, Sharpness, Bulletproof;
+// charge and noparentalbond: moves Parental Bond does not double.
+export const MOVE_FLAGS = ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet", "charge", "noparentalbond"];
 
 export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const mod = dex.mod("champions");
@@ -30,6 +33,10 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
       id: m.id, name: m.name, type: m.type, category: m.category,
       power: m.basePower, accuracy: m.accuracy === true ? null : m.accuracy,
       pp: m.pp, priority: m.priority, target: m.target, desc: descOf("Moves", m.id),
+      flags: MOVE_FLAGS.filter((f) => m.flags?.[f]),
+      recoil: !!(m.recoil || m.hasCrashDamage),
+      secondary: !!m.secondaries?.length,
+      willCrit: !!m.willCrit,
     }));
   const legalMoves = new Set(moves.map((m) => m.id));
 
@@ -49,7 +56,7 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
     megaItem: s.requiredItem && s.isMega ? toID(s.requiredItem) : null,
     // Showdown gives a base-forme name (or a list of them); keep the first.
     battleOnly: s.battleOnly ? [s.battleOnly].flat()[0] : null,
-    status, learnset: learnsetOf(s), spriteId: s.spriteid,
+    status, learnset: learnsetOf(s), spriteId: s.spriteid, weightkg: s.weightkg,
   });
 
   // Cosmetic-only forms (Vivillon patterns, Alcremie flavours) share stats with the base form.
@@ -67,13 +74,14 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   const upcoming = species.filter((s) => s.status === "upcoming");
   const neededAbilities = new Set(upcoming.flatMap((s) => Object.values(s.abilities).filter(Boolean) as string[]));
   const neededItems = new Set(upcoming.map((s) => s.megaItem).filter(Boolean) as string[]);
+  // Every Gen 9 ability, so the calc can try one Champions lacks; `champions` is the Champions mod's own verdict (isNonstandard).
   const abilities: Ability[] = mod.abilities.all()
-    .filter((a: any) => (!a.isNonstandard || neededAbilities.has(a.id)) && a.id !== "noability")
-    .map((a: any) => ({ id: a.id, name: a.name, desc: descOf("Abilities", a.id) }));
+    .filter((a: any) => (!a.isNonstandard || !dex.abilities.get(a.id).isNonstandard || neededAbilities.has(a.id)) && a.id !== "noability")
+    .map((a: any) => ({ id: a.id, name: a.name, desc: descOf("Abilities", a.id), champions: !a.isNonstandard }));
 
   const items: Item[] = mod.items.all()
     .filter((i: any) => !i.isNonstandard || neededItems.has(i.id))
-    .map((i: any) => ({ id: i.id, name: i.name, desc: descOf("Items", i.id) }));
+    .map((i: any) => ({ id: i.id, name: i.name, desc: descOf("Items", i.id), fling: i.fling?.basePower ?? null }));
 
   const format = dex.formats.all()
     .filter((f: any) => f.mod === "champions" && f.gameType === "doubles" && /VGC/i.test(f.name) && /Reg/i.test(f.name))
@@ -85,7 +93,7 @@ export function extract(dex: any, extraUpcoming: Species[]): GameDataBody {
   if (typeof maxSpTotal !== "number") throw new Error(`No SP limit on format ${format.name}`);
 
   return {
-    schemaVersion: 1, regulation,
+    schemaVersion: 2, regulation,
     rules: { level: 50, maxSpPerStat: MAX_SP_PER_STAT, maxSpTotal },
     species, moves, abilities, items, typeChart,
   };

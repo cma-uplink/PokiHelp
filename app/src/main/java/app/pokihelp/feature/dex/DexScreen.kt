@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -266,7 +267,7 @@ fun DexContent(
                         DashedDivider()
                     }
                 }
-                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc)) { abilityId = a.id } }
+                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { abilityId = a.id }, notInChampions = !a.champions) }
                 items(items, key = { it.id }) { i -> TextRow(i.name, shortDesc(i.desc), null) }
             }
         }
@@ -297,14 +298,15 @@ private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (Str
     }
 
 @Composable
-private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?) {
+private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInChampions: Boolean = false) {
     Column(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(name, style = MaterialTheme.pokiType.cardTitle)
+        Text(name, style = MaterialTheme.pokiType.cardTitle, color = if (notInChampions) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+        if (notInChampions) NotInChampionsTag()
         Text(desc, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
     DashedDivider()
@@ -349,7 +351,17 @@ internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Uni
 
 @Composable
 internal fun AbilitySheet(a: Ability, holders: List<Species>, onOpen: (String) -> Unit) =
-    SheetList(a.name, "Pokémon with this ability · ${holders.size}", holders, onOpen) { Text(a.desc, style = MaterialTheme.pokiType.body) }
+    SheetList(a.name, "Pokémon with this ability · ${holders.size}", holders, onOpen) {
+        if (!a.champions) NotInChampionsTag()
+        Text(a.desc, style = MaterialTheme.pokiType.body)
+    }
+
+/** Cross icon and words: this ability is in Gen 9 but not in Champions yet (the damage calc can still try it). */
+@Composable
+internal fun NotInChampionsTag() = Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    PixelIcon(PixelIcons.cross, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Not in Champions yet", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 @Composable
 private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme = dark) {

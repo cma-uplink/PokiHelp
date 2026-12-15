@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -158,14 +159,55 @@ internal fun ItemSheet(
     val available = item.id !in notInChampions
     PickRow(item.id == current, { onPick(item.id) }, enabled = available, leading = { ItemTile(item.id, megaTypes[item.id], Modifier.alpha(if (available) 1f else 0.4f)) }) { muted ->
         Text(item.name, style = MaterialTheme.pokiType.cardTitle, color = if (available) Color.Unspecified else muted)
-        if (!available) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(PixelIcons.cross, null, tint = muted)
-            Text("Not in Champions yet", style = MaterialTheme.pokiType.body, color = muted)
-        }
+        if (!available) NotInChampionsNote(muted)
         // The whole description wraps: it is how the player tells items apart.
         if (item.desc.isNotEmpty()) Text(item.desc, style = MaterialTheme.pokiType.body, color = muted)
     }
 }
+
+/** Abilities in [abilities] first, then the rest by name, with the ones Champions lacks last of all. */
+internal fun abilitySections(all: List<Ability>, own: List<Ability>): List<Pair<String, List<Ability>>> {
+    val ids = own.mapTo(HashSet()) { it.id }
+    val rest = all.filter { it.id !in ids }.sortedWith(compareBy({ !it.champions }, { it.name }))
+    return listOf("Its abilities" to own, "Other abilities" to rest).filter { it.second.isNotEmpty() }
+}
+
+/**
+ * The calc's ability picker: [own] (the species' abilities) first, then every other one. Abilities Champions does not have yet
+ * are greyed and labelled but can still be picked, so the player can try them knowing they can't use them in game.
+ */
+@Composable
+internal fun AbilitySheet(all: List<Ability>, own: List<Ability>, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val sections = remember(all, own) { abilitySections(all, own) }
+    PickSheet(
+        "Choose ability", sections.flatMap { it.second }, { it.id }, { it.name }, onDismiss, searchHint = "Search ${all.size} abilities",
+        group = { sections },
+    ) { a ->
+        PickRow(a.id == current, { onPick(a.id) }) { muted ->
+            Text(a.name, style = MaterialTheme.pokiType.cardTitle, color = if (a.champions) Color.Unspecified else muted)
+            if (!a.champions) NotInChampionsNote(muted)
+            if (a.desc.isNotEmpty()) Text(a.desc, style = MaterialTheme.pokiType.body, color = muted)
+        }
+    }
+}
+
+/** Cross icon and "Not in Champions yet": the mark on items and abilities the game does not have. */
+@Composable
+internal fun NotInChampionsNote(colour: Color = MaterialTheme.colorScheme.onSurfaceVariant, modifier: Modifier = Modifier, text: String = "Not in Champions yet") =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelIcon(PixelIcons.cross, null, tint = colour)
+        Text(text, style = MaterialTheme.pokiType.body, color = colour)
+    }
+
+/** "Ability  Multiscale ▾"; a greyed name when Champions does not have it. */
+@Composable
+internal fun AbilityField(ability: Ability, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    PickerFrame("Ability", onClick, modifier) { colour ->
+        Column {
+            Text(ability.name, style = MaterialTheme.pokiType.body, color = if (ability.champions) colour else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!ability.champions) NotInChampionsNote()
+        }
+    }
 
 /** Shared by the team editor and the calc: natures by the stat they raise, each with its stat change and a plain hint. */
 @Composable

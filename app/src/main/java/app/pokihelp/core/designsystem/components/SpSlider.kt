@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.ui.text.font.FontWeight
@@ -33,12 +34,12 @@ internal fun spFromFraction(f: Float, max: Int): Int = (f * max).roundToInt().co
 
 /** Stat Points for one stat: label, 0..[max] slider, value tile, on one 48dp row. The caller enforces the total budget. */
 @Composable
-fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, max: Int = 32) {
+fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: Modifier = Modifier, max: Int = 32, height: Dp = 48.dp) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body)
-        PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f))
+        PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height)
         // A small read-out tile (the slider is the touch target), tabular so the row does not shift as the value changes.
         Box(Modifier.widthIn(min = 36.dp).heightIn(min = 28.dp).pixelSurface(
             shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, shadowColor = ext.shadow,

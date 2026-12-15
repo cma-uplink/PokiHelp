@@ -396,12 +396,12 @@ internal fun AbilitySheet(abilityId: String, data: GameData, species: Species, o
     val holders = remember(abilityId, data) { abilityHolders(data, abilityId).sortedByDescending { it.first.id == species.id } } // stable: the opening species first
     val hiddenFor = if (abilitySlot(species, abilityId) == AbilitySlot.HIDDEN) displayName(species) else null
     PixelBottomSheet(onDismiss) {
-        AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), hiddenFor, holders)
+        AbilitySheetBody(ability?.name ?: abilityId, ability?.desc.orEmpty(), hiddenFor, holders, notInChampions = ability?.champions == false)
     }
 }
 
 @Composable
-internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, holders: List<Pair<Species, AbilitySlot>>) {
+internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, holders: List<Pair<Species, AbilitySlot>>, notInChampions: Boolean = false) {
     LazyColumn(
         Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
@@ -410,6 +410,7 @@ internal fun AbilitySheetBody(name: String, desc: String, hiddenFor: String?, ho
         item { SheetKicker("ABILITY") }
         item { Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall) }
         if (hiddenFor != null) item { HiddenChip("Hidden for $hiddenFor") }
+        if (notInChampions) item { NotInChampionsTag() }
         item { Description(desc) }
         item { CountHeading("Pokémon with this ability ·", holders.size) }
         items(holders, key = { it.first.id }) { (s, slot) -> SpeciesLine(s, slot.label) }

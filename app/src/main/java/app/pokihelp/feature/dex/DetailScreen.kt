@@ -75,7 +75,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
-import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -331,8 +330,8 @@ private fun StatusBadge(upcoming: Boolean) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             PixelIcon(if (upcoming) PixelIcons.clock else PixelIcons.check, null)
-            // Same small pixel label as the type chips beside it.
-            Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.pokiType.label.scaledBy(11f / LabelSp))
+            // Body size (14sp): the accessibility floor for text; the badge stays a slim 20dp row.
+            Text(if (upcoming) "Upcoming" else "Champions legal", style = MaterialTheme.pokiType.body)
         }
     }
 }

@@ -9,6 +9,7 @@ import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.calcDamage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -112,13 +113,13 @@ class CalcViewModelTest {
     @Test fun unsupportedMovesAreIgnored() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        vm.onSpecies(CalcSide.ATTACKER, "incineroar")
-        vm.onMove("lowkick")
-        assertNotEquals("lowkick", vm.state.value!!.inputs.attacker.moveId)
-        vm.onMove("flareblitz")
-        assertEquals("flareblitz", vm.state.value!!.inputs.attacker.moveId)
-        vm.onMove("thunderbolt") // not in Incineroar's learnset
-        assertEquals("flareblitz", vm.state.value!!.inputs.attacker.moveId)
+        vm.onSpecies(CalcSide.ATTACKER, "machamp")
+        vm.onMove("counter")
+        assertNotEquals("counter", vm.state.value!!.inputs.attacker.moveId)
+        vm.onMove("lowkick") // weight-based: supported now
+        assertEquals("lowkick", vm.state.value!!.inputs.attacker.moveId)
+        vm.onMove("thunderbolt") // not in Machamp's learnset
+        assertEquals("lowkick", vm.state.value!!.inputs.attacker.moveId)
     }
 
     @Test fun speciesChangeSetsIntimidateFromAbilities() = runTest(dispatcher) {
@@ -157,8 +158,12 @@ class CalcViewModelTest {
     @Test fun itemsAreLimitedAndMegasKeepTheirStone() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        vm.onItem(CalcSide.ATTACKER, "leftovers")
+        vm.onItem(CalcSide.ATTACKER, "garchompite") // a Mega Stone: the calc gives each Mega its own
         assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
+        vm.onItem(CalcSide.ATTACKER, "nosuchitem")
+        assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
+        vm.onItem(CalcSide.ATTACKER, "leftovers") // any other item: Knock Off and Poltergeist care
+        assertEquals("leftovers", vm.state.value!!.inputs.attacker.item)
         vm.onItem(CalcSide.ATTACKER, "choiceband")
         assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
         vm.onSpecies(CalcSide.ATTACKER, "garchompmega")
@@ -198,13 +203,24 @@ class CalcViewModelTest {
         assertEquals(2, vm.state.value!!.inputs.defender.sp.spe)
     }
 
-    @Test fun defenderBurnIsIgnored() = runTest(dispatcher) {
+    @Test fun statusHpAbilityAndHitsInputs() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
-        vm.onBurned(CalcSide.DEFENDER, true)
-        assertFalse(vm.state.value!!.inputs.defender.burned)
-        vm.onBurned(CalcSide.ATTACKER, true)
-        assertTrue(vm.state.value!!.inputs.attacker.burned)
+        vm.onStatus(CalcSide.DEFENDER, Status.PARALYSIS)
+        assertEquals(Status.PARALYSIS, vm.state.value!!.inputs.defender.status)
+        vm.onStatus(CalcSide.ATTACKER, Status.BURN)
+        assertEquals(Status.BURN, vm.state.value!!.inputs.attacker.effectiveStatus)
+        vm.onHp(CalcSide.DEFENDER, 0)
+        assertEquals(1, vm.state.value!!.inputs.defender.hpPercent) // 1..100
+        vm.onAbility(CalcSide.ATTACKER, "nosuchability")
+        assertEquals(null, vm.state.value!!.inputs.attacker.ability)
+        vm.onAbility(CalcSide.ATTACKER, "roughskin")
+        assertEquals("roughskin", vm.state.value!!.attacker.ability.id)
+        vm.onAbility(CalcSide.DEFENDER, "drought") // a weather setter sets the field
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertEquals("Drought sets Sun", vm.state.value!!.setterNote)
+        vm.onHitsSet(4) // Earthquake has no hit range: ignored
+        assertEquals(null, vm.state.value!!.inputs.attacker.hits)
     }
 
     @Test fun allSixStatsStayWithinCapsOnBothSides() = runTest(dispatcher) {
@@ -276,6 +292,10 @@ class CalcViewModelTest {
         val vm = vm()
         runCurrent()
         vm.onMove("scaleshot")
+        assertTrue(vm.state.value!!.hitsRandom)
+        vm.onHitsSet(3)
+        assertEquals(3, vm.state.value!!.hits)
+        vm.onHitsSet(7) // outside 2..5: ignored
         assertEquals(3, vm.state.value!!.hits)
         repeat(5) { vm.onHits(1) }
         assertEquals(5, vm.state.value!!.hits)

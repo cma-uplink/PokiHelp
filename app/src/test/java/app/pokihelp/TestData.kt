@@ -23,7 +23,7 @@ object TestData {
     val darkraiMega = species("darkraimega", 491, "Darkrai-Mega", listOf("Dark"), Stats(70, 120, 130, 185, 130, 85), forme = "Mega", status = "upcoming")
 
     fun data(species: List<Species> = listOf(garchomp, garchompMega, gardevoir, flabebe, darkraiMega)) = GameData(
-        schemaVersion = 1, dataVersion = 202612130, generatedAt = "", showdownCommit = "",
+        schemaVersion = 2, dataVersion = 202612130, generatedAt = "", showdownCommit = "",
         regulation = "Reg M-D", rules = Rules(50, 32, 66),
         species = species,
         moves = listOf(

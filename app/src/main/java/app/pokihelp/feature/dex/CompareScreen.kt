@@ -58,7 +58,6 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
@@ -68,6 +67,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
@@ -344,19 +344,6 @@ private fun Abilities(data: GameData, s: Species, name: String, modifier: Modifi
 
 // ---- Damage taken: a compact matrix ----
 
-/** A solid shield: Immune, beside the outline shield for Resists. */
-private val ImmuneIcon: ImageVector by lazy {
-    PixelArt.icon(
-        "immune",
-        PixelIcons.bold(
-            listOf(
-                "###########", "###########", "###########", "###########", "###########", "###########",
-                ".#########.", ".#########.", "..#######..", "...#####...", "....###....", ".....#.....",
-            ),
-        ),
-    )
-}
-
 private data class Tone(val fill: Color, val ink: Color, val icon: ImageVector)
 
 @Composable
@@ -365,10 +352,10 @@ private fun tone(m: Double): Tone {
     val x = MaterialTheme.pokiColors
     // Same ramp as the Pokémon page's matchup groups: stronger fill for ×4 and ×¼.
     return when {
-        m >= 4.0 -> Tone(c.error, c.onError, PixelIcons.warn)
+        m >= 4.0 -> Tone(c.error, c.onError, PixelIcons.warnDouble)
         m > 1.0 -> Tone(c.errorContainer, c.onErrorContainer, PixelIcons.warn)
-        m == 0.0 -> Tone(c.inverseSurface, c.inverseOnSurface, ImmuneIcon)
-        m < 0.5 -> Tone(x.success, x.onSuccess, PixelIcons.shield)
+        m == 0.0 -> Tone(c.inverseSurface, c.inverseOnSurface, PixelIcons.immune)
+        m < 0.5 -> Tone(x.success, x.onSuccess, PixelIcons.shieldDouble)
         else -> Tone(x.successContainer, x.onSuccessContainer, PixelIcons.shield)
     }
 }
@@ -434,7 +421,8 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
     val text = matchupWord(m).first + if (ability) "*" else ""
     if (m == 1.0) {
         Box(modifier.heightIn(min = ROW), contentAlignment = Alignment.Center) {
-            Text(if (ability) text else "—", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ability) PixelNumber(text, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.pokiType.table14)
+            else Text("—", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -444,7 +432,7 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(t.icon, null, tint = t.ink)
-        Text(text, style = MaterialTheme.pokiType.table14, color = t.ink, fontWeight = FontWeight.Medium, maxLines = 1)
+        PixelNumber(text, t.ink, style = MaterialTheme.pokiType.table14)
     }
 }
 

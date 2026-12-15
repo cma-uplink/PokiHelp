@@ -16,7 +16,7 @@ import app.pokihelp.core.domain.Stat
 private val chompMoves = listOf("earthquake", "dragonclaw", "rockslide", "stompingtantrum", "scaleshot", "dracometeor", "protect")
 
 internal val previewDetailData = GameData(
-    schemaVersion = 1, dataVersion = 0, generatedAt = "", showdownCommit = "", regulation = "Reg M-D",
+    schemaVersion = 2, dataVersion = 0, generatedAt = "", showdownCommit = "", regulation = "Reg M-D",
     rules = Rules(50, 32, 66),
     species = listOf(
         Species(

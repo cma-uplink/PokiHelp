@@ -17,9 +17,9 @@ class ArtPreviewTest {
     )
     private val phone = 2.625f // the 420dpi check phone
 
-    /** [art] (the small icon or its twin) as PixelIcon draws it: tinted unless the small icon is coloured. */
+    /** [art] (the small icon or its twin) as PixelIcon draws it: tinted unless the small icon is coloured, multiplied when shaded. */
     private fun icon(small: ImageVector, art: ImageVector, ink: Int): Pixels =
-        art.pixels().let { if (PixelIcons.isColoured(small)) it else it.tinted(ink) }
+        art.pixels().let { if (PixelIcons.isColoured(small)) it else if (PixelIcons.isShaded(small)) it.multiplied(ink) else it.tinted(ink) }
 
     /** The small art x8 and, once it exists, its twin x4 beside it: the same size, so the finer grid shows. */
     private fun pair(small: Pixels, hd: Pixels?): Pixels = if (hd == null) small.scaled(8) else sideBySide(small.scaled(8), hd.scaled(4))
@@ -40,9 +40,30 @@ class ArtPreviewTest {
                 val art = HdTwins.pick(v, box, phone, nearest = true)
                 return icon(v, art, ink).scaled(PixelArt.nearestScale(art.viewportWidth.toInt(), box, phone))
             }
-            n to sideBySide(at(16f), at(24f))
+            n to sideBySide(sideBySide(at(12f), at(16f)), at(24f))
         }
         assertTrue(ArtPreview.sheet("icons-device-420dpi.png", device, bg).exists())
+    }
+
+    /** The status marks on the fills they sit on (light and dark theme), as the 16dp box draws them on the check phone (x2 to see). */
+    @Test fun statusMarkSheets() {
+        val marks = listOf("warn", "warnDouble", "shield", "shieldDouble", "immune", "check", "cross", "info")
+        for ((name, colors) in listOf("light" to PokiLightColors, "dark" to PokiDarkColors)) {
+            val fills = listOf(colors.errorContainer, colors.error, colors.inverseSurface, colors.surface, colors.background).map { it.toArgb() }
+            val cells = fills.flatMap { fill ->
+                marks.map { n ->
+                    val v = PixelIcons.all.getValue(n)
+                    val art = HdTwins.pick(v, 16f, phone, nearest = true)
+                    val px = art.pixels().scaled(PixelArt.nearestScale(art.viewportWidth.toInt(), 16f, phone))
+                    n to Array(px.size + 8) { y -> IntArray(px[0].size + 8) { x -> px.getOrNull(y - 4)?.getOrNull(x - 4)?.takeIf { it != 0 } ?: fill } }.scaled(2)
+                }
+            }
+            assertTrue(ArtPreview.sheet("status-marks-$name.png", cells, colors.background.toArgb(), columns = marks.size).exists())
+        }
+        val glyphs = listOf("×4", "×2", "×½", "×¼", "×0", "×1*", "4×", "2×", "½", "¼", "0").map { t ->
+            t to PixelGlyphs.word(t)!!.pixels().tinted(PokiLightColors.onSurface.toArgb()).scaled(4)
+        }
+        assertTrue(ArtPreview.sheet("multiplier-glyphs.png", glyphs, PokiLightColors.background.toArgb(), columns = 6).exists())
     }
 
     @Test fun bittoSheets() {

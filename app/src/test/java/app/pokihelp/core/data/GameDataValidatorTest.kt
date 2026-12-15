@@ -19,9 +19,9 @@ class GameDataValidatorTest {
     }
 
     @Test fun reportsUnsupportedSchemaAndCount() {
-        val d = TestData.data().copy(schemaVersion = 2)
+        val d = TestData.data().copy(schemaVersion = 1)
         val p = GameDataValidator.problems(d)
-        assertTrue("unsupported schemaVersion 2" in p)
+        assertTrue("unsupported schemaVersion 1" in p)
         assertTrue(p.any { it.startsWith("legal species count") })
     }
 }

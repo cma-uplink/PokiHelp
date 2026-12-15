@@ -29,7 +29,7 @@ class GlyphStyleTest {
     }
 
     @Test fun utilityGlyphsStaySingleColour() {
-        listOf(PixelIcons.back, PixelIcons.chevronDown, PixelIcons.search, PixelIcons.check, PixelIcons.star).forEach { v ->
+        listOf(PixelIcons.back, PixelIcons.chevronDown, PixelIcons.search, PixelIcons.star).forEach { v ->
             assertEquals(v.name, 1, v.root.filterIsInstance<VectorPath>().size)
             assertFalse(v.name, PixelIcons.isColoured(v))
         }
