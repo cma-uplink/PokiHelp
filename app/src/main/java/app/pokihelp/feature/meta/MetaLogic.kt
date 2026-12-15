@@ -105,11 +105,11 @@ enum class UsageRowStyle {
 /**
  * The style for rows [contentDp] wide. 84 = the sprite, gaps and trend glyph; the rest scales with the font (Inter 600 and
  * JetBrains Mono 14sp): two rank digits 17, then "Down 0.6" 67 and the longest name on one line 125 for FULL, or "+5.8" 34 and
- * the longest single word 98 for COMPACT (UsageRowFitTest measures them).
+ * the longest unbreakable piece ("Basculegion-F") 102 for COMPACT (UsageRowFitTest measures them).
  */
 fun usageRowStyle(contentDp: Float, fontScale: Float): UsageRowStyle = when {
     contentDp >= 84 + 209 * fontScale -> UsageRowStyle.FULL
-    contentDp >= 84 + 149 * fontScale -> UsageRowStyle.COMPACT
+    contentDp >= 84 + 153 * fontScale -> UsageRowStyle.COMPACT
     else -> UsageRowStyle.STACKED
 }
 

@@ -29,7 +29,7 @@ class UsageRowFitTest {
 
     @Test fun stylePerScreen() {
         assertEquals(UsageRowStyle.COMPACT, usageRowStyle(300f, 1.3f)) // 320dp phone, large font
-        assertEquals(UsageRowStyle.COMPACT, usageRowStyle(280f, 1.3f)) // in a card
+        assertEquals(UsageRowStyle.COMPACT, usageRowStyle(284f, 1.3f)) // in a card
         assertEquals(UsageRowStyle.FULL, usageRowStyle(328f, 1f)) // 360dp phone
         assertEquals(UsageRowStyle.FULL, usageRowStyle(379f, 1f)) // 411dp phone
         assertEquals(UsageRowStyle.STACKED, usageRowStyle(300f, 2f))
@@ -40,7 +40,7 @@ class UsageRowFitTest {
 
     @Test fun noNameBreaksAWord() {
         val words = RealData.data.species.flatMap { nameWords(glueShortTail(displayName(it))) }.distinct()
-        for ((content, scale) in listOf(300f to 1.3f, 280f to 1.3f, 300f to 1f, 328f to 1f, 308f to 1f, 379f to 1f, 379f to 1.3f, 300f to 1.5f, 379f to 2f)) {
+        for ((content, scale) in listOf(300f to 1.3f, 284f to 1.3f, 300f to 1f, 328f to 1f, 308f to 1f, 379f to 1f, 379f to 1.3f, 300f to 1.5f, 379f to 2f)) {
             val room = nameRoom(content, scale)
             for (w in words) assertTrue("$w is ${dp(w, scale)}dp of ${room}dp at $content x$scale", dp(w, scale) <= room)
         }

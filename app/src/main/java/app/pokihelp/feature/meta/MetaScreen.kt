@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.Rhythm
@@ -131,7 +132,7 @@ fun MetaScreen(
                 val content = minOf(maxWidth, MaxContentWidth) - screenPadding() * 2
                 val fontScale = LocalDensity.current.fontScale
                 val listRows = usageRowPlan(content.value, fontScale)
-                val cardRows = usageRowPlan((content - Dense.cardPad * 2).value, fontScale)
+                val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
                 when {
                     s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
                     tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament)
