@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import app.pokihelp.feature.meta.LADDER_NOTE
 import app.pokihelp.feature.meta.ShareLineRow
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.trendPoints
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.TrendWord
@@ -200,15 +201,12 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
     }
 }
 
-/** "#1 of 95 · last month 35.6% · lead share 8.0%". */
+/** "Rank 1 on the ladder · last month 35.6% · lead share 8.0%". */
 internal fun usageSummary(e: UsageEntry): String = listOfNotNull(
-    "#${e.rank} of ${e.ranked}",
+    "Rank ${e.rank} on the ladder",
     e.prevUsage?.let { "last month ${percentText(it)}" } ?: "not used last month",
     e.lead?.let { "lead share ${percentText(it)}" },
 ).joinToString(" · ")
-
-/** The trend from the first month it was used; a gap month counts as 0. Null with fewer than two months. */
-internal fun trendPoints(trend: List<Double?>): List<Double>? = trend.dropWhile { it == null }.map { it ?: 0.0 }.takeIf { it.size >= 2 }
 
 @Composable
 private fun UsageTrend(e: UsageEntry) {

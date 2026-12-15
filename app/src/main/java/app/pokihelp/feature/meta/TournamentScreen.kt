@@ -67,45 +67,68 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
 import app.pokihelp.feature.teams.copyText
 import app.pokihelp.feature.teams.formatShowdownTeam
 import app.pokihelp.feature.teams.megaTypesByItem
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.sizeIn
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.Team
 import java.util.UUID
+
+/** Copies from the tournament screen: one write in flight (see [TeamWriter]), kept alive across Back so a copy finishes and reports. */
+class TournamentViewModel(data: GameData, save: suspend ((List<Team>) -> List<Team>) -> Boolean, newId: () -> String) : ViewModel() {
+    private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)
+    val messages: SharedFlow<MetaMessage> = _messages
+    private val writer = TeamWriter(viewModelScope, data, save, newId) { _messages.tryEmit(it) }
+    val writing: StateFlow<Boolean> = writer.writing
+    fun onCopy(t: Tournament, team: TourTeam) = writer.copy(t, team)
+}
 
 /** P2, route TOURNAMENT (spec 8.3): header, then each top team with its sets, copy to My teams and Showdown text. Flag: [META_READY]. */
 @Composable
 fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, onOpenPokemon: (String) -> Unit) {
     val container = LocalAppContainer.current
+    val vm: TournamentViewModel = viewModel(
+        key = "tournament-$id-${data.dataVersion}",
+        factory = viewModelFactory { initializer { TournamentViewModel(data, container.teams::update) { UUID.randomUUID().toString() } } },
+    )
     val file by container.meta.tournaments.collectAsStateWithLifecycle()
-    val t = file?.tournaments?.firstOrNull { it.id == id }
+    val writing by vm.writing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
+    LaunchedEffect(vm) {
+        vm.messages.collect { m ->
+            val r = snackbar.showSnackbar(m.text, actionLabel = if (m.openTeamId != null) "Open" else null, duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
+        }
+    }
     var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // placing of the team whose Showdown text is open
-    if (t == null) {
+    val f = file
+    val t = f?.tournaments?.firstOrNull { it.id == id }
+    if (f == null || t == null) {
         EmptyState(BittoPose.NoResults, "Tournament not found", "It isn't in the latest tournament data.", Modifier.fillMaxSize())
         return
     }
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
-    val teams = remember(t) { t.teams.sortedBy { it.placing } }
-    fun copy(team: TourTeam) {
-        val newId = UUID.randomUUID().toString()
-        scope.launch {
-            val ok = copyTournamentTeam(container.teams::update, data, t, team, newId)
-            if (!ok) { snackbar.showSnackbar(SAVE_FAILED_MESSAGE); return@launch }
-            if (snackbar.showSnackbar(COPIED, actionLabel = "Open") == SnackbarResult.ActionPerformed) onOpenTeam(newId)
-        }
-    }
+    val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
     Box(Modifier.fillMaxSize()) {
         MetaList(rememberLazyListState()) {
-            item(key = "header") { TournamentTop(t, file!!.label, file!!.source, Capped) }
+            item(key = "header") { TournamentTop(t, f.label, f.source, hiddenTeamsNote(t.teams.size - teams.size), Capped) }
             items(teams.chunked(perRow), key = { row -> "t-" + row.first().placing }) { row ->
                 Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     row.forEach { team ->
-                        TeamCard(t, team, data, megaTypes, { copy(team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
+                        TeamCard(t, team, data, megaTypes, !writing, { vm.onCopy(t, team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
                     }
                     if (row.size < perRow) Spacer(Modifier.weight(1f))
                 }
@@ -117,7 +140,7 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
 }
 
 @Composable
-private fun TournamentTop(t: Tournament, label: String, source: String, modifier: Modifier) {
+private fun TournamentTop(t: Tournament, label: String, source: String, hiddenNote: String?, modifier: Modifier) {
     val uri = LocalUriHandler.current
     val link = safeLink(t.url)
     PixelCard(modifier) {
@@ -125,6 +148,7 @@ private fun TournamentTop(t: Tournament, label: String, source: String, modifier
         Body("${tournamentLine(t)} · ${t.regulation}")
         SourceLine(label, "$source · ${t.teams.size} top teams", null)
         Body(SP_NOTE)
+        hiddenNote?.let { Body(it) }
         if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
     }
 }
@@ -133,7 +157,7 @@ private fun TournamentTop(t: Tournament, label: String, source: String, modifier
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TeamCard(
-    t: Tournament, team: TourTeam, data: GameData, megaTypes: Map<String, List<String>>, onCopy: () -> Unit, onText: () -> Unit,
+    t: Tournament, team: TourTeam, data: GameData, megaTypes: Map<String, List<String>>, copyEnabled: Boolean, onCopy: () -> Unit, onText: () -> Unit,
     onOpenPokemon: (String) -> Unit, modifier: Modifier,
 ) {
     var sets by rememberSaveable(t.id, team.placing) { mutableStateOf(false) }
@@ -166,7 +190,7 @@ private fun TeamCard(
         if (team.spGuessed) Body(SP_NOTE)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             PixelButton("Showdown text", onText, style = PixelButtonStyle.Secondary, shorter = listOf("Text"), spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
-            PixelButton("Copy to My teams", onCopy, icon = PixelIcons.copy, shorter = listOf("Copy"), spokenText = "Copy the ${ordinal(team.placing)} place team to My teams")
+            PixelButton("Copy to My teams", onCopy, icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
         }
     }
 }
@@ -174,7 +198,7 @@ private fun TeamCard(
 /** A 40dp sprite with its item's art at the corner; one 48dp button that opens the Pokémon page. */
 @Composable
 private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${sp.name}", onClick = onClick).padding(end = 6.dp, bottom = 6.dp)
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${sp.name}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
         .semantics(mergeDescendants = true) { contentDescription = sp.name }) {
         SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
         if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)
@@ -186,7 +210,7 @@ private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, Li
 private fun ShowdownSheet(t: Tournament, team: TourTeam, data: GameData, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
-    val copy = remember(t, team) { copiedTeam(t, team, data, "preview") }
+    val copy = remember(t, team) { copiedTeam(t, team, data, "preview") } ?: return@PixelBottomSheet // only shown teams get here
     val text = remember(copy) { formatShowdownTeam(copy, data) }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("${ordinal(team.placing)} · ${t.name}", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)

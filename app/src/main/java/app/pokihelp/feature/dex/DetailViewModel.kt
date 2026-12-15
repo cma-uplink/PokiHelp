@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.pokihelp.core.data.Species
 import java.io.IOException
 
 /** Everything the detail screen can ask for. Default bodies let previews pass `object : DetailActions {}`. */
@@ -38,12 +40,19 @@ class DetailViewModel(
     private val setFavorite: suspend (String, Boolean) -> Unit,
     addRecent: suspend (String) -> Unit = {},
     initialTab: DetailTab = DetailTab.STATS,
+    loadGraceMs: Long = 3_000L,
 ) : ViewModel(), DetailActions {
     // "Open in calc" works only for species the calc's own attacker picker accepts.
     private val calcAttackers = attackerRoster(data, calcRoster(data)).mapTo(HashSet()) { it.id }
     private var favoriteIds: Set<String> = emptySet()
     private var detailMeta = DetailMeta()
     private var metaRead = false
+    private var settled = false // after a short grace a missing usage file is a real "no data", not a cold start
+    // The usage view walks the movers and every tournament slot: worked out once per meta files and species, not per edit.
+    private var usageCache: Triple<DetailMeta, String, UsageView?>? = null
+    private fun usageFor(species: Species): UsageView? =
+        usageCache?.takeIf { it.first === detailMeta && it.second == species.id }?.third
+            ?: usageView(detailMeta, species, data).also { usageCache = Triple(detailMeta, species.id, it) }
     private val _state = MutableStateFlow(build(DetailInputs(speciesId, tab = initialTab)))
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
 
@@ -51,11 +60,13 @@ class DetailViewModel(
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
         // Usage follows the top bar's format and the newest meta files.
         meta.onEach { m -> detailMeta = m; metaRead = true; edit { it } }.launchIn(viewModelScope)
+        viewModelScope.launch { delay(loadGraceMs); settled = true; edit { it } }
         // Home's Recent row. Once per opened id (the view model is keyed by it); a failed write only loses the shortcut.
         viewModelScope.launch { try { addRecent(speciesId) } catch (e: IOException) { } }
     }
 
-    private fun build(inputs: DetailInputs) = buildDetail(inputs, data, detailMeta, favoriteIds, calcAttackers).copy(usageLoading = !metaRead)
+    private fun build(inputs: DetailInputs) = buildDetail(inputs, data, detailMeta, favoriteIds, calcAttackers, ::usageFor)
+        .copy(usageLoading = !metaRead || (detailMeta.usage == null && !settled))
     private fun edit(change: (DetailInputs) -> DetailInputs) = _state.update { build(change(it.inputs)) }
 
     override fun onForm(id: String) {

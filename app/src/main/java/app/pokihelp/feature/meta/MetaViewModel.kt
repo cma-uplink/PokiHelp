@@ -18,6 +18,8 @@ import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
 import app.pokihelp.feature.teams.newTeamName
 import app.pokihelp.feature.teams.weakness.applyFix
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -60,7 +63,11 @@ data class FixesUi(val row: WatchRow, val teamId: String, val groups: List<FixGr
 /** A snackbar line; [openTeamId] adds an "Open" action. */
 data class MetaMessage(val text: String, val openTeamId: String? = null)
 
-const val COPIED = "Copied to My teams"
+const val COPIED_MESSAGE = "Copied to My teams"
+const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't have yet, so it can't be copied."
+
+/** How long a cold start may show the skeleton before "no data" counts as a real failure (the bundled files load in well under it). */
+const val LOAD_GRACE_MS = 3_000L
 
 /** Spec 8.2 snackbar words for Check now. */
 fun checkMessage(r: UpdateResult): String = when (r) {
@@ -72,12 +79,65 @@ fun checkMessage(r: UpdateResult): String = when (r) {
 fun buildMetaState(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaState {
     val format = if (doubles) usage?.doubles else usage?.singles
     val rows = format?.let { usageRows(it, data) }.orEmpty()
-    return MetaState(doubles, usage, format, rows, moverSections(rows), tournaments, format?.let { regulationNote(it, data.regulation) })
+    val movers = format?.let { moverSections(rows, it) } ?: MoverSections(emptyList(), emptyList(), emptyList())
+    return MetaState(doubles, usage, format, rows, movers, tournaments, format?.let { regulationNote(it, data.regulation) })
 }
 
-/** Adds a copy of a tournament team at the top of My teams; false when nothing was saved. */
-suspend fun copyTournamentTeam(save: suspend ((List<Team>) -> List<Team>) -> Boolean, data: GameData, t: Tournament, team: TourTeam, id: String): Boolean =
-    try { save { listOf(copiedTeam(t, team, data, id)) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+enum class CopyResult { COPIED, NOT_SAVED, UNUSABLE }
+
+/** Adds a whole copy of a tournament team at the top of My teams; an unusable team is never saved, not even in part. */
+suspend fun copyTournamentTeam(save: suspend ((List<Team>) -> List<Team>) -> Boolean, data: GameData, t: Tournament, team: TourTeam, id: String): CopyResult {
+    val copy = copiedTeam(t, team, data, id) ?: return CopyResult.UNUSABLE
+    val ok = try { save { listOf(copy) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+    return if (ok) CopyResult.COPIED else CopyResult.NOT_SAVED
+}
+
+/** The "New on list" store key: per team and per format, so Singles and Doubles never overwrite each other. */
+fun seenKey(teamId: String, doubles: Boolean): String = (if (doubles) "doubles_" else "singles_") + teamId
+
+/** Spec 6.11 step 5 for one team and format: the rows a newer file added since the last look, then this look is stored. */
+suspend fun newMarksFor(
+    rows: List<WatchRow>, version: Long, key: String, seen: suspend (String) -> WatchSeen?, markSeen: suspend (String, WatchSeen) -> Unit,
+): Set<String> {
+    val before = seen(key)
+    return newRowIds(rows, version, before?.version, before?.ids.orEmpty()).also { markSeen(key, WatchSeen(version, rows.mapTo(HashSet()) { it.candidate.id })) }
+}
+
+/**
+ * Team writes from the meta screens (copy a tournament team, make a team): one at a time. A tap while a write is in flight
+ * does nothing, and [writing] disables the buttons, so a double tap never saves two teams. Runs in [scope] (a view model's),
+ * so leaving the screen does not cancel a write halfway.
+ */
+class TeamWriter(
+    private val scope: CoroutineScope, private val data: GameData, private val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
+    private val newId: () -> String, private val say: (MetaMessage) -> Unit,
+) {
+    private val _writing = MutableStateFlow(false)
+    val writing: StateFlow<Boolean> = _writing.asStateFlow()
+
+    private fun write(block: suspend () -> Unit) {
+        if (!_writing.compareAndSet(false, true)) return
+        scope.launch { try { block() } finally { _writing.value = false } }
+    }
+
+    fun copy(t: Tournament, team: TourTeam) = write {
+        val id = newId()
+        say(
+            when (copyTournamentTeam(save, data, t, team, id)) {
+                CopyResult.COPIED -> MetaMessage(COPIED_MESSAGE, id)
+                CopyResult.NOT_SAVED -> MetaMessage(SAVE_FAILED_MESSAGE)
+                CopyResult.UNUSABLE -> MetaMessage(UNUSABLE_MESSAGE)
+            },
+        )
+    }
+
+    /** An empty team at the top of My teams, then [onCreated] opens it. */
+    fun newTeam(onCreated: (String) -> Unit) = write {
+        val id = newId()
+        val ok = try { save { listOf(Team(id, newTeamName(it.map(Team::name)))) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+        if (ok) onCreated(id) else say(MetaMessage(SAVE_FAILED_MESSAGE))
+    }
+}
 
 /** The Meta tab. Everything heavy (rows, duels, the brain) runs on Dispatchers.Default; a newer input cancels an older run. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -94,12 +154,15 @@ class MetaViewModel(
     private val applyEdit: (Team) -> Unit,
     private val seen: suspend (String) -> WatchSeen?,
     private val markSeen: suspend (String, WatchSeen) -> Unit,
-    private val newId: () -> String,
+    newId: () -> String,
+    loadGraceMs: Long = LOAD_GRACE_MS,
 ) : ViewModel() {
+    // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
+    private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
     private val doubles = format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
 
-    val state: StateFlow<MetaState?> = combine(usage, tournaments, doubles) { u, t, d -> Triple(u, t, d) }
-        .mapLatest { (u, t, d) -> withContext(Dispatchers.Default) { buildMetaState(data, u, t, d) } }
+    val state: StateFlow<MetaState?> = combine(usage, tournaments, doubles, settled) { u, t, d, ok -> if (u == null && t == null && !ok) null else Triple(u, t, d) }
+        .mapLatest { it?.let { (u, t, d) -> withContext(Dispatchers.Default) { buildMetaState(data, u, t, d) } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The newest copy of every team: the saver's unsaved copy when there is one (as the editor loads it). */
@@ -113,8 +176,8 @@ class MetaViewModel(
     private val newMarks = HashMap<String, Set<String>>()
 
     /** Only collected by the Watchlist tab, so the duels run (and the list counts as seen) only when it is shown. */
-    val watch: StateFlow<WatchUi> = combine(allTeams, _teamId, usage, doubles) { t, id, u, d -> WatchInput(t, id, u, d) }
-        .mapLatest { input -> watchOf(input) }
+    val watch: StateFlow<WatchUi> = combine(allTeams, _teamId, usage, doubles, settled) { t, id, u, d, ok -> if (u == null && !ok) null else WatchInput(t, id, u, d) }
+        .mapLatest { input -> input?.let { watchOf(it) } ?: WatchUi.Loading }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WatchUi.Loading)
 
     private data class WatchInput(val teams: TeamsState, val teamId: String?, val usage: UsageFile?, val doubles: Boolean)
@@ -133,10 +196,7 @@ class MetaViewModel(
         }
         val version = i.usage!!.version
         val key = "${team.id}@$version@${i.doubles}"
-        val marks = newMarks.getOrPut(key) {
-            val before = seen(team.id)
-            newRowIds(rows, version, before?.version, before?.ids.orEmpty()).also { markSeen(team.id, WatchSeen(version, rows.mapTo(HashSet()) { it.candidate.id })) }
-        }
+        val marks = newMarks.getOrPut(key) { newMarksFor(rows, version, seenKey(team.id, i.doubles), seen, markSeen) }
         return WatchUi.Ready(team, rows, marks.intersect(rows.mapTo(HashSet()) { it.candidate.id }))
     }
 
@@ -159,13 +219,12 @@ class MetaViewModel(
         }
     }
 
+    private val writer = TeamWriter(viewModelScope, data, save, newId) { _messages.tryEmit(it) }
+    /** True while a copy or a new team is being saved: the buttons are disabled meanwhile. */
+    val writing: StateFlow<Boolean> = writer.writing
+
     /** One-tap copy of a tournament team into My teams ("Copied to My teams", Open). */
-    fun onCopy(t: Tournament, team: TourTeam) {
-        val id = newId()
-        viewModelScope.launch {
-            _messages.tryEmit(if (copyTournamentTeam(save, data, t, team, id)) MetaMessage(COPIED, id) else MetaMessage(SAVE_FAILED_MESSAGE))
-        }
-    }
+    fun onCopy(t: Tournament, team: TourTeam) = writer.copy(t, team)
 
     private val _fixes = MutableStateFlow<FixesUi?>(null)
     val fixes: StateFlow<FixesUi?> = _fixes.asStateFlow()
@@ -188,13 +247,7 @@ class MetaViewModel(
     fun onCloseFixes() { _fixes.value = null }
 
     /** "Make a team" when there is none: an empty team at the top of My teams, then [onCreated] opens it. */
-    fun onNewTeam(onCreated: (String) -> Unit) {
-        val id = newId()
-        viewModelScope.launch {
-            val ok = try { save { listOf(Team(id, newTeamName(it.map(Team::name)))) + it } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
-            if (ok) onCreated(id) else _messages.tryEmit(MetaMessage(SAVE_FAILED_MESSAGE))
-        }
-    }
+    fun onNewTeam(onCreated: (String) -> Unit) = writer.newTeam(onCreated)
 
     /** Applies [fix] to the newest copy of the team through the edit bus; a fix that no longer fits does nothing. */
     fun onApply(fix: Fix) {

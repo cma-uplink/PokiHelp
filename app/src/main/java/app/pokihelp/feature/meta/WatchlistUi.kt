@@ -63,7 +63,7 @@ const val WATCH_RULE = "An answer wins the duel against the threat's most used s
 /** Spec 8.2 Watchlist: team picker, the honesty note, one card per threat with its answers and a Fixes sheet. */
 @Composable
 internal fun WatchlistTab(
-    vm: MetaViewModel, s: MetaState, data: GameData, list: LazyListState, checking: Boolean,
+    vm: MetaViewModel, s: MetaState, data: GameData, list: LazyListState, checking: Boolean, writing: Boolean,
     onOpenPokemon: (String) -> Unit, onOpenTeam: (String) -> Unit, onOpenCounters: (threat: String, team: String) -> Unit,
 ) {
     val watch by vm.watch.collectAsStateWithLifecycle()
@@ -76,7 +76,7 @@ internal fun WatchlistTab(
             WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
             WatchUi.NoTeams -> item {
                 EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team to see its watchlist.", Capped) {
-                    PixelButton("Make a team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus)
+                    PixelButton("Make a team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing)
                 }
             }
             WatchUi.NoUsage -> item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) }
@@ -92,7 +92,7 @@ internal fun WatchlistTab(
                         items(w.rows.chunked(perRow), key = { row -> "w-" + row.first().candidate.id }) { row ->
                             Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 row.forEach { r ->
-                                    WatchCard(r, data, r.candidate.id in w.newIds, { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f))
+                                    WatchCard(r, data, s.format?.let { trendOf(it, r.candidate.threat.mon) }, r.candidate.id in w.newIds, { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f))
                                 }
                                 if (row.size < perRow) Spacer(Modifier.weight(1f))
                             }
@@ -110,7 +110,7 @@ internal fun WatchlistTab(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WatchCard(row: WatchRow, data: GameData, isNew: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier) {
+private fun WatchCard(row: WatchRow, data: GameData, trend: app.pokihelp.core.data.meta.MoverRow?, isNew: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier) {
     val c = row.candidate
     val species = battleSpecies(data, c.threat.slot)
     val (answer, tone) = answerText(row.answers)
@@ -125,7 +125,7 @@ private fun WatchCard(row: WatchRow, data: GameData, isNew: Boolean, onOpen: () 
                 Text(breakAfterHyphen(c.threat.label), Modifier.realName(c.threat.label), style = MaterialTheme.pokiType.cardTitle)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     PercentText(c.threat.mon.usage)
-                    c.kind?.let { TrendWord(it, c.delta) }
+                    trend?.let { TrendWord(it.kind, it.delta) } // falling threats say so too
                     if (isNew) StatusTag("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
                 }
             }

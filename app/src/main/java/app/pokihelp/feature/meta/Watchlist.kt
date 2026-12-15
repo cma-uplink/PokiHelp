@@ -65,16 +65,20 @@ private fun supported(data: GameData, species: Species): Set<String> = moveOptio
  * Step 2: my members that win (or tie) the counter finder's duel against [threat]'s usage build: each side's best supported
  * damaging move, fewer uses to a likely KO wins, equal uses go to the faster (Choice Scarf counted). Empty slots are skipped.
  */
-fun answersTo(data: GameData, slots: List<TeamSlot>, threat: TeamSlot, doubles: Boolean): List<WatchAnswer> {
+fun answersTo(
+    data: GameData, slots: List<TeamSlot>, threat: TeamSlot, doubles: Boolean, supportedOf: (Species) -> Set<String> = { supported(data, it) },
+): List<WatchAnswer> {
     val tSpecies = battleSpecies(data, threat) ?: return emptyList()
     val tSide = memberSide(data, threat, tSpecies)
-    val tMoves = threat.moves.filterNotNull().filter { it in supported(data, tSpecies) }.distinct()
+    val tSupported = supportedOf(tSpecies)
+    val tMoves = threat.moves.filterNotNull().filter { it in tSupported }.distinct()
     val tSpeed = effectiveSpeed(slotStats(data, threat, tSpecies)?.spe ?: 0, SpeedMods(scarf = threat.item == "choicescarf"))
     return slots.mapIndexedNotNull { i, slot ->
         val species = battleSpecies(data, slot) ?: return@mapIndexedNotNull null
         val stats = slotStats(data, slot, species) ?: return@mapIndexedNotNull null
         val me = memberSide(data, slot, species)
-        val dealt = bestHit(data, me, slot.moves.filterNotNull().filter { it in supported(data, species) }.distinct(), tSide, doubles)
+        val mine = supportedOf(species)
+        val dealt = bestHit(data, me, slot.moves.filterNotNull().filter { it in mine }.distinct(), tSide, doubles)
         val taken = bestHit(data, tSide, tMoves, me, doubles)
         val order = orderOf(effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf")), tSpeed, reversed = false)
         val m = matchupOf(dealt?.uses, taken?.uses, order)
@@ -93,8 +97,10 @@ fun watchlist(candidates: List<WatchCandidate>, answersOf: (WatchCandidate) -> L
         .take(WATCH_MAX)
 
 /** The whole watchlist for a team (spec 6.11 steps 1-3). */
-fun watchlistFor(format: UsageFormat, data: GameData, slots: List<TeamSlot>, doubles: Boolean, checkCancel: () -> Unit = {}): List<WatchRow> =
-    watchlist(watchCandidates(format, data), { answersTo(data, slots, it.threat.slot, doubles) }, checkCancel)
+fun watchlistFor(format: UsageFormat, data: GameData, slots: List<TeamSlot>, doubles: Boolean, checkCancel: () -> Unit = {}): List<WatchRow> {
+    val cache = HashMap<String, Set<String>>() // supported moves per species, worked out once per run
+    return watchlist(watchCandidates(format, data), { answersTo(data, slots, it.threat.slot, doubles) { s -> cache.getOrPut(s.id) { supported(data, s) } } }, checkCancel)
+}
 
 /** The answer line: "No answer" (bad), "1 answer: Rotom-Wash", "Speed tie: Garchomp" or "Speed ties: A, B" (warn). */
 fun answerText(answers: List<WatchAnswer>): Pair<String, StatusTone> {

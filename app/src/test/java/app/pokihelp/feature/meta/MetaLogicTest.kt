@@ -55,7 +55,7 @@ class MetaLogicTest {
     }
 
     @Test fun moverSectionsSplitAndOrder() {
-        val s = moverSections(usageRows(fmt, data))
+        val s = moverSections(usageRows(fmt, data), fmt)
         assertEquals(listOf("sneasler"), s.rising.map { it.id })
         assertEquals(listOf("charizardmegay", "rillaboom"), s.falling.map { it.id }) // -1.5 before -0.6
         assertEquals(listOf("kingambit"), s.new.map { it.id })
@@ -88,11 +88,10 @@ class MetaLogicTest {
             TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL, Stats(28, 0, 2, 0, 10, 26), listOf("fakeout", "partingshot", "throatchop", "flareblitz")),
             TeamSlot("rillaboom", "grassysurge", "assaultvest", Nature.ADAMANT, Stats(24, 32, 1, 0, 1, 8), listOf("fakeout", "woodhammer", "grassyglide", "highhorsepower")),
             TeamSlot("sneasler", "unburden", "whiteherb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("fakeout", "protect", "closecombat", "direclaw")),
-            TeamSlot("notapokemon", "pressure", null, Nature.HARDY, Stats.ZERO, listOf("tackle")), // skipped: not in the data
             TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "dragonclaw", "rockslide", "stompingtantrum")),
         )
         val tour = tournament("abc", 64, teams = listOf(TourTeam(1, 7, 1, 0, slots)))
-        val team = copiedTeam(tour, tour.teams[0], data, "id1")
+        val team = copiedTeam(tour, tour.teams[0], data, "id1")!!
         assertEquals("Cup abc · 1st", team.name)
         assertEquals(TOURNAMENT_FOLDER, team.folder)
         assertEquals("From Limitless: https://play.limitlesstcg.com/tournament/abc/standings. Stat Points are a common spread, not the player's.", team.note)
@@ -102,9 +101,46 @@ class MetaLogicTest {
         assertEquals(emptyList<String>(), warnings) // no clause, ability, move or SP warnings; only the two empty slots
     }
 
-    @Test fun aLongTournamentNameIsCut() {
-        val tour = tournament("x", 8, teams = listOf(TourTeam(2, 1, 1, 0, emptyList()))).copy(name = "N".repeat(200))
-        assertEquals(100, copiedTeam(tour, tour.teams[0], data, "i").name.length)
+    private val good = TeamSlot("sneasler", "unburden", "whiteherb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("fakeout", "protect", "closecombat", "direclaw"))
+
+    @Test fun aLongTournamentNameIsCutButKeepsItsPlacing() {
+        val tour = tournament("x", 8, teams = listOf(TourTeam(2, 1, 1, 0, listOf(good)))).copy(name = "N".repeat(200))
+        val name = copiedTeam(tour, tour.teams[0], data, "i")!!.name
+        assertEquals(100, name.length)
+        assertTrue(name.endsWith(" · 2nd"))
+    }
+
+    @Test fun aTeamWithAnythingTheDataLacksIsNeverCopiedOrShown() {
+        val badMove = good.copy(moves = listOf("fakeout", "notamove", null, null))
+        val unknown = TeamSlot("notapokemon", "pressure", null, Nature.HARDY, Stats.ZERO, listOf("tackle"))
+        val seven = TourTeam(3, 5, 2, 0, List(7) { good })
+        val empty = TourTeam(4, 5, 2, 0, emptyList())
+        val tour = tournament("t", 64, teams = listOf(
+            TourTeam(2, 6, 1, 0, listOf(good, badMove)), TourTeam(1, 7, 0, 0, listOf(good)), TourTeam(5, 4, 3, 0, listOf(unknown)), seven, empty,
+        ))
+        tour.teams.filter { it.placing != 1 }.forEach { assertNull(copiedTeam(tour, it, data, "x")) } // never in part, never empty
+        assertEquals(listOf(1), shownTeams(tour, data).map { it.placing })
+        assertEquals("4 teams aren't shown: they use Pokémon, items or moves this app's data doesn't have yet.", hiddenTeamsNote(4))
+        assertNull(hiddenTeamsNote(0))
+        assertEquals("Copy 1st place team from Cup t to My teams", copySpoken(tour, tour.teams[1]))
+    }
+
+    @Test fun trendWordsAreNotCappedButTheMoversCardsAre() {
+        val risers = (1..12).map { mon("r$it", it, 0.30, prevUsage = 0.30 - 0.006 - it * 0.001) }
+        val ids = data.species.take(12).map { it.id }
+        val f = format(*risers.mapIndexed { i, m -> m.copy(id = ids[i]) }.toTypedArray())
+        val rows = usageRows(f, data)
+        assertTrue(rows.all { it.mover?.kind == Mover.RISING }) // every row says "Up"
+        assertEquals(10, moverSections(rows, f).rising.size)     // the card keeps the top 10
+    }
+
+    @Test fun trendPointsStartAtFirstUseAndCountGapsAsZero() {
+        assertEquals(listOf(0.1, 0.0, 0.2), trendPoints(listOf(null, 0.1, null, 0.2)))
+        assertNull(trendPoints(listOf(null, null, 0.2)))
+    }
+
+    @Test fun shortSource() {
+        assertEquals("Smogon · M-C · Nov 2026 · 1630+", shortSourceText("Smogon", fmt.copy(regulation = "Reg M-C")))
     }
 
     @Test fun metaStateFollowsTheFormatAndSaysWhenTheRegulationDiffers() {

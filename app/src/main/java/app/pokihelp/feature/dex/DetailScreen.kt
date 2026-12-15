@@ -109,6 +109,7 @@ fun DetailScreen(
     onOpenCounters: (String) -> Unit = {},
 ) {
     if (speciesId !in data.speciesById) {
+        DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
         NotFound(onBack, modifier)
         return
     }

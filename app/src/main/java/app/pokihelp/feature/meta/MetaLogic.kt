@@ -14,7 +14,8 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.ordinal
-import app.pokihelp.core.data.meta.usableSlot
+import app.pokihelp.core.data.meta.usableMetaTeam
+import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.feature.dex.displayName
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
@@ -33,14 +34,18 @@ data class UsageRow(val mon: UsageMon, val species: Species, val name: String, v
     ).joinToString(", ")
 }
 
+/** [m]'s trend word with the Movers thresholds but not the Movers top-10 cap, so a small riser still says "Up 0.7". */
+fun trendOf(format: UsageFormat, m: UsageMon): MoverRow? = movers(format.copy(pokemon = listOf(m))).firstOrNull()
+
 /** Usage rows by rank; entries whose id is not in [data] are skipped (spec 10). */
-fun usageRows(format: UsageFormat, data: GameData): List<UsageRow> {
-    val moved = movers(format).associateBy { it.mon.id }
-    return format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).mapNotNull { m ->
+fun usageRows(format: UsageFormat, data: GameData): List<UsageRow> =
+    format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).mapNotNull { m ->
         val sp = data.speciesById[m.id] ?: return@mapNotNull null
-        UsageRow(m, sp, displayName(sp), moved[m.id])
+        UsageRow(m, sp, displayName(sp), trendOf(format, m))
     }
-}
+
+/** The trend from the first month a Pokémon was used; a later missing month (under the cutoff) counts as 0. Null under two months. */
+fun trendPoints(trend: List<Double?>): List<Double>? = trend.dropWhile { it == null }.map { it ?: 0.0 }.takeIf { it.size >= 2 }
 
 /** Rows whose name or id contains [query] (case and spaces ignored); a blank query keeps them all. */
 fun filterRows(rows: List<UsageRow>, query: String): List<UsageRow> {
@@ -54,8 +59,10 @@ data class MoverSections(val rising: List<UsageRow>, val falling: List<UsageRow>
     val isEmpty: Boolean get() = rising.isEmpty() && falling.isEmpty() && new.isEmpty()
 }
 
-fun moverSections(rows: List<UsageRow>): MoverSections {
-    fun of(kind: Mover) = rows.filter { it.mover?.kind == kind }.sortedWith(
+/** The Movers cards hold the capped [movers] lists (top 10 per kind); rows carry the uncapped trend word. */
+fun moverSections(rows: List<UsageRow>, format: UsageFormat): MoverSections {
+    val capped = movers(format).mapTo(HashSet()) { it.mon.id }
+    fun of(kind: Mover) = rows.filter { it.mover?.kind == kind && it.id in capped }.sortedWith(
         when (kind) {
             Mover.RISING -> compareBy({ -it.mover!!.delta }, { it.id })
             Mover.FALLING -> compareBy({ it.mover!!.delta }, { it.id })
@@ -76,6 +83,9 @@ fun compareNote(format: UsageFormat): String? =
 
 /** "Compared with Oct 2026" for the Movers cards; null when there is only one month. */
 fun compareMonth(format: UsageFormat): String? = format.months.dropLast(1).lastOrNull()?.let { "Compared with ${monthText(it)}" }
+
+/** The header's short source: "Smogon · M-C · Nov 2026 · 1630+". */
+fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regulation.removePrefix("Reg ")} · ${monthText(f.month)} · ${f.cutoff}+"
 
 /** "2026-12-14" -> "14 Dec 2026"; also takes an ISO time ("2026-12-15T09:45:36Z"). Anything else as it is. */
 fun dateText(date: String): String {
@@ -98,24 +108,37 @@ fun recordSpoken(t: TourTeam): String = listOfNotNull(
 /** "13 Dec 2026 · 101 players · Best of 3". */
 fun tournamentLine(t: Tournament): String = "${dateText(t.date)} · ${t.players} players · Best of ${t.bestOf}"
 
-/** The slots of a tournament team the data can use (spec 10: unknown ids are skipped), padded to six. */
-fun usableSlots(team: TourTeam, data: GameData): List<TeamSlot> {
-    val kept = team.slots.filter { it.speciesId != null && usableSlot(it, data) }.take(TEAM_SIZE)
-        .map { it.copy(moves = List(MOVES_PER_SLOT) { i -> it.moves.getOrNull(i) }) }
-    return kept + List(TEAM_SIZE - kept.size) { TeamSlot() }
+/** A tournament team the app can show and copy whole: at least one Pokémon and PT0's [usableMetaTeam] (spec 10). */
+fun usableTourTeam(team: TourTeam, data: GameData): Boolean =
+    team.slots.any { it.speciesId != null } && usableMetaTeam(MetaTeam("", team.slots), data)
+
+/** The teams of [t] that [usableTourTeam] accepts, by placing; the card says how many were left out. */
+fun shownTeams(t: Tournament, data: GameData): List<TourTeam> = t.teams.filter { usableTourTeam(it, data) }.sortedBy { it.placing }
+
+/** "1 team isn't shown: it uses Pokémon, items or moves this app's data doesn't have yet." */
+fun hiddenTeamsNote(hidden: Int): String? = when (hidden) {
+    0 -> null
+    1 -> "1 team isn't shown: it uses Pokémon, items or moves this app's data doesn't have yet."
+    else -> "$hidden teams aren't shown: they use Pokémon, items or moves this app's data doesn't have yet."
 }
 
 const val TOURNAMENT_FOLDER = "Tournament teams"
 const val SP_NOTE = "Stat Points: a common spread, not the player's."
 
-/** Spec 8.3: name "<tournament> · 1st", folder "Tournament teams", a note with the source and the Stat Points warning. */
-fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team {
+/**
+ * Spec 8.3: name "<tournament> · 1st" (the tournament name is cut, never the placing), folder "Tournament teams", a note
+ * with the source and the Stat Points warning. Null when the team is not [usableTourTeam]: a team is never copied in part.
+ */
+fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team? {
+    if (!usableTourTeam(team, data)) return null
     val source = t.url.ifEmpty { "Limitless" }
     val sp = if (team.spGuessed) " Stat Points are a common spread, not the player's." else ""
+    val suffix = " · ${ordinal(team.placing)}"
+    val slots = team.slots.map { it.copy(moves = List(MOVES_PER_SLOT) { i -> it.moves.getOrNull(i) }) }
     return Team(
         id = id,
-        name = "${t.name} · ${ordinal(team.placing)}".take(TEAM_NAME_MAX_CHARS),
-        slots = usableSlots(team, data),
+        name = t.name.take(TEAM_NAME_MAX_CHARS - suffix.length).trimEnd() + suffix,
+        slots = slots + List(TEAM_SIZE - slots.size) { TeamSlot() },
         note = "From Limitless: $source.$sp".take(NOTE_MAX_CHARS),
         folder = TOURNAMENT_FOLDER.take(FOLDER_NAME_MAX_CHARS),
     )
@@ -124,6 +147,9 @@ fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team 
 /** A tournament team's species that resolve in the data, in slot order: (species, held item). */
 fun teamSpecies(team: TourTeam, data: GameData): List<Pair<Species, String?>> =
     team.slots.mapNotNull { s -> s.speciesId?.let(data.speciesById::get)?.let { it to s.item?.takeIf { i -> i in data.itemsById } } }
+
+/** "Copy 1st place team from <tournament> to My teams". */
+fun copySpoken(t: Tournament, team: TourTeam): String = "Copy ${ordinal(team.placing)} place team from ${t.name} to My teams"
 
 /** "1st place, 7 wins, 1 loss: Floette, Incineroar, ..." for TalkBack. */
 fun teamSpoken(team: TourTeam, data: GameData): String =

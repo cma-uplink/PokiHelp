@@ -11,6 +11,7 @@ import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.TourTeam
+import app.pokihelp.feature.meta.trendPoints
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import org.junit.Assert.assertEquals
@@ -136,13 +137,12 @@ class DetailLogicTest {
         assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", u.regulationNote)
         val e = u.entry!!
         assertEquals(3, e.rank)
-        assertEquals(2, e.ranked)
         assertEquals(listOf("Life Orb", "No item"), e.items.map { it.label }) // unknown ids are skipped
         assertEquals(listOf("Rough Skin"), e.abilities.map { it.label })
         assertEquals(listOf("Dragon Claw", "Earthquake"), e.moves.map { it.label })
         assertEquals(listOf("Jolly · 2 HP / 32 Atk / 32 Spe"), e.spreads.map { it.label })
         assertEquals(listOf("Incineroar"), e.teammates.map { it.label })
-        assertEquals("#3 of 2 · last month 16.0% · lead share 5.0%", usageSummary(e))
+        assertEquals("Rank 3 on the ladder · last month 16.0% · lead share 5.0%", usageSummary(e))
         assertEquals(listOf(0.12, 0.187), trendPoints(e.trend))
     }
 
@@ -173,13 +173,17 @@ class DetailLogicTest {
         assertNull(tourPresence(null, sp("garchomp")))
     }
 
-    @Test fun aTabRequestAppliesOnceAndOnlyToItsPokemon() {
-        DetailTabRequest.request("garchomp", DetailTab.USAGE)
-        assertNull(DetailTabRequest.take("sneasler")) // another page: dropped
-        assertNull(DetailTabRequest.take("garchomp"))
-        DetailTabRequest.request("garchomp", DetailTab.USAGE)
-        assertEquals(DetailTab.USAGE, DetailTabRequest.take("garchomp"))
-        assertNull(DetailTabRequest.take("garchomp"))
+    @Test fun aTabRequestAppliesOnceTheLastTapWinsAndItExpires() {
+        DetailTabRequest.request("garchomp", DetailTab.USAGE, now = 0)
+        assertNull(DetailTabRequest.take("sneasler", now = 10))           // another page leaves it alone
+        assertEquals(DetailTab.USAGE, DetailTabRequest.take("garchomp", now = 20))
+        assertNull(DetailTabRequest.take("garchomp", now = 30))           // once only
+        DetailTabRequest.request("garchomp", DetailTab.USAGE, now = 0)
+        DetailTabRequest.request("sneasler", DetailTab.USAGE, now = 5)    // last tap wins
+        assertNull(DetailTabRequest.take("garchomp", now = 10))
+        assertEquals(DetailTab.USAGE, DetailTabRequest.take("sneasler", now = 10))
+        DetailTabRequest.request("garchomp", DetailTab.USAGE, now = 0)    // a dropped tap...
+        assertNull(DetailTabRequest.take("garchomp", now = DetailTabRequest.TAB_REQUEST_TTL_MS + 1)) // ...never applies later
     }
 
     @Test fun buildDetailWiresItTogether() {

@@ -10,6 +10,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -132,6 +133,20 @@ class DetailViewModelTest {
         runCurrent()
         assertNull(vm.state.value.usage) // the file has no Singles numbers
         assertNull(vm("incineroar").also { runCurrent() }.state.value.usage)
+    }
+
+    @Test fun aColdStartShowsTheSkeletonNotNoData() = runTest(dispatcher) {
+        meta.value = DetailMeta(true, null, null) // the repository hasn't loaded yet
+        val vm = vm("garchomp")
+        runCurrent()
+        assertTrue(vm.state.value.usageLoading)
+        meta.value = DetailMeta(true, usageFile(doubles = format(mon("garchomp", 1, 0.187))), null)
+        runCurrent()
+        assertFalse(vm.state.value.usageLoading)
+        meta.value = DetailMeta(true, null, null)
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertFalse(vm.state.value.usageLoading) // after the grace, no file is a real "no data"
     }
 
     @Test fun opensOnTheRequestedTab() {

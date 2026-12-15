@@ -9,7 +9,7 @@ import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.movers
+import app.pokihelp.feature.meta.trendOf
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.core.domain.ALL_TYPES
@@ -43,7 +43,7 @@ data class TourPresence(val teams: Int, val ofTeams: Int, val events: Int, val b
 
 /** One Pokémon's ladder numbers in one format. [trend] per [months], oldest first (null: absent that month). */
 data class UsageEntry(
-    val rank: Int, val ranked: Int, val usage: Double, val prevUsage: Double?, val mover: MoverRow?, val lead: Double?,
+    val rank: Int, val usage: Double, val prevUsage: Double?, val mover: MoverRow?, val lead: Double?,
     val trend: List<Double?>, val months: List<String>, val regChanges: List<String>,
     val items: List<ShareLine>, val abilities: List<ShareLine>, val moves: List<ShareLine>, val spreads: List<ShareLine>,
     val teammates: List<ShareLine>, val otherItems: Double, val otherSpreads: Double,
@@ -55,12 +55,22 @@ data class UsageView(
     val entry: UsageEntry?, val tour: TourPresence?,
 )
 
-/** One-shot "open on this tab" for the next Pokémon page of an id: the Meta tab opens pages on Usage. */
+/**
+ * One-shot "open on this tab" for the next Pokémon page of an id: the Meta tab opens pages on Usage. The last request wins,
+ * a page of another id leaves it alone, and it expires after [TAB_REQUEST_TTL_MS] so a dropped tap never applies later.
+ */
 object DetailTabRequest {
-    private var pending: Pair<String, DetailTab>? = null
-    @Synchronized fun request(id: String, tab: DetailTab) { pending = id to tab }
-    /** The tab asked for [id], once; any other request is dropped so a stale one never applies later. */
-    @Synchronized fun take(id: String): DetailTab? = pending?.takeIf { it.first == id }?.second.also { pending = null }
+    const val TAB_REQUEST_TTL_MS = 3_000L
+    private var pending: Triple<String, DetailTab, Long>? = null
+    @Synchronized fun request(id: String, tab: DetailTab, now: Long = System.currentTimeMillis()) { pending = Triple(id, tab, now) }
+    /** The tab asked for [id], once; null for another id (whose request stays) or an expired one (dropped). */
+    @Synchronized fun take(id: String, now: Long = System.currentTimeMillis()): DetailTab? {
+        val p = pending ?: return null
+        if (now - p.third !in 0..TAB_REQUEST_TTL_MS) { pending = null; return null }
+        if (p.first != id) return null
+        pending = null
+        return p.second
+    }
 }
 
 data class DetailInputs(
@@ -222,7 +232,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     fun named(list: List<Share>, name: (String) -> String?) = list.mapNotNull { s -> name(s.id)?.let { ShareLine(s.id, it, s.p) } }
     val entry = mon?.let { m ->
         UsageEntry(
-            rank = m.rank, ranked = f.pokemon.size, usage = m.usage, prevUsage = m.prevUsage, mover = movers(f).firstOrNull { it.mon.id == m.id },
+            rank = m.rank, usage = m.usage, prevUsage = m.prevUsage, mover = trendOf(f, m),
             lead = m.lead, trend = m.trend, months = f.months, regChanges = f.regChanges,
             items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name },
             abilities = named(m.abilities) { data.abilitiesById[it]?.name },
@@ -246,6 +256,7 @@ fun buildDetail(
     meta: DetailMeta,
     favorites: Set<String>,
     calcAttackers: Set<String>,
+    usage: (Species) -> UsageView? = { usageView(meta, it, data) },
 ): DetailUiState {
     val species = data.speciesById.getValue(inputs.speciesId)
     val group = formGroup(data, species)
@@ -267,7 +278,7 @@ fun buildDetail(
         moveTypes = ALL_TYPES.filter { t -> moves.any { it.type == t } },
         abilities = abilityRows(data, species),
         megaNotes = megaNotes(data, group, species),
-        usage = usageView(meta, species, data),
+        usage = usage(species),
         canOpenInCalc = species.id in calcAttackers,
         favorite = group.first().id in favorites,
     )
