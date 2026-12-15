@@ -1,11 +1,15 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.GameJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/** Species and item ids (champions.json). Megas are listed; battle-only and cosmetic forms are not. */
+/**
+ * Species and item ids. Megas are listed; battle-only and cosmetic forms are not. Ids in an older regulation or in
+ * [Regulation.removed] may no longer be in champions.json: show them with [nameOf].
+ */
 @Serializable data class LegalIds(val species: List<String> = emptyList(), val items: List<String> = emptyList())
 
 @Serializable
@@ -24,7 +28,12 @@ data class RegulationFile(
     val schema: Int, val version: Long, val generatedAt: String,
     val source: String, val sourceUrl: String,
     val regulations: List<Regulation>, // oldest first
-)
+    val names: Map<String, String> = emptyMap(), // names of listed ids that champions.json no longer has
+) {
+    /** The name to show for a species or item [id] in these lists, also when [data] no longer has it. */
+    fun nameOf(id: String, data: GameData): String =
+        data.speciesById[id]?.name ?: data.itemsById[id]?.name ?: names[id] ?: id.replaceFirstChar { it.uppercase() }
+}
 
 @Serializable
 enum class EffectKind {
@@ -65,7 +74,7 @@ fun regulationProblems(f: RegulationFile): List<String> {
     if (f.regulations.isEmpty()) p += "no regulations"
     if (f.regulations.distinctBy { it.id }.size != f.regulations.size) p += "duplicate regulation id"
     f.regulations.forEach { r ->
-        if (r.name.isBlank() || r.legal.species.isEmpty()) p += "${r.id}: no name or no legal Pokémon"
+        if (r.name.isBlank() || r.legal.species.isEmpty() || r.legal.items.isEmpty()) p += "${r.id}: no name, no legal Pokémon or no legal items"
         if (listOfNotNull(r.start, r.end).any { d -> runCatching { LocalDate.parse(d) }.isFailure }) p += "${r.id}: a bad date"
     }
     return p

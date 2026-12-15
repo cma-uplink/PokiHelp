@@ -1,11 +1,12 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { ensureShowdown, formatAddedOn } from "../showdown.ts";
 import { nextDataVersion } from "../version.ts";
 import type { GameData } from "../types.ts";
 import { regulationName } from "./smogon.ts";
 import type { Legal, Regulation, RegulationFile } from "./types.ts";
-import { ids, publishMeta, readJson, repoPath, sizeProblem } from "./validate-meta.ts";
+import { ids, publishMeta, repoPath, sizeProblem } from "./validate-meta.ts";
 
 /** Just before Showdown's first Champions commit: where the search for a start date begins when no earlier one is known. */
 const FIRST = "2026-04-01";
@@ -43,7 +44,7 @@ export function mergeRegulations(old: Regulation[], found: Found[], startOf: (f:
     if (had && f.name !== newest) continue;
     const before = [...all.values()].filter((r) => r.name < f.name).sort((a, b) => (a.name < b.name ? -1 : 1));
     const since = before.findLast((r) => r.start)?.start ?? FIRST;
-    const start = had ? had.start : before.length ? startOf(f, since) : null;
+    const start = had?.start ?? (before.length ? startOf(f, since) : null);
     all.set(f.name, { id: f.name.toLowerCase().replace(/[^a-z]/g, ""), name: f.name, start, end: null, added: null, removed: null, legal: f.legal });
   }
   const list = [...all.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -55,17 +56,43 @@ export function mergeRegulations(old: Regulation[], found: Found[], startOf: (f:
   }));
 }
 
-/** Problems that make regulations.json unpublishable; empty = fine. */
+/** The published file; null when there is none. Throws when it can't be read: an empty start would lose the past regulations. */
+export function readRecorded(path: string): RegulationFile | null {
+  if (!existsSync(path)) return null;
+  const f: RegulationFile = JSON.parse(readFileSync(path, "utf8"));
+  if (!Array.isArray(f?.regulations)) throw new Error(`${path} has no regulations list`);
+  return f;
+}
+
+/** Names for the recorded ids that [d] no longer has, from Showdown or else as recorded in [old]. An id without either is left out. */
+export function goneNames(regulations: Regulation[], d: GameData, dex: any, old: Record<string, string> = {}): Record<string, string> {
+  const k = ids(d);
+  const out: Record<string, string> = {};
+  for (const { legal } of regulations) for (const kind of ["species", "items"] as const) for (const id of legal[kind]) {
+    if (k[kind].has(id)) continue;
+    const s = dex[kind].get(id);
+    const name = s.exists ? s.name : old[id];
+    if (name) out[id] = name;
+  }
+  return out;
+}
+
+/** Problems that make regulations.json unpublishable; empty = fine. Only the newest list must fit champions.json: later regulations can remove things. */
 export function regulationProblems(f: RegulationFile, d: GameData): string[] {
   const out: string[] = [];
   const k = ids(d);
-  if (!f.regulations.length) out.push("no regulations");
-  for (const r of f.regulations) {
+  const [first, newest] = [f.regulations[0], f.regulations.at(-1)];
+  if (!first || !newest) return ["no regulations"];
+  if (first.name !== regulationName("a")) out.push(`history starts at ${first.name}, not ${regulationName("a")}`);
+  for (const s of newest.legal.species) if (!k.species.has(s)) out.push(`${newest.name}: unknown species ${s}`);
+  for (const i of newest.legal.items) if (!k.items.has(i)) out.push(`${newest.name}: unknown item ${i}`);
+  for (const [i, r] of f.regulations.entries()) {
     if (!r.legal.species.length || !r.legal.items.length) out.push(`${r.name}: empty list`);
-    for (const l of [r.legal, r.added, r.removed]) {
-      for (const s of l?.species ?? []) if (!k.species.has(s)) out.push(`${r.name}: unknown species ${s}`);
-      for (const i of l?.items ?? []) if (!k.items.has(i)) out.push(`${r.name}: unknown item ${i}`);
+    const before = f.regulations[i - 1];
+    if (!isDeepStrictEqual([r.added, r.removed], before ? [diff(r.legal, before.legal), diff(before.legal, r.legal)] : [null, null])) {
+      out.push(`${r.name}: added or removed does not match the lists`);
     }
+    if (before && !r.start) out.push(`${r.name}: no start date`);
     for (const day of [r.start, r.end]) if (day !== null && !/^\d{4}-\d{2}-\d{2}$/.test(day)) out.push(`${r.name}: date ${day}`);
     if (r.start && r.end && r.start >= r.end) out.push(`${r.name}: ends ${r.end} before it starts`);
   }
@@ -76,19 +103,18 @@ export function regulationProblems(f: RegulationFile, d: GameData): string[] {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const champions: GameData = JSON.parse(readFileSync(repoPath("data/champions.json"), "utf8"));
   const sha = process.argv[2] ?? readFileSync(repoPath("data-pipeline/showdown-version.txt"), "utf8").trim();
-  const found = legalSets(ensureShowdown(sha));
-  const old = readJson<RegulationFile>(repoPath("data/regulations.json"))?.regulations ?? [];
+  const dex = ensureShowdown(sha);
+  const old = readRecorded(repoPath("data/regulations.json"));
   const now = new Date();
+  const regulations = mergeRegulations(old?.regulations ?? [], legalSets(dex), (f, since) => formatAddedOn(sha, f.format, since));
+  const names = goneNames(regulations, champions, dex.mod("champions"), old?.names);
   await publishMeta<RegulationFile>("regulations.json", async (oldVersion) => ({
     schema: 1,
     version: nextDataVersion(oldVersion, now),
     generatedAt: now.toISOString(),
     source: "Pokémon Showdown formats",
     sourceUrl: "https://pokemonshowdown.com/",
-    regulations: mergeRegulations(old, found, (f, since) => {
-      const day = formatAddedOn(sha, f.format, since);
-      if (!day) console.warn(`::warning::No start date found for ${f.name}`);
-      return day;
-    }),
+    ...(Object.keys(names).length ? { names } : {}),
+    regulations,
   }), (f) => regulationProblems(f, champions));
 }

@@ -13,6 +13,7 @@ export interface EffectText {
 
 const ANY_STATUS = { moves: "healbell healingwish mistyterrain safeguard substitute", abilities: "flowerveil healer hydration leafguard naturalcure shedskin" };
 const status = (extra: string) => ({ ...ANY_STATUS, moves: `${ANY_STATUS.moves} ${extra}` });
+const SOMETIMES_NOTE = "Some abilities help only at times: Leaf Guard in sun, Hydration in rain, Flower Veil for Grass types, Natural Cure on switching out. Healer (allies only) and Shed Skin work by chance.";
 const PROTECT_NOTE = "As a move's added effect, it is also stopped by Shield Dust.";
 const SCREEN_NOTES = ["Critical hits and Infiltrator ignore it.", "Lasts 5 turns, or 8 if the user holds Light Clay."];
 const TERRAIN_NOTES = ["Lasts 5 turns, or 8 if the Pokémon that set it holds Terrain Extender.", "A new terrain replaces the old one."];
@@ -27,6 +28,7 @@ export const EFFECTS: EffectText[] = [
       "Guts skips the damage cut and raises Attack by 1.5× instead. Facade is not weakened either.",
       "Magic Guard stops the HP loss but not the weaker physical moves. Heatproof halves the HP loss.",
       PROTECT_NOTE,
+      SOMETIMES_NOTE,
     ],
     checks: [/baseMaxhp \/ 16\b/, /"brn" && move\.category === "Physical" && !pokemon\.hasAbility\("guts"\)/, /baseDamage, 0\.5\)/],
     causes: { abilities: "synchronize" }, blocks: status("rest"),
@@ -40,6 +42,7 @@ export const EFFECTS: EffectText[] = [
       "Electric types can't be paralyzed.",
       "Quick Feet skips the Speed cut and raises Speed by 1.5× instead.",
       PROTECT_NOTE,
+      SOMETIMES_NOTE,
     ],
     checks: [/randomChance\(1, 8\)/, /spe \* 50 \/ 100/],
     causes: { abilities: "synchronize" }, blocks: status("rest"),
@@ -51,6 +54,7 @@ export const EFFECTS: EffectText[] = [
       "Poison and Steel types can't be poisoned, unless the attacker has Corrosion.",
       "Poison Heal restores 1/8 of max HP instead. Magic Guard stops the HP loss.",
       PROTECT_NOTE,
+      SOMETIMES_NOTE,
     ],
     checks: [/baseMaxhp \/ 8\b/],
     causes: { abilities: "synchronize" }, blocks: status("rest"),
@@ -62,6 +66,7 @@ export const EFFECTS: EffectText[] = [
       "After a switch the count starts again at 1/16, but the Pokémon stays badly poisoned.",
       "Poison and Steel types can't be badly poisoned, unless the attacker has Corrosion.",
       "Poison Heal restores 1/8 of max HP instead. Magic Guard stops the HP loss.",
+      SOMETIMES_NOTE,
     ],
     checks: [/baseMaxhp \/ 16, 1\) \* this\.effectState\.stage/, /onSwitchIn\(\) \{\s*this\.effectState\.stage = 0/],
     causes: { abilities: "synchronize" }, blocks: status("rest"),
@@ -76,6 +81,7 @@ export const EFFECTS: EffectText[] = [
       "Snore and Sleep Talk can be used while asleep.",
       "Yawn puts the target to sleep at the end of the next turn, unless it switches out.",
       "Grass types and Overcoat are immune to powder moves such as Sleep Powder and Spore.",
+      SOMETIMES_NOTE,
     ],
     checks: [/sample\(\[2, 3, 3\]\)/, /hasAbility\("earlybird"\)/, /sleepUsable/],
     blocks: status("electricterrain uproar worryseed"),
@@ -88,6 +94,7 @@ export const EFFECTS: EffectText[] = [
       "Ice types can't be frozen, and nobody can be frozen while the sun is out.",
       "Being hit by a Fire-type attack thaws the target. Some moves, such as Scald and Flare Blitz, thaw the user.",
       PROTECT_NOTE,
+      SOMETIMES_NOTE,
     ],
     checks: [/startTime = 3\b/, /randomChance\(1, 4\)/, /time <= 0/, /move\.type === "Fire"/],
     blocks: status("sunnyday"),
@@ -302,6 +309,6 @@ export const EFFECTS: EffectText[] = [
     summary: "Pokémon on the ground that switch in on that side lose one stage of Speed.",
     details: ["Flying types are safe.", "It stays until it is removed."],
     checks: [/spe: -1/],
-    blocks: { moves: "courtchange", abilities: "magicbounce" },
+    blocks: { moves: "courtchange", abilities: "magicbounce", items: "whiteherb" },
   },
 ];

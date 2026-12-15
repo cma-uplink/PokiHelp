@@ -100,6 +100,8 @@ export interface Regulation {
 export interface RegulationFile {
   schema: 1; version: number; generatedAt: string;
   source: string; sourceUrl: string;
+  /** Showdown's names for recorded ids that champions.json no longer has; left out when there are none. */
+  names?: Record<string, string>;
   regulations: Regulation[]; // oldest first
 }
 

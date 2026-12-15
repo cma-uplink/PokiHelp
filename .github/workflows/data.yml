@@ -32,10 +32,14 @@ jobs:
       # Must match champions.json, so a failure here stops the commit.
       - id: regulations
         run: npm run build-regulations
-      # Fails when Showdown's numbers no longer match our text. The rest is still committed; the job ends red so the text gets fixed.
+      # Fails when Showdown's numbers no longer match our text, and the old file stays. The job ends red so the text gets fixed.
       - run: npm run build-effects
-      - name: Commit if changed
+      # After such a failure the rest is still committed, but only if the old effects.json fits the new champions.json.
+      - id: effects_fit
         if: ${{ !cancelled() && steps.regulations.outcome == 'success' }}
+        run: npm run check-effects
+      - name: Commit if changed
+        if: ${{ !cancelled() && steps.effects_fit.outcome == 'success' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

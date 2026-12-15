@@ -1,10 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { legalSets, mergeRegulations, type Found } from "../src/meta/build-regulations.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { goneNames, legalSets, mergeRegulations, readRecorded, regulationProblems, type Found } from "../src/meta/build-regulations.ts";
+import type { GameData } from "../src/types.ts";
+import type { Regulation, RegulationFile } from "../src/meta/types.ts";
 
 const found = (name: string, species: string[], items: string[] = ["lifeorb"]): Found => ({ name, format: `[Gen 9 Champions] VGC 2026 ${name}`, legal: { species, items } });
 const DATES: Record<string, string> = { "Reg M-B": "2026-06-17", "Reg M-C": "2026-09-09" };
 const startOf = (f: Found) => DATES[f.name] ?? null;
+const regFile = (regulations: Regulation[]): RegulationFile => ({ schema: 1, version: 1, generatedAt: "", source: "s", sourceUrl: "u", regulations });
+/** champions.json with only these ids. */
+const champions = (species: string[], items: string[]) =>
+  ({ species: species.map((id) => ({ id })), items: items.map((id) => ({ id })), moves: [], abilities: [] }) as unknown as GameData;
 
 test("regulations: dates chain, differences are against the one before, the first has no start or differences", () => {
   const [a, b, c] = mergeRegulations([], [found("Reg M-C", ["x", "z"]), found("Reg M-A", ["x"]), found("Reg M-B", ["x", "y"], ["lifeorb", "leek"])], startOf);
@@ -44,4 +53,51 @@ test("legal sets follow each format's own mod and bans; cosmetic and battle-only
     },
   };
   assert.deepEqual(legalSets(dex), [{ name: "Reg M-C", format: "[Gen 9 Champions] VGC 2026 Reg M-C", legal: { species: ["a", "amega"], items: ["lifeorb"] } }]);
+});
+
+test("regulations: a Pokémon, Mega and item that left champions.json stay in the older lists and in removed", () => {
+  const list = mergeRegulations([], [found("Reg M-A", ["flygon", "flygonmega", "x"], ["flygonite", "lifeorb"]), found("Reg M-B", ["x", "y"])], startOf);
+  const now = champions(["x", "y"], ["lifeorb"]);
+  assert.deepEqual(list[1].removed, { species: ["flygon", "flygonmega"], items: ["flygonite"] });
+  assert.deepEqual(regulationProblems(regFile(list), now), []);
+  // Banned in the format only: still in champions.json.
+  assert.deepEqual(regulationProblems(regFile(list), champions(["flygon", "flygonmega", "x", "y"], ["flygonite", "lifeorb"])), []);
+  // The newest list must still fit champions.json, and the differences must fit the lists.
+  assert.deepEqual(regulationProblems(regFile(list), champions(["x"], [])), ["Reg M-B: unknown species y", "Reg M-B: unknown item lifeorb"]);
+  const wrong = [list[0], { ...list[1], removed: { species: ["typo"], items: [] } }];
+  assert.deepEqual(regulationProblems(regFile(wrong), now), ["Reg M-B: added or removed does not match the lists"]);
+});
+
+test("regulations: ids that left champions.json keep Showdown's name, or the one recorded before", () => {
+  const list = mergeRegulations([], [found("Reg M-A", ["flygon", "gone", "lost", "x"], ["focussash"])], startOf);
+  const names: Record<string, string> = { flygon: "Flygon", focussash: "Focus Sash", x: "X" };
+  const get = (id: string) => ({ name: names[id] ?? id, exists: id in names });
+  assert.deepEqual(goneNames(list, champions(["x"], []), { species: { get }, items: { get } }, { gone: "Gone-Mega" }),
+    { flygon: "Flygon", gone: "Gone-Mega", focussash: "Focus Sash" });
+});
+
+test("regulations: a missing start date is a problem, except on the first, and is looked up again", () => {
+  const list = mergeRegulations([], [found("Reg M-A", ["x"]), found("Reg M-B", ["x"])], () => null);
+  const now = champions(["x"], ["lifeorb"]);
+  assert.deepEqual(regulationProblems(regFile(list), now), ["Reg M-B: no start date"]);
+  const again = mergeRegulations(list, [found("Reg M-B", ["x"])], startOf);
+  assert.deepEqual([again[0].end, again[1].start], ["2026-06-17", "2026-06-17"]);
+  assert.deepEqual(regulationProblems(regFile(again), now), []);
+});
+
+test("regulations: an unreadable file stops the build, and so does a history that lost its beginning", () => {
+  const dir = mkdtempSync(join(tmpdir(), "regulations-"));
+  try {
+    const path = join(dir, "regulations.json");
+    assert.equal(readRecorded(path), null);
+    for (const bad of ["", "{\"regulations\":[", "{}", "null"]) {
+      writeFileSync(path, bad);
+      assert.throws(() => readRecorded(path), bad);
+    }
+    const f = regFile(mergeRegulations([], [found("Reg M-A", ["x"])], startOf));
+    writeFileSync(path, JSON.stringify(f));
+    assert.deepEqual(readRecorded(path), f);
+  } finally { rmSync(dir, { recursive: true }); }
+  const late = mergeRegulations([], [found("Reg M-C", ["x"])], startOf);
+  assert.deepEqual(regulationProblems(regFile(late), champions(["x"], ["lifeorb"])), ["history starts at Reg M-C, not Reg M-A"]);
 });

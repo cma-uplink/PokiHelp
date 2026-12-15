@@ -125,8 +125,14 @@ export function effectProblems(f: EffectFile, d: GameData): string[] {
   return [...out, ...sizeProblem(f)];
 }
 
+/** `npm run build-effects`, or `npm run check-effects` to only test the published file against champions.json. */
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const champions: GameData = JSON.parse(readFileSync(repoPath("data/champions.json"), "utf8"));
+  if (process.argv[2] === "--check") {
+    const bad = effectProblems(JSON.parse(readFileSync(repoPath("data/effects.json"), "utf8")), champions);
+    if (bad.length) console.error(`effects.json does not fit champions.json (${bad.length}):\n` + bad.slice(0, 50).join("\n"));
+    process.exit(bad.length ? 1 : 0);
+  }
   const dex = ensureShowdown(readFileSync(repoPath("data-pipeline/showdown-version.txt"), "utf8").trim());
   const { Battle } = createRequire(`${SHOWDOWN_DIR}package.json`)("./dist/sim/index.js");
   const { effects, problems } = buildEffects(dex, Battle, champions);

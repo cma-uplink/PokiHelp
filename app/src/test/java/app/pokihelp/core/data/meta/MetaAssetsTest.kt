@@ -37,13 +37,18 @@ class MetaAssetsTest {
         }
     }
 
-    @Test fun regulationsDecodeAndEveryIdIsInTheData() {
+    @Test fun regulationsDecodeAndTheNewestListIsInTheData() {
         val f = parseRegulationFile(File("src/main/assets/meta/regulations.json").readText())
         assertEquals(emptyList<String>(), regulationProblems(f))
         assertEquals(data.regulation, f.regulations.last().name)
-        f.regulations.flatMap { listOfNotNull(it.legal, it.added, it.removed) }.forEach { l ->
+        f.regulations.last().legal.let { l ->
             l.species.forEach { assertTrue(it, it in data.speciesById) }
             l.items.forEach { assertTrue(it, it in data.itemsById) }
+        }
+        // Older lists may hold ids a later regulation removed from the data: those come with their recorded name.
+        f.regulations.forEach { r ->
+            r.legal.species.forEach { assertTrue(it, it in data.speciesById || it in f.names) }
+            r.legal.items.forEach { assertTrue(it, it in data.itemsById || it in f.names) }
         }
     }
 

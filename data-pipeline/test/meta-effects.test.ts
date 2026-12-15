@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { causedBy, removedBy } from "../src/meta/build-effects.ts";
+import { EFFECTS } from "../src/meta/effects-text.ts";
 
 test("causes are read from move data and from code, nested parts included, but not from comparisons or Fling", () => {
   assert.deepEqual([...causedBy({ status: "brn" })], ["brn"]);
@@ -17,4 +19,25 @@ test("removals: named side conditions, all terrains, thawing moves", () => {
   assert.equal(removedBy({ onHit(this: any) { this.field.clearTerrain(); } }).size, 4);
   assert.deepEqual([...removedBy({ flags: { defrost: 1 } })], ["frz"]);
   assert.deepEqual([...removedBy({ onHit(s: any) { s.sideConditions["spikes"] = 1; } })], []);
+});
+
+test("text: abilities that block a status only at times come with their condition; White Herb undoes Sticky Web", () => {
+  const listed = EFFECTS.filter((e) => e.blocks?.abilities?.includes("leafguard"));
+  assert.deepEqual(listed.map((e) => e.id), ["brn", "par", "psn", "tox", "slp", "frz"]);
+  for (const e of listed) {
+    const note = e.details.find((d) => d.includes("Leaf Guard")) ?? "";
+    for (const word of ["sun", "Hydration", "rain", "Flower Veil", "Grass types", "Healer", "Shed Skin", "chance", "Natural Cure"]) assert.ok(note.includes(word), `${e.id}: ${word}`);
+  }
+  assert.equal(EFFECTS.find((e) => e.id === "stickyweb")!.blocks!.items, "whiteherb");
+});
+
+test("workflows: published files are checked by App CI and before a data commit, never before a refresh", () => {
+  const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const [app, data, meta] = ["app", "data", "meta"].map((n) => read(`.github/workflows/${n}.yml`));
+  assert.ok(app.includes("run: npm run test:data"));
+  assert.ok(!data.includes("test:data") && !meta.includes("test:data"));
+  assert.equal(JSON.parse(read("data-pipeline/package.json")).scripts.test, "tsx --test test/*.test.ts");
+  // Runs after a failed effects build too, and the commit waits for it.
+  assert.match(data, /- id: effects_fit\n\s+if: \$\{\{ !cancelled\(\) && steps\.regulations\.outcome == 'success' \}\}\n\s+run: npm run check-effects/);
+  assert.match(data, /name: Commit if changed\n\s+if: \$\{\{ !cancelled\(\) && steps\.effects_fit\.outcome == 'success' \}\}/);
 });

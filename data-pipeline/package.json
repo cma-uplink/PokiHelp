@@ -3,11 +3,13 @@
   "version": "1.0.0",
   "scripts": {
     "test": "tsx --test test/*.test.ts",
+    "test:data": "tsx --test test/published/*.test.ts",
     "build-data": "tsx src/build.ts",
     "build-usage": "tsx src/meta/build-usage.ts",
     "build-tournaments": "tsx src/meta/build-tournaments.ts",
     "build-regulations": "tsx src/meta/build-regulations.ts",
-    "build-effects": "tsx src/meta/build-effects.ts"
+    "build-effects": "tsx src/meta/build-effects.ts",
+    "check-effects": "tsx src/meta/build-effects.ts --check"
   },
   "license": "ISC",
   "type": "module",
