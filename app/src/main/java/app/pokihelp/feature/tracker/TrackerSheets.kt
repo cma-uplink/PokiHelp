@@ -50,6 +50,10 @@ import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.ranked.FULL_DROPS_OLDEST
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
+import androidx.compose.runtime.saveable.Saver
+
+/** Keeps a chosen Pokémon across rotation and a theme change. */
+internal val RefSaver: Saver<Ref?, Any> = Saver(save = { r -> r?.let { listOf(it.mine, it.index) } }, restore = { l -> (l as List<*>).let { Ref(it[0] as Boolean, it[1] as Int) } })
 
 /** The sheet frame every log sheet uses: full height, scrolling, a title and an optional Back. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,7 +114,7 @@ private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> 
 /** A search over [names] (id to name); shows matches only once something is typed. */
 @Composable
 private fun SearchList(placeholder: String, names: List<Pair<String, String>>, onPick: (String) -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" })
     val q = normalizeForSearch(query)
     if (q.isNotEmpty()) names.filter { normalizeForSearch(it.second).contains(q) }.take(30).forEach { (id, n) -> ChoiceRow(n, null) { onPick(id) } }
@@ -127,8 +131,8 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
     val s = st.session
     val read = st.read
     val actives = activeRefs(read)
-    var who by remember { mutableStateOf<Ref?>(null) }
-    var move by remember { mutableStateOf<String?>(null) }
+    var who by rememberSaveable(stateSaver = RefSaver) { mutableStateOf<Ref?>(null) }
+    var move by rememberSaveable { mutableStateOf<String?>(null) }
     var hit by remember { mutableStateOf<HitEntry?>(null) }
     fun done(e: HitEntry, missed: Boolean = false) { log(e.event(missed)); onDismiss() }
     fun aimed(user: Ref, id: String, targets: List<Ref>) {
@@ -196,8 +200,8 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
 @Composable
 internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) {
     val s = st.session
-    var who by remember { mutableStateOf<Ref?>(null) }
-    var gone by remember { mutableStateOf(false) }
+    var who by rememberSaveable(stateSaver = RefSaver) { mutableStateOf<Ref?>(null) }
+    var gone by rememberSaveable { mutableStateOf(false) }
     val w = who
     LogSheetFrame(if (w == null) "Whose item?" else "${refName(data, s, w)}'s item", onDismiss, if (w == null) null else ({ who = null })) {
         if (w == null) { WhoRows(data, s, activeRefs(st.read)) { who = it }; return@LogSheetFrame }
@@ -207,7 +211,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
         fun pick(id: String?) { log(LoggedEvent.Item(w, id, gone = gone)); onDismiss() }
-        st.opp?.get(w.index)?.belief?.itemShares().orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p), { ItemIcon(data, it.value) }) { pick(it.value) } }
+        st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p), { ItemIcon(data, it.value) }) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
         DashedDivider()
@@ -220,12 +224,12 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
 @Composable
 internal fun AbilitySheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) {
     val s = st.session
-    var who by remember { mutableStateOf<Ref?>(null) }
+    var who by rememberSaveable(stateSaver = RefSaver) { mutableStateOf<Ref?>(null) }
     val w = who
     LogSheetFrame(if (w == null) "Whose ability?" else "${refName(data, s, w)}'s ability", onDismiss, if (w == null) null else ({ who = null })) {
         if (w == null) { WhoRows(data, s, activeRefs(st.read).filter { !it.mine }) { who = it }; return@LogSheetFrame }
         val id = s.oppPreview[w.index] ?: return@LogSheetFrame
-        val shares = st.opp?.get(w.index)?.belief?.abilityShares().orEmpty().associate { it.value to it.p }
+        val shares = st.opp?.get(w.index)?.abilityShares.orEmpty().associate { it.value to it.p }
         val ids = (listOfNotNull(data.speciesById[id]).flatMap(::abilityIds) + megaForms(data, id).flatMap(::abilityIds)).distinct()
         ids.sortedByDescending { shares[it] ?: 0.0 }.forEach { a ->
             ChoiceRow(abilityName(data, a), shares[a]?.let(::guess)) { log(LoggedEvent.Ability(w, a)); onDismiss() }
@@ -239,7 +243,7 @@ internal fun SwitchSheet(data: GameData, st: TrackerState, log: (LoggedEvent) ->
     val s = st.session
     val read = st.read
     val n = positions(s.doubles)
-    var incoming by remember { mutableStateOf<Ref?>(null) }
+    var incoming by rememberSaveable(stateSaver = RefSaver) { mutableStateOf<Ref?>(null) }
     val inc = incoming
     fun occupant(mine: Boolean, p: Int) = (if (mine) read.mine else read.theirs).indexOfFirst { it.position == p && !it.fainted }.takeIf { it >= 0 }
     fun commit(r: Ref, p: Int) { log(LoggedEvent.SwitchIn(r, p)); onDismiss() }
@@ -328,7 +332,7 @@ internal fun EndGameSheet(state: EndState, onSave: (MatchResult, String, Boolean
 /** "Paste their team": Showdown text or an open team sheet. */
 @Composable
 internal fun PasteSheet(onUse: (String) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Paste their team", onDismiss) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     Text("Showdown text or an open team sheet. Items, abilities and moves it lists count as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     PixelTextBox(text, { text = it.take(6000) }, "Their team text", "Garchomp @ Choice Scarf…", singleLine = false)
     PixelButton("Use this text", { onUse(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank())

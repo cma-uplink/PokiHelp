@@ -127,7 +127,7 @@ private fun shownSpecies(data: GameData, st: TrackerState, r: Ref): Species? {
 /** The item on a tile: mine as built, theirs as seen or guessed; null while the guesses load. */
 private fun itemOf(data: GameData, st: TrackerState, r: Ref): ItemRead? {
     val m = monNow(st, r)
-    if (!r.mine) return st.opp?.get(r.index)?.let { itemRead(data, it.belief, st.read.facts[r.index], m.itemGone) }
+    if (!r.mine) return st.opp?.get(r.index)?.let { itemRead(data, it.itemShares, st.read.facts[r.index], m.itemGone) }
     val item = st.session.slots[r.index].item
     return if (m.itemGone) ItemRead(null, "Item used up", "") else ItemRead(item, if (item == null) "No item" else guessItemName(data, item), "")
 }
@@ -144,6 +144,9 @@ internal fun widestDp(texts: List<String>, style: TextStyle): Float {
     val density = LocalDensity.current
     return remember(texts, style, measurer, density) { (texts.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0) / density.density }
 }
+
+/** The list's item column for a known empty hand. */
+private const val NO_ITEM = "None"
 
 /** HP for the list's column: their percent, or my HP, without the max unless [full] (the bar shows how much it is). */
 private fun hpShort(m: MonNow, mine: Boolean, full: Boolean) = if (mine && !full) "${m.hp}" else hpText(m, mine)
@@ -235,7 +238,8 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
     // Item and HP columns per side: yours have no percent, so their names get that room.
     val columns = listOf(false, true).associateWith { mine ->
         val side = out.filter { it.mine == mine }
-        maxOf(ITEM_ICON.value, widestDp(side.mapNotNull { itemOf(data, st, it)?.percent }, t.body)) to widestDp(side.map { hpShort(monNow(st, it), mine, full) }, t.body)
+        val items = side.mapNotNull { itemOf(data, st, it) }
+        maxOf(ITEM_ICON.value, widestDp(items.mapNotNull { it.percent } + listOfNotNull(NO_ITEM.takeIf { items.any { i -> i.id == null && !i.guessed } }), t.body)) to widestDp(side.map { hpShort(monNow(st, it), mine, full) }, t.body)
     }
     val fit = rowFit(width.value - (pad * 2 + Rhythm.item * 2).value - columns.values.maxOf { it.first + it.second }, Rhythm.item.value, wordDp)
     PixelCard {
@@ -271,8 +275,16 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
                     if (m.fainted) FaintedWord() else StatusLine(m, "Item gone".takeIf { m.itemGone })
                 }
                 Column(Modifier.width(itemWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (item != null && (item.id != null || item.guessed)) ItemIcon(data, item.id)
-                    item?.percent?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false) }
+                    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+                    when {
+                        item == null -> SkeletonBlock(Modifier.size(ITEM_ICON)) // the guesses are loading
+                        item.id == null && !item.guessed -> Text(NO_ITEM, style = t.body, color = dim, softWrap = false)
+                        else -> {
+                            ItemIcon(data, item.id)
+                            if (item.note == "seen") PixelIcon(PixelIcons.check, null) // shown in battle, not a guess
+                            item.percent?.let { Text(it, style = t.body, color = dim, softWrap = false) }
+                        }
+                    }
                 }
                 Text(hpShort(m, r.mine, fullHp), Modifier.width(hpWidth), style = t.body, textAlign = TextAlign.End, softWrap = false)
             }
@@ -395,11 +407,11 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
     if (b.sets.maxOf { it.p } < HARD_TO_READ) HonestyNote(HARD_TO_READ_TEXT)
     SubHeading("Item")
-    if (facts.itemKnown || gone) itemRead(data, b, facts, gone).let { i -> FactRow(i.name, i.note, i.id?.let { { ItemIcon(data, it) } }) }
-    else shownShares(b.itemShares()).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), share(i, w.p)) { ItemIcon(data, w.value) } }
+    if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, i.note, i.id?.let { { ItemIcon(data, it) } }) }
+    else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), share(i, w.p)) { ItemIcon(data, w.value) } }
     SubHeading("Ability")
     if (facts.ability != null) FactRow(abilityName(data, facts.ability), "seen", check)
-    else shownShares(b.abilityShares()).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), share(i, w.p)) }
+    else shownShares(opp.abilityShares).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), share(i, w.p)) }
     val speed = if (now) opp.speedNow else opp.speedBase
     SubHeading(if (now) "Speed now" else "Speed")
     FactRow(speedRangeText(speed), speedNote(speed))

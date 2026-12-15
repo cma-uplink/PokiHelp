@@ -99,6 +99,8 @@ import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /** Gates the battle tracker (P6) and its entry points. PT4 sets it to true in its last commit. */
 const val TRACKER_READY = true
@@ -155,6 +157,8 @@ fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Un
     // Each stage and game starts at its top, not where the last one was scrolled to.
     val scroll = key(s?.stage, s?.gameNumber, resume) { rememberScrollState() }
 
+    // A number still in an HP field is logged before Android may stop the app (and before rotation redraws the field).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.commitTyped() }
     Column(Modifier.fillMaxSize()) {
         if (battle) ProSwitchBar(Routes.TRACKER, onSwitchTool)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -372,7 +376,7 @@ private fun TheirRow(data: GameData, sp: Species, opp: OppRead?, facts: SeenFact
             SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
             Column(Modifier.weight(1f)) {
                 Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.cardTitle)
-                if (opp == null) SkeletonBlock(Modifier.fillMaxWidth().height(ITEM_ICON)) else ItemLine(data, itemRead(data, opp.belief, facts))
+                if (opp == null) SkeletonBlock(Modifier.fillMaxWidth().height(ITEM_ICON)) else ItemLine(data, itemRead(data, opp.itemShares, facts))
             }
         }
         PickBox(leads, "They lead with ${sp.name}", onLead)
@@ -469,10 +473,11 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, v
     val ideas by vm.ideas.collectAsStateWithLifecycle()
     val ideasOpen by vm.ideasOpen.collectAsStateWithLifecycle()
     val end by vm.endState.collectAsStateWithLifecycle()
-    var fieldOpen by rememberSaveable { mutableStateOf(false) }
-    var ending by rememberSaveable { mutableStateOf(false) }
-    var openMine by rememberSaveable { mutableStateOf(false) }
-    var openMon by rememberSaveable { mutableIntStateOf(-1) }
+    // Keyed on the battle: a sheet saved open when Android stopped the app never opens in the next one.
+    var fieldOpen by rememberSaveable(s.id) { mutableStateOf(false) }
+    var ending by rememberSaveable(s.id) { mutableStateOf(false) }
+    var openMine by rememberSaveable(s.id) { mutableStateOf(false) }
+    var openMon by rememberSaveable(s.id) { mutableIntStateOf(-1) }
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Column {

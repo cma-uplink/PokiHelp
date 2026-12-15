@@ -18,8 +18,8 @@ internal val PAIR_GAP = 2.dp
 internal val CELL_GAP = 6.dp
 /** Between two matchup cells: the 1dp line and its room on each side. */
 internal val CELL_BETWEEN = CELL_GAP * 2 + PixelLines.outline
-/** What the KO badge adds around its text: the 16dp icon, a 4dp gap and 6dp padding each side. */
-internal val KO_CHROME = 32.dp
+/** What the KO badge adds around its text: 6dp padding each side, and with its icon also the 16dp icon and a 4dp gap. */
+internal fun koChrome(icon: Boolean) = if (icon) 32.dp else 12.dp
 internal val METER_HEIGHT = 8.dp
 internal val ITEM_ICON = 24.dp
 /** The Bring / Lead columns: a 48dp target, the same width in both preview cards so they line up. */

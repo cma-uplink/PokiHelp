@@ -55,7 +55,7 @@ class TrackerLayoutTest {
         val tile = cellPx(content, columns(), Rhythm.block.value) - 2 * cardPad
         val tileBesideSprite = tile - (Dense.listSprite + Rhythm.item).value
         val cell = cellPx(card, if (asList) 1 else tileColumns(card.dp, 4, CELL_BETWEEN, scale), CELL_BETWEEN.value)
-        fun badge(t: String) = pixel(t, 12f) + KO_CHROME.value
+        fun badge(t: String, icon: Boolean = true) = body(t) + koChrome(icon).value
         /** The list's row for [names], with the widest item percent and HP. */
         fun row(names: List<String>, percent: String, hp: String): Pair<RowFit, Float> {
             val words = names.flatMap(::nameWords)
@@ -143,7 +143,8 @@ class TrackerLayoutTest {
     private val firstWords = listOf(0.0, 0.004, 0.03, 0.2, 0.5, 0.6, 0.97, 0.996, 1.0).map(::firstRead).flatMap { listOf(it.who, it.percent, it.word) }
     private val ranges = listOf("106-125%+", "212-250%+")
     private val hits = listOf("2-3 hits", "5+ hits")
-    private val badges = listOf("KO <1%", "KO >99%", "KO 100%")
+    private val badges = listOf("KO 5%", "KO 46%", "KO 100%", "KO >90%", "KO likely")
+    private val charge = "charges first"
 
     @Test fun matchupCellsNeverBreakAWordOrANumber() {
         for (s in everyWidth.filter { !it.asList }) {
@@ -151,18 +152,22 @@ class TrackerLayoutTest {
             for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", s.body(w) <= s.cell)
             for (w in firstWords) assertTrue("$w at $at", s.body(w) <= s.cell - 72f) // beside the two sprites
             for (r in ranges) assertTrue("$r at $at", s.mono(r) <= s.cell)
-            for (b in badges) assertTrue("$b at $at", s.badge(b) <= s.cell)
+            for (b in badges) assertTrue("$b at $at: ${s.badge(b, icon = false)} in ${s.cell}", s.badge(b, icon = false) <= s.cell) // the icon goes first
         }
-        // Range and outcome share a line at 411.
-        for (r in ranges) {
-            for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue(phone.mono(r) + 6f + x <= phone.cell)
-        }
+        // At 411 a usual range shares its line with any outcome, icon and all; a very wide one puts it underneath.
+        for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue("$x", phone.mono("67-80%+") + 6f + x <= phone.cell)
     }
 
     @Test fun theTableHoldsEveryNumberOnSmallPhones() = listOf(small, mid).forEach { small ->
         val col = tableColumn(small.card)
         for (r in ranges) assertTrue("$r: ${small.mono(r)} in $col", small.mono(r) <= col)
-        for (x in hits.map(small::body) + badges.map(small::badge) + listOf("You hit", "Foe hits").map(small::body)) assertTrue("$x in $col", x <= col)
+        // The KO percent is body text; its icon goes first when it doesn't fit (I7).
+        for (x in hits.map(small::body) + badges.map { small.badge(it, icon = false) } + (listOf("You hit", "Foe hits") + charge.split(' ')).map(small::body)) assertTrue("$x in $col", x <= col)
+    }
+
+    @Test fun theKoBadgeKeepsItsIconWhereThereIsRoom() {
+        for (b in badges) assertTrue(b, phone.badge(b) <= phone.cell)
+        assertFalse(badges.all { small.badge(it) <= tableColumn(small.card) }) // 320dp at 1.3: some drop it
     }
 
     // ---------- Preview ----------

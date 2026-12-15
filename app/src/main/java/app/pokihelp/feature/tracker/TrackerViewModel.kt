@@ -57,9 +57,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
+import app.pokihelp.core.domain.pro.Weighted
+import app.pokihelp.core.domain.pro.itemShares
+import app.pokihelp.core.domain.pro.abilityShares
 
 /** One of theirs: the belief, whether the current game's logs stopped fitting, and its Speed now and with no boosts. */
-data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange)
+data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange) {
+    // Grouping up to 1,000 sets is too slow for every redraw: once per belief.
+    val itemShares: List<Weighted<String?>> by lazy { belief.itemShares() }
+    val abilityShares: List<Weighted<String>> by lazy { belief.abilityShares() }
+}
 
 /** The session and its replay, worked out at once on every change (cheap and pure); [read] is null when the log can't be replayed. */
 class Current(val session: TrackerSession, val read: TrackerRead?)

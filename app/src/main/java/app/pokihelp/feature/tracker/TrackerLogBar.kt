@@ -56,8 +56,8 @@ internal fun iconOf(a: LogAction?): ImageVector = when (a) {
 /** The log bar (spec 8.4), above the gesture inset: one row of equal tiles with whole words; what doesn't fit is behind "More" ([logBarFit]). */
 @Composable
 internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
-    var sheet by rememberSaveable { mutableStateOf<LogSheet?>(null) }
-    var more by rememberSaveable { mutableStateOf(emptyList<LogAction>()) }
+    var sheet by rememberSaveable(st.session.id) { mutableStateOf<LogSheet?>(null) }
+    var more by rememberSaveable(st.session.id) { mutableStateOf(emptyList<LogAction>()) }
     fun act(a: LogAction?) {
         if (a == LogAction.NEXT) { vm.onNextTurn(); return }
         if (a == LogAction.UNDO) { vm.onUndo(); return }

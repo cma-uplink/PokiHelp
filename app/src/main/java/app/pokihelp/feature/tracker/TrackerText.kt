@@ -78,10 +78,13 @@ data class ItemRead(val id: String?, val name: String, val note: String, val gue
     val percent: String? get() = if (guessed) note.substringBefore(' ') else null
 }
 
-fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
+fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = itemRead(data, belief.itemShares(), facts, gone)
+
+/** [itemRead] from item shares worked out already ([OppRead.itemShares]). */
+fun itemRead(data: GameData, shares: List<Weighted<String?>>, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
     facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
     gone -> ItemRead(null, "Item gone", "not seen")
-    else -> belief.itemShares().first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true) }
+    else -> shares.first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true) }
 }
 
 /** The guesses worth listing: 5% or more, at most [max], always the first. */
