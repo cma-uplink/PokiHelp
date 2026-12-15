@@ -249,7 +249,7 @@ fun MatchLogContent(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
-                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = listOf("Track"))
+                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = ProIcons.tracker, shorter = listOf("Track"))
                     }
                 }
             }

@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +64,7 @@ private fun SuggestSheet(
     onDismiss: () -> Unit, onOpenCollection: () -> Unit, onAdd: (Suggestion) -> Unit,
 ) {
     val load by remember(vm) { vm.gaps() }.collectAsStateWithLifecycle(Load.Loading)
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Text(
             "Suggested for slot ${index + 1}", Modifier.padding(horizontal = screenPadding()).semantics { heading() },
             style = MaterialTheme.pokiType.title,
