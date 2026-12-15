@@ -6,6 +6,7 @@ import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.badgeText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -28,12 +29,47 @@ class CompareLogicTest {
     @Test fun aDifferentKoDecidesTheVerdict() {
         val two = KoResult(2, 1.0)
         val three = KoResult(3, 1.0)
-        assertEquals("A KOs faster: 2HKO vs 3HKO" to CompareWinner.A, verdict(column("A", 500, 600, two), column("B", 700, 800, three)))
+        assertEquals("A KOs faster: 2HKO vs 3HKO" to CompareWinner.A, verdict(column("A", 500, 600, two), column("B", 400, 450, three)))
         assertEquals("B KOs faster: 2HKO vs no KO" to CompareWinner.B, verdict(column("A", 10, 20, null), column("B", 500, 600, two)))
         assertEquals(
             "B is likelier to KO: 62.5% 2HKO vs 7.8% 2HKO" to CompareWinner.B,
             verdict(column("A", 465, 554, KoResult(2, 0.078)), column("B", 480, 570, KoResult(2, 0.625))),
         )
+    }
+
+    @Test fun sitrusExplainsAWeakerHitWithTheBetterKo() {
+        // The owner's case: Choice Band hits harder, but always drops Incineroar to Sitrus range; Life Orb's low rolls don't.
+        val v = view(d.attacker.copy(item = "choiceband"))
+        assertEquals("7.8% 2HKO" to "3.5% 2HKO", v.a.badge to v.b.badge)
+        assertEquals("B hits harder, but A is likelier to KO in 2: Sitrus Berry always heals after B's first hit, but not always after A's.", v.verdict.text)
+        assertEquals(CompareWinner.SAME, v.verdict.winner)
+        // Swapped, the letters follow.
+        val swapped = compareView(data, d.copy(compare = d.attacker.copy(item = "choiceband")))!!
+        assertEquals("A hits harder, but B is likelier to KO in 2: Sitrus Berry always heals after A's first hit, but not always after B's.", swapped.verdict.text)
+        // Without the berry the two agree.
+        val bare = view(d.attacker.copy(item = "choiceband"), d.copy(defender = d.defender.copy(item = null)))
+        assertFalse(bare.verdict.text, "but" in bare.verdict.text)
+        assertEquals(CompareWinner.B, bare.verdict.winner)
+    }
+
+    @Test fun sashAndHitCountsExplainAConflict() {
+        fun col(label: String, rolls: List<Int>, counts: Map<Int, Double> = mapOf(rolls.size to 1.0), sash: Boolean = false, sturdy: Boolean = false): CompareColumn {
+            val base = column(label, 10, 10, null)
+            val hits = rolls.map { base.damage.hits.first().copy(rolls = List(16) { _ -> it }) }
+            val dmg = base.damage.copy(hits = hits, later = hits, counts = counts, startHp = 1000, sash = sash, sturdy = sturdy)
+            val ko = koOf(dmg, false)
+            return base.copy(damage = dmg, ko = ko, badge = badgeText(ko))
+        }
+        assertEquals("B hits harder, but A can KO in 1: Focus Sash survives B's hit at 1 HP, and A hits more than once.", compareVerdict(col("A", listOf(600, 600), sash = true), col("B", listOf(1300), sash = true)).text)
+        assertEquals("B hits harder, but A can KO in 1: Sturdy survives B's hit at 1 HP, and A hits more than once.", compareVerdict(col("A", listOf(600, 600), sturdy = true), col("B", listOf(1300), sturdy = true)).text)
+        val many = col("A", List(5) { 210 }, mapOf(2 to 0.35, 3 to 0.35, 4 to 0.15, 5 to 0.15))
+        assertEquals("B hits harder on average, but A can KO in 1: A can land up to 5 hits.", compareVerdict(many, col("B", listOf(800))).text)
+    }
+
+    @Test fun aConflictWithNoShownCauseJustStatesBothFacts() {
+        val two = KoResult(2, 1.0)
+        assertEquals("B hits harder, but A can KO in 2." to CompareWinner.SAME, verdict(column("A", 500, 600, two), column("B", 700, 800, KoResult(3, 1.0))))
+        assertEquals("B hits harder, but A is likelier to KO in 2." to CompareWinner.SAME, verdict(column("A", 500, 600, KoResult(2, 0.5)), column("B", 700, 800, KoResult(2, 0.2))))
     }
 
     @Test fun sameKoComparesTheDamage() {

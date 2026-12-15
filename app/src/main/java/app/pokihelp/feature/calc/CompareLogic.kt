@@ -26,7 +26,7 @@ data class CompareColumn(
     val kind: VerdictKind,
 )
 
-/** Which side the verdict favours; SAME draws a neutral icon. */
+/** Which side the verdict favours; SAME (equal, or one hits harder while the other is likelier to KO) draws a neutral icon. */
 enum class CompareWinner { A, B, SAME }
 
 data class CompareVerdict(val text: String, val winner: CompareWinner)
@@ -67,29 +67,75 @@ private fun koOrder(x: KoResult?, y: KoResult?): Int = when {
     else -> -x.chance.compareTo(y.chance)
 }
 
+/** B's damage against A's: who does more, by how much, and whether that holds only [onAverage] (the ranges cross). */
+private data class DamageGap(val winner: CompareWinner, val gap: String, val onAverage: Boolean)
+
+private fun damageGap(a: MoveDamage, b: MoveDamage): DamageGap {
+    val lo = b.minPercent - a.minPercent
+    val hi = b.maxPercent - a.maxPercent
+    val mean = (lo + hi) / 2
+    // Two moves with different roll widths: B can be ahead at one end and behind at the other, so the average decides.
+    val crossed = lo * hi < 0
+    val same = if (crossed) Math.abs(mean) < 0.05 else Math.abs(lo) < 0.05 && Math.abs(hi) < 0.05 // under the 0.1% shown
+    if (same) return DamageGap(CompareWinner.SAME, "", crossed)
+    val (x, y) = listOf(Math.abs(lo), Math.abs(hi)).sorted()
+    val gap = if (crossed) "${one(Math.abs(mean))}%" else if (one(x) == one(y)) "${one(x)}%" else "${one(x)}–${one(y)}%"
+    return DamageGap(if (mean > 0) CompareWinner.B else CompareWinner.A, gap, crossed)
+}
+
 /**
  * The plain-words verdict. A different KO wins over damage: "A KOs faster: 2HKO vs 3HKO", "B is likelier to KO: 62.5% 2HKO
  * vs 7.8% 2HKO". Else damage: "B hits harder: 4.5–5.0% more damage" (the gap at the low and high roll), or "Same damage".
+ * When one side hits harder and the other has the better KO, it says both, and why when the calc shows it ([conflictReason]).
+ * [sitrus]: the defender holds a Sitrus Berry.
  */
-fun compareVerdict(a: CompareColumn, b: CompareColumn): CompareVerdict {
+fun compareVerdict(a: CompareColumn, b: CompareColumn, sitrus: Boolean = false): CompareVerdict {
+    val damage = damageGap(a.damage, b.damage)
+    val average = if (damage.onAverage) " on average" else ""
     val order = koOrder(a.ko, b.ko)
     if (order != 0 && koWords(a.ko) != koWords(b.ko)) {
         val (win, lose) = if (order < 0) a to b else b to a
-        val faster = win.ko?.hits != lose.ko?.hits
-        val text = "${win.label} ${if (faster) "KOs faster" else "is likelier to KO"}: ${koWords(win.ko)} vs ${koWords(lose.ko)}"
-        return CompareVerdict(text, if (order < 0) CompareWinner.A else CompareWinner.B)
+        val winner = if (order < 0) CompareWinner.A else CompareWinner.B
+        val ko = win.ko!! // the better KO always exists
+        val sameHits = ko.hits == lose.ko?.hits
+        if (damage.winner != CompareWinner.SAME && damage.winner != winner) {
+            val better = if (sameHits) "is likelier to KO in ${ko.hits}" else "can KO in ${ko.hits}"
+            val why = conflictReason(win, lose, sitrus)?.let { ": $it" }.orEmpty()
+            return CompareVerdict("${lose.label} hits harder$average, but ${win.label} $better$why.", CompareWinner.SAME)
+        }
+        return CompareVerdict("${win.label} ${if (sameHits) "is likelier to KO" else "KOs faster"}: ${koWords(win.ko)} vs ${koWords(lose.ko)}", winner)
     }
-    val lo = b.damage.minPercent - a.damage.minPercent
-    val hi = b.damage.maxPercent - a.damage.maxPercent
-    if (Math.abs(lo) < 0.05 && Math.abs(hi) < 0.05) return CompareVerdict("Same damage", CompareWinner.SAME) // under the 0.1% shown
-    val mean = (lo + hi) / 2
-    // Two moves with different roll widths: B can be ahead at one end and behind at the other, so the average decides.
-    if (lo * hi < 0) return if (Math.abs(mean) < 0.05) CompareVerdict("Same damage on average", CompareWinner.SAME)
-        else CompareVerdict("${if (mean > 0) "B" else "A"} hits harder: ${one(Math.abs(mean))}% more damage on average", if (mean > 0) CompareWinner.B else CompareWinner.A)
-    val bHarder = mean > 0
-    val (x, y) = listOf(Math.abs(lo), Math.abs(hi)).sorted()
-    val gap = if (one(x) == one(y)) "${one(x)}%" else "${one(x)}–${one(y)}%"
-    return CompareVerdict("${if (bHarder) "B" else "A"} hits harder: $gap more damage", if (bHarder) CompareWinner.B else CompareWinner.A)
+    if (damage.winner == CompareWinner.SAME) return CompareVerdict("Same damage$average", CompareWinner.SAME)
+    return CompareVerdict("${damage.winner.name} hits harder: ${damage.gap} more damage$average", damage.winner)
+}
+
+/** Chance that a one-hit move's first use leaves the target alive at half HP or less, where it eats its Sitrus Berry. */
+private fun sitrusChance(d: MoveDamage): Double = d.rolls.count { d.startHp - it in 1..d.defenderHp / 2 } / d.rolls.size.toDouble()
+
+/**
+ * Why [ko] has the better KO though [harder] does more damage; null when the calc can't show it. A cause is named only when
+ * taking it away also takes [ko]'s lead away: Sturdy or Focus Sash, the Sitrus Berry, or the extra hits of a 2–5 hit move.
+ */
+private fun conflictReason(ko: CompareColumn, harder: CompareColumn, sitrus: Boolean): String? {
+    fun explains(k: MoveDamage, h: MoveDamage, berry: Boolean) = koOrder(koOf(k, berry), koOf(h, berry)) >= 0
+    val k = ko.damage
+    val h = harder.damage
+    if (h.holdsOn && !k.holdsOn && explains(k.copy(sturdy = false, sash = false), h.copy(sturdy = false, sash = false), sitrus)) {
+        val what = if (h.sturdy) "Sturdy" else "Focus Sash"
+        return "$what survives ${harder.label}'s hit at 1 HP" + if (k.hits.size > 1) ", and ${ko.label} hits more than once" else ""
+    }
+    if (sitrus && k.hits.size == 1 && h.hits.size == 1 && explains(k, h, false)) {
+        val mine = sitrusChance(k)
+        val theirs = sitrusChance(h)
+        if (theirs > mine) return when {
+            mine == 0.0 -> "Sitrus Berry heals after ${harder.label}'s first hit, not after ${ko.label}'s"
+            theirs == 1.0 -> "Sitrus Berry always heals after ${harder.label}'s first hit, but not always after ${ko.label}'s"
+            else -> "Sitrus Berry heals more often after ${harder.label}'s first hit"
+        }
+    }
+    val fewest = k.counts.keys.min()
+    if (k.counts.size > 1 && explains(k.copy(counts = mapOf(fewest to 1.0)), h, sitrus)) return "${ko.label} can land up to ${k.hits.size} hits"
+    return null
 }
 
 private fun natureCell(n: Nature) = DiffCell(n.displayName, nature = n)
@@ -146,7 +192,7 @@ fun compareView(data: GameData, inputs: CalcInputs): CompareView? {
     val b = column("B", inputs.attacker)
     val defender = data.speciesById.getValue(inputs.defender.speciesId)
     return CompareView(
-        defender, a, b, compareVerdict(a, b), compareRows(data, pinned, inputs.attacker),
+        defender, a, b, compareVerdict(a, b, sitrus), compareRows(data, pinned, inputs.attacker),
         compareSpeed(data, inputs, pinned, inputs.attacker, defender.name),
     )
 }
