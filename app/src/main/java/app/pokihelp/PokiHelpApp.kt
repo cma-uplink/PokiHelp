@@ -13,6 +13,7 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
         private set
 
     private var resumedCount = 0
+    private var startedCount = 0
     val isInForeground: Boolean get() = resumedCount > 0
 
     override fun onCreate() {
@@ -22,8 +23,8 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
             override fun onActivityResumed(activity: Activity) { resumedCount++ }
             override fun onActivityPaused(activity: Activity) { resumedCount-- }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-            override fun onActivityStarted(activity: Activity) = Unit
-            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivityStarted(activity: Activity) { container.appOpen.value = ++startedCount > 0 }
+            override fun onActivityStopped(activity: Activity) { container.appOpen.value = --startedCount > 0 }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) = Unit
         })

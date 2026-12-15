@@ -12,6 +12,7 @@ import android.graphics.pdf.PdfDocument
 import app.pokihelp.R
 import app.pokihelp.core.data.sprites.SpriteSet
 import app.pokihelp.core.data.sprites.SpriteStore
+import app.pokihelp.core.designsystem.components.opaqueBounds
 import java.io.OutputStream
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -51,21 +52,6 @@ class SpriteArt(val bitmap: Bitmap, val w: Int, val h: Int, val pixel: Boolean)
 
 /** Pixel sprites are enlarged until the long side is about this many pixels (about 1 MB each). */
 private const val SPRITE_UPSCALE_PX = 512
-
-/** The opaque bounding box, so the Pokémon fills its box instead of the sprite's empty margin; null when fully clear. */
-private fun opaqueBounds(b: Bitmap): Rect? {
-    val w = b.width
-    val h = b.height
-    val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
-    var l = w; var t = h; var r = -1; var bt = -1
-    for (y in 0 until h) for (x in 0 until w) if (px[y * w + x] ushr 24 != 0) {
-        if (x < l) l = x
-        if (x > r) r = x
-        if (y < t) t = y
-        if (y > bt) bt = y
-    }
-    return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
-}
 
 /** The saved file of [set] decoded, cropped and (pixel art) enlarged; null when missing, unreadable or fully clear. */
 private fun spriteArt(store: SpriteStore, set: SpriteSet, id: String): SpriteArt? {
