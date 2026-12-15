@@ -81,7 +81,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Gates the team sheet (P10) and its entry points. PT9 sets it to true in its last commit. */
-const val SHEET_READY = false
+const val SHEET_READY = true
 
 private const val PLAYER_MAX_CHARS = 40
 const val SAVE_FAILED = "Couldn't save the file."
@@ -148,7 +148,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 }
             }
             busy = false
-            snackbar.showSnackbar(if (ok) "Saved ${sheetFileName(d.teamName, ext)}" else SAVE_FAILED)
+            snackbar.showSnackbar(if (!ok) SAVE_FAILED else if (ext == "pdf") "Team sheet saved" else "Image saved")
         }
     }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { save(it, "pdf", writePdf) }

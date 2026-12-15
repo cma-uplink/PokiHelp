@@ -4,6 +4,7 @@
 - Real meta data: usage from the Showdown ladder (Smogon stats) and top teams from recent Limitless tournaments, refreshed every week. Tournament Stat Points are a guess and are marked as one.
 - Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
 - The team brain uses the real meta data: Battle plan ("Load a meta team"), Meta check and the team grade use top tournament teams (marked Tournament), and a team's Meta threats card lists the most used Pokémon on the Showdown ladder (marked Smogon). Each label follows where its data comes from.
+- Team sheet: print a team as a tournament-style team list (open sheet, or full with nature and Stat Points), with an optional cheat sheet page of speed tiers and key calcs against the most used Pokémon. Save it as a PDF, save page 1 as a picture or share it. Open it from a team's Pro tools card or the Pro tools hub.
 
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
