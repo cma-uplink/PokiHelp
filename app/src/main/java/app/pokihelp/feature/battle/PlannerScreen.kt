@@ -1,5 +1,9 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.data.meta.theirBuildsLine
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -96,9 +100,10 @@ fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
 @Composable
 fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerActions, roster: List<Species>, modifier: Modifier = Modifier) {
     var picking by rememberSaveable { mutableIntStateOf(-1) }
+    var loading by rememberSaveable { mutableStateOf(false) }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (state.teams.isEmpty()) {
             EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
@@ -113,10 +118,11 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
         ) {
             OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
             val source = LocalMetaSource.current
-            SubHeading("Load a meta team")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                state.metaTeams.forEachIndexed { i, t -> PixelFilterChip(if (source.isSample) "${t.name} · Sample" else t.name, state.loadedSample == i, { actions.onLoadSample(i) }) }
-            }
+            fun metaName(i: Int) = state.metaTeams[i].name + if (source.isSample) " · Sample" else ""
+            if (state.metaTeams.isNotEmpty()) PickerField("Meta team", state.loadedSample?.takeIf { it in state.metaTeams.indices }?.let(::metaName) ?: "Load one", { loading = true })
+            if (loading) ActionSheet("Load a meta team", state.metaTeams.indices.map { i ->
+                choiceAction(metaName(i), state.loadedSample == i) { actions.onLoadSample(i) }
+            }) { loading = false }
             Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         state.message?.let { ReasonLine(Reason("planner:message", it)) }
@@ -142,16 +148,16 @@ private val TILE_MIN_ONE_ROW = 52.dp
 private val TILE_GAP = 6.dp
 
 /**
- * Six tiles: one row when each still gets 52dp or more (a 411dp phone gives 55dp), else two rows of three 56dp tiles
- * (320dp phones). Tap chooses; long-press clears.
+ * Six tiles: one row when each still gets 52dp or more (a 411dp phone gives 55dp), else two rows of three tiles that
+ * fill the card (320dp phones). Tap chooses; long-press clears.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OpponentTiles(data: GameData, opponents: List<TeamSlot>, onPick: (Int) -> Unit, onClear: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val oneRow = ((maxWidth - TILE_GAP * 5) / 6).coerceAtMost(TILE)
-        val (perRow, tile) = if (oneRow >= TILE_MIN_ONE_ROW) 6 to oneRow else 3 to TILE
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(TILE_GAP), maxItemsInEachRow = perRow) {
+        val (perRow, tile) = if (oneRow >= TILE_MIN_ONE_ROW) 6 to oneRow else 3 to (maxWidth - TILE_GAP * 2) / 3
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TILE_GAP), verticalArrangement = Arrangement.spacedBy(Rhythm.item), maxItemsInEachRow = perRow) {
             opponents.forEachIndexed { i, slot -> OpponentTile(data, i, slot, tile, { onPick(i) }, { onClear(i) }) }
         }
     }
@@ -159,13 +165,13 @@ private fun OpponentTiles(data: GameData, opponents: List<TeamSlot>, onPick: (In
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, size: Dp, onPick: () -> Unit, onClear: () -> Unit) {
+private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, onPick: () -> Unit, onClear: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val sp = slot.speciesId?.let(data.speciesById::get)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     PixelSurface(
-        Modifier.size(size)
+        Modifier.size(width, minOf(width, TILE))
             .combinedClickable(
                 interaction, null, role = Role.Button,
                 onClickLabel = if (sp == null) "Choose" else "Change",

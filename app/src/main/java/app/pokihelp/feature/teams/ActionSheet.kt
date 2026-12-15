@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.art.PixelIcons
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,8 +27,14 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 
-/** One row of an [ActionSheet]: icon, label and an optional one-line explanation. */
-class SheetAction(val label: String, val icon: ImageVector, val detail: String? = null, val onClick: () -> Unit)
+/** One row of an [ActionSheet]: icon, label and an optional one-line explanation; [selected] when the rows are choices. */
+class SheetAction(val label: String, val icon: ImageVector, val detail: String?, val selected: Boolean?, val onClick: () -> Unit) {
+    constructor(label: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) : this(label, icon, detail, null, onClick)
+}
+
+/** A row of a pick-one sheet: a check and the selected state on the current choice, else [icon]. */
+internal fun choiceAction(label: String, selected: Boolean, icon: ImageVector = PixelIcons.teams, detail: String? = null, onClick: () -> Unit) =
+    SheetAction(label, if (selected) PixelIcons.check else icon, detail, selected, onClick)
 
 /** A titled list of full-width actions; choosing one closes the sheet first, so the action may open a sheet of its own. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,7 +45,7 @@ internal fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: (
         actions.forEachIndexed { i, a ->
             if (i > 0) DashedDivider()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onDismiss(); a.onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { a.selected?.let { selected = it } }.clickable(role = Role.Button) { onDismiss(); a.onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 PixelIcon(a.icon, null)

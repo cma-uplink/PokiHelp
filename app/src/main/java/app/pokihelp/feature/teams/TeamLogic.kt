@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
@@ -82,3 +83,20 @@ fun slotToCalcSide(data: GameData, slot: TeamSlot): Side? {
         moveId = slot.moves.firstOrNull { it in supported } ?: defaultMoveId(data, species),
     )
 }
+
+private val STANDINGS = Regex("https://play\\.limitlesstcg\\.com/tournament/\\w+/standings")
+
+/** A team note as shown: the [text] to edit and the tournament [link] it carries, which is a button instead of a long address. */
+data class TeamNote(val text: String, val link: String?)
+
+/** Takes the standings link out of [note]: its own last line ([noteWithLink]), or inside the sentence in teams copied before that. */
+fun splitNote(note: String): TeamNote {
+    val link = STANDINGS.find(note)?.value?.let(::safeLink) ?: return TeamNote(note, null)
+    if (note == link) return TeamNote("", link)
+    if (note.endsWith("\n$link")) return TeamNote(note.dropLast(link.length + 1), link)
+    return TeamNote(note.replaceFirst(": $link.", ".").replaceFirst(link, ""), link)
+}
+
+/** The stored note: [text], cut to fit, with [link] kept whole on a last line of its own. */
+fun noteWithLink(text: String, link: String?): String =
+    if (link == null) text.take(NOTE_MAX_CHARS) else text.take(NOTE_MAX_CHARS - link.length - 1) + "\n" + link
