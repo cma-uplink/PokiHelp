@@ -183,6 +183,19 @@ import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.widthClassFor
 
 object Routes {
@@ -768,16 +781,17 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-internal data class TopBarFit(val showSearch: Boolean, val showTitle: Boolean)
-
-/** Space priority, all in dp: drop search first, then the title steps 24sp to 16sp (PixelTopAppBar does the step), and only then is it hidden. */
-internal fun topBarFit(width: Float, core: Float, search: Float, title24Room: Float, title16Room: Float): TopBarFit {
-    if (width >= core + search + title24Room) return TopBarFit(showSearch = true, showTitle = true)
-    val title = width >= core + title16Room
-    return TopBarFit(showSearch = !title && width >= core + search, showTitle = title) // search returns only once the title is gone
-}
+/**
+ * Whether the tab's top bar has room for everything (all in dp): [title], search, the format toggle, the regulation and
+ * Settings ([full], without the title). Without it the bar keeps the title and two actions, one control for format and
+ * regulation and Settings, so it never loses the title and never fills up. Search is then Home's search field.
+ */
+internal fun topBarShowsAll(width: Float, title: Float, full: Float): Boolean = width >= title + full
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
+
+/** "2v2 · M-D", or only the format while the game data loads. */
+internal fun battleSetupLabel(format: BattleFormat, regulation: String?): String = listOfNotNull(FORMAT_TOGGLE[format.ordinal].first, regulation).joinToString(" · ")
 
 @Composable
 private fun MainTopBar(
@@ -788,56 +802,110 @@ private fun MainTopBar(
     val type = MaterialTheme.pokiType
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
+    var setupOpen by rememberSaveable { mutableStateOf(false) }
     fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
+    val pad = screenPadding()
+    val tileInset = (48.dp - Dense.iconTile) / 2 // a 36dp tile centred in its 48dp target
+    val gap = Spacing.xs // between targets: 10 to 16dp between what is seen
     BoxWithConstraints {
-        // Measured fit, narrowest first to go: the title (the nav already names the tab), then search (Home keeps its search bar).
-        val chip = regulation?.let { 10.dp + maxOf(48.dp, textWidth(it, type.label) + 20.dp) } ?: 0.dp
-        val profile = 44.dp
-        val endSpacer = 16.dp
-        val actionsEndPadding = 4.dp // M3 TopAppBar actions row end padding
-        val core = 116.dp + chip + 10.dp + profile + endSpacer + actionsEndPadding // format toggle, regulation chip, profile, end
-        val search = if (showSearch) 48.dp + 10.dp else 0.dp // Home has its own search bar, so the shell action goes
-        val fit = topBarFit(
-            maxWidth.value, core.value, search.value,
-            (16.dp + textWidth(title, type.titleSteps[0]) + 16.dp).value, (16.dp + textWidth(title, type.titleSteps[1]) + 16.dp).value,
+        val chip = regulation?.let { gap + maxOf(48.dp, textWidth(it, type.label) + 20.dp) } ?: 0.dp
+        val search = if (showSearch) 48.dp + gap else 0.dp // Home has its own search bar, so the shell action goes
+        val showAll = topBarShowsAll(
+            maxWidth.value, (pad + textWidth(title, type.title) + 16.dp).value,
+            (search + FORMAT_WIDTH + chip + gap + 48.dp + pad - tileInset).value,
         )
-        val searchShown = showSearch && fit.showSearch
-        val showTitle = fit.showTitle
         PixelTopAppBar(
-            title = if (showTitle) title else null,
+            title = title,
             actions = {
-                if (searchShown) {
-                    PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
-                    Spacer(Modifier.width(10.dp))
+                if (showAll) {
+                    if (showSearch) {
+                        PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
+                        Spacer(Modifier.width(gap))
+                    }
+                    FormatToggle(format, onFormat, Modifier.width(FORMAT_WIDTH))
+                    if (regulation != null) {
+                        Spacer(Modifier.width(gap))
+                        PixelSurface(
+                            Modifier.semantics { onClick(label = "Open regulation") { onRegulation(); true } },
+                            shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
+                            shadow = 2.dp, onClick = onRegulation, tileHeight = Dense.iconTile,
+                        ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
+                    }
+                } else PixelSurface(
+                    Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = "Battle format and regulation: " + listOfNotNull(FORMAT_TOGGLE[format.ordinal].second, regulation).joinToString(", ")
+                    },
+                    shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
+                    shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = Dense.iconTile,
+                ) {
+                    Row(
+                        Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PixelText(battleSetupLabel(format, regulation), Modifier.clearAndSetSemantics {})
+                        PixelIcon(PixelIcons.chevronDown, null)
+                    }
                 }
-                SegmentedControl(
-                    FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.width(116.dp),
-                    showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
-                    allowStack = false, // stacking would make the top bar ~100dp tall at large font scale
-                )
-                if (regulation != null) {
-                    Spacer(Modifier.width(10.dp))
-                    PixelSurface(
-                        Modifier.heightIn(min = 44.dp).semantics { onClick(label = "Open regulation") { onRegulation(); true } },
-                        shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
-                        shadow = 2.dp, onClick = onRegulation,
-                    ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
-                }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(gap))
                 // Profile button: Bitto at 1x; it opens Settings as before.
                 PixelSurface(
-                    Modifier.size(profile).semantics { contentDescription = "Settings" }, shape = PixelShapes.c4,
-                    color = c.tertiaryContainer, shadow = 2.dp, onClick = onSettings,
+                    Modifier.semantics { contentDescription = "Settings" }, shape = PixelShapes.c4, color = c.tertiaryContainer,
+                    shadow = 2.dp, onClick = onSettings, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
                 ) { PixelImage(Bitto.idle, 24.dp, null, Modifier.align(Alignment.Center)) }
-                Spacer(Modifier.width(endSpacer))
+                // The tile's edge lines up with the content below (M3 adds 4dp of its own).
+                Spacer(Modifier.width((pad - tileInset - 4.dp).coerceAtLeast(0.dp)))
             },
         )
+    }
+    if (setupOpen) BattleSetupSheet(format, regulation, onFormat, { setupOpen = false; onRegulation() }) { setupOpen = false }
+}
+
+private val FORMAT_WIDTH = 116.dp
+
+@Composable
+private fun FormatToggle(format: BattleFormat, onFormat: (BattleFormat) -> Unit, modifier: Modifier) = SegmentedControl(
+    FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, modifier,
+    showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
+    allowStack = false, // stacking would make the top bar ~100dp tall at large font scale
+)
+
+/** The narrow top bar's one battle control, opened: the format to choose, and the regulation's own page. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BattleSetupSheet(format: BattleFormat, regulation: String?, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onDismiss: () -> Unit) =
+    PixelBottomSheet(onDismiss) { BattleSetup(format, regulation, onFormat, onRegulation) }
+
+@Composable
+private fun BattleSetup(format: BattleFormat, regulation: String?, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Text("Battle format", Modifier.semantics { heading() }.padding(bottom = Rhythm.header), style = t.title)
+        SegmentedControl(
+            FORMAT_TOGGLE.map { "${it.first} ${it.second}" }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, Modifier.fillMaxWidth(),
+            contentDescriptions = FORMAT_TOGGLE.map { it.second },
+        )
+        if (regulation != null) {
+            Text("Regulation", Modifier.semantics { heading() }.padding(top = Rhythm.section, bottom = Rhythm.header), style = t.title)
+            PixelSurface(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onRegulation,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = Rhythm.block, vertical = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Rhythm.block),
+                ) {
+                    VoxelIcon(VoxelIcons.regulation, null)
+                    Text("$regulation rules and schedule", Modifier.weight(1f), style = t.bodyLarge)
+                    PixelIcon(PixelIcons.chevronRight, null)
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun SubTopBar(title: String, icon: ImageVector, onBack: () -> Unit) {
-    PixelTopAppBar(title, titleIcon = icon, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = 12.dp)) })
+    PixelTopAppBar(title, titleIcon = icon, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =
@@ -854,5 +922,9 @@ private fun SubTopBar(title: String, icon: ImageVector, onBack: () -> Unit) {
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 3, {}) } }
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun TopBarNarrowLargeText() =
     PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}) } }
+@Preview(showBackground = true, widthDp = 411) @Composable private fun TopBarRegular() =
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Teams", BattleFormat.DOUBLES, "M-D", {}, true, {}, {}, {}) } }
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun BattleSetupNarrow() =
+    PokiHelpTheme(darkTheme = false) { Surface { BattleSetup(BattleFormat.DOUBLES, "M-D", {}, {}) } }
 @Preview(showBackground = true, heightDp = 480) @Composable private fun NavRailLight() =
     PokiHelpTheme(darkTheme = false) { Surface { Row { PixelNavigationRail(navItems, 1, {}) } } }

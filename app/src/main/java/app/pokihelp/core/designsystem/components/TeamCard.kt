@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -54,7 +55,8 @@ fun TeamCard(
         verticalArrangement = Arrangement.spacedBy(Dense.cardGap),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(name, if (trailing != null) Modifier.weight(1f) else Modifier, style = MaterialTheme.pokiType.cardTitle)
+            // At most two lines, so cards side by side stay alike; the card speaks the full name.
+            Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (score != null) Text(score.toString(), style = MaterialTheme.pokiType.number22)
             trailing?.invoke()
         }
