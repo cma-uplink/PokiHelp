@@ -18,7 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -37,7 +37,7 @@ class EditorBrainViewModelTest {
     private val stub = StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))
 
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private fun team(vararg ids: String) = teamOf(*ids.map { TeamSlot(speciesId = it) }.toTypedArray()).slots
 
