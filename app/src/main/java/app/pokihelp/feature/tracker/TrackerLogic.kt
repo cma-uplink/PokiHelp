@@ -157,7 +157,8 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         val field = mutableMapOf<FieldKey, FieldEntry>()
         val appeared = linkedSetOf<Int>()
         var turn = 1
-        var movesThisTurn = 0
+        /** Slots with nobody standing when this turn began (by side): whoever fills one came in before the turn, so it acts this turn. */
+        val openSlots = mutableSetOf<Pair<Boolean, Int>>()
         var megaThisTurn = emptyMap<Ref, String>()
 
         fun side(mine: Boolean) = if (mine) this.mine else theirs
@@ -168,8 +169,8 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         fun enter(r: Ref, position: Int) {
             val list = side(r.mine)
             for (i in list.indices) if (list[i].position == position || i == r.index) list[i] = list[i].copy(position = null)
-            // A switch after a move this turn acts next turn; one logged before any move (a replacement) acts this turn.
-            val acts = if (movesThisTurn > 0) turn + 1 else turn
+            // Switching in is the turn, and a replacement for a faint comes in at the end of it: either way it first acts next turn.
+            val acts = if (openSlots.remove(r.mine to position)) turn else turn + 1
             set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, firstActTurn = acts, manualFrom = null) }
             if (!r.mine) appeared += r.index
         }
@@ -186,12 +187,19 @@ private class Replay(val s: TrackerSession, val data: GameData) {
             return Snap(f, my, th)
         }
 
+        fun openSlotsNow() {
+            openSlots.clear()
+            for ((isMine, list) in listOf(true to mine, false to theirs)) for (p in 0 until positions(s.doubles))
+                if (list.none { it.position == p && it.active }) openSlots += isMine to p
+        }
+
         fun play() {
+            openSlotsNow() // the leads act on turn 1
             g.myLeads.forEachIndexed { p, i -> if (i in mine.indices) enter(Ref(true, i), p) }
             g.oppLeads.forEachIndexed { p, j -> if (j in theirs.indices) enter(Ref(false, j), p) }
             g.turns.forEachIndexed { ti, events ->
                 turn = ti + 1
-                movesThisTurn = 0
+                openSlotsNow()
                 megaThisTurn = events.filterIsInstance<LoggedEvent.Mega>().associate { it.ref to it.formId }
                 for (side in listOf(mine, theirs)) for (i in side.indices) side[i] = side[i].copy(manualFrom = null)
                 field.keys.retainAll(activeField(turn).keys)
@@ -274,7 +282,6 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                 else -> fieldFromMove(e.moveId, e.user.mine)?.let { (k, v) -> field[k] = FieldEntry(v, turn) }
             }
             set(e.user) { it.copy(moved = true, stint = it.stint + e.moveId, lastMove = e.moveId, lastMoveTurn = turn) }
-            movesThisTurn++
             used += Used(e.user, e.moveId, snap)
         }
     }

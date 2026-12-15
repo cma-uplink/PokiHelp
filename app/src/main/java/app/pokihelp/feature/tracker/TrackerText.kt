@@ -113,6 +113,10 @@ fun burnNote(read: TrackerRead): String? =
     if ((read.mine + read.theirs).any { it.active && it.status == app.pokihelp.core.domain.damage.Status.BURN })
         "Burn isn't counted in these numbers: a burned Pokémon's physical hits do about half." else null
 
+/** Said when there is no usage for the format. Null while the file may still be loading ([waited] = long enough). */
+fun noUsageNote(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean, waited: Boolean): String? =
+    if (usageSource(file, doubles) != null || (file == null && !waited)) null else "No usage data for this format yet: every guess is wide."
+
 /** Where the guesses come from: the usage file's label and a line such as "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles". */
 fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean): Pair<String, String>? {
     val f = file ?: return null
