@@ -29,6 +29,8 @@ val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "
 /** What a backup takes from the settings file; [savedCalcs] as stored. */
 data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?)
 
+enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
+
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int)
 
@@ -125,8 +127,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** Saved calcs are the one list in here; text that isn't a list can't be saved to. */
     private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess
 
-    /** True while the settings file, or the saved calcs in it, can't be read: nothing (or no calc) can be saved then. */
-    val damaged: Flow<Boolean> = store.data.map { !readable(it[savedCalcsKey]) }.catch { if (it is IOException) emit(true) else throw it }
+    /** What can't be read: then nothing, or no calc, can be saved, and that is what Start fresh removes. */
+    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }
+        .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
         .let { file?.rereading(it) ?: it }.distinctUntilChanged()
 
     /** At the user's word only: keeps the damaged file aside and starts empty (saved calcs alone when the rest is fine). */

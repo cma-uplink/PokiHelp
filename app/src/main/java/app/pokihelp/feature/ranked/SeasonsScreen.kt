@@ -145,7 +145,7 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
             s == null || matchState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-            s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding())) { StartFreshButton("seasons", store::startFresh) }
+            s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding())) { StartFreshButton("seasons", "your seasons, their goals and logged ratings", store::startFresh) }
             else -> SeasonsContent(
                 s.seasons, matchState?.matches.orEmpty(), today, ZoneId.systemDefault(),
                 notifyOff = !canNotify && (notifyOff || s.seasons.any { it.reminder }),

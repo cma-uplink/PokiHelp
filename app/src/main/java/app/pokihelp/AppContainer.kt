@@ -80,7 +80,7 @@ class AppContainer(context: Context) {
     val teamSaver = TeamSaver(teams, appScope)
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
     val collection = CollectionStore(context.collectionDataStore, StoreFile(context, "collection"))
-    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.hasCopy }
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope) { teamsFile.keepLostVersions() }
     val teamEdits = TeamEditBus(teamSaver)
     // Pro tools (pro spec 4.2): usage and tournament files, fetched beside champions.json; the match log.
     val meta = MetaRepository(

@@ -20,7 +20,7 @@ const val BACKUP_FORMAT = "pokihelp-teams-backup"
 const val BACKUP_VERSION = 1
 /** A full, real backup is about 12 MB (measured in BackupExtrasTest): room for that and some growth. */
 const val BACKUP_MAX_BYTES = 16 * 1024 * 1024
-const val BACKUP_MAX_TEAMS = 1_000
+const val BACKUP_MAX_TEAMS = 10_000
 const val NOTE_MAX_CHARS = 1000
 const val TEAM_NAME_MAX_CHARS = 100
 

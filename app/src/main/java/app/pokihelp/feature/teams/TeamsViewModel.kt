@@ -34,6 +34,7 @@ data class RemovedTeam(val team: Team, val index: Int)
 data class ImportedTeam(val id: String, val notes: List<String>)
 
 const val TOO_MUCH_SAVED = "There is too much saved for one backup file, so nothing was backed up."
+const val NOTHING_YET = "Nothing to back up yet"
 const val NOTHING_READ = "Nothing could be read, so nothing was backed up."
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
@@ -153,17 +154,9 @@ class TeamsViewModel(
         val json: String, val unreadable: Int = 0, val missing: List<String> = emptyList(), val versionsLeftOut: Boolean = false, val problem: String? = null,
     )
 
-    /** Whether there is anything to back up. Teams are not needed, and data that can't be read counts: it is there. */
-    suspend fun hasSomething(): Boolean = withContext(Dispatchers.Default) {
-        val t = store.teams.first()
-        val o = collection?.state?.first()
-        t.error || t.unreadable > 0 || t.teams.isNotEmpty() || o != null && (o.error || o.unreadable > 0 || o.entries.isNotEmpty()) ||
-            extras?.read(emptyList())?.let { (e, missing) -> !e.isEmpty || missing.isNotEmpty() } == true
-    }
-
     /**
      * Everything readable, teams with unsaved editor changes (the stored folder wins). A part that can't be read never blocks
-     * the rest. [maxBytes]: team versions, the biggest part, are left out (unnamed ones first) when the file would be larger.
+     * the rest. [Backup.problem] says why there is nothing to write, including when there is nothing at all. [maxBytes]: team versions, the biggest part, are left out (unnamed ones first) when the file would be larger.
      */
     suspend fun backupJson(maxBytes: Int = BACKUP_MAX_BYTES): Backup = withContext(Dispatchers.Default) {
         val s = store.teams.first()
@@ -175,14 +168,15 @@ class TeamsViewModel(
         if (owned != null && (owned.error || owned.unreadable > 0)) missing += "My Pokémon"
         val (more, notRead) = extras?.read(if (s.error) null else teams.map { it.id }) ?: (BackupExtras() to emptyList())
         missing += notRead
+        val content = teams.isNotEmpty() || owned?.entries.orEmpty().isNotEmpty() || !more.isEmpty
+        // Before the file picker opens, so no empty file is ever made.
+        if (!content) return@withContext Backup("", problem = if (missing.isNotEmpty() || s.unreadable > 0) NOTHING_READ else NOTHING_YET)
         val named = more.history.mapValues { (_, v) -> v.filter { it.label != null } }.filterValues { it.isNotEmpty() }
+        // Smaller each time: versions are by far the biggest part. Read back first: a file Restore would refuse is never written.
         for (history in listOf(more.history, named, emptyMap()).distinct()) {
             val text = encodeBackup(teams, owned?.entries.orEmpty(), more.copy(history = history))
-            if (text.encodeToByteArray().size > maxBytes) continue
-            // Read back first: a file that Restore would refuse is never written.
-            return@withContext when (decodeBackup(text)) {
-                is BackupRead.Ok -> Backup(text, s.unreadable, missing, versionsLeftOut = history != more.history)
-                is BackupRead.Bad -> Backup("", problem = if (missing.isNotEmpty() || s.unreadable > 0) NOTHING_READ else TOO_MUCH_SAVED)
+            if (text.encodeToByteArray().size <= maxBytes && decodeBackup(text) is BackupRead.Ok) {
+                return@withContext Backup(text, s.unreadable, missing, versionsLeftOut = history != more.history)
             }
         }
         Backup("", problem = TOO_MUCH_SAVED)
@@ -226,6 +220,8 @@ class TeamsViewModel(
         val ok = try { store.update { list -> mergeRestored(list, r.teams, ::newId).also { merged = it }.teams } } catch (e: Exception) { false }
         val teams = merged?.takeIf { ok }
         val more = extras?.restore(r.extras, teams?.teams?.mapTo(HashSet()) { it.id }) ?: ExtrasRestored()
+        // Versions kept for teams lost to a Start fresh go once a restore brings no team back for them.
+        if (teams != null) store.teams.first().takeIf { !it.error && it.unreadable == 0 }?.let { now -> extras?.dropLostVersions(now.teams.mapTo(HashSet()) { it.id }) }
         // A backup without teams has none to fail.
         return restoreMessage(teams ?: MergeResult(emptyList(), 0, 0, 0).takeIf { r.teams.isEmpty() }, r.skipped, owned, ownedFailed, more)
     }

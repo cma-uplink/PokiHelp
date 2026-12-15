@@ -90,28 +90,30 @@ class StoreSafetyTest {
         }
     }
 
-    private fun asideFile() = File(tempPrefsFile().path + ".aside").also { it.deleteOnExit() }
+    private fun asideDir() = File(tempPrefsFile().path + ".aside").also { it.mkdirs(); it.deleteOnExit() }
 
     @Test fun startFreshKeepsTheDamagedFileAndOpenScreensRecover() = runBlocking {
         val file = tempPrefsFile()
-        val aside = asideFile()
+        val dir = asideDir()
         process(file) { ds -> TeamsStore(ds).update { listOf(Team("a", "A")) } }
         val damaged = file.readBytes().let { it.copyOf(it.size / 2) }
         file.writeBytes(damaged)
-        aside.writeText("an older damaged copy")
+        val older = File(dir, "${file.name}-5.copy").apply { writeText("an older damaged copy") }
         process(file) { ds ->
-            val store = TeamsStore(ds, StoreFile(file, aside))
+            val store = TeamsStore(ds, StoreFile(file, dir) { 7L })
             val seen = MutableStateFlow<TeamsState?>(null)
             val screen = launch(Dispatchers.Default) { store.teams.collect { seen.value = it } }
             withTimeout(5_000) { seen.first { it?.error == true } }
             assertTrue(store.startFresh())
             withTimeout(5_000) { seen.first { it == TeamsState(emptyList()) } }
-            assertArrayEquals("the newest damaged file is kept", damaged, aside.readBytes())
+            val copy = File(dir, "${file.name}-7.copy")
+            assertArrayEquals("the newest damaged file is kept", damaged, copy.readBytes())
+            assertEquals("an older copy is never overwritten", "an older damaged copy", older.readText())
             assertTrue(store.update { it + Team("b", "B") })
             withTimeout(5_000) { seen.first { s -> s?.teams?.map { it.id } == listOf("b") } }
             assertTrue("a healthy store is left alone", store.startFresh())
             assertEquals(listOf("b"), store.teams.first().teams.map { it.id })
-            assertArrayEquals(damaged, aside.readBytes())
+            assertEquals(2, dir.listFiles()!!.size)
             screen.cancelAndJoin()
         }
     }
@@ -119,25 +121,54 @@ class StoreSafetyTest {
     @Test fun startFreshClearsOnlyTheDamagedListOfAGoodFile() = runBlocking {
         val ds = MemoryPrefsStore()
         val file = tempPrefsFile().also { it.writeText("the file") }
-        val aside = asideFile()
-        val p = Preferences(ds, StoreFile(file, aside))
-        assertFalse(p.damaged.first())
+        val dir = asideDir()
+        val p = Preferences(ds, StoreFile(file, dir) { 1L })
+        assertEquals(SettingsDamage.NONE, p.damage.first())
         p.setFavorite("garchomp", true)
         p.updateSavedCalcs { "not json" }
-        assertTrue(p.damaged.first())
+        assertEquals(SettingsDamage.SAVED_CALCS, p.damage.first())
         assertTrue(p.startFresh())
-        assertFalse(p.damaged.first())
+        assertEquals(SettingsDamage.NONE, p.damage.first())
         assertEquals(null, p.savedCalcs.first())
         assertEquals(setOf("garchomp"), p.favoriteSpecies.first())
-        assertEquals("the file", aside.readText())
+        assertEquals("the file", File(dir, "${file.name}-1.copy").readText())
+        assertEquals(SettingsDamage.WHOLE_FILE, Preferences(FlakyStore(failReads = true)).damage.first())
     }
 
     @Test fun startFreshChangesNothingWhenTheCopyFails() = runBlocking {
         val ds = MemoryPrefsStore()
         ds.edit { it[stringPreferencesKey("teams_json")] = "not json" }
-        val store = TeamsStore(ds, StoreFile(tempPrefsFile(), asideFile())) // no file there to copy
+        val store = TeamsStore(ds, StoreFile(tempPrefsFile(), asideDir())) // no file there to copy
         assertFalse(store.startFresh())
         assertEquals("not json", ds.data.first()[stringPreferencesKey("teams_json")])
+    }
+
+    @Test fun atMostThreeDamagedCopiesAreKeptTheOldestGoFirst() = runBlocking {
+        val file = tempPrefsFile()
+        val dir = asideDir()
+        var now = 0L
+        val ds = MemoryPrefsStore()
+        val store = TeamsStore(ds, StoreFile(file, dir) { now })
+        for (t in 1L..4L) {
+            now = t * 1_000
+            file.writeText("damaged $t")
+            ds.edit { it[stringPreferencesKey("teams_json")] = "not json" }
+            assertTrue(store.startFresh())
+        }
+        assertEquals(listOf("damaged 2", "damaged 3", "damaged 4"), dir.listFiles()!!.sortedBy { it.name.substringAfterLast('-').removeSuffix(".copy").toLong() }.map { it.readText() })
+    }
+
+    @Test fun versionsOfLostTeamsAreKeptForThirtyDaysAfterStartFresh() = runBlocking {
+        val dir = asideDir()
+        val day = 24 * 60 * 60 * 1000L
+        var now = 0L
+        val file = StoreFile(tempPrefsFile().also { it.writeText("x") }, dir) { now }
+        assertFalse(file.keepLostVersions())
+        file.startFresh(MemoryPrefsStore().also { ds -> ds.edit { it[stringPreferencesKey("k")] = "bad" } }, stringPreferencesKey("k")) { it == null }
+        now = 29 * day
+        assertTrue(file.keepLostVersions())
+        now = 31 * day
+        assertFalse(file.keepLostVersions())
     }
 
     @Test fun versionsStayAfterTheTeamsStartFresh() = runBlocking {

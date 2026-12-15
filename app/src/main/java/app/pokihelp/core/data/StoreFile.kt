@@ -23,15 +23,21 @@ import java.nio.file.StandardCopyOption
 
 /**
  * The file behind one store of user data, for when it is damaged: the store then shows an error and saves nothing, so the
- * user would be stuck. [startFresh] is the way out and runs only when they ask for it. [aside] keeps the newest damaged copy.
+ * user would be stuck. [startFresh] is the way out and runs only when they ask for it. Each damaged file is copied to [dir]
+ * with the time in its name; the newest [COPIES_KEPT] of this store are kept.
  */
-class StoreFile(private val file: File, private val aside: File) {
-    constructor(context: Context, name: String) : this(context.preferencesDataStoreFile(name), File(context.filesDir, "damaged/$name.preferences_pb"))
+class StoreFile(private val file: File, private val dir: File, private val now: () -> Long = System::currentTimeMillis) {
+    constructor(context: Context, name: String) : this(context.preferencesDataStoreFile(name), File(context.filesDir, "damaged"))
 
     private val reads = MutableStateFlow(0)
 
-    /** True once this store was started fresh: a damaged copy is kept. */
-    val hasCopy: Boolean get() = aside.exists()
+    /** This store's copies, oldest first. */
+    private fun copies(): List<Pair<Long, File>> = dir.listFiles().orEmpty()
+        .mapNotNull { f -> f.name.removePrefix("${file.name}-").removeSuffix(".copy").takeIf { f.name.startsWith("${file.name}-") }?.toLongOrNull()?.let { it to f } }
+        .sortedBy { it.first }
+
+    /** For [KEEP_LOST_MS] after a Start fresh: versions of the lost teams stay, so a restore can bring the teams back to them. */
+    fun keepLostVersions(): Boolean = copies().lastOrNull()?.let { now() - it.first in 0 until KEEP_LOST_MS } == true
 
     /** [flow] read again after each [startFresh] (a flow that failed has ended and would never show the empty store). */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,14 +62,23 @@ class StoreFile(private val file: File, private val aside: File) {
             }
         }
 
-    /** Through a temp file, so a kill halfway never costs the older copy. */
+    /** Through a temp file, so a kill halfway never costs a copy; an older copy is never overwritten. */
     private fun copyAside() {
-        aside.parentFile?.mkdirs()
+        dir.mkdirs()
+        var t = now()
+        while (File(dir, "${file.name}-$t.copy").exists()) t++
+        val aside = File(dir, "${file.name}-$t.copy")
         val tmp = File(aside.path + ".tmp")
         FileOutputStream(tmp).use { out ->
             file.inputStream().use { it.copyTo(out) }
             out.fd.sync()
         }
-        Files.move(tmp.toPath(), aside.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        Files.move(tmp.toPath(), aside.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        copies().dropLast(COPIES_KEPT).forEach { it.second.delete() }
+    }
+
+    private companion object {
+        const val COPIES_KEPT = 3
+        const val KEEP_LOST_MS = 30L * 24 * 60 * 60 * 1000
     }
 }

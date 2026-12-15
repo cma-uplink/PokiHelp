@@ -67,13 +67,19 @@ class TeamHistoryStore(
 
     init {
         // Orphans: history of teams that no longer exist. Skipped when any team couldn't be read (its id is unknown)
-        // and once the teams were started fresh ([keepOrphans]): a backup may still bring those teams back.
+        // and for a while after the teams were started fresh ([keepOrphans]): a backup may still bring those teams back.
         scope.launch {
             val s = try { teams.first() } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             if (s.error || s.unreadable > 0 || keepOrphans()) return@launch
-            val ids = s.teams.mapTo(HashSet()) { it.id }
-            write { p -> p.asMap().keys.filter { k -> teamOf(k.name)?.let { it !in ids } == true }.forEach { p.remove(it) } }
+            dropLost(s.teams.mapTo(HashSet()) { it.id })
         }
+    }
+
+    /** Removes the history of every team not in [ids], which must be all the teams there are. False when not saved. */
+    suspend fun dropLost(ids: Set<String>): Boolean {
+        fun lost(p: Prefs) = p.asMap().keys.filter { k -> teamOf(k.name)?.let { it !in ids } == true }
+        if (runCatching { lost(store.data.first()) }.getOrNull()?.isEmpty() == true) return true // nothing to write
+        return write { p -> lost(p).forEach { p.remove(it) } }
     }
 
     fun versions(teamId: String): Flow<HistoryState> = store.data

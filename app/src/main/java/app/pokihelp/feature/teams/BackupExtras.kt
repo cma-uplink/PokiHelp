@@ -23,8 +23,6 @@ import app.pokihelp.feature.ranked.RANK_TEXT_MAX
 import app.pokihelp.feature.ranked.SEASON_NAME_MAX
 import app.pokihelp.feature.ranked.Season
 import app.pokihelp.feature.ranked.SeasonStore
-import app.pokihelp.feature.ranked.isUntouched
-import app.pokihelp.feature.ranked.overlap
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
@@ -104,19 +102,23 @@ private fun normalizeMatch(m: MatchRecord) = m.copy(
 
 private fun normalizeSeason(s: Season) = s.copy(
     name = s.name.take(SEASON_NAME_MAX), goals = s.goals.take(SEASON_LIST_MAX).map { it.copy(label = it.label.take(RANK_TEXT_MAX)) },
-    ratings = s.ratings.takeLast(MAX_MATCHES),
+    ratings = s.ratings.takeLast(SEASON_RATINGS_MAX),
 )
 
 private fun normalizeVersion(v: TeamVersion) = v.copy(team = normalizeTeam(v.team), label = v.label?.take(VERSION_LABEL_MAX)?.ifBlank { null })
 
-private const val SEASON_LIST_MAX = 200
-private const val OWNED_BUILDS_MAX = 200
+private const val SEASON_LIST_MAX = 2_000
+private const val OWNED_BUILDS_MAX = 2_000
+private const val SEASON_RATINGS_MAX = 10_000
 private const val VERSIONS_MAX = HISTORY_UNNAMED_MAX + HISTORY_NAMED_MAX
 
-/** The most entries a part may have: its store's own limit where it has one (Undo may take saved calcs over theirs), else far more than anyone keeps. */
+/**
+ * The most entries a part may have: at or above what the app can store. A store's own limit where it has one (Undo may take
+ * saved calcs over theirs), else far more than anyone keeps; the byte limit still guards against huge files.
+ */
 private val PART_LIMITS = mapOf(
-    "teams" to BACKUP_MAX_TEAMS, "owned" to 2_000, "matches" to MAX_MATCHES, "seasons" to SEASON_LIST_MAX, "savedCalcs" to 2 * MAX_SAVED_CALCS,
-    "favorites" to 2_000, "settings" to 50, "drills" to 500, "history" to BACKUP_MAX_TEAMS,
+    "teams" to BACKUP_MAX_TEAMS, "owned" to 5_000, "matches" to MAX_MATCHES, "seasons" to SEASON_LIST_MAX, "savedCalcs" to 2 * MAX_SAVED_CALCS,
+    "favorites" to 5_000, "settings" to 50, "drills" to 5_000, "history" to BACKUP_MAX_TEAMS,
 )
 
 /** Checked before anything is decoded or filled in: 20 bytes of file can become over 1 KB of team. */
@@ -124,7 +126,8 @@ internal fun hasTooMuch(root: JsonObject): Boolean {
     fun size(e: JsonElement?) = when (e) { is JsonArray -> e.size; is JsonObject -> e.size; else -> 0 }
     return PART_LIMITS.any { (key, max) -> size(root[key]) > max } ||
         (root["history"] as? JsonObject)?.values.orEmpty().any { size(it) > VERSIONS_MAX } ||
-        (root["owned"] as? JsonArray).orEmpty().any { size((it as? JsonObject)?.get("builds")) > OWNED_BUILDS_MAX }
+        (root["owned"] as? JsonArray).orEmpty().any { size((it as? JsonObject)?.get("builds")) > OWNED_BUILDS_MAX } ||
+        (root["seasons"] as? JsonArray).orEmpty().any { s -> (s as? JsonObject).let { size(it?.get("goals")) > SEASON_LIST_MAX || size(it?.get("ratings")) > SEASON_RATINGS_MAX } }
 }
 
 /**
@@ -133,7 +136,7 @@ internal fun hasTooMuch(root: JsonObject): Boolean {
  */
 data class ExtrasRestored(val added: List<String> = emptyList(), val failed: List<String> = emptyList(), val noRoom: Int = 0, val noTeam: Int = 0)
 
-/** The stores behind [BackupExtras]. Restoring only adds; the one thing it replaces is an automatic season nobody touched. */
+/** The stores behind [BackupExtras]. Restoring only adds: nothing on the phone is removed or changed. */
 class BackupStores(
     private val preferences: Preferences, private val matches: MatchLogStore, private val seasons: SeasonStore,
     private val drills: DrillScoreStore, private val history: TeamHistoryStore,
@@ -157,6 +160,9 @@ class BackupStores(
             m.matches, s.seasons, calcs?.entries.orEmpty(), p?.favorites.orEmpty(), p?.settings.orEmpty(), d.orEmpty(), h.versions,
         ) to missing
     }
+
+    /** Removes the versions of teams not in [teamIds] (every team there is). */
+    suspend fun dropLostVersions(teamIds: Set<String>) = history.dropLost(teamIds)
 
     /**
      * Adds what [e] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
@@ -187,7 +193,7 @@ class BackupStores(
             val ok = seasons.update { now ->
                 val new = e.seasons.filter { r -> now.none { it.id == r.id } }
                 n = new.size
-                now.filterNot { mine -> isUntouched(mine) && new.any { overlap(mine, it) } } + new
+                now + new
             }
             said(ok, n, "season", "seasons")
         }

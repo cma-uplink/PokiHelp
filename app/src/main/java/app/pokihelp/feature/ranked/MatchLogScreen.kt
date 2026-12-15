@@ -233,7 +233,7 @@ fun MatchLogContent(
                     Text(header, style = MaterialTheme.pokiType.table14)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
-                    if (state.error) StartFreshButton("match log", onStartFresh)
+                    if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
                     if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })

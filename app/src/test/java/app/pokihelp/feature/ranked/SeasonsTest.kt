@@ -48,6 +48,9 @@ class SeasonsTest {
         assertEquals(used, currentSeason(listOf(empty, used), today))
         assertEquals(rated, currentSeason(listOf(rated, empty), today))
         assertEquals(used, reminderSeason(listOf(empty, used), today))
+        val reminded = dec.copy(id = "reminded", start = "2026-12-01", reminder = true)
+        assertEquals(reminded, currentSeason(listOf(empty, reminded), today))
+        assertEquals(reminded, reminderSeason(listOf(empty, reminded), today))
     }
 
     @Test fun seasonsWithImpossibleDatesCountAsUnreadable() = runBlocking<Unit> {

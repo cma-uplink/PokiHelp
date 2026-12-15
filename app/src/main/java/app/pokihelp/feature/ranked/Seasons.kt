@@ -29,9 +29,9 @@ fun seasonMatches(season: Season, matches: List<MatchRecord>, zone: ZoneId): Lis
     return matches.filter { it.at in from until to }
 }
 
-/** The season running on [today], or null. If some overlap: one with goals or ratings before an empty one, then the latest start. */
+/** The season running on [today], or null. If some overlap: one with goals, ratings or its reminder on before an empty one, then the latest start. */
 fun currentSeason(seasons: List<Season>, today: LocalDate): Season? =
-    seasons.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }.maxWithOrNull(compareBy<Season> { it.goals.isNotEmpty() || it.ratings.isNotEmpty() }.thenBy { it.startDate }.thenBy { it.id })
+    seasons.filter { !today.isBefore(it.startDate) && !today.isAfter(it.endDate) }.maxWithOrNull(compareBy<Season> { it.goals.isNotEmpty() || it.ratings.isNotEmpty() || it.reminder }.thenBy { it.startDate }.thenBy { it.id })
 
 /** The newest rating: logged by hand or saved with a match in the season. */
 fun latestRating(season: Season, inSeason: List<MatchRecord>): Int? =
@@ -103,11 +103,6 @@ fun defaultSeason(today: LocalDate, id: String): Season = Season(
     id, "Season " + DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH).format(today), today.toString(),
     today.with(TemporalAdjusters.lastDayOfMonth()).toString(),
 )
-
-/** A season nobody changed since the app made it: nothing is lost when a restored one takes its place. */
-fun isUntouched(season: Season): Boolean = season == defaultSeason(season.startDate, season.id)
-
-fun overlap(a: Season, b: Season): Boolean = !a.startDate.isAfter(b.endDate) && !b.startDate.isAfter(a.endDate)
 
 /** Null when the dates are fine (a one-day season is fine). [SeasonStore] refuses to read any others. */
 fun seasonDatesProblem(start: LocalDate, end: LocalDate): String? = when {

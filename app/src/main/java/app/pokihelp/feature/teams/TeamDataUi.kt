@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -155,10 +157,15 @@ class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
 internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf<TeamsViewModel.Backup?>(null) } // built before the picker opens
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            val b = vm.backupJson()
-            b.problem?.let { return@launch vm.say(it) }
+            val b = ready ?: vm.backupJson() // gone if Android closed the app while the picker was open
+            ready = null
+            b.problem?.let {
+                withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } } // no empty file
+                return@launch vm.say(it)
+            }
             val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
             vm.say(if (ok) backupMessage(b.unreadable, b.missing, b.versionsLeftOut) else "Couldn't write the backup file. Try another place.")
         }
@@ -174,7 +181,12 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     }
     fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
     return TeamBackupActions(
-        backup = { scope.launch { if (!vm.hasSomething()) vm.say("Nothing to back up yet") else launch { create.launch("pokihelp-backup-${LocalDate.now()}.json") } } },
+        backup = {
+            scope.launch {
+                val b = vm.backupJson()
+                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("pokihelp-backup-${LocalDate.now()}.json") } }
+            }
+        },
         // Any type: file managers label .json files differently; the content is validated instead.
         restore = { launch { open.launch(arrayOf("*/*")) } },
     )
@@ -182,7 +194,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
 
 /** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
 internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(), versionsLeftOut: Boolean = false): String {
-    val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { "some $it" }
+    val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { if (it == "teams") "your teams" else "some $it" } // a damaged teams file: none are in it
     return listOfNotNull(
         if (left.isEmpty()) "Backup saved." else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it.",
         "Some team versions were left out: the file would be too big to restore.".takeIf { versionsLeftOut },
@@ -202,20 +214,23 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
 internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
     var more by rememberSaveable { mutableStateOf(false) }
     PixelButton("Back up and restore", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"))
-    StartFreshButton("teams", onStartFresh)
+    StartFreshButton("teams", "your saved teams", onStartFresh)
     if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
 }
 
-/** For a store that can't be read: asks in plain words, then keeps the damaged file aside and starts empty. [what]: "teams". */
+/**
+ * For a store that can't be read: asks in plain words, then keeps the damaged file aside and starts empty. [what]: "teams";
+ * [removes]: exactly what goes, "your saved teams".
+ */
 @Composable
-internal fun StartFreshButton(what: String, onStartFresh: suspend () -> Boolean) {
+internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspend () -> Boolean) {
     var asking by rememberSaveable { mutableStateOf(false) }
     var failed by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
     if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
     if (asking) ActionSheet("Start fresh: $what?", listOf(
-        SheetAction("Yes, start fresh", PixelIcons.cross, "What can't be read will be gone from the app, and you start with an empty list. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
+        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
             scope.launch { failed = !onStartFresh() }
         },
         SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},
