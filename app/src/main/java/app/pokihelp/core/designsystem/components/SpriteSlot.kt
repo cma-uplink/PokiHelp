@@ -91,6 +91,7 @@ fun SpriteSlot(
     containerColor: Color? = null,
     style: SpriteStyle = SpriteStyle.Pixel,
     bobUp: (() -> Boolean)? = null,
+    uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
     // A form with no gen5 file (spec J §9, controller ruling) falls back in [standInStage] order: its own ani still, then
@@ -130,7 +131,7 @@ fun SpriteSlot(
         }
         val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
-        val living = if (bobUp == null) Modifier else Modifier
+        val living = if (uncropped) Modifier.requiredSize(size * 0.8f) else if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
         // An ani still has no margin left to crop, so it may stand up into the tile's own margin (the tile still clips it).

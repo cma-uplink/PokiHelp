@@ -324,11 +324,11 @@ class CalcLogicTest {
         val s = buildState(d.copy(compare = d.attacker, attacker = d.attacker.copy(moveId = "dragonclaw")), data)
         val (a, b) = s.compare!!
         assertEquals(
-            CompareLine("A", "Garchomp", "Earthquake", formatRange(alone.result.minPercent, alone.result.maxPercent), badgeText(alone.ko), alone.verdict.kind, alone.result.minPercent, alone.result.maxPercent),
+            CompareLine("A", "Garchomp", "Earthquake", formatRange(alone.result.minPercent, alone.result.maxPercent), badgeText(alone.ko), alone.verdict.kind),
             a,
         )
         assertEquals(
-            CompareLine("B", "Garchomp", "Dragon Claw", formatRange(s.result.minPercent, s.result.maxPercent), badgeText(s.ko), s.verdict.kind, s.result.minPercent, s.result.maxPercent),
+            CompareLine("B", "Garchomp", "Dragon Claw", formatRange(s.result.minPercent, s.result.maxPercent), badgeText(s.ko), s.verdict.kind),
             b,
         )
     }

@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReplayLinkTest {
-    private val id = "gen9championsvgc2026regmd-2729056787"
+    private val id = "gen9championsvgc2026regmd-1000000001"
 
     @Test fun acceptsLinksWithOrWithoutSchemeSuffixOrQuery() {
         listOf(
