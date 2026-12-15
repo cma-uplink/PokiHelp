@@ -94,12 +94,22 @@ private fun PageBuilder.header(eyebrow: String, aside: String, title: String, ti
     return emit(wrapped(title, s.INNER, SheetText.Title, titleLines), s.M, y, SheetText.Title)
 }
 
+/** Wide enough for any page number this sheet prints, so every page's footer wraps the same way. */
+private const val PAGE_PROBE = "Page 99 of 99"
+
+/** The footer's height above the bottom margin, including its rule and gap: what [footer] will take. */
+private fun PageBuilder.footerHeight(left: String): Float {
+    val s = SheetSpec
+    val ls = wrapped(left, s.INNER - measure(PAGE_PROBE, SheetText.Footer) - s.GAP, SheetText.Footer, 4)
+    return ls.size * SheetText.Footer.lineHeight + 6f
+}
+
 /** Footer lines from the bottom margin up: [left] wraps beside "Page n of m"; returns the y of its top. */
 private fun PageBuilder.footer(left: String, page: Int, pages: Int): Float {
     val s = SheetSpec
     val pageText = "Page $page of $pages"
     val pageW = measure(pageText, SheetText.Footer)
-    val ls = wrapped(left, s.INNER - pageW - s.GAP, SheetText.Footer, 4)
+    val ls = wrapped(left, s.INNER - measure(PAGE_PROBE, SheetText.Footer) - s.GAP, SheetText.Footer, 4)
     val top = s.H - s.M - ls.size * SheetText.Footer.lineHeight
     emit(ls, s.M, top, SheetText.Footer)
     lines += SheetLine(pageText, s.W - s.M - pageW, s.H - s.M - SheetText.Footer.lineHeight, SheetText.Footer)
@@ -108,9 +118,8 @@ private fun PageBuilder.footer(left: String, page: Int, pages: Int): Float {
 }
 
 /** Page 1: the team list. Six blocks in 2 columns x 3 rows; every line stays inside its block. */
-fun teamPageLayout(c: SheetContent, measure: SheetMeasure): SheetPage = PageBuilder(measure).run {
+fun teamPageLayout(c: SheetContent, measure: SheetMeasure, pages: Int = 1): SheetPage = PageBuilder(measure).run {
     val s = SheetSpec
-    val pages = if (c.cheat != null) 2 else 1
     var y = header("TEAM SHEET", "${c.regulation} · ${c.format}", c.teamName, 2) + 6f
 
     // Player and date, as on a printed tournament team list; a blank player name leaves a line to write on.
@@ -173,36 +182,67 @@ fun teamPageLayout(c: SheetContent, measure: SheetMeasure): SheetPage = PageBuil
     page()
 }
 
-/** Page 2: speed tiers on the left, key calcs on the right, the data source and calc note in the footer. */
-fun cheatPageLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure): SheetPage = PageBuilder(measure).run {
+/**
+ * The cheat pages: speed tiers flow down the left column and key calcs down the right, each continuing on a new page when
+ * its column is full, so no row is ever dropped. A key-calc group moves whole to the next page when it fits there.
+ * [firstPage] and [pages] number the footers.
+ */
+fun cheatPagesLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure, firstPage: Int = 2, pages: Int? = null): List<SheetPage> {
     val s = SheetSpec
-    var y = header("CHEAT SHEET", "${c.regulation} · ${c.format} · Level 50", c.teamName, 1) + 6f
-    rects += SheetRect(s.M, y, s.INNER, 1f, RectKind.RULE)
-    val top = y + s.GAP
     val source = cheat.source?.let { "Threats and speeds: $it" } ?: "No meta data loaded: speeds show your team only."
-    val bottom = footer("$source · Made ${c.date}. ${cheat.calcNote}", 2, 2) - s.GAP
+    val footerText = "$source · Made ${c.date}. ${cheat.calcNote}"
+    val built = mutableListOf<PageBuilder>()
+    var top = 0f
+    fun page(i: Int): PageBuilder {
+        while (built.size <= i) built += PageBuilder(measure).apply {
+            val eyebrow = if (built.isEmpty()) "CHEAT SHEET" else "CHEAT SHEET, CONTINUED"
+            val y = header(eyebrow, "${c.regulation} · ${c.format} · Level 50", c.teamName, 1) + 6f
+            rects += SheetRect(s.M, y, s.INNER, 1f, RectKind.RULE)
+            top = y + s.GAP
+        }
+        return built[i]
+    }
+    page(0)
+    val probe = page(0) // wraps text: measuring needs no particular page
+    val bottom = s.H - s.M - probe.footerHeight(footerText) - s.GAP
+
+    /** A column's place: page index and y. [start] puts its heading on a page (first or continued). */
+    class Col(val start: PageBuilder.(Boolean) -> Float) {
+        var index = 0
+        var y = page(0).start(false)
+        /** The builder to draw an item [h] tall on, moving to the next page when it doesn't fit here. */
+        fun room(h: Float, onNew: PageBuilder.() -> Unit = {}): PageBuilder {
+            if (y + h > bottom) {
+                index++
+                y = page(index).start(true)
+                page(index).onNew()
+            }
+            return page(index)
+        }
+    }
 
     // Speed tiers: Spe, Tailwind, name; my rows shaded and in semibold.
     val lx = s.M
     val numW = measure("000", SheetText.TableMono) + 6f
     val nameX = lx + 2 * numW
     val nameW = s.SPEED_W - 2 * numW
-    y = text("SPEED TIERS", lx, top, s.SPEED_W, SheetText.Heading, bottom)
-    y = text("Shaded rows are your team. TW is Tailwind (x2).", lx, y, s.SPEED_W, SheetText.Footer, bottom) + 3f
-    if (y + SheetText.Label.lineHeight <= bottom) {
+    val speed = Col { continued ->
+        var y = emit(listOf(if (continued) "SPEED TIERS, CONTINUED" else "SPEED TIERS"), lx, top, SheetText.Heading)
+        if (!continued) y = emit(wrapped("Shaded rows are your team. TW is Tailwind (x2).", s.SPEED_W, SheetText.Footer), lx, y, SheetText.Footer)
+        y += 3f
         emit(listOf("SPE"), lx, y, SheetText.Label)
         emit(listOf("TW"), lx + numW, y, SheetText.Label)
-        y = emit(listOf("POKÉMON"), nameX, y, SheetText.Label) + 1f
+        emit(listOf("POKÉMON"), nameX, y, SheetText.Label) + 1f
     }
     for (t in cheat.tiers) {
         val style = if (t.mine) SheetText.TableSemi else SheetText.Table
-        val name = wrapped(if (t.scarf) "${t.name} (Scarf)" else t.name, nameW, style, 2)
+        val name = probe.wrapped(if (t.scarf) "${t.name} (Scarf)" else t.name, nameW, style, 2)
         val h = name.size * style.lineHeight
-        if (y + h > bottom) break
-        if (t.mine) rects += SheetRect(lx, y, s.SPEED_W, h, RectKind.SHADE)
-        emit(listOf("${t.speed}"), lx, y, SheetText.TableMono)
-        emit(listOf("${t.tailwind}"), lx + numW, y, SheetText.TableMono)
-        y = emit(name, nameX, y, style)
+        val p = speed.room(h)
+        if (t.mine) p.rects += SheetRect(lx, speed.y, s.SPEED_W, h, RectKind.SHADE)
+        p.emit(listOf("${t.speed}"), lx, speed.y, SheetText.TableMono)
+        p.emit(listOf("${t.tailwind}"), lx + numW, speed.y, SheetText.TableMono)
+        speed.y = p.emit(name, nameX, speed.y, style)
     }
 
     // Key calcs: per Pokémon of mine, a band and one row per threat (threat, my hit, its hit).
@@ -210,33 +250,45 @@ fun cheatPageLayout(c: SheetContent, cheat: CheatPage, measure: SheetMeasure): S
     val rw = s.W - s.M - rx
     val threatW = 78f
     val hitW = (rw - 4f - threatW - 2 * 6f) / 2
-    y = text("KEY CALCS", rx, top, rw, SheetText.Heading, bottom)
-    y = text("→ your best hit on it   ← its best hit on you", rx, y, rw, SheetText.Footer, bottom) + 3f
-    if (cheat.calcs.isEmpty()) text("No meta threats to calc against yet.", rx, y, rw, SheetText.Body, bottom)
-    groups@ for (g in cheat.calcs) {
-        val bandH = SheetText.TableSemi.lineHeight + 2f
-        if (y + bandH + SheetText.Table.lineHeight > bottom) break
-        rects += SheetRect(rx, y, rw, bandH, RectKind.BAND)
-        emit(wrapped(g.name, rw - 2 * 4f, SheetText.TableSemi, 1), rx + 4f, y + 1f, SheetText.TableSemi)
-        y += bandH + 1f
-        for (r in g.rows) {
-            val cells = listOf(
-                wrapped(r.threat, threatW, SheetText.Table, 2),
-                wrapped("→ ${r.mine ?: "No damaging move"}", hitW, SheetText.Table, 2),
-                wrapped("← ${r.theirs ?: "No damaging move"}", hitW, SheetText.Table, 2),
-            )
-            val h = cells.maxOf { it.size } * SheetText.Table.lineHeight
-            if (y + h > bottom) break@groups
-            emit(cells[0], rx + 4f, y, SheetText.Table)
-            emit(cells[1], rx + 4f + threatW + 6f, y, SheetText.Table)
-            emit(cells[2], rx + 4f + threatW + 6f + hitW + 6f, y, SheetText.Table)
-            y += h + 1f
-        }
-        y += 4f
+    val bandH = SheetText.TableSemi.lineHeight + 2f
+    val calcs = Col { continued ->
+        val y = emit(listOf(if (continued) "KEY CALCS, CONTINUED" else "KEY CALCS"), rx, top, SheetText.Heading)
+        emit(wrapped("→ your best hit on it   ← its best hit on you", rw, SheetText.Footer), rx, y, SheetText.Footer) + 3f
     }
-    page()
+    if (cheat.calcs.isEmpty()) calcs.y = probe.emit(probe.wrapped("No meta threats to calc against yet.", rw, SheetText.Body), rx, calcs.y, SheetText.Body)
+    for (g in cheat.calcs) {
+        val rows = g.rows.map { r ->
+            listOf(
+                probe.wrapped(r.threat, threatW, SheetText.Table, 2),
+                probe.wrapped("→ ${r.mine ?: "No damaging move"}", hitW, SheetText.Table, 2),
+                probe.wrapped("← ${r.theirs ?: "No damaging move"}", hitW, SheetText.Table, 2),
+            )
+        }
+        val heights = rows.map { cells -> cells.maxOf { it.size } * SheetText.Table.lineHeight }
+        val groupH = bandH + 1f + heights.sumOf { (it + 1f).toDouble() }.toFloat()
+        fun PageBuilder.band(name: String) {
+            rects += SheetRect(rx, calcs.y, rw, bandH, RectKind.BAND)
+            emit(wrapped(name, rw - 2 * 4f, SheetText.TableSemi, 1), rx + 4f, calcs.y + 1f, SheetText.TableSemi)
+            calcs.y += bandH + 1f
+        }
+        // The whole group when it fits on one page; a group taller than a column keeps at least its first row by the band.
+        calcs.room(if (groupH <= bottom - top) groupH else bandH + 1f + (heights.firstOrNull() ?: 0f)).band(g.name)
+        rows.forEachIndexed { i, cells ->
+            val p = calcs.room(heights[i]) { band("${g.name}, continued") }
+            p.emit(cells[0], rx + 4f, calcs.y, SheetText.Table)
+            p.emit(cells[1], rx + 4f + threatW + 6f, calcs.y, SheetText.Table)
+            p.emit(cells[2], rx + 4f + threatW + 6f + hitW + 6f, calcs.y, SheetText.Table)
+            calcs.y += heights[i] + 1f
+        }
+        calcs.y += 4f
+    }
+
+    val total = pages ?: (firstPage - 1 + built.size)
+    return built.mapIndexed { i, b -> b.footer(footerText, firstPage + i, total); b.page() }
 }
 
-/** Page 1, then page 2 when the cheat page is on. */
-fun sheetPages(c: SheetContent, measure: SheetMeasure): List<SheetPage> =
-    listOfNotNull(teamPageLayout(c, measure), c.cheat?.let { cheatPageLayout(c, it, measure) })
+/** Page 1, then the cheat pages when the cheat page is on; footers count every page. */
+fun sheetPages(c: SheetContent, measure: SheetMeasure): List<SheetPage> {
+    val cheat = c.cheat?.let { cheatPagesLayout(c, it, measure) }.orEmpty()
+    return listOf(teamPageLayout(c, measure, pages = 1 + cheat.size)) + cheat
+}

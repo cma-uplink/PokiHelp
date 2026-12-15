@@ -42,8 +42,15 @@ class SheetFonts(context: Context) {
     val measure: SheetMeasure = { t, st -> paint(st).measureText(t) }
 }
 
-/** A sprite file and its opaque area; [pixel] = gen5 pixel art (whole-number steps, unfiltered), else a smooth HOME render. */
-class SpriteArt(val bitmap: Bitmap, val crop: Rect, val pixel: Boolean)
+/**
+ * A sprite cut to its opaque area. [w] x [h] is that area in sprite pixels. Pixel art ([pixel], gen5) is stored already
+ * enlarged by a whole number without filtering, so a PDF viewer that smooths images only softens a sliver of each pixel;
+ * a HOME render is stored as it is and drawn smoothly.
+ */
+class SpriteArt(val bitmap: Bitmap, val w: Int, val h: Int, val pixel: Boolean)
+
+/** Pixel sprites are enlarged until the long side is about this many pixels (about 1 MB each). */
+private const val SPRITE_UPSCALE_PX = 512
 
 /** The opaque bounding box, so the Pokémon fills its box instead of the sprite's empty margin; null when fully clear. */
 private fun opaqueBounds(b: Bitmap): Rect? {
@@ -60,24 +67,37 @@ private fun opaqueBounds(b: Bitmap): Rect? {
     return if (r < 0) null else Rect(l, t, r + 1, bt + 1)
 }
 
-/** Offline sprites only (spec 8.8): the saved gen5 file, else the saved HOME file, else none (the block prints the name only). */
+/** The saved file of [set] decoded, cropped and (pixel art) enlarged; null when missing, unreadable or fully clear. */
+private fun spriteArt(store: SpriteStore, set: SpriteSet, id: String): SpriteArt? {
+    val file = runCatching { store.file(set, id) }.getOrNull()?.takeIf { it.isFile } ?: return null
+    val src = runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() ?: return null
+    val crop = opaqueBounds(src) ?: return null.also { src.recycle() }
+    val pixel = set == SpriteSet.Gen5
+    val k = if (pixel) maxOf(1, SPRITE_UPSCALE_PX / maxOf(crop.width(), crop.height())) else 1
+    // createBitmap hands back the source itself when nothing changes, so only spare copies are recycled.
+    val cut = Bitmap.createBitmap(src, crop.left, crop.top, crop.width(), crop.height())
+    val art = if (k == 1) cut else Bitmap.createScaledBitmap(cut, crop.width() * k, crop.height() * k, false)
+    if (cut !== art && cut !== src) cut.recycle()
+    if (src !== art) src.recycle()
+    return SpriteArt(art, crop.width(), crop.height(), pixel)
+}
+
+/** Offline sprites only (spec 8.8): the saved gen5 file, else the saved HOME file (also when gen5 won't decode), else none. */
 fun loadSheetSprites(store: SpriteStore, ids: List<String>): Map<String, SpriteArt> = ids.distinct().mapNotNull { id ->
-    fun saved(set: SpriteSet) = runCatching { store.file(set, id) }.getOrNull()?.takeIf { it.isFile }
-    val gen5 = saved(SpriteSet.Gen5)
-    val file = gen5 ?: saved(SpriteSet.Home) ?: return@mapNotNull null
-    val bmp = runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() ?: return@mapNotNull null
-    val crop = opaqueBounds(bmp) ?: return@mapNotNull null
-    id to SpriteArt(bmp, crop, pixel = file == gen5)
+    (spriteArt(store, SpriteSet.Gen5, id) ?: spriteArt(store, SpriteSet.Home, id))?.let { id to it }
 }.toMap()
+
+/** Frees the sprites' memory; they must not be drawn afterwards. */
+fun recycleSprites(sprites: Map<String, SpriteArt>) = sprites.values.forEach { it.bitmap.recycle() }
 
 /** Rounds to the 0.5 pt grid, which is the PNG's pixel grid. */
 private fun snap(v: Float) = (v * SHEET_PX_PER_PT).roundToInt() / SHEET_PX_PER_PT.toFloat()
 
 private fun drawSprite(c: Canvas, box: SheetRect, s: SpriteArt) {
-    val cw = s.crop.width().toFloat()
-    val ch = s.crop.height().toFloat()
+    val cw = s.w.toFloat()
+    val ch = s.h.toFloat()
     val (w, h) = if (s.pixel) {
-        // Each sprite pixel is a whole number of 0.5 pt steps, never filtered.
+        // Each sprite pixel is a whole number of 0.5 pt steps (whole pixels in the PNG), never filtered.
         val k = maxOf(1f, floor(minOf(box.w * SHEET_PX_PER_PT / cw, box.h * SHEET_PX_PER_PT / ch)))
         cw * k / SHEET_PX_PER_PT to ch * k / SHEET_PX_PER_PT
     } else {
@@ -88,7 +108,7 @@ private fun drawSprite(c: Canvas, box: SheetRect, s: SpriteArt) {
     val top = snap(box.y + (box.h - h) / 2)
     c.save()
     c.clipRect(box.x, box.y, box.right, box.bottom)
-    c.drawBitmap(s.bitmap, s.crop, RectF(left, top, left + w, top + h), Paint().apply { isFilterBitmap = !s.pixel })
+    c.drawBitmap(s.bitmap, null, RectF(left, top, left + w, top + h), Paint().apply { isFilterBitmap = !s.pixel })
     c.restore()
 }
 

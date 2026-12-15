@@ -46,7 +46,7 @@ class SheetLayoutTest {
     @Test fun sixLongNamedPokemonStayInsideTheMargins() {
         for (full in listOf(false, true)) {
             val pages = sheetPages(content(full), measure)
-            assertEquals(2, pages.size)
+            assertTrue(pages.size >= 2)
             pages.forEach(::assertInside)
         }
     }
@@ -61,6 +61,29 @@ class SheetLayoutTest {
         }
         assertEquals(6, page.sprites.size)
         page.sprites.forEach { sp -> assertTrue(frames.any { f -> sp.box.x >= f.x && sp.box.right <= f.right && sp.box.bottom <= f.bottom }) }
+    }
+
+    @Test fun theCheatPagesNeverDropARow() {
+        val pages = sheetPages(content(full = false), measure)
+        val cheatLines = pages.drop(1).flatMap { it.lines }
+        // Every key calc of all six Pokémon, every speed tier (speed and Tailwind numbers), each group's band once.
+        assertEquals(6 * 8, cheatLines.count { it.text.startsWith("→ ") })
+        assertEquals(6 * 8, cheatLines.count { it.text.startsWith("← ") })
+        assertEquals(2 * cheat.tiers.size, cheatLines.count { it.style == SheetText.TableMono })
+        (0 until 6).forEach { g -> assertEquals(1, cheatLines.count { it.text == "Necrozma-Dusk-Mane $g" }) }
+        // Footers count every page.
+        pages.forEachIndexed { i, p -> assertTrue(p.lines.any { it.text == "Page ${i + 1} of ${pages.size}" }) }
+        // A continued page says so.
+        if (pages.size > 2) assertTrue(pages[2].lines.any { it.text == "CHEAT SHEET, CONTINUED" })
+    }
+
+    @Test fun aLongCheatSheetFlowsOntoAThirdPage() {
+        val long = cheat.copy(tiers = List(120) { SpeedTier("Mon $it", 300 - it, 600 - it, mine = it < 6, scarf = false) })
+        val pages = sheetPages(content(full = false).copy(cheat = long), measure)
+        assertTrue(pages.size >= 3)
+        pages.forEach(::assertInside)
+        assertEquals(120, pages.drop(1).flatMap { it.lines }.count { it.text.startsWith("Mon ") })
+        assertTrue(pages.drop(2).any { p -> p.lines.any { it.text == "SPEED TIERS, CONTINUED" } })
     }
 
     @Test fun openSheetLeavesOutNatureAndSp() {

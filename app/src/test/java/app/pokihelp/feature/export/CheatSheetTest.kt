@@ -115,8 +115,8 @@ class CheatSheetTest {
         assertEquals(listOf("garchomp" to CALC_THREATS, "incineroar" to CALC_THREATS), calc.asked)
         assertEquals(listOf("Garchomp", "Incineroar"), groups.map { it.name })
         val row = groups[0].rows[0]
-        assertEquals("Earthquake 45–54% · 2HKO", row.mine)
-        assertEquals("Flare Blitz 60–71% · 37.5% 2HKO", row.theirs)
+        assertEquals("Earthquake 45.2–53.1% · 2HKO", row.mine)
+        assertEquals("Flare Blitz 60.0–71.0% · 37.5% 2HKO", row.theirs)
         assertNull(groups[0].rows[1].theirs)
         assertTrue(keyCalcs(team, data, emptyList(), calc, doubles = true).isEmpty())
     }
@@ -155,5 +155,7 @@ class CheatSheetTest {
         assertEquals("Rain - Trick Room-.png", sheetFileName("Rain / Trick Room?", "png"))
         assertEquals("team-sheet.pdf", sheetFileName(" .. ", "pdf"))
         assertEquals(64, sheetFileName("x".repeat(100), "pdf").length)
+        val emoji = sheetFileName("x".repeat(59) + "\uD83D\uDD25 fire", "pdf") // a surrogate pair at characters 60-61
+        assertEquals("x".repeat(59) + ".pdf", emoji)
     }
 }

@@ -12,14 +12,12 @@ import app.pokihelp.core.domain.pro.prep.CalcCell
 import app.pokihelp.core.domain.pro.prep.MassCalc
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.StubMassCalc
+import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.slotStats
-import java.util.Locale
-import kotlin.math.ceil
-import kotlin.math.floor
 
 /** One filled slot as the sheet prints it, names looked up. [nature] and [sp] are null on the open sheet. */
 data class SheetMember(
@@ -88,11 +86,9 @@ fun speedTiers(team: Team, data: GameData, threats: List<ThreatSet>): List<Speed
     return (mine + theirs).sortedWith(compareBy({ -it.speed }, { !it.mine }, { it.name }, { it.scarf }))
 }
 
-/** "46–56%": the min rounded down and the max up, so the printed range always covers the real one. */
-fun rangeText(min: Double, max: Double): String = String.format(Locale.ROOT, "%.0f–%.0f%%", floor(min), ceil(max))
-
+/** "Earthquake 45.2–53.1% · 2HKO": the range as the calc prints it (one decimal), so it always agrees with the badge. */
 fun hitText(data: GameData, cell: CalcCell): String =
-    "${data.movesById[cell.moveId]?.name ?: cell.moveId} ${rangeText(cell.minPercent, cell.maxPercent)} · ${cell.badge}"
+    "${data.movesById[cell.moveId]?.name ?: cell.moveId} ${formatRange(cell.minPercent, cell.maxPercent)} · ${cell.badge}"
 
 /** For each of my filled slots, the [calc] both ways against the first [CALC_THREATS] threats. */
 fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCalc, doubles: Boolean): List<KeyCalcGroup> {
@@ -134,6 +130,9 @@ fun isSampleUsage(usage: UsageFile?): Boolean = usage?.label == SAMPLE_LABEL
 
 private val UNSAFE_FILE_CHARS = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 
-/** "<team>.<ext>" with characters file systems refuse replaced, at most 60 characters of name; "team-sheet" when nothing is left. */
-fun sheetFileName(teamName: String, ext: String): String =
-    "${teamName.replace(UNSAFE_FILE_CHARS, "-").trim().trim('.').take(60).trim().ifEmpty { "team-sheet" }}.$ext"
+/** "<team>.<ext>" with characters file systems refuse replaced, at most 60 characters of name (never half an emoji); "team-sheet" when nothing is left. */
+fun sheetFileName(teamName: String, ext: String): String {
+    val clean = teamName.replace(UNSAFE_FILE_CHARS, "-").trim().trim('.')
+    val cut = if (clean.length > 60 && clean[59].isHighSurrogate()) clean.take(59) else clean.take(60)
+    return "${cut.trim().ifEmpty { "team-sheet" }}.$ext"
+}

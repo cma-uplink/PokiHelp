@@ -1,5 +1,13 @@
 package app.pokihelp.feature.export
 
+import android.provider.DocumentsContract
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import app.pokihelp.feature.teams.share.SHARE_FAILED
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.graphics.Bitmap
@@ -86,19 +94,40 @@ const val SHEET_READY = true
 private const val PLAYER_MAX_CHARS = 40
 const val SAVE_FAILED = "Couldn't save the file."
 
-/** A laid-out sheet: what Save PDF, Save image and Share image use. [fonts] belong to this sheet alone (paints aren't thread-safe). */
-private class SheetDoc(val teamName: String, val pages: List<SheetPage>, val fonts: SheetFonts, val sprites: Map<String, SpriteArt>, val preview: Bitmap)
+/** Everything a sheet is made from; a sheet is current only while its inputs equal the screen's. */
+private data class SheetInputs(
+    val team: Team, val dataVersion: Long, val doubles: Boolean, val usage: UsageFile?, val full: Boolean, val cheat: Boolean, val player: String,
+)
 
-private fun buildDoc(context: Context, store: SpriteStore, team: Team, data: GameData, doubles: Boolean, usage: UsageFile?, full: Boolean, cheat: Boolean, player: String): SheetDoc {
-    val date = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
-    val content = sheetContent(team, data, doubles, usage, MassCalcs.create(), full, cheat, player, date)
-    val fonts = SheetFonts(context)
-    val pages = sheetPages(content, fonts.measure)
-    val sprites = loadSheetSprites(store, content.members.map { it.spriteId })
-    return SheetDoc(content.teamName, pages, fonts, sprites, renderSheetBitmap(pages[0], fonts, sprites))
+/** A laid-out sheet: what Save PDF, Save image and Share image use. [fonts] belong to this sheet alone (paints aren't thread-safe). */
+private class SheetDoc(
+    val inputs: SheetInputs, val teamName: String, val pages: List<SheetPage>, val fonts: SheetFonts, val sprites: Map<String, SpriteArt>, val preview: Bitmap,
+) {
+    fun recycle() { preview.recycle(); recycleSprites(sprites) }
 }
 
-/** P10, route TEAM_SHEET: a printable team list (open or full) with an optional cheat sheet page, as PDF or PNG. */
+/** How long a save that arrives before the sheet is rebuilt (after a rotation or process death) waits for it. */
+private const val SHEET_WAIT_MS = 15_000L
+
+/** Builds the sheet for [inputs]; [check] throws when the build is no longer wanted. */
+private fun buildDoc(context: Context, store: SpriteStore, data: GameData, inputs: SheetInputs, check: () -> Unit): SheetDoc {
+    val date = LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
+    val content = with(inputs) { sheetContent(team, data, doubles, usage, MassCalcs.create(), full, cheat, player, date) }
+    check()
+    val fonts = SheetFonts(context)
+    val pages = sheetPages(content, fonts.measure)
+    check()
+    val sprites = loadSheetSprites(store, content.members.map { it.spriteId })
+    try {
+        check()
+        return SheetDoc(inputs, content.teamName, pages, fonts, sprites, renderSheetBitmap(pages[0], fonts, sprites))
+    } catch (e: Throwable) {
+        recycleSprites(sprites)
+        throw e
+    }
+}
+
+/** P10, route TEAM_SHEET: a printable team list (open or full) with optional cheat sheet pages, as PDF or PNG. */
 @Composable
 fun TeamSheetScreen(data: GameData, teamId: String) {
     val container = LocalAppContainer.current
@@ -118,27 +147,44 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     val snackbar = remember { SnackbarHostState() }
     val team = teams?.teams?.firstOrNull { it.id == teamId }?.let { pending[teamId] ?: it }
     val doubles = format == BattleFormat.DOUBLES
+    val inputs = team?.takeIf { t -> t.slots.any { it.speciesId != null } }?.let { SheetInputs(it, data.dataVersion, doubles, usage, full, cheat, player) }
+    val currentInputs by rememberUpdatedState(inputs)
+    // Save and Image only act on the sheet made from what the screen shows now, never one still being redrawn.
+    val ready = inputs != null && doc?.inputs == inputs && !busy
 
-    LaunchedEffect(team, data, doubles, usage, full, cheat, player) {
-        if (team == null || team.slots.none { it.speciesId != null }) return@LaunchedEffect
+    LaunchedEffect(inputs) {
+        val want = inputs ?: return@LaunchedEffect
         delay(250) // typing a name re-renders once, after a pause
         failed = false
         doc = try {
-            withContext(Dispatchers.Default) { buildDoc(context, container.spriteStore, team, data, doubles, usage, full, cheat, player) }
+            withContext(Dispatchers.Default) { buildDoc(context, container.spriteStore, data, want) { ensureActive() } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) { // renderSheetBitmap turns out-of-memory into IllegalStateException
             failed = true
             null
+        } catch (e: OutOfMemoryError) {
+            failed = true
+            null
         }
+    }
+    // A replaced sheet frees its bitmaps, unless a save or share is still reading it (then the GC takes it).
+    DisposableEffect(doc) {
+        val d = doc
+        onDispose { if (d != null && !busy) d.recycle() }
+    }
+
+    /** The current sheet, waiting for a rebuild still in progress; null when it failed or took too long. */
+    suspend fun currentDoc(): SheetDoc? = withTimeoutOrNull(SHEET_WAIT_MS) {
+        snapshotFlow { doc?.takeIf { it.inputs == currentInputs } to failed }.first { (d, f) -> d != null || f }.first
     }
 
     fun save(uri: Uri?, ext: String, write: (SheetDoc, OutputStream) -> Boolean) {
-        val d = doc ?: return
         if (uri == null) return // the picker was cancelled: nothing happens
         scope.launch {
             busy = true
-            val ok = withContext(Dispatchers.IO) {
+            val d = currentDoc()
+            val ok = d != null && withContext(Dispatchers.IO) {
                 try {
                     context.contentResolver.openOutputStream(uri)?.use { write(d, it) } ?: false
                 } catch (e: Exception) {
@@ -147,6 +193,8 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                     false
                 }
             }
+            // The picker already made the file: a failed or partial write must not leave a broken one behind.
+            if (!ok) withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } }
             busy = false
             snackbar.showSnackbar(if (!ok) SAVE_FAILED else if (ext == "pdf") "Team sheet saved" else "Image saved")
         }
@@ -159,7 +207,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
         when {
             teams == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
             team == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", Modifier.fillMaxWidth().padding(screenPadding()))
-            team.slots.none { it.speciesId != null } ->
+            inputs == null ->
                 EmptyState(BittoPose.NoTeams, "No Pokémon yet", "Add a Pokémon to this team, then make its sheet.", Modifier.fillMaxWidth().padding(screenPadding()))
             else -> Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -169,7 +217,6 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
                 SheetOptions(full, { full = it }, cheat, { cheat = it }, player, { player = it.take(PLAYER_MAX_CHARS) }, isSampleUsage(usage), hasThreats = (if (doubles) usage?.doubles else usage?.singles) != null)
                 Preview(doc, failed, team, data, cheat)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    val ready = doc != null && !busy
                     PixelButton("Save PDF", { doc?.let { d -> pick { pdfLauncher.launch(sheetFileName(d.teamName, "pdf")) } } }, Modifier.weight(1f), enabled = ready, icon = PixelIcons.download)
                     PixelButton("Image", { imageMenu = true }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, enabled = ready, icon = ShareIcons.image, spokenText = "Image of page 1")
                 }
@@ -181,14 +228,20 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     if (imageMenu) ActionSheet("Image of page 1", listOf(
         SheetAction("Save image", PixelIcons.download, "Save page 1 as a PNG file.") { doc?.let { d -> pick { pngLauncher.launch(sheetFileName(d.teamName, "png")) } } },
         SheetAction("Share image", ShareIcons.share, "Send page 1 to another app.") {
-            val d = doc ?: return@SheetAction
             scope.launch {
+                busy = true
                 try {
-                    shareTeamCard(context, d.preview, d.teamName) // the share card's provider and cache/shared/ folder
+                    val d = currentDoc()
+                    if (d == null) snackbar.showSnackbar(SHARE_FAILED)
+                    else shareTeamCard(context, d.preview, d.teamName) // the share card's provider and cache/shared/ folder
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) { // write failed, provider refused the file, or no app can take it
-                    snackbar.showSnackbar("Couldn't share the picture. Try again.")
+                    snackbar.showSnackbar(SHARE_FAILED)
+                } catch (e: OutOfMemoryError) {
+                    snackbar.showSnackbar(SHARE_FAILED)
+                } finally {
+                    busy = false
                 }
             }
         },
@@ -236,5 +289,5 @@ private fun Preview(doc: SheetDoc?, failed: Boolean, team: Team, data: GameData,
         }
         else -> SkeletonBlock(page)
     }
-    if (cheat) Body("Page 2, the cheat sheet, is in the PDF.")
+    if (cheat) Body("The cheat sheet pages come after this one in the PDF.")
 }
