@@ -83,6 +83,8 @@ import app.pokihelp.core.designsystem.TypeColor
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteDisc
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import app.pokihelp.core.designsystem.components.SpriteStyle
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.domain.Stat
@@ -173,6 +175,7 @@ fun DetailContent(
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewer by rememberSaveable { mutableStateOf(false) }
     val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
@@ -184,7 +187,7 @@ fun DetailContent(
     val rowWidth = minOf(maxWidth - with(density) { (insets.getLeft(density, dir) + insets.getRight(density, dir)).toDp() }, MaxContentWidth)
     val moveCols = if (state.inputs.tab == DetailTab.MOVES) rememberMoveCols(rowWidth, moveLongWords(state)) else null
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) }
+        item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) { viewer = true } }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
@@ -202,6 +205,7 @@ fun DetailContent(
     }
     moveSheet?.let { id -> data.movesById[id]?.let { MoveSheet(it, data, state.species) { moveSheet = null } } }
     abilitySheet?.let { id -> AbilitySheet(id, data, state.species) { abilitySheet = null } }
+    if (viewer) SpriteViewer(data, state.species, state.inputs.shiny) { viewer = false }
 }
 
 /** Left/right safe-area padding plus the MaxContentWidth cap, centred; the item's own background is not padded or capped. */
@@ -222,7 +226,7 @@ private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit, onMessage: (String) -> Unit) {
+private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit, onMessage: (String) -> Unit, onViewSprite: () -> Unit) {
     val s = state.species
     val fire = rememberFeedback()
     // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
@@ -271,12 +275,12 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             val style = styles[placement.styleIndex]
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(Modifier.padding(horizontal = screenPadding()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Box {
+                Box(Modifier.clickable(role = Role.Button, onClick = onViewSprite)) {
                     SpriteDisc(
                         s.spriteId, s.types.first(), HERO_SPRITE, Modifier.sharedPokemon("sprite-${state.inputs.openedId}"),
                         shiny = state.inputs.shiny, style = SpriteStyle.Smooth,
                         containerColor = c.accent.copy(alpha = 0.25f).compositeOver(c.tint), // a darker step than the hero tint
-                        contentDescription = if (state.inputs.shiny) "${state.name}, shiny" else state.name,
+                        contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
                         bobUp = { bob.value },
                     )
                     if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
