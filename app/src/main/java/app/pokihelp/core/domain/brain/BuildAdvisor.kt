@@ -8,11 +8,16 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.ATE
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.NO_TYPE_CHANGE
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.damage.moveAccuracy
@@ -112,7 +117,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val form = battleSpecies(data, slot)!!
         val known = learnable(species)
         val firstAbility = chooseAbility(species, form, known.mapTo(HashSet()) { it.id }, needs, slot).first
-        val moves = needs.plan?.weather?.let { w -> known.map { inWeather(it, form, firstAbility, w) } } ?: known
+        val moves = if (needs.plan == null) known else known.map { asUsed(it, form, firstAbility, needs.plan.weather) }
         val trTeam = needs.trTeam(form.baseStats.spe)
         val first = pickMoves(form, firstAbility, moves, needs, trTeam, forced)
         val kept = needs.plan == TeamPlan.AROUND || needs.setsPlan(firstAbility, form, first.map { it.move.id }) // the team is built on it staying
@@ -203,8 +208,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val fit = stat.toDouble() / maxOf(b.atk, b.spa, 1)
         val spread = doubles && move.target in SPREAD_TARGETS
         val plan = needs.plan != null
-        // In Doubles a spread move does 1.5 times one hit's damage in all; one that hits the partner too is worth no more than a single hit.
-        val both = if (!spread) 1.0 else if (!plan) 1.15 else if (move.target == "allAdjacentFoes") 1.5 else 1.0
+        // In Doubles a spread move does 1.5 times one hit's damage in all, but never focuses one foe; one that hits the partner too is worth less than a single hit.
+        val both = if (!spread) 1.0 else if (!plan) 1.15 else if (move.target == "allAdjacentFoes") 1.35 else 0.9
         val eff = power * stabMod * (move.accuracy ?: 100) / 100.0 * fit * both
         var u = minOf(if (plan) 110.0 else 90.0, 0.45 * eff)
         val texts = if (explain) mutableListOf((if (stab) "STAB ${move.type}" else "${move.type} coverage") + if (spread) ", hits both foes" else "") else null
@@ -219,7 +224,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         }
         val gaps = typeSeOf(move.type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
-            u += minOf(18.0, 6.0 * Integer.bitCount(gaps))
+            u += if (plan) minOf(9.0, 3.0 * Integer.bitCount(gaps)) else minOf(18.0, 6.0 * Integer.bitCount(gaps))
             texts?.add("Covers ${ALL_TYPES.indices.filter { gaps and (1 shl it) != 0 }.take(3).joinToString(" and ") { ALL_TYPES[it] }}, your team's gaps")
         }
         val hit = threatSeOf(move.type) and earlierThreats.inv()
@@ -227,23 +232,26 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             u += minOf(12.0, 4.0 * Integer.bitCount(hit))
             texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} (Sample) super-effectively")
         }
-        if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes") }
+        if (move.priority > 0 && (slower || plan)) { u += if (!plan) 8 else if (stab) 28 else 12; texts?.add("Priority: hits before faster foes") }
         if (move.id in PIVOT_MOVES) { u += if (plan) 22 else 10; texts?.add("Switches out after the hit") }
         if (sameType) u -= if (!plan) 35 else if (doubles && otherShape) 25 else 60
         if (plan && fit < 0.85) u -= 20 // off its weaker attack, which the nature lowers too
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
-        if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0 || plan && move.id in UNRELIABLE_MOVES) u -= AWKWARD_PENALTY
+        if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0 || plan && move.id in UNRELIABLE_MOVES) u -= if (plan) 2 * AWKWARD_PENALTY else AWKWARD_PENALTY
+        if (plan && (move.recoil || move.id == "foulplay")) u -= 10 // it hurts its user; Foul Play hangs on the target's Attack
+        if (plan && move.id in DRAIN_MOVES) u += 10
         return Pick(move, u, texts?.map { reason(move, it) } ?: emptyList())
     }
 
     /** Spec 5.6 status table, Doubles / Singles; null for moves it does not list. */
     private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean): Pick? {
         val ids = picks.map { it.move.id }
+        val helper = needs.plan != null && form.baseStats.atk < 90 && form.baseStats.spa < 90 // it helps more than it hits
         fun v(d: Double, s: Double, text: String) = Pick(move, if (doubles) d else s, listOf(reason(move, text)))
         fun v(both: Double, text: String) = v(both, both, text)
         return when (val id = move.id) {
             in PROTECT_MOVES -> if (ids.any { it in PROTECT_MOVES }) null else v(if (needs.plan != null) 88.0 else 62.0, 20.0, if (doubles) "Blocks a turn of double attacks" else "Scouts a turn safely")
-            FAKE_OUT -> if (needs.plan?.needsSetter == true) v(70.0, "Stops one foe on the turn the plan goes up") else if (needs.fakeOut) v(40.0, 10.0, "A second Fake Out for turn 1") else v(70.0, 10.0, "Your team has no Fake Out")
+            FAKE_OUT -> if (needs.plan?.needsSetter == true) v(92.0, 20.0, "Stops one foe on the turn the plan goes up") else if (needs.fakeOut) v(if (needs.plan != null) 72.0 else 40.0, 10.0, "A second Fake Out for turn 1") else v(if (needs.plan != null) 92.0 else 70.0, 10.0, "Your team has no Fake Out")
             "tailwind" -> when {
                 !doubles -> v(30.0, "Doubles your side's Speed")
                 trTeam -> v(0.0, "Clashes with Trick Room")
@@ -260,11 +268,12 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             in PARALYSIS_MOVES -> v(30.0, "Paralysis halves a foe's Speed")
             in REDIRECT_MOVES -> when {
                 !doubles -> v(0.0, "")
+                needs.plan != null && !needs.redirection -> v(85.0, "Keeps attacks off its partner")
                 !needs.redirection && needs.tailwindOrTrSetter -> v(60.0, "Keeps attacks off your setter")
                 !needs.redirection && needs.frailAttackers >= 2 -> v(60.0, "Keeps attacks off your frail attackers")
                 else -> v(35.0, "Pulls attacks away from a partner")
             }
-            "helpinghand" -> v(30.0, 0.0, "Boosts a partner's attack")
+            "helpinghand" -> v(if (helper) 62.0 else 30.0, 0.0, "Boosts a partner's attack")
             "wideguard" -> v(if (needs.spreadThreats >= 3) 40.0 else 15.0, 0.0, "Blocks spread moves")
             "quickguard" -> v(15.0, "Blocks priority moves")
             "spore" -> v(55.0, "Puts a foe to sleep")
@@ -273,8 +282,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             "willowisp" -> v(35.0 + if (needs.physicalThreats >= 3) 10.0 else 0.0, "Burns physical attackers")
             "snarl" -> v(35.0, "Lowers both foes' Sp. Atk")
             "partingshot" -> v(if (needs.plan != null) 64.0 else 35.0, "Weakens a foe and switches out")
-            "taunt" -> v(30.0, "Stops foe setup and Trick Room")
-            "encore" -> v(25.0, "Locks a foe into its last move")
+            "taunt" -> v(if (helper) 45.0 else 30.0, "Stops foe setup and Trick Room")
+            "encore" -> v(if (helper) 60.0 else 25.0, "Locks a foe into its last move")
             "haze", "clearsmog" -> v(20.0, "Removes foe stat boosts")
             in HEAL_MOVES -> if (needs.plan == TeamPlan.BULKY) v(64.0, "Heals itself") else if (id in OVERALL_HEALS) v(30.0, 45.0, "Heals itself") else null
             in SETUP_MOVES -> {
@@ -323,6 +332,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         }
         return when (id) {
             INTIMIDATE -> (if (doubles) 10.0 else 6.0) to if (needs.intimidate) "Intimidate: weakens physical attackers" else "Intimidate: your team has none"
+            "liquidvoice", "dragonsmaw", "transistor" -> (if (needs.plan != null) 6.0 else if (id in POWER_BONUS) 5.0 else 1.0) to if (needs.plan != null || id in POWER_BONUS) "$name: stronger attacks" else name
             "levitate" -> 6.0 to "Levitate: immune to Ground"
             "prankster" -> if (moveIds.any { it in setOf("tailwind", "thunderwave", "trickroom", "glare", "scaryface") }) 7.0 to "Prankster: speed control moves go first" else 1.0 to name
             "multiscale" -> 5.0 to "Multiscale: halves the first hit"
@@ -342,31 +352,37 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         return (if (use.first == weather) 1.0 + 11.0 * use.second else 1.0) to if (use.first == weather) "$name: your team sets ${weather.label}" else name
     }
 
-    /**
-     * [move] as [form] uses it in [weather]: the damage engine's own type, power and accuracy there, with the move's id kept, so
-     * the choice of moves sees Weather Ball as a Fire move in sun and a Water move as half as strong.
-     */
-    private val weatherMoves = HashMap<String, Move>() // guarded by itself
+    private val usedMoves = HashMap<String, Move>() // guarded by itself
 
-    private fun inWeather(move: Move, form: Species, ability: String?, weather: FieldKind): Move {
+    /**
+     * [move] as [form] really uses it with [ability] and [weather] up: the damage engine's own type, power and accuracy, with the
+     * move's id kept. So the choice of moves sees Weather Ball as a Fire move in sun, Pixilate Hyper Voice as a Fairy move and a
+     * Water move as half as strong in sun.
+     */
+    private fun asUsed(move: Move, form: Species, ability: String?, weather: FieldKind?): Move {
         if (!move.isAttack() || move.power <= 0) return move
         val key = "${move.id}/${form.id}/$ability/$weather"
-        synchronized(weatherMoves) { weatherMoves[key]?.let { return it } }
-        return weatherMove(move, form, ability, weather).also { synchronized(weatherMoves) { weatherMoves[key] = it } }
+        synchronized(usedMoves) { usedMoves[key]?.let { return it } }
+        return worked(move, form, ability, weather).also { synchronized(usedMoves) { usedMoves[key] = it } }
     }
 
-    private fun weatherMove(move: Move, form: Species, ability: String?, weather: FieldKind): Move {
-        val user = Battler(form.types, form.baseStats, ability = if (form.isMega) form.abilities.slot0 else ability, speciesId = form.id, weightKg = form.weightkg)
+    private fun worked(move: Move, form: Species, ability: String?, weather: FieldKind?): Move {
+        val own = if (form.isMega) form.abilities.slot0 else ability
+        val bare = Battler(form.types, form.baseStats, speciesId = form.id, weightKg = form.weightkg)
+        val user = bare.copy(ability = own.takeIf { it != "adaptability" }) // its higher STAB is counted where moves are valued
         val target = Battler(emptyList(), DUMMY_STATS)
         val off = Field(doubles = doubles)
-        val on = off.copy(weather = weather.asWeather()!!)
-        val used = resolveMove(move, user, target, on)
-        fun mean(f: Field) = calcMoveDamage(user, target, move, f, chart).hits.sumOf { it.rolls.average() }
+        val on = off.copy(weather = weather?.asWeather() ?: Weather.NONE, terrain = TERRAIN_SETTERS[own] ?: Terrain.NONE)
+        fun mean(b: Battler, f: Field) = calcMoveDamage(b, target, move, f, chart).hits.sumOf { it.rolls.average() }
         fun stab(type: String) = if (type in form.types) 1.5 else 1.0
-        val before = mean(off)
+        val before = mean(bare, off)
         if (before <= 0.0) return move
-        val power = move.power * mean(on) / before * stab(move.type) / stab(used.type)
-        return move.copy(type = used.type, power = power.roundToInt().coerceAtLeast(1), accuracy = moveAccuracy(move, user, target, on))
+        val type = if (move.type == "Normal" && move.id !in NO_TYPE_CHANGE && own in ATE) ATE.getValue(own!!) else if (own == "liquidvoice" && move.has("sound")) "Water" else resolveMove(move, user, target, on).type
+        val power = move.power * mean(user, on) / before * stab(move.type) / stab(type)
+        return move.copy(
+            type = type, power = power.roundToInt().coerceAtLeast(1), accuracy = moveAccuracy(move, user, target, on),
+            priority = if (move.id == "grassyglide" && on.terrain == Terrain.GRASSY) 1 else move.priority,
+        )
     }
 
     private fun nature(plus: Stat?, minus: Stat?) = Nature.entries.first { it.plus == plus && it.minus == minus }

@@ -103,7 +103,9 @@ val AWKWARD_MOVES = setOf(
 /** Moves that take their user out: a plan's setter never gets one, or the plan goes with it. */
 val SELF_KO_MOVES = setOf("selfdestruct", "explosion", "mistyexplosion", "finalgambit", "memento", "healingwish", "lunardance", "perishsong")
 /** Moves a plan build avoids: they lock the user in, fail without a terrain, or fail when it is hit first. */
-val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch")
+val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch", "burnup", "firstimpression", "dreameater", "synchronoise")
+/** Attacks that heal their user: a little more time on the field in plan builds. */
+val DRAIN_MOVES = setOf("gigadrain", "drainpunch", "hornleech", "leechlife", "drainingkiss", "matchagotcha", "paraboliccharge", "bitterblade")
 val WEATHER_CHARGE_MOVES: Map<String, FieldKind> = mapOf("solarbeam" to FieldKind.SUN, "solarblade" to FieldKind.SUN, "electroshot" to FieldKind.RAIN)
 const val AWKWARD_PENALTY = 30.0
 
