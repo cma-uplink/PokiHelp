@@ -85,11 +85,11 @@ fun compareNote(format: UsageFormat): String? =
 /** "Compared with Oct 2026" for the Movers cards; null when there is only one month. */
 fun compareMonth(format: UsageFormat): String? = format.months.dropLast(1).lastOrNull()?.let { "Compared with ${monthText(it)}" }
 
-/** The header's short source: "Smogon · M-C · Nov 2026 · 1630+". */
-fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regulation.removePrefix("Reg ")} · ${monthText(f.month)} · ${f.cutoff}+"
+/** The header's short source: "Smogon · M-C · Nov 2026"; the rating and the battles are in the details. */
+fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regulation.removePrefix("Reg ")} · ${monthText(f.month)}"
 
-/** [shortSourceText], then without its rating cutoff for a narrow line (the details still say it). */
-fun usageSourceShorts(label: String, f: UsageFormat): List<String> = shortSourceText(label, f).let { listOf(it, it.substringBeforeLast(" · ")) }
+/** [shortSourceText], then without the regulation for a narrow line (the details still say it). */
+fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shortSourceText(label, f), "$label · ${monthText(f.month)}")
 
 /** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
 enum class UsageRowStyle {

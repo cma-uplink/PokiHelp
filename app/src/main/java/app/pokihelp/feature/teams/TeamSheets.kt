@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +104,7 @@ private fun <T> PickSheet(
     var query by rememberSaveable { mutableStateOf("") }
     val sections = remember(items, query) { pickSections(items, query, name, group) }
     // Full height from the start so the results stay visible above the keyboard.
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)

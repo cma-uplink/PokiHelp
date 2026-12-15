@@ -177,7 +177,7 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
             Text("Showdown replay link", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
             HelpButton(HELP)
         }
-        PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "replay.pokemonshowdown.com/…")
+        PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "Paste a replay link")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("Read", onRead, Modifier.weight(1f), enabled = enabled && text.isNotBlank(), spokenText = "Read the replay")
             PixelButton("Paste", {
