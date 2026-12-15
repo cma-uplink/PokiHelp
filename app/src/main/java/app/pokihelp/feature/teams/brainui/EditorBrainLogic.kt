@@ -194,7 +194,8 @@ fun movesWith(current: List<String?>, best: List<String>): List<String?> {
 }
 
 /** "HP 2 · Atk 32 · Spe 32", stats with no SP left out. */
-fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No Stat Points" }
+/** "HP 2 · Atk 32 · Spe 32"; a no-break space keeps each stat with its number when the line wraps. */
+fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short}\u00A0${sp[it]}" }.ifEmpty { "No Stat Points" }
 
 data class ItemRow(val id: String, val name: String, val reasons: List<Reason>)
 

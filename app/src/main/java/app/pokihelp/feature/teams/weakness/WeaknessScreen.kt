@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.weakness
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -73,11 +75,11 @@ import app.pokihelp.core.domain.brain.ThreatUse
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.brainui.NotOwnedTag
 import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.feature.teams.brainui.gainText
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.ui.LocalAppContainer
-import java.util.Locale
 
 /** Gates the weakness drill-down and matchup finder (H11-H12). SP3 sets it to true in its last commit. */
 const val WEAKNESS_READY = true
@@ -206,23 +208,32 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SpeciesRow(threat, title, "$title, from the ${use.metaTeamName} sample team", threat?.let { { onOpenPokemon(it.id) } }, sub = "${use.metaTeamName} sample team")
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
-        // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken).
-        use.hits.forEach { hit ->
-            val member = data.name(s.team.slots.getOrNull(hit.slot)?.let { battleSpecies(data, it)?.id ?: it.speciesId })
-            val range = hitRange(hit)
-            Row(
-                Modifier.fillMaxWidth().padding(start = Dense.listSprite + Spacing.sm).clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" },
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(breakAfterHyphen(member), Modifier.weight(1f).realName(member), style = MaterialTheme.pokiType.body)
-                KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true)
-                Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken). On a narrow
+        // screen or a large font the badge and range drop under the name, so the name never breaks letter by letter.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val indent = Dense.listSprite + Spacing.sm // under the threat's name, past its sprite
+            val table = maxWidth - indent >= 260.dp * LocalDensity.current.fontScale
+            Column(Modifier.padding(start = if (table) indent else 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                use.hits.forEach { hit ->
+                    val member = data.name(s.team.slots.getOrNull(hit.slot)?.let { battleSpecies(data, it)?.id ?: it.speciesId })
+                    val range = hitRange(hit)
+                    val spoken = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" }
+                    @Composable fun Name(m: Modifier) = Text(breakAfterHyphen(member), m.realName(member), style = MaterialTheme.pokiType.body)
+                    @Composable fun Verdict() {
+                        KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true)
+                        Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+                    }
+                    if (table) Row(spoken, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Name(Modifier.weight(1f)); Verdict()
+                    } else Column(spoken) {
+                        Name(Modifier)
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) { Verdict() }
+                    }
+                }
             }
         }
     }
 }
-
-private fun gainText(gain: Double) = String.format(Locale.ROOT, "%+.0f", gain)
 
 /** One fix: the title (wraps by words) with its compact button at the row's end, then up to two before → after reasons. */
 @Composable

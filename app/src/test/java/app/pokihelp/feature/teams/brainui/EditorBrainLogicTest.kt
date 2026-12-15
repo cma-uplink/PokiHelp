@@ -156,7 +156,7 @@ class EditorBrainLogicTest {
         assertEquals(3, tips.count)
         assertEquals("3 tips for Garchomp's job on this team", tipsHeadline(3, "Garchomp"))
         assertEquals("1 tip for Garchomp's job on this team", tipsHeadline(1, "Garchomp"))
-        assertEquals("HP 2 · Atk 32 · Spe 32", spreadText(advice.sp))
+        assertEquals("HP\u00A02 · Atk\u00A032 · Spe\u00A032", spreadText(advice.sp))
         assertEquals(0, slotTips(advice, slot.copy(moves = listOf("earthquake", "rockslide", null, null), nature = Nature.JOLLY, sp = advice.sp)).count)
     }
 

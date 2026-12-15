@@ -42,5 +42,8 @@ internal fun beforeAfter(old: String, new: String): String {
 /** Count lists read lighter with middle dots: "3 weak, 1 resist" → "3 weak · 1 resist" (names in brackets keep their commas). */
 private fun String.dotted(): String {
     val open = indexOf(" (")
-    return if (open < 0) replace(", ", " · ") else substring(0, open).replace(", ", " · ") + substring(open)
+    val dotted = if (open < 0) replace(", ", " · ") else substring(0, open).replace(", ", " · ") + substring(open)
+    return dotted.replace(COUNT_WORD, "$1\u00A0$2") // "1 resist" never splits across lines
 }
+
+private val COUNT_WORD = Regex("(\\d) (weak|resist|immune)")
