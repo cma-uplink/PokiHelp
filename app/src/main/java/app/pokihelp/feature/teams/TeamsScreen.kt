@@ -1,5 +1,10 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.CompositionLocalProvider
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
@@ -8,11 +13,9 @@ import app.pokihelp.core.designsystem.components.SectionHeader
 
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -186,23 +189,16 @@ fun TeamsContent(
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var more by rememberSaveable { mutableStateOf(false) }
+    // One row at every size: the primary action, Best 6, and everything else behind one menu.
     val actions: @Composable () -> Unit = {
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("New team", onNew, icon = PixelIcons.plus)
-            PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
-            PixelButton("Scan QR", onScan, style = PixelButtonStyle.Secondary, icon = ShareIcons.qr)
-            onOpenCollection?.let { PixelButton("My Pokémon", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex) }
+        Row(Modifier.widthIn(max = ACTIONS_MAX).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            PixelButton("New team", onNew, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("New"))
             onOpenBestSix?.let { PixelButton("Best 6", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle) }
-            // The less-used file actions sit behind one button so the row stays short.
-            if (onBackup != null || onRestore != null) PixelButton("More", { more = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.more, spokenText = "More: back up and restore")
+            PixelIconButton(ShareIcons.more, "More: paste, scan, My Pokémon, back up", { more = true })
         }
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
-    if (more) ActionSheet("Back up and restore", listOfNotNull(
-        onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save all your teams to a file.", it) },
-        onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring teams back from a backup file.", it) },
-    )) { more = false }
+    if (more) ActionSheet("More", teamsMenu(onImport, onScan, onOpenCollection, onBackup, onRestore)) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
@@ -230,15 +226,16 @@ fun TeamsContent(
     }
     LazyVerticalGrid(
         GridCells.Fixed(if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1), modifier.fillMaxSize(), contentPadding = PaddingValues(screenPadding()),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block), horizontalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (unreadable > 0) item(span = { GridItemSpan(maxLineSpan) }) { unreadableNote() }
         item(span = { GridItemSpan(maxLineSpan) }) { actions() }
-        item(span = { GridItemSpan(maxLineSpan) }) { SectionHeader("My teams", icon = VoxelIcons.teams) }
-        // Folder headings only once a folder exists; until then the list looks as it always did.
-        val groups = groupByFolder(items) { it.folder }.takeIf { g -> g.any { it.folder != null } } ?: listOf(TeamGroup(null, items))
-        groups.forEach { g -> if (groups.size > 1 || g.folder != null) item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
-            FolderHeader(g.folder, g.items.size) { folderOptions = it }
+        // Once a folder exists its heading names each group, so "My teams" never stands over nothing.
+        val groups = groupByFolder(items) { it.folder }
+        val foldered = groups.any { it.folder != null }
+        groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
+            if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
+            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.teams)
         }
         items(g.items, key = { it.id }) { t ->
             TeamCard(t.name, null, t.members, onClick = { onOpen(t.id) }) {
@@ -247,6 +244,20 @@ fun TeamsContent(
         } }
     }
 }
+
+/** The action row's widest: past this the primary button would be a banner on tablets. */
+private val ACTIONS_MAX = 420.dp
+
+/** What the Teams tab keeps behind its More button, most used first. */
+internal fun teamsMenu(
+    onImport: () -> Unit, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
+): List<SheetAction> = listOfNotNull(
+    SheetAction("Paste team", PixelIcons.copy, "Copy a Showdown team first.", onImport),
+    SheetAction("Scan QR", ShareIcons.qr, "Read a team code from a friend's phone.", onScan),
+    onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own.", it) },
+    onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save all your teams to a file.", it) },
+    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring teams back from a backup file.", it) },
+)
 
 @Composable
 private fun TeamsPreview(dark: Boolean, empty: Boolean) = PokiHelpTheme(darkTheme = dark) {
@@ -257,3 +268,7 @@ private fun TeamsPreview(dark: Boolean, empty: Boolean) = PokiHelpTheme(darkThem
 @Preview(showBackground = true, heightDp = 720, backgroundColor = 0xFF121430) @Composable private fun TeamsDark() = TeamsPreview(dark = true, empty = false)
 @Preview(showBackground = true, heightDp = 520) @Composable private fun TeamsEmptyLight() = TeamsPreview(dark = false, empty = true)
 @Preview(showBackground = true, heightDp = 520, backgroundColor = 0xFF121430) @Composable private fun TeamsEmptyDark() = TeamsPreview(dark = true, empty = true)
+@Preview(showBackground = true, widthDp = 320, heightDp = 640, fontScale = 1.3f) @Composable private fun TeamsSmall() =
+    CompositionLocalProvider(LocalNarrowWindow provides true) { TeamsPreview(dark = false, empty = false) }
+@Preview(showBackground = true, widthDp = 360, heightDp = 640) @Composable private fun TeamsMedium() = TeamsPreview(dark = false, empty = false)
+@Preview(showBackground = true, widthDp = 411, heightDp = 720) @Composable private fun TeamsLarge() = TeamsPreview(dark = false, empty = false)

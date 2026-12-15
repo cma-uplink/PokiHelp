@@ -102,7 +102,8 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    // The options button's 48dp target already gives the heading its room; a heading without one gets the same height.
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         // The count drops under a long name instead of squeezing it.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
             SectionHeader(folder ?: "No folder")
