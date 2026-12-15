@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.SkeletonBlock
@@ -89,7 +90,7 @@ import app.pokihelp.core.designsystem.components.firstFitting
 internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             VoxelIcon(VoxelIcons.meta, null)
             Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -103,7 +104,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             Text("${state.bst}", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold)
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = Spacing.xs), icon = VoxelIcons.tiers,
+            "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.tiers,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
@@ -168,7 +169,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
     }
     val e = usage.entry
     var source by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Surface(
             Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -270,7 +271,7 @@ internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups
 /** Spec 6.2 matchups; abilities count only when every ability the species can have does it ([ABILITY_RULE_NOTE]). */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Text("Damage taken by $name", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         groups.forEach { (m, types) -> WeaknessGroup(m, types) }
         val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
