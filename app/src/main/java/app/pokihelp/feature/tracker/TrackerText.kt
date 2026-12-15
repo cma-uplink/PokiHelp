@@ -9,8 +9,9 @@ import app.pokihelp.core.data.pro.teamHash
 import app.pokihelp.core.domain.pro.Action
 import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.LiveHit
+import app.pokihelp.core.domain.pro.MoveGuess
 import app.pokihelp.core.domain.pro.SpeedRange
-import app.pokihelp.core.domain.pro.abilityShares
+import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
@@ -55,42 +56,83 @@ const val HARD_TO_READ_TEXT = "Hard to read: many sets fit."
 const val MISFIT_TEXT = "These logs don't fit any usual set. Check the last one."
 const val NO_USAGE_TEXT = "No usage data yet: wide guesses from its abilities and common items."
 
-private fun <T> sharesLine(shares: List<app.pokihelp.core.domain.pro.Weighted<T>>, label: (T) -> String): String {
-    val shown = shares.filter { it.p >= 0.05 }.take(2).ifEmpty { shares.take(1) }
-    return shown.mapIndexed { i, w -> if (i == 0) "${label(w.value)} ${guess(w.p)}" else "${label(w.value)} ${pct(w.p)}" }.joinToString(" · ")
+/** Put in a short phrase to keep it on one line; only where the line is sure to be wide enough. */
+const val NBSP = '\u00A0'
+
+/** [sureWord] for the best of several guesses: it is still the likeliest one, so a low share reads "unsure", never "unlikely". */
+fun topWord(p: Double): String = sureWord(p).let { if (it == "unlikely") "unsure" else it }
+
+/** "42% maybe" for a top guess. */
+fun topGuessText(p: Double): String = "${pct(p)} ${topWord(p)}"
+
+/**
+ * What a tile or row shows for an item: [id] for its picture (null = none), [name], and [note]: "seen", "gone now" or "42% maybe".
+ * [guessed]: a guess, not something seen.
+ */
+data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false)
+
+fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
+    facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
+    gone -> ItemRead(null, "Item gone", "not seen")
+    else -> belief.itemShares().first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true) }
 }
 
-/** "Item: Choice Scarf 46% (maybe) · Life Orb 21%", or the item it showed. */
-fun itemLine(data: GameData, belief: Belief, facts: SeenFacts): String =
-    if (facts.itemKnown) "Item: ${if (facts.item == null) "none" else guessItemName(data, facts.item)} (seen)"
-    else "Item: " + sharesLine(belief.itemShares()) { guessItemName(data, it) }
+/** The guesses worth listing: 5% or more, at most [max], always the first. */
+fun <T> shownShares(shares: List<Weighted<T>>, max: Int = 4): List<Weighted<T>> = shares.filter { it.p >= 0.05 }.take(max).ifEmpty { shares.take(1) }
 
-fun abilityLine(data: GameData, belief: Belief, facts: SeenFacts): String =
-    if (facts.ability != null) "Ability: ${abilityName(data, facts.ability)} (seen)"
-    else "Ability: " + sharesLine(belief.abilityShares()) { abilityName(data, it) }
+/** "63-112", or one number once only one Speed fits. */
+fun speedRangeText(r: SpeedRange): String = if (r.min == r.max) "${r.min}" else "${r.min}-${r.max}"
 
-/** "Speed 135-203, likely 169 (42%, maybe)"; one number once only one speed fits. */
-fun speedLine(r: SpeedRange): String =
-    if (r.min == r.max) "Speed ${r.min} (${sureWord(r.likelyP)})"
-    else "Speed ${r.min}-${r.max}, likely ${r.likely} (${pct(r.likelyP)}, ${sureWord(r.likelyP)})"
+/** "Top guess 70: 22% unsure"; with one Speed left, only how sure it is. */
+fun speedNote(r: SpeedRange): String = if (r.min == r.max) topGuessText(r.likelyP) else "Top guess ${r.likely}: ${topGuessText(r.likelyP)}"
 
-/** Revealed moves first, then the likeliest others: "Moves: Earthquake (seen) · Dragon Claw 80% · Protect 60%". */
-fun movesLine(data: GameData, belief: Belief): String? {
+/** Revealed moves first, then the likeliest others (30% or more), four in all unless more were seen. */
+fun shownMoves(belief: Belief): List<MoveGuess> {
     val seen = belief.moves.filter { it.revealed }
-    val likely = belief.moves.filter { !it.revealed && it.p >= 0.3 }.sortedByDescending { it.p }.take((4 - seen.size).coerceAtLeast(0))
-    if (seen.isEmpty() && likely.isEmpty()) return null
-    return "Moves: " + (seen.map { "${moveName(data, it.moveId)} (seen)" } + likely.map { "${moveName(data, it.moveId)} ${pct(it.p)}" }).joinToString(" · ")
+    return seen + belief.moves.filter { !it.revealed && it.p >= 0.3 }.sortedByDescending { it.p }.take((4 - seen.size).coerceAtLeast(0))
 }
 
-/** "Earthquake 62-74% (up to 81%) · KO 46% (maybe)". */
-fun hitLine(data: GameData, h: LiveHit): String {
-    fun r(x: Double) = x.roundToInt()
-    val wide = if (r(h.max) > r(h.likelyMax)) " (up to ${r(h.max)}%)" else ""
-    return "${moveName(data, h.moveId)} ${r(h.likelyMin)}-${r(h.likelyMax)}%$wide · KO ${guess(h.koChance)}"
+/** "43-51%", with a "+" when another likely set does more ([LiveHit.max]). */
+fun damageText(h: LiveHit): String = "${h.likelyMin.roundToInt()}-${h.likelyMax.roundToInt()}%" + if (h.max.roundToInt() > h.likelyMax.roundToInt()) "+" else ""
+
+/** "KO 46%": the percent is the chance itself, so no second word that could contradict it. */
+fun koText(h: LiveHit): String = "KO ${pct(h.koChance)}"
+
+/** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
+data class FirstRead(val who: String, val percent: String, val word: String)
+
+fun firstRead(theyFirst: Double): FirstRead {
+    val mine = 1 - theyFirst
+    return when {
+        pct(mine) == "50%" -> FirstRead("Even", "50%", "maybe")
+        mine > 0.5 -> FirstRead("You first", pct(mine), sureWord(mine))
+        else -> FirstRead("Foe first", pct(theyFirst), sureWord(theyFirst))
+    }
 }
 
-/** "You move first: 92% (sure)". */
-fun firstLine(theyFirst: Double): String = "You move first: ${guess(1 - theyFirst)}"
+/** "You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 0%." */
+fun hitSpoken(data: GameData, who: String, h: LiveHit?): String {
+    if (h == null) return "$who: no damaging move known."
+    val wide = if (damageText(h).endsWith("+")) ", up to ${h.max.roundToInt()}% with other sets" else ""
+    return "$who with ${moveName(data, h.moveId)}: ${h.likelyMin.roundToInt()} to ${h.likelyMax.roundToInt()}%$wide, ${koText(h)}."
+}
+
+/** A field effect in a word or two: "Sun", "Grassy Terrain", "Your Tailwind", "Their Reflect". */
+fun fieldName(k: FieldKey, value: String): String {
+    val word = value.lowercase().replaceFirstChar { it.uppercase() }
+    return when {
+        k == FieldKey.WEATHER -> word
+        k == FieldKey.TERRAIN -> "$word Terrain"
+        k.label.endsWith(" (you)") -> "Your " + k.label.removeSuffix(" (you)")
+        k.label.endsWith(" (them)") -> "Their " + k.label.removeSuffix(" (them)")
+        else -> k.label
+    }
+}
+
+/** "Sun 4 · Your Tailwind 3 turns left"; each effect stays whole when the line wraps. */
+fun fieldSummary(read: TrackerRead): String =
+    if (read.field.isEmpty()) "No field effects"
+    else read.field.keys.sortedBy { it.ordinal }.joinToString(" · ") { "${fieldName(it, read.field.getValue(it).value)} ${read.turnsLeft(it)}".replace(' ', NBSP) } + " turns left"
 
 /** "Garchomp: Rock Slide · Incineroar: Fake Out → Floette". [mine]/[theirs]: names by position, [bench]: names by bench index. */
 fun actionsLine(data: GameData, actions: List<Action>, mine: List<String>, theirs: List<String>, bench: List<String>): String =
@@ -123,6 +165,10 @@ fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean):
     val format = (if (doubles) f.doubles else f.singles) ?: return null
     return f.label to app.pokihelp.feature.pro.usageSourceText(f.label, format)
 }
+
+/** The same source in a few words, for a button: "Smogon · Nov 2026". */
+fun usageSourceShort(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean): String? =
+    (if (doubles) file?.doubles else file?.singles)?.let { "${file!!.label} · ${app.pokihelp.feature.pro.monthText(it.month)}" }
 
 /** "Garchomp: Choice Scarf, Rough Skin, Earthquake, Rock Slide · Speed 196-203"; null when nothing was seen. */
 fun factLine(data: GameData, speciesId: String, f: SeenFacts, speed: SpeedRange?): String? {

@@ -4,9 +4,12 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
+import app.pokihelp.core.domain.pro.LiveHit
 import app.pokihelp.core.domain.pro.Observation
 import app.pokihelp.core.domain.pro.ProFixtures
 import app.pokihelp.core.domain.pro.SpeedRange
+import app.pokihelp.core.domain.pro.infer.DefaultSetInference
+import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.battle.sixSlots
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,7 +201,56 @@ class TrackerLogicTest {
         assertEquals("90% (very likely)", guess(0.8996)) // the word follows the percent shown
         assertEquals("30% (maybe)", guess(0.2999))
         assertEquals("unlikely", sureWord(0.1))
-        assertEquals("Speed 135-203, likely 169 (42%, maybe)", speedLine(SpeedRange(135, 203, 169, 0.42)))
+    }
+
+    @Test fun noGuessContradictsItsPercent() {
+        // A low share that is still the top guess is "unsure", never "unlikely".
+        assertEquals("22% unsure", topGuessText(0.22))
+        assertEquals("42% maybe", topGuessText(0.42))
+        assertEquals("63-112", speedRangeText(SpeedRange(63, 112, 70, 0.22)))
+        assertEquals("Top guess 70: 22% unsure", speedNote(SpeedRange(63, 112, 70, 0.22)))
+        assertEquals("70", speedRangeText(SpeedRange(70, 70, 70, 1.0)))
+        assertEquals("100% very likely", speedNote(SpeedRange(70, 70, 70, 1.0)))
+        assertEquals("KO 0%", koText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
+    }
+
+    @Test fun whoMovesFirstIsNamedFromTheLikelierSide() {
+        assertEquals(FirstRead("You first", "100%", "very likely"), firstRead(0.0))
+        assertEquals(FirstRead("Foe first", "92%", "very likely"), firstRead(0.92))
+        assertEquals(FirstRead("Foe first", "64%", "likely"), firstRead(0.64))
+        assertEquals(FirstRead("Even", "50%", "maybe"), firstRead(0.5))
+        assertEquals(FirstRead("You first", "51%", "maybe"), firstRead(0.49))
+    }
+
+    @Test fun damageKeepsTheWiderRangeInSight() {
+        assertEquals("43-51%+", damageText(LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.0, 1.0)))
+        assertEquals("70-83%", damageText(LiveHit("flareblitz", 70.0, 83.0, 70.0, 83.2, 0.0, 1.0)))
+        assertEquals("You hit with Moonblast: 43 to 51%, up to 61% with other sets, KO 46%.", hitSpoken(data, "You hit", LiveHit("moonblast", 43.0, 51.0, 40.0, 61.0, 0.46, 1.0)))
+        assertEquals("They hit: no damaging move known.", hitSpoken(data, "They hit", null))
+    }
+
+    @Test fun theItemShownIsSeenGoneOrAGuess() {
+        val b = DefaultSetInference(data, ProFixtures.usage).prior("garchomp")
+        val top = b.itemShares().first()
+        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true), itemRead(data, b, SeenFacts()))
+        assertEquals(ItemRead("choicescarf", "Choice Scarf", "seen"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true)))
+        assertEquals(ItemRead("choicescarf", "Choice Scarf", "gone now"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true), gone = true))
+        assertEquals(ItemRead(null, "No item", "seen"), itemRead(data, b, SeenFacts(null, itemKnown = true)))
+        assertEquals(ItemRead(null, "Item gone", "not seen"), itemRead(data, b, SeenFacts(), gone = true))
+    }
+
+    @Test fun theFieldFitsOneLineOfWords() {
+        assertEquals("No field effects", fieldSummary(readSession(battle(), data)))
+        val s = battle().logAll(LoggedEvent.Field(FieldKey.WEATHER.key, "SUN"), LoggedEvent.Field(FieldKey.MY_TAILWIND.key, ON)).nextTurn()
+        assertEquals("Your Tailwind 3 · Sun 4 turns left", fieldSummary(readSession(s, data)).replace(NBSP, ' '))
+        assertEquals("Grassy Terrain", fieldName(FieldKey.TERRAIN, "GRASSY"))
+        assertEquals("Their Aurora Veil", fieldName(FieldKey.THEIR_VEIL, ON))
+        assertEquals("Trick Room", fieldName(FieldKey.TRICK_ROOM, ON))
+    }
+
+    @Test fun theSourceButtonIsShort() {
+        assertEquals("Smogon · Nov 2026", usageSourceShort(MetaFixtures.usageFile(), true))
+        assertNull(usageSourceShort(null, true))
     }
 
     // ---- Review fixes ----

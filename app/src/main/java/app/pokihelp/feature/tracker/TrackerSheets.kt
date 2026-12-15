@@ -31,27 +31,29 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.ranked.FULL_DROPS_OLDEST
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.abilityIds
-import app.pokihelp.core.domain.normalizeForSearch
 
 /** The sheet frame every log sheet uses: full height, scrolling, a title and an optional Back. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogSheetFrame(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
+internal fun LogSheetFrame(title: String, onDismiss: () -> Unit, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) =
     PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -80,17 +82,25 @@ private fun WhoRows(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: 
         val group = refs.filter { it.mine == mine }
         if (group.isEmpty()) return@forEach
         SubHeading(label)
-        group.forEach { r -> ChoiceRow(refName(data, s, r), null) { onPick(r) } }
+        group.forEach { r -> RefRow(data, s, r) { onPick(r) } }
     }
 }
 
-/** A 48dp tappable row: a name and a short note ("seen", "80%"). */
+/** A Pokémon to choose: its sprite and name. */
 @Composable
-private fun ChoiceRow(label: String, note: String?, onClick: () -> Unit) {
+private fun RefRow(data: GameData, s: TrackerSession, r: Ref, note: String? = null, onClick: () -> Unit) {
+    val sp = (if (r.mine) s.slots.getOrNull(r.index)?.speciesId else s.oppPreview.getOrNull(r.index))?.let(data.speciesById::get)
+    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = null) }, onClick)
+}
+
+/** A 48dp tappable row: a picture, a name and a short note ("seen", "80%"). */
+@Composable
+private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
+        picture?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         note?.let { Text(it, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
@@ -161,7 +171,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                 SearchList("Search all its moves", all) { pickMove(w, it) }
             }
             h == null -> (aimOf(data, m, w, actives) as? Aim.Pick)?.options.orEmpty().forEach { r ->
-                ChoiceRow(refName(data, s, r), if (r.mine) "yours" else "theirs") { aimed(w, m, listOf(r)) }
+                RefRow(data, s, r, if (r.mine) "yours" else "theirs") { aimed(w, m, listOf(r)) }
             }
             else -> {
                 h.targets.forEach { t ->
@@ -196,7 +206,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
         fun pick(id: String?) { log(LoggedEvent.Item(w, id, gone = gone)); onDismiss() }
-        st.opp?.get(w.index)?.belief?.itemShares().orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p)) { pick(it.value) } }
+        st.opp?.get(w.index)?.belief?.itemShares().orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p), { ItemIcon(data, it.value) }) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
         DashedDivider()
@@ -238,13 +248,19 @@ internal fun SwitchSheet(data: GameData, st: TrackerState, log: (LoggedEvent) ->
     }
     LogSheetFrame(if (inc == null) "Who comes in?" else "${refName(data, s, inc)} replaces", onDismiss, if (inc == null) null else ({ incoming = null })) {
         if (inc != null) {
-            (0 until n).forEach { p -> occupant(inc.mine, p)?.let { o -> ChoiceRow(refName(data, s, Ref(inc.mine, o)), null) { commit(inc, p) } } }
+            (0 until n).forEach { p -> occupant(inc.mine, p)?.let { o -> RefRow(data, s, Ref(inc.mine, o)) { commit(inc, p) } } }
             return@LogSheetFrame
         }
         val theirs = s.oppPreview.indices.filter { s.oppPreview[it] != null && read.theirs[it].position == null && !read.theirs[it].fainted }.map { Ref(false, it) }
         val mine = s.game.myBrought.filter { read.mine[it].position == null && !read.mine[it].fainted }.map { Ref(true, it) }
         WhoRows(data, s, theirs + mine, ::choose)
     }
+}
+
+/** "More": the log tiles that didn't fit the bar. */
+@Composable
+internal fun MoreSheet(actions: List<LogAction>, onPick: (LogAction) -> Unit, onDismiss: () -> Unit) = LogSheetFrame("Log", onDismiss) {
+    actions.forEach { a -> ChoiceRow(a.label, null, { PixelImage(iconOf(a), 24.dp, null) }) { onPick(a) } }
 }
 
 /** "Fainted": logs HP 0. */
@@ -268,7 +284,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val now = read.field[FieldKey.WEATHER]?.value
         Weather.entries.forEach { w ->
-            val label = if (w == Weather.NONE) "None" else fieldLabel(FieldKey.WEATHER, w.name)
+            val label = if (w == Weather.NONE) "None" else fieldName(FieldKey.WEATHER, w.name)
             PixelFilterChip(label, (now ?: Weather.NONE.name) == w.name, { log(LoggedEvent.Field(FieldKey.WEATHER.key, w.name.takeIf { w != Weather.NONE })) })
         }
     }
@@ -276,7 +292,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         val now = read.field[FieldKey.TERRAIN]?.value
         Terrain.entries.forEach { t ->
-            val label = if (t == Terrain.NONE) "None" else fieldLabel(FieldKey.TERRAIN, t.name)
+            val label = if (t == Terrain.NONE) "None" else fieldName(FieldKey.TERRAIN, t.name)
             PixelFilterChip(label, (now ?: Terrain.NONE.name) == t.name, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { t != Terrain.NONE })) })
         }
     }
