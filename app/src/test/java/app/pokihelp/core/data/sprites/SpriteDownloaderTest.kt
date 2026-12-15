@@ -96,11 +96,13 @@ class SpriteDownloaderTest {
         d.pass(two, manual = false)
         assertEquals(setOf("garchomp"), store.missingIds(SpriteSet.Gen5))
         assertTrue(store.savedIds(SpriteSet.Gen5).isEmpty())
-        assertEquals(7, d.progress.value.saved) // 6 saved + 1 missing count as done
+        // The same pass's second round asks for the 404'd form's ani still (a PNG answer is refused: not a GIF).
+        assertEquals(SpriteSet.Ani.url("garchomp"), urls.last())
+        assertEquals(7, d.progress.value.saved) // 6 saved + 1 missing count as done; the ani still is still to fetch
         urls.clear()
         answer = { url -> SpriteFetch.Body(if (url.endsWith(".gif")) "GIF89a".toByteArray() else PNG) }
         d.pass(two, manual = false)
-        // The failure is retried on a later pass, the 404 is not; the 404'd form now wants its ani still.
+        // Resumed: the failures are retried on a later pass, the 404 is not.
         assertEquals(listOf(SpriteSet.Gen5.url("gardevoir"), SpriteSet.Ani.url("garchomp")), urls)
         assertEquals(setOf("garchomp"), store.savedIds(SpriteSet.Ani))
         assertEquals(9, d.progress.value.saved)
@@ -153,7 +155,7 @@ class SpriteDownloaderTest {
         net = NetworkKind.Metered
         val d = downloader()
         val data = MutableStateFlow<GameData?>(null)
-        val job = launch { d.runWhileStarted(data) }
+        val job = launch { d.runInBackground(data) }
         data.value = TestData.data(listOf(TestData.garchomp))
         advanceUntilIdle()
         assertEquals(0, urls.size) // automatic run on a metered network
@@ -172,7 +174,7 @@ class SpriteDownloaderTest {
         net = NetworkKind.Metered
         val d = downloader()
         val data = MutableStateFlow<GameData?>(TestData.data(listOf(TestData.garchomp)))
-        val job = launch { d.runWhileStarted(data) }
+        val job = launch { d.runInBackground(data) }
         d.downloadNow()
         advanceUntilIdle()
         assertEquals(4, urls.size)
@@ -187,9 +189,9 @@ class SpriteDownloaderTest {
         var fetchedWhileNotRunning = 0
         answer = { if (!d.progress.value.running) fetchedWhileNotRunning++; SpriteFetch.Body(PNG) }
         val data = MutableStateFlow<GameData?>(two)
-        val old = launch { d.runWhileStarted(data) }
+        val old = launch { d.runInBackground(data) }
         advanceTimeBy(15) // the old activity's pass is mid-run when the new activity starts collecting
-        val new = launch { d.runWhileStarted(data) }
+        val new = launch { d.runInBackground(data) }
         advanceUntilIdle()
         assertEquals(8, urls.size)
         assertEquals(urls.distinct(), urls) // no picture is fetched twice
@@ -202,12 +204,49 @@ class SpriteDownloaderTest {
     @Test fun blockedPassStartsWhenWifiArrives() = runTest {
         net = NetworkKind.Metered
         val d = downloader()
-        val job = launch { d.runWhileStarted(MutableStateFlow(TestData.data(listOf(TestData.garchomp)))) }
+        val job = launch { d.runInBackground(MutableStateFlow(TestData.data(listOf(TestData.garchomp)))) }
         advanceUntilIdle()
         assertEquals(0, urls.size)
         net = NetworkKind.Unmetered // no data change, no tap
         advanceUntilIdle()
         assertEquals(4, urls.size)
         job.cancel()
+    }
+
+    @Test fun standInBaseFormsAreDownloadedToo() {
+        val data = TestData.data(listOf(TestData.garchomp, TestData.garchompMega.copy(spriteId = "darkrai-mega")))
+        assertEquals(listOf("garchomp", "darkrai-mega", "darkrai"), neededIds(data)) // Darkrai itself is not in the data
+    }
+
+    @Test fun aGen5404GetsItsAniStillInTheSamePass() = runTest {
+        answer = { url ->
+            when {
+                url == SpriteSet.Gen5.url("garchomp") -> SpriteFetch.NotFound
+                url.endsWith(".gif") -> SpriteFetch.Body("GIF89a".toByteArray())
+                else -> SpriteFetch.Body(PNG)
+            }
+        }
+        val d = downloader()
+        d.pass(two, manual = false)
+        assertEquals(setOf("garchomp"), store.savedIds(SpriteSet.Ani))
+        assertEquals(SpriteProgress(9, 9, 7L * PNG.size + 6, running = false), d.progress.value)
+    }
+
+    @Test fun startsByItselfWithNoScreenAndResumesAfterAnInterruption() = runTest {
+        val d = downloader()
+        val data = MutableStateFlow<GameData?>(five) // first launch: no tap, no screen, unmetered
+        val run = launch { d.runInBackground(data) }
+        advanceTimeBy(15)
+        run.cancel() // the process dies mid-run
+        advanceUntilIdle()
+        val saved = SpriteSet.entries.flatMap { set -> store.savedIds(set).map(set::url) }.toSet()
+        assertTrue(saved.size in 1 until 20)
+        urls.clear()
+        val again = launch { d.runInBackground(data) } // next launch
+        advanceUntilIdle()
+        assertTrue(urls.none { it in saved }) // nothing saved is fetched again
+        assertEquals(20 - saved.size, urls.size)
+        assertEquals(SpriteProgress(20, 20, 20L * PNG.size, running = false), d.progress.value)
+        again.cancel()
     }
 }

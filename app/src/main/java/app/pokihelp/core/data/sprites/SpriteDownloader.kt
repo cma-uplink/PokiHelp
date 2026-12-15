@@ -1,6 +1,7 @@
 package app.pokihelp.core.data.sprites
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.art.OwnSprites
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -45,7 +46,17 @@ fun interface SpriteFetcher { suspend fun fetch(url: String): SpriteFetch }
 internal const val MAX_IN_FLIGHT = 2
 internal const val MAX_FAILURES_IN_A_ROW = 5
 
-/** Saves every picture the data needs while the app is on screen: automatically on unmetered networks, on any network for Download now. */
+/** Pass rounds: the sprites, then the ani stills of forms found missing in the first round. */
+internal const val MAX_ROUNDS = 2
+
+/** The data's sprite ids plus the base forms the Mega stand-ins draw (some, like Darkrai, are not in the Champions data). */
+internal fun neededIds(data: GameData): List<String> =
+    spriteIds(data).let { ids -> (ids + ids.mapNotNull(OwnSprites::baseOf)).filter(::isSafeSpriteId).distinct() }
+
+/**
+ * Saves every picture the data needs by itself, from the app's own scope (no screen, no tap): automatically on unmetered
+ * networks, on any network for Download now. Resumable: saved and recorded-missing pictures are never fetched again.
+ */
 class SpriteDownloader(
     private val store: SpriteStore,
     private val fetcher: SpriteFetcher,
@@ -60,8 +71,8 @@ class SpriteDownloader(
     /** Settings "Download now": the next pass may use a metered network. */
     fun downloadNow() = nowTaps.update { it + 1 }
 
-    /** Collect while the activity is at least STARTED: one pass per data change, network change or Download-now tap. Cancelling stops the pass. */
-    suspend fun runWhileStarted(data: Flow<GameData?>) {
+    /** Collect for the app's lifetime: one pass per data change, network change or Download-now tap. Cancelling stops the pass. */
+    suspend fun runInBackground(data: Flow<GameData?>) {
         // distinct: capability callbacks (signal strength and the like) fire often and must not restart passes
         combine(data.filterNotNull(), nowTaps, network.changes().distinctUntilChanged()) { d, taps, _ -> d to taps }.collectLatest { (d, taps) ->
             val manual = taps != handledTaps
@@ -77,38 +88,41 @@ class SpriteDownloader(
 
     private suspend fun passLocked(data: GameData, manual: Boolean): Unit = withContext(io) {
         store.deleteParts()
-        val ids = spriteIds(data)
-        val todo = store.wanted(ids)
-        val total = SpriteSet.entries.sumOf { store.candidates(it, ids).size }
-        _progress.value = SpriteProgress(total - todo.size, total, store.bytesSaved())
-        if (todo.isEmpty() || !allowed(manual)) return@withContext
-        _progress.update { it.copy(running = true) }
-        val queue = ConcurrentLinkedQueue(todo)
+        val ids = neededIds(data)
         val failuresInARow = AtomicInteger()
-        try {
-            coroutineScope {
-                repeat(MAX_IN_FLIGHT) {
-                    launch {
-                        while (failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)) {
-                            val (set, id) = queue.poll() ?: break
-                            val done = when (val r = fetcher.fetch(set.url(id))) {
-                                is SpriteFetch.Body -> store.save(set, id, r.bytes).also { saved ->
-                                    if (saved) _progress.update { p -> p.copy(saved = p.saved + 1, bytes = p.bytes + r.bytes.size) }
+        // Rounds: a 404 recorded in one round makes that form's ani still wanted, fetched in the next round of the same pass.
+        repeat(MAX_ROUNDS) {
+            val todo = store.wanted(ids)
+            val total = SpriteSet.entries.sumOf { store.candidates(it, ids).size }
+            _progress.value = SpriteProgress(total - todo.size, total, store.bytesSaved())
+            if (todo.isEmpty() || !allowed(manual) || failuresInARow.get() >= MAX_FAILURES_IN_A_ROW) return@withContext
+            _progress.update { it.copy(running = true) }
+            val queue = ConcurrentLinkedQueue(todo)
+            try {
+                coroutineScope {
+                    repeat(MAX_IN_FLIGHT) {
+                        launch {
+                            while (failuresInARow.get() < MAX_FAILURES_IN_A_ROW && allowed(manual)) {
+                                val (set, id) = queue.poll() ?: break
+                                val done = when (val r = fetcher.fetch(set.url(id))) {
+                                    is SpriteFetch.Body -> store.save(set, id, r.bytes).also { saved ->
+                                        if (saved) _progress.update { p -> p.copy(saved = p.saved + 1, bytes = p.bytes + r.bytes.size) }
+                                    }
+                                    SpriteFetch.NotFound -> {
+                                        store.recordMissing(set, id)
+                                        _progress.update { p -> p.copy(saved = p.saved + 1) }
+                                        true
+                                    }
+                                    SpriteFetch.Failed -> false
                                 }
-                                SpriteFetch.NotFound -> {
-                                    store.recordMissing(set, id)
-                                    _progress.update { p -> p.copy(saved = p.saved + 1) }
-                                    true
-                                }
-                                SpriteFetch.Failed -> false
+                                if (done) failuresInARow.set(0) else failuresInARow.incrementAndGet()
                             }
-                            if (done) failuresInARow.set(0) else failuresInARow.incrementAndGet()
                         }
                     }
                 }
+            } finally {
+                _progress.update { it.copy(running = false) }
             }
-        } finally {
-            _progress.update { it.copy(running = false) }
         }
     }
 

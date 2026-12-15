@@ -60,6 +60,8 @@ class AppContainer(context: Context) {
     init {
         // Known gen5 404s from earlier runs, so slots go straight to the HOME picture.
         appScope.launch(Dispatchers.IO) { spriteStore.seedGen5Missing() }
+        // Every picture downloads by itself from first launch (owner ruling): no screen, no tap; Settings only shows the status.
+        appScope.launch { sprites.runInBackground(repository.data) }
     }
     val teamSaver = TeamSaver(teams, appScope)
     // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
