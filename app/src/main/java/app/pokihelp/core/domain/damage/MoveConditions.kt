@@ -94,7 +94,7 @@ internal fun basePower(move: Move, attacker: Battler, defender: Battler, defAbil
             if (w >= 200) 120 else if (w >= 100) 100 else if (w >= 50) 80 else if (w >= 25) 60 else if (w >= 10) 40 else 20
         }
         "hex", "infernalparade" -> if (defender.status != Status.NONE) p * 2 else p
-        "barbbarrage" -> if (defender.status == Status.POISON) p * 2 else p
+        "barbbarrage" -> if (defender.status.poisoned) p * 2 else p
         "heavyslam", "heatcrash" -> {
             // Whole hectograms, as Showdown compares them: a float ratio can fall a hair short of an exact multiple.
             val a = Math.round(weightOf(attacker, attacker.ability) * 10)
@@ -131,8 +131,8 @@ internal fun moveBpMod(
     move: Move, attacker: Battler, defender: Battler, defItem: String?, defAbility: String?, field: Field, effectiveness: Double,
     groundedAtk: Boolean,
 ): Int? = when {
-    move.id == "facade" && attacker.status in setOf(Status.BURN, Status.PARALYSIS, Status.POISON) -> 8192
-    move.id == "venoshock" && defender.status == Status.POISON -> 8192
+    move.id == "facade" && (attacker.status == Status.BURN || attacker.status == Status.PARALYSIS || attacker.status.poisoned) -> 8192
+    move.id == "venoshock" && defender.status.poisoned -> 8192
     move.id == "brine" && defender.curHp * 2 <= defender.stats.hp -> 8192
     move.id == "expandingforce" && groundedAtk && field.terrain == Terrain.PSYCHIC -> 6144
     // Knock Off: ×1.5 while the target holds an item it can lose (not the Mega Stone it uses). Sticky Hold still takes the bonus.
