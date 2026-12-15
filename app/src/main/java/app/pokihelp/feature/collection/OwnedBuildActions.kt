@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.feature.teams.SheetAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,32 +40,34 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
- * H5, the team editor's slot button row (spec 6.6): "Save as my build" for a filled slot (marks the Pokémon owned too), and
+ * H5, the team editor's slot menu (spec 6.6): "Save as my build" for a filled slot (marks the Pokémon owned too), and
  * "Use my build" when the Pokémon has builds, which replaces the slot with the one picked. Hidden while My Pokémon can't be read.
  */
 @Composable
-fun OwnedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlot) -> Unit, onMessage: (String) -> Unit) {
-    val key = slot.speciesId?.let(data.speciesById::get)?.let(::ownedKey) ?: return
+internal fun ownedBuildActions(slot: TeamSlot, data: GameData, onApply: (TeamSlot) -> Unit, onMessage: (String) -> Unit): List<SheetAction> {
+    val key = slot.speciesId?.let(data.speciesById::get)?.let(::ownedKey) ?: return emptyList()
     val container = LocalAppContainer.current
     val state by container.collection.state.collectAsStateWithLifecycle(null)
-    val s = state?.takeUnless { it.error } ?: return
+    val s = state?.takeUnless { it.error } ?: return emptyList()
     val writer = remember(container) { CollectionWriter(container.collection) }
     val scope = rememberCoroutineScope()
     var picking by rememberSaveable { mutableStateOf(false) }
     val builds = s.entries.firstOrNull { it.speciesId == key }?.builds.orEmpty()
-    PixelButton("Save as my build", {
-        if (hasBuild(s.entries, key, slot)) onMessage("This build is already in My Pokémon")
-        else scope.launch {
-            val ok = writer.write { if (hasBuild(it, key, slot)) it else upsertBuild(it, key, OwnedBuild(UUID.randomUUID().toString(), slot = slot), writer.now) }
-            onMessage(if (ok) "Saved to My Pokémon" else COLLECTION_SAVE_FAILED)
-        }
-    }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, shorter = listOf("Save build"))
-    if (builds.isNotEmpty()) PixelButton("Use my build", { picking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex)
     if (picking) BuildPickSheet(data, builds, { i ->
         picking = false
         onApply(builds[i].slot)
         onMessage("Used your ${buildName(builds[i], i)}")
     }) { picking = false }
+    return listOfNotNull(
+        SheetAction("Save as my build", PixelIcons.plus, "Keep this set in My Pokémon") {
+            if (hasBuild(s.entries, key, slot)) onMessage("This build is already in My Pokémon")
+            else scope.launch {
+                val ok = writer.write { if (hasBuild(it, key, slot)) it else upsertBuild(it, key, OwnedBuild(UUID.randomUUID().toString(), slot = slot), writer.now) }
+                onMessage(if (ok) "Saved to My Pokémon" else COLLECTION_SAVE_FAILED)
+            }
+        },
+        if (builds.isNotEmpty()) SheetAction("Use my build", PixelIcons.dex, "Replace this set with one you saved") { picking = true } else null,
+    )
 }
 
 /** The Pokémon's builds, one row each; tapping one picks it. */

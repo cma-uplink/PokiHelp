@@ -1,5 +1,13 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.Rhythm
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -119,16 +127,18 @@ fun MetaScreen(
         Column(Modifier.fillMaxSize()) {
             PixelTabRow(META_TABS, tab, { tab = it }, scrollable = true)
             val s = state
-            // One width read for every row: sparklines show only when a row has room.
+            // One width read for every row, so a list's columns line up.
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val content = minOf(maxWidth, MaxContentWidth) - screenPadding() * 2
-                val spark = Spark(content >= SPARK_MIN_WIDTH, content - Dense.cardPad * 2 >= SPARK_MIN_WIDTH)
+                val fontScale = LocalDensity.current.fontScale
+                val listRows = usageRowPlan(content.value, fontScale)
+                val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
                 when {
                     s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
                     tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament)
                     s.format == null -> LoadProblem(lists[tab], checking, vm::onCheck)
-                    tab == 0 -> UsageTab(s, lists[0], spark, checking, vm::onCheck, openUsage)
-                    tab == 1 -> MoversTab(s, lists[1], spark, checking, vm::onCheck, openUsage)
+                    tab == 0 -> UsageTab(s, lists[0], listRows, checking, vm::onCheck, openUsage)
+                    tab == 1 -> MoversTab(s, lists[1], cardRows, checking, vm::onCheck, openUsage)
                     else -> WatchlistTab(vm, s, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
             }
@@ -137,18 +147,15 @@ fun MetaScreen(
     }
 }
 
-/** A lazy list whose items are capped at [MaxContentWidth] and centred, with the screen padding (spec 8.0). */
+/** A lazy list whose items are capped at [MaxContentWidth] and centred, with the screen padding (spec 8.0); blocks sit [gap] apart. */
 @Composable
-internal fun MetaList(state: LazyListState, content: LazyListScope.() -> Unit) = LazyColumn(
+internal fun MetaList(state: LazyListState, gap: Dp = Rhythm.block, content: LazyListScope.() -> Unit) = LazyColumn(
     Modifier.fillMaxSize(), state = state, horizontalAlignment = Alignment.CenterHorizontally,
-    contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl * 3), // room for a snackbar
-    verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content,
+    contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.xs, bottom = Spacing.xl * 3), // room for a snackbar
+    verticalArrangement = Arrangement.spacedBy(gap), content = content,
 )
 
 internal val Capped = Modifier.widthIn(max = MaxContentWidth).fillMaxWidth()
-
-/** Whether usage rows have room for a sparkline: on the list, and inside a card. */
-internal data class Spark(val list: Boolean, val card: Boolean)
 
 /** The usage header (Usage, Movers, Watchlist). */
 @Composable
@@ -156,7 +163,7 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
     val f = s.format ?: return
     val file = s.file ?: return
     MetaHeader(
-        file.label, shortSourceText(file.label, f), usageSourceText(file.label, f), file.sourceUrl, dateText(file.generatedAt),
+        file.label, usageSourceShorts(file.label, f), usageSourceText(file.label, f), file.sourceUrl, dateText(file.generatedAt),
         listOfNotNull(sourceNote(usageSourceText(file.label, f)), LADDER_NOTE, s.regulationNote), checking, onCheck, Capped,
     )
 }
@@ -171,20 +178,27 @@ private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> U
 }
 
 @Composable
-private fun UsageTab(s: MetaState, list: LazyListState, spark: Spark, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = remember(s.rows, query) { filterRows(s.rows, query) }
     val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
-    MetaList(list) {
+    MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
         item(key = "header") { UsageHeader(s, checking, onCheck) }
-        item(key = "search") { PixelSearchBar(query, { query = it }, "Search ${s.rows.size} Pokémon", Capped, onClear = { query = "" }) }
+        item(key = "search") {
+            PixelSearchBar(query, { query = it }, "Search ${s.rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
+        }
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
-        items(shown, key = { it.id }) { r -> UsageRowItem(r, top, spark.list, { onOpen(r.id) }, Capped) }
+        itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
+            Column(Capped) {
+                if (i > 0) DashedDivider()
+                UsageRowItem(r, top, rowPlan, { onOpen(r.id) })
+            }
+        }
     }
 }
 
 @Composable
-private fun MoversTab(s: MetaState, list: LazyListState, spark: Spark, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
     val f = s.format!!
     val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
     val m = s.movers
@@ -193,17 +207,17 @@ private fun MoversTab(s: MetaState, list: LazyListState, spark: Spark, checking:
         item(key = "compare") { Body(listOfNotNull(compareMonth(f)?.let { "$it." }, compareNote(f)).joinToString(" ").ifEmpty { "Only one month of numbers so far." }, Capped) }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
-            moverCard("rising", "Rising", m.rising, top, spark.card, onOpen)
-            moverCard("falling", "Falling", m.falling, top, spark.card, onOpen)
-            moverCard("new", "New this month", m.new, top, spark.card, onOpen)
+            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen)
+            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen)
+            moverCard("new", "New this month", m.new, top, rowPlan, onOpen)
         }
     }
 }
 
-private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, spark: Boolean, onOpen: (String) -> Unit) = item(key = key) {
+private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit) = item(key = key) {
     SectionCard(title, Capped) {
         if (rows.isEmpty()) Body("None this month.")
-        rows.forEach { r -> UsageRowItem(r, top, spark, { onOpen(r.id) }) }
+        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }) }
     }
 }
 
@@ -223,7 +237,7 @@ private fun TeamsTab(
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
         if (!s.doubles) item(key = "doubles") { Body(DOUBLES_ONLY, Capped) }
         items(events.chunked(perRow), key = { row -> row.first().id }) { row ->
-            Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                 row.forEach { t -> EventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }
                 if (row.size < perRow) Spacer(Modifier.weight(1f))
             }
@@ -234,7 +248,7 @@ private fun TeamsTab(
 /** Short: "Limitless · M-D · 18 events"; the details add the Stat Points warning. */
 @Composable
 private fun TournamentHeader(file: TournamentFile, events: Int, checking: Boolean, onCheck: () -> Unit) = MetaHeader(
-    file.label, "${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events",
+    file.label, listOf("${file.label} · ${file.regulation.removePrefix("Reg ")} · $events events", "${file.label} · $events events"),
     "${file.source} · ${file.regulation} · $events tournaments · top 8 teams", file.sourceUrl, dateText(file.generatedAt),
     listOf(SP_NOTE), checking, onCheck, Capped,
 )
@@ -246,7 +260,7 @@ private const val TOP_ROWS = 4
 private fun EventCard(t: Tournament, data: GameData, writing: Boolean, onCopy: (app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: () -> Unit, modifier: Modifier) {
     var all by rememberSaveable(t.id) { mutableStateOf(false) }
     PixelCard(modifier) {
-        Text(t.name, style = MaterialTheme.pokiType.cardTitle)
+        Text(t.name, Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Body(tournamentLine(t))
         val teams = remember(t, data) { shownTeams(t, data) } // only teams that copy whole (usableMetaTeam)
         (if (all) teams else teams.take(TOP_ROWS)).forEach { team -> TourTeamRow(t, team, data, { onCopy(team) }, copyEnabled = !writing) }

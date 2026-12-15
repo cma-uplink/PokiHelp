@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.Rhythm
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,18 +126,15 @@ fun MatchStatsContent(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+                .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             SectionCard("Overall", icon = ProIcons.trophy, trailing = { HelpButton(StatsHelp) }) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                 }
-                if (chips.size > 1 || team != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    PixelFilterChip("All teams", team == null, { onTeam(null) })
-                    chips.forEach { (k, name) -> PixelFilterChip(name, team == k, { onTeam(k) }) }
-                }
+                if (chips.size > 1 || team != null) MatchTeamRow(chips, team, onTeam)
                 Text(overall, style = t.table14)
             }
             if (shown.isEmpty()) {
@@ -159,7 +157,7 @@ fun MatchStatsContent(
             if (preview.isNotEmpty()) SectionCard("Their Pokémon") {
                 (if (allTheirs) preview else preview.take(THEIR_ROWS)).forEach { r ->
                     val b = brought[r.key]
-                    val more = "Seen ${r.wl.games}: ${rateText(r.wl)}" + (b?.let { " · Brought ${it.wl.games}: ${rateText(it.wl)}" } ?: "")
+                    val more = "Seen ${r.wl.games}" + (b?.let { " · Brought ${it.wl.games}: ${rateText(it.wl)}" } ?: "")
                     StatLine(name(r.key), r, sp = data.speciesById[r.key], detail = more, onClick = { onOpenPokemon(r.key) })
                 }
                 if (preview.size > THEIR_ROWS) PixelButton(
@@ -175,7 +173,7 @@ fun MatchStatsContent(
     }
 }
 
-/** One stats row: name, then "61.9% (26-16)" and the games; wraps to two lines at 320dp. */
+/** One stats row: the name over its games (or [detail]) at the left, "61.9%" over "26-16" in the right column. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatLine(
@@ -193,13 +191,13 @@ private fun StatLine(
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(breakAfterHyphen(title), style = t.body)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                if (detail == null) {
-                    Text(rateText(r.wl), style = t.table14)
-                    Text(games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else "", style = t.table14, color = c.onSurfaceVariant)
-                } else Text(detail, style = t.table14)
-                if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
-            }
+            Text(detail ?: (games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else ""), style = t.body, color = c.onSurfaceVariant)
+            if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
+        }
+        val (rate, score) = rateText(r.wl).let { it.substringBefore(" (") to it.substringAfter(" (", "").removeSuffix(")") }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(rate, style = t.table14)
+            if (score.isNotEmpty()) Text(score, style = t.table14, color = c.onSurfaceVariant)
         }
     }
 }

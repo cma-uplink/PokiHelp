@@ -1,5 +1,23 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Surface
+import androidx.compose.ui.tooling.preview.Preview
+import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.core.data.meta.Mover
+import app.pokihelp.core.designsystem.components.firstFitting
+import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.Rhythm
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,9 +85,9 @@ import kotlin.math.round
 
 /** A share as a short block bar; [fraction] 0..1 of the bar's width (the list scales so its top entry fills it). */
 @Composable
-fun ShareBar(fraction: Double, modifier: Modifier = Modifier, width: Dp = 56.dp) {
+fun ShareBar(fraction: Double, modifier: Modifier = Modifier, width: Dp = 56.dp, height: Dp = 8.dp) {
     val c = MaterialTheme.colorScheme
-    Canvas(modifier.width(width).height(8.dp)) {
+    Canvas(modifier.width(width).height(height)) {
         val f = fraction.toFloat().coerceIn(0f, 1f)
         drawBlockBar(f, f, c.primary, c.primary, c.surfaceContainerHighest, c.outline)
     }
@@ -98,35 +116,75 @@ fun Sparkline(trend: List<Double?>, modifier: Modifier = Modifier) {
     }
 }
 
+/** How a list's usage rows look, read once from its width: [style] for every row, and whether they end in a sparkline. */
+data class UsageRowPlan(val style: UsageRowStyle = UsageRowStyle.FULL, val spark: Boolean = false)
+
+fun usageRowPlan(contentDp: Float, fontScale: Float) =
+    UsageRowPlan(usageRowStyle(contentDp, fontScale), usageRowSpark(contentDp, fontScale))
+
 /**
- * One usage row (spec 8.2): rank, sprite, name, a share bar with the percent and the trend word; a sparkline at the end
- * when [spark] (the list measures its width once). The whole row is one 48dp button that reads as one sentence.
+ * One usage row (spec 8.2) in columns: rank, sprite, the name over its share bar, and the percent over the trend at the
+ * right edge. [plan] is the list's, so every row has the same columns and height. The whole row is one 48dp button that
+ * reads as one sentence.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun UsageRowItem(row: UsageRow, scale: Double, spark: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val dense = LocalDenseTokens.current
+    val t = MaterialTheme.pokiType
+    val stacked = plan.style == UsageRowStyle.STACKED
+    val density = LocalDensity.current
+    val bar = when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
+    // Two name lines and the bar set the height, so a wrapped name never makes its row taller than the others.
+    val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
+    val value: @Composable () -> Unit = {
+        PercentText(row.mon.usage)
+        row.mover?.let { if (plan.style == UsageRowStyle.COMPACT) TrendShort(it.kind, it.delta) else TrendWord(it.kind, it.delta) }
+    }
     Row(
-        modifier.fillMaxWidth().heightIn(min = dense.spriteRowMin).clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = row.spoken }.padding(vertical = Spacing.xs),
+        modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = row.spoken }.padding(vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text("${row.mon.rank}", Modifier.widthIn(min = 30.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        Text(
+            "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.table14,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
+        )
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(breakAfterHyphen(row.name), Modifier.realName(row.name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                ShareBar(if (scale > 0) row.mon.usage / scale else 0.0)
-                PercentText(row.mon.usage)
-                row.mover?.let { TrendWord(it.kind, it.delta) }
-            }
+        Column(Modifier.weight(1f)) {
+            Text(
+                glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
+                maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (!stacked) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
+            if (stacked) value()
         }
-        if (spark) Sparkline(row.mon.trend)
+        if (plan.spark) Sparkline(row.mon.trend)
+        // One width on every row: the longest usual trend word, so the sparklines line up too.
+        if (!stacked) Column(
+            if (plan.spark) Modifier.widthIn(min = 20.dp + with(density) { TREND_WIDTH.toDp() }) else Modifier, horizontalAlignment = Alignment.End,
+        ) { value() }
     }
 }
 
-/** Rows show a sparkline from this content width up. */
-val SPARK_MIN_WIDTH = 360.dp
+/** Display-only: "Mega Charizard Y" wraps before "Charizard", so the last letter never stands alone. */
+internal fun glueShortTail(name: String): String {
+    val i = name.lastIndexOf(' ')
+    return if (i > 0 && name.length - i <= 2) name.replaceRange(i, i + 1, "\u00A0") else name
+}
+
+/** Above, below and between a row's name and bar; the text's own line height adds the rest. */
+private val ROW_AIR = 2.dp
+
+/** Two digits and "Down 0.6" in the 14sp table style (0.6em a character). */
+private val RANK_WIDTH = 17.sp
+private val TREND_WIDTH = 67.5.sp
+
+/** [TrendWord] for tight columns: the arrow and the signed points. */
+@Composable
+private fun TrendShort(kind: Mover, delta: Double) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    PixelImage(when (kind) { Mover.RISING -> ProIcons.trendUp; Mover.FALLING -> ProIcons.trendDown; Mover.NEW -> ProIcons.newMark }, 16.dp, null)
+    Text(trendShort(kind, delta), style = MaterialTheme.pokiType.table14)
+}
 
 /** One option and its share: an optional sprite, the name (wraps by words), a bar and the percent. */
 @Composable
@@ -142,44 +200,54 @@ fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, sprite
     }
 }
 
+/** The first of [shorts] (longest first) whose width fits [roomPx], else the shortest, which then ends in an ellipsis. */
+internal fun pickSource(shorts: List<String>, widthsPx: List<Int>, roomPx: Int): String = shorts.getOrElse(firstFitting(widthsPx, roomPx)) { shorts.last() }
+
 /**
- * The source header, one compact row (controller device check): info glyph, the short source ("Smogon · M-C · Nov 2026"), a Source link and a 48dp refresh button. Tapping the glyph or the text shows the details: the [full] source line
- * (battles), the [notes] (not in-game ranked, the regulation gap) and the update date.
+ * The source header, one line: info glyph, the first of [shorts] (longest first) that fits, and a chevron. The whole line
+ * opens the details: the [full] source (battles), the [notes] (not in-game ranked, the regulation gap), the update date, the
+ * source's link and the check for new data.
  */
 @Composable
 fun MetaHeader(
-    label: String, short: String, full: String, url: String?, updated: String?, notes: List<String>, checking: Boolean, onCheck: () -> Unit,
+    label: String, shorts: List<String>, full: String, url: String?, updated: String?, notes: List<String>, checking: Boolean, onCheck: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var open by rememberSaveable(label, short) { mutableStateOf(false) }
+    var open by rememberSaveable(label, shorts.first()) { mutableStateOf(false) }
     val uri = LocalUriHandler.current
     val link = safeLink(url)
     val c = MaterialTheme.colorScheme
+    val body = MaterialTheme.pokiType.body
+    val measurer = rememberTextMeasurer()
     Column(modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Row(
-                Modifier.weight(1f).heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
-                    .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (label == SAMPLE_LABEL) StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
-                else PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
-                Text(short, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-                PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (label == SAMPLE_LABEL) StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
+            else PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val text = remember(shorts, body, constraints.maxWidth, measurer) {
+                    pickSource(shorts, shorts.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)
+                }
+                // While a check runs the line says so, open or closed.
+                Text(if (checking) "Checking…" else text, Modifier.semantics { contentDescription = if (checking) "Checking for new meta data" else shorts.first() }, style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (link != null) {
-                Box(
-                    Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open the source: $label") { runCatching { uri.openUri(link) } },
-                    contentAlignment = Alignment.Center,
-                ) { Text("Source", style = MaterialTheme.pokiType.body, color = c.primary, textDecoration = TextDecoration.Underline) }
-            }
-            PixelIconButton(PixelIcons.refresh, if (checking) "Checking for new meta data" else "Check for new meta data", onCheck, enabled = !checking)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
         }
-        if (open) Column(Modifier.fillMaxWidth().padding(start = 22.dp, bottom = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(full, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-            notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
-            if (updated != null) Text("Updated $updated", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            Text(full, style = body, color = c.onSurfaceVariant)
+            notes.forEach { Text(it, style = body, color = c.onSurfaceVariant) }
+            if (updated != null) Text("Updated $updated", style = body, color = c.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PixelButton(
+                    if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
+                    spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
+                )
+                if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: $label")
+            }
         }
         DashedDivider()
     }
@@ -203,3 +271,25 @@ fun TourTeamRow(t: Tournament, team: TourTeam, data: GameData, onCopy: (() -> Un
         if (onCopy != null) PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, enabled = copyEnabled)
     }
 }
+
+@Composable
+private fun UsageRowsPreview() = PokiHelpTheme(darkTheme = false) {
+    Surface {
+        BoxWithConstraints(Modifier.padding(horizontal = screenPadding())) {
+            val plan = usageRowPlan(maxWidth.value, LocalDensity.current.fontScale)
+            val chomp = app.pokihelp.feature.dex.previewDetailData.speciesById.getValue("garchomp")
+            val mega = app.pokihelp.feature.dex.previewDetailData.speciesById.getValue("garchompmega")
+            Column {
+                listOf(
+                    UsageRow(UsageMon("garchomp", 1, 0.414, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()), chomp, "Garchomp", null),
+                    UsageRow(UsageMon("garchompmega", 12, 0.163, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList()), mega, "Mega Garchomp Z", null),
+                ).forEach { UsageRowItem(it, 0.414, plan, {}) }
+            }
+        }
+    }
+}
+
+@Preview(widthDp = 320, fontScale = 1.3f) @Composable private fun UsageRows320() =
+    CompositionLocalProvider(LocalNarrowWindow provides true) { UsageRowsPreview() }
+@Preview(widthDp = 360) @Composable private fun UsageRows360() = UsageRowsPreview()
+@Preview(widthDp = 411) @Composable private fun UsageRows411() = UsageRowsPreview()

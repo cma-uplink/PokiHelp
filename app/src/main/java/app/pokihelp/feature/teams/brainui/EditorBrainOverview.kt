@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.metaThreatsLine
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
@@ -86,20 +87,20 @@ fun EditorBrainOverview(data: GameData, state: TeamEditorUiState, actions: TeamE
     }
 }
 
-/** Status tag, kind and text (wrapping), and a compact Fix button when there is something to apply. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The kind with its status tag, then the text (wrapping) with a compact Fix button when there is something to apply. */
 @Composable
 private fun CheckRow(item: CheckItem, canFix: Boolean, onFix: () -> Unit) {
     DashedDivider()
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                CheckStatusTag(item.status)
-                Text(item.kind.label, style = MaterialTheme.pokiType.cardTitle)
-            }
-            Text(item.text, style = MaterialTheme.pokiType.body)
+    // Two columns on every row: what it is at the left, its status and Fix at the right.
+    Column {
+        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(item.kind.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+            CheckStatusTag(item.status)
         }
-        if (canFix) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${item.kind.label}")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(item.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (canFix) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${item.kind.label}")
+        }
     }
 }
 
@@ -128,7 +129,7 @@ private fun FixSheet(item: CheckItem, data: GameData, state: TeamEditorUiState, 
     PixelBottomSheet(onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             Text("Fix: ${item.text}", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             visibleFixes(item.fixes, WEAKNESS_READY).forEach { fix ->
