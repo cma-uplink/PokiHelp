@@ -309,7 +309,7 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
 }
 
 /** The move a Move sheet shows after a restore: the HP step it led to may be gone ([hitOpen] false). */
-fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move
+fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move?.takeIf { hitOpen || aim is Aim.Pick }
 
 /**
  * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
@@ -323,10 +323,10 @@ data class HitEntry(
     fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), typed = typed - target)
     /** [delta] from the typed or chosen value, or from [now] when there is neither. */
     fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (typed[target] ?: hp[target] ?: now) + delta, max)
-    /** The field as typed; null = emptied, which logs nothing for it. */
-    fun type(target: Ref, value: Int?): HitEntry = copy(hp = hp - target, typed = if (value == null) typed - target else typed + (target to value))
-    /** The field lost focus: its number becomes the chosen value. */
-    fun commit(target: Ref): HitEntry = this
+    /** The field as typed; null = emptied, which falls back to the chosen value (or none). */
+    fun type(target: Ref, value: Int?): HitEntry = copy(typed = if (value == null) typed - target else typed + (target to value))
+    /** The field lost focus: its number becomes the chosen value, so the field and the log agree. */
+    fun commit(target: Ref): HitEntry = typed[target]?.let { copy(hp = hp + (target to it), typed = typed - target) } ?: this
     fun event(missed: Boolean = false) =
-        LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] ?: typed[it] }, crit = crit, missed = missed)
+        LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { typed[it] ?: hp[it] }, crit = crit, missed = missed)
 }

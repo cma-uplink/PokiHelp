@@ -29,10 +29,21 @@ private val best = compareBy<Scored>({ it.hit.charges }, { -it.hit.koChance }, {
 /** My supported damaging move ranked by [best] (ties: slot order). */
 fun myBest(ctx: BattleContext, m: Me, foe: Foe): Scored? =
     ctx.myMoves(m).filter { calcSupports(it) }.mapNotNull { mv -> scoreMine(ctx, m, mv, foe) }.minWithOrNull(best)
+        ?.let { s -> if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = true).all { f -> koOnce(ctx.mine(m, s.move, f), f.hp, f.sitrus) >= SURE } }) s.coversAll() else s }
 
 /** Their known attack ranked by [best], into my exact build and current HP. */
 fun theirBest(ctx: BattleContext, foe: Foe, m: Me): Scored? =
     foe.moves.mapNotNull { mv -> scoreTheirs(ctx, foe, mv, m) }.minWithOrNull(best)
+        ?.let { s -> if (sureForAll(s.hit) { ctx.survivors(foe, s.move, theyDefend = false).all { f -> koOnce(ctx.theirs(f, s.move, m.side), m.hp, m.sitrus) >= SURE } }) s.coversAll() else s }
+
+/** A KO this sure for the top sets counts as sure for all of them; then the sets left out are checked ([BattleContext.survivors]). */
+private const val SURE = 1 - 1e-9
+
+/** Only a near-certain chance from part of the belief is worth checking: below that the cap never applies. */
+private inline fun sureForAll(h: LiveHit, restKoed: () -> Boolean) = h.share < 1.0 && h.koChance >= 0.9 && restKoed()
+
+/** No set left out can survive: the numbers stand for all of them, so no "likely" cap ([cappedChance]). */
+private fun Scored.coversAll() = Scored(move, hit.copy(share = 1.0), mean)
 
 fun scoreMine(ctx: BattleContext, m: Me, move: Move, foe: Foe): Scored? =
     scored(move, foe.sets.map { f -> Row(f.p, ctx.mine(m, move, f), f.hp, f.sitrus) }, foe.share,

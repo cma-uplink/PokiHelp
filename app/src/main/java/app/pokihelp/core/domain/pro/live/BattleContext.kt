@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.pro.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.pro.MyMon
 import app.pokihelp.core.domain.pro.SetGuess
 import app.pokihelp.core.domain.pro.TheirMon
+import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.abilityAs
 import app.pokihelp.core.domain.pro.fieldFor
 import app.pokihelp.core.domain.pro.formOf
@@ -77,18 +78,40 @@ class BattleContext(val data: GameData, val view: BattleView) {
         return Me(i, m, form, side, mySpeed(data, m, field), myAbility(m, form))
     }
 
+    /** Set [w] of [t] as it battles; [sum] renormalises its weight. */
+    private fun foeSet(t: TheirMon, w: Weighted<SetGuess>, sum: Double): FoeSet? {
+        val form = formOf(data, w.value, mega = true) ?: return null
+        val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
+        return FoeSet(
+            w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
+            ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
+            theirSpeed(data, w.value, t.state, field, mega = true),
+        )
+    }
+
+    /**
+     * The sets of [foe] outside its top [TOP_SETS] that are likeliest to survive [move] (mine) or fail to KO with it (theirs): per
+     * form, item and ability the one with the most bulk (or the least offence) for the move's category, plus the three most overall.
+     * A shortcut: abilities and items are judged only through these picks, not every set; enough to tell "sure" from "likely".
+     */
+    fun survivors(foe: Foe, move: Move, theyDefend: Boolean): List<FoeSet> {
+        val rest = foe.mon.belief.sets.sortedByDescending { it.p }.drop(TOP_SETS)
+        if (rest.isEmpty()) return emptyList()
+        val special = move.category == "Special"
+        val scored = rest.mapNotNull { w ->
+            val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
+            val st = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat)
+            val score = if (theyDefend) st.hp.toDouble() * (if (special) st.spd else st.def) else -(if (special) st.spa else st.atk).toDouble()
+            Triple(w, score, Triple(w.value.formId, w.value.item, w.value.ability))
+        }.sortedByDescending { it.second }
+        val picks = (scored.take(3) + scored.distinctBy { it.third }).distinctBy { it.first.value }
+        return picks.mapNotNull { foeSet(foe.mon, it.first, 1.0) }
+    }
+
     private fun foeOf(j: Int, t: TheirMon): Foe? {
         val top = t.belief.sets.sortedByDescending { it.p }.take(TOP_SETS)
         val sum = top.sumOf { it.p }.takeIf { it > 0 } ?: return null
-        val sets = top.mapNotNull { w ->
-            val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
-            val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
-            FoeSet(
-                w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
-                ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
-                theirSpeed(data, w.value, t.state, field, mega = true),
-            )
-        }
+        val sets = top.mapNotNull { foeSet(t, it, sum) }
         if (sets.isEmpty()) return null
         // Fake Out and First Impression work only on its first turn out.
         val known = t.belief.moves.filter { (it.revealed || it.p >= THEIR_MOVE_MIN_P) && (t.firstTurnOut || it.moveId !in FIRST_TURN_MOVES) }

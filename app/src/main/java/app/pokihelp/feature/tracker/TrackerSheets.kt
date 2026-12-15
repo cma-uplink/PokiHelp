@@ -147,8 +147,9 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         }
     }
     val w = who
-    val m = move
     val h = hit
+    // After a rotation the HP step is gone: a move with no target to pick then goes back to the move list, not an empty step.
+    val m = w?.let { shownMove(move, h != null, move?.let { aimOf(data, it, w, actives) }) }
     val title = when {
         w == null -> "Who used a move?"
         m == null -> "${refName(data, s, w)} used"
@@ -183,7 +184,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                     val now = (if (t.mine) read.mine else read.theirs)[t.index]
                     val label = refName(data, s, t)
                     SubHeading(label + if (t.mine) ": HP left" else ": HP now")
-                    HpEntry(h.hp[t] ?: now.hp, now.maxHp, percent = !t.mine, label, { v -> hit = hit?.set(t, v, now.maxHp) }, { d -> hit = hit?.step(t, d, now.hp, now.maxHp) }, { v -> hit = hit?.type(t, v) })
+                    HpEntry(h.hp[t] ?: now.hp, now.maxHp, percent = !t.mine, label, { v -> hit = hit?.set(t, v, now.maxHp) }, { d -> hit = hit?.step(t, d, now.hp, now.maxHp) }, { v -> hit = hit?.type(t, v) }, { hit = hit?.commit(t) })
                 }
                 Text("The closer the HP, the better the read on their set. Leave it if you didn't see it.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {

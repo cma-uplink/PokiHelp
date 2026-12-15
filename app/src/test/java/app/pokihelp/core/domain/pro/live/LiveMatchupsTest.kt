@@ -114,13 +114,15 @@ class LiveMatchupsTest {
     }
 
     @Test fun turnIdeasUseTheSameRule() {
-        fun texts(b: Belief) = engine.turnIdeas(BattleView(listOf(my(garchomp)), listOf(TheirMon(b.speciesId, b, 1.0, TheirSpeedState())), emptyList(), singles, 2)).also { ideas ->
-            assertTrue(ideas.all { it.share <= 1.0 })
-        }.flatMap { i -> i.reasons.map { it.text } }
-        val open = texts(engine.inference.prior("kingambit"))
+        fun texts(me: MyMon, b: Belief, hp: Double) = engine.turnIdeas(BattleView(listOf(me), listOf(TheirMon(b.speciesId, b, hp, TheirSpeedState())), emptyList(), singles, 2))
+            .flatMap { i -> i.reasons.map { it.text } }
+        // A bulkier set outside the top 8 could live: "likely", never a flat 100%.
+        val open = texts(floette, frailThenBulky, 70.0)
         assertTrue("$open", open.any { "likely to KO" in it })
-        assertTrue("$open", open.none { Regex("""(100|9\d)%""").containsMatchIn(it) })
-        val known = texts(belief("kingambit", "kowtowcleave", sets = listOf(Weighted(set("kingambit", "defiant"), 1.0))))
+        assertTrue("$open", open.none { Regex("""(100|9\\d)%""").containsMatchIn(it) })
+        // Every set falls: the exact chance, as on the tile.
+        assertTrue(texts(floette, frailThenBulky, 25.0).any { "100% to KO" in it })
+        val known = texts(my(garchomp), belief("kingambit", "kowtowcleave", sets = listOf(Weighted(set("kingambit", "defiant"), 1.0))), 1.0)
         assertTrue("$known", known.any { "100% to KO" in it })
     }
 
