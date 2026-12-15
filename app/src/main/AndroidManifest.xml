@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Season goal reminders (off by default; asked for only when the user turns one on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application
         android:enableOnBackInvokedCallback="true"
         android:name=".PokiHelpApp"
@@ -32,6 +35,16 @@
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <receiver android:name=".core.data.update.InstallResultReceiver" android:exported="false" />
+        <!-- Season reminders: the alarm receiver takes only our own explicit alarm; the boot receiver only re-arms it. -->
+        <receiver android:name=".feature.ranked.SeasonAlarmReceiver" android:exported="false" />
+        <receiver android:name=".feature.ranked.SeasonBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name=".feature.teams.share.ShareFileProvider"
             android:authorities="${applicationId}.share"

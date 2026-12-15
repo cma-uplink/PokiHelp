@@ -77,6 +77,8 @@ class AppContainer(context: Context) {
     val matches = MatchLogStore(context.matchesDataStore)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
+        // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
+        appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
     val brainHub = BrainHub(collection.state, preferences.format, meta.brainMetaTeams(samples))

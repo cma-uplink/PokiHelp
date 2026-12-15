@@ -98,7 +98,8 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
 
     /**
      * Applies [change] to the readable matches and saves, newest first, capped; unreadable entries are written back after them.
-     * False (and nothing saved) when the store can't be read or written, or when the cap would drop a record [change] added.
+     * False (and nothing saved) when the store can't be read or written, or when the cap would drop a record [change] added
+     * or changed.
      * Fields a newer app version wrote that this version doesn't know are not kept (same as TeamsStore).
      */
     suspend fun update(change: (List<MatchRecord>) -> List<MatchRecord>): Boolean {
@@ -108,8 +109,10 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
                 val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
                 val changed = newestFirst(change(now.matches))
                 val kept = changed.take((MAX_MATCHES - now.raw.size).coerceAtLeast(0))
-                val before = now.matches.mapTo(HashSet()) { it.id }
-                if (changed.drop(kept.size).any { it.id !in before }) return@edit // the new record would be dropped at once
+                val before = now.matches.associateBy { it.id }
+                // Only untouched old records may fall off the end: a record [change] added or edited (say, re-dated older
+                // than all) must never be dropped while the call reports success.
+                if (changed.drop(kept.size).any { before[it.id] != it }) return@edit
                 val out = kept.map { json.encodeToJsonElement(MatchRecord.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true
