@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.data.meta.metaThreatsLine
+import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -63,7 +65,7 @@ fun EditorBrainOverview(data: GameData, state: TeamEditorUiState, actions: TeamE
             is Load.Ready -> {
                 GradeBlock(gradeView(l.value.score), partHighlights(l.value.score))
                 if (ready != null && usesSampleThreats(ready.score)) Text(
-                    "Meta threats use sample teams.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    metaThreatsLine(LocalMetaSource.current) + ".", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PixelText("Checklist", Modifier.padding(top = Spacing.xs).semantics { heading() })
                 l.value.checklist.forEachIndexed { i, item ->

@@ -93,6 +93,8 @@ fun HomeScreen(
     onOpenTypeChart: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenDexSearch: (String) -> Unit = {},
+    onOpenPro: (() -> Unit)? = null,    // the Pro tools hub; null hides its tile
+    onOpenDrills: (() -> Unit)? = null, // pro drills; null hides the quiz card's button
 ) {
     val container = LocalAppContainer.current
     val vm: HomeViewModel = viewModel(
@@ -123,6 +125,7 @@ fun HomeScreen(
         onOpenPokemon = onOpenPokemon, onOpenTeam = onOpenTeam, onOpenTeams = onOpenTeams,
         onOpenCalc = onOpenCalc, onOpenSpeed = onOpenSpeed, onOpenTypeChart = onOpenTypeChart,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
+        onOpenPro = onOpenPro, onOpenDrills = onOpenDrills,
     )
 }
 
@@ -148,6 +151,8 @@ fun HomeContent(
     onSearchUsed: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     onOpenDexSearch: (String) -> Unit = {},
+    onOpenPro: (() -> Unit)? = null,
+    onOpenDrills: (() -> Unit)? = null,
 ) {
     val pad = screenPadding()
     var focused by remember { mutableStateOf(false) }
@@ -184,10 +189,11 @@ fun HomeContent(
             item { ContinueCalcCard(state.lastCalc, onOpenCalc, h) }
             item {
                 QuickTools(
-                    listOf(
+                    listOfNotNull(
                         QuickTool("Calc", "Damage calc", VoxelIcons.calc, PokiNavAccents.calc, onOpenCalc),
                         QuickTool("Tiers", "Stat tiers", VoxelIcons.tiers, PokiToolAccents.tiers, onOpenSpeed),
                         QuickTool("Teams", "Team builder", VoxelIcons.teams, PokiNavAccents.teams, onOpenTeams),
+                        onOpenPro?.let { QuickTool("Pro", "Pro tools", VoxelIcons.calc, PokiNavAccents.meta, it) },
                         QuickTool("Types", "Type chart", VoxelIcons.types, PokiToolAccents.types, onOpenTypeChart),
                     ),
                     h,
@@ -209,7 +215,7 @@ fun HomeContent(
                 item {
                     Column(h) {
                         SectionHeader("Daily quiz", icon = VoxelIcons.types)
-                        QuizCard(q, state.quizAnswer, onQuizAnswer)
+                        QuizCard(q, state.quizAnswer, onQuizAnswer, onDrills = onOpenDrills)
                     }
                 }
             }

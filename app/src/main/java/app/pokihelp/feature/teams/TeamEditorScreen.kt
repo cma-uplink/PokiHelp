@@ -100,6 +100,13 @@ import app.pokihelp.feature.teams.brainui.SuggestedItems
 import app.pokihelp.feature.teams.history.EditorHistoryBar
 import app.pokihelp.feature.teams.history.HISTORY_READY
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
+import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.feature.export.SHEET_READY
+import app.pokihelp.feature.prep.PREP_READY
+import app.pokihelp.feature.pro.ProToolRow
+import app.pokihelp.feature.ranked.RANKED_READY
+import app.pokihelp.feature.tracker.TRACKER_READY
+import app.pokihelp.ui.Routes
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import kotlinx.coroutines.flow.map
@@ -118,17 +125,18 @@ fun TeamEditorScreen(
     onOpenMetaCheck: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenCollection: () -> Unit = {},
+    onOpenTool: (String) -> Unit = {}, // a pro tool's route (pro spec 4.2)
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
         key = "team-$teamId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                // Sample usage until Release D; a broken sample file only hides the meta threats.
-                val threats = runCatching { container.samples.threatIds() }.getOrDefault(emptyList())
+                // Real usage ranks once loaded, else the sample order; a broken sample file only hides the meta threats.
                 TeamEditorViewModel(
-                    data, container.teams, container.teamSaver, teamId, threats, container.preferences.format,
+                    data, container.teams, container.teamSaver, teamId, emptyList(), container.preferences.format,
                     container.teamHistory, container.teamEdits.edits,
+                    threatIdsFor = { doubles -> container.meta.threatIds(doubles, data, container.samples) },
                 )
             }
         },
@@ -175,6 +183,7 @@ fun TeamEditorScreen(
             onOpenMetaCheck = onOpenMetaCheck,
             onOpenHistory = onOpenHistory,
             onOpenCollection = onOpenCollection,
+            onOpenTool = onOpenTool,
         ) }
     }
 }
@@ -208,6 +217,7 @@ fun TeamEditorContent(
     onOpenMetaCheck: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenCollection: () -> Unit = {},
+    onOpenTool: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -242,10 +252,11 @@ fun TeamEditorContent(
             } else {
                 SlotEditor(state, selected, actions, pad,
                     onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
-                    onOpenInCalc = { onOpenInCalc(slot.slot) }, data = data, onMessage = onMessage)
+                    onOpenInCalc = { onOpenInCalc(slot.slot) }, data = data, onMessage = onMessage,
+                    onPrep = { route -> onOpenTool(route) })
             }
         } else {
-            Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck)
+            Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck, onOpenTool)
         }
     }
     val species = slot.species
@@ -294,9 +305,10 @@ private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> U
 private fun SlotEditor(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, modifier: Modifier,
     onPick: (Sheet) -> Unit, onPickMove: (Int) -> Unit, onOpenInCalc: () -> Unit,
-    data: GameData? = null, onMessage: (String) -> Unit = {},
+    data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {},
 ) {
     val view = state.slots[index]
+    var prepOpen by rememberSaveable { mutableStateOf(false) }
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
@@ -315,7 +327,16 @@ private fun SlotEditor(
                 PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
                 PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
                 if (COLLECTION_READY && data != null) OwnedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) // H5
+                // Pro prep tools behind one button, so the row stays short (house rule: no rows of 3+ wide buttons).
+                if (PREP_READY) PixelButton("Prep", { prepOpen = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Prep tools for ${species.name}")
             }
+            if (prepOpen) ActionSheet(
+                "Prep ${species.name}",
+                listOf(
+                    SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) },
+                    SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) },
+                ),
+            ) { prepOpen = false }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 view.abilities.forEach { a ->
@@ -395,6 +416,7 @@ private fun SlotEditor(
 private fun Overview(
     state: TeamEditorUiState, threats: List<ThreatSummary>?, showThreats: Boolean, onOpenCounters: (String) -> Unit, modifier: Modifier,
     actions: TeamEditorActions, data: GameData?, onOpenWeakness: (String) -> Unit, onOpenPlanner: () -> Unit, onOpenMetaCheck: () -> Unit,
+    onOpenTool: (String) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
@@ -442,7 +464,17 @@ private fun Overview(
             else threats.forEach { ThreatRow(it) { onOpenCounters(it.species.id) } }
         }
         if (BATTLE_READY) BattlePlanCard(onOpenPlanner, onOpenMetaCheck) // H13
+        if (TRACKER_READY || SHEET_READY || RANKED_READY) TeamProToolsCard(state.team.id, onOpenTool) // pro spec 4.2
     }
+}
+
+/** The team's pro tools, as whole-row buttons; each row shows only once its tool is ready. */
+@Composable
+private fun TeamProToolsCard(teamId: String, onOpen: (String) -> Unit) = PixelCard {
+    PixelText("Pro tools")
+    if (TRACKER_READY) ProToolRow(ProIcons.tracker, "Track a battle", "Log a live battle with this team") { onOpen(Routes.tracker(teamId)) }
+    if (SHEET_READY) ProToolRow(ProIcons.sheet, "Team sheet", "Print this team or a cheat sheet") { onOpen(Routes.teamSheet(teamId)) }
+    if (RANKED_READY) ProToolRow(ProIcons.trophy, "Match stats", "Win rates for this team") { onOpen(Routes.matchStats(teamId)) }
 }
 
 /** H13's entry: the bring-4 planner and the meta check. */

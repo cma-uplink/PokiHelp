@@ -1,5 +1,7 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.data.meta.theirBuildsLine
+import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -75,8 +77,6 @@ import app.pokihelp.ui.LocalAppContainer
 /** Gates the bring-4 planner and meta check (H13). SP5 sets it to true in its last commit. */
 const val BATTLE_READY = true
 
-const val BUILDS_NOTE = "Their builds: sample sets when known, otherwise a typical build."
-
 /** H13, route PLANNER; the editor's "Battle plan" card. */
 @Composable
 fun PlannerScreen(data: GameData, teamId: String?, metaIndex: Int?) {
@@ -112,11 +112,12 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             } else null,
         ) {
             OpponentTiles(data, state.opponents, onPick = { picking = it }, onClear = actions::onClearOpponent)
-            SubHeading("Load a sample team")
+            val source = LocalMetaSource.current
+            SubHeading("Load a meta team")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                state.metaTeams.forEachIndexed { i, t -> PixelFilterChip("${t.name} · Sample", state.loadedSample == i, { actions.onLoadSample(i) }) }
+                state.metaTeams.forEachIndexed { i, t -> PixelFilterChip(if (source.isSample) "${t.name} · Sample" else t.name, state.loadedSample == i, { actions.onLoadSample(i) }) }
             }
-            Text(BUILDS_NOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(theirBuildsLine(source), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         state.message?.let { ReasonLine(Reason("planner:message", it)) }
         val plan = state.plan

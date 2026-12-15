@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -83,7 +84,7 @@ val WIDE_ACTION_ROW = 330.dp
 fun NotOwnedTag(modifier: Modifier = Modifier) = StatusTag("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)
 
 @Composable
-fun SampleTag(modifier: Modifier = Modifier) = StatusTag("Sample", PixelIcons.info, StatusTone.NEUTRAL, modifier)
+fun SampleTag(modifier: Modifier = Modifier) = StatusTag(LocalMetaSource.current.label, PixelIcons.info, StatusTone.NEUTRAL, modifier) // "Sample" or "Tournament"
 
 @Composable
 private fun BrainUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

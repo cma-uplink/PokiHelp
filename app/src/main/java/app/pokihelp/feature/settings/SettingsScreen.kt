@@ -1,5 +1,12 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.core.data.SHOWDOWN_NAME_MAX
+import app.pokihelp.feature.promode.PRO_MODE_READY
+import app.pokihelp.feature.replay.REPLAY_READY
+import app.pokihelp.feature.teams.PixelTextBox
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.heightIn
 
@@ -65,6 +72,8 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
+    val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
+    val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
     SettingsContent(
         theme = theme, format = format,
         dataText = data?.let { "${it.dataVersion} · ${it.regulation}" } ?: "Loading…",
@@ -76,6 +85,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
+        proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
     )
 }
 
@@ -89,6 +99,8 @@ fun SettingsContent(
     haptics: Boolean, onHaptics: (Boolean) -> Unit, sounds: Boolean, onSounds: (Boolean) -> Unit,
     pictures: OfflineStatus, onDownloadPictures: () -> Unit,
     modifier: Modifier = Modifier,
+    proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
+    showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         section("Appearance", VoxelIcons.theme)
@@ -110,6 +122,8 @@ fun SettingsContent(
         item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
         item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
         item { OfflinePicturesRow(pictures, onDownloadPictures) }
+        if (PRO_MODE_READY) item { SwitchRow("Pro mode", "Tighter layout and quick switching between tools", proMode, onProMode) }
+        if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Data", VoxelIcons.data)
@@ -162,6 +176,17 @@ fun SettingsContent(
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md), icon = icon)
+}
+
+/** Your Showdown name, kept on the phone; replay review uses it to find your side. Typed text stays as typed, saved trimmed. */
+@Composable
+private fun ShowdownNameRow(initial: String, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Text("Showdown name", style = MaterialTheme.typography.bodyLarge)
+        PixelTextBox(text, { v -> text = v.take(SHOWDOWN_NAME_MAX); onSave(text) }, "Showdown name", "Your name on Showdown")
+        Text("Your name on Showdown, to find your side in replays", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath. */
