@@ -18,7 +18,7 @@ class StubMassCalcTest {
     private val mine = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", "dragonclaw", "protect", null))
 
     @Test fun oneRowPerThreatInOrderBothWays() {
-        val rows = MassCalcs.create().run(data, mine, threats, MassOptions(doubles = true))
+        val rows = StubMassCalc.run(data, mine, threats, MassOptions(doubles = true))
         assertEquals(threats.map { it.mon.id }, rows.map { it.threat.mon.id })
         val incin = rows.first { it.threat.mon.id == "incineroar" }
         assertTrue(incin.myHit!!.maxPercent >= incin.myHit!!.minPercent)
