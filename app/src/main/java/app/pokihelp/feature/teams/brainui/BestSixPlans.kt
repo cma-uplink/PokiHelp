@@ -216,15 +216,15 @@ internal fun PlanSections(report: PlanReport, nameOf: (String) -> String) {
         SectionCard("Compared with your best overall six") {
             ReasonList(c.lines)
             val swaps = swapLine(c.swappedIn.map(nameOf), c.swappedOut.map(nameOf))
-            if (swaps != null) ReasonLine(Reason("swaps", swaps))
+            ReasonLine(Reason("swaps", swaps))
         }
     }
     if (report.watch.isNotEmpty()) SectionCard("Watch out for") { ReasonList(report.watch) }
 }
 
-/** "In: Hatterene, Torkoal. Out: Garchomp, Rillaboom."; null when nobody was swapped. */
-fun swapLine(added: List<String>, removed: List<String>): String? = when {
-    added.isEmpty() && removed.isEmpty() -> null
+/** "In: Hatterene, Torkoal. Out: Garchomp, Rillaboom.", or that only the builds differ. */
+fun swapLine(added: List<String>, removed: List<String>): String = when {
+    added.isEmpty() && removed.isEmpty() -> "The same six Pokémon, judged and built for this plan."
     else -> listOfNotNull(added.takeIf { it.isNotEmpty() }?.let { "In: ${it.joinToString(", ")}." }, removed.takeIf { it.isNotEmpty() }?.let { "Out: ${it.joinToString(", ")}." }).joinToString(" ")
 }
 

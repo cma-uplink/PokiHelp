@@ -7,7 +7,6 @@ import app.pokihelp.core.domain.brain.ReadyLevel
 import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.core.domain.brain.Tone
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BestSixPlansLayoutTest {
@@ -44,6 +43,6 @@ class BestSixPlansLayoutTest {
 
     @Test fun swapLine() {
         assertEquals("In: Hatterene. Out: Garchomp, Rillaboom.", swapLine(listOf("Hatterene"), listOf("Garchomp", "Rillaboom")))
-        assertNull(swapLine(emptyList(), emptyList()))
+        assertEquals("The same six Pokémon, judged and built for this plan.", swapLine(emptyList(), emptyList()))
     }
 }
