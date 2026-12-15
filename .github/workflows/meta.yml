@@ -62,6 +62,7 @@ jobs:
           remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}"
           for attempt in 1 2 3; do
             if git pull --rebase "$remote" "${GITHUB_REF_NAME}" && git push "$remote" "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            git rebase --abort 2>/dev/null || true
             echo "Push attempt $attempt failed; retrying."
             sleep $((attempt * 15))
           done
