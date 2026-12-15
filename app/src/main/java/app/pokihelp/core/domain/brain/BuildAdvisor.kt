@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 
 /** What the rest of the team has and lacks, from the other filled slots (spec 5.6). */
 class TeamNeeds(
-    others: List<Member>, threats: List<Member>, val plan: TeamPlan = TeamPlan.OVERALL, chartTypes: (String, List<String>) -> Double,
+    others: List<Member>, threats: List<Member>, /** What Best 6 builds for; null: advice on a team the user edits. */ val plan: TeamPlan? = null, chartTypes: (String, List<String>) -> Double,
 ) {
     private val speedPlan = plan == TeamPlan.TRICK_ROOM || plan == TeamPlan.TAILWIND // the plan's setter is on the team or on its way
     val speedControl = speedPlan || others.any { m -> m.speedSources.any { !it.item } }
@@ -36,8 +36,8 @@ class TeamNeeds(
     val fakeOut = others.any { Role.FAKE_OUT in it.roles }
     val redirection = others.any { Role.REDIRECTION in it.roles }
     val intimidate = others.any { Role.INTIMIDATE in it.roles }
-    val setters: Set<FieldKind> = others.flatMapTo(HashSet()) { it.sets.keys } + setOfNotNull(plan.weather)
-    val abilitySetters: Set<FieldKind> = others.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability] } + setOfNotNull(plan.weather)
+    val setters: Set<FieldKind> = others.flatMapTo(HashSet()) { it.sets.keys } + setOfNotNull(plan?.weather)
+    val abilitySetters: Set<FieldKind> = others.mapNotNullTo(HashSet()) { FIELD_SETTER_ABILITIES[it.ability] } + setOfNotNull(plan?.weather)
     val fieldUsers: Map<FieldKind, List<Member>> = FieldKind.entries.associateWith { f -> others.filter { (it.uses[f] ?: 0.0) > 0 } }
     /** Types nothing on the rest of the team hits super-effectively (all types when nobody attacks yet). */
     val gapTypes: List<String> = ALL_TYPES.filter { t -> others.none { m -> m.coverage.any { chartTypes(it.type, listOf(t)) > 1.0 } } }
@@ -50,14 +50,14 @@ class TeamNeeds(
     fun setsPlan(ability: String?, form: Species, moves: List<String>): Boolean = when (plan) {
         TeamPlan.TRICK_ROOM -> "trickroom" in moves
         TeamPlan.TAILWIND -> "tailwind" in moves
-        else -> plan.weather != null && (plan.weather == FIELD_SETTER_ABILITIES[if (form.isMega) form.abilities.slot0 else ability] || moves.any { FIELD_SETTER_MOVES[it] == plan.weather })
+        else -> plan?.weather != null && (plan.weather == FIELD_SETTER_ABILITIES[if (form.isMega) form.abilities.slot0 else ability] || moves.any { FIELD_SETTER_MOVES[it] == plan.weather })
     }
 
     /** A plan member too slow to race: Speed SP would buy it nothing (Tailwind does reward them). */
-    fun slowBuild(spe: Int): Boolean = (plan.weather != null || plan == TeamPlan.ATTACK) && spe <= PLAN_SLOW_SPEED
+    fun slowBuild(spe: Int): Boolean = (plan?.weather != null || plan == TeamPlan.ATTACK) && spe <= PLAN_SLOW_SPEED
 
-    /** Whether a member with base Speed [spe] is built for a slow team. A plan decides it; today's teams go slow from two slow members. */
-    fun trTeam(spe: Int): Boolean = if (plan == TeamPlan.OVERALL || plan == TeamPlan.AROUND) trSetter || slowOthers + (if (spe <= SLOW_BASE_SPEED) 1 else 0) >= 2 else trSetter
+    /** Whether a member with base Speed [spe] is built for a slow team: Best 6 wants a Trick Room setter for that, an edited team hints at it with two slow members. */
+    fun trTeam(spe: Int): Boolean = if (plan == null || plan == TeamPlan.AROUND) trSetter || slowOthers + (if (spe <= SLOW_BASE_SPEED) 1 else 0) >= 2 else trSetter
 }
 
 /** Extra move value of [SOFTEN_MOVES] in the bulky plan. */
@@ -94,7 +94,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
     private fun threatSeOf(type: String) = typeIdx[type]?.let { threatSe[it] } ?: 0
     /** Damaging moves that the status table also values (5.6): the higher of the two counts. */
     private val tableDamaging = setOf(FAKE_OUT, "icywind", "electroweb", "nuzzle", "snarl", "clearsmog", "pollenpuff")
-    fun needs(others: List<Member>, plan: TeamPlan = TeamPlan.OVERALL) = TeamNeeds(others, threats, plan, ::mult)
+    fun needs(others: List<Member>, plan: TeamPlan? = null) = TeamNeeds(others, threats, plan, ::mult)
 
     private fun Move.isAttack() = category != "Status" && id != FAKE_OUT && (power > 0 || id in VARIABLE_POWER)
 
@@ -112,7 +112,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val form = battleSpecies(data, slot)!!
         val known = learnable(species)
         val firstAbility = chooseAbility(species, form, known.mapTo(HashSet()) { it.id }, needs, slot).first
-        val moves = needs.plan.weather?.let { w -> known.map { inWeather(it, form, firstAbility, w) } } ?: known
+        val moves = needs.plan?.weather?.let { w -> known.map { inWeather(it, form, firstAbility, w) } } ?: known
         val trTeam = needs.trTeam(form.baseStats.spe)
         val first = pickMoves(form, firstAbility, moves, needs, trTeam, forced)
         val kept = needs.plan == TeamPlan.AROUND || needs.setsPlan(firstAbility, form, first.map { it.move.id }) // the team is built on it staying
@@ -125,10 +125,10 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         // Trick Room itself always goes last, so its setter never needs Speed.
         val trMember = trTeam && (if (needs.plan == TeamPlan.TRICK_ROOM) forced.isNotEmpty() || form.baseStats.spe <= PLAN_TR_SPEED else form.baseStats.spe <= SLOW_BASE_SPEED)
         val tank = support || needs.plan == TeamPlan.BULKY
-        val w = needs.plan.weather?.asWeather()
+        val w = needs.plan?.weather?.asWeather()
         val slow = needs.slowBuild(form.baseStats.spe) && !(w != null && doublesSpeedIn(battleAbility(slot.copy(ability = ability), form), w))
         // A plan build raises the stat behind its best attack (not Body Press or Explosion), so Eruption never comes with Adamant.
-        val aimed = if (needs.plan == TeamPlan.OVERALL) attacks else {
+        val aimed = if (needs.plan == null) attacks else {
             val own = attacks.filter { it.id !in DEF_AS_ATTACK && it.id !in AWKWARD_MOVES }.ifEmpty { attacks }
             own.filter { it.category == own.first().category }
         }
@@ -176,7 +176,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         if (threats.isEmpty()) return 1.0
         val per = data.rules.maxSpPerStat
         val reversed = needs.trSetter || setsTrickRoom
-        val w = needs.plan.weather?.asWeather()
+        val w = needs.plan?.weather?.asWeather()
         val doubled = needs.plan == TeamPlan.TAILWIND || w != null && doublesSpeedIn(if (form.isMega) form.abilities.slot0 else ability, w)
         return synchronized(actingHp) { actingHp["${form.id}/$reversed/$doubled"] } ?: run {
             val slow = form.baseStats.spe <= PLAN_SLOW_SPEED || reversed
@@ -202,16 +202,20 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val stat = when { move.id in DEF_AS_ATTACK -> b.def; move.category == "Physical" -> b.atk; else -> b.spa }
         val fit = stat.toDouble() / maxOf(b.atk, b.spa, 1)
         val spread = doubles && move.target in SPREAD_TARGETS
-        val eff = power * stabMod * (move.accuracy ?: 100) / 100.0 * fit * (if (spread) 1.15 else 1.0)
-        var u = minOf(90.0, 0.45 * eff)
+        val plan = needs.plan != null
+        // In Doubles a spread move does 1.5 times one hit's damage in all; one that hits the partner too is worth no more than a single hit.
+        val both = if (!spread) 1.0 else if (!plan) 1.15 else if (move.target == "allAdjacentFoes") 1.5 else 1.0
+        val eff = power * stabMod * (move.accuracy ?: 100) / 100.0 * fit * both
+        var u = minOf(if (plan) 110.0 else 90.0, 0.45 * eff)
         val texts = if (explain) mutableListOf((if (stab) "STAB ${move.type}" else "${move.type} coverage") + if (spread) ", hits both foes" else "") else null
         var earlierTypes = 0
         var earlierThreats = 0
         var sameType = false
+        var otherShape = false // Heat Wave for both foes and Weather Ball for one are two different tools
         for (p in picks) if (p.move.category != "Status") {
             earlierTypes = earlierTypes or typeSeOf(p.move.type)
             earlierThreats = earlierThreats or threatSeOf(p.move.type)
-            if (p.move.type == move.type) sameType = true
+            if (p.move.type == move.type) { sameType = true; if ((p.move.target in SPREAD_TARGETS) != spread) otherShape = true }
         }
         val gaps = typeSeOf(move.type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
@@ -224,9 +228,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} (Sample) super-effectively")
         }
         if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes") }
-        if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit") }
-        val plan = needs.plan != TeamPlan.OVERALL
-        if (sameType) u -= if (plan) 60 else 35
+        if (move.id in PIVOT_MOVES) { u += if (plan) 22 else 10; texts?.add("Switches out after the hit") }
+        if (sameType) u -= if (!plan) 35 else if (doubles && otherShape) 25 else 60
         if (plan && fit < 0.85) u -= 20 // off its weaker attack, which the nature lowers too
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
         if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0 || plan && move.id in UNRELIABLE_MOVES) u -= AWKWARD_PENALTY
@@ -239,8 +242,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         fun v(d: Double, s: Double, text: String) = Pick(move, if (doubles) d else s, listOf(reason(move, text)))
         fun v(both: Double, text: String) = v(both, both, text)
         return when (val id = move.id) {
-            in PROTECT_MOVES -> if (ids.any { it in PROTECT_MOVES }) null else v(62.0, 20.0, if (doubles) "Blocks a turn of double attacks" else "Scouts a turn safely")
-            FAKE_OUT -> if (needs.plan.needsSetter) v(70.0, "Stops one foe on the turn the plan goes up") else if (needs.fakeOut) v(40.0, 10.0, "A second Fake Out for turn 1") else v(70.0, 10.0, "Your team has no Fake Out")
+            in PROTECT_MOVES -> if (ids.any { it in PROTECT_MOVES }) null else v(if (needs.plan != null) 88.0 else 62.0, 20.0, if (doubles) "Blocks a turn of double attacks" else "Scouts a turn safely")
+            FAKE_OUT -> if (needs.plan?.needsSetter == true) v(70.0, "Stops one foe on the turn the plan goes up") else if (needs.fakeOut) v(40.0, 10.0, "A second Fake Out for turn 1") else v(70.0, 10.0, "Your team has no Fake Out")
             "tailwind" -> when {
                 !doubles -> v(30.0, "Doubles your side's Speed")
                 trTeam -> v(0.0, "Clashes with Trick Room")
@@ -269,7 +272,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             "yawn" -> v(25.0, "Makes a foe fall asleep next turn")
             "willowisp" -> v(35.0 + if (needs.physicalThreats >= 3) 10.0 else 0.0, "Burns physical attackers")
             "snarl" -> v(35.0, "Lowers both foes' Sp. Atk")
-            "partingshot" -> v(35.0, "Weakens a foe and switches out")
+            "partingshot" -> v(if (needs.plan != null) 64.0 else 35.0, "Weakens a foe and switches out")
             "taunt" -> v(30.0, "Stops foe setup and Trick Room")
             "encore" -> v(25.0, "Locks a foe into its last move")
             "haze", "clearsmog" -> v(20.0, "Removes foe stat boosts")
@@ -283,7 +286,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             in FIELD_SETTER_MOVES -> {
                 val f = FIELD_SETTER_MOVES.getValue(id)
                 val users = needs.fieldUsers.getValue(f)
-                val fits = needs.plan == TeamPlan.OVERALL || f == needs.plan.weather // a plan team doesn't spend a turn on another field
+                val fits = needs.plan == null || f == needs.plan.weather // a plan team doesn't spend a turn on another field
                 if (users.isNotEmpty() && f !in needs.abilitySetters && fits) v(40.0, "Sets ${f.label} for ${users.joinToString(", ") { it.name }}") else v(5.0, "Sets ${f.label}")
             }
             "reflect", "lightscreen" -> v(30.0, "Halves one kind of hit for five turns")
@@ -307,7 +310,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     private fun abilityValue(id: String, moveIds: Set<String>, needs: TeamNeeds, form: Species): Pair<Double, String> {
         val name = data.abilitiesById[id]?.name ?: id
-        if (needs.plan.weather != null && (FIELD_SETTER_ABILITIES[id]?.weather == true || FIELD_USER_ABILITIES[id]?.first?.weather == true)) {
+        if (needs.plan?.weather != null && (FIELD_SETTER_ABILITIES[id]?.weather == true || FIELD_USER_ABILITIES[id]?.first?.weather == true)) {
             return planAbility(id, needs.plan.weather, name)
         }
         FIELD_SETTER_ABILITIES[id]?.let { f ->

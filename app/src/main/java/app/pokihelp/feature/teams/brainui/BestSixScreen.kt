@@ -196,14 +196,14 @@ private fun Result(
     val members = team.members.sortedBy { it.slotIndex }
     SixCard(members.mapNotNull { m -> data.speciesById[m.candidate.speciesId]?.let { it to report?.jobs?.getOrNull(m.slotIndex) } })
     SectionCard("Why these six", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        if (report != null) PlanFitLine(report) else ReasonList(overallWhy(team.score))
+        if (report != null && report.plan != TeamPlan.OVERALL) PlanFitLine(report) else ReasonList(overallWhy(team.score))
         GradeBlock(gradeView(team.score), partHighlights(team.score))
         if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
         if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
         if (LocalMetaSource.current.isSample) SampleTag()
-        ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams. ${metaThreatsLine(LocalMetaSource.current)}."))
+        ReasonLine(Reason("evaluated", "Matchups are one-on-one estimates, not full 2v2 battles. ${metaThreatsLine(LocalMetaSource.current)}."))
     }
-    report?.let { PlanSteps(it) }
+    report?.let { JobCard(it.checklist) }
     SectionHeader("What each one does", Modifier.padding(top = Rhythm.section - Rhythm.block))
     if (LocalWidthClass.current == WidthClass.Expanded) {
         members.chunked(2).forEach { pair ->

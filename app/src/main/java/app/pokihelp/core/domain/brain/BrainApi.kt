@@ -101,16 +101,25 @@ enum class PlanJob(val label: String) {
     COVER("Covers a weakness"), INDEPENDENT("Works without it"), SPEED("Speed support"), SUPPORT("Support"),
 }
 
+/** A job of the blueprint (spec 9), in the order the result shows them. */
+enum class TeamJob(val label: String) {
+    SETTER("Sets it up"), GAINER("Gains from it"), FAKE_OUT("Fake Out"), SPEED("Speed control"), PIVOT("Pivot"), INTIMIDATE("Intimidate"),
+    REDIRECTION("Redirection"), INDEPENDENT("Works without it"), MEGA("Mega Evolution"),
+}
+
+/** Who does [job] and how ("Incineroar" to "Parting Shot"); nobody: the team lacks it. */
+data class JobLine(val job: TeamJob, val who: List<Pair<String, String>>)
+
 /** The plan team next to the best overall six: at most 3 [lines], and the species ids swapped. */
 data class PlanCompare(val lines: List<Reason>, val swappedIn: List<String>, val swappedOut: List<String>)
 
 /**
- * Why these six suit [plan]. [fit] 0..100; [payoff]: what the plan wins them in matchups, null when it has no on and off; [notice]: what had to be added for the plan to work, said first; [steps]: how the
- * team plays; [jobs]: one per slot; [watch]: real weak points, at most 3.
+ * Why these six suit [plan]. [fit] 0..100; [payoff]: what the plan wins them in matchups, null when it has no on and off; [notice]: what had to be added for the plan to work, said first; [jobs]: one
+ * per slot; [compare]: null for the overall plan; [watch]: real weak points, at most 3; [checklist]: who does each blueprint job.
  */
 data class PlanReport(
-    val plan: TeamPlan, val fit: Double, val fitReason: String, val notice: String?, val steps: List<String>,
-    val jobs: List<PlanJob>, val compare: PlanCompare?, val watch: List<Reason>, val setterName: String? = null, val payoff: String? = null,
+    val plan: TeamPlan, val fit: Double, val fitReason: String, val notice: String?,
+    val jobs: List<PlanJob>, val compare: PlanCompare?, val watch: List<Reason>, val setterName: String? = null, val payoff: String? = null, val checklist: List<JobLine> = emptyList(),
 ) {
     val level: FitLevel get() = fitLevel(fit)
 }
@@ -129,7 +138,7 @@ data class BestTeam(
     val notOwnedCount: Int,
     val timedOut: Boolean,
     val evaluated: Int,          // teams scored, for the progress line
-    val plan: PlanReport? = null, // null for the overall plan
+    val plan: PlanReport? = null, // null only from a brain without plans
 )
 
 /** [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. */

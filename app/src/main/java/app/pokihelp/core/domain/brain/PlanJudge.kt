@@ -197,39 +197,93 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         return late * (if (protects > 0) 0.5 else 1.0) + against
     }
 
-    /** 0..100: how well [ms] do the plan. [star]: the chosen Pokémon of [TeamPlan.AROUND]. */
-    fun fit(ms: List<Member>, star: Member? = null): Double = fitOf(ms.map(::facts), star).coerceIn(0.0, 100.0)
+    /** 0..100: how well [ms] do the plan's jobs. [star]: the chosen Pokémon's id of [TeamPlan.AROUND]. */
+    fun fit(ms: List<Member>, star: String? = null): Double = fitOf(ms.map(::facts), star).coerceIn(0.0, 100.0)
 
-    private fun fitOf(fs: List<PlanFacts>, star: Member?): Double = when (plan) {
+    /**
+     * The blueprint (spec 9): weighted jobs a good Doubles team fills, the plan's own ones about half of it. One Pokémon may fill
+     * several. On top come pairs that help each other; what works against the plan is taken off.
+     */
+    private fun fitOf(fs: List<PlanFacts>, star: String?): Double =
+        own(fs, star) + COMMON.sumOf { (job, weight) -> weight * fills(job, fs) } + pairs(fs) - 12 * fs.sumOf { it.hurt }
+
+    /** The plan's own jobs, 0..[OWN]. */
+    private fun own(fs: List<PlanFacts>, star: String?): Double = OWN * when (plan) {
         TeamPlan.ATTACK -> {
-            val each = fs.map { it.powerOff.coerceAtMost(0.75) / 0.75 * (0.45 + 0.55 * share(it.firstOff)) + if (Role.PRIORITY in it.m.roles) 0.1 else 0.0 }.sortedDescending()
-            45 * minOf(1.0, each.sum() / 6 / 0.85) + 45 * shareOfThreats(knockedFirst(fs)) + 10 * minOf(1.0, fs.count { Role.PRIORITY in it.m.roles } / 2.0)
+            val each = fs.map { it.powerOff.coerceAtMost(0.75) / 0.75 * (0.45 + 0.55 * share(it.firstOff)) + if (Role.PRIORITY in it.m.roles) 0.1 else 0.0 }
+            0.45 * minOf(1.0, each.sum() / 6 / 0.85) + 0.45 * shareOfThreats(knockedFirst(fs)) + 0.1 * minOf(1.0, fs.count { Role.PRIORITY in it.m.roles } / 2.0)
         }
         TeamPlan.BULKY -> {
             val stand = fs.sumOf { 0.4 * shareOfThreats(it.survives(1)) + 0.6 * shareOfThreats(it.survives(2)) } / 6
-            60 * minOf(1.0, stand / 0.75) + 15 * minOf(1.0, fs.count(::heals) / 2.0) + 25 * minOf(1.0, fs.count { softens(it.m) } / 3.0)
+            0.6 * minOf(1.0, stand / 0.75) + 0.15 * minOf(1.0, fs.count(::heals) / 2.0) + 0.25 * minOf(1.0, fs.count { softens(it.m) } / 3.0)
         }
-        TeamPlan.AROUND -> if (star == null) 0.0 else {
-            val s = facts(star)
-            val others = fs.filter { it.m !== star }
+        TeamPlan.AROUND -> fs.firstOrNull { it.m.id == star }?.let { s ->
+            val others = fs.filter { it !== s }
             val bad = s.off.indices.filter { s.off[it].value < 1.0 }
             val helped = if (bad.isEmpty()) 1.0 else bad.sumOf { k -> answerLevel(others.sumOf { it.off[k].value }) } / bad.size
-            val weak = ALL_TYPES.indices.filter { star.takes[it] > 1.0 }
+            val weak = ALL_TYPES.indices.filter { s.m.takes[it] > 1.0 }
             val covered = if (weak.isEmpty()) 1.0 else weak.count { t -> others.count { it.m.takes[t] < 1.0 } >= 2 }.toDouble() / weak.size
-            60 * helped + 25 * covered + 15 * if (others.any { it.protects > 0 || it.m.speedSources.any { s -> !s.item } }) 1.0 else 0.0
+            0.6 * helped + 0.25 * covered + 0.15 * if (others.any { it.protects > 0 || it.m.speedSources.any { x -> !x.item } }) 1.0 else 0.0
+        } ?: 0.0
+        TeamPlan.OVERALL -> {
+            val answered = if (threats.isEmpty()) 1.0 else threats.indices.sumOf { k -> answerLevel(fs.sumOf { it.off[k].value }) } / threats.size
+            0.6 * answered + 0.4 * minOf(1.0, fs.sumOf { it.powerOff } / 6 / 0.65)
         }
-        TeamPlan.OVERALL -> 0.0
         else -> {
             val setters = fs.map { it.setter }.filter { it > 0 }.sortedDescending()
-            val second = if (trickRoom) 0.35 else 0.1
-            val set = (setters.firstOrNull() ?: 0.0) * (1 - second) + (setters.getOrNull(1) ?: 0.0) * second
-            val main = fs.maxByOrNull { it.setter }
-            val cover = fs.filter { it !== main }.sumOf { it.protects }.coerceAtMost(1.0)
-            val want = if (plan.weather != null) 2.8 else 2.4
-            val up = threats.indices.sumOf { k -> answerLevel(fs.sumOf { it.on[k].value }) } / threats.size.coerceAtLeast(1)
-            // A setter that works on entry needs no covered turn, so its team spends that on more Pokémon that gain.
-            val turn = if (main != null && FIELD_SETTER_ABILITIES[main.m.ability] == plan.weather) 6 else 12
-            30 * set + (52 - turn) * minOf(1.0, fs.sumOf { it.gain } / want) + turn * cover + 18 * up - 12 * fs.sumOf { it.hurt }
+            // Three that really gain are enough; more of them only pile up the same weaknesses.
+            0.45 * (setters.firstOrNull() ?: 0.0) + 0.55 * minOf(1.0, fs.map { it.gain }.sortedDescending().take(3).sum() / 2.2)
+        }
+    }
+
+    /** How well [job] is filled, 0..1. */
+    private fun fills(job: TeamJob, fs: List<PlanFacts>): Double = when (job) {
+        TeamJob.FAKE_OUT -> if (fs.any { FAKE_OUT in it.m.moveIds }) 1.0 else 0.0
+        // A speed plan has its control; what it lacks is a second one for when the first is stopped.
+        TeamJob.SPEED -> if (trickRoom || tailwind) minOf(1.0, fs.count { it.setter > 0 } / 2.0) else brain.scorer.speedScore(fs.map { it.m })
+        TeamJob.PIVOT -> if (fs.any { f -> f.m.moveIds.any { it in PIVOT_MOVES } }) 1.0 else 0.0
+        TeamJob.INTIMIDATE -> if (fs.any { it.m.ability == INTIMIDATE }) 1.0 else 0.0
+        TeamJob.REDIRECTION -> if (fs.any { Role.REDIRECTION in it.m.roles }) 1.0 else 0.0
+        TeamJob.INDEPENDENT -> if (!plan.needsSetter || fs.any(::independent)) 1.0 else 0.0
+        TeamJob.MEGA -> if (fs.any { it.m.isMega }) 1.0 else 0.0
+        else -> 0.0
+    }
+
+    /** Does its work with or without the plan: no setter, gains nothing from it and wins its share anyway. */
+    fun independent(f: PlanFacts) = f.setter == 0.0 && f.gainsBy == null && f.attacker && (threats.isEmpty() || f.winsOff * 5 >= threats.size * 2)
+
+    /** Partners that help each other, from rules only: up to [PAIRS_MAX] points. */
+    private fun pairs(fs: List<PlanFacts>): Double {
+        var v = 0.0
+        val turnSetter = fs.any { it.setter > 0 && (plan.weather == null || FIELD_SETTER_ABILITIES[it.m.ability] != plan.weather) }
+        if (turnSetter && fs.any { it.protects > 0 }) v += 4 // Fake Out or redirection beside a setter that needs its turn
+        if (plan.weather != null && fs.any { it.setter > 0 } && fs.any { doublesSpeedIn(it.m.ability, weather) }) v += 4
+        if (fs.any { it.m.ability == INTIMIDATE } && fs.any { it.m.ability != INTIMIDATE && it.m.frail && it.attacker }) v += 2
+        // A move that hits its own partner wants one that takes nothing from it.
+        for (f in fs) f.m.damaging.firstOrNull { it.target == "allAdjacent" && it.id !in SELF_KO_MOVES }?.let { mv ->
+            if (fs.any { it !== f && it.m.takesFrom(mv.type) == 0.0 }) v += 1
+        }
+        return minOf(PAIRS_MAX, v)
+    }
+
+    /** The checklist the result shows: who does each job and how, and the ones nobody does. */
+    fun checklist(ms: List<Member>): List<JobLine> {
+        val fs = ms.map(::facts)
+        fun line(job: TeamJob, how: (PlanFacts) -> String?) = JobLine(job, fs.mapNotNull { f -> how(f)?.let { f.m.name to it } })
+        fun move(f: PlanFacts, ids: Collection<String>) = f.m.moves.firstOrNull { it.id in ids }?.name
+        fun ability(f: PlanFacts) = data.abilitiesById[f.m.ability]?.name ?: f.m.ability
+        return buildList {
+            if (plan.needsSetter) {
+                add(line(TeamJob.SETTER) { f -> if (f.setter <= 0) null else if (plan.weather != null && FIELD_SETTER_ABILITIES[f.m.ability] == plan.weather) ability(f) else move(f, SETTER_MOVES) })
+                add(line(TeamJob.GAINER) { f -> when (f.gainsBy) { null -> null; Gain.SPEED -> "Speed"; Gain.DAMAGE -> "damage"; Gain.MOVE -> weatherMove(f.m)?.name } })
+            }
+            if (brain.doubles) add(line(TeamJob.FAKE_OUT) { f -> move(f, listOf(FAKE_OUT)) })
+            if (!trickRoom && !tailwind) add(line(TeamJob.SPEED) { f -> f.m.speedSources.firstOrNull { !it.item }?.label })
+            add(line(TeamJob.PIVOT) { f -> move(f, PIVOT_MOVES) })
+            add(line(TeamJob.INTIMIDATE) { f -> ability(f).takeIf { f.m.ability == INTIMIDATE } })
+            if (brain.doubles) add(line(TeamJob.REDIRECTION) { f -> move(f, REDIRECT_MOVES) })
+            if (plan.needsSetter) add(line(TeamJob.INDEPENDENT) { f -> "beats ${f.winsOff} of $threatCount without it".takeIf { independent(f) && threatCount > 0 } })
+            add(line(TeamJob.MEGA) { f -> data.itemsById[f.m.slot.item]?.name.takeIf { f.m.isMega } })
         }
     }
 
@@ -241,8 +295,8 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
     /** Top threats the team has at least one winner against, with the plan up or without it. */
     fun beaten(fs: List<PlanFacts>, up: Boolean) = threats.indices.count { k -> fs.any { (if (up) it.on else it.off)[k].value >= 1.0 } }
 
-    /** The search's value for a team: the normal score with matchups judged on the plan's field too, plus the plan fit. */
-    fun total(fs: List<PlanFacts>): Double {
+    /** The search's value for a team: the normal score with matchups judged on the plan's field too, plus the blueprint. */
+    fun total(fs: List<PlanFacts>, star: String? = null): Double {
         val ms = fs.map { it.m }
         val base = brain.scorer.score(ms, explain = false)
         var points = base.total
@@ -252,12 +306,13 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
             fun level(up: Boolean) = threats.indices.sumOf { k -> answerLevel(fs.sumOf { (if (up) it.on else it.off)[k].value }) } / threats.size
             points += max * (PLAN_UP_SHARE * level(true) + (1 - PLAN_UP_SHARE) * level(false))
         }
-        val stacked = ALL_TYPES.indices.sumOf { t -> (ms.count { it.takes[t] > 1.0 } - 3).coerceAtLeast(0) }
-        return points + PLAN_WEIGHT * fitOf(fs, null) / 100 - PLAN_STACK_COST * stacked
+        // The type balance part bottoms out early, so a pile-up nobody resists keeps costing.
+        val stacked = ALL_TYPES.indices.sumOf { t ->
+            val weak = ms.count { it.takes[t] > 1.0 }
+            if (weak < 2) 0 else (weak - 1 - ms.count { it.takes[t] < 1.0 }).coerceAtLeast(0) + (weak - 3).coerceAtLeast(0)
+        }
+        return points + PLAN_WEIGHT * fitOf(fs, star) / 100 - PLAN_STACK_COST * stacked
     }
-
-    /** The possible leads of a built team, best first. */
-    fun leads(ms: List<Member>): List<PlanLead> = PlanLeads(this, threats, brain.doubles).ranked(ms.map(::facts))
 
     /** Orders candidates before the search: what they do for the plan, then their own strength. */
     fun prior(m: Member): Double = facts(m).run { 2.0 * gain + setter + 0.5 * protects - hurt } + brain.soloValue(m)
@@ -325,6 +380,15 @@ const val REAL_GAIN = 1.1
 private val WEATHER_SURE_MOVES = mapOf("thunder" to FieldKind.RAIN, "hurricane" to FieldKind.RAIN, "blizzard" to FieldKind.SNOW, "auroraveil" to FieldKind.SNOW)
 
 private val DAMAGE_ITEMS = setOf("lifeorb", "expertbelt", "muscleband", "wiseglasses", "weaknesspolicy")
+
+/** The share of the blueprint that is the plan's own work, and what every good Doubles team has on top. */
+private const val OWN = 52.0
+private val COMMON = listOf(
+    TeamJob.FAKE_OUT to 11.0, TeamJob.SPEED to 12.0, TeamJob.PIVOT to 8.0, TeamJob.INTIMIDATE to 4.0, TeamJob.REDIRECTION to 3.0,
+    TeamJob.INDEPENDENT to 5.0, TeamJob.MEGA to 5.0,
+)
+private const val PAIRS_MAX = 10.0
+private val SETTER_MOVES = setOf("trickroom", "tailwind") + FIELD_SETTER_MOVES.keys
 
 /** Abilities that keep Taunt off the user. */
 val TAUNT_PROOF = setOf("aromaveil", "oblivious", "magicbounce")

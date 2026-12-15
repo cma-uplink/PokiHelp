@@ -49,12 +49,14 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.FitLevel
+import app.pokihelp.core.domain.brain.JobLine
 import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.PlanJob
 import app.pokihelp.core.domain.brain.PlanReadiness
 import app.pokihelp.core.domain.brain.PlanReport
 import app.pokihelp.core.domain.brain.ReadyLevel
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.TeamJob
 import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
@@ -198,15 +200,18 @@ internal fun SixCard(six: List<Pair<Species, PlanJob?>>) = PixelCard {
     }
 }
 
-/** "How this team works": the numbered steps. */
+/** The blueprint as a checklist: who does each job and how, then the jobs nobody does. */
 @Composable
-internal fun PlanSteps(report: PlanReport) {
-    if (report.steps.isNotEmpty()) SectionCard("How this team works", icon = planIcon(report.plan)) {
-        report.steps.forEachIndexed { i, s -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("${i + 1}.", style = MaterialTheme.pokiType.cardTitle)
-            Text(s, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-        } }
-    }
+internal fun JobCard(jobs: List<JobLine>) {
+    if (jobs.isEmpty()) return
+    SectionCard("What the team brings") { ReasonList(jobReasons(jobs)) }
+}
+
+/** "Pivot: Incineroar (Parting Shot)" with a check, then "Missing: redirection, pivot" as one information line. */
+fun jobReasons(jobs: List<JobLine>): List<Reason> {
+    val (done, missing) = jobs.partition { it.who.isNotEmpty() }
+    return done.map { j -> Reason("job:${j.job}", "${j.job.label}: " + j.who.joinToString(", ") { (name, how) -> "$name ($how)" }, tone = Tone.GOOD) } +
+        (if (missing.isEmpty()) emptyList() else listOf(Reason("job:missing", "Missing: " + missing.joinToString(", ") { it.job.label.replaceFirstChar(Char::lowercase) }, tone = Tone.WARN)))
 }
 
 /** "Compared with your best overall six" and "Watch out for", each only when it has lines. */
@@ -261,11 +266,6 @@ private val SAMPLE_READY = mapOf(
 
 private val SAMPLE_REPORT = PlanReport(
     TeamPlan.TRICK_ROOM, 89.0, "2 Pokémon set Trick Room up, and 5 gain from it", null,
-    listOf(
-        "Lead Gengar and Incineroar. Incineroar's Fake Out stops one foe on the turn Trick Room goes up.",
-        "Then Sylveon moves before 30 of 33 meta Pokémon, up from 3 without Trick Room.",
-        "Trick Room lasts 5 turns, counting the one it is used on. Whimsicott can set it again.",
-    ),
     List(6) { PlanJob.ATTACKER },
     app.pokihelp.core.domain.brain.PlanCompare(
         listOf(Reason("a", "Trick Room fit 89 of 100, against 70 for your best overall six.", 1.0, Tone.GOOD), Reason("b", "Your best overall six grades higher: A (80) against B (74).", -1.0, Tone.WARN)),
@@ -280,7 +280,7 @@ private fun PlanSamples() = Column(Modifier.padding(16.dp), verticalArrangement 
     PlanGrid(TeamPlan.OVERALL, SAMPLE_READY, {})
     PixelButton("Build my team", {}, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
     PixelCard { PlanFitLine(SAMPLE_REPORT) }
-    PlanSteps(SAMPLE_REPORT)
+    JobCard(listOf(JobLine(TeamJob.SETTER, listOf("Gengar" to "Trick Room")), JobLine(TeamJob.PIVOT, listOf("Incineroar" to "Parting Shot")), JobLine(TeamJob.REDIRECTION, emptyList())))
     PlanSections(SAMPLE_REPORT) { it }
     PixelButton("Change plan", {}, style = PixelButtonStyle.Secondary)
 }

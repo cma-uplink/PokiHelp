@@ -28,7 +28,7 @@ class BestSixPlanTest {
             assertEquals(plan, r.plan)
             assertEquals(6, t.slots.count { it.speciesId != null })
             assertEquals(6, r.jobs.size)
-            assertTrue("$plan steps ${r.steps}", r.steps.size in 1..4)
+            assertTrue(r.checklist.any { it.who.isNotEmpty() })
             assertTrue(r.watch.size <= 3)
             assertTrue(r.compare!!.lines.size in 1..3)
             t.members.forEach { assertTrue("$plan ${it.reasons}", it.reasons.size in 1..3) }
@@ -187,7 +187,7 @@ class BestSixPlanTest {
         val judge = brain.judge(TeamPlan.TAILWIND)
         val facts = t.slots.map { judge.facts(brain.member(it)!!) }
         val numbers = Regex("moves before (\\d+) of (\\d+) meta Pokémon(?:, up from (\\d+)| \\((\\d+) without\\))")
-        val said = t.plan!!.steps + t.members.flatMap { m -> m.reasons.map { it.text } }
+        val said = t.members.flatMap { m -> m.reasons.map { it.text } }
         val checked = said.mapNotNull { numbers.find(it) }.onEach { m ->
             val (on, all) = m.groupValues[1].toInt() to m.groupValues[2].toInt()
             val off = (m.groupValues[3].ifEmpty { m.groupValues[4] }).toInt()

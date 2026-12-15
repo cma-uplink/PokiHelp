@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 internal class PlanWriter(
     private val brain: DefaultTeamBrain, private val plan: TeamPlan, private val members: List<Member>, private val score: TeamScore,
-    private val overall: BestTeam, private val filled: Member?, around: String?,
+    private val overall: BestTeam?, private val filled: Member?, around: String?,
 ) {
     private val data = brain.data
     private val judge = brain.judge(plan)
@@ -22,22 +22,19 @@ internal class PlanWriter(
     private val top = judge.threatCount
     private val foes = judge.foeCount
     private val setters = facts.filter { it.setter > 0 }.sortedByDescending { it.setter }
-    private val leads = judge.leads(members)
-    private val lead = leads.firstOrNull()
-    /** The setter of the best lead; any other one is the backup. */
-    private val setter = lead?.setter ?: setters.firstOrNull()
+    /** The best setter; any other one is the backup. */
+    private val setter = setters.firstOrNull()
     private val protectors = facts.filter { it !== setter && it.protects > 0 }
-        .sortedWith(compareBy({ if (lead?.members?.contains(it) == true) 0 else 1 }, { if (FAKE_OUT in it.m.moveIds) 0 else 1 }))
+        .sortedBy { if (FAKE_OUT in it.m.moveIds) 0 else 1 }
     private val protector = protectors.firstOrNull()
     /** Only those that really move sooner, hit harder or get a move working. */
     private val gainers = facts.filter { it.gainsBy != null }.sortedByDescending { it.gain }
-    private val hitters = facts.filter { it.attacker }.sortedByDescending { it.powerOff * (1.0 + it.firstOff.toDouble() / foes.coerceAtLeast(1)) }
     /** The plan's name in a sentence: "sun", "Trick Room". */
     private val name = plan.weather?.label ?: plan.label
 
     fun report(): PlanReport {
-        val fit = judge.fit(members, star)
-        return PlanReport(plan, fit, fitReason(), notice(), steps().take(4), jobs(), compare(fit), watch().take(3), setter?.m?.name, payoff())
+        val fit = judge.fit(members, star?.id)
+        return PlanReport(plan, fit, fitReason(), notice(), jobs(), overall?.let { compare(fit, it) }, watch().take(3), setter?.m?.name, payoff(), judge.checklist(members))
     }
 
     private fun n(count: Int, one: String, many: String) = "$count ${if (count == 1) one else many}"
@@ -73,96 +70,6 @@ internal class PlanWriter(
 
     private fun badFor(s: Member) = judge.facts(s).off.let { b -> b.indices.filter { b[it].value < 1.0 } }
 
-    // How this team works
-
-    private fun steps(): List<String> = when (plan) {
-        TeamPlan.TRICK_ROOM, TeamPlan.TAILWIND -> speedSteps()
-        TeamPlan.ATTACK -> attackSteps()
-        TeamPlan.BULKY -> bulkySteps()
-        TeamPlan.AROUND -> aroundSteps()
-        else -> weatherSteps()
-    }
-
-    /** "Best of 9 leads compared": the turn-1 check behind the lead. */
-    private fun compared() = if (leads.size > 1) " Best of ${leads.size} leads compared on turn 1." else ""
-
-    /** The lead of a plan set up by a move: who sets it, and what keeps it safe for that turn. */
-    private fun lead(s: PlanFacts): String {
-        val partner = lead?.members?.firstOrNull { it !== s } ?: return "Lead ${s.m.name}. It survives one hit from ${s.survives(1)} of $top top threats, so $name usually goes up.${compared()}"
-        val why = when {
-            FAKE_OUT in partner.m.moveIds -> "${partner.m.name}'s Fake Out stops one foe on the turn $name goes up."
-            Role.REDIRECTION in partner.m.roles -> "${partner.m.name}'s ${move(partner.m, REDIRECT_MOVES)} pulls attacks away while $name goes up."
-            else -> "${s.m.name} survives one hit from ${s.survives(1)} of $top top threats, so $name usually goes up."
-        }
-        return "Lead ${s.m.name} and ${partner.m.name}. $why${compared()}"
-    }
-
-    private fun speedSteps(): List<String> = buildList {
-        val s = setter ?: return@buildList
-        add(lead(s))
-        if (plan == TeamPlan.TAILWIND && s.m.ability == "prankster") add("${s.m.name}'s Prankster makes Tailwind go before normal moves.")
-        (gainers.firstOrNull { it !== s && it !== protector } ?: gainers.firstOrNull { it !== s })?.let { a ->
-            add("Then ${a.m.name} moves before ${a.firstOn} of $foes meta Pokémon, up from ${a.firstOff} without $name.")
-        }
-        val back = setters.filter { it !== s }.map { it.m }
-        val turns = if (plan == TeamPlan.TRICK_ROOM) "Trick Room lasts 5 turns, counting the one it is used on." else "Tailwind lasts 4 turns, counting the one it is used on."
-        add(if (back.isEmpty()) "$turns Attack while it is up." else "$turns ${names(back)} can set it again.")
-        without()?.let(::add)
-    }
-
-    private fun weatherSteps(): List<String> = buildList {
-        val s = setter ?: return@buildList
-        val byAbility = FIELD_SETTER_ABILITIES[s.m.ability] == plan.weather
-        val partner = lead?.members?.firstOrNull { it !== s }
-        val how = when {
-            byAbility && s.m.isMega -> "${abilityName(s.m)} sets $name when ${s.m.name} Mega Evolves, before any move"
-            byAbility -> "${abilityName(s.m)} sets $name as ${s.m.name} comes in"
-            else -> "it sets $name with ${move(s.m, FIELD_SETTER_MOVES.filterValues { it == plan.weather }.keys)}"
-        }
-        add("Lead ${s.m.name}${partner?.let { " and ${it.m.name}" }.orEmpty()}: $how.${compared()}")
-        facts.filter { doublesSpeedIn(it.m.ability, plan.weather!!.asWeather()!!) }.maxByOrNull { it.firstOn - it.firstOff }?.let { f ->
-            add("${f.m.name}'s ${abilityName(f.m)} doubles its Speed: it moves before ${f.firstOn} of $foes meta Pokémon, up from ${f.firstOff}.")
-        }
-        facts.filter { it.powerOff > 0 && it.powerOn / it.powerOff >= REAL_GAIN }.maxByOrNull { it.powerOn / it.powerOff }?.let { f ->
-            add("In $name, ${f.m.name}'s best hits do ${((f.powerOn / f.powerOff - 1) * 100).roundToInt()}% more damage to the top threats.")
-        }
-        val rock = WEATHER_ROCKS.entries.first { it.value == plan.weather }.key
-        add("${name.replaceFirstChar { it.uppercase() }} lasts " + (if (s.m.slot.item == rock) "8 turns with ${data.itemsById[rock]?.name}" else "5 turns") + "." + (resetter(s)?.let { if (it === s) " Switch ${s.m.name} back in to reset it." else " Keep ${it.m.name} in the back: switching it in sets $name again at any Speed." }.orEmpty()))
-        if (size < 4) without()?.let(::add)
-    }
-
-    /** Who can bring the weather back by switching in: one waiting in the back first. A Mega only sets it once. */
-    private fun resetter(s: PlanFacts): PlanFacts? = facts.filter { FIELD_SETTER_ABILITIES[it.m.slot.ability ?: it.m.species.abilities.slot0] == plan.weather }.let { r -> r.firstOrNull { lead?.members?.contains(it) != true } ?: r.firstOrNull { it === s } }
-
-    /** The member that does most when the plan is not up. */
-    private fun without(): String? = facts.filter { it !== setter && it !== protector }.maxWithOrNull(compareBy({ it.winsOff }, { -it.gain }))?.takeIf { it.winsOff > 0 }
-        ?.let { "No $name? ${it.m.name} still beats ${it.winsOff} of $top top threats one on one." }
-
-    private fun attackSteps(): List<String> = buildList {
-        val (a, b) = lead?.members?.takeIf { it.size == 2 } ?: hitters.take(2).takeIf { it.size == 2 } ?: return@buildList
-        val both = judge.knockedFirst(listOf(a, b))
-        add((if (brain.doubles) "Lead ${a.m.name} and ${b.m.name}: between them" else "${a.m.name} and ${b.m.name} open the way: between them") + " they knock out $both of $top top threats in one hit before those move.${compared()}")
-        facts.maxBy { it.firstOff }.let { add("${it.m.name} is the fastest: it moves before ${it.firstOff} of $foes meta Pokémon.") }
-        facts.firstOrNull { Role.PRIORITY in it.m.roles }?.let { f -> add("${f.m.name} finishes weakened foes with ${f.m.damaging.first { it.priority > 0 && it.id != FAKE_OUT }.name}, which goes first.") }
-        facts.firstOrNull { FAKE_OUT in it.m.moveIds }?.let { add("${it.m.name}'s Fake Out buys a free turn of attacks.") }
-    }
-
-    private fun bulkySteps(): List<String> = buildList {
-        facts.sortedByDescending { it.survives(2) }.take(2).forEach { add("${it.m.name} survives two hits from ${it.survives(2)} of $top top threats.") }
-        facts.filter { it.m.ability == INTIMIDATE }.map { it.m }.takeIf { it.isNotEmpty() }?.let { add("${names(it)} ${if (it.size == 1) "lowers" else "lower"} both foes' Attack with Intimidate. Switch ${if (it.size == 1) "it" else "them"} in again to repeat it.") }
-        facts.filter { f -> f.m.moveIds.any { it in HEAL_MOVES } }.map { it.m }.takeIf { it.isNotEmpty() }?.let { ms -> add("Heal with " + ms.take(2).joinToString(" and ") { "${it.name}'s ${move(it, HEAL_MOVES)}" } + ", and win the long game.") }
-    }
-
-    private fun aroundSteps(): List<String> = buildList {
-        val s = star?.let(judge::facts) ?: return@buildList
-        add("${s.m.name} beats ${s.winsOff} of $top top threats one on one.")
-        facts.filter { it.m !== s.m }.map { f -> f to badFor(s.m).filter { f.off[it].value >= 1.0 } }.filter { it.second.isNotEmpty() }.sortedByDescending { it.second.size }.take(2).forEach { (f, ks) ->
-            add("${f.m.name} beats ${names(ks.take(3).map { threats[it] })}, which ${s.m.name} doesn't.")
-        }
-        protectors.firstOrNull { it.m !== s.m }?.let { add("${it.m.name}'s ${move(it.m, REDIRECT_MOVES + FAKE_OUT)} gives ${s.m.name} a safer turn.") }
-        facts.firstOrNull { f -> f.m !== s.m && f.m.speedSources.any { !it.item } }?.let { f -> add("${f.m.name} helps its Speed with ${f.m.speedSources.first { !it.item }.label}.") }
-    }
-
     // Each Pokémon's job
 
     private fun jobs(): List<PlanJob> = facts.mapIndexed { i, f ->
@@ -194,11 +101,11 @@ internal class PlanWriter(
 
     // Compared with the best overall six
 
-    private fun compare(fit: Double): PlanCompare {
+    private fun compare(fit: Double, overall: BestTeam): PlanCompare {
         val os = overall.slots.mapNotNull(brain::member)
         val of = os.map(judge::facts)
         val lines = buildList {
-            val other = judge.fit(os, os.firstOrNull { it.id == star?.id })
+            val other = judge.fit(os, star?.id)
             if (plan != TeamPlan.AROUND) add(Reason("cmp:fit", "${plan.label} fit ${fit.roundToInt()} of 100, against ${other.roundToInt()} for your best overall six.", fit - other, if (fit >= other) Tone.GOOD else Tone.WARN))
             val up = facts.sumOf { it.winsOn }; val down = of.sumOf { it.winsOff }
             if (plan.needsSetter && top > 0) add(Reason("cmp:threats", "With $name up its members win $up of ${top * facts.size} matchups with the top threats; your best overall six win $down.", (up - down).toDouble(), if (up >= down) Tone.GOOD else Tone.WARN))
@@ -233,7 +140,7 @@ internal class PlanWriter(
         }
         if (plan == TeamPlan.TRICK_ROOM) {
             val late = facts.filter { it.attacker && it.hurt >= 0.4 }.map { it.m }
-            if (late.isNotEmpty()) warn("late", "${names(late)} moves late in Trick Room. Keep ${if (late.size == 1) "it" else "them"} for when it is down.")
+            if (late.isNotEmpty()) warn("late", "${names(late)} ${if (late.size == 1) "moves" else "move"} late in Trick Room.")
         }
         if (s != null && plan.weather == null && top > 0 && s.survives(1) * 2 < top) warn("setterfrail", "${s.m.name} falls in one hit to ${top - s.survives(1)} of $top top threats, so $name may not go up.")
         if (plan.needsSetter && setters.size == 1) warn("one", "Only ${setters[0].m.name} sets $name. If it faints, the plan ends.")

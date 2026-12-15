@@ -92,14 +92,12 @@ The feature does not ship until all of these hold:
 
 State the limits on screen in one line: "Played out for 3 turns against common leads. Real opponents can surprise you."
 
-## 9. The checklist builds the team, the openings check it (owner's scope for 0.13.0; overrides section 8 where they differ)
+## 9. Analysis, not a game plan (the owner's final scope for 0.13.0; overrides sections 4, 5 and 8 where they differ)
 
-The owner asked whether it is easier to build the six from weaknesses, coverage, pivoting, weather, Fake Out and similar jobs. It is, for the core.
+Best 6 and the team builder work as clear analysis: weaknesses, coverage, what the team brings, threats, speed, damage. They never tell the player whom to lead or what to click. The played-out openings of section 8 are parked on branch `b6-opening-parked`.
 
-1. **Jobs build the team.** Each plan has a blueprint of weighted jobs: its setter; two or three Pokémon that really gain from it; Fake Out; speed control; pivoting (U-turn, Volt Switch, Flip Turn, Parting Shot); Intimidate; redirection when it helps the setter; one or two that work without the plan; one Mega. On top of it come offensive coverage, no pile-up of shared weaknesses without a partner that resists, spread damage, Protect on attackers and the Item Clause. One Pokémon can fill several jobs. Not every job is required: a missing one is named in "Watch out for".
-2. **Pairs matter,** from rules and never from popularity: weather with Speed abilities or boosted moves, Fake Out or redirection beside a setter that needs its turn, Intimidate beside a frail partner, a spread move beside a partner that is immune to it.
-3. **The openings simulator checks, it does not search.** It runs on the best few finished teams only: to choose leads and back two, to reject nonsense, and to write "How this team works". Two turns are enough for 0.13.0. Three turns, branches and answers per foe lead wait for Release L.
-4. **Acceptance:** 8.4 items 1, 2, 3 and 5 stay. Item 4 becomes: real top teams score clearly above random legal teams on the checklist, and the differences are explained. Set overlap is reported, not a gate.
-5. **Shown:** the result has a short job checklist with icons and words, such as "Speed control: Whimsicott (Tailwind)", "Pivot: Incineroar (Parting Shot)", "Missing: redirection".
-
-For reference in tests only, our 137 top teams: speed control 110, Fake Out 101, pivoting 77, weather 48, redirection 26.
+1. **Jobs build the team.** Each plan, Best overall included, has a blueprint of weighted jobs: its setter; up to three Pokémon that really gain from it; Fake Out; speed control; pivoting (U-turn, Volt Switch, Flip Turn, Parting Shot); Intimidate; redirection; one or two that work without the plan; one Mega. On top come offensive coverage, no pile-up of shared weaknesses without a partner that resists, spread damage, Protect on attackers and the Item Clause. One Pokémon can fill several jobs; no job but the setter is required.
+2. **Pairs matter,** from rules and never from popularity: weather with Speed abilities or boosted moves, Fake Out or redirection beside a setter that needs its turn, Intimidate beside a frail partner, a move that hits its own partner beside one that is immune.
+3. **Damage is honest.** Duels trade turn by turn with the HP that is left, so without Trick Room a slow Eruption user wins neither a place nor the move on full-HP damage.
+4. **The result shows,** as data from the engine: the six with their jobs, "Why these six", a job checklist with icons and words ("Pivot: Incineroar (Parting Shot)", "Missing: redirection"), each Pokémon's reasons, "Compared with your best overall six" and "Watch out for". One line says that matchups are one-on-one estimates.
+5. **Acceptance:** the Sun, Rain, Sand, Snow, Trick Room and Tailwind sixes and sets hold up to a strong player; in the Sun fixture Charizard holds Charizardite Y with Heat Wave and Protect, and Torkoal is no attacker; real top teams score clearly above random legal teams on the checklist.
