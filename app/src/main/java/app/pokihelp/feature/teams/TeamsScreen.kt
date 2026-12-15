@@ -1,6 +1,8 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
 import app.pokihelp.core.designsystem.components.SectionHeader
 
@@ -73,11 +75,14 @@ fun teamListItems(teams: List<Team>, data: GameData): List<TeamListItem> = teams
 }
 
 @Composable
-fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TeamsScreen(
+    data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String) -> Unit, modifier: Modifier = Modifier,
+    onOpenCollection: () -> Unit = {}, onOpenBestSix: () -> Unit = {},
+) {
     val container = LocalAppContainer.current
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver) } },
+        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection) } },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
     val imported by vm.imported.collectAsStateWithLifecycle()
@@ -108,7 +113,8 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         return
     }
     val list = s.teams
-    val backup = rememberTeamBackup(vm, list.isNotEmpty())
+    val hasOwned by vm.hasOwned.collectAsStateWithLifecycle()
+    val backup = rememberTeamBackup(vm, list.isNotEmpty() || hasOwned)
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,
@@ -140,6 +146,8 @@ fun TeamsScreen(data: GameData, snackbar: SnackbarHostState, onOpenTeam: (String
         },
         onBackup = backup.backup,
         onRestore = backup.restore,
+        onOpenCollection = onOpenCollection.takeIf { COLLECTION_READY },
+        onOpenBestSix = onOpenBestSix.takeIf { EDITOR_BRAIN_READY },
     )
     moving?.let { id -> list.firstOrNull { it.id == id } }?.let { team ->
         MoveToFolderSheet(team.name.ifBlank { "team" }, team.folder, folderNames(list), { vm.moveToFolder(team.id, it); moving = null }, { moving = null })
@@ -172,6 +180,8 @@ fun TeamsContent(
     onBackup: (() -> Unit)? = null,
     onRestore: (() -> Unit)? = null,
     onScan: () -> Unit = {},
+    onOpenCollection: (() -> Unit)? = null,
+    onOpenBestSix: (() -> Unit)? = null,
 ) {
     var teamOptions by rememberSaveable { mutableStateOf<String?>(null) }
     var folderOptions by rememberSaveable { mutableStateOf<String?>(null) }
@@ -182,6 +192,8 @@ fun TeamsContent(
             PixelButton("New team", onNew, icon = PixelIcons.plus)
             PixelButton("Paste team", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy)
             PixelButton("Scan QR", onScan, style = PixelButtonStyle.Secondary, icon = ShareIcons.qr)
+            onOpenCollection?.let { PixelButton("My Pokémon", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.dex) }
+            onOpenBestSix?.let { PixelButton("Best 6", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle) }
             // The less-used file actions sit behind one button so the row stays short.
             if (onBackup != null || onRestore != null) PixelButton("More", { more = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.more, spokenText = "More: back up and restore")
         }

@@ -122,8 +122,9 @@ internal fun PixelSlider(value: Int, onValueChange: (Int) -> Unit, max: Int, lab
         val ring = round(PixelLines.focus.toPx()).coerceAtLeast(1f)
         val f = spFraction(value, max)
         inset(0f, trackTop, 0f, size.height - trackTop - trackH) {
-            if (rtl) scale(-1f, 1f) { drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline) }
-            else drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline)
+            // Dark ink between the lit gold blocks (both themes' outline is a near-black ink), so each point reads clearly.
+            if (rtl) scale(-1f, 1f) { drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline, gapColor = c.outline) }
+            else drawBlockBar(f, f, c.primaryContainer, c.primaryContainer, c.surfaceContainerHighest, c.outline, gapColor = c.outline)
         }
         for (q in 1..3) { // quarter notches under the track
             val x = round(thumbW / 2f + (size.width - thumbW) * q / 4f - b / 2f)

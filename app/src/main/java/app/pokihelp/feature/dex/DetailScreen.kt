@@ -92,6 +92,8 @@ import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.ui.navEntrySettled
 import app.pokihelp.core.designsystem.toggleFeedback
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.collection.OwnedToggleButton
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
 @Composable
@@ -134,6 +136,7 @@ fun DetailScreen(
         },
         onCompare = { comparePicker = true },
         modifier = modifier,
+        onMessage = onMessage,
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -158,6 +161,7 @@ fun DetailContent(
     onOpenInCalc: () -> Unit,
     onCompare: () -> Unit,
     modifier: Modifier = Modifier,
+    onMessage: (String) -> Unit = {},
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -172,7 +176,7 @@ fun DetailContent(
     val rowWidth = minOf(maxWidth - with(density) { (insets.getLeft(density, dir) + insets.getRight(density, dir)).toDp() }, MaxContentWidth)
     val moveCols = if (state.inputs.tab == DetailTab.MOVES) rememberMoveCols(rowWidth, moveLongWords(state)) else null
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        item { Hero(state, actions, onBack, onOpenInCalc, onCompare) }
+        item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
@@ -210,7 +214,7 @@ private fun DetailTabRow(selected: DetailTab, onSelect: (DetailTab) -> Unit) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit) {
+private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Unit, onOpenInCalc: () -> Unit, onCompare: () -> Unit, onMessage: (String) -> Unit) {
     val s = state.species
     val fire = rememberFeedback()
     // Spec §5: the hero breathes only after the shared-element flight, and never under reduced motion.
@@ -231,6 +235,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onBack, shape = PixelShapes.c4) { PixelIcon(PixelIcons.back, "Back", size = Dense.glyphButton, tint = c.onTint) }
             Spacer(Modifier.weight(1f))
+            if (COLLECTION_READY) OwnedToggleButton(s, c.onTint, onMessage) // H4
             IconButton({ fire(toggleFeedback(!state.favorite)); actions.onFavorite() }, shape = PixelShapes.c4) {
                 PixelIcon(
                     if (state.favorite) PixelIcons.starFilled else PixelIcons.star,

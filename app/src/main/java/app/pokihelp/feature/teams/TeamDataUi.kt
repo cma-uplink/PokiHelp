@@ -149,7 +149,7 @@ class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
 
 /** Back up to and restore from a file the user picks (Storage Access Framework: no storage permission). */
 @Composable
-internal fun rememberTeamBackup(vm: TeamsViewModel, hasTeams: Boolean): TeamBackupActions {
+internal fun rememberTeamBackup(vm: TeamsViewModel, hasSomething: Boolean): TeamBackupActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -170,7 +170,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel, hasTeams: Boolean): TeamBack
     }
     fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
     return TeamBackupActions(
-        backup = { if (!hasTeams) vm.say("No teams to back up yet") else launch { create.launch("pokihelp-teams-${LocalDate.now()}.json") } },
+        backup = { if (!hasSomething) vm.say("Nothing to back up yet") else launch { create.launch("pokihelp-teams-${LocalDate.now()}.json") } },
         // Any type: file managers label .json files differently; the content is validated instead.
         restore = { launch { open.launch(arrayOf("*/*")) } },
     )

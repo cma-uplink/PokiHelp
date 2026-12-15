@@ -1,7 +1,13 @@
 package app.pokihelp
 
 import android.content.Context
+import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.DataRepository
+import app.pokihelp.core.data.NoTeamHistory
+import app.pokihelp.core.data.TeamEditBus
+import app.pokihelp.core.data.TeamHistoryRecorder
+import app.pokihelp.core.data.collectionDataStore
+import app.pokihelp.core.domain.brain.BrainHub
 import app.pokihelp.core.data.OkHttpFetcher
 import app.pokihelp.core.data.Preferences
 import app.pokihelp.core.data.TeamSaver
@@ -21,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -53,6 +60,13 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { spriteStore.seedGen5Missing() }
     }
     val teamSaver = TeamSaver(teams, appScope)
+    // Team brain (spec 3.2). SP6 swaps NoTeamHistory for its TeamHistoryStore.
+    val collection = CollectionStore(context.collectionDataStore)
+    val teamHistory = app.pokihelp.core.data.TeamHistoryStore(context, teams.teams, appScope)
+    val teamEdits = TeamEditBus(teamSaver)
+    // Read once, on first use; a broken sample file means no meta teams (BrainHub catches it).
+    private val sampleMetaTeams by lazy { samples.metaTeams() }
+    val brainHub = BrainHub(collection.state, preferences.format, flow { emit(sampleMetaTeams) })
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(

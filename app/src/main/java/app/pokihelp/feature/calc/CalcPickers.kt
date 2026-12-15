@@ -53,6 +53,10 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
                 // The Dex list's compact row (density pass): 40dp sprite, small chips, 56dp min.
                 PokemonListRow(s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) })
             }
+            // Said, not blank: a search can match nothing, or Species Clause can hide every form (Rotom-Wash picked hides all Rotom).
+            if (shown.isEmpty()) item {
+                Text("No Pokémon to choose here.", Modifier.padding(16.dp), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

@@ -86,6 +86,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import app.pokihelp.core.data.ownedKey
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
+import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import androidx.compose.ui.focus.FocusRequester
@@ -104,15 +109,20 @@ fun dexHeaderScrolls(heightDp: Float): Boolean = heightDp < 480f
 fun DexScreen(
     data: GameData, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
     searchRequests: Flow<String> = emptyFlow(), focusRequests: Flow<Unit> = emptyFlow(),
+    // Team brain hooks for SP1 (spec 6.3): the empty Owned list's "Open My Pokémon" and the "By matchup" chip.
+    onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
 ) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
     // Home's "Open in Dex" hands its query over here.
     LaunchedEffect(searchRequests) { searchRequests.collect(vm::openSearch) }
     val recents = rememberRecentSearches()
+    val container = LocalAppContainer.current
+    val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
+        owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
     )
 }
 
@@ -132,13 +142,17 @@ fun DexContent(
     onSearchUsed: (String) -> Unit = {},
     onClearRecentSearches: () -> Unit = {},
     focusRequests: Flow<Unit> = emptyFlow(),
+    owned: Set<String> = emptySet(), // My Pokémon ids: the row badge and the Owned chip (spec 6.3)
+    onOwnedOnly: () -> Unit = {},
+    onOpenCollection: () -> Unit = {},
+    onOpenMatchFinder: () -> Unit = {},
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
     // Parsed once per keystroke; only the Pokémon tab understands filters.
     val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
-    val rows = remember(data, f, parsed) { dexRows(data, f, parsed) }
+    val rows = remember(data, f, parsed, owned) { dexRows(data, f, parsed, owned) }
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
     val grid = rememberLazyGridState()
@@ -187,7 +201,13 @@ fun DexContent(
         if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(
             ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type",
             // Stat, move and ability filters for people who do not know the typed syntax.
-            lead = if (pokemonTab) ({ PixelFilterChip("Filters", filters.isNotEmpty(), { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) }) }) else null,
+            lead = if (pokemonTab) ({
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    PixelFilterChip("Filters", filters.isNotEmpty(), { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) })
+                    if (COLLECTION_READY) PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" })
+                    if (WEAKNESS_READY) PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) })
+                }
+            }) else null,
         )
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
             rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -215,7 +235,11 @@ fun DexContent(
             if (!scrollHeader) header()
 
             val empty: @Composable () -> Unit = {
-                EmptyState(
+                // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
+                if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
+                    BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
+                    action = { app.pokihelp.core.designsystem.components.PixelButton("Open My Pokémon", onOpenCollection, icon = PixelIcons.dex) },
+                ) else EmptyState(
                     BittoPose.NoResults, "Nothing found", "Check the spelling or clear filters.",
                     action = if (f.active) ({ app.pokihelp.core.designsystem.components.PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
                 )
@@ -232,6 +256,7 @@ fun DexContent(
                             s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST", forceTrailingBelow = trailingBelow,
+                            owned = ownedKey(s) in owned,
                         )
                         DashedDivider()
                     }

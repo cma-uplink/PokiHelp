@@ -23,7 +23,8 @@ class SampleRepositoryTest {
         g.build.moves.forEach { assertTrue("$it not learned", it in d.speciesById.getValue("garchomp").learnset) }
     }
 
-    @Test fun threatIdsAreSortedByUsage() {
-        assertEquals(listOf("garchomp"), repo.threatIds())
+    @Test fun threatIdsAreGarchompThenMetaTeamSpeciesByCount() {
+        assertEquals(listOf("garchomp", "incineroar", "whimsicott", "kingambit", "rotomwash", "charizard"), repo.threatIds().take(6))
+        assertEquals(29, repo.threatIds().size) // Garchomp is in the meta teams too: no duplicate
     }
 }

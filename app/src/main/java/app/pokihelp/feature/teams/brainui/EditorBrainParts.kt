@@ -1,0 +1,118 @@
+package app.pokihelp.feature.teams.brainui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.brain.CheckStatus
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import kotlinx.coroutines.delay
+
+/** How long a fix's outcome line stays in the card. */
+private const val MESSAGE_MS = 5_000L
+
+/** The outcome of the last fix ("Added Fake Out to Incineroar"), read out politely, cleared after a few seconds. */
+@Composable
+internal fun BrainMessage(vm: EditorBrainViewModel, message: String?) {
+    LaunchedEffect(message) { if (message != null) { delay(MESSAGE_MS); vm.say(null) } }
+    if (message == null) return
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        ReasonLine(Reason("message", message, tone = if (message == STALE_FIX) Tone.WARN else Tone.GOOD))
+    }
+}
+
+/** Skeleton rows while the brain works. */
+@Composable
+internal fun BrainLoading(rows: Int = 2) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    repeat(rows) { SkeletonBlock(Modifier.fillMaxWidth().height(40.dp)) }
+}
+
+@Composable
+internal fun BrainUnavailable() = ReasonLine(Reason("unavailable", UNAVAILABLE))
+
+/** A 48dp collapsible header: title, one wrapping summary line and a chevron; spoken as a button with its state. */
+@Composable
+internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .clickable(role = Role.Button, onClick = onToggle),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PixelText(title, maxLines = Int.MAX_VALUE)
+            if (summary != null) Text(summary, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
+    }
+}
+
+/** Icon + word for a checklist status: check "Done", minus "Partly", warn "Missing" (spec 8.1). */
+@Composable
+internal fun CheckStatusTag(status: CheckStatus) = StatusTag(
+    status.label,
+    when (status) { CheckStatus.DONE -> PixelIcons.check; CheckStatus.PARTIAL -> PixelIcons.minus; CheckStatus.MISSING -> PixelIcons.warn },
+    statusTone(status),
+)
+
+/** The 56dp stepped grade square ("B" or "4/6") in the grade's container colour; grows rather than clip at large fonts. */
+@Composable
+internal fun GradeSquare(view: GradeView) {
+    val c = MaterialTheme.colorScheme
+    val x = MaterialTheme.pokiColors
+    val (bg, fg) = when (view.tone) {
+        StatusTone.GOOD -> x.successContainer to x.onSuccessContainer
+        StatusTone.WARN -> x.warningContainer to x.onWarningContainer
+        StatusTone.BAD -> c.errorContainer to c.onErrorContainer
+        StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
+    }
+    Box(
+        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp)
+            .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) { Text(view.square, style = MaterialTheme.pokiType.number22, color = fg, maxLines = 1, softWrap = false) }
+}
+
+/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. */
+@Composable
+internal fun GradeBlock(view: GradeView, highlights: List<Reason>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+        GradeSquare(view)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(view.headline, Modifier.semantics { contentDescription = view.spoken }, style = MaterialTheme.pokiType.cardTitle)
+            ReasonList(highlights)
+        }
+    }
+}

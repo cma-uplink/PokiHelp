@@ -1,6 +1,17 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.pixelBorder
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -45,6 +56,7 @@ fun PokemonListRow(
     number: Int, name: String, types: List<String>, spriteId: String?, modifier: Modifier = Modifier,
     trailingValue: String? = null, trailingLabel: String? = null, onClick: (() -> Unit)? = null, spriteModifier: Modifier = Modifier,
     forceTrailingBelow: Boolean = false,
+    owned: Boolean = false, // My Pokémon: the gold check badge, and ", owned" in the spoken row
 ) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
@@ -55,12 +67,16 @@ fun PokemonListRow(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val placement = rowPlacement(m, constraints.maxWidth, density, forceTrailingBelow)
         val trailingBelow = placement.below && trailingValue != null
-        Row(
+        Box(
             Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, spriteModifier, contentDescription = null)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+            Box {
+                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", Dense.listSprite, spriteModifier, contentDescription = null)
+                if (owned) OwnedBadge(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(number.toString(), Modifier.alignByBaseline(), style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -73,8 +89,20 @@ fun PokemonListRow(
             }
             if (trailingValue != null && !trailingBelow) TrailingValue(trailingValue, trailingLabel)
         }
+        // Last in the merged row, so TalkBack reads "..., owned".
+        if (owned) Box(Modifier.matchParentSize().semantics { text = AnnotatedString("owned") })
+        }
     }
 }
+
+/** 20dp gold square, ink outline, stepped corners, 14dp ink check (spec 6.3). The row speaks "owned". */
+@Composable
+private fun OwnedBadge(modifier: Modifier) = Box(
+    modifier.size(20.dp).background(OWNED_GOLD, PixelShapes.c2).pixelBorder(color = VoxelIcons.INK, shape = PixelShapes.c2),
+    contentAlignment = Alignment.Center,
+) { PixelIcon(PixelIcons.check, null, size = 14.dp, tint = VoxelIcons.INK) }
+
+private val OWNED_GOLD = Color(0xFFFFC83D)
 
 /** "600 BST" on one baseline: a small tabular value and its muted pixel label. */
 @Composable
@@ -138,6 +166,8 @@ internal fun listNeedsTrailingBelow(
 @Composable
 internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
     PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), null, trailingValue = "600", trailingLabel = "BST", onClick = {})
+    DashedDivider()
+    PokemonListRow(727, "Incineroar", listOf("Fire", "Dark"), null, onClick = {}, owned = true)
     DashedDivider()
 }
 

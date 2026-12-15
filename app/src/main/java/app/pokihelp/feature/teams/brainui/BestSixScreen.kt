@@ -1,0 +1,214 @@
+package app.pokihelp.feature.teams.brainui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.MaxContentWidth
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelProgressBar
+import app.pokihelp.core.designsystem.components.PixelSwitch
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.BestSixOptions
+import app.pokihelp.core.domain.brain.BestTeam
+import app.pokihelp.core.domain.brain.MemberPick
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.ui.LocalAppContainer
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/** H10, route BEST_SIX: the strongest team from the Pokémon you have, and why (spec 8.5). */
+@Composable
+fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection: () -> Unit) {
+    val container = LocalAppContainer.current
+    val vm: BestSixViewModel = viewModel(
+        key = "bestsix-${data.dataVersion}",
+        factory = viewModelFactory { initializer { BestSixViewModel(container.brainHub.brains(data), container.collection.state, container.teams) } },
+    )
+    val state by vm.state.collectAsStateWithLifecycle()
+    val owned by vm.ownedCount.collectAsStateWithLifecycle()
+    val ownedOnly by vm.ownedOnly.collectAsStateWithLifecycle()
+    val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
+    var picking by rememberSaveable { mutableStateOf<PickMode?>(null) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Text("Builds the strongest team from the Pokémon you have, and says why.", style = MaterialTheme.pokiType.body)
+            OwnedOnlyRow(ownedOnly, vm::setOwnedOnly)
+            val count = owned
+            when {
+                count == 0 -> EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have first.") {
+                    PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                }
+                count != null && count < 6 && ownedOnly -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ReasonLine(Reason("few", "You have $count Pokémon. The rest are filled from all Pokémon and marked Not owned."))
+                    PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                }
+            }
+            when (val s = state) {
+                is BestSixState.Running -> Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    PixelProgressBar(s.progress)
+                    Text("Checking teams… ${(s.progress * 100).roundToInt()}%", style = MaterialTheme.pokiType.body)
+                    PixelButton("Cancel", vm::cancel, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+                }
+                else -> {
+                    // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
+                    PixelButton(if (s is BestSixState.Done) "Build again" else "Build my team", vm::build, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
+                    if (s is BestSixState.Failed) BrainUnavailable()
+                    if (s is BestSixState.Done) Result(s.team, data, saveFailed, onSave = { vm.save(onOpenTeam) }, onPick = { picking = it })
+                }
+            }
+        }
+    }
+    val done = (state as? BestSixState.Done)?.team
+    val mode = picking
+    if (mode != null && done != null) MemberPickSheet(mode, done, data, onDismiss = { picking = null }) { ids ->
+        picking = null
+        if (mode == PickMode.WITHOUT) vm.rebuildWithout(ids) else vm.rebuildKeeping(ids)
+    }
+}
+
+private enum class PickMode { WITHOUT, KEEP }
+
+@Composable
+private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = PixelCard {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Only my Pokémon", style = MaterialTheme.pokiType.cardTitle)
+            Text("Off lets all Pokémon in.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        PixelSwitch(checked, null)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onSave: () -> Unit, onPick: (PickMode) -> Unit) {
+    PixelCard(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        GradeBlock(gradeView(team.score), partHighlights(team.score))
+        if (team.notOwnedCount > 0) ReasonLine(Reason("notowned", "${team.notOwnedCount} of 6 are not owned."))
+        if (team.timedOut) ReasonLine(Reason("timeout", "Timed out: best found in ${seconds(BEST_SIX_BUDGET_MS)} s"))
+        ReasonLine(Reason("evaluated", "Checked ${team.evaluated} teams"))
+    }
+    val members = team.members.sortedBy { it.slotIndex }
+    if (LocalWidthClass.current == WidthClass.Expanded) {
+        members.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                pair.forEach { MemberCard(it, team, data, Modifier.weight(1f)) }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    } else members.forEach { MemberCard(it, team, data) }
+    if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        PixelButton("Save as new team", onSave, icon = PixelIcons.plus, shorter = listOf("Save"))
+        PixelButton("Try again without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"))
+        PixelButton("Keep and rebuild", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, shorter = listOf("Keep…"))
+    }
+}
+
+/** The default budget from [BestSixOptions]. */
+private val BEST_SIX_BUDGET_MS = BestSixOptions().budgetMs
+
+private fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f", ms / 1000.0)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifier: Modifier = Modifier) {
+    val slot = team.slots.getOrNull(pick.slotIndex) ?: pick.candidate.slot
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return
+    val t = MaterialTheme.pokiType
+    PixelCard(modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+            SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    if (!pick.candidate.owned) NotOwnedTag()
+                }
+                pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        Text(buildSummary(slot, data), style = t.body)
+        ReasonList(pick.reasons, max = 3)
+    }
+}
+
+/** Multi-select of the six: leave them out ("Try again without…") or keep them ("Keep and rebuild"). */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, onDismiss: () -> Unit, onBuild: (Set<String>) -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val ids = remember(team) { team.slots.mapNotNull { it.speciesId } }
+    PixelBottomSheet(onDismiss) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Text(if (mode == PickMode.WITHOUT) "Try again without…" else "Keep and rebuild", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            Text(
+                if (mode == PickMode.WITHOUT) "Pick the Pokémon to leave out." else "Pick the Pokémon to keep. The rest are built around them.",
+                style = MaterialTheme.pokiType.body,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                ids.forEach { id ->
+                    val on = id in chosen
+                    PixelFilterChip(data.speciesById[id]?.name ?: id, on, { chosen = if (on) chosen - id else chosen + id })
+                }
+            }
+            PixelButton("Build again", { onBuild(chosen.toSet()) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), icon = PixelIcons.sparkle)
+        }
+    }
+}

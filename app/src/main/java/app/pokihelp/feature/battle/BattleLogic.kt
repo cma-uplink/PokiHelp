@@ -1,0 +1,124 @@
+package app.pokihelp.feature.battle
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.domain.brain.BringPlan
+import app.pokihelp.core.domain.brain.LEAD_DOUBLES
+import app.pokihelp.core.domain.brain.LEAD_SINGLES
+import app.pokihelp.core.domain.brain.MatchVerdict
+import app.pokihelp.core.domain.brain.MetaMatchup
+import app.pokihelp.core.domain.brain.OpponentAnswer
+import app.pokihelp.core.domain.brain.PICK_DOUBLES
+import app.pokihelp.core.domain.brain.PICK_SINGLES
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.StatusTone
+
+fun pickCount(doubles: Boolean) = if (doubles) PICK_DOUBLES else PICK_SINGLES
+fun leadCount(doubles: Boolean) = if (doubles) LEAD_DOUBLES else LEAD_SINGLES
+
+/** Shown instead of a plan when the team can't fill a bring (spec 9.3 edge cases). */
+fun tooFewMessage(doubles: Boolean) = "Add at least ${pickCount(doubles)} Pokémon to your team."
+
+fun filledCount(slots: List<TeamSlot>) = slots.count { it.speciesId != null }
+
+/** [slots] padded or cut to six, so slot indices always match a team. */
+fun sixSlots(slots: List<TeamSlot>): List<TeamSlot> = (slots + List(TEAM_SIZE) { TeamSlot() }).take(TEAM_SIZE)
+
+val EMPTY_SIX: List<TeamSlot> = sixSlots(emptyList())
+
+fun nameOf(data: GameData, slot: TeamSlot): String = slot.speciesId?.let { data.speciesById[it]?.name ?: it } ?: ""
+
+/** What the picker offers for their slot [index]: [roster] minus species sharing a num with another of their slots (Species Clause). */
+fun opponentChoices(data: GameData, roster: List<Species>, opponents: List<TeamSlot>, index: Int): List<Species> {
+    val taken = opponents.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { s -> s.speciesId?.let(data.speciesById::get)?.num }
+    return roster.filter { it.num !in taken }
+}
+
+/** Sample team [index]'s six slots (their sample builds), or null when there is no such team. */
+fun samplePreset(metaTeams: List<MetaTeam>, index: Int?): List<TeamSlot>? = index?.let(metaTeams::getOrNull)?.slots?.let(::sixSlots)
+
+data class AnswerTag(val text: String, val tone: StatusTone)
+
+/** "Beaten by Rotom-Wash" GOOD, "Speed tie with Garchomp" WARN, "No answer" BAD (spec 9.2). [mine]: the user's six. */
+fun answerTag(data: GameData, answer: OpponentAnswer, mine: List<TeamSlot>): AnswerTag {
+    val best = answer.bestSlot?.let(mine::getOrNull)?.takeIf { it.speciesId != null }?.let { nameOf(data, it) }
+    return when {
+        best != null && answer.outcome == Matchup.WINS -> AnswerTag("Beaten by $best", StatusTone.GOOD)
+        best != null && answer.outcome == Matchup.SPEED_TIE -> AnswerTag("Speed tie with $best", StatusTone.WARN)
+        else -> AnswerTag("No answer", StatusTone.BAD)
+    }
+}
+
+/** One of the user's members in a plan section, with the reasons that name it. */
+data class MemberLine(val slot: Int, val reasons: List<Reason>)
+
+/** A [BringPlan] laid out for the result card: reasons sorted into Bring, Lead and Leave, and attached to members. */
+data class PlanView(
+    val bring: List<MemberLine>,
+    val lead: List<Int>,
+    val back: List<Int>,
+    val leave: List<MemberLine>,
+    val leadReasons: List<Reason>,
+    /** Bring and Leave reasons that name no single member. */
+    val otherReasons: List<Reason>,
+)
+
+private enum class Section { BRING, LEAD, LEAVE }
+
+private fun sectionOf(r: Reason) = when {
+    r.key.startsWith("lead", ignoreCase = true) || r.text.startsWith("Lead ") -> Section.LEAD
+    r.key.startsWith("leave", ignoreCase = true) || r.text.startsWith("Leave ") -> Section.LEAVE
+    else -> Section.BRING
+}
+
+/**
+ * The reason names member [slot] when its key has the species id as a ":" part ("bring:incineroar"), or its text starts
+ * with "Bring Incineroar"/"Leave Incineroar" (spec 5.12 wording). The engine's key format is not fixed, so both are read.
+ */
+private fun names(data: GameData, r: Reason, slot: TeamSlot, section: Section): Boolean {
+    val id = slot.speciesId ?: return false
+    if (id in r.key.split(':')) return true
+    val verb = if (section == Section.LEAVE) "Leave " else "Bring "
+    return r.text.startsWith(verb + nameOf(data, slot))
+}
+
+fun planView(data: GameData, plan: BringPlan, mine: List<TeamSlot>): PlanView {
+    val leave = mine.indices.filter { mine[it].speciesId != null && it !in plan.bring }
+    val bySection = plan.reasons.groupBy(::sectionOf)
+    val other = mutableListOf<Reason>()
+    fun attach(section: Section, slots: List<Int>): List<MemberLine> {
+        val lines = slots.associateWith { mutableListOf<Reason>() }
+        bySection[section].orEmpty().forEach { r ->
+            val owner = slots.firstOrNull { names(data, r, mine[it], section) }
+            if (owner != null) lines.getValue(owner) += r.withoutWho() else other += r
+        }
+        return slots.map { MemberLine(it, lines.getValue(it)) }
+    }
+    val bring = attach(Section.BRING, plan.bring)
+    val left = attach(Section.LEAVE, leave)
+    return PlanView(bring, plan.lead, plan.back, left, bySection[Section.LEAD].orEmpty().map { it.withoutWho() }, other)
+}
+
+/** "Bring Garchomp: beats Kingambit" shown under Garchomp reads "Beats Kingambit": the row already names who (density pass). */
+private fun Reason.withoutWho(): Reason {
+    val cut = text.indexOf(": ")
+    if (cut < 0 || listOf("Bring ", "Leave ", "Lead ").none { text.startsWith(it) }) return this
+    return copy(text = text.substring(cut + 2).replaceFirstChar { it.uppercaseChar() })
+}
+
+/** "Incineroar, Garchomp, Rotom-Wash, Whimsicott": an alternative's bring line. */
+fun bringLine(data: GameData, plan: BringPlan, mine: List<TeamSlot>): String =
+    plan.bring.mapNotNull(mine::getOrNull).joinToString(", ") { nameOf(data, it) }
+
+/** Bad first, then Even, then Good (spec 9.3); the engine's order is kept within a verdict. */
+fun sortedMatchups(list: List<MetaMatchup>): List<MetaMatchup> = list.sortedByDescending { it.verdict.ordinal }
+
+/** "2 good, 3 even, 1 bad". */
+fun metaSummary(list: List<MetaMatchup>): String {
+    fun n(v: MatchVerdict) = list.count { it.verdict == v }
+    return "${n(MatchVerdict.GOOD)} good, ${n(MatchVerdict.EVEN)} even, ${n(MatchVerdict.BAD)} bad"
+}

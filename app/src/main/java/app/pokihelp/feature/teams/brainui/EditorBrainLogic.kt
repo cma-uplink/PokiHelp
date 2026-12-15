@@ -1,0 +1,231 @@
+package app.pokihelp.feature.teams.brainui
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.BuildAdvice
+import app.pokihelp.core.domain.brain.CheckStatus
+import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.Grade
+import app.pokihelp.core.domain.brain.ItemAdvice
+import app.pokihelp.core.domain.brain.MoveSuggestion
+import app.pokihelp.core.domain.brain.Part
+import app.pokihelp.core.domain.brain.PartScore
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.abilityIds
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** A brain result: still computing, ready, or failed (spec 8.6: the card says so and the editor keeps working). */
+sealed interface Load<out T> {
+    data object Loading : Load<Nothing>
+    data class Ready<T>(val value: T) : Load<T>
+    data object Failed : Load<Nothing>
+}
+
+const val UNAVAILABLE = "Suggestions are unavailable right now."
+const val STALE_FIX = "That fix no longer fits the team."
+
+/** Whole numbers stay whole ("18"), others get one decimal ("7.5"). */
+fun pointsText(x: Double): String =
+    if (abs(x - x.roundToInt()) < 0.05) x.roundToInt().toString() else String.format(Locale.ROOT, "%.1f", x)
+
+/** "+7.5" or "−1" (a real minus sign). */
+fun gainText(gain: Double): String = (if (gain < 0) "−" else "+") + pointsText(abs(gain))
+
+data class GradeView(val square: String, val headline: String, val spoken: String, val tone: StatusTone)
+
+/** Spec 8.1: "Grade B · 68 of 100"; fewer than 6 shows "4/6" and how many are still needed. */
+fun gradeView(score: TeamScore): GradeView {
+    val total = score.total.roundToInt()
+    val g = score.grade
+    if (g != null) {
+        val tone = when (g) { Grade.S, Grade.A -> StatusTone.GOOD; Grade.B, Grade.C -> StatusTone.WARN; Grade.D -> StatusTone.BAD }
+        return GradeView(g.label, "Grade ${g.label} · $total of 100", "Grade ${g.label}, $total of 100", tone)
+    }
+    val missing = TEAM_SIZE - score.filled
+    val headline = if (score.filled == 0) "Add 6 Pokémon for a grade" else "Add $missing more Pokémon for a grade · $total so far"
+    return GradeView("${score.filled}/$TEAM_SIZE", headline, headline.replace(" · ", ", "), StatusTone.NEUTRAL)
+}
+
+/** The strongest and the weakest part by share of their maximum; none for an empty team. */
+fun partHighlights(score: TeamScore): List<Reason> {
+    val parts = score.parts.filter { it.max > 0 }
+    if (score.filled == 0 || parts.isEmpty()) return emptyList()
+    val best = parts.maxBy { it.points / it.max }
+    val worst = parts.minBy { it.points / it.max }
+    fun line(p: PartScore) = "${p.part.label}, ${pointsText(p.points)} of ${pointsText(p.max)}"
+    val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
+    if (best == worst) return listOf(strong)
+    return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
+}
+
+/** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
+fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
+
+fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
+
+/** Checklist status as icon tone + word (the word is [CheckStatus.label]). */
+fun statusTone(s: CheckStatus): StatusTone = when (s) {
+    CheckStatus.DONE -> StatusTone.GOOD
+    CheckStatus.PARTIAL -> StatusTone.WARN
+    CheckStatus.MISSING -> StatusTone.BAD
+}
+
+/** Weakness fixes open SP3's screen, so they show only once it is built. */
+fun visibleFixes(fixes: List<Fix>, weaknessReady: Boolean): List<Fix> = fixes.filter { weaknessReady || it !is Fix.OpenWeakness }
+
+fun fixButton(fix: Fix): String = when (fix) {
+    is Fix.AddMove -> "Add move"
+    is Fix.SetAbility -> "Set ability"
+    is Fix.SetItem -> "Give item"
+    is Fix.AddPokemon -> if (fix.replaceSlot == null) "Add" else "Swap in"
+    is Fix.OpenWeakness, is Fix.OpenCounters -> "Open"
+}
+
+private fun GameData.speciesName(id: String?) = id?.let { speciesById[it]?.name ?: it }
+private fun GameData.moveName(id: String) = movesById[id]?.name ?: id
+private fun GameData.itemName(id: String) = itemsById[id]?.name ?: id
+private fun GameData.abilityName(id: String) = abilitiesById[id]?.name ?: id
+
+/** What the fix does, in words, for its row in the Fix sheet. */
+fun fixTitle(fix: Fix, slots: List<TeamSlot>, data: GameData): String {
+    fun at(i: Int) = data.speciesName(slots.getOrNull(i)?.speciesId) ?: "Slot ${i + 1}"
+    return when (fix) {
+        is Fix.AddMove -> "Teach ${at(fix.slot)} ${data.moveName(fix.moveId)}"
+        is Fix.SetAbility -> "Give ${at(fix.slot)} ${data.abilityName(fix.abilityId)}"
+        is Fix.SetItem -> "Give ${at(fix.slot)} ${data.itemName(fix.itemId)}"
+        is Fix.AddPokemon -> data.speciesName(fix.suggestion.candidate.speciesId).let { name ->
+            if (fix.replaceSlot == null) "Add $name" else "Swap in $name for ${at(fix.replaceSlot)}"
+        }
+        is Fix.OpenWeakness -> "See the ${fix.type} weak spot"
+        is Fix.OpenCounters -> "See who beats ${data.speciesName(fix.threatId)}"
+    }
+}
+
+/** Move slot for [moveId]: [replaceIndex] when valid, else the first free one; null when it can't go anywhere. */
+fun moveTarget(slot: TeamSlot, moveId: String, replaceIndex: Int?): Int? {
+    if (moveId in slot.moves) return null
+    return replaceIndex?.takeIf { it in 0 until MOVES_PER_SLOT } ?: slot.moves.indexOfFirst { it == null }.takeIf { it >= 0 }
+}
+
+/**
+ * Applies a fix to the team as it is now ([slots]), through the editor's own actions so undo, history and saving work.
+ * Returns the message to show; [STALE_FIX] when the team changed so the fix no longer fits. Open fixes are the caller's.
+ */
+fun applyFix(fix: Fix, slots: List<TeamSlot>, data: GameData, actions: TeamEditorActions): String {
+    when (fix) {
+        is Fix.AddMove -> {
+            val slot = slots.getOrNull(fix.slot) ?: return STALE_FIX
+            val species = slot.speciesId?.let(data.speciesById::get) ?: return STALE_FIX
+            if (fix.moveId !in species.learnset || fix.moveId !in data.movesById) return STALE_FIX
+            val index = moveTarget(slot, fix.moveId, fix.replaceIndex) ?: return STALE_FIX
+            actions.onMove(fix.slot, index, fix.moveId)
+            return "Added ${data.moveName(fix.moveId)} to ${species.name}"
+        }
+        is Fix.SetAbility -> {
+            val species = slots.getOrNull(fix.slot)?.speciesId?.let(data.speciesById::get) ?: return STALE_FIX
+            if (fix.abilityId !in abilityIds(species)) return STALE_FIX
+            actions.onAbility(fix.slot, fix.abilityId)
+            return "${species.name} now has ${data.abilityName(fix.abilityId)}"
+        }
+        is Fix.SetItem -> {
+            val species = slots.getOrNull(fix.slot)?.speciesId?.let(data.speciesById::get) ?: return STALE_FIX
+            val heldElsewhere = slots.withIndex().any { (i, s) -> i != fix.slot && s.item == fix.itemId }
+            if (fix.itemId !in data.itemsById || fix.itemId in data.notInChampionsItems || heldElsewhere) return STALE_FIX
+            actions.onItem(fix.slot, fix.itemId)
+            return "Gave ${data.itemName(fix.itemId)} to ${species.name}"
+        }
+        is Fix.AddPokemon -> {
+            val target = fix.replaceSlot ?: slots.indexOfFirst { it.speciesId == null }.takeIf { it >= 0 } ?: return STALE_FIX
+            if (fix.replaceSlot != null && slots.getOrNull(target)?.speciesId == null) return STALE_FIX
+            return applySuggestion(target, fix.suggestion, slots, data, actions)
+        }
+        is Fix.OpenWeakness, is Fix.OpenCounters -> error("Open fixes navigate; the caller handles them")
+    }
+}
+
+/** Puts [suggestion]'s whole build into slot [index] (empty or a swap). Species and Item Clause are checked against the others. */
+fun applySuggestion(index: Int, suggestion: Suggestion, slots: List<TeamSlot>, data: GameData, actions: TeamEditorActions): String {
+    val incoming = data.speciesById[suggestion.candidate.speciesId] ?: return STALE_FIX
+    val old = slots.getOrNull(index) ?: return STALE_FIX
+    val clash = slots.withIndex().any { (i, s) -> i != index && s.speciesId?.let(data.speciesById::get)?.num == incoming.num }
+    if (clash) return STALE_FIX
+    // Item Clause: the suggestion may predate an item given to another slot (debounce + compute time); then it comes in bare.
+    val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
+    actions.onApplySlot(index, suggestion.candidate.slot.let { s -> s.copy(item = s.item?.takeUnless { it in held }) })
+    val outName = data.speciesName(old.speciesId)
+    return if (outName == null) "Added ${incoming.name}" else "Swapped in ${incoming.name} for $outName"
+}
+
+/** Only what differs from the slot now (spec 8.3). [count] drives the collapsed line. */
+data class SlotTips(val moves: List<MoveSuggestion>, val ability: String?, val nature: Nature?, val sp: Stats?) {
+    val count: Int get() = moves.size + listOfNotNull(ability, nature, sp).size
+}
+
+fun slotTips(advice: BuildAdvice, slot: TeamSlot): SlotTips = SlotTips(
+    moves = advice.changes.filter { it.moveId !in slot.moves },
+    ability = advice.ability?.takeIf { it != slot.ability },
+    nature = advice.nature.takeIf { it != slot.nature },
+    sp = advice.sp.takeIf { it != slot.sp },
+)
+
+fun tipsHeadline(count: Int, name: String): String = when (count) {
+    0 -> "$name's build already fits its job"
+    1 -> "1 tip for $name's job on this team"
+    else -> "$count tips for $name's job on this team"
+}
+
+/** "Use all": moves already in [best] keep their place; the other places take the rest of [best] in pick order. */
+fun movesWith(current: List<String?>, best: List<String>): List<String?> {
+    val keep = current.map { it?.takeIf { m -> m in best } }
+    val rest = ArrayDeque(best.filter { it !in keep })
+    return List(MOVES_PER_SLOT) { i -> keep.getOrNull(i) ?: rest.removeFirstOrNull() }
+}
+
+/** "HP 2 · Atk 32 · Spe 32", stats with no SP left out. */
+/** "HP 2 · Atk 32 · Spe 32"; a no-break space keeps each stat with its number when the line wraps. */
+fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short}\u00A0${sp[it]}" }.ifEmpty { "No Stat Points" }
+
+data class ItemRow(val id: String, val name: String, val reasons: List<Reason>)
+
+/** Mega Stone id to the species that can use it (the Mega's base form). */
+fun megaStoneUsers(data: GameData): Map<String, String> =
+    data.species.filter { it.isMega && it.megaItem != null }.associate { it.megaItem!! to it.baseSpecies }
+
+/**
+ * Up to 3 free items for slot [index]: never one another slot holds, one not in Champions, one missing from the data, or
+ * another species' Mega Stone (spec 8.4).
+ */
+fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, data: GameData, stones: Map<String, String> = megaStoneUsers(data)): List<ItemRow> {
+    val held = slots.withIndex().filter { it.index != index }.mapNotNullTo(HashSet()) { it.value.item }
+    val species = slots.getOrNull(index)?.speciesId
+    return advice.suggested.asSequence()
+        .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
+        .filter { s -> stones[s.itemId]?.let { it == species } ?: true }
+        .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons) }.toList()
+}
+
+/** "Choice Scarf would fit better, but Garchomp holds it (Item Clause)." */
+fun betterButTakenText(advice: ItemAdvice, slots: List<TeamSlot>, data: GameData): String? {
+    val b = advice.betterButTaken ?: return null
+    val holder = b.takenBySlot?.let { slots.getOrNull(it)?.speciesId }?.let { data.speciesName(it) } ?: "another Pokémon"
+    return "${data.itemName(b.itemId)} would fit better, but $holder holds it (Item Clause)."
+}
+
+/** "Life Orb · Adamant · Earthquake, Rock Slide, Protect, Dragon Claw" for a Best 6 member. */
+fun buildSummary(slot: TeamSlot, data: GameData): String = listOfNotNull(
+    slot.item?.let { data.itemName(it) },
+    slot.nature.displayName,
+    slot.moves.filterNotNull().joinToString(", ") { data.moveName(it) }.ifEmpty { null },
+).joinToString(" · ")

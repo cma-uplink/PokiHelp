@@ -1,0 +1,61 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.feature.calc.MAX_HITS
+import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.speed.orderOf
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.matchupOf
+import kotlin.math.ceil
+
+/** One side's best move in a duel: uses to KO by mean damage (null above [MAX_HITS]) and the mean damage per use. */
+data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int)
+
+/** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. */
+data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup) {
+    val value: Double get() = cellValue(matchup)
+}
+
+fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
+
+/**
+ * [a]'s best hit on [b] through the calc's own damage path. Mean damage, not the exact KO program: the search runs tens of
+ * thousands of duels (Ruling in the spec). A Sitrus Berry adds a quarter of HP when more than one use is needed.
+ */
+fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit? {
+    val field = Field(doubles = doubles)
+    val attacker = if (b.ability == INTIMIDATE) a.attackerIntimidated else a.attacker
+    var best: DuelHit? = null
+    for (move in a.damaging) {
+        // damageOf's own engine call, with both battlers built once per member instead of per move.
+        val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
+        if (d.effectiveness == 0.0) continue
+        val mean = d.hits.sumOf { it.rolls.average() }
+        if (mean <= 0.0) continue
+        val hp = d.defenderHp
+        var uses = ceil(hp / mean).toInt()
+        if (uses > 1 && b.slot.item == "sitrusberry") uses = ceil((hp + hp / 4) / mean).toInt()
+        val hit = DuelHit(move.id, uses.takeIf { it <= MAX_HITS }, mean, move.priority)
+        val cur = best
+        if (cur == null || (hit.uses ?: Int.MAX_VALUE) < (cur.uses ?: Int.MAX_VALUE) ||
+            (hit.uses == cur.uses && (hit.mean > cur.mean || hit.mean == cur.mean && hit.moveId < cur.moveId))
+        ) best = hit
+    }
+    return best
+}
+
+/** Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). No Trick Room. */
+fun duel(data: GameData, a: Member, b: Member, doubles: Boolean): DuelResult {
+    val mine = bestDuelHit(data, a, b, doubles)
+    val theirs = bestDuelHit(data, b, a, doubles)
+    val p1 = mine?.priority ?: 0
+    val p2 = theirs?.priority ?: 0
+    val order = when {
+        p1 > p2 -> Order.FIRST
+        p1 < p2 -> Order.LAST
+        else -> orderOf(a.speed, b.speed, reversed = false)
+    }
+    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order))
+}

@@ -6,6 +6,9 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
+import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.NoTeamHistory
+import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -16,6 +19,7 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.withSp
+import app.pokihelp.feature.teams.history.TeamUndo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -29,6 +33,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -114,6 +120,12 @@ interface TeamEditorActions {
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
     fun onNote(text: String) {}
+    /** Replaces slot [slot] whole, e.g. with an owned build or a suggestion; nothing of the old slot is kept. */
+    fun onApplySlot(slot: Int, value: TeamSlot) {}
+    /** Replaces the whole team (a fix or a restored version); the editor's own team id is kept. */
+    fun onReplaceTeam(team: Team) {}
+    fun onUndo() {}
+    fun onRedo() {}
 }
 
 /**
@@ -130,7 +142,12 @@ class TeamEditorViewModel(
     private val teamId: String,
     private val threatIds: List<String> = emptyList(),
     format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
+    private val history: TeamHistoryRecorder = NoTeamHistory,
+    edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
 ) : ViewModel(), TeamEditorActions {
+    private val undo = TeamUndo()
+    val canUndo: StateFlow<Boolean> = undo.canUndo
+    val canRedo: StateFlow<Boolean> = undo.canRedo
     private val roster = teamRoster(data)
     private val rosterIds = roster.mapTo(HashSet()) { it.id }
     private val _state = MutableStateFlow<TeamEditorScreenState>(TeamEditorScreenState.Loading)
@@ -158,13 +175,15 @@ class TeamEditorViewModel(
             // An unsaved copy from an earlier editor wins over the stored one, unless the team was deleted.
             val team = s.teams.firstOrNull { it.id == teamId }?.let { saver.pending.value[teamId] ?: it }
             _state.value = when {
-                team != null -> TeamEditorScreenState.Ready(build(team))
+                team != null -> TeamEditorScreenState.Ready(build(team)).also { history.onOpened(team) }
                 s.error -> TeamEditorScreenState.Unreadable
                 else -> TeamEditorScreenState.Missing
             }
             // This editor can stay alive on another tab's back stack: a rename from the Teams list wins over the name it loaded.
             store.teams.collect { s -> adoptListName(s.teams.firstOrNull { it.id == teamId } ?: return@collect) }
         }
+        // Off-editor changes go through edit(), so they get undo, history and the normal save, and no stale copy wins.
+        viewModelScope.launch { edits.filter { it.id == teamId }.collect { incoming -> edit { incoming } } }
     }
 
     /** The newest name is the saver's pending copy (list renames update it) or else the stored one; trimmed, as saved. */
@@ -176,22 +195,37 @@ class TeamEditorViewModel(
 
     private fun build(team: Team) = buildEditorState(team, data, roster, rosterIds, items)
 
-    private fun edit(change: (Team) -> Team) {
+    /** [key] lets undo merge a run of edits to one thing (`sp:<slot>:<stat>`, `name`, `note`); [record] is false for undo/redo. */
+    private fun edit(key: String? = null, record: Boolean = true, change: (Team) -> Team) {
         val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
         val next = change(now)
         if (next == now) return
         _state.value = TeamEditorScreenState.Ready(build(next))
-        saver.save(next.copy(name = next.name.trim())) // trimmed only in storage, so typing a space still works
+        if (record) undo.record(now, next, key)
+        val saved = next.copy(name = next.name.trim()) // trimmed only in storage, so typing a space still works
+        saver.save(saved)
+        history.onEdited(saved)
     }
 
-    private fun editSlot(i: Int, change: (TeamSlot) -> TeamSlot) =
-        edit { t -> if (i !in t.slots.indices) t else t.copy(slots = t.slots.mapIndexed { j, s -> if (j == i) change(s) else s }) }
+    private fun editSlot(i: Int, key: String? = null, change: (TeamSlot) -> TeamSlot) =
+        edit(key) { t -> if (i !in t.slots.indices) t else t.copy(slots = t.slots.mapIndexed { j, s -> if (j == i) change(s) else s }) }
 
     private fun species(s: TeamSlot) = s.speciesId?.let(data.speciesById::get)
 
-    override fun onRename(name: String) = edit { it.copy(name = name) }
+    override fun onRename(name: String) = edit("name") { it.copy(name = name) }
 
-    override fun onNote(text: String) = edit { it.copy(note = text.take(NOTE_MAX_CHARS)) }
+    override fun onNote(text: String) = edit("note") { it.copy(note = text.take(NOTE_MAX_CHARS)) }
+
+    override fun onApplySlot(slot: Int, value: TeamSlot) {
+        if (value.speciesId != null && value.speciesId !in rosterIds) return
+        editSlot(slot) { value.copy(moves = List(MOVES_PER_SLOT) { value.moves.getOrNull(it) }) }
+    }
+
+    override fun onReplaceTeam(team: Team) = edit { team.copy(id = teamId) }
+
+    override fun onUndo() { undo.undo()?.let { t -> edit(record = false) { t } } }
+
+    override fun onRedo() { undo.redo()?.let { t -> edit(record = false) { t } } }
 
     override fun onSpecies(slot: Int, id: String) {
         val species = data.speciesById[id]?.takeIf { it.id in rosterIds } ?: return
@@ -212,7 +246,7 @@ class TeamEditorViewModel(
     override fun onNature(slot: Int, nature: Nature) = editSlot(slot) { it.copy(nature = nature) }
 
     override fun onSp(slot: Int, stat: Stat, value: Int) =
-        editSlot(slot) { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
+        editSlot(slot, "sp:$slot:${stat.name}") { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onMove(slot: Int, index: Int, id: String?) = editSlot(slot) { s ->
         if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id) else s

@@ -1,0 +1,199 @@
+package app.pokihelp.feature.teams.brainui
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BuildAdvice
+import app.pokihelp.core.domain.brain.BuildSource
+import app.pokihelp.core.domain.brain.Candidate
+import app.pokihelp.core.domain.brain.CheckStatus
+import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.Grade
+import app.pokihelp.core.domain.brain.ItemAdvice
+import app.pokihelp.core.domain.brain.ItemSuggestion
+import app.pokihelp.core.domain.brain.MoveSuggestion
+import app.pokihelp.core.domain.brain.Part
+import app.pokihelp.core.domain.brain.PartScore
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.StubTeamBrain
+import app.pokihelp.core.domain.brain.Suggestion
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.Tone
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.teamOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditorBrainLogicTest {
+    private val data = RealData.data
+    private val why = Reason("k", "Because")
+
+    /** Records every editor action it is asked for. */
+    private class Recorder : TeamEditorActions {
+        val calls = mutableListOf<String>()
+        override fun onMove(slot: Int, index: Int, id: String?) { calls += "move $slot $index $id" }
+        override fun onAbility(slot: Int, id: String) { calls += "ability $slot $id" }
+        override fun onItem(slot: Int, id: String?) { calls += "item $slot $id" }
+        override fun onApplySlot(slot: Int, value: TeamSlot) { calls += "apply $slot ${value.speciesId}" }
+    }
+
+    private fun mon(id: String, vararg moves: String, item: String? = null) =
+        TeamSlot(speciesId = id, ability = data.speciesById.getValue(id).abilities.slot0, item = item, moves = moves.toList() + List(4 - moves.size) { null })
+
+    private fun suggestion(id: String, owned: Boolean = false) = Suggestion(Candidate(TeamSlot(speciesId = id), owned, BuildSource.PROPOSED), 7.5, listOf(why))
+
+    @Test fun numbersAreShortAndSigned() {
+        assertEquals("18", pointsText(18.0))
+        assertEquals("7.5", pointsText(7.5))
+        assertEquals("+7.5", gainText(7.5))
+        assertEquals("−1", gainText(-1.0))
+        assertEquals("12 of 18", partLine(12.0, 18.0))
+        assertEquals("−4 penalty", partLine(-4.0, 0.0)) // the Mega part has no maximum
+    }
+
+    @Test fun gradeViewForFullAndPartialTeams() {
+        val full = gradeView(TeamScore(68.4, emptyList(), Grade.B, 6))
+        assertEquals(GradeView("B", "Grade B · 68 of 100", "Grade B, 68 of 100", StatusTone.WARN), full)
+        assertEquals(StatusTone.GOOD, gradeView(TeamScore(90.0, emptyList(), Grade.S, 6)).tone)
+        assertEquals(StatusTone.BAD, gradeView(TeamScore(20.0, emptyList(), Grade.D, 6)).tone)
+        val partial = gradeView(TeamScore(52.0, emptyList(), null, 4))
+        assertEquals("4/6", partial.square)
+        assertEquals("Add 2 more Pokémon for a grade · 52 so far", partial.headline)
+        assertEquals("Add 6 Pokémon for a grade", gradeView(TeamScore(0.0, emptyList(), null, 0)).headline)
+    }
+
+    @Test fun highlightsNameTheStrongestAndWeakestPart() {
+        val parts = listOf(PartScore(Part.TYPE_BALANCE, 18.0, 18.0, emptyList()), PartScore(Part.COVERAGE, 3.5, 14.0, emptyList()), PartScore(Part.FAKE_OUT, 2.5, 5.0, emptyList()))
+        val h = partHighlights(TeamScore(24.0, parts, null, 3))
+        assertEquals(listOf("Strongest: Type balance, 18 of 18", "Weakest: Coverage, 3.5 of 14"), h.map { it.text })
+        assertEquals(listOf(Tone.GOOD, Tone.WARN), h.map { it.tone })
+        assertTrue(partHighlights(TeamScore(0.0, parts, null, 0)).isEmpty())
+        assertTrue(usesSampleThreats(TeamScore(0.0, listOf(PartScore(Part.THREATS, 0.0, 16.0, emptyList())), null, 1)))
+        assertTrue(!usesSampleThreats(TeamScore(0.0, parts, null, 1)))
+    }
+
+    @Test fun checklistStatusIsAToneAndAWord() {
+        assertEquals(StatusTone.GOOD, statusTone(CheckStatus.DONE))
+        assertEquals(StatusTone.WARN, statusTone(CheckStatus.PARTIAL))
+        assertEquals(StatusTone.BAD, statusTone(CheckStatus.MISSING))
+        assertEquals(listOf("Done", "Partly", "Missing"), CheckStatus.entries.map { it.label })
+    }
+
+    @Test fun weaknessFixesWaitForTheWeaknessScreen() {
+        val fixes = listOf(Fix.OpenWeakness("Ground", why), Fix.OpenCounters("kingambit", why))
+        assertEquals(listOf(fixes[1]), visibleFixes(fixes, weaknessReady = false))
+        assertEquals(fixes, visibleFixes(fixes, weaknessReady = true))
+    }
+
+    @Test fun fixLabelsAndTitles() {
+        val slots = teamOf(mon("incineroar", "flareblitz")).slots
+        assertEquals("Add move", fixButton(Fix.AddMove(0, "fakeout", null, why)))
+        assertEquals("Teach Incineroar Fake Out", fixTitle(Fix.AddMove(0, "fakeout", null, why), slots, data))
+        assertEquals("Give Incineroar Sitrus Berry", fixTitle(Fix.SetItem(0, "sitrusberry", why), slots, data))
+        assertEquals("Add", fixButton(Fix.AddPokemon(suggestion("garchomp"), null, why)))
+        assertEquals("Swap in", fixButton(Fix.AddPokemon(suggestion("garchomp"), 0, why)))
+        assertEquals("Swap in Garchomp for Incineroar", fixTitle(Fix.AddPokemon(suggestion("garchomp"), 0, why), slots, data))
+        assertEquals("See who beats Kingambit", fixTitle(Fix.OpenCounters("kingambit", why), slots, data))
+        assertEquals("Open", fixButton(Fix.OpenWeakness("Ground", why)))
+    }
+
+    @Test fun applyFixCallsTheRightActionOrRefusesAStaleFix() {
+        val slots = teamOf(mon("incineroar", "flareblitz", "partingshot"), mon("garchomp", "earthquake", item = "lifeorb")).slots
+        val r = Recorder()
+        assertEquals("Added Fake Out to Incineroar", applyFix(Fix.AddMove(0, "fakeout", null, why), slots, data, r))
+        assertEquals("move 0 2 fakeout", r.calls.last()) // first free move slot
+        applyFix(Fix.AddMove(0, "fakeout", 1, why), slots, data, r)
+        assertEquals("move 0 1 fakeout", r.calls.last())
+        assertEquals("Incineroar now has Intimidate", applyFix(Fix.SetAbility(0, "intimidate", why), slots, data, r))
+        assertEquals("Gave Sitrus Berry to Incineroar", applyFix(Fix.SetItem(0, "sitrusberry", why), slots, data, r))
+        assertEquals("Added Whimsicott", applyFix(Fix.AddPokemon(suggestion("whimsicott"), null, why), slots, data, r))
+        assertEquals("apply 2 whimsicott", r.calls.last()) // the first empty slot
+        assertEquals("Swapped in Whimsicott for Garchomp", applyFix(Fix.AddPokemon(suggestion("whimsicott"), 1, why), slots, data, r))
+        val before = r.calls.size
+        // Each of these no longer fits the team: nothing is applied.
+        assertEquals(STALE_FIX, applyFix(Fix.AddMove(0, "flareblitz", null, why), slots, data, r)) // already on it
+        assertEquals(STALE_FIX, applyFix(Fix.AddMove(0, "spore", null, why), slots, data, r)) // can't learn it
+        assertEquals(STALE_FIX, applyFix(Fix.AddMove(3, "fakeout", null, why), slots, data, r)) // slot emptied
+        assertEquals(STALE_FIX, applyFix(Fix.SetAbility(1, "intimidate", why), slots, data, r)) // not Garchomp's
+        assertEquals(STALE_FIX, applyFix(Fix.SetItem(0, "lifeorb", why), slots, data, r)) // Item Clause
+        assertEquals(STALE_FIX, applyFix(Fix.AddPokemon(suggestion("garchomp"), null, why), slots, data, r)) // Species Clause
+        assertEquals(STALE_FIX, applyFix(Fix.AddPokemon(suggestion("whimsicott"), 4, why), slots, data, r)) // swap target now empty
+        val full = List(6) { mon(listOf("incineroar", "garchomp", "whimsicott", "kingambit", "pelipper", "rillaboom")[it]) }
+        assertEquals(STALE_FIX, applyFix(Fix.AddPokemon(suggestion("dragonite"), null, why), full, data, r)) // no empty slot
+        assertEquals(before, r.calls.size)
+    }
+
+    @Test fun aSuggestionWhoseItemAnotherSlotHoldsComesInBare() {
+        val slots = teamOf(mon("incineroar", "flareblitz", item = "sitrusberry"), mon("garchomp", "earthquake", item = "lifeorb")).slots
+        var applied: TeamSlot? = null
+        val r = object : TeamEditorActions by Recorder() { override fun onApplySlot(slot: Int, value: TeamSlot) { applied = value } }
+        fun sug(item: String) = Suggestion(Candidate(TeamSlot(speciesId = "whimsicott", item = item), false, BuildSource.PROPOSED), 1.0, listOf(why))
+        assertEquals("Added Whimsicott", applySuggestion(2, sug("sitrusberry"), slots, data, r))
+        assertEquals(null, applied!!.item) // Item Clause: Incineroar holds it
+        applySuggestion(1, sug("lifeorb"), slots, data, r)
+        assertEquals("lifeorb", applied!!.item) // the swapped-out Garchomp's item is free again
+        applySuggestion(2, sug("focussash"), slots, data, r)
+        assertEquals("focussash", applied!!.item)
+    }
+
+    @Test fun slotTipsKeepOnlyWhatDiffers() {
+        val slot = mon("garchomp", "earthquake", "dragonclaw").copy(nature = Nature.ADAMANT)
+        val advice = BuildAdvice(
+            moves = listOf("earthquake", "rockslide", "protect", "dragonclaw").map { MoveSuggestion(it, 50.0, listOf(why)) },
+            changes = listOf(MoveSuggestion("rockslide", 50.0, listOf(why), null), MoveSuggestion("earthquake", 50.0, listOf(why))),
+            ability = slot.ability, abilityReasons = emptyList(), nature = Nature.JOLLY, natureReasons = emptyList(),
+            sp = Stats(2, 32, 0, 0, 0, 32), spReasons = emptyList(), speedTarget = null, items = ItemAdvice(emptyList(), null),
+        )
+        val tips = slotTips(advice, slot)
+        assertEquals(listOf("rockslide"), tips.moves.map { it.moveId })
+        assertNull(tips.ability)
+        assertEquals(Nature.JOLLY, tips.nature)
+        assertEquals(3, tips.count)
+        assertEquals("3 tips for Garchomp's job on this team", tipsHeadline(3, "Garchomp"))
+        assertEquals("1 tip for Garchomp's job on this team", tipsHeadline(1, "Garchomp"))
+        assertEquals("HP\u00A02 · Atk\u00A032 · Spe\u00A032", spreadText(advice.sp))
+        assertEquals(0, slotTips(advice, slot.copy(moves = listOf("earthquake", "rockslide", null, null), nature = Nature.JOLLY, sp = advice.sp)).count)
+    }
+
+    @Test fun useAllKeepsMovesInPlaceAndFillsTheRest() {
+        assertEquals(listOf("earthquake", "rockslide", "dragonclaw", "protect"), movesWith(listOf("earthquake", "swordsdance", "dragonclaw", null), listOf("earthquake", "rockslide", "protect", "dragonclaw")))
+        assertEquals(1, moveTarget(TeamSlot(moves = listOf("a", null, null, null)), "b", null))
+        assertEquals(0, moveTarget(TeamSlot(moves = listOf("a", "c", "d", "e")), "b", 0))
+        assertNull(moveTarget(TeamSlot(moves = listOf("a", "c", "d", "e")), "b", null))
+    }
+
+    @Test fun suggestedItemsHideTakenItemsAndOtherSpeciesStonesAndSayWhoHoldsTheBetterOne() {
+        val slots = teamOf(mon("garchomp", "earthquake", item = "choicescarf"), mon("charizard", "heatwave")).slots
+        val advice = ItemAdvice(
+            listOf(
+                ItemSuggestion("choicescarf", 9.0, listOf(why)), // held by Garchomp: never shown
+                ItemSuggestion("garchompite", 8.0, listOf(why)), // Garchomp's stone, not Charizard's
+                ItemSuggestion("charizarditey", 7.0, listOf(why)),
+                ItemSuggestion("lifeorb", 5.0, listOf(why)),
+                ItemSuggestion("sitrusberry", 3.0, listOf(why)),
+                ItemSuggestion("focussash", 2.0, listOf(why)),
+            ),
+            ItemSuggestion("choicescarf", 9.0, listOf(why), takenBySlot = 0),
+        )
+        val rows = suggestedItemRows(advice, slots, 1, data)
+        assertEquals(listOf("charizarditey", "lifeorb", "sitrusberry"), rows.map { it.id })
+        assertEquals("Choice Scarf would fit better, but Garchomp holds it (Item Clause).", betterButTakenText(advice, slots, data))
+        assertNull(betterButTakenText(ItemAdvice(emptyList(), null), slots, data))
+    }
+
+    @Test fun stubItemAdviceNeverSuggestsAnItemAnotherSlotHolds() {
+        val slots = teamOf(mon("garchomp", "earthquake", item = "sitrusberry"), mon("charizard", "heatwave")).slots
+        val advice = StubTeamBrain(BrainContext(data, true, emptyList(), emptyList())).itemsFor(slots, 1)
+        assertTrue(suggestedItemRows(advice, slots, 1, data).none { it.id == "sitrusberry" })
+    }
+
+    @Test fun buildSummaryReadsLikeASet() {
+        val slot = mon("garchomp", "earthquake", "rockslide", item = "lifeorb").copy(nature = Nature.ADAMANT)
+        assertEquals("Life Orb · Adamant · Earthquake, Rock Slide", buildSummary(slot, data))
+    }
+}

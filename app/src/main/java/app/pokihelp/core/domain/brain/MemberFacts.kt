@@ -1,0 +1,173 @@
+package app.pokihelp.core.domain.brain
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.ALL_TYPES
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.damage.Battler
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.calc.isCalcItem
+import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.speed.SpeedMods
+import app.pokihelp.feature.speed.effectiveSpeed
+import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.abilityTypeModifier
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.legalSp
+import app.pokihelp.feature.teams.slotStats
+
+/** One speed-control source of a member: "Tailwind" 1.0. Trick Room is flagged so the scorer can halve it. */
+data class SpeedSource(val label: String, val credit: Double, val trickRoom: Boolean = false, val item: Boolean = false)
+
+/**
+ * Everything the brain needs to know about one (species, build), computed once (spec 5.2). [cells]: the duel value
+ * (1 wins, 0.5 speed tie, 0 loses) against each scored threat, in threat order; empty for threats themselves.
+ */
+class Member(
+    val slot: TeamSlot,
+    val species: Species,
+    val form: Species,
+    val ability: String?,
+    val stats: Stats,
+    val moves: List<Move>,
+    data: GameData,
+) {
+    /** Set once by the brain that owns this member; read only after that. */
+    var cells: DoubleArray = DoubleArray(0)
+        internal set
+    val id: String get() = species.id
+    val name: String get() = species.name
+    val types: List<String> get() = form.types
+    val moveIds: Set<String> = moves.mapTo(HashSet()) { it.id }
+    /** Damaging moves the calc supports (power above 0). */
+    val damaging: List<Move> = moves.filter { it.category != "Status" && it.power > 0 }
+    /** Damaging moves for coverage: [damaging] plus [VARIABLE_POWER]. */
+    val coverage: List<Move> = moves.filter { it.category != "Status" && (it.power > 0 || it.id in VARIABLE_POWER) }
+    val status: List<Move> = moves.filter { it.category == "Status" }
+    /** Atk-based damaging moves at least as many as Sp. Atk ones; a tie goes to the higher stat. */
+    val physical: Boolean = run {
+        val p = coverage.count { it.category == "Physical" }
+        val s = coverage.size - p
+        if (p != s) p > s else stats.atk >= stats.spa
+    }
+    val bulk: Double = stats.hp * (stats.def + stats.spd) / 2.0 / 1000.0
+    val frail: Boolean get() = bulk < 14
+    val bulky: Boolean get() = bulk >= 22
+    val slow: Boolean get() = form.baseStats.spe <= SLOW_BASE_SPEED
+    val scarf: Boolean get() = slot.item == "choicescarf"
+    /** Speed in battle: Choice Scarf counted. */
+    val speed: Int = effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf"))
+    val grounded: Boolean get() = "Flying" !in form.types && ability != "levitate"
+    val effectiveBst: Int = form.baseStats.total + (POWER_BONUS[ability] ?: 0)
+    /** Effective BST as its base form (for a second Mega Stone holder, whose stone is wasted). */
+    val baseEffectiveBst: Int = species.baseStats.total + (POWER_BONUS[slot.ability ?: species.abilities.slot0] ?: 0)
+    val isMega: Boolean get() = form.isMega
+    /** Multiplier taken from each of [ALL_TYPES], ability counted; [typeOnly] without the ability. */
+    val typeOnly: DoubleArray = DoubleArray(ALL_TYPES.size) { multiplier(data.typeChart, ALL_TYPES[it], form.types) }
+    val takes: DoubleArray = DoubleArray(ALL_TYPES.size) { typeOnly[it] * (abilityTypeModifier(ability, ALL_TYPES[it]) ?: 1.0) }
+    /** Best multiplier of [coverage] against each single type; empty when it has no damaging move. */
+    val offense: DoubleArray = if (coverage.isEmpty()) DoubleArray(0)
+    else DoubleArray(ALL_TYPES.size) { t -> coverage.maxOf { multiplier(data.typeChart, it.type, listOf(ALL_TYPES[t])) } }
+    val spreadMoves: List<Move> = damaging.filter { it.target in SPREAD_TARGETS }
+    val hasProtect: Boolean = PROTECT_MOVES.any { it in moveIds }
+    val speedSources: List<SpeedSource> = buildList {
+        val prankster = ability == "prankster"
+        SPEED_CONTROL.forEach { (id, credit) ->
+            val move = moves.firstOrNull { it.id == id } ?: return@forEach
+            add(SpeedSource(move.name, credit + if (prankster && id in PRANKSTER_SPEED_MOVES) PRANKSTER_BONUS else 0.0, id == "trickroom"))
+        }
+        if (slot.item == "choicescarf") add(SpeedSource(data.itemsById["choicescarf"]?.name ?: "Choice Scarf", SCARF_CREDIT, item = true))
+    }
+    val sets: Map<FieldKind, Double> = buildMap {
+        FIELD_SETTER_ABILITIES[ability]?.let { put(it, 1.0) }
+        moves.forEach { m -> FIELD_SETTER_MOVES[m.id]?.let { if (it !in this) put(it, 0.5) } }
+    }
+    /** Field user weight per field, capped at 1 per member. */
+    val uses: Map<FieldKind, Double> = FieldKind.entries.associateWith { f ->
+        var w = 0.0
+        FIELD_USER_ABILITIES[ability]?.let { (k, v) -> if (k == f) w += v }
+        moves.forEach { m -> FIELD_USER_MOVES[m.id]?.forEach { (k, v) -> if (k == f) w += v } }
+        FIELD_TYPE_USERS[f]?.let { u ->
+            val ok = u.type in form.types && (!u.stab || coverage.any { it.type == u.type }) && (!u.grounded || grounded)
+            if (ok) w += u.weight
+        }
+        w.coerceAtMost(1.0)
+    }.filterValues { it > 0.0 }
+    val roles: Set<Role> = buildSet {
+        if (FAKE_OUT in moveIds) add(Role.FAKE_OUT)
+        if (ability == INTIMIDATE) add(Role.INTIMIDATE)
+        if (REDIRECT_MOVES.any { it in moveIds }) add(Role.REDIRECTION)
+        if ("tailwind" in moveIds) add(Role.TAILWIND)
+        if ("trickroom" in moveIds) add(Role.TRICK_ROOM)
+        if (SPEED_DROP_MOVES.any { it in moveIds }) add(Role.SPEED_DROP)
+        if (PARALYSIS_MOVES.any { it in moveIds }) add(Role.PARALYSIS)
+        if (damaging.any { it.priority > 0 && it.id != FAKE_OUT }) add(Role.PRIORITY)
+        if (spreadMoves.isNotEmpty()) add(Role.SPREAD)
+        if (hasProtect) add(Role.PROTECT)
+        if (sets.keys.any { it.weather }) add(Role.WEATHER)
+        if (sets.keys.any { !it.weather }) add(Role.TERRAIN)
+        if (coverage.isNotEmpty()) add(if (physical) Role.PHYSICAL else Role.SPECIAL)
+        if (coverage.count { it.id != FAKE_OUT } < 2) add(Role.SUPPORT)
+    }
+    val support: Boolean get() = Role.SUPPORT in roles
+
+    /** The calc side of this member with [moveId]; Intimidate flagged so the attacker facing it loses an Atk stage. */
+    fun side(data: GameData, moveId: String?): Side =
+        Side(form.id, slot.nature, legalSp(data, slot.sp), (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) }), moveId, intimidate = ability == INTIMIDATE)
+
+    private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
+    private val grounded0 = "Flying" !in form.types // the calc's own rule: abilities and Air Balloon are not modelled
+    /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
+    val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
+    val attackerIntimidated: Battler = attacker.copy(boosts = mapOf(Stat.ATK to -1))
+    /** The calc's defender (defenderBattler). */
+    val defender: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)
+
+    fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
+}
+
+/** The ability a member battles with: the Mega's own, else the build's, else slot 0 (spec 5.2). */
+fun battleAbility(slot: TeamSlot, form: Species): String? =
+    if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
+
+/** Member facts for a filled slot whose species is in the data, else null. */
+fun memberFacts(data: GameData, slot: TeamSlot): Member? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val form = battleSpecies(data, slot) ?: return null
+    val moves = slot.moves.mapNotNull { it?.let(data.movesById::get) }.distinctBy { it.id }
+    val stats = slotStats(data, slot, form) ?: return null
+    return Member(slot, species, form, battleAbility(slot, form), stats, moves, data)
+}
+
+/**
+ * An owned build made safe for this data (spec 5.2): unlearnable or unknown moves dropped, an impossible ability becomes
+ * slot 0, SP clamped, unknown and not-in-Champions items dropped. Each drop is an INFO reason.
+ */
+fun cleanBuild(data: GameData, slot: TeamSlot): Pair<TeamSlot, List<Reason>> {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return slot to emptyList()
+    val notes = mutableListOf<Reason>()
+    val moves = slot.moves.map { id ->
+        if (id == null) return@map null
+        val move = data.movesById[id]
+        when {
+            move == null -> { notes += Reason("skip:move:$id", "Skipped a move that is not in this data"); null }
+            id !in species.learnset -> { notes += Reason("skip:move:$id", "Skipped ${move.name}: not learnable in this data"); null }
+            else -> id
+        }
+    }
+    val ability = slot.ability?.takeIf { it in abilityIds(species) } ?: species.abilities.slot0
+    if (slot.ability != null && slot.ability != ability) {
+        notes += Reason("skip:ability", "Skipped ${data.abilitiesById[slot.ability]?.name ?: slot.ability}: not one of its abilities here")
+    }
+    val sp = legalSp(data, slot.sp)
+    if (sp != slot.sp) notes += Reason("skip:sp", "Stat Points trimmed to this regulation's limits")
+    val item = slot.item?.takeIf { it in data.itemsById && it !in data.notInChampionsItems }
+    if (slot.item != null && item == null) {
+        notes += Reason("skip:item", "Skipped ${data.itemsById[slot.item]?.name ?: "an item"}: not in Champions")
+    }
+    return slot.copy(moves = moves, ability = ability, sp = sp, item = item) to notes
+}

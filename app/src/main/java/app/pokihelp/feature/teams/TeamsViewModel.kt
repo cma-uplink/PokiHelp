@@ -2,11 +2,14 @@ package app.pokihelp.feature.teams
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.pokihelp.core.data.CollectionStore
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.feature.collection.OwnedAdded
+import app.pokihelp.feature.collection.mergeOwned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +18,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -31,7 +36,14 @@ data class ImportedTeam(val id: String, val notes: List<String>)
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
-class TeamsViewModel(private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver) : ViewModel() {
+/** [collection]: My Pokémon, saved in and restored from the backup file (spec 6.1). */
+class TeamsViewModel(
+    private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
+) : ViewModel() {
+    /** Whether My Pokémon has entries: a collection alone can be backed up (no teams needed). */
+    val hasOwned: StateFlow<Boolean> = (collection?.state?.map { it.entries.isNotEmpty() } ?: flowOf(false))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -142,7 +154,9 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
         val s = store.teams.first()
         if (s.error) return null
         val pending = saver.pending.value
-        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }) }, s.unreadable)
+        // My Pokémon go along when readable; a collection that can't be read never blocks the teams backup.
+        val owned = collection?.state?.first()?.takeUnless { it.error }?.entries.orEmpty()
+        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, owned) }, s.unreadable)
     }
 
     /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */
@@ -151,8 +165,15 @@ class TeamsViewModel(private val data: GameData, private val store: TeamsStore, 
             when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
                 is BackupRead.Bad -> _messages.trySend(r.message)
                 is BackupRead.Ok -> {
+                    // My Pokémon first (spec 6.1 merge); a failed save is said in the message (the file still has them).
+                    var owned: OwnedAdded? = null
+                    var ownedFailed = false
+                    if (r.owned.isNotEmpty() && collection != null) {
+                        val ok = try { collection.update { mergeOwned(it, r.owned, ::newId).also { m -> owned = m }.entries } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+                        if (!ok) { owned = null; ownedFailed = true }
+                    }
                     var merged: MergeResult? = null
-                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped)) } }) { list ->
+                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped, owned, ownedFailed)) } }) { list ->
                         mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
                     }
                 }
