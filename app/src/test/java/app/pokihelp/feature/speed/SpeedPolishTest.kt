@@ -86,8 +86,8 @@ class SpeedPolishTest {
         val st = buildSpeedState(data, garchomp, usage = usage)
         val m = st.meta!!
         assertEquals(listOf("rillaboom", "incineroar"), m.outspeeds.map { it.id })
-        assertEquals("Outspeeds 67% of the top 3, ties 1", metaSpeedText(m, trickRoom = false))
-        assertEquals("Moves first vs 0% of the top 3, ties 1", metaSpeedText(m, trickRoom = true))
+        assertEquals("Outspeeds 67% of top 3, ties 1", metaSpeedText(m, trickRoom = false))
+        assertEquals("Moves first vs 0% of top 3, ties 1", metaSpeedText(m, trickRoom = true))
         // Tailwind doubles the whole list, so the meta compare ignores it; Scarf is the pin's own and counts.
         assertEquals(m, buildSpeedState(data, garchomp.copy(tailwind = true), usage = usage).meta)
         val scarf = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true)))
@@ -102,8 +102,8 @@ class SpeedPolishTest {
     @Test fun metaTextRounds() {
         fun e(n: Int) = List(n) { MetaSpeedEntry("x$it", "X", 100, 0.1) }
         val m = MetaSpeedShare(2.0 / 3, e(2), emptyList(), e(1))
-        assertEquals("Outspeeds 67% of the top 3", metaSpeedText(m, false))
-        assertEquals("Moves first vs 33% of the top 3", metaSpeedText(m, true))
+        assertEquals("Outspeeds 67% of top 3", metaSpeedText(m, false))
+        assertEquals("Moves first vs 33% of top 3", metaSpeedText(m, true))
     }
 
     @Test fun viewModelTypesWeatherRepinAndMeta() {
@@ -154,9 +154,9 @@ class SpeedPolishTest {
         assertEquals("+1014", signedDiff(1014))
     }
 
-    @Test fun narrowLargeTextPutsThePinnedValueUnderTheName() {
-        // 320dp at 1.3: a 288dp row, a 68dp You column and ~120dp words: stacked, so the pinned row puts its value under the name.
-        assertFalse(tierNumbersBeside(288f, 3, 68f, 120f))
+    @Test fun narrowLargeTextDropsToNameMaxAndYou() {
+        // 320dp at 1.3: a 288dp row keeps only the name, Max and You (no rank), all on one line.
+        assertFalse(tableSpec(288f, 3, 34f, 46f, 68f, 130f).showRank) // narrowest table: name, Max and You only
     }
 
     @Test fun inputsSurviveProcessDeath() {
