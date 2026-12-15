@@ -55,6 +55,8 @@ data class Field(
     val friendGuard: Boolean = false,
     val crit: Boolean = false,
     val spreadHitsMultiple: Boolean = true, // doubles: does the spread move hit 2+ targets
+    // Abilities an ally or the other foe brings: battery, powerspot, steelyspirit (the ally's), fairyaura, darkaura, aurabreak, the four Ruins.
+    val fieldAbilities: Set<String> = emptySet(),
 )
 
 /** A modifier that changed the result: an ability, item or move id, and what it did ("×1.3", "120 BP"). */
@@ -201,7 +203,7 @@ fun calcDamage(
         if (move.id in setOf("solarbeam", "solarblade")) { bp.add(it); fieldEffect(field.weather.name.lowercase(), dataMove.name, it) }
         else bp.add(it, move.id)
     }
-    if (field.helpingHand) bp.add(6144)
+    if (field.helpingHand) bp.add(6144, "helpinghand")
     val terrainId = "${field.terrain.name.lowercase()}terrain"
     if (groundedAtk && TERRAIN_TYPE[field.terrain] == type && field.terrain != Terrain.MISTY) { bp.add(5325); fieldEffect(terrainId, type, 5325) }
     if (groundedDef) {
@@ -217,9 +219,10 @@ fun calcDamage(
         atkAbility == "toxicboost" && attacker.status.poisoned && physical -> bp.add(8192, atkAbility)
         atkAbility == "flareboost" && attacker.burned && !physical -> bp.add(6144, atkAbility)
     }
+    val fa = field.fieldAbilities
     val aura = "${type.lowercase()}aura"
-    if (atkAbility == aura || defAbility == aura) {
-        if (atkAbility == "aurabreak" || defAbility == "aurabreak") bp.add(3072, "aurabreak") else bp.add(5448, aura)
+    if (atkAbility == aura || defAbility == aura || aura in fa) {
+        if (atkAbility == "aurabreak" || defAbility == "aurabreak" || "aurabreak" in fa) bp.add(3072, "aurabreak") else bp.add(5448, aura)
     }
     if (atkAbility == "sheerforce" && (move.secondary || move.id in setOf("electroshot", "orderup")) ||
         atkAbility == "sandforce" && field.weather == Weather.SAND && type in setOf("Rock", "Ground", "Steel") ||
@@ -227,6 +230,9 @@ fun calcDamage(
         atkAbility == "toughclaws" && move.has("contact") ||
         atkAbility == "punkrock" && move.has("sound")
     ) bp.add(5325, atkAbility)
+    // The ally's Battery and Power Spot sit here in the Smogon calc's order (calc/src/mechanics/gen789.ts).
+    if ("battery" in fa && move.category == "Special") bp.add(5325, "battery")
+    if ("powerspot" in fa) bp.add(5325, "powerspot")
     if (ate) bp.add(4915, atkAbility)
     if (atkAbility == "reckless" && move.recoil || atkAbility == "ironfist" && move.has("punch")) bp.add(4915, atkAbility)
     if (defAbility == "dryskin" && type == "Fire") bp.add(5120, defAbility)
@@ -264,13 +270,15 @@ fun calcDamage(
         atkAbility == "waterbubble" && type == "Water" || atkAbility in setOf("hugepower", "purepower") && physical -> at.add(8192, atkAbility)
         atkAbility == "stakeout" && attacker.abilityOn -> at.add(8192, atkAbility)
     }
+    // The ally's Steely Spirit: an Attack modifier in the Smogon calc, after the user's own ones; stacks with the user's own.
+    if ("steelyspirit" in fa && type == "Steel") at.add(6144, "steelyspirit")
     if (defAbility == "thickfat" && type in setOf("Fire", "Ice") || defAbility == "waterbubble" && type == "Fire" ||
         defAbility == "purifyingsalt" && type == "Ghost"
     ) at.add(2048, defAbility)
     if (defAbility == "heatproof" && type == "Fire") at.add(2048, defAbility)
     // Tablets and Vessel of Ruin on the target lower the attacker's Atk or Sp. Atk (not when the attacker has the same one).
     val ruinAtk = if (physical) "tabletsofruin" else "vesselofruin"
-    if (defAbility == ruinAtk && atkAbility != ruinAtk) at.add(3072, ruinAtk)
+    if ((defAbility == ruinAtk || ruinAtk in fa) && atkAbility != ruinAtk) at.add(3072, ruinAtk)
     if (paradoxStat(attacker, atkAbility, field) == (if (physical) Stat.ATK else Stat.SPA)) at.add(5325, atkAbility)
     if (atkAbility == "hadronengine" && !physical && field.terrain == Terrain.ELECTRIC ||
         atkAbility == "orichalcumpulse" && physical && field.weather == Weather.SUN
@@ -300,7 +308,7 @@ fun calcDamage(
         defAbility == "furcoat" && hitsPhysical -> df.add(8192, defAbility)
     }
     val ruinDef = if (hitsPhysical) "swordofruin" else "beadsofruin"
-    if (atkAbility == ruinDef && defAbility != ruinDef) df.add(3072, ruinDef)
+    if ((atkAbility == ruinDef || ruinDef in fa) && defAbility != ruinDef) df.add(3072, ruinDef)
     if (paradoxStat(defender, defAbility, field) == defStat) df.add(5324, defAbility)
     if (defItem == "assaultvest" && !hitsPhysical) df.add(6144, defItem)
     d = maxOf(1, modify(d, chain(df.list)))
@@ -326,7 +334,7 @@ fun calcDamage(
         (field.auroraVeil || if (physical) field.reflect else field.lightScreen)
     if (atkAbility == "infiltrator" && (field.auroraVeil || if (physical) field.reflect else field.lightScreen)) effects?.add(Effect("infiltrator", "ignores screens"))
     val fm = Mods(effects)
-    if (screen) fm.add(if (field.doubles) 2732 else 2048)
+    if (screen) fm.add(if (field.doubles) 2732 else 2048, if (field.auroraVeil) "auroraveil" else if (physical) "reflect" else "lightscreen")
     when {
         atkAbility == "neuroforce" && effectiveness > 1 -> fm.add(5120, atkAbility)
         atkAbility == "sniper" && crit -> fm.add(6144, atkAbility)
@@ -337,7 +345,7 @@ fun calcDamage(
     if (defAbility in setOf("fluffy", "auraguard") && move.has("contact") && atkAbility != "longreach") fm.add(2048, defAbility)
     else if (defAbility == "punkrock" && move.has("sound") || defAbility == "icescales" && !physical) fm.add(2048, defAbility)
     if (defAbility in setOf("solidrock", "filter", "prismarmor") && effectiveness > 1) fm.add(3072, defAbility)
-    if (field.friendGuard) fm.add(3072)
+    if (field.friendGuard) fm.add(3072, "friendguard")
     if (defAbility == "fluffy" && type == "Fire") fm.add(8192, defAbility)
     when {
         atkItem == "expertbelt" && effectiveness > 1 -> fm.add(4915, atkItem)

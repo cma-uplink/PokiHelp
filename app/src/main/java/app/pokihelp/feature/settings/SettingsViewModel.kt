@@ -39,6 +39,8 @@ class SettingsViewModel(
     fun setProMode(v: Boolean) { viewModelScope.launch { prefs.setProMode(v) } }
     fun setShowdownName(v: String) { viewModelScope.launch { prefs.setShowdownName(v) } }
     fun downloadPicturesNow() = downloadPictures()
+    /** A one-off snackbar line from the screen (Report a problem with no browser). */
+    fun say(message: String) { viewModelScope.launch { _messages.send(message) } }
 
     /** Forced check from the Settings button; the outcome goes out on [messages]. */
     fun checkData() {
