@@ -20,7 +20,10 @@ data class SpPlan(val nature: Nature, val sp: Stats)
  * [stat]: the SP stat searched besides HP (SURVIVE) or alone (KO); null when SP can't change the result (Foul Play's KO, an immune
  * target). [plans]: the current nature first, then at most one nature that boosts [stat]; empty when nothing in the budget works.
  */
-data class ReverseResult(val goal: ReverseGoal, val hits: Int, val stat: Stat?, val plans: List<SpPlan>, val alreadyMet: Boolean, val immune: Boolean)
+data class ReverseResult(
+    val goal: ReverseGoal, val hits: Int, val stat: Stat?, val plans: List<SpPlan>, val alreadyMet: Boolean, val immune: Boolean,
+    val closest: String? = null, // when no plan works: what the best build in the budget reaches, in words
+)
 
 /** Chance the live attacker KOs the live defender within [uses] uses: the result card's own damage path and KO program. */
 fun koWithin(data: GameData, inputs: CalcInputs, uses: Int): Double {
@@ -110,7 +113,36 @@ fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
     val boosting = boostingNature(data.speciesById.getValue(side.speciesId).baseStats, stat)
     val other = if (side.nature.plus == stat) null else search(boosting)?.let { SpPlan(boosting, it) }
         ?.takeIf { keep == null || cost(it.sp) < cost(keep.sp) }
-    return ReverseResult(goal, hits, stat, listOfNotNull(keep, other), alreadyMet, immune)
+    val plans = listOfNotNull(keep, other)
+    return ReverseResult(goal, hits, stat, plans, alreadyMet, immune, if (plans.isEmpty()) closestLine(data, inputs, goal, hits, stat, boosting) else null)
+}
+
+private fun pctWord(chance: Double) = "${Math.round(chance * 100).coerceIn(1, 99)}%"
+
+/**
+ * When no build meets the goal: the best the budget does with [nature] and every SP it leaves in the searched stats.
+ * "With all bulk SP: survives 1 hit always; 2 hits KO 61% of the time." or "With all Atk SP: 2HKO 87% of the time."
+ */
+fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature): String {
+    val r = data.rules
+    fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
+    if (goal == ReverseGoal.SURVIVE) {
+        val bare = set(set(inputs.defender.sp, Stat.HP, 0), stat, 0)
+        val withHp = set(bare, Stat.HP, r.maxSpPerStat)
+        val best = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, r.maxSpPerStat)))
+        val chances = (1..hits).map { koWithin(data, best, it) }
+        val safe = chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it }
+        if (safe >= hits) return "With all bulk SP: survives $hits hits."
+        val k = safe + 1
+        val ko = if (chances[safe] >= SURE_KO) "always KO" else "KO ${pctWord(chances[safe])} of the time"
+        return if (safe == 0) "With all bulk SP: 1 hit ${if (chances[0] >= SURE_KO) "always KOs" else "KOs ${pctWord(chances[0])} of the time"}."
+        else "With all bulk SP: survives $safe hit${if (safe > 1) "s" else ""} always; $k hits $ko."
+    }
+    val best = inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = set(inputs.attacker.sp, stat, r.maxSpPerStat)))
+    val chance = koWithin(data, best, hits)
+    val n = if (hits == 1) "OHKO" else "${hits}HKO"
+    return if (chance <= 0.0) "With all ${stat.short} SP: no KO within $hits hit${if (hits > 1) "s" else ""}."
+    else "With all ${stat.short} SP: $n ${pctWord(chance)} of the time."
 }
 
 /** The answer's status line. */
