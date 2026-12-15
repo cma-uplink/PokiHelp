@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Safer saves: "Back up" on My teams now also keeps your team versions, match log, seasons, saved calcs, favorites, drill scores and settings, and Restore adds them back without changing anything already on the phone (older backup files still work). A save you started finishes even if you leave the screen, Undo for a deleted calc works after leaving Calc, a full match log refuses a replay instead of dropping your oldest match, and a setting that can't be saved says so instead of closing the app. The team brain can now suggest the Mega Stones for Floette-Eternal and Meowstic-F.
 - Compare in the Damage Calc is easier to follow: A and B sit side by side with their Pokémon, move type, item and HP bar, a plain line says which one does better ("B hits harder: 4.5–5.0% more damage"), and a small table shows only what differs.
 - Pro mode (Settings): denser screens with more numbers; text and buttons keep their size. A switch bar at the top of Calc and Stat tiers jumps between them (and the Battle tracker when it opens) without losing your place. The calc puts the KO badge, speed and HP numbers in one row under the damage range, with all 16 rolls always shown, both sides' level 50 stats in one table, and the item comparison as a table. The Damage Calc's "Healthy" status chip now has a green heart.
 - Pokémon page: tap the picture to see it large, switch between normal and shiny, and look at every form in the data (Base, Megas, regional and battle forms).

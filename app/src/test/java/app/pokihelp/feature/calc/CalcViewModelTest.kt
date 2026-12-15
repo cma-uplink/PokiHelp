@@ -11,7 +11,9 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.calcDamage
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -391,6 +393,19 @@ class CalcViewModelTest {
         assertTrue(vm.saved.value.isEmpty())
         vm.restoreSaved(undo!!.first, undo!!.second); runCurrent()
         assertEquals(1, vm.saved.value.size)
+    }
+
+    @Test fun undoWorksAfterLeavingCalc() = runTest(dispatcher) {
+        val list = FakeList()
+        val vm = savingVm(list)
+        runCurrent()
+        vm.onSave(); runCurrent()
+        var undo: Pair<SavedCalc, Int>? = null
+        vm.deleteSaved(vm.saved.value.single().id) { e, i -> undo = e to i }
+        runCurrent()
+        vm.viewModelScope.cancel() // the snackbar outlives the screen; its Undo must still save
+        vm.restoreSaved(undo!!.first, undo!!.second)
+        assertEquals(1, decodeSavedCalcs(list.flow.value)!!.entries.size)
     }
 
     @Test fun anUnreadableSavedListIsNeverOverwritten() = runTest(dispatcher) {

@@ -2,7 +2,6 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -55,8 +54,8 @@ class CollectionStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<OwnedEntry>) -> List<OwnedEntry>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully
                 val out = change(now.entries).map { json.encodeToJsonElement(OwnedEntry.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true

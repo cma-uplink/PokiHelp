@@ -18,8 +18,8 @@ import kotlinx.serialization.json.put
 
 const val BACKUP_FORMAT = "pokihelp-teams-backup"
 const val BACKUP_VERSION = 1
-/** A backup of hundreds of full teams is well under 1 MB; anything bigger isn't ours. */
-const val BACKUP_MAX_BYTES = 5 * 1024 * 1024
+/** A full match log is about 4 MB and a team's versions up to 0.1 MB; anything bigger isn't ours. */
+const val BACKUP_MAX_BYTES = 32 * 1024 * 1024
 const val NOTE_MAX_CHARS = 1000
 const val TEAM_NAME_MAX_CHARS = 100
 
@@ -31,16 +31,17 @@ private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true 
  * The whole backup file: format tag, version, then every team as the store saves it, and My Pokémon under "owned" (spec 6.1:
  * the version stays 1; older apps ignore the key).
  */
-fun encodeBackup(teams: List<Team>, owned: List<OwnedEntry> = emptyList()): String = buildJsonObject {
+fun encodeBackup(teams: List<Team>, owned: List<OwnedEntry> = emptyList(), extras: BackupExtras = BackupExtras()): String = buildJsonObject {
     put("format", BACKUP_FORMAT)
     put("version", BACKUP_VERSION)
     put("teams", JsonArray(teams.map { backupJson.encodeToJsonElement(Team.serializer(), it) }))
     if (owned.isNotEmpty()) put("owned", JsonArray(owned.map { backupJson.encodeToJsonElement(OwnedEntry.serializer(), it) }))
+    encodeExtras(extras).forEach { (key, part) -> put(key, part) }
 }.toString()
 
 sealed interface BackupRead {
     /** [skipped] teams in the file couldn't be read and were left out. [owned]: My Pokémon in the file (unreadable ones left out). */
-    data class Ok(val teams: List<Team>, val skipped: Int, val owned: List<OwnedEntry> = emptyList()) : BackupRead
+    data class Ok(val teams: List<Team>, val skipped: Int, val owned: List<OwnedEntry> = emptyList(), val extras: BackupExtras = BackupExtras()) : BackupRead
     data class Bad(val message: String) : BackupRead
 }
 
@@ -60,9 +61,10 @@ fun decodeBackup(text: String): BackupRead {
     val owned = (root["owned"] as? JsonArray).orEmpty().mapNotNull { e ->
         runCatching { backupJson.decodeFromJsonElement(OwnedEntry.serializer(), e) }.getOrNull()?.takeIf { it.speciesId.isNotBlank() }?.let(::normalizeOwned)
     }.distinctBy { it.speciesId }
+    val extras = decodeExtras(root)
     return when {
-        // A My Pokémon-only backup (no teams yet) restores too; older apps reject it safely ("no teams in it").
-        teams.isNotEmpty() || owned.isNotEmpty() -> BackupRead.Ok(teams, skipped, owned)
+        // A backup without teams restores too; older apps reject it safely ("no teams in it").
+        teams.isNotEmpty() || owned.isNotEmpty() || !extras.isEmpty -> BackupRead.Ok(teams, skipped, owned, extras)
         skipped > 0 -> BackupRead.Bad("None of the teams in this backup could be read.")
         else -> BackupRead.Bad("This backup has no teams in it.")
     }
@@ -111,15 +113,21 @@ fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> Strin
 }
 
 /** [owned]: what the restore added to My Pokémon, or null when the file had none or they couldn't be saved. */
-fun restoreMessage(m: MergeResult, skipped: Int, owned: OwnedAdded? = null, ownedFailed: Boolean = false): String {
+fun restoreMessage(m: MergeResult, skipped: Int, owned: OwnedAdded? = null, ownedFailed: Boolean = false, extras: ExtrasRestored = ExtrasRestored()): String {
     val restored = m.added + m.copies
     fun teams(n: Int) = if (n == 1) "1 team" else "$n teams"
     val ownedWords = owned?.let { addedWords(it.pokemon, it.builds) }
-    val parts = mutableListOf(if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null && !ownedFailed) "Nothing new to restore." else "No new teams.")
+    val parts = mutableListOf(if (restored > 0) "Restored ${teams(restored)}." else if (ownedWords == null && !ownedFailed && extras == ExtrasRestored()) "Nothing new to restore." else "No new teams.")
     if (m.copies > 0) parts += if (m.copies == 1) "1 was added as a copy." else "${m.copies} were added as copies."
     if (m.alreadyHere > 0) parts += if (m.alreadyHere == 1) "1 was already here." else "${m.alreadyHere} were already here."
     if (skipped > 0) parts += "$skipped couldn't be read."
     ownedWords?.let { parts += "$it to My Pokémon." }
     if (ownedFailed) parts += "My Pokémon couldn't be restored."
+    if (extras.added.isNotEmpty()) parts += "Added ${inWords(extras.added)}."
+    if (extras.noRoom > 0) parts += "No room for ${extras.noRoom} more."
+    if (extras.failed.isNotEmpty()) parts += "Couldn't restore ${inWords(extras.failed)}."
     return parts.joinToString(" ")
 }
+
+/** "a", "a and b", "a, b and c". */
+internal fun inWords(list: List<String>): String = if (list.size < 2) list.joinToString() else list.dropLast(1).joinToString() + " and " + list.last()

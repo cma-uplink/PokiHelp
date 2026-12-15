@@ -11,6 +11,7 @@ import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.feature.collection.OwnedAdded
 import app.pokihelp.feature.collection.mergeOwned
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -36,14 +36,11 @@ data class ImportedTeam(val id: String, val notes: List<String>)
 const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 
 /** My Teams: the saved list and the actions on whole teams. Every write reports failure instead of crashing or going silent. */
-/** [collection]: My Pokémon, saved in and restored from the backup file (spec 6.1). */
+/** [collection]: My Pokémon (spec 6.1), and [extras]: everything else the user saves; both go in the backup file and come back from it. */
 class TeamsViewModel(
     private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
+    private val extras: BackupStores? = null,
 ) : ViewModel() {
-    /** Whether My Pokémon has entries: a collection alone can be backed up (no teams needed). */
-    val hasOwned: StateFlow<Boolean> = (collection?.state?.map { it.entries.isNotEmpty() } ?: flowOf(false))
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -146,8 +143,12 @@ class TeamsViewModel(
         write(onSaved = onSaved) { list -> list.map(change) }
     }
 
-    /** What a backup writes: the file's text, and how many saved teams couldn't be read and so are not in it. */
-    data class Backup(val json: String, val unreadable: Int)
+    /** What a backup writes: the file's text, how many saved teams couldn't be read, and the other parts not in it in full. */
+    data class Backup(val json: String, val unreadable: Int, val missing: List<String> = emptyList())
+
+    /** Whether there is anything to back up; teams are not needed. */
+    suspend fun hasSomething(): Boolean = store.teams.first().teams.isNotEmpty() ||
+        collection?.state?.first()?.entries.orEmpty().isNotEmpty() || extras?.read(emptyList())?.first?.isEmpty == false
 
     /** Every readable team with unsaved editor changes (the stored folder wins). Null when the store can't be read. */
     suspend fun backupJson(): Backup? {
@@ -155,30 +156,45 @@ class TeamsViewModel(
         if (s.error) return null
         val pending = saver.pending.value
         // My Pokémon go along when readable; a collection that can't be read never blocks the teams backup.
-        val owned = collection?.state?.first()?.takeUnless { it.error }?.entries.orEmpty()
-        return Backup(withContext(Dispatchers.Default) { encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, owned) }, s.unreadable)
+        val owned = collection?.state?.first()
+        val missing = if (owned != null && (owned.error || owned.unreadable > 0)) mutableListOf("My Pokémon") else mutableListOf()
+        val (more, notRead) = extras?.read(s.teams.map { it.id }) ?: (BackupExtras() to emptyList())
+        missing += notRead
+        return withContext(Dispatchers.Default) {
+            fun encode(e: BackupExtras) = encodeBackup(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, owned?.entries.orEmpty(), e)
+            var text = encode(more)
+            // A file over the limit could never be restored: the versions, by far the biggest part, stay out then.
+            if (text.encodeToByteArray().size > BACKUP_MAX_BYTES) { text = encode(more.copy(history = emptyMap())); if ("team versions" !in missing) missing += "team versions" }
+            Backup(text, s.unreadable, missing)
+        }
     }
 
-    /** Validates a backup file and adds its teams (see [mergeRestored]); the outcome is a snackbar message. */
+    /**
+     * Validates a backup file and adds what it has (see [mergeRestored]); the outcome is a snackbar message. Once the file is
+     * read it runs to the end, so leaving the screen never restores half of it. Restoring again adds nothing twice.
+     */
     fun restoreBackup(text: String) {
         viewModelScope.launch {
             when (val r = withContext(Dispatchers.Default) { decodeBackup(text) }) {
                 is BackupRead.Bad -> _messages.trySend(r.message)
-                is BackupRead.Ok -> {
-                    // My Pokémon first (spec 6.1 merge); a failed save is said in the message (the file still has them).
-                    var owned: OwnedAdded? = null
-                    var ownedFailed = false
-                    if (r.owned.isNotEmpty() && collection != null) {
-                        val ok = try { collection.update { mergeOwned(it, r.owned, ::newId).also { m -> owned = m }.entries } } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
-                        if (!ok) { owned = null; ownedFailed = true }
-                    }
-                    var merged: MergeResult? = null
-                    write(onSaved = { merged?.let { _messages.trySend(restoreMessage(it, r.skipped, owned, ownedFailed)) } }) { list ->
-                        mergeRestored(list, r.teams, ::newId).also { merged = it }.teams
-                    }
-                }
+                is BackupRead.Ok -> withContext(NonCancellable) { _messages.trySend(restore(r)) }
             }
         }
+    }
+
+    private suspend fun restore(r: BackupRead.Ok): String {
+        // My Pokémon first (spec 6.1 merge); a failed save is said in the message (the file still has them).
+        var owned: OwnedAdded? = null
+        var ownedFailed = false
+        if (r.owned.isNotEmpty() && collection != null) {
+            val ok = try { collection.update { mergeOwned(it, r.owned, ::newId).also { m -> owned = m }.entries } } catch (e: Exception) { false }
+            if (!ok) { owned = null; ownedFailed = true }
+        }
+        var merged: MergeResult? = null
+        val ok = try { store.update { list -> mergeRestored(list, r.teams, ::newId).also { merged = it }.teams } } catch (e: Exception) { false }
+        val teams = merged?.takeIf { ok } ?: return SAVE_FAILED_MESSAGE
+        val more = extras?.restore(r.extras, teams.teams.mapTo(HashSet()) { it.id }) ?: ExtrasRestored()
+        return restoreMessage(teams, r.skipped, owned, ownedFailed, more)
     }
 
     fun say(message: String) { _messages.trySend(message) }

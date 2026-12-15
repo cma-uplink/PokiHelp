@@ -1,7 +1,10 @@
 package app.pokihelp.feature.replay
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.domain.pro.ProFixtures
 import app.pokihelp.feature.teams.PasteFetch
@@ -90,6 +93,19 @@ class ReplayViewModelTest {
         failing.saveToLog()
         assertEquals("Couldn't save to the match log.", failed.last().text)
         job.cancel(); job2.cancel()
+    }
+
+    @Test fun aFullLogRefusesTheReplayInsteadOfDroppingTheOldestMatch() = runBlocking {
+        log = List(MAX_MATCHES) { MatchRecord("m$it", it.toLong(), BattleFormat.DOUBLES, MatchResult.WIN) }
+        val before = log
+        val v = vm()
+        v.read(link)
+        val messages = mutableListOf<ReplayMessage>()
+        val job = kotlinx.coroutines.CoroutineScope(dispatcher).launchCollect(v, messages)
+        v.saveToLog()
+        assertEquals(before, log)
+        assertEquals("Your match log is full. Delete a match first, then save this one.", messages.last().text)
+        job.cancel()
     }
 
     @Test fun aReplayLoggedMeanwhileByAnotherScreenIsNotAddedTwice() = runBlocking {

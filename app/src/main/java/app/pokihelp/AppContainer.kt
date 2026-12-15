@@ -26,6 +26,11 @@ import app.pokihelp.core.data.update.ApkDownloader
 import app.pokihelp.core.data.update.ApkInstaller
 import app.pokihelp.core.data.update.AppUpdateChecker
 import app.pokihelp.core.data.update.UpdateController
+import app.pokihelp.feature.drills.DrillScoreStore
+import app.pokihelp.feature.drills.drillsDataStore
+import app.pokihelp.feature.ranked.SeasonStore
+import app.pokihelp.feature.ranked.seasonsDataStore
+import app.pokihelp.feature.teams.BackupStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,6 +80,8 @@ class AppContainer(context: Context) {
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
     )
     val matches = MatchLogStore(context.matchesDataStore)
+    /** What a backup holds beside teams and My Pokémon. */
+    val backupStores = BackupStores(preferences, matches, SeasonStore(context.seasonsDataStore), DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.

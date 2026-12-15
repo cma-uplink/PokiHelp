@@ -3,9 +3,9 @@ package app.pokihelp.feature.ranked
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.pokihelp.core.data.editFully
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -60,8 +60,8 @@ class SeasonStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<Season>) -> List<Season>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val out = change(now.seasons).map { json.encodeToJsonElement(Season.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true
@@ -81,9 +81,9 @@ class SeasonStore(private val store: DataStore<Prefs>) {
     suspend fun seedOnce(make: () -> Season): Boolean {
         var added = false
         try {
-            store.edit { p ->
-                if (p[seededKey] == true) return@edit
-                val now = decode(p[key]) ?: return@edit
+            store.editFully { p ->
+                if (p[seededKey] == true) return@editFully
+                val now = decode(p[key]) ?: return@editFully
                 if (now.seasons.isEmpty() && now.raw.isEmpty()) {
                     p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(listOf(json.encodeToJsonElement(Season.serializer(), make()))))
                     added = true

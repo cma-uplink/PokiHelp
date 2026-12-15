@@ -31,13 +31,16 @@ class SettingsViewModel(
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    fun setTheme(v: ThemeMode) { viewModelScope.launch { prefs.setThemeMode(v) } }
-    fun setReducedMotion(v: Boolean) { viewModelScope.launch { prefs.setReducedMotion(v) } }
-    fun setHaptics(v: Boolean) { viewModelScope.launch { prefs.setHaptics(v) } }
-    fun setSounds(v: Boolean) { viewModelScope.launch { prefs.setSounds(v) } }
-    fun setFormat(v: BattleFormat) { viewModelScope.launch { prefs.setFormat(v) } }
-    fun setProMode(v: Boolean) { viewModelScope.launch { prefs.setProMode(v) } }
-    fun setShowdownName(v: String) { viewModelScope.launch { prefs.setShowdownName(v) } }
+    /** The switch itself shows the stored value, so a failed save also leaves it where it was. */
+    private fun save(write: suspend () -> Boolean) { viewModelScope.launch { if (!write()) _messages.send("Couldn't save that setting. Try again.") } }
+
+    fun setTheme(v: ThemeMode) = save { prefs.setThemeMode(v) }
+    fun setReducedMotion(v: Boolean) = save { prefs.setReducedMotion(v) }
+    fun setHaptics(v: Boolean) = save { prefs.setHaptics(v) }
+    fun setSounds(v: Boolean) = save { prefs.setSounds(v) }
+    fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
+    fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
+    fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }
     fun downloadPicturesNow() = downloadPictures()
     /** A one-off snackbar line from the screen (Report a problem with no browser). */
     fun say(message: String) { viewModelScope.launch { _messages.send(message) } }

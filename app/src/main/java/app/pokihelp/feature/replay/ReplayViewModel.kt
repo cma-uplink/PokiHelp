@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.domain.pro.BattleEngines
 import app.pokihelp.core.domain.replay.ReplayReview
@@ -136,9 +137,15 @@ class ReplayViewModel(
                     }
                 var logged: String? = null
                 // The check runs inside the store's atomic update, so two screens can't both add the same replay.
-                val ok = save { list -> list.firstOrNull { it.replayId == record.replayId }?.let { logged = it.id; list } ?: (listOf(record) + list) }
+                var full = false
+                val ok = save { list ->
+                    logged = list.firstOrNull { it.replayId == record.replayId }?.id
+                    full = logged == null && list.size >= MAX_MATCHES // adding would silently drop the oldest match
+                    if (logged != null || full) list else listOf(record) + list
+                }
                 _messages.tryEmit(when {
                     !ok -> ReplayMessage("Couldn't save to the match log.")
+                    full -> ReplayMessage("Your match log is full. Delete a match first, then save this one.")
                     logged != null -> ReplayMessage("Already in your match log.", logged)
                     else -> ReplayMessage("Saved to your match log.", record.id, openNow = true)
                 })

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -120,6 +119,25 @@ class TeamHistoryStore(
         return when { full -> NameResult.FULL; ok -> NameResult.SAVED; else -> NameResult.FAILED }
     }
 
+    /** Every stored version of [teamIds] for a backup; teams without any are left out. Null when the history can't be read. */
+    suspend fun all(teamIds: List<String>): Map<String, List<TeamVersion>>? = try {
+        val p = store.data.first()
+        teamIds.associateWith { decode(p[key(it)]).orEmpty() }.filterValues { it.isNotEmpty() }
+    } catch (e: IOException) {
+        null
+    }
+
+    /** Adds the versions of a backup that aren't here, by time, under the usual cap. How many, or null when they couldn't be saved. */
+    suspend fun merge(teamId: String, restored: List<TeamVersion>): Int? {
+        var n = 0
+        val ok = change(teamId) { list ->
+            val new = restored.filter { r -> list.none { it.id == r.id } }.distinctBy { it.id }
+            n = new.size
+            (list + new).sortedBy { it.at }
+        }
+        return n.takeIf { ok }
+    }
+
     private fun version(team: Team, kind: String) = TeamVersion(newId(), clock(), team, kind = kind)
 
     /** Read-change-write of one team's list in one edit. False when it couldn't be saved. */
@@ -135,7 +153,7 @@ class TeamHistoryStore(
     }
 
     private suspend fun write(block: (MutablePreferences) -> Unit): Boolean = try {
-        store.edit(block)
+        store.editFully(block)
         true
     } catch (e: CancellationException) {
         throw e

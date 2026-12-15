@@ -2,12 +2,14 @@ package app.pokihelp.feature.teams.history
 
 import app.pokihelp.MemoryPrefsStore
 import app.pokihelp.RealData
+import app.pokihelp.SlowStore
 import app.pokihelp.core.data.HistoryState
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamHistoryStore
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamVersion
 import app.pokihelp.core.data.TeamsState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.viewModelScope
@@ -75,6 +77,20 @@ class HistoryViewModelTest {
         assertEquals(listOf("before-restore", "restore", "before-restore", "restore"), store.versions("t").first().versions.map { it.kind })
         collector.cancel()
         vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire on Main after resetMain
+    }
+
+    @Test fun leavingMidRestoreStillAppliesTheTeam() = runBlocking {
+        val slow = SlowStore()
+        val store = TeamHistoryStore(slow, flowOf(teams), CoroutineScope(Dispatchers.Default))
+        val applied = CompletableDeferred<Team>()
+        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store) { applied.complete(it) }
+        val collector = CoroutineScope(Dispatchers.Default).launchCollect(vm)
+        withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
+        vm.restore(TeamVersion("x", 0, Team("t", "Old")), "Today 14:32")
+        vm.viewModelScope.cancel()
+        slow.gate.complete(Unit)
+        assertEquals("Old", withTimeout(5_000) { applied.await() }.name)
+        collector.cancel()
     }
 
     @Test fun restoringTheSameTeamChangesNothing() = runBlocking {

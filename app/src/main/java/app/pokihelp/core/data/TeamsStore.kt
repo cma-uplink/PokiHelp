@@ -2,7 +2,6 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.domain.Nature
@@ -68,8 +67,8 @@ class TeamsStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true

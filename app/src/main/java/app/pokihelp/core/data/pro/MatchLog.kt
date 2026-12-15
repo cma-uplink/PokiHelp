@@ -2,11 +2,11 @@ package app.pokihelp.core.data.pro
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.editFully
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -105,14 +105,14 @@ class MatchLogStore(private val store: DataStore<Prefs>) {
     suspend fun update(change: (List<MatchRecord>) -> List<MatchRecord>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit // never overwrite a list we failed to read
+            store.editFully { p ->
+                val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val changed = newestFirst(change(now.matches))
                 val kept = changed.take((MAX_MATCHES - now.raw.size).coerceAtLeast(0))
                 val before = now.matches.associateBy { it.id }
                 // Only untouched old records may fall off the end: a record [change] added or edited (say, re-dated older
                 // than all) must never be dropped while the call reports success.
-                if (changed.drop(kept.size).any { before[it.id] != it }) return@edit
+                if (changed.drop(kept.size).any { before[it.id] != it }) return@editFully
                 val out = kept.map { json.encodeToJsonElement(MatchRecord.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true

@@ -82,7 +82,7 @@ fun TeamsScreen(
     val container = LocalAppContainer.current
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection) } },
+        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
     val imported by vm.imported.collectAsStateWithLifecycle()
@@ -113,8 +113,7 @@ fun TeamsScreen(
         return
     }
     val list = s.teams
-    val hasOwned by vm.hasOwned.collectAsStateWithLifecycle()
-    val backup = rememberTeamBackup(vm, list.isNotEmpty() || hasOwned)
+    val backup = rememberTeamBackup(vm)
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,
@@ -200,8 +199,8 @@ fun TeamsContent(
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
     if (more) ActionSheet("Back up and restore", listOfNotNull(
-        onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save all your teams to a file.", it) },
-        onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring teams back from a backup file.", it) },
+        onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches, seasons, saved calcs, favorites and settings to a file.", it) },
+        onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring them back from a backup file. Nothing on this phone is removed.", it) },
     )) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(

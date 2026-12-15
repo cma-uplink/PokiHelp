@@ -335,11 +335,10 @@ class CalcViewModel(
         }
     }
 
-    fun restoreSaved(entry: SavedCalc, index: Int) {
-        viewModelScope.launch {
-            val ok = editSaved { list -> list.copy(entries = list.entries.toMutableList().apply { add(index.coerceIn(0, size), entry) }) }
-            if (!ok) _messages.trySend(SAVE_CALC_FAILED)
-        }
+    /** Undo of [deleteSaved]. Runs in the caller's scope: the snackbar, and so this, can outlive the view model. */
+    suspend fun restoreSaved(entry: SavedCalc, index: Int) {
+        val ok = editSaved { list -> list.copy(entries = list.entries.toMutableList().apply { add(index.coerceIn(0, size), entry) }) }
+        if (!ok) _messages.trySend(SAVE_CALC_FAILED)
     }
 
     override fun onClearHistory() {

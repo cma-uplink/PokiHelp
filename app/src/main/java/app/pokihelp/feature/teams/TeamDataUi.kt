@@ -150,14 +150,14 @@ class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
 
 /** Back up to and restore from a file the user picks (Storage Access Framework: no storage permission). */
 @Composable
-internal fun rememberTeamBackup(vm: TeamsViewModel, hasSomething: Boolean): TeamBackupActions {
+internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val b = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
             val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
-            vm.say(if (ok) backupMessage(b.unreadable) else "Couldn't write the backup file. Try another place.")
+            vm.say(if (ok) backupMessage(b.unreadable, b.missing) else "Couldn't write the backup file. Try another place.")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -171,16 +171,16 @@ internal fun rememberTeamBackup(vm: TeamsViewModel, hasSomething: Boolean): Team
     }
     fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
     return TeamBackupActions(
-        backup = { if (!hasSomething) vm.say("Nothing to back up yet") else launch { create.launch("pokihelp-teams-${LocalDate.now()}.json") } },
+        backup = { scope.launch { if (!vm.hasSomething()) vm.say("Nothing to back up yet") else launch { create.launch("pokihelp-backup-${LocalDate.now()}.json") } } },
         // Any type: file managers label .json files differently; the content is validated instead.
         restore = { launch { open.launch(arrayOf("*/*")) } },
     )
 }
 
-internal fun backupMessage(unreadable: Int): String = when (unreadable) {
-    0 -> "Teams backed up"
-    1 -> "Teams backed up. 1 team couldn't be backed up."
-    else -> "Teams backed up. $unreadable teams couldn't be backed up."
+/** [missing]: other parts that couldn't be read in full ("matches"). */
+internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList()): String {
+    val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { "some $it" }
+    return if (left.isEmpty()) "Backup saved" else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it."
 }
 
 /**
