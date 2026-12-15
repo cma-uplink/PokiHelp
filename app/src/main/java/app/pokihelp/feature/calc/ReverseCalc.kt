@@ -20,7 +20,10 @@ data class SpPlan(val nature: Nature, val sp: Stats)
  * [stat]: the SP stat searched besides HP (SURVIVE) or alone (KO); null when SP can't change the result (Foul Play's KO, an immune
  * target). [plans]: the current nature first, then at most one nature that boosts [stat]; empty when nothing in the budget works.
  */
-data class ReverseResult(val goal: ReverseGoal, val hits: Int, val stat: Stat?, val plans: List<SpPlan>, val alreadyMet: Boolean, val immune: Boolean)
+data class ReverseResult(
+    val goal: ReverseGoal, val hits: Int, val stat: Stat?, val plans: List<SpPlan>, val alreadyMet: Boolean, val immune: Boolean,
+    val closest: String? = null, // when no plan works: what the best build in the budget reaches, in words
+)
 
 /** Chance the live attacker KOs the live defender within [uses] uses: the result card's own damage path and KO program. */
 fun koWithin(data: GameData, inputs: CalcInputs, uses: Int): Double {
@@ -110,7 +113,44 @@ fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
     val boosting = boostingNature(data.speciesById.getValue(side.speciesId).baseStats, stat)
     val other = if (side.nature.plus == stat) null else search(boosting)?.let { SpPlan(boosting, it) }
         ?.takeIf { keep == null || cost(it.sp) < cost(keep.sp) }
-    return ReverseResult(goal, hits, stat, listOfNotNull(keep, other), alreadyMet, immune)
+    val plans = listOfNotNull(keep, other)
+    return ReverseResult(goal, hits, stat, plans, alreadyMet, immune, if (plans.isEmpty()) closestLine(data, inputs, goal, hits, stat, boosting, checkCancel) else null)
+}
+
+private fun pctWord(chance: Double) = "${Math.round(chance * 100).coerceIn(1, 99)}%"
+
+/**
+ * When no build meets the goal: the best the budget can do with [nature]. SURVIVE tries every HP / [stat] split of the SP the
+ * other stats leave and keeps the one that survives the most hits, then the lowest KO chance on the next one.
+ * "Closest: 32 HP and 2 Def SP (Impish): survives 1 hit always; 2 hits KO 61% of the time." or "Closest: 32 Atk SP (Adamant): 2HKO 87% of the time."
+ */
+fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature, checkCancel: () -> Unit = {}): String {
+    val r = data.rules
+    fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
+    if (goal == ReverseGoal.SURVIVE) {
+        val bare = set(set(inputs.defender.sp, Stat.HP, 0), stat, 0)
+        val room = r.maxSpTotal - bare.total
+        // (sp, chances per hit count, hits survived every time)
+        val best = (0..minOf(r.maxSpPerStat, room)).map { hp ->
+            checkCancel()
+            val sp = set(set(bare, Stat.HP, hp), stat, minOf(r.maxSpPerStat, room - hp))
+            val trial = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = sp))
+            val chances = (1..hits).map { koWithin(data, trial, it) }
+            Triple(sp, chances, chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it })
+        }.minWith(compareBy({ -it.third }, { it.second.getOrElse(it.third) { 0.0 } }))
+        val (sp, chances, safe) = best
+        val head = "Closest: ${sp.hp} HP and ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
+        if (safe >= hits) return head + "survives $hits hits." // not reached when no plan works; kept total
+        val next = chances[safe]
+        if (safe == 0) return head + "1 hit ${if (next >= SURE_KO) "always KOs" else "KOs ${pctWord(next)} of the time"}."
+        val ko = if (next >= SURE_KO) "always KO" else "KO ${pctWord(next)} of the time"
+        return head + "survives $safe hit${if (safe > 1) "s" else ""} always; ${safe + 1} hits $ko."
+    }
+    val sp = set(inputs.attacker.sp, stat, r.maxSpPerStat)
+    val chance = koWithin(data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = sp)), hits)
+    val head = "Closest: ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
+    val n = if (hits == 1) "OHKO" else "${hits}HKO"
+    return if (chance <= 0.0) head + "no KO within $hits hit${if (hits > 1) "s" else ""}." else head + "$n ${pctWord(chance)} of the time."
 }
 
 /** The answer's status line. */

@@ -6,6 +6,12 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.StatusRules
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.teams.parseShowdownSet
+import app.pokihelp.feature.teams.formatShowdownSet
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
 import java.io.IOException
@@ -37,6 +43,9 @@ import kotlinx.coroutines.withContext
 
 enum class CalcSide { ATTACKER, DEFENDER }
 
+/** The two extra Pokémon a doubles spread move hits: the defender's partner and the attacker's ally. */
+enum class Partner { FOE2, ALLY }
+
 /** Everything the calc screen can ask for. Default bodies let previews pass `object : CalcActions {}`. */
 interface CalcActions {
     fun onSpecies(side: CalcSide, id: String) {}
@@ -65,6 +74,14 @@ interface CalcActions {
     fun onSave() {}
     fun onLoad(inputs: CalcInputs) {}
     fun onClearHistory() {}
+    fun onMetaSet(side: CalcSide) {}
+    fun onPasteSet(side: CalcSide, text: String) {}
+    fun onPartner(role: Partner, id: String?) {}
+    fun onMessage(text: String) {}
+    /** The calc as one shareable line; null in previews. */
+    fun shareText(): String? = null
+    /** [side] as Showdown text; empty in previews. */
+    fun showdownText(side: CalcSide): String = ""
 
     /** Reverse calc for [inputs]; computed off the main thread. Null in previews. */
     suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult? = null
@@ -85,7 +102,9 @@ class CalcViewModel(
     private val updateCalcHistory: suspend ((String?) -> String?) -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    usageFile: Flow<UsageFile?> = flowOf(null),
 ) : ViewModel(), CalcActions {
+    private var usage: UsageFile? = null
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -114,6 +133,8 @@ class CalcViewModel(
                 }
             }
         }
+        // Real usage arrives after the bundled file loads: rebuild, so the meta set and speed line appear.
+        usageFile.catch { emit(null) }.onEach { u -> usage = u; _state.update { s -> s?.let { build(it.inputs) } } }.launchIn(viewModelScope)
         // The opening state (restored or default) is not an edit, so it is skipped; Home then shows "Start a damage calc".
         _state.filterNotNull().map { it.inputs }.distinctUntilChanged().drop(1).debounce(SAVE_DEBOUNCE_MS)
             .onEach { i ->
@@ -125,7 +146,7 @@ class CalcViewModel(
             .launchIn(viewModelScope)
     }
 
-    private fun build(inputs: CalcInputs) = buildState(inputs, data, roster, attackers)
+    private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, usage)
     private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }
     private fun editSide(side: CalcSide, change: (Side) -> Side) = edit {
         if (side == CalcSide.ATTACKER) it.copy(attacker = change(it.attacker)) else it.copy(defender = change(it.defender))
@@ -169,7 +190,63 @@ class CalcViewModel(
         editSide(side) { it.copy(ability = id, abilityOn = false, intimidate = id == "intimidate") }
         edit { withSetter(it, data, side) }
     }
-    override fun onStatus(side: CalcSide, status: Status) = editSide(side) { it.copy(status = status, burned = false) }
+    override fun onMessage(text: String) { _messages.trySend(text) }
+    override fun shareText(): String? = _state.value?.let { calcShareText(it, data) }
+    override fun showdownText(side: CalcSide): String = _state.value?.inputs?.let {
+        formatShowdownSet(sideToSlot(data, if (side == CalcSide.ATTACKER) it.attacker else it.defender), data)
+    }.orEmpty()
+
+    /** A status the game blocks for this Pokémon (B4) is ignored. */
+    override fun onStatus(side: CalcSide, status: Status) = editSide(side) {
+        val species = data.speciesById.getValue(it.speciesId)
+        if (StatusRules.allowed(status, species.types, abilityOf(it, species))) it.copy(status = status, burned = false) else it
+    }
+
+    /** B1: the side's top real-usage set; the message names the source. */
+    override fun onMetaSet(side: CalcSide) {
+        val s = _state.value ?: return
+        val set = (if (side == CalcSide.ATTACKER) s.meta?.attacker else s.meta?.defender) ?: return
+        editSide(side) { set }
+        edit { withSetter(it, data, side) }
+        _messages.trySend("Meta set filled · ${s.meta?.source}")
+    }
+
+    /** One Showdown set into a side; what was dropped is said. An attacker needs a move the calc supports. */
+    override fun onPasteSet(side: CalcSide, text: String) {
+        val s = _state.value ?: return
+        val parsed = parseShowdownSet(text, data)
+        val current = if (side == CalcSide.ATTACKER) s.inputs.attacker else s.inputs.defender
+        val slot = parsed.slot
+        val built = slot?.let { calcSideFromSlot(data, it, current) }
+        val next = built?.takeIf { side == CalcSide.DEFENDER || data.speciesById[it.speciesId] in attackers }
+        if (next == null) {
+            val name = slot?.let { battleSpecies(data, it)?.name }
+            _messages.trySend(
+                when {
+                    slot == null -> parsed.notes.firstOrNull() ?: "Copy a Showdown set first, then tap Paste"
+                    built == null -> "$name can't be used in the calc"
+                    else -> "$name has no attack the calc can work out, so it can't be the attacker"
+                },
+            )
+            return
+        }
+        editSide(side) { next }
+        edit { withSetter(it, data, side) }
+        _messages.trySend((listOf("Pasted ${data.speciesById.getValue(next.speciesId).name}") + parsed.notes).joinToString(" "))
+    }
+
+    /** Foe 2 or the ally for a spread move: its top meta set when there is one, else a plain build. Null removes it. */
+    override fun onPartner(role: Partner, id: String?) {
+        val species = id?.let(data.speciesById::get)
+        if (id != null && species !in roster) return
+        edit { i ->
+            val side = species?.let { sp ->
+                val blank = withSpecies(Side(sp.id, Nature.HARDY, Stats.ZERO, null, null), sp, data)
+                (if (i.field.doubles) usage?.doubles else usage?.singles)?.let { metaSet(data, it, blank) } ?: blank
+            }
+            if (role == Partner.FOE2) i.copy(foe2 = side) else i.copy(ally = side)
+        }
+    }
     override fun onHp(side: CalcSide, percent: Int) = editSide(side) { it.copy(hpPercent = percent.coerceIn(1, 100)) }
     override fun onAbilityOn(on: Boolean) = editSide(CalcSide.ATTACKER) { it.copy(abilityOn = on) }
     override fun onCounter(counter: Counter, value: Int) = editSide(CalcSide.ATTACKER) { withCounter(it, counter, value) }

@@ -1,5 +1,13 @@
 package app.pokihelp.feature.settings
 
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import app.pokihelp.feature.teams.copyText
+
+import android.os.Build
+import androidx.compose.ui.platform.LocalUriHandler
+
 import app.pokihelp.core.data.SHOWDOWN_NAME_MAX
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.replay.REPLAY_READY
@@ -86,6 +94,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
+        onMessage = vm::say,
     )
 }
 
@@ -101,6 +110,7 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
     proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
+    onMessage: (String) -> Unit = {},
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         section("Appearance", VoxelIcons.theme)
@@ -141,6 +151,7 @@ fun SettingsContent(
 
         section("About", VoxelIcons.app)
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
+        item { ReportProblemRow(versionName, onMessage) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Notifications and backup", VoxelIcons.backup)
@@ -279,6 +290,32 @@ private fun AppUpdateRow(
         if (state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation) {
             TextButton(onDismiss, shape = PixelShapes.c4) { Text("Cancel") }
         }
+    }
+}
+
+/** Opens a prefilled GitHub issue in the browser: app version, Android version and phone model, nothing personal. */
+@Composable
+private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
+    val uri = LocalUriHandler.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("Report a problem", style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "Opens a GitHub issue in your browser with the app version, Android version and phone model. You check it and send it. Needs a GitHub account.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        PixelButton(
+            "Report a problem", {
+                val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
+                // No browser: copy the link so it can still be pasted somewhere that opens it.
+                if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
+                    runCatching { copyText(clipboard, "PokiHelp problem report", url) }
+                    onMessage("No browser found. The report link is copied: paste it into a browser.")
+                }
+            },
+            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"),
+        )
     }
 }
 
