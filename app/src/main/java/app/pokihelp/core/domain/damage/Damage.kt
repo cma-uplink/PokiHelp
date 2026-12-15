@@ -220,9 +220,6 @@ fun calcDamage(
         atkAbility == "flareboost" && attacker.burned && !physical -> bp.add(6144, atkAbility)
     }
     val fa = field.fieldAbilities
-    if ("steelyspirit" in fa && type == "Steel") bp.add(6144, "steelyspirit") // the ally's; stacks with the user's own
-    if ("battery" in fa && move.category == "Special") bp.add(5325, "battery")
-    if ("powerspot" in fa) bp.add(5325, "powerspot")
     val aura = "${type.lowercase()}aura"
     if (atkAbility == aura || defAbility == aura || aura in fa) {
         if (atkAbility == "aurabreak" || defAbility == "aurabreak" || "aurabreak" in fa) bp.add(3072, "aurabreak") else bp.add(5448, aura)
@@ -233,6 +230,9 @@ fun calcDamage(
         atkAbility == "toughclaws" && move.has("contact") ||
         atkAbility == "punkrock" && move.has("sound")
     ) bp.add(5325, atkAbility)
+    // The ally's Battery and Power Spot sit here in the Smogon calc's order (calc/src/mechanics/gen789.ts).
+    if ("battery" in fa && move.category == "Special") bp.add(5325, "battery")
+    if ("powerspot" in fa) bp.add(5325, "powerspot")
     if (ate) bp.add(4915, atkAbility)
     if (atkAbility == "reckless" && move.recoil || atkAbility == "ironfist" && move.has("punch")) bp.add(4915, atkAbility)
     if (defAbility == "dryskin" && type == "Fire") bp.add(5120, defAbility)
@@ -270,6 +270,8 @@ fun calcDamage(
         atkAbility == "waterbubble" && type == "Water" || atkAbility in setOf("hugepower", "purepower") && physical -> at.add(8192, atkAbility)
         atkAbility == "stakeout" && attacker.abilityOn -> at.add(8192, atkAbility)
     }
+    // The ally's Steely Spirit: an Attack modifier in the Smogon calc, after the user's own ones; stacks with the user's own.
+    if ("steelyspirit" in fa && type == "Steel") at.add(6144, "steelyspirit")
     if (defAbility == "thickfat" && type in setOf("Fire", "Ice") || defAbility == "waterbubble" && type == "Fire" ||
         defAbility == "purifyingsalt" && type == "Ghost"
     ) at.add(2048, defAbility)

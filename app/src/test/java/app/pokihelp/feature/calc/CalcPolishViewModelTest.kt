@@ -7,6 +7,7 @@ import app.pokihelp.core.domain.damage.Status
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -16,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -57,6 +59,14 @@ class CalcPolishViewModelTest {
         assertEquals("woodhammer", a.moveId)
         vm.onPasteSet(CalcSide.ATTACKER, "not a set")
         assertEquals("rillaboom", vm.state.value!!.inputs.attacker.speciesId) // nothing changes
+        // A real set that can't attack says why, not "copy a set first".
+        val messages = mutableListOf<String>()
+        val job = backgroundScope.launch { vm.messages.collect { messages += it } }
+        runCurrent()
+        vm.onPasteSet(CalcSide.ATTACKER, "Ditto @ Choice Scarf\nAbility: Imposter\nHardy Nature\n- Transform\n")
+        runCurrent()
+        assertTrue(messages.last(), messages.last().startsWith("Ditto has no attack"))
+        job.cancel()
     }
 
     @Test fun partnersCanBeAddedAndRemoved() = runTest(dispatcher) {

@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -47,11 +49,8 @@ val REVERSE_QUESTIONS = listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 
 /** "How much bulk does Incineroar need to survive 2 Earthquakes?", "How much power does Garchomp need to OHKO Incineroar?" */
 fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String, defender: String): String {
     if (goal == ReverseGoal.KO) return "How much power does $attacker need to ${if (hits == 1) "OHKO" else "${hits}HKO"} $defender?"
-    val what = when {
-        hits == 1 -> "1 $move"
-        move.endsWith("s") -> "$hits hits of $move"
-        else -> "$hits ${move}s"
-    }
+    // "2 hits of Close Combat": move names don't all take a plural "s" ("Psychics", "Knock Offs").
+    val what = if (hits == 1) "1 hit of $move" else "$hits hits of $move"
     return "How much bulk does $defender need to survive $what?"
 }
 
@@ -121,18 +120,28 @@ private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set
             Text(plan.nature.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             use()
         }
-        @Composable fun line(label: String, value: (Stat) -> String, color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) =
-            Row(Modifier.fillMaxWidth()) {
-                Text(label, Modifier.width(44.dp), style = MaterialTheme.pokiType.table14, color = muted, softWrap = false)
+        // Seven columns need about 28dp each per unit of font scale; when they don't fit (320dp at 1.5) the table turns on its side.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= (7 * 28).dp * LocalDensity.current.fontScale
+            val cell = MaterialTheme.pokiType.table14
+            @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.Medium else FontWeight.Normal
+            if (wide) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified) = Row(Modifier.fillMaxWidth()) {
+                    Text(label, Modifier.weight(1.3f), style = cell, color = muted, softWrap = false)
+                    Stat.entries.forEach { st -> Text(value(st), Modifier.weight(1f), style = cell, color = color, softWrap = false, textAlign = TextAlign.End, fontWeight = weightOf(st)) }
+                }
+                line("", { it.short }, muted)
+                line("SP", { "${plan.sp[it]}" })
+                line("Stat", { "${stats[it]}" })
+            } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Stat.entries.forEach { st ->
-                    Text(
-                        value(st), Modifier.weight(1f), style = MaterialTheme.pokiType.table14, color = color, softWrap = false, textAlign = TextAlign.End,
-                        fontWeight = if (st in changed) FontWeight.Medium else FontWeight.Normal,
-                    )
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(st.short, Modifier.weight(1f), style = cell, color = muted)
+                        Text("${plan.sp[st]} SP", Modifier.weight(1f), style = cell, textAlign = TextAlign.End, fontWeight = weightOf(st))
+                        Text("${stats[st]}", Modifier.weight(1f), style = cell, textAlign = TextAlign.End, fontWeight = weightOf(st))
+                    }
                 }
             }
-        line("", { it.short }, muted)
-        line("SP", { "${plan.sp[it]}" })
-        line("Stat", { "${stats[it]}" })
+        }
     }
 }

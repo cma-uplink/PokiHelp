@@ -41,6 +41,7 @@ import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.teams.megaTeamForm
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
@@ -264,7 +265,7 @@ fun setterNote(data: GameData, inputs: CalcInputs): String? = listOf(inputs.atta
 
 /** True when [item] is the Mega Stone [species] uses (or its Mega uses): Knock Off cannot take it. */
 fun isOwnMegaStone(data: GameData, item: String?, species: Species): Boolean =
-    item != null && data.species.any { it.megaItem == item && (it.id == species.id || it.baseSpecies == species.id) }
+    item != null && data.species.any { it.megaItem == item && (it.id == species.id || megaTeamForm(data, it) == species.id) }
 
 /** Sets one stat's SP, clamped to 0..[maxPer] and to what the [maxTotal] budget leaves. */
 fun withSp(sp: Stats, stat: Stat, value: Int, maxPer: Int, maxTotal: Int): Stats {
@@ -338,13 +339,16 @@ fun calcField(inputs: CalcInputs): Field =
  * [attacker]'s move into the live defender, exactly as the result card shows it (one path for the card, the item strip, compare,
  * reverse calc and counters). [attacker] defaults to the live one. Foul Play's stepper is the target's Attack stage.
  */
-fun damageOf(data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker): MoveDamage {
+fun damageOf(
+    data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker,
+    intimidated: Boolean = intimidates(data, inputs.defender), // spread rows pass the main defender's Intimidate: it lowers Atk for every target
+): MoveDamage {
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
     if (move.id in TARGET_ATTACK && attacker.boost != 0) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
     val atk = attackerBattler(
-        data, attacker, move, intimidates(data, d), sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
+        data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
     return calcMoveDamage(atk, defender, move, calcField(inputs), data.typeChart, attacker.hits)
 }
@@ -480,13 +484,16 @@ fun sideDiffs(data: GameData, a: Side, b: Side): List<String> = buildList {
     add("", a.nature.displayName, b.nature.displayName)
     Stat.entries.forEach { add("${it.short} SP", a.sp[it], b.sp[it]) }
     add("Boost", a.boost, b.boost)
+    add("Hits", a.hits ?: "default", b.hits ?: "default")
+    add("Ability effect", if (a.abilityOn) "on" else "off", if (b.abilityOn) "on" else "off")
     add("", a.effectiveStatus.label, b.effectiveStatus.label)
     add("HP %", a.hpPercent, b.hpPercent)
+    Counter.entries.forEach { add(it.label, counterValue(a, it), counterValue(b, it)) }
 }
 
 /** "B vs A: +5.1% to +6.0%": B's min and max damage minus A's, in HP points. */
 fun compareDelta(a: CompareLine, b: CompareLine): String {
-    fun d(x: Double) = String.format(Locale.ROOT, "%+.1f%%", x)
+    fun d(x: Double) = String.format(Locale.ROOT, "%+.1f%%", x).replace("-0.0%", "+0.0%") // a rounding-size drop is no change
     val lo = b.minPercent - a.minPercent
     val hi = b.maxPercent - a.maxPercent
     return if (d(lo) == d(hi)) "B vs A: ${d(lo)}" else "B vs A: ${d(lo)} to ${d(hi)}"
@@ -540,12 +547,14 @@ fun buildState(
     val doubles = inputs.field.doubles
     val spreadMove = doubles && raw.target in SPREAD_TARGETS
     val hitsAlly = spreadMove && raw.target == "allAdjacent"
-    fun spreadLine(role: String, side: Side, against: CalcInputs): SpreadLine {
-        val r = damageOf(data, against)
+    fun spreadLine(role: String, side: Side, against: CalcInputs): SpreadLine? {
+        val species = data.speciesById[side.speciesId] ?: return null // a partner a data update removed: no row, no crash
+        val r = damageOf(data, against, intimidated = intimidates(data, d))
         val k = koOf(r, side.item == "sitrusberry")
-        return SpreadLine(role, data.speciesById.getValue(side.speciesId), formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind)
+        return SpreadLine(role, species, formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind)
     }
-    // Only the main defender's Intimidate counts; the ally sits on the user's side, so the foes' screens and Friend Guard don't cover it.
+    // The main defender's Intimidate lowers the attacker's Atk for every target (a partner's own flag is off: one Intimidate
+    // is modelled). The ally sits on the user's side, so the foes' screens and Friend Guard don't cover it.
     val spread = if (!spreadMove) null else listOfNotNull(
         inputs.foe2?.let { spreadLine("Foe 2", it, inputs.copy(defender = it.copy(intimidate = false))) },
         inputs.ally?.takeIf { hitsAlly }?.let {
@@ -603,7 +612,7 @@ fun buildState(
         compareDiffs = inputs.compare?.let { sideDiffs(data, it, a) }.orEmpty(),
         compareDelta = compare?.let { compareDelta(it[0], it[1]) },
         attackerSpeed = aSpeed,
-        metaSpeed = MetaSpeed.outspeedShare(aSpeed, doubles, data, usage),
+        metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
         meta = format?.let { f ->
             MetaSets(metaSourceText(usage!!.label, f.month), metaSet(data, f, a), metaSet(data, f, d))
         },
@@ -626,5 +635,23 @@ fun withCounter(side: Side, counter: Counter, value: Int): Side {
         Counter.FAINTED -> side.copy(fainted = v)
         Counter.TIMES_HIT -> side.copy(timesHit = v)
         Counter.RAISES -> side.copy(otherRaises = v)
+    }
+}
+
+/** buildState runs on every slider tick: the outspeed share (50 spreads parsed) is kept for the last Speed, format and files. */
+private object MetaMemo {
+    private var filled = false
+    private var kSpeed = 0
+    private var kDoubles = false
+    private var kData: GameData? = null
+    private var kUsage: UsageFile? = null
+    private var value: MetaSpeedShare? = null
+
+    @Synchronized fun speed(speed: Int, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
+        if (!filled || speed != kSpeed || doubles != kDoubles || data !== kData || usage !== kUsage) {
+            value = MetaSpeed.outspeedShare(speed, doubles, data, usage)
+            filled = true; kSpeed = speed; kDoubles = doubles; kData = data; kUsage = usage
+        }
+        return value
     }
 }

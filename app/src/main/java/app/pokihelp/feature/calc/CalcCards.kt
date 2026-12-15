@@ -357,8 +357,9 @@ private fun MoreConditions(side: Side, view: SideView, which: CalcSide, actions:
                     Text("Status", style = MaterialTheme.typography.bodyMedium)
                     Status.entries.forEach { s ->
                         PixelFilterChip(
-                            s.label, s == status, { actions.onStatus(which, s) }, enabled = reasons[s] == null,
-                            leading = if (s == Status.NONE) null else ({ StatusIcon(s) }),
+                            s.label, s == status, { actions.onStatus(which, s) },
+                            Modifier.semantics { reasons[s]?.let { stateDescription = it } }, enabled = reasons[s] == null,
+                            leading = if (s == Status.NONE) ({ PixelIcon(PixelIcons.check, null) }) else ({ StatusIcon(s) }),
                         )
                     }
                 }

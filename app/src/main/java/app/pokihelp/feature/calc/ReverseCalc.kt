@@ -114,35 +114,43 @@ fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
     val other = if (side.nature.plus == stat) null else search(boosting)?.let { SpPlan(boosting, it) }
         ?.takeIf { keep == null || cost(it.sp) < cost(keep.sp) }
     val plans = listOfNotNull(keep, other)
-    return ReverseResult(goal, hits, stat, plans, alreadyMet, immune, if (plans.isEmpty()) closestLine(data, inputs, goal, hits, stat, boosting) else null)
+    return ReverseResult(goal, hits, stat, plans, alreadyMet, immune, if (plans.isEmpty()) closestLine(data, inputs, goal, hits, stat, boosting, checkCancel) else null)
 }
 
 private fun pctWord(chance: Double) = "${Math.round(chance * 100).coerceIn(1, 99)}%"
 
 /**
- * When no build meets the goal: the best the budget does with [nature] and every SP it leaves in the searched stats.
- * "With all bulk SP: survives 1 hit always; 2 hits KO 61% of the time." or "With all Atk SP: 2HKO 87% of the time."
+ * When no build meets the goal: the best the budget can do with [nature]. SURVIVE tries every HP / [stat] split of the SP the
+ * other stats leave and keeps the one that survives the most hits, then the lowest KO chance on the next one.
+ * "Closest: 32 HP and 2 Def SP (Impish): survives 1 hit always; 2 hits KO 61% of the time." or "Closest: 32 Atk SP (Adamant): 2HKO 87% of the time."
  */
-fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature): String {
+fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature, checkCancel: () -> Unit = {}): String {
     val r = data.rules
     fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
     if (goal == ReverseGoal.SURVIVE) {
         val bare = set(set(inputs.defender.sp, Stat.HP, 0), stat, 0)
-        val withHp = set(bare, Stat.HP, r.maxSpPerStat)
-        val best = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, r.maxSpPerStat)))
-        val chances = (1..hits).map { koWithin(data, best, it) }
-        val safe = chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it }
-        if (safe >= hits) return "With all bulk SP: survives $hits hits."
-        val k = safe + 1
-        val ko = if (chances[safe] >= SURE_KO) "always KO" else "KO ${pctWord(chances[safe])} of the time"
-        return if (safe == 0) "With all bulk SP: 1 hit ${if (chances[0] >= SURE_KO) "always KOs" else "KOs ${pctWord(chances[0])} of the time"}."
-        else "With all bulk SP: survives $safe hit${if (safe > 1) "s" else ""} always; $k hits $ko."
+        val room = r.maxSpTotal - bare.total
+        // (sp, chances per hit count, hits survived every time)
+        val best = (0..minOf(r.maxSpPerStat, room)).map { hp ->
+            checkCancel()
+            val sp = set(set(bare, Stat.HP, hp), stat, minOf(r.maxSpPerStat, room - hp))
+            val trial = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = sp))
+            val chances = (1..hits).map { koWithin(data, trial, it) }
+            Triple(sp, chances, chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it })
+        }.minWith(compareBy({ -it.third }, { it.second.getOrElse(it.third) { 0.0 } }))
+        val (sp, chances, safe) = best
+        val head = "Closest: ${sp.hp} HP and ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
+        if (safe >= hits) return head + "survives $hits hits." // not reached when no plan works; kept total
+        val next = chances[safe]
+        if (safe == 0) return head + "1 hit ${if (next >= SURE_KO) "always KOs" else "KOs ${pctWord(next)} of the time"}."
+        val ko = if (next >= SURE_KO) "always KO" else "KO ${pctWord(next)} of the time"
+        return head + "survives $safe hit${if (safe > 1) "s" else ""} always; ${safe + 1} hits $ko."
     }
-    val best = inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = set(inputs.attacker.sp, stat, r.maxSpPerStat)))
-    val chance = koWithin(data, best, hits)
+    val sp = set(inputs.attacker.sp, stat, r.maxSpPerStat)
+    val chance = koWithin(data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = sp)), hits)
+    val head = "Closest: ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
     val n = if (hits == 1) "OHKO" else "${hits}HKO"
-    return if (chance <= 0.0) "With all ${stat.short} SP: no KO within $hits hit${if (hits > 1) "s" else ""}."
-    else "With all ${stat.short} SP: $n ${pctWord(chance)} of the time."
+    return if (chance <= 0.0) head + "no KO within $hits hit${if (hits > 1) "s" else ""}." else head + "$n ${pctWord(chance)} of the time."
 }
 
 /** The answer's status line. */

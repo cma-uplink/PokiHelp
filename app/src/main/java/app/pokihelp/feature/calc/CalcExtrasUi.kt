@@ -79,7 +79,7 @@ val DAMAGE_HELP = HelpTopic(
         "\"Meta set\" fills the most used real build. The Showdown button pastes a set in or copies one out.",
         "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line.",
     ),
-    "Adamant Garchomp's Earthquake does 47.5-56% to bulky Incineroar: a 2HKO.",
+    "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
 )
 
 val REVERSE_HELP = HelpTopic(
@@ -89,7 +89,7 @@ val REVERSE_HELP = HelpTopic(
         "Pick a question. The answer lists a nature and the SP for each stat, with the final stats.",
         "Tap Use to put that build into the calc. If no build works, it says how close you can get.",
     ),
-    "Incineroar needs 20 HP and 12 Def SP with Impish to survive two Earthquakes.",
+    "Pick \"survive 2 hits of Earthquake\": the table shows a nature and the fewest HP and Def SP that do it.",
 )
 
 val SAVED_HELP = HelpTopic(
@@ -109,7 +109,7 @@ val COMPARE_HELP = HelpTopic(
         "Change anything on the attacker: the live one is B. Both hit the same defender.",
         "The card lists what differs and how much more or less damage B does.",
     ),
-    "A holds Life Orb, B holds Choice Band: \"B vs A: +4.2% to +5.0%\".",
+    "Pin Garchomp with Life Orb, then give it Choice Band: the B vs A line says how much more or less B does.",
 )
 
 fun helpFor(tool: CalcTool): HelpTopic = when (tool) {
@@ -151,13 +151,22 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
         listOf(
             SheetAction("Paste Showdown set", PixelIcons.download, "Copy one set in Showdown or Pokepaste, then tap here.") {
                 scope.launch {
-                    val clip = clipboard.getClipEntry()?.clipData
-                    actions.onPasteSet(side, clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty())
+                    // Some systems refuse clipboard reads (SecurityException); say so instead of crashing.
+                    val text = try {
+                        clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (text == null) actions.onMessage("Couldn't read the clipboard") else actions.onPasteSet(side, text)
                 }
             },
             SheetAction("Copy as Showdown text", PixelIcons.copy, "Paste it into Showdown or a team.") {
                 val text = actions.showdownText(side)
-                scope.launch { copyText(clipboard, "Showdown set", text); actions.onMessage("Copied ${view.species.name}'s set") }
+                if (text.isBlank()) actions.onMessage("This set can't be written as Showdown text")
+                else scope.launch {
+                    val ok = try { copyText(clipboard, "Showdown set", text); true } catch (e: Exception) { false }
+                    actions.onMessage(if (ok) "Copied ${view.species.name}'s set" else "Couldn't copy to the clipboard")
+                }
             },
         ),
     ) { menu = false }
@@ -201,7 +210,8 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
         val q = normalizeForSearch(query)
         all.filter { it.id !in ownIds && (q.isEmpty() || q in normalizeForSearch(it.name)) }.sortedBy { it.name }
     }
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = showAll)) {
+        // Full height from the start: a state that changed with "Show all" would rebuild the sheet and animate it again.
+    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose ability", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", onClear = { query = "" })
@@ -277,7 +287,7 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SpriteDisc(line.species.spriteId, line.species.types.first(), 32.dp, contentDescription = null)
                 Column {
-                    Text(line.role, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(line.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(breakAfterHyphen(line.species.name), Modifier.realName(line.species.name), style = MaterialTheme.typography.bodyLarge)
                 }
             }
@@ -293,7 +303,10 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
 // ---- Speed against the meta (spec 4, MetaSpeed) ----
 
 /** "Outspeeds 71% of the top 50"; a tap lists who is slower, tied and faster. */
-fun metaSpeedText(m: MetaSpeedShare): String = "Outspeeds ${Math.round(m.share * 100)}% of the top ${m.total}"
+fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean = false): String =
+    // Under Trick Room the slower Pokémon moves first, so the share that matters is who is faster.
+    if (trickRoom) "Trick Room: moves before ${Math.round(m.outspedBy.size * 100.0 / m.total)}% of the top ${m.total}"
+    else "Outspeeds ${Math.round(m.share * 100)}% of the top ${m.total}"
 
 @Composable
 internal fun MetaSpeedRow(state: CalcUiState) {
@@ -304,7 +317,7 @@ internal fun MetaSpeedRow(state: CalcUiState) {
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.meta, null)
-        Text("${metaSpeedText(m)} · ${state.attackerSpeed} Speed", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         PixelIcon(PixelIcons.chevronRight, null)
     }
     if (open) MetaSpeedSheet(state, m) { open = false }
@@ -318,7 +331,7 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Text("${state.attacker.species.name}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-                Text(metaSpeedText(m) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
+                Text(metaSpeedText(m, state.inputs.trickRoom) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
                 val u = state.usage
                 if (u != null && f != null) SourceLine(u.label, usageSourceText(u.label, f), u.sourceUrl, Modifier.padding(top = Spacing.sm))
             }

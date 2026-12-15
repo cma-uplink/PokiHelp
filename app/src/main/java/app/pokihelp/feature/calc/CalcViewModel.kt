@@ -11,6 +11,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.feature.teams.parseShowdownSet
 import app.pokihelp.feature.teams.formatShowdownSet
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
 import java.io.IOException
@@ -215,10 +216,18 @@ class CalcViewModel(
         val s = _state.value ?: return
         val parsed = parseShowdownSet(text, data)
         val current = if (side == CalcSide.ATTACKER) s.inputs.attacker else s.inputs.defender
-        val next = parsed.slot?.let { calcSideFromSlot(data, it, current) }
-            ?.takeIf { side == CalcSide.DEFENDER || data.speciesById[it.speciesId] in attackers }
+        val slot = parsed.slot
+        val built = slot?.let { calcSideFromSlot(data, it, current) }
+        val next = built?.takeIf { side == CalcSide.DEFENDER || data.speciesById[it.speciesId] in attackers }
         if (next == null) {
-            _messages.trySend(parsed.notes.firstOrNull() ?: "Copy a Showdown set first, then tap Paste")
+            val name = slot?.let { battleSpecies(data, it)?.name }
+            _messages.trySend(
+                when {
+                    slot == null -> parsed.notes.firstOrNull() ?: "Copy a Showdown set first, then tap Paste"
+                    built == null -> "$name can't be used in the calc"
+                    else -> "$name has no attack the calc can work out, so it can't be the attacker"
+                },
+            )
             return
         }
         editSide(side) { next }
