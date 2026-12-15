@@ -1,9 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
@@ -25,6 +21,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.Reason
@@ -61,7 +58,6 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, vm: EditorBrainViewModel) {
     val slot = state.team.slots[index]
@@ -84,7 +80,7 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
                 if (replaced != null) Text("Replaces $replaced", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ReasonList(m.reasons, max = 3)
             }) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+                TypeChipFlow(gap = Spacing.sm, lineGap = Spacing.xs) {
                     Text(move.name, style = t.cardTitle)
                     TypeChip(move.type, size = ChipSize.Sm)
                 }

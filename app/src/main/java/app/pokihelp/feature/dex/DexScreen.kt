@@ -83,6 +83,7 @@ import app.pokihelp.core.designsystem.components.PixelTabRow
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
@@ -294,7 +295,7 @@ fun DexContent(
                             s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
-                            owned = ownedKey(s) in owned,
+                            owned = ownedKey(s) in owned, shortNumbers = true,
                         )
                         DashedDivider()
                     }
@@ -419,7 +420,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
 @Composable
 internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) =
     SheetList(m.name, "Learned by ${learners.size}", learners, onOpen) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TypeChipFlow(gap = 8.dp) {
             TypeChip(m.type, size = ChipSize.Md); MoveCategoryTile(m.category)
             Text(
                 "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",

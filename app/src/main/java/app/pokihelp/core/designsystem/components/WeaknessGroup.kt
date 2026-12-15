@@ -3,8 +3,6 @@ package app.pokihelp.core.designsystem.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -55,10 +53,12 @@ fun multiplierSpoken(multiplier: Double): String = when (multiplier) {
     else -> "${multiplier.toBigDecimal().stripTrailingZeros().toPlainString()} times"
 }
 
+/** What a [WeaknessGroup] takes of its width beside its chips: two 8dp pads, the 48dp pill and a 10dp gap. */
+internal val WEAKNESS_INSET = 74.dp
+
 /** One WeaknessGroup card: 48×32 Departure Mono pill (density pass; was 56×40), label word, type chips. An empty [types] list reads "None". */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second) {
+fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = Modifier, word: String = weaknessLabel(multiplier).second, symbols: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
     val (bg, fg) = when (multiplier) {
@@ -86,8 +86,8 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
-            else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                types.forEach { TypeChip(it, size = ChipSize.Sm) }
+            else TypeChipFlow {
+                types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
             }
         }
     }
