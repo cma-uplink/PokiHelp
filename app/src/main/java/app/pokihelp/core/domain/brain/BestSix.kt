@@ -15,6 +15,8 @@ private const val PLAN_SETTERS = 12
 private const val PLAN_USERS = 30
 /** Plan search: how many of the beam's teams are improved, built and compared. */
 private const val PLAN_FINISHES = 3
+/** How much the best lead's value (0..90) counts between built teams. */
+private const val LEAD_SHARE = 0.1
 
 /** Best 6 (spec 5.10): pool, precompute, shortlist, beam search, one-swap local search, then builds and items. */
 class BestSix(private val brain: DefaultTeamBrain) {
@@ -168,7 +170,7 @@ class BestSix(private val brain: DefaultTeamBrain) {
      */
     private fun best(teams: List<Finished>, judge: PlanJudge?, overall: BestTeam?, needsSetter: Boolean): Finished {
         if (teams.size == 1 && judge == null) return teams[0]
-        fun value(f: Finished) = judge?.total(f.members.map(judge::facts)) ?: f.score.total
+        fun value(f: Finished) = if (judge == null) f.score.total else judge.total(f.members.map(judge::facts)) + LEAD_SHARE * judge.leads(f.members).first().value
         val top = teams.maxBy(::value)
         if (judge == null || overall == null) return top
         val six = overall.slots.map { brain.member(it) ?: return top }

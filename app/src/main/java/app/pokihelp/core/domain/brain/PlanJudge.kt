@@ -27,10 +27,11 @@ class Bout(val value: Double, val damage: Double, val mineUses: Int?, val theirU
  * One member judged for a plan, all numbers from the damage engine. [on]: its bouts with the plan up, [off]: without it.
  * [firstOn], [firstOff]: how many of the meta Pokémon it moves before. [setter]: how well it sets the plan up (0: it doesn't),
  * [gain]: how much it gains from it, [hurt]: how much the plan works against it, [protects]: cover for the setter. All 0..1.
+ * [gainsBy]: what it gains, or null; only Pokémon with one count as gaining.
  */
 class PlanFacts(
     val m: Member, val on: List<Bout>, val off: List<Bout>, val firstOn: Int, val firstOff: Int,
-    val setter: Double, val gain: Double, val hurt: Double, val protects: Double,
+    val setter: Double, val gain: Double, val hurt: Double, val protects: Double, val gainsBy: Gain? = null,
 ) {
     val winsOn get() = on.count { it.value >= 1.0 }
     val winsOff get() = off.count { it.value >= 1.0 }
@@ -43,6 +44,9 @@ class PlanFacts(
 }
 
 private fun List<Double>.averageOrZero() = if (isEmpty()) 0.0 else average()
+
+/** What a plan gives a Pokémon: turn order, damage, or a move that only works (or works at once) with it up. */
+enum class Gain { SPEED, DAMAGE, MOVE }
 
 /** One way a species sets a plan up: an ability it needs, a move it must run, a Mega Stone it must hold. */
 data class SetterWay(val ability: String? = null, val move: String? = null, val stone: String? = null)
@@ -104,7 +108,8 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         val raw = PlanFacts(m, on, off, firstOn, firstOff, 0.0, 0.0, 0.0, 0.0)
         val setter = setterValue(raw)
         val protects = if (m.roles.any { it == Role.FAKE_OUT || it == Role.REDIRECTION }) 0.6 else 0.0
-        return PlanFacts(m, on, off, firstOn, firstOff, setter, gainOf(raw, me), hurtOf(raw, me, setter, protects), protects)
+        val by = gainsBy(raw)
+        return PlanFacts(m, on, off, firstOn, firstOff, setter, if (by == null) 0.0 else gainOf(raw, me), hurtOf(raw, me, setter, protects), protects, by)
     }
 
     private fun share(n: Int) = if (foes.isEmpty()) 0.5 else n.toDouble() / foes.size
@@ -136,6 +141,23 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
             else -> 0.3 // a plain weather move: it costs a turn and the foe moves first
         }
     }
+
+    /** The one thing that makes it gain, biggest first; null when it would do the same without the plan. */
+    private fun gainsBy(f: PlanFacts): Gain? {
+        val w = plan.weather
+        val sooner = f.firstOn - f.firstOff
+        return when {
+            trickRoom || tailwind -> Gain.SPEED.takeIf { f.attacker && sooner * 4 >= foes.size && sooner > 0 }
+            w == null -> null
+            doublesSpeedIn(f.m.ability, weather) && sooner > 0 -> Gain.SPEED
+            f.powerOff > 0 && f.powerOn / f.powerOff >= REAL_GAIN -> Gain.DAMAGE
+            weatherMove(f.m) != null -> Gain.MOVE
+            else -> null
+        }
+    }
+
+    /** A move of [m] that needs this weather: no charge turn, never misses, or works at all. */
+    fun weatherMove(m: Member) = m.moves.firstOrNull { plan.weather != null && (WEATHER_CHARGE_MOVES[it.id] == plan.weather || WEATHER_SURE_MOVES[it.id] == plan.weather) }
 
     private fun gainOf(f: PlanFacts, me: Battler): Double {
         val m = f.m
@@ -234,6 +256,9 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         return points + PLAN_WEIGHT * fitOf(fs, null) / 100 - PLAN_STACK_COST * stacked
     }
 
+    /** The possible leads of a built team, best first. */
+    fun leads(ms: List<Member>): List<PlanLead> = PlanLeads(this, threats, brain.doubles).ranked(ms.map(::facts))
+
     /** Orders candidates before the search: what they do for the plan, then their own strength. */
     fun prior(m: Member): Double = facts(m).run { 2.0 * gain + setter + 0.5 * protects - hurt } + brain.soloValue(m)
 
@@ -292,6 +317,12 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
         }.map { if (it.isMega) it.megaItem else null }
     }
 }
+
+/** Hits this much harder with the weather up: a gain worth naming. */
+const val REAL_GAIN = 1.1
+
+/** Moves that never miss in a weather, or (Aurora Veil) only work in it. */
+private val WEATHER_SURE_MOVES = mapOf("thunder" to FieldKind.RAIN, "hurricane" to FieldKind.RAIN, "blizzard" to FieldKind.SNOW, "auroraveil" to FieldKind.SNOW)
 
 private val DAMAGE_ITEMS = setOf("lifeorb", "expertbelt", "muscleband", "wiseglasses", "weaknesspolicy")
 
