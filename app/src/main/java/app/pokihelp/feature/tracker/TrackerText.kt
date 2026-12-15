@@ -124,7 +124,7 @@ data class FirstRead(val who: String, val percent: String, val word: String)
 fun firstRead(theyFirst: Double): FirstRead {
     val mine = 1 - theyFirst
     return when {
-        pct(mine) == "50%" -> FirstRead("Even", "50%", "maybe")
+        pct(mine) == "50%" -> FirstRead("Even", "50%", "")
         mine > 0.5 -> FirstRead("You first", pct(mine), sureWord(mine))
         else -> FirstRead("Foe first", pct(theyFirst), sureWord(theyFirst))
     }
@@ -152,7 +152,10 @@ fun fieldName(k: FieldKey, value: String): String {
 /** "Sun 4 · Your Tailwind 3 turns left"; each effect stays whole when the line wraps. */
 fun fieldSummary(read: TrackerRead): String =
     if (read.field.isEmpty()) "No field effects"
-    else read.field.keys.sortedBy { it.ordinal }.joinToString(" · ") { "${fieldName(it, read.field.getValue(it).value)} ${read.turnsLeft(it)}".replace(' ', NBSP) } + " turns left"
+    else read.field.keys.sortedBy { it.ordinal }.let { keys ->
+        keys.joinToString(" · ") { "${fieldName(it, read.field.getValue(it).value)} ${read.turnsLeft(it)}".replace(' ', NBSP) } +
+            if (keys.all { read.turnsLeft(it) == 1 }) " turn left" else " turns left"
+    }
 
 /** "Garchomp: Rock Slide · Incineroar: Fake Out → Floette". [mine]/[theirs]: names by position, [bench]: names by bench index. */
 fun actionsLine(data: GameData, actions: List<Action>, mine: List<String>, theirs: List<String>, bench: List<String>): String =
@@ -171,7 +174,19 @@ fun narrowSpeed(r: SpeedRange?): SpeedRange? = r?.takeIf { it.max - it.min < 40 
 fun observedSpeed(read: TrackerRead, j: Int, r: SpeedRange?): SpeedRange? = narrowSpeed(r)?.takeIf { read.speedEvidence.getOrNull(j) == true }
 
 /** What the live numbers leave out about the Pokémon out, one line each: every status but paralysis, which counts. */
-fun statusWarnings(data: GameData, s: TrackerSession, read: TrackerRead): List<String> = emptyList()
+fun statusWarnings(data: GameData, s: TrackerSession, read: TrackerRead): List<String> =
+    listOf(false to read.theirs, true to read.mine).flatMap { (mine, list) ->
+        list.withIndex().filter { it.value.active }.sortedBy { it.value.position }.mapNotNull { (i, m) ->
+            val effect = when (m.status) {
+                Status.NONE, Status.PARALYSIS -> return@mapNotNull null
+                Status.SLEEP, Status.FREEZE -> "these numbers assume it can move"
+                Status.POISON, Status.TOXIC -> "these numbers leave out the HP it loses each turn"
+                Status.BURN -> "these numbers leave out its halved physical hits and the HP it loses each turn"
+            }
+            val id = m.megaForm ?: if (mine) s.slots[i].speciesId else s.oppPreview[i]
+            "${if (mine) "Your" else "Their"} ${name(data, id)} is ${m.status.label.lowercase()}: $effect."
+        }
+    }
 
 /** Said when there is no usage for the format. Null while the file may still be loading ([waited] = long enough). */
 fun noUsageNote(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean, waited: Boolean): String? =

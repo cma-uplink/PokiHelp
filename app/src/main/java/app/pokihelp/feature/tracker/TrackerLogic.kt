@@ -312,11 +312,16 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
  * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
  * [event] is what "Log hit" logs, with no HP for a target left unset.
  */
-data class HitEntry(val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false) {
-    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)))
-    /** [delta] from the chosen value, or from [now] when nothing is chosen yet. */
-    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (hp[target] ?: now) + delta, max)
-    /** The field as typed. */
-    fun type(target: Ref, value: Int?): HitEntry = if (value == null) this else copy(hp = hp + (target to value))
-    fun event(missed: Boolean = false) = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed)
+data class HitEntry(
+    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false,
+    /** Numbers in the fields, not chosen yet (a "1" on the way to "100" or from deleting it); they count only when logged. */
+    val typed: Map<Ref, Int> = emptyMap(),
+) {
+    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), typed = typed - target)
+    /** [delta] from the typed or chosen value, or from [now] when there is neither. */
+    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (typed[target] ?: hp[target] ?: now) + delta, max)
+    /** The field as typed; null = emptied, which logs nothing for it. */
+    fun type(target: Ref, value: Int?): HitEntry = copy(hp = hp - target, typed = if (value == null) typed - target else typed + (target to value))
+    fun event(missed: Boolean = false) =
+        LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] ?: typed[it] }, crit = crit, missed = missed)
 }

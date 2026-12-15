@@ -16,6 +16,7 @@ import app.pokihelp.core.domain.pro.TAILWIND
 import app.pokihelp.core.domain.pro.THUNDER_WAVE
 import app.pokihelp.core.domain.pro.TRICK_ROOM
 import app.pokihelp.core.domain.pro.TurnIdea
+import app.pokihelp.core.domain.pro.cappedChance
 import app.pokihelp.core.domain.pro.mySide
 import app.pokihelp.core.domain.pro.mySpeed
 import app.pokihelp.core.domain.pro.theirSpeed
@@ -61,6 +62,9 @@ fun riskOf(lossChance: Double): Risk = when {
 
 private fun pct(p: Double) = "${(p * 100).roundToInt()}%"
 
+/** A KO or faint chance from a foe's top sets, worded by [cappedChance]: "62%", ">90%" or "likely". */
+private fun chance(p: Double, share: Double) = cappedChance(p, share) ?: pct(p)
+
 private enum class Kind { ATTACK, SPREAD, PROTECT, FAKE_OUT, SPEED, STATUS, SWITCH }
 
 /** One choice for one of my active Pokémon. [target]: a foe position; [bench]: an index into the view's bench. */
@@ -77,6 +81,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private val mine = ctx.me.filterNotNull()
     private val foes = ctx.foes.filterNotNull()
     private val actions: List<FoeAction> = foeActions(ctx, checkCancel)
+    /** The smallest part of a foe's belief its top sets cover. */
+    private val share = foes.minOfOrNull { it.share } ?: 1.0
     private val dists = IdentityHashMap<MoveDamage, Attack>()
     private fun dist(d: MoveDamage) = dists.getOrPut(d) { useDist(d) }
     private fun name(id: String?) = id?.let { data.speciesById[it]?.name ?: it } ?: "?"
@@ -216,7 +222,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         v.score -= penalty
         if (loss >= LOW_RISK_BELOW) riskLine(plan, land, loss, penalty)?.let { v.lines += it }
         val reasons = v.lines.distinctBy { it.key }.withIndex().sortedWith(compareBy({ -kotlin.math.abs(it.value.points) }, { it.index })).take(3).map { it.value }
-        return TurnIdea(plan.map { it.action }, v.score, riskOf(loss), loss, reasons)
+        return TurnIdea(plan.map { it.action }, v.score, riskOf(loss), loss, reasons, share)
     }
 
     /** 1 when my Fake Out can make [f] flinch (it hits, no Inner Focus), else the chance it has no Inner Focus; 0 when immune. */
@@ -272,17 +278,17 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
                 } else {
                     val name = h.c.move!!.name
                     val text = if (foe.sets.all { ctx.mine(h.c.me, h.c.move, it).effectiveness == 0.0 }) "$name does nothing to ${foeName(foe)}"
-                    else if (solo[i] >= 0.05) "$name on ${foeName(foe)}: ${pct(solo[i])} to KO"
+                    else if (solo[i] >= 0.05) "$name on ${foeName(foe)}: ${chance(solo[i], foe.share)} to KO"
                     else "$name on ${foeName(foe)}: about ${(prog * foe.mon.hpPercent).roundToInt()}% damage"
                     v.lines += Reason("advisor:hit:${h.c.me.pos}:${foe.pos}", text, points, if (points > 0.0) Tone.GOOD else Tone.WARN)
                 }
             }
             if (on.map { it.c.me }.distinct().size > 1 && together > (solo.maxOrNull() ?: 0.0) + 0.05) {
-                v.lines += Reason("advisor:double:${foe.pos}", "Double into ${foeName(foe)}: ${pct(together)} KO together", koValue, Tone.GOOD)
+                v.lines += Reason("advisor:double:${foe.pos}", "Double into ${foeName(foe)}: ${chance(together, foe.share)} KO together", koValue, Tone.GOOD)
             }
         }
         spreadBest.forEach { (c, t) ->
-            val text = if (t.second >= 0.05) "${c.move!!.name} hits both: ${pct(t.second)} to KO ${foeName(t.first)}" else "${c.move!!.name} hits both foes"
+            val text = if (t.second >= 0.05) "${c.move!!.name} hits both: ${chance(t.second, t.first.share)} to KO ${foeName(t.first)}" else "${c.move!!.name} hits both foes"
             v.lines += Reason("advisor:spread:${c.me.pos}", text, t.third, Tone.GOOD)
         }
     }
@@ -313,7 +319,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         var value = W_PROTECT * faint + if (partnerKo >= PARTNER_KO) W_PROTECT_PARTNER else 0.0
         if (m.mon.protectedLastTurn) value /= 3.0
         v.score += value
-        val text = if (faint >= 0.2) "${c.move!!.name}: ${myName(m)} is ${pct(faint)} likely to faint first" else "${c.move!!.name}: ${myName(m)} is safe this turn"
+        val text = if (faint >= 0.2) "${c.move!!.name}: ${myName(m)} is ${chance(faint, share).let { if (it == "likely") it else "$it likely" }} to faint first" else "${c.move!!.name}: ${myName(m)} is safe this turn"
         v.lines += Reason("advisor:protect:${m.pos}", text, value, Tone.GOOD)
     }
 
@@ -397,8 +403,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         }
         val (a, m, fk) = best ?: return null
         // "can KO" only when it is likely; otherwise the chance is named as small.
-        val threat = if (fk.second >= LIKELY_KO) "can KO ${myName(m)} (${pct(fk.second)})" else "has a small chance (${pct(fk.second)}) to KO ${myName(m)}"
-        val text = if (fk.first >= 0.5) "Risky: ${foeName(a.foe)} is likely faster (${pct(fk.first)}) and $threat" else "Risky: ${foeName(a.foe)} $threat"
+        val threat = if (fk.second >= LIKELY_KO) "can KO ${myName(m)} (${chance(fk.second, a.foe.share)})" else "has a small chance (${pct(fk.second)}) to KO ${myName(m)}"
+        val text = if (fk.first >= 0.5) "Risky: ${foeName(a.foe)} is likely faster (${chance(fk.first, a.foe.share)}) and $threat" else "Risky: ${foeName(a.foe)} $threat"
         return Reason("advisor:risk", text, -penalty, if (riskOf(loss) == Risk.HIGH) Tone.BAD else Tone.WARN)
     }
 

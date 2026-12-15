@@ -90,11 +90,12 @@ import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.megaTypesByItem
 import kotlin.math.roundToInt
 
 /** Mega forms [speciesId] can take in this data (not upcoming ones). */
-internal fun megaForms(data: GameData, speciesId: String): List<Species> = data.species.filter { it.isMega && it.baseSpecies == speciesId && !it.isUpcoming }
+internal fun megaForms(data: GameData, speciesId: String): List<Species> = data.species.filter { it.isMega && !it.isUpcoming && megaTeamForm(data, it) == speciesId }
 
 /** The grid's places, theirs first, by position: which side, and who is there (null = nobody). */
 private fun gridRefs(st: TrackerState): List<Pair<Boolean, Ref?>> {

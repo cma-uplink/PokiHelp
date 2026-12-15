@@ -137,8 +137,8 @@ class TrackerViewModel(
     private var lastTurnTap = Long.MIN_VALUE / 2
     /** The app's format, kept current so ending a battle starts the next one in it. */
     private var formatNow = BattleFormat.DOUBLES
-    /** A 0 typed in a card's HP field, not logged yet: it may be the start of another number. */
-    private var typedZero: Ref? = null
+    /** A number in a Pokémon's HP field, not logged yet: it may be on the way to another number (null = emptied). */
+    private var typed: Pair<Ref, Int?>? = null
     /** An unreadable stored battle is kept until the user starts a new one (or ends it). */
     private var keepUnreadable = false
     @Volatile private var lastEngine: BattleEngine? = null
@@ -314,7 +314,7 @@ class TrackerViewModel(
         resumePrompt.value = false
         ideasOpen.value = false
         dropUnreadable()
-        typedZero = null
+        typed = null
         setSession(fresh(formatNow))
         persist(clear = true)
     }
@@ -393,29 +393,28 @@ class TrackerViewModel(
 
     /** HP set to a value (a chip, a stepper); repeated edits on one Pokémon are one log. */
     fun setHp(ref: Ref, hp: Int) {
-        if (typedZero == ref) typedZero = null // replaced by this value
+        if (typed?.first == ref) typed = null // replaced by this value
         log(LoggedEvent.Hp(ref, hp))
     }
-    /** A card's HP field as it is typed ([hp] null = emptied). A 0 waits for [commitTyped], so "05" never faints it on the way. */
+    /**
+     * A Pokémon's HP field as it is typed ([hp] null = emptied). The number waits for [commitTyped], so "100" never passes through
+     * 1% and "05" never faints it on the way; an emptied field logs nothing.
+     */
     fun typeHp(ref: Ref, hp: Int?) {
-        if (hp == 0) {
-            if (typedZero != ref) commitTyped()
-            typedZero = ref
-            return
-        }
-        if (typedZero == ref) typedZero = null
-        if (hp != null && hp != monOf(ref)?.hp) setHp(ref, hp)
+        if (typed != null && typed?.first != ref) commitTyped()
+        typed = ref to hp
     }
-    /** Logs a typed 0 as a faint: when the field loses focus, and before any other log, turn or save. */
+    /** Logs the number in the field: when it loses focus or the sheet closes, the app stops, and before any other log, turn or save. */
     fun commitTyped() {
-        val ref = typedZero ?: return
-        typedZero = null
-        edit { it.log(LoggedEvent.Hp(ref, 0)) }
+        val (ref, hp) = typed ?: return
+        typed = null
+        if (hp != null && hp != monOf(ref)?.hp) edit { it.log(LoggedEvent.Hp(ref, hp)) }
     }
-    /** A stepper: [delta] applied to the latest HP, so quick taps all count. */
+    /** A stepper: [delta] applied to the number in the field, else the latest HP, so quick taps all count. */
     fun stepHp(ref: Ref, delta: Int) {
         val m = monOf(ref) ?: return
-        setHp(ref, (m.hp + delta).coerceIn(0, m.maxHp))
+        val from = typed?.takeIf { it.first == ref }?.second ?: m.hp
+        setHp(ref, (from + delta).coerceIn(0, m.maxHp))
     }
     fun stepStage(ref: Ref, stat: String, delta: Int) {
         val m = monOf(ref) ?: return

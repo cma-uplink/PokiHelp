@@ -99,7 +99,15 @@ private const val NEAR_SURE = 0.9
  * read as certain: ">90%" when it holds even if every other set survives, else "likely". Null: say the percent itself.
  * The one rule for the live calcs and the turn ideas.
  */
-fun cappedChance(p: Double, share: Double): String? = null
+fun cappedChance(p: Double, share: Double): String? = when {
+    share >= ALL_SETS || pct100(p) < NEAR_SURE -> null
+    // The rest of the belief may all survive: p * share is what is sure.
+    p * share >= NEAR_SURE -> ">90%"
+    else -> "likely"
+}
+
+/** [p] as the screen rounds it, so 0.895 counts as 90%. */
+private fun pct100(p: Double) = Math.round(p * 100) / 100.0
 data class LiveMatchup(val mine: Int, val theirs: Int, val myBest: LiveHit?, val theirBest: LiveHit?, val theyFirstChance: Double)
 
 data class TheirMon(val speciesId: String, val belief: Belief, val hpPercent: Double, val state: TheirSpeedState,
