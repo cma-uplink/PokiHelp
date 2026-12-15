@@ -1,13 +1,16 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.RealData
-import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.data.meta.MetaFixtures.format
+import app.pokihelp.core.data.meta.MetaFixtures.mon
+import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.domain.Stat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -18,19 +21,18 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val data = RealData.data
-    private val samples = SampleRepository { File("src/main/assets/sample/$it").readText() }.pokemon()
+    private val meta = MutableStateFlow(DetailMeta(true, usageFile(doubles = format(mon("garchomp", 1, 0.187))), null))
     private val favorites = MutableStateFlow<Set<String>>(emptySet())
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
-    private fun vm(id: String = "garchomp") = DetailViewModel(data, id, samples, favorites, { sid, on ->
+    private fun vm(id: String = "garchomp") = DetailViewModel(data, id, meta, favorites, { sid, on ->
         favorites.value = if (on) favorites.value + sid else favorites.value - sid
     })
 
@@ -121,10 +123,35 @@ class DetailViewModelTest {
         assertFalse(vm("ditto").state.value.canOpenInCalc) // no damaging move
     }
 
-    @Test fun usageSampleOnlyForBaseGarchomp() {
-        assertEquals(18.7, vm("garchomp").state.value.usage!!.ladderUsage, 0.0)
-        assertNull(vm("garchompmega").state.value.usage)
-        assertNull(vm("incineroar").state.value.usage)
+    @Test fun usageFollowsTheMetaFilesAndTheFormat() = runTest(dispatcher) {
+        val vm = vm("garchomp")
+        assertTrue(vm.state.value.usageLoading) // nothing read yet
+        runCurrent()
+        assertFalse(vm.state.value.usageLoading)
+        assertEquals(0.187, vm.state.value.usage!!.entry!!.usage, 0.0)
+        meta.value = meta.value.copy(doubles = false)
+        runCurrent()
+        assertNull(vm.state.value.usage) // the file has no Singles numbers
+        assertNull(vm("incineroar").also { runCurrent() }.state.value.usage)
+    }
+
+    @Test fun aColdStartShowsTheSkeletonNotNoData() = runTest(dispatcher) {
+        meta.value = DetailMeta(true, null, null) // the repository hasn't loaded yet
+        val vm = vm("garchomp")
+        runCurrent()
+        assertTrue(vm.state.value.usageLoading)
+        meta.value = DetailMeta(true, usageFile(doubles = format(mon("garchomp", 1, 0.187))), null)
+        runCurrent()
+        assertFalse(vm.state.value.usageLoading)
+        meta.value = DetailMeta(true, null, null)
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertFalse(vm.state.value.usageLoading) // after the grace, no file is a real "no data"
+    }
+
+    @Test fun opensOnTheRequestedTab() {
+        val vm = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> }, initialTab = DetailTab.USAGE)
+        assertEquals(DetailTab.USAGE, vm.state.value.inputs.tab)
     }
 
     @Test fun upcomingMegaWithoutMoves() {
@@ -136,7 +163,7 @@ class DetailViewModelTest {
 
     @Test fun openingWritesTheOpenedIdToRecents() = runTest(dispatcher) {
         val opened = mutableListOf<String>()
-        DetailViewModel(data, "garchompmega", samples, favorites, { _, _ -> }, addRecent = { opened += it })
+        DetailViewModel(data, "garchompmega", meta, favorites, { _, _ -> }, addRecent = { opened += it })
         runCurrent()
         assertEquals(listOf("garchompmega"), opened) // the id as opened, form included
     }

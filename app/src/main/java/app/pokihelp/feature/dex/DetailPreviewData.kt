@@ -8,8 +8,12 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.PokemonSample
-import app.pokihelp.core.data.sample.SampleBuild
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.SpreadShare
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.domain.Stat
 
 // Previews only; every value is copied from the bundled data. Unit tests use the real data.
@@ -65,8 +69,23 @@ internal val previewDetailData = GameData(
     ),
 )
 
-internal val previewSamples = listOf(
-    PokemonSample("garchomp", "Reg M-D", 18.7, 54.6, 48.8, SampleBuild("lifeorb", "roughskin", listOf("dragonclaw", "rockslide", "stompingtantrum", "protect"))),
+/** Labelled "Sample": previews must not look like real numbers. */
+internal val previewMeta = DetailMeta(
+    doubles = true,
+    usage = UsageFile(
+        1, 0, "2026-12-15T09:00:00Z", SAMPLE_LABEL, "Sample usage for previews", "",
+        doubles = UsageFormat(
+            "gen9championsvgc2026regmd", "Reg M-D", "2026-11", 1630, 1000, listOf("2026-09", "2026-10", "2026-11"),
+            pokemon = listOf(
+                UsageMon(
+                    "garchomp", 1, 0.187, prevUsage = 0.16, lead = 0.05, trend = listOf(0.12, 0.16, 0.187),
+                    abilities = listOf(Share("roughskin", 0.9), Share("sandveil", 0.1)), items = listOf(Share("lifeorb", 0.6)),
+                    moves = listOf(Share("dragonclaw", 0.9), Share("rockslide", 0.8), Share("stompingtantrum", 0.7), Share("protect", 0.6)),
+                    spreads = listOf(SpreadShare("Jolly:2/32/0/0/0/32", 0.5)), teammates = listOf(Share("garchompmega", 0.0)), otherItems = 0.4,
+                ),
+            ),
+        ),
+    ),
 )
 
 internal fun previewDetailState(
@@ -76,6 +95,6 @@ internal fun previewDetailState(
     sp: Stats = Stats.ZERO,
     plus: Stat? = null,
 ): DetailUiState = buildDetail(
-    DetailInputs(id, shiny = shiny, tab = tab, sp = sp, plus = plus), previewDetailData, previewSamples,
+    DetailInputs(id, shiny = shiny, tab = tab, sp = sp, plus = plus), previewDetailData, previewMeta,
     favorites = setOf("garchomp"), calcAttackers = setOf("garchomp", "garchompmega"),
 )
