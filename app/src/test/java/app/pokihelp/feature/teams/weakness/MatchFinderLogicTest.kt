@@ -95,8 +95,44 @@ class MatchFinderLogicTest {
     @Test fun sentenceBlanksReadNaturally() {
         assertEquals("pick types", typesPhrase(emptyList()))
         assertEquals("Ground", typesPhrase(listOf("Ground")))
-        assertEquals("Fire and Water", typesPhrase(listOf("Fire", "Water")))
-        assertEquals("Fire, Water and Ice", typesPhrase(listOf("Fire", "Water", "Ice")))
+        assertEquals("Fire, Water", typesPhrase(listOf("Fire", "Water"))) // the sentence puts "all of:" before it
+        assertEquals("Fire, Water, Ice", typesPhrase(listOf("Fire", "Water", "Ice")))
         assertEquals(listOf("resist", "are immune to", "are weak to"), FinderMode.entries.map { it.phrase })
+    }
+
+    @Test fun routeTypesAreCappedAtTheSentenceLimit() {
+        val six = listOf("Fire", "Water", "Grass", "Ice", "Rock", "Steel")
+        assertEquals(six.take(FINDER_MAX_TYPES), initialChoice(six, null, null).selected)
+        assertEquals(listOf("Fire"), initialChoice(six, "resist", "t1").selected)
+    }
+
+    @Test fun oddAbilityProductsSnapToTheNearestGroup() {
+        assertEquals(0.25, snapMultiplier(0.125), 0.0) // Heatproof on a Fire resist: never "immune"
+        assertEquals(2.0, snapMultiplier(2.5), 0.0) // Dry Skin on a Fire weakness
+        assertEquals(4.0, snapMultiplier(5.0), 0.0)
+        assertEquals(4.0, snapMultiplier(8.0), 0.0) // Fluffy on a ×4
+        assertEquals(0.0, snapMultiplier(0.0), 0.0)
+        listOf(0.25, 0.5, 1.0, 2.0, 4.0).forEach { assertEquals(it, snapMultiplier(it), 0.0) }
+        val sp = roster.first()
+        val row = FinderRow(sp, listOf("Fire" to 0.125), "Heatproof", false, setOf("Fire"))
+        assertEquals(0.25, matchStrength(row, FinderMode.RESIST), 0.0)
+        assertEquals("Heatproof: resists Fire ×¼", finderReason(row))
+        assertEquals(listOf(0.25), groupFinderRows(listOf(row), FinderMode.RESIST).map { it.multiplier })
+    }
+
+    @Test fun wonderGuardLetsOnlySuperEffectiveHitsLand() {
+        assertEquals(0.0, app.pokihelp.feature.teams.abilityTypeModifier("wonderguard", "Normal", 0.0)!!, 0.0)
+        assertEquals(0.0, app.pokihelp.feature.teams.abilityTypeModifier("wonderguard", "Water", 0.5)!!, 0.0)
+        assertEquals(0.0, app.pokihelp.feature.teams.abilityTypeModifier("wonderguard", "Bug", 1.0)!!, 0.0)
+        assertNull(app.pokihelp.feature.teams.abilityTypeModifier("wonderguard", "Fire", 2.0))
+        assertNull("not counted without the hit's multiplier", app.pokihelp.feature.teams.abilityTypeModifier("wonderguard", "Fire"))
+        val shedinja = app.pokihelp.feature.teams.Defender(listOf("Bug", "Ghost"), app.pokihelp.core.data.Ability("wonderguard", "Wonder Guard", ""))
+        val cov = app.pokihelp.feature.teams.teamDefense(data.typeChart, listOf(shedinja)).associateBy { it.type }
+        assertEquals(1, cov.getValue("Fire").weak)
+        assertEquals(1, cov.getValue("Rock").weak)
+        assertEquals(1, cov.getValue("Water").immune)
+        assertEquals(1, cov.getValue("Normal").immune)
+        assertEquals(listOf("Wonder Guard"), cov.getValue("Water").immuneBy)
+        assertEquals(5, cov.values.count { it.weak == 1 }) // Fire, Flying, Rock, Ghost, Dark
     }
 }

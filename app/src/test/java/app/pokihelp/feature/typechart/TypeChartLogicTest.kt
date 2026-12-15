@@ -60,4 +60,18 @@ class TypeChartLogicTest {
         assertEquals(2, gridColumns(200f, 120f, 8f)) // nothing fits: still two
         assertEquals(9, gridColumns(1000f, 90f, 8f))
     }
+
+    @Test fun traceReadoutAndRowSpeech() {
+        val fire = app.pokihelp.core.domain.ALL_TYPES.indexOf("Fire")
+        val grass = app.pokihelp.core.domain.ALL_TYPES.indexOf("Grass")
+        assertEquals("Fire hits Grass ×2: super effective", traceText(chart, fire, grass))
+        assertEquals("Fire hits Fire ×½: not very effective", traceText(chart, fire, fire))
+        assertEquals(rowSummary(chart, "Fire"), traceText(chart, fire, -1))
+        assertEquals(columnSummary(chart, "Grass"), traceText(chart, -1, grass))
+        assertEquals("Tap a cell to trace it", traceText(chart, -1, -1))
+        assertEquals(
+            "Normal attacking. Not very effective on Rock, Steel. No effect on Ghost. Others neutral.",
+            rowSpoken(chart, "Normal"),
+        )
+    }
 }

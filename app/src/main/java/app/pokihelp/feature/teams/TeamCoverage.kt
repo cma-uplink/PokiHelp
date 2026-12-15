@@ -34,24 +34,26 @@ fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots
 
 /**
  * The factor [abilityId] puts on [attackType] hits (Showdown), or null when it changes nothing. Filter and Solid Rock only
- * soften super-effective hits, so they stay weak; items (Air Balloon pops after one hit) are not counted.
+ * soften super-effective hits, so they stay weak; items (Air Balloon pops after one hit) are not counted. Wonder Guard (only
+ * super-effective hits land) needs the hit's [typeMultiplier]; callers that don't pass it don't count Wonder Guard.
  */
-fun abilityTypeModifier(abilityId: String?, attackType: String): Double? = when (abilityId to attackType) {
-    "levitate" to "Ground", "eelevate" to "Ground", "eartheater" to "Ground",
-    "voltabsorb" to "Electric", "lightningrod" to "Electric", "motordrive" to "Electric",
-    "waterabsorb" to "Water", "stormdrain" to "Water", "dryskin" to "Water",
-    "flashfire" to "Fire", "wellbakedbody" to "Fire", "sapsipper" to "Grass" -> 0.0
-    "thickfat" to "Fire", "thickfat" to "Ice", "heatproof" to "Fire", "waterbubble" to "Fire", "purifyingsalt" to "Ghost" -> 0.5
-    "fluffy" to "Fire" -> 2.0
-    "dryskin" to "Fire" -> 1.25
-    else -> null
-}
+fun abilityTypeModifier(abilityId: String?, attackType: String, typeMultiplier: Double? = null): Double? =
+    if (abilityId == "wonderguard") typeMultiplier?.let { if (it > 1.0) null else 0.0 } else when (abilityId to attackType) {
+        "levitate" to "Ground", "eelevate" to "Ground", "eartheater" to "Ground",
+        "voltabsorb" to "Electric", "lightningrod" to "Electric", "motordrive" to "Electric",
+        "waterabsorb" to "Water", "stormdrain" to "Water", "dryskin" to "Water",
+        "flashfire" to "Fire", "wellbakedbody" to "Fire", "sapsipper" to "Grass" -> 0.0
+        "thickfat" to "Fire", "thickfat" to "Ice", "heatproof" to "Fire", "waterbubble" to "Fire", "purifyingsalt" to "Ghost" -> 0.5
+        "fluffy" to "Fire" -> 2.0
+        "dryskin" to "Fire" -> 1.25
+        else -> null
+    }
 
 /** Team defense by attacking type in [sortedForGrid] order, counting types and abilities (Levitate), not items (Air Balloon). */
 fun teamDefense(chart: TypeChart, members: List<Defender>): List<TypeCoverage> =
     sortedForGrid(ALL_TYPES.map { attacking ->
         val byType = members.map { multiplier(chart, attacking, it.types) }
-        val mod = members.map { abilityTypeModifier(it.ability?.id, attacking) ?: 1.0 }
+        val mod = members.mapIndexed { i, d -> abilityTypeModifier(d.ability?.id, attacking, byType[i]) ?: 1.0 }
         val m = byType.zip(mod) { t, a -> t * a }
         val immuneBy = members.indices.filter { byType[it] > 0.0 && mod[it] == 0.0 }.mapNotNull { members[it].ability?.name }.distinct()
         TypeCoverage(attacking, m.count { it > 1.0 }, m.count { it > 0.0 && it < 1.0 }, m.count { it == 0.0 }, immuneBy)

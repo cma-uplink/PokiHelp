@@ -54,3 +54,17 @@ fun columnSummary(chart: TypeChart, type: String): String =
 /** Most picker columns (9, 6, 5, 4, 3, else 2) whose [tile]-wide tiles and [gap]s fit in [width]: a type name is never cut. */
 fun gridColumns(width: Float, tile: Float, gap: Float): Int =
     listOf(9, 6, 5, 4, 3).firstOrNull { it * tile + (it - 1) * gap <= width } ?: 2
+
+/** The trace readout in full (the strip shows one line of it; TalkBack reads all): a cell, a row or column summary, or the hint. */
+fun traceText(chart: TypeChart, row: Int, col: Int): String = when {
+    row >= 0 && col >= 0 -> multiplier(chart, ALL_TYPES[row], listOf(ALL_TYPES[col])).let { m ->
+        "${ALL_TYPES[row]} hits ${ALL_TYPES[col]} ${timesText(m)}: ${attackWord(m).lowercase()}"
+    }
+    row >= 0 -> rowSummary(chart, ALL_TYPES[row])
+    col >= 0 -> columnSummary(chart, ALL_TYPES[col])
+    else -> "Tap a cell to trace it"
+}
+
+/** What TalkBack reads for a whole matrix row, in place of its 18 cells. */
+fun rowSpoken(chart: TypeChart, type: String): String =
+    "$type attacking. " + attackingGroups(chart, type).joinToString(" ") { (m, ts) -> "${attackWord(m)} on ${ts.joinToString(", ")}." } + " Others neutral."

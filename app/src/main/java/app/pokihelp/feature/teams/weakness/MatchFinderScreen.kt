@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,7 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.components.toggleType
 import app.pokihelp.core.designsystem.pokiType
@@ -95,7 +97,7 @@ data class FinderUi(val choice: FinderChoice, val problems: List<String>, val gr
  */
 fun initialChoice(types: List<String>, mode: String?, teamId: String?): FinderChoice {
     val known = knownTypes(types)
-    return FinderChoice(FinderMode.parse(mode), if (teamId != null) known.take(1) else known)
+    return FinderChoice(FinderMode.parse(mode), known.take(if (teamId != null) 1 else FINDER_MAX_TYPES))
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,7 +135,12 @@ fun MatchFinderScreen(data: GameData, types: List<String>, mode: String?, teamId
         },
     )
     val state by vm.state.collectAsStateWithLifecycle()
-    state?.let { MatchFinderContent(it, vm, onOpenPokemon) }
+    state?.let { MatchFinderContent(it, vm, onOpenPokemon) } ?: Column(
+        Modifier.fillMaxSize().padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        SkeletonBlock(Modifier.fillMaxWidth().height(120.dp))
+        repeat(4) { SkeletonBlock(Modifier.fillMaxWidth().height(Dense.spriteRowMin)) }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -147,10 +154,11 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
+        // No top padding: sticky group headers pin at the very top, so no strip of rows shows above them.
+        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
     ) {
         item(key = "ask") {
-            PixelCard(Modifier.padding(bottom = Spacing.md)) {
+            PixelCard(Modifier.padding(top = Spacing.md, bottom = Spacing.md)) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // One word per item, so the sentence wraps like text around the two blanks.
                     FlowRow(
@@ -164,7 +172,9 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                             )
                         }
                         Blank(c.mode.phrase, "Show Pokémon that: ${c.mode.phrase}. Change") { modeSheet = true }
-                        Blank(typesPhrase(c.selected), "Types: ${typesPhrase(c.selected)}. Change") { picker = true }
+                        // "all of:" says a Pokémon must match every picked type.
+                        if (c.selected.size > 1) listOf("all", "of:").forEach { w -> Text(w, Modifier.clearAndSetSemantics {}, style = t.bodyLarge) }
+                        Blank(typesPhrase(c.selected), (if (c.selected.size > 1) "All of: " else "Types: ") + "${typesPhrase(c.selected)}. Change") { picker = true }
                     }
                     HelpButton(MatchFinderHelp)
                 }
@@ -192,9 +202,9 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
             items(g.rows, key = { it.species.id }) { r ->
                 Column {
                     PokemonListRow(r.species.num, r.species.name, r.species.types, r.species.spriteId, onClick = { onOpenPokemon(r.species.id) }, owned = r.owned)
-                    // Under the text column (40dp sprite + 10dp gap), so it reads as part of the row.
+                    // Under the text column (sprite + the row's 10dp gap), so it reads as part of the row.
                     Row(
-                        Modifier.padding(start = 50.dp, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
+                        Modifier.padding(start = Dense.listSprite + Spacing.md, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         MultiplierBadge(matchStrength(r, c.mode), small = true)

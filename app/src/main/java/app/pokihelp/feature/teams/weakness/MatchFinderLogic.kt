@@ -7,6 +7,9 @@ import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.abilityTypeModifier
+import kotlin.math.log2
+import kotlin.math.pow
+import kotlin.math.round
 
 /** The finder's modes; [arg] is the route's `mode` value; [phrase] fills the sentence "Show Pokémon that [phrase] …". */
 enum class FinderMode(val arg: String, val phrase: String, val detail: String) {
@@ -33,12 +36,8 @@ const val FINDER_MAX_TYPES = 4
 fun knownTypes(types: List<String>): List<String> =
     types.mapNotNull { t -> ALL_TYPES.firstOrNull { it.equals(t.trim(), ignoreCase = true) } }.distinct()
 
-/** The types blank: "Ground", "Fire and Water", "Fire, Water and Ice"; nothing picked: "pick types". */
-fun typesPhrase(types: List<String>): String = when (types.size) {
-    0 -> "pick types"
-    1 -> types[0]
-    else -> types.dropLast(1).joinToString(", ") + " and " + types.last()
-}
+/** The types blank: "Ground", "Fire, Water" (the sentence puts "all of:" before two or more); nothing picked: "pick types". */
+fun typesPhrase(types: List<String>): String = if (types.isEmpty()) "pick types" else types.joinToString(", ")
 
 /**
  * One match: the multiplier from each selected type, the ability's name when the match needs it, and the types whose
@@ -52,9 +51,12 @@ data class FinderRow(
 /** One result group: every row whose deciding multiplier is [multiplier]. */
 data class FinderGroup(val multiplier: Double, val rows: List<FinderRow>)
 
-/** The multiplier that decides how well a row matches: its weakest resist, or its mildest weakness. */
+/** An odd ability product (Dry Skin's ×2.5, Heatproof's ×⅛) as the nearest standard step: ×0, ¼, ½, 1, 2 or 4. */
+fun snapMultiplier(m: Double): Double = if (m <= 0.0) 0.0 else 2.0.pow(round(log2(m)).coerceIn(-2.0, 2.0))
+
+/** The multiplier that decides how well a row matches: its weakest resist, or its mildest weakness (snapped to a standard step). */
 fun matchStrength(row: FinderRow, mode: FinderMode): Double =
-    if (mode == FinderMode.WEAK) row.multipliers.minOf { it.second } else row.multipliers.maxOf { it.second }
+    snapMultiplier(if (mode == FinderMode.WEAK) row.multipliers.minOf { it.second } else row.multipliers.maxOf { it.second })
 
 /** Rows grouped by [matchStrength], best match first (immune, ¼, ½; or ×4, ×2); rows keep their order inside a group. */
 fun groupFinderRows(rows: List<FinderRow>, mode: FinderMode): List<FinderGroup> =
@@ -71,11 +73,13 @@ fun groupTitle(m: Double): String = when {
     else -> "Very weak"
 }
 
-private fun phrase(type: String, m: Double): String = when {
-    m == 0.0 -> "immune to $type"
-    m < 1.0 -> "resists $type ${timesText(m)}"
-    m > 1.0 -> "weak to $type ${timesText(m)}"
-    else -> "neutral to $type"
+private fun phrase(type: String, raw: Double): String = snapMultiplier(raw).let { m ->
+    when {
+        m == 0.0 -> "immune to $type"
+        m < 1.0 -> "resists $type ${timesText(m)}"
+        m > 1.0 -> "weak to $type ${timesText(m)}"
+        else -> "neutral to $type"
+    }
 }
 
 /** Why a row matches: "Levitate: immune to Ground", then the typing's part ("Water/Electric: resists Steel ×½"). */
@@ -100,7 +104,7 @@ fun findByMatchup(
     if (types.isEmpty()) return emptyList()
     val rows = roster.mapNotNull { sp ->
         val byType = types.map { multiplier(data.typeChart, it, sp.types) }
-        val options = if (countAbilities) abilityIds(sp).map { a -> a to types.mapIndexed { i, t -> byType[i] * (abilityTypeModifier(a, t) ?: 1.0) } } else emptyList()
+        val options = if (countAbilities) abilityIds(sp).map { a -> a to types.mapIndexed { i, t -> byType[i] * (abilityTypeModifier(a, t, byType[i]) ?: 1.0) } } else emptyList()
         val (abilityId, ms) = options.filter { (_, ms) -> ms.all(mode::matches) }.minByOrNull { (_, ms) -> if (ms == byType) 0 else 1 }
             ?: (null to byType).takeIf { !countAbilities && byType.all(mode::matches) } ?: return@mapNotNull null
         val needed = abilityId?.takeIf { ms != byType }?.let { data.abilitiesById[it]?.name ?: it }
