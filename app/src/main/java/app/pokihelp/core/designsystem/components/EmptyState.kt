@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.LocalProMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,10 +39,10 @@ import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** Handoff EmptyState: Bitto pose at 3x + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion. */
+/** Handoff EmptyState: Bitto pose at 3x + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion; pro mode hides Bitto. */
 @Composable
 fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
-    EmptyStateLayout(modifier, { BittoArt(pose) }, title, body, action)
+    EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
 
 /** Spec §5: a stepped 2dp bob (a whole-pixel translation, so the layout never moves) and a blink at random gaps. Still under reduced motion. */
 @Composable

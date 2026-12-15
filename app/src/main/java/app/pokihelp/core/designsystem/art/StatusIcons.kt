@@ -28,7 +28,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * HD 2.5D glyphs for the six statuses, on the 32 grid, in the [StatusArt] style: a lit face extruded down-right into a
+ * HD 2.5D glyphs for the six statuses and Healthy, on the 32 grid, in the [StatusArt] style: a lit face extruded down-right into a
  * darker side and ringed in ink. They carry their own colours: draw them with [StatusIcon] (never tinted). Each status has
  * a fixed [color] and [word]; always show the word next to the glyph. J0 draws simple, correct shapes; J6 refines them.
  */
@@ -119,9 +119,23 @@ object StatusIcons {
         icon("freeze", StatusArt.Layer(flake, ICE))
     }
 
-    /** The glyph for [status]; null for [Status.NONE]. */
-    fun of(status: Status): ImageVector? = when (status) {
-        Status.NONE -> null
+    /** Healthy: a green heart, two round lobes over a point, with a cream glint on the left lobe. */
+    val healthy: ImageVector by lazy {
+        val r = b.w / 4.0
+        val cy = b.y0 + r
+        val heart = { x: Int, y: Int ->
+            val lobe = hypot(x - (b.cx - r), y - cy) <= r || hypot(x - (b.cx + r), y - cy) <= r
+            val t = (y - cy) / (b.y1 + 0.5 - cy) // 0 at the lobes' centres, 1 at the point
+            lobe || (t in 0.0..1.0 && abs(x - b.cx) <= b.w / 2.0 * (1 - t).pow(0.8))
+        }
+        icon("healthy", StatusArt.Layer(heart, VoxelIcons.GREEN, detail = { x, y ->
+            if (hypot(x - (b.cx - r * 1.35), y - (cy - r * 0.3)) <= 1.6) VoxelIcons.CRT else null
+        }))
+    }
+
+    /** The glyph for [status]: the heart for [Status.NONE]. */
+    fun of(status: Status): ImageVector = when (status) {
+        Status.NONE -> healthy
         Status.BURN -> burn
         Status.POISON -> poison
         Status.TOXIC -> toxic
@@ -132,7 +146,7 @@ object StatusIcons {
 
     /** The status's fixed colour (its glyph's face colour), for an accent stripe or dot; never the only signal. */
     fun color(status: Status): Color = when (status) {
-        Status.NONE -> VoxelIcons.STEEL.m
+        Status.NONE -> VoxelIcons.GREEN.m
         Status.BURN -> VoxelIcons.ORANGE.m
         Status.POISON -> VoxelIcons.PURPLE.m
         Status.TOXIC -> TOXIC.m
@@ -145,16 +159,16 @@ object StatusIcons {
     fun word(status: Status): String = status.label
 
     /** Every glyph by status, for previews and tests. */
-    val all: Map<Status, ImageVector> by lazy { Status.entries.mapNotNull { s -> of(s)?.let { s to it } }.toMap() }
+    val all: Map<Status, ImageVector> by lazy { Status.entries.associateWith(::of) }
 }
 
 /**
  * [status]'s glyph at the nearest whole-number scale of its 32 grid for [size] (as [PixelIcon] draws glyphs), untinted.
- * Draws nothing for [Status.NONE]. Decorative unless [contentDescription] is set; pair it with [StatusIcons.word].
+ * Decorative unless [contentDescription] is set; pair it with [StatusIcons.word].
  */
 @Composable
 fun StatusIcon(status: Status, modifier: Modifier = Modifier, size: Dp = Dense.glyphButton, contentDescription: String? = null) {
-    val art = StatusIcons.of(status) ?: return
+    val art = StatusIcons.of(status)
     val density = LocalDensity.current
     val side = with(density) { (PixelArt.nearestScale(PixelArt.ICON_GRID, size.value, density.density) * PixelArt.ICON_GRID).toDp() }
     Box(

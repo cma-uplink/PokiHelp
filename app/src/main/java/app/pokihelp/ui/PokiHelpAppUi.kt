@@ -355,6 +355,15 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         launchSingleTop = true
         restoreState = true
     }
+    // The pro switch bar (Calc, Tiers, Tracker), RESUMED-guarded: always lands on the tool itself, each with its own saved state.
+    fun goTool(entry: NavBackStackEntry, r: String) {
+        if (!entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val tool = if (r == Routes.tracker()) Routes.TRACKER else r // popping matches the pattern, whatever team it was opened with
+        // Tiers pushed on top of Calc (Calc's own chip): go back down to Calc, keeping Tiers' state for its own next visit.
+        if (nav.popBackStack(tool, inclusive = false, saveState = true)) return
+        goTop(r)
+        nav.popBackStack(tool, inclusive = false) // a restored stack can be [Calc, Tiers]: drop what sits above the tool
+    }
     // Pushes a sub-screen; a double tap must not push it twice.
     fun open(entry: NavBackStackEntry, r: String) { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(r) }
     // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
@@ -515,7 +524,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         onCounters = { nav.navigate(Routes.counters()) { launchSingleTop = true } },
                                         matchups = calcMatchups,
                                         onOpenTool = { r -> open(entry, r) },
-                                        onProGo = { r -> goTop(r) },
+                                        onProGo = { r -> goTool(entry, r) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -558,7 +567,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
                             composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
-                            composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTop(r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
+                            composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,
                                 arguments = listOf(
@@ -683,7 +692,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                 data?.let {
                                     TrackerScreen(
                                         it, entry.arg("team"), onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) },
-                                        onOpenMatch = { id -> open(entry, Routes.match(id)) }, onSwitchTool = { r -> goTop(r) },
+                                        onOpenMatch = { id -> open(entry, Routes.match(id)) }, onSwitchTool = { r -> goTool(entry, r) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }

@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -34,7 +34,7 @@ class HistoryViewModelTest {
     private val teams = TeamsState(listOf(stored))
 
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     @Test fun pendingCopyIsTheCurrentTeamAndRowsAreNewestFirstWithChanges() {
         val v1 = TeamVersion("1", 1, Team("t", "A"))
@@ -74,7 +74,7 @@ class HistoryViewModelTest {
         assertEquals(listOf(Team("t", "Old", listOf(TeamSlot("garchomp")), folder = "Rain")), applied)
         assertEquals(listOf("before-restore", "restore", "before-restore", "restore"), store.versions("t").first().versions.map { it.kind })
         collector.cancel()
-        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire on Main after resetMain
+        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire later on the released Main
     }
 
     @Test fun restoringTheSameTeamChangesNothing() = runBlocking {
@@ -88,7 +88,7 @@ class HistoryViewModelTest {
         assertEquals("This version is the same as the team now.", message.await())
         assertEquals(emptyList<Team>(), applied)
         collector.cancel()
-        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire on Main after resetMain
+        vm.viewModelScope.cancel() // its WhileSubscribed stop timer would otherwise fire later on the released Main
     }
 
     /** state is WhileSubscribed: keep one subscriber so it stays up. */

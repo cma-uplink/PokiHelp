@@ -107,7 +107,6 @@ data class Verdict(val text: String, val kind: VerdictKind)
 /** One side of Compare: who attacks with what, and the result against the live defender. */
 data class CompareLine(
     val label: String, val attacker: String, val move: String, val range: String, val badge: String, val kind: VerdictKind,
-    val minPercent: Double = 0.0, val maxPercent: Double = 0.0,
 )
 
 /** A doubles spread move's hit on the other foe or on the ally. */
@@ -148,8 +147,7 @@ data class CalcUiState(
     val setterNote: String? = null,       // "Drought sets Sun"
     val spread: List<SpreadLine>? = null, // doubles spread move: foe 2 (and the ally) rows; null otherwise
     val hitsAlly: Boolean = false,        // the spread move hits the user's ally too (Earthquake, Surf, Discharge)
-    val compareDiffs: List<String> = emptyList(), // "Life Orb → Choice Band"
-    val compareDelta: String? = null,     // "B vs A: +5.1% to +6.0%"
+    val compareView: CompareView? = null, // the Compare card: columns, verdict, differences
     val attackerSpeed: Int = 0,           // final Speed, Tailwind and Scarf counted
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
@@ -472,33 +470,6 @@ fun withLegalStatuses(inputs: CalcInputs, data: GameData): CalcInputs = inputs.c
     foe2 = inputs.foe2?.let { withLegalStatus(it, data) }, ally = inputs.ally?.let { withLegalStatus(it, data) },
 )
 
-/** "Life Orb → Choice Band", "Adamant → Jolly", "Atk SP 32 → 20": what B changes from A. */
-fun sideDiffs(data: GameData, a: Side, b: Side): List<String> = buildList {
-    fun add(what: String, x: Any?, y: Any?) { if (x != y) add(if (what.isEmpty()) "$x → $y" else "$what $x → $y") }
-    val sa = data.speciesById.getValue(a.speciesId)
-    val sb = data.speciesById.getValue(b.speciesId)
-    add("", sa.name, sb.name)
-    add("", data.movesById[a.moveId]?.name, data.movesById[b.moveId]?.name)
-    add("", itemName(data, a.item), itemName(data, b.item))
-    add("", abilityById(data, abilityOf(a, sa)).name, abilityById(data, abilityOf(b, sb)).name)
-    add("", a.nature.displayName, b.nature.displayName)
-    Stat.entries.forEach { add("${it.short} SP", a.sp[it], b.sp[it]) }
-    add("Boost", a.boost, b.boost)
-    add("Hits", a.hits ?: "default", b.hits ?: "default")
-    add("Ability effect", if (a.abilityOn) "on" else "off", if (b.abilityOn) "on" else "off")
-    add("", a.effectiveStatus.label, b.effectiveStatus.label)
-    add("HP %", a.hpPercent, b.hpPercent)
-    Counter.entries.forEach { add(it.label, counterValue(a, it), counterValue(b, it)) }
-}
-
-/** "B vs A: +5.1% to +6.0%": B's min and max damage minus A's, in HP points. */
-fun compareDelta(a: CompareLine, b: CompareLine): String {
-    fun d(x: Double) = String.format(Locale.ROOT, "%+.1f%%", x).replace("-0.0%", "+0.0%") // a rounding-size drop is no change
-    val lo = b.minPercent - a.minPercent
-    val hi = b.maxPercent - a.maxPercent
-    return if (d(lo) == d(hi)) "B vs A: ${d(lo)}" else "B vs A: ${d(lo)} to ${d(hi)}"
-}
-
 private fun stripItems(physical: Boolean): List<String?> =
     listOf(null, "lifeorb", if (physical) "choiceband" else "choicespecs", "expertbelt")
 
@@ -536,7 +507,7 @@ fun buildState(
         val k = koOf(r, sitrus)
         return CompareLine(
             label, data.speciesById.getValue(side.speciesId).name, data.movesById.getValue(side.moveId!!).name,
-            formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind, r.minPercent, r.maxPercent,
+            formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind,
         )
     }
     // Intimidate is a stat stage, not an engine effect: it is listed when it changed the rolls (a blocking ability leaves them alone).
@@ -609,8 +580,7 @@ fun buildState(
         setterNote = setterNote(data, inputs),
         spread = spread,
         hitsAlly = hitsAlly,
-        compareDiffs = inputs.compare?.let { sideDiffs(data, it, a) }.orEmpty(),
-        compareDelta = compare?.let { compareDelta(it[0], it[1]) },
+        compareView = compareView(data, inputs),
         attackerSpeed = aSpeed,
         metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
         meta = format?.let { f ->
