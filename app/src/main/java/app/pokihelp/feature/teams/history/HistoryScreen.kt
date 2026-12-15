@@ -1,5 +1,9 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,38 +162,39 @@ private fun VersionRow(
     onRestore: () -> Unit, onCompare: () -> Unit, onPick: () -> Unit, onName: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
     PixelCard {
-        FlowRow(
-            Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(time, style = MaterialTheme.pokiType.cardTitle)
-            if (v.label != null) StatusTag(v.label, PixelIcons.starFilled, StatusTone.NEUTRAL)
-            else StatusTag(kindWord(v.kind), PixelIcons.clock, StatusTone.NEUTRAL)
-        }
-        when {
-            changes.isNotEmpty() -> {
-                Text(changes.first(), Modifier.semantics { contentDescription = spokenArrows(changes.first()) }, style = MaterialTheme.pokiType.body)
-                if (changes.size > 1) Text(
-                    "+ ${changes.size - 1} more ${if (changes.size == 2) "change" else "changes"}",
-                    style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant,
-                )
+        // One options button per version (Restore, Compare, Name) keeps each entry to its time and change line.
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                FlowRow(
+                    Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(time, style = MaterialTheme.pokiType.cardTitle)
+                    if (v.label != null) StatusTag(v.label, PixelIcons.starFilled, StatusTone.NEUTRAL)
+                    else StatusTag(kindWord(v.kind), PixelIcons.clock, StatusTone.NEUTRAL)
+                }
+                when {
+                    changes.isNotEmpty() -> {
+                        Text(changes.first(), Modifier.semantics { contentDescription = spokenArrows(changes.first()) }, style = MaterialTheme.pokiType.body)
+                        if (changes.size > 1) Text(
+                            "+ ${changes.size - 1} more ${if (changes.size == 2) "change" else "changes"}",
+                            style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant,
+                        )
+                    }
+                    isOldest -> Text("The oldest saved version", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                }
             }
-            isOldest -> Text("The oldest saved version", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (picking != null) {
-                PixelButton("Compare with this", onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare with the version from $time", shorter = listOf("Pick"))
-            } else {
-                PixelButton("Restore", onRestore, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Restore the version from $time")
-                PixelButton("Compare", onCompare, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare the version from $time")
-                PixelButton(
-                    if (v.label == null) "Name" else "Rename", onName, style = PixelButtonStyle.Secondary, icon = PixelIcons.star,
-                    spokenText = "${if (v.label == null) "Name" else "Rename"} the version from $time",
-                )
-            }
+            if (picking != null) PixelButton("Pick", onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.compare, spokenText = "Compare with the version from $time")
+            else PixelIconButton(ShareIcons.more, "Options for the version from $time", { menu = true })
         }
     }
+    if (menu) ActionSheet(time, listOf(
+        SheetAction("Restore", PixelIcons.refresh, "Make this the current team. The current team is kept in History.", onRestore),
+        SheetAction("Compare", PixelIcons.compare, "See what changed between this and another version.", onCompare),
+        SheetAction(if (v.label == null) "Name" else "Rename", PixelIcons.star, "Give this version a name so it is easy to find.", onName),
+    )) { menu = false }
 }
 
 @Composable

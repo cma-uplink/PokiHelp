@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
+- Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
 - Team brain engine: real team scores, checklist fixes, suggestions, items, builds, weak-spot fixes and battle plans, worked out from Champions data and the Sample meta teams.
 - My Pokémon: mark the Pokémon you have, save their builds, add them in bulk or straight from your teams, and see what you're missing. The Dex gets an Owned filter and a check badge on the Pokémon you have, and team backups now include them.
 - Team versions: Undo and Redo in the team editor, and a History page for each team that keeps earlier versions a few seconds after you stop editing. Restore any version (the team as it was is kept first, so nothing is lost), give versions a name to keep them, and compare two versions to see exactly what changed and how the team score moved.
