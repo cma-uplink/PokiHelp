@@ -17,6 +17,10 @@ import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.inDex
 import app.pokihelp.core.domain.normalizedName
 import app.pokihelp.core.domain.parseQuery
+import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.core.domain.SearchStat
+import app.pokihelp.core.domain.addToken
+import app.pokihelp.core.domain.removeToken
 
 enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
 
@@ -29,6 +33,7 @@ data class DexFilters(
     val moveTypes: Set<String> = emptySet(), // a move matches any of them
     val categories: Set<String> = emptySet(),
     val ownedOnly: Boolean = false, // My Pokémon only (spec 6.3)
+    val savedQueries: Map<DexTab, String> = emptyMap(), // other tabs' queries (filters included), back when the tab is
 ) {
     /** True when something the current tab shows is narrowing the list. */
     val active: Boolean get() = query.isNotBlank() || when (tab) {
@@ -40,7 +45,7 @@ data class DexFilters(
 
 const val MAX_POKEMON_TYPES = 2
 
-/** Selecting a third type drops the oldest one. */
+/** Selecting a third type drops the oldest one (My Pokémon's bulk add). */
 fun List<String>.toggleType(t: String): List<String> = if (t in this) this - t else (this + t).takeLast(MAX_POKEMON_TYPES)
 
 /** Only the current tab's list is filled; the others stay empty. */
@@ -92,8 +97,34 @@ fun filterItems(items: List<Item>, query: String): List<Item> = byName(items, qu
 fun legalLearners(data: GameData, moveId: String): List<Species> =
     moveLearners(data, moveId).filter { it.status == "legal" }.sortedBy { it.num }
 
-fun legalHolders(data: GameData, abilityId: String): List<Species> =
-    abilityHolders(data, abilityId).map { it.first }.filter { it.status == "legal" }.sortedBy { it.num }
+/** Champions Pokémon that can have the ability, with the slot it sits in (Hidden is marked on the ability page). */
+fun legalHolders(data: GameData, abilityId: String): List<Pair<Species, AbilitySlot>> =
+    abilityHolders(data, abilityId).filter { it.first.status == "legal" }.sortedBy { it.first.num }
 
 /** First sentence-ish line for list rows; the sheet shows the full text. */
 fun shortDesc(desc: String): String = desc.lineSequence().firstOrNull().orEmpty().trim()
+
+/**
+ * [query] with the picker's [token] added. A stat bound replaces that stat's earlier bound in the same direction (so a range
+ * "at least 80, at most 120" stays possible) and an ability replaces the earlier ability; moves add up.
+ */
+fun addFilter(query: String, token: String, data: GameData): String {
+    val new = parseQuery(token, data).filters.firstOrNull() ?: return addToken(query, token)
+    val replaced = parseQuery(query, data).filters.filter { f ->
+        when {
+            new is QueryFilter.StatCompare && f is QueryFilter.StatCompare -> f.stat == new.stat && f.op.first() == new.op.first()
+            new is QueryFilter.HasAbility && f is QueryFilter.HasAbility -> true
+            else -> false
+        }
+    }
+    // Last first, so each cut leaves the earlier filters' places unchanged.
+    return addToken(replaced.sortedByDescending { it.range.first }.fold(query) { q, f -> removeToken(q, f) }, token)
+}
+
+/** The first stat whose bounds can't both hold ("speed at least 100" and "at most 80"), or null. */
+fun emptyStatRange(filters: List<QueryFilter>): SearchStat? =
+    filters.filterIsInstance<QueryFilter.StatCompare>().groupBy { it.stat }.entries.firstOrNull { (_, fs) ->
+        val low = fs.maxOf { when (it.op) { ">" -> it.value + 1; ">=", "=" -> it.value; else -> Int.MIN_VALUE } }
+        val high = fs.minOf { when (it.op) { "<" -> it.value - 1; "<=", "=" -> it.value; else -> Int.MAX_VALUE } }
+        low > high
+    }?.key

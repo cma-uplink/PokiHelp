@@ -108,6 +108,7 @@ import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.tracker.TRACKER_READY
 import app.pokihelp.ui.Routes
 import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.threatCardLine
 import androidx.compose.ui.semantics.onClick
@@ -492,7 +493,12 @@ private fun TeamProToolsCard(teamId: String, onOpen: (String) -> Unit) = PixelCa
 @Composable
 private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelCard {
     PixelText("Battle plan")
-    Text("Pick your 4 against a team, or test against sample meta teams.", style = MaterialTheme.pokiType.body)
+    val meta = LocalMetaSource.current
+    Text(
+        if (meta.isSample) "Pick your 4 against a team, or test against sample meta teams."
+        else "Pick your 4 against a team, or test against ${meta.teams} top tournament teams.",
+        style = MaterialTheme.pokiType.body,
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         PixelButton("Plan vs a team", onPlan, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
         PixelButton("Check vs meta", onMetaCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.meta)
@@ -516,7 +522,7 @@ private fun CoverageRow(cov: OffenseCoverage) {
 private fun ThreatRow(s: ThreatSummary, onOpen: () -> Unit) {
     val (icon, tone) = when (s.level) {
         ThreatLevel.DANGER -> PixelIcons.warn to StatusTone.BAD
-        ThreatLevel.WATCH -> PixelIcons.clock to StatusTone.WARN
+        ThreatLevel.WATCH -> PixelIcons.shield to StatusTone.WARN // one answer: thin cover, not "time"
         ThreatLevel.HANDLED -> PixelIcons.check to StatusTone.GOOD
     }
     Row(

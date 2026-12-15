@@ -81,7 +81,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.ParsedQuery
-import app.pokihelp.core.domain.addToken
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +96,16 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import app.pokihelp.core.designsystem.components.HelpButton
+import app.pokihelp.core.designsystem.components.TypeFilterButton
+import app.pokihelp.core.designsystem.components.TypePickerSheet
+import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.megaTypesByItem
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
@@ -111,6 +120,7 @@ fun DexScreen(
     searchRequests: Flow<String> = emptyFlow(), focusRequests: Flow<Unit> = emptyFlow(),
     // Team brain hooks for SP1 (spec 6.3): the empty Owned list's "Open My Pokémon" and the "By matchup" chip.
     onOpenCollection: () -> Unit = {}, onOpenMatchFinder: () -> Unit = {},
+    onOpenAbility: (String) -> Unit = {}, onOpenItem: (String) -> Unit = {},
 ) {
     val vm: DexViewModel = viewModel()
     val f by vm.filters.collectAsStateWithLifecycle()
@@ -120,9 +130,10 @@ fun DexScreen(
     val container = LocalAppContainer.current
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     DexContent(
-        data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onType, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
+        data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
+        onOpenAbility = onOpenAbility, onOpenItem = onOpenItem,
     )
 }
 
@@ -133,7 +144,7 @@ fun DexContent(
     onTab: (DexTab) -> Unit,
     onQuery: (String) -> Unit,
     onSort: (DexSort) -> Unit,
-    onType: (String) -> Unit,
+    onTypes: (Set<String>) -> Unit,
     onCategory: (String) -> Unit,
     onClear: () -> Unit,
     onOpenPokemon: (String) -> Unit,
@@ -146,9 +157,10 @@ fun DexContent(
     onOwnedOnly: () -> Unit = {},
     onOpenCollection: () -> Unit = {},
     onOpenMatchFinder: () -> Unit = {},
+    onOpenAbility: (String) -> Unit = {},
+    onOpenItem: (String) -> Unit = {},
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
-    var abilityId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
     // Parsed once per keystroke; only the Pokémon tab understands filters.
     val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
@@ -172,7 +184,11 @@ fun DexContent(
             if (focused) keyboard?.show()
         }
     }
-    var filterSheet by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    @OptIn(ExperimentalLayoutApi::class) val imeOpen = WindowInsets.isImeVisible
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(sheet) { if (sheet != null) focusManager.clearFocus() } // a picker takes over from the search field
+    val megaTypes = remember(data) { megaTypesByItem(data.species) }
     // A search counts as used when a Pokémon is opened from it.
     val openFromList: (String) -> Unit = { id -> if (f.query.isNotBlank()) onSearchUsed(f.query); onOpenPokemon(id) }
     val (species, moves, abilities, items) = rows
@@ -189,30 +205,39 @@ fun DexContent(
             )
             // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
             DisposableEffect(Unit) { onDispose { focused = false } }
+            if (pokemonTab) HelpButton(DEX_HELP)
         }
-        if (pokemonTab && focused && f.query.isEmpty()) {
-            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
+        // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
+        if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {
+            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm), showHint = false)
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
+        emptyStatRange(filters)?.let { stat ->
+            Row(rowPad.padding(bottom = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelIcon(PixelIcons.warn, null)
+                Text("No Pokémon fits both ${stat.label} filters. Remove one.", style = MaterialTheme.pokiType.body)
+            }
+        }
         if (f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
             showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
-        if (f.tab == DexTab.POKEMON || f.tab == DexTab.MOVES) ChipRow(
-            ALL_TYPES, if (f.tab == DexTab.POKEMON) f.pokemonTypes.toSet() else f.moveTypes, onType, "type",
-            // Stat, move and ability filters for people who do not know the typed syntax.
-            lead = if (pokemonTab) ({
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Filters", filters.isNotEmpty(), { filterSheet = true }, Modifier.asButton("Filters: stat, move or ability") { filterSheet = true }, leading = { PixelIcon(PixelIcons.bars, null) })
-                    if (COLLECTION_READY) PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" })
-                    if (WEAKNESS_READY) PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) })
-                }
-            }) else null,
-        )
+        // One compact chip bar: each chip opens a small picker; what it adds shows as a removable chip above.
+        if (pokemonTab) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            item(key = "type") { TypeFilterButton(f.pokemonTypes.toSet(), { sheet = FilterKind.TYPE }) }
+            item(key = "stat") { AddChip("Stat", filters.any { it is QueryFilter.StatCompare }) { sheet = FilterKind.STAT } }
+            item(key = "move") { AddChip("Move", filters.any { it is QueryFilter.Learns }) { sheet = FilterKind.MOVE } }
+            item(key = "ability") { AddChip("Ability", filters.any { it is QueryFilter.HasAbility }) { sheet = FilterKind.ABILITY } }
+            if (COLLECTION_READY) item(key = "owned") { PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" }) }
+            if (WEAKNESS_READY) item(key = "matchup") { PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) }) }
+        }
+        if (f.tab == DexTab.MOVES) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            item(key = "type") { TypeFilterButton(f.moveTypes, { sheet = FilterKind.TYPE }) }
+            items(CATEGORIES, key = { it }) { o -> PixelFilterChip(o, o in f.categories, { onCategory(o) }, Modifier.semantics { contentDescription = "Filter by category $o" }) }
+        }
         if (f.tab == DexTab.POKEMON && f.pokemonTypes.size == MAX_POKEMON_TYPES) Row(
             rowPad.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) { PixelIcon(PixelIcons.check, null); PixelText("Has all selected types") }
-        if (f.tab == DexTab.MOVES) ChipRow(CATEGORIES, f.categories, onCategory, "category")
     }
     val columns = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     val t = MaterialTheme.pokiType
@@ -267,18 +292,24 @@ fun DexContent(
                         DashedDivider()
                     }
                 }
-                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { abilityId = a.id }, notInChampions = !a.champions) }
-                items(items, key = { it.id }) { i -> TextRow(i.name, shortDesc(i.desc), null) }
+                items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, notInChampions = !a.champions) }
+                items(items, key = { it.id }) { i ->
+                    TextRow(i.name, shortDesc(i.desc), { onOpenItem(i.id) }, notInChampions = i.id in data.notInChampionsItems) { ItemTile(i.id, megaTypes[i.id]) }
+                }
             }
         }
     }
 
-    if (filterSheet) SearchFilterSheet(data, { token -> onQuery(addToken(f.query, token)); filterSheet = false }, { filterSheet = false })
+    val onAddFilter: (String) -> Unit = { token -> onQuery(addFilter(f.query, token, data)); sheet = null }
+    when (sheet) {
+        FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
+        FilterKind.STAT -> StatFilterSheet(onAddFilter) { sheet = null }
+        FilterKind.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter) { sheet = null }
+        FilterKind.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter) { sheet = null }
+        null -> Unit
+    }
     data.movesById[moveId]?.let { m ->
         DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpenPokemon) }
-    }
-    data.abilitiesById[abilityId]?.let { a ->
-        DexSheet(onDismiss = { abilityId = null }) { AbilitySheet(a, legalHolders(data, a.id), onOpenPokemon) }
     }
 }
 
@@ -290,24 +321,28 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
     layout(c.maxWidth, pl.height) { pl.place(-p, 0) }
 }
 
+/** Which chip-bar picker is open. */
+private enum class FilterKind { TYPE, STAT, MOVE, ABILITY }
+
+/** "+ Stat": opens its picker; highlighted while a filter of that kind is set. Reads as a button. */
 @Composable
-private fun ChipRow(options: List<String>, selected: Set<String>, onToggle: (String) -> Unit, what: String, lead: (@Composable () -> Unit)? = null) =
-    LazyRow(contentPadding = PaddingValues(horizontal = screenPadding()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (lead != null) item(key = "lead") { lead() }
-        items(options, key = { it }) { o -> PixelFilterChip(o, o in selected, { onToggle(o) }, Modifier.semantics { contentDescription = "Filter by $what $o" }) }
-    }
+private fun AddChip(label: String, on: Boolean, onClick: () -> Unit) =
+    PixelFilterChip(label, on, onClick, Modifier.asButton("Add a ${label.lowercase()} filter", onClick), leading = { PixelIcon(PixelIcons.plus, null) })
 
 @Composable
-private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInChampions: Boolean = false) {
-    Column(
+private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInChampions: Boolean = false, leading: (@Composable () -> Unit)? = null) {
+    Row(
         Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) {}.padding(vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, style = MaterialTheme.pokiType.cardTitle, color = if (notInChampions) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
-        if (notInChampions) NotInChampionsTag()
-        Text(desc, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        leading?.invoke()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(name, style = MaterialTheme.pokiType.cardTitle, color = if (notInChampions) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
+            if (notInChampions) NotInChampionsTag()
+            Text(desc, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
     DashedDivider()
 }
@@ -349,12 +384,12 @@ internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Uni
         Text(m.desc.ifBlank { "No additional effect." }, style = MaterialTheme.pokiType.body)
     }
 
+/** Route MOVE (global search): the move sheet's content as a page. */
 @Composable
-internal fun AbilitySheet(a: Ability, holders: List<Species>, onOpen: (String) -> Unit) =
-    SheetList(a.name, "Pokémon with this ability · ${holders.size}", holders, onOpen) {
-        if (!a.champions) NotInChampionsTag()
-        Text(a.desc, style = MaterialTheme.pokiType.body)
-    }
+fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
+    val m = data.movesById[moveId] ?: return EmptyState(BittoPose.NoResults, "Move not found", "It may have left the game data.")
+    MoveSheet(m, remember(data, moveId) { legalLearners(data, moveId) }, onOpenPokemon)
+}
 
 /** Cross icon and words: this ability is in Gen 9 but not in Champions yet (the damage calc can still try it). */
 @Composable

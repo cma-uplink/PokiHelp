@@ -107,6 +107,7 @@ fun DetailScreen(
     onCompare: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCounters: (String) -> Unit = {},
+    onOpenAbility: ((String) -> Unit)? = null, // J5: the ability page; null keeps the sheet
 ) {
     if (speciesId !in data.speciesById) {
         DetailTabRequest.take(speciesId) // a request for an unknown page must not linger
@@ -141,6 +142,7 @@ fun DetailScreen(
         modifier = modifier,
         onMessage = onMessage,
         onOpenCounters = { onOpenCounters(state.species.id) },
+        onOpenAbility = onOpenAbility,
     )
     if (comparePicker) {
         val roster = remember(data, state.species.id) { compareRoster(data, exclude = state.species.id) }
@@ -167,6 +169,7 @@ fun DetailContent(
     modifier: Modifier = Modifier,
     onMessage: (String) -> Unit = {},
     onOpenCounters: () -> Unit = {},
+    onOpenAbility: ((String) -> Unit)? = null,
 ) {
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
@@ -189,7 +192,7 @@ fun DetailContent(
             DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name, onOpenCounters) { actions.onTab(DetailTab.MATCHUPS) } } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }
             DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
-            DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { abilitySheet = it } } }
+            DetailTab.ABILITIES -> item { SideInsets { AbilitiesTab(state.abilities, state.megaNotes) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
         }
         item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
