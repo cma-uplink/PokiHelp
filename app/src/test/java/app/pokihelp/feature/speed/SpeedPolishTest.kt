@@ -15,7 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -129,7 +129,7 @@ class SpeedPolishTest {
             formatFlow.value = BattleFormat.SINGLES
             assertNull(vm.state.value.meta)
         } finally {
-            Dispatchers.resetMain()
+            releaseMain()
         }
     }
 
@@ -175,7 +175,7 @@ class SpeedPolishTest {
             // Unreadable saved data starts fresh instead of crashing.
             assertEquals(SpeedInputs(), SpeedViewModel(data, saved = SavedStateHandle(mapOf<String, Any?>("speed-inputs" to "{bad"))).state.value.inputs)
         } finally {
-            Dispatchers.resetMain()
+            releaseMain()
         }
     }
 
@@ -223,7 +223,7 @@ class SpeedPolishTest {
             assertEquals(SpeedMods(), vm.state.value.inputs.pin!!.mods)
             assertEquals("garchomp", vm.state.value.inputs.pin!!.speciesId)
         } finally {
-            Dispatchers.resetMain()
+            releaseMain()
         }
     }
 }

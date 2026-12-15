@@ -13,7 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
+import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -35,7 +35,7 @@ class BattleViewModelTest {
     private val teams = MutableStateFlow(listOf(full, three))
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = releaseMain()
 
     private suspend fun PlannerViewModel.until(p: (PlannerUiState) -> Boolean) = state.first { it != null && p(it) }!!
     private suspend fun MetaCheckViewModel.until(p: (MetaCheckUiState) -> Boolean) = state.first { it != null && p(it) }!!
