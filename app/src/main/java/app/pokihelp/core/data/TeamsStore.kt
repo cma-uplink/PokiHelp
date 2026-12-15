@@ -5,8 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.pokihelp.core.domain.Nature
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -60,6 +62,7 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
         // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
+        .flowOn(Dispatchers.Default) // every team decodes per change: off the main thread
 
     /**
      * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
