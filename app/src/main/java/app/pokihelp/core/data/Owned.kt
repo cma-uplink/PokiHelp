@@ -42,7 +42,7 @@ data class CollectionState(val entries: List<OwnedEntry>, val unreadable: Int = 
 val Context.collectionDataStore: DataStore<Prefs> by preferencesDataStore(name = "collection")
 
 /** One JSON array under key "owned_json", each entry decoded on its own (TeamsStore pattern, same Json settings). */
-class CollectionStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+class CollectionStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: kotlin.coroutines.CoroutineContext = Dispatchers.Default) {
     private val key = stringPreferencesKey("owned_json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -52,13 +52,13 @@ class CollectionStore(private val store: DataStore<Prefs>, private val file: Sto
         .map { p -> decode(p[key])?.let { CollectionState(it.entries, it.raw.size) } ?: CollectionState(emptyList(), error = true) }
         .catch { if (it is IOException) emit(CollectionState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
-        .flowOn(Dispatchers.Default) // every entry decodes per change: off the main thread
+        .flowOn(io) // every entry decodes per change: off the main thread
 
     /** Read-change-write in one edit; never writes over a list it failed to read. False when nothing was saved. */
     suspend fun update(change: (List<OwnedEntry>) -> List<OwnedEntry>): Boolean {
         var saved = false
         try {
-            store.editFully { p ->
+            store.editFully(io) { p ->
                 val now = decode(p[key]) ?: return@editFully
                 val out = change(now.entries).map { json.encodeToJsonElement(OwnedEntry.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))

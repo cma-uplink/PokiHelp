@@ -45,7 +45,7 @@ class TeamEditorViewModelTest {
         TeamEditorViewModel(data, store, saver, id)
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)
@@ -66,7 +66,7 @@ class TeamEditorViewModelTest {
 
     @Test fun failedSaveIsShownAndRetriedUntilTheLatestEditIsSaved() = runBlocking {
         val flaky = FlakyStore()
-        val store = TeamsStore(flaky)
+        val store = TeamsStore(flaky, io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)
@@ -82,19 +82,19 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun missingTeamSaysSo() = runBlocking {
-        assertEquals(TeamEditorScreenState.Missing, screen(vm(TeamsStore(MemoryPrefsStore()), "gone")))
+        assertEquals(TeamEditorScreenState.Missing, screen(vm(TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), "gone")))
     }
 
     @Test fun unreadableStoreSaysSo() = runBlocking {
         val ds = MemoryPrefsStore()
         ds.edit { it[stringPreferencesKey("teams_json")] = "{not json" }
-        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(ds))))
-        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(FlakyStore(failReads = true)))))
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(ds, io = Dispatchers.Unconfined))))
+        assertEquals(TeamEditorScreenState.Unreadable, screen(vm(TeamsStore(FlakyStore(failReads = true), io = Dispatchers.Unconfined))))
     }
 
     @Test fun reopeningDuringFailingSavesShowsTheUnsavedCopyAndTheNewestEditWins() = runBlocking {
         val flaky = FlakyStore()
-        val store = TeamsStore(flaky)
+        val store = TeamsStore(flaky, io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val first = vm(store, saver = saver)
@@ -117,7 +117,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun reportShowsCoverageAndMetaThreats() = runBlocking<Unit> {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES))
@@ -131,7 +131,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun noKnownThreatIdsHideTheCard() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
@@ -145,7 +145,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun applySlotReplacesTheWholeSlotAndRejectsNonTeamSpecies() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)
@@ -160,7 +160,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun replaceTeamKeepsThisEditorsId() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)
@@ -170,7 +170,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun historyHearsTheFirstOpenAndEveryEdit() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val opened = mutableListOf<Team>()
         val edited = mutableListOf<Team>()
@@ -190,7 +190,7 @@ class TeamEditorViewModelTest {
     }
 
     @Test fun undoAndRedoGoThroughTheEditPath() = runBlocking {
-        val store = TeamsStore(MemoryPrefsStore())
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val vm = vm(store)
         ready(vm)

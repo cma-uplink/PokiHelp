@@ -190,7 +190,7 @@ class TeamHistoryStore(
     }
 
     private suspend fun write(block: (MutablePreferences) -> Unit): Boolean = try {
-        store.editFully(block)
+        store.editFully(change = block)
         true
     } catch (e: CancellationException) {
         throw e
