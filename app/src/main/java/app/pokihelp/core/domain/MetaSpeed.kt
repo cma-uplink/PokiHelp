@@ -1,0 +1,51 @@
+package app.pokihelp.core.domain
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.parseSpread
+
+/** One meta Pokémon's Speed: species id and name (Megas as their own form), its level-50 Speed and its usage share 0..1. */
+data class MetaSpeedEntry(val id: String, val name: String, val speed: Int, val usage: Double)
+
+/**
+ * How a Speed compares with the meta. [share] = [outspeeds] / [total], 0..1. Each list is by usage rank (most used first).
+ * [outspeeds]: Pokémon slower than you; [ties]: same Speed; [outspedBy]: Pokémon faster than you.
+ */
+data class MetaSpeedShare(
+    val share: Double,
+    val outspeeds: List<MetaSpeedEntry>,
+    val ties: List<MetaSpeedEntry>,
+    val outspedBy: List<MetaSpeedEntry>,
+) {
+    /** How many Pokémon were compared (at most the `top` asked for). */
+    val total: Int get() = outspeeds.size + ties.size + outspedBy.size
+}
+
+/** "Outspeeds 71% of the top 50": a Speed against the most used Pokémon of the real usage data. */
+object MetaSpeed {
+    /**
+     * Compares [speed] (a final Speed, after any modifiers the caller applies) with the [top] most used Pokémon of [usage]'s
+     * doubles or singles format. Each meta Pokémon runs its most used spread's nature and Speed SP (Hardy, 0 SP when it has
+     * no readable spread), unmodified. Entries whose species is missing from [data] are skipped. Null when there is no usage
+     * data for the format or nothing could be compared.
+     */
+    fun outspeedShare(speed: Int, doubles: Boolean, data: GameData, usage: UsageFile?, top: Int = 50): MetaSpeedShare? {
+        val format = (if (doubles) usage?.doubles else usage?.singles) ?: return null
+        val entries = format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).asSequence().mapNotNull { mon ->
+            val species = data.speciesById[mon.id] ?: data.speciesById[mon.base ?: return@mapNotNull null] ?: return@mapNotNull null
+            val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) }
+                ?: (Nature.HARDY to Stats.ZERO)
+            val spe = statsAt50(species.baseStats, Stats.ZERO.copy(spe = sp.spe), nature, data.rules.maxSpPerStat).spe
+            MetaSpeedEntry(species.id, species.name, spe, mon.usage)
+        }.take(top).toList()
+        if (entries.isEmpty()) return null
+        val faster = entries.filter { speed > it.speed }
+        return MetaSpeedShare(
+            share = faster.size.toDouble() / entries.size,
+            outspeeds = faster,
+            ties = entries.filter { speed == it.speed },
+            outspedBy = entries.filter { speed < it.speed },
+        )
+    }
+}

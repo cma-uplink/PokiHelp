@@ -5,6 +5,8 @@
 - Damage Calc fixes: when Sturdy or Focus Sash holds the target at 1 HP, the HP bar shows a 1 HP sliver and "1 HP left" instead of 0%; the defender's Intimidate is listed on the "Applied:" line when it changes the damage.
 - The team brain uses the real meta data: Battle plan ("Load a meta team"), Meta check and the team grade use top tournament teams (marked Tournament), and a team's Meta threats card lists the most used Pokémon on the Showdown ladder (marked Smogon). Each label follows where its data comes from.
 - Battle engine (behind the scenes, no screen yet): reads an opponent's likely item, ability, Stat Points and Speed from what you see in battle, works out live damage and KO odds, and suggests turn plans with a risk level and plain reasons. The Battle tracker will use it.
+- Pro drills: quick quizzes on who moves first, whether an attack knocks out in one hit, and the best lead pair, built from the most used sets and top tournament teams. A daily drill gives everyone the same ten questions; Practice gives new ones. Your best score per drill is kept. Open them from the Daily quiz card or Pro tools.
+- Damage Calc: "Badly poisoned" (Toxic) is a status choice, counted like poison (Toxic Boost, Merciless, Venoshock, Barb Barrage, Facade, Guts).
 
 ## 0.12.0
 - Team History is compact: each version shows its time and change, with Restore, Compare and Name behind one options button.
