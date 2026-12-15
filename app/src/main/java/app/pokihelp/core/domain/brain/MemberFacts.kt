@@ -10,7 +10,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.multiplier
-import app.pokihelp.feature.calc.CALC_ITEMS
+import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
@@ -117,9 +117,9 @@ class Member(
 
     /** The calc side of this member with [moveId]; Intimidate flagged so the attacker facing it loses an Atk stage. */
     fun side(data: GameData, moveId: String?): Side =
-        Side(form.id, slot.nature, legalSp(data, slot.sp), slot.item?.takeIf { it in CALC_ITEMS }, moveId, intimidate = ability == INTIMIDATE)
+        Side(form.id, slot.nature, legalSp(data, slot.sp), (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) }), moveId, intimidate = ability == INTIMIDATE)
 
-    private val calcItem = slot.item?.takeIf { it in CALC_ITEMS }
+    private val calcItem = (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) })
     private val grounded0 = "Flying" !in form.types // the calc's own rule: abilities and Air Balloon are not modelled
     /** The calc's attacker (attackerBattler with no stepper boost), with or without the foe's Intimidate. */
     val attacker: Battler = Battler(form.types, stats, item = calcItem, grounded = grounded0)

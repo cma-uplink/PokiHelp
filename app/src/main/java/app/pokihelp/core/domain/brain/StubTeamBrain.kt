@@ -6,7 +6,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.multiplier
-import app.pokihelp.feature.calc.CALC_ITEMS
+import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.damageOf
@@ -144,7 +144,7 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
     }
 
     private fun sideOf(slot: TeamSlot, form: Species, moveId: String?) =
-        Side(form.id, slot.nature, legalSp(data, slot.sp), slot.item?.takeIf { it in CALC_ITEMS }, moveId, intimidate = slot.ability == "intimidate")
+        Side(form.id, slot.nature, legalSp(data, slot.sp), (if (form.isMega) form.megaItem else slot.item?.takeIf { isCalcItem(data, it) }), moveId, intimidate = slot.ability == "intimidate")
 
     override fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit): WeaknessDetail {
         val members = slots.mapIndexedNotNull { i, s -> exposure(i, s, type) }

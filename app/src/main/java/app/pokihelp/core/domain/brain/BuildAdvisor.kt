@@ -11,7 +11,6 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.domain.damage.hitPowers
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.withSp
@@ -121,7 +120,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     fun damageUtility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, slower: Boolean, explain: Boolean = true): Pick {
         val b = form.baseStats
-        val power = if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) hitPowers(move, null).sum() else move.power
+        val power = if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power
         val stab = move.type in form.types
         val stabMod = if (!stab) 1.0 else if (ability == "adaptability") 2.0 else 1.5
         val stat = when { move.id in DEF_AS_ATTACK -> b.def; move.category == "Physical" -> b.atk; else -> b.spa }
@@ -385,4 +384,10 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int): Bu
         sp = p.slot.sp, spReasons = p.spReasons,
         speedTarget = p.speedTarget, items = itemsFor(proposedSlots, index),
     )
+}
+
+/** Total base power of a multi-hit move at its default hit count; Triple Axel climbs 20, 40, 60 (Showdown: 20 * hit). */
+private fun defaultHitsPower(move: Move): Int {
+    val n = MULTI_HIT[move.id]?.default ?: 1
+    return (1..n).sumOf { if (move.id == "tripleaxel") move.power * it else move.power }
 }
