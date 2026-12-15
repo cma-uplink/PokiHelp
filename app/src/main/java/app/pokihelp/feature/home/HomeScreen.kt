@@ -3,7 +3,6 @@ package app.pokihelp.feature.home
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.components.PixelSearchBar
@@ -79,6 +78,8 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.ui.LocalAppContainer
@@ -301,7 +302,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                     // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(breakAfterHyphen(s.name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = isRoomyWindow()) } }
                         if (s.isUpcoming) NotInChampionsNote()
                     }
                 }
@@ -320,7 +321,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(m.name, style = MaterialTheme.typography.bodyLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            TypeChip(m.type, size = ChipSize.Sm)
+                            TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
                             Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

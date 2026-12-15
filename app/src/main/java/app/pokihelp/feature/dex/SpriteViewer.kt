@@ -46,6 +46,7 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.teams.NotInChampionsNote
@@ -95,10 +96,7 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
                     Text(name, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
                     IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Close", size = Dense.glyphButton, tint = c.onSurface) }
                 }
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(start = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
+                TypeChipFlow(Modifier.fillMaxWidth().padding(start = Spacing.sm)) {
                     form.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                     if (form.isUpcoming) NotInChampionsNote()
                 }

@@ -68,6 +68,7 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.nameWords
@@ -225,8 +226,8 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Wraps at spaces and after hyphens; never ellipsized.
             Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = moveNameStyle())
-            if (cols.twoLine) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                TypeChip(move.type, size = ChipSize.Sm)
+            if (cols.twoLine) TypeChipFlow(gap = 10.dp, lineGap = 2.dp) {
+                TypeChip(move.type, size = ChipSize.Sm, symbol = false) // the same in every row: the numbers need the line
                 InlineStat("PWR", power, powerSpoken, bold = true)
                 InlineStat("ACC", acc, accSpoken)
                 InlineStat("PP", "${move.pp}", "${move.pp} PP")
@@ -371,7 +372,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
         SpriteDisc(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(displayName(species), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
         }
         if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

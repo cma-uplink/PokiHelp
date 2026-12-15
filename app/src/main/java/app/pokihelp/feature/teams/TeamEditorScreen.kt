@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.MarkedTypeChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +78,8 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.isRoomyWindow
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.segmentRowSizes
@@ -329,7 +332,7 @@ private fun SlotEditor(
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
@@ -511,7 +514,7 @@ private fun CoverageRow(cov: OffenseCoverage) {
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        TypeChip(cov.type)
+        TypeChip(cov.type, symbol = isRoomyWindow())
         Text("Best ${multiplierText(cov.best)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         if (cov.resistsAll) StatusTag("Resists all", PixelIcons.warn, StatusTone.WARN)
     }
@@ -626,7 +629,7 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
             },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(chipWidth)) { TypeChip(cov.type) }
+        Box(Modifier.width(chipWidth)) { TypeChip(cov.type, symbol = false) } // the counts and the weak-spot tag need the line
         FlowRow(
             Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
@@ -642,28 +645,24 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
 }
 
 /** Wrapping chips for [list]; [spoken] names each for TalkBack (the row reads as one sentence), [after] draws a mark after a chip. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String, after: @Composable (TypeCoverage) -> Unit = {}) =
-    FlowRow(
+    TypeChipFlow(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = list.joinToString("; ") { spoken(it) } },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        gap = Spacing.sm, lineGap = Spacing.sm,
     ) {
         list.forEach {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) { TypeChip(it.type); after(it) }
+            MarkedTypeChip(it.type) { after(it) }
         }
     }
 
 /** Types nobody is weak to, resists or is immune to: one wrapping row of small chips instead of tiles. Nothing when empty. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NeutralRow(types: List<String>) {
     if (types.isEmpty()) return
-    FlowRow(
+    TypeChipFlow(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Neutral: ${types.joinToString(", ")}" },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        gap = Spacing.xs, lineGap = Spacing.xs,
     ) {
         Text("Neutral", Modifier.padding(end = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         types.forEach { TypeChip(it, size = ChipSize.Sm) }

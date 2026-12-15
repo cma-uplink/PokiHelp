@@ -1,5 +1,7 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.groupsShowSymbols
+import app.pokihelp.core.designsystem.components.WEAKNESS_INSET
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -271,13 +273,16 @@ internal fun CountersTab(name: String, onOpenCounters: () -> Unit, onSeeMatchups
 /** Spec 6.2 matchups; abilities count only when every ability the species can have does it ([ABILITY_RULE_NOTE]). */
 @Composable
 internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String) {
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(screenPadding())) {
+    val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - WEAKNESS_INSET) // the same in every group
+    Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Text("Damage taken by $name", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        groups.forEach { (m, types) -> WeaknessGroup(m, types) }
+        groups.forEach { (m, types) -> WeaknessGroup(m, types, symbols = symbols) }
         val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
         Text(
             "Neutral (×1) from the other $neutral types. $ABILITY_RULE_NOTE",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
     }
 }
