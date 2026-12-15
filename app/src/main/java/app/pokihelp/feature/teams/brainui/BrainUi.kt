@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.brainui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -12,7 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
@@ -53,19 +56,28 @@ fun ReasonList(reasons: List<Reason>, max: Int = Int.MAX_VALUE, modifier: Modifi
 
 /**
  * A title (wraps by words) with its action on the same row, at the end, as a compact secondary button (36dp tile, 48dp
- * target); [below] (reasons, notes) sits under the row. Used by fix, tip and suggestion rows.
+ * target); [below] (reasons, notes) sits under the row. Used by fix, tip and suggestion rows. When the row is narrower
+ * than [stackUnder] (scaled by the font size) the button drops under [below], so a sprite + name title never breaks mid-word.
  */
 @Composable
 fun ActionRow(
     button: String, onClick: () -> Unit, modifier: Modifier = Modifier, spokenButton: String = button, shorter: List<String> = emptyList(),
-    below: @Composable () -> Unit = {}, title: @Composable RowScope.() -> Unit,
-) = Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { title() }
-        PixelButton(button, onClick, style = PixelButtonStyle.Secondary, shorter = shorter, spokenText = spokenButton)
+    stackUnder: Dp = 0.dp, below: @Composable () -> Unit = {}, title: @Composable RowScope.() -> Unit,
+) = BoxWithConstraints(modifier.fillMaxWidth()) {
+    val stacked = maxWidth < stackUnder * LocalDensity.current.fontScale
+    @Composable fun Button() = PixelButton(button, onClick, style = PixelButtonStyle.Secondary, shorter = shorter, spokenText = spokenButton)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { title() }
+            if (!stacked) Button()
+        }
+        below()
+        if (stacked) Button()
     }
-    below()
 }
+
+/** Rows whose title is a sprite and a name keep the button beside it only from this width (x font scale) up. */
+val WIDE_ACTION_ROW = 330.dp
 
 @Composable
 fun NotOwnedTag(modifier: Modifier = Modifier) = StatusTag("Not owned", PixelIcons.info, StatusTone.NEUTRAL, modifier)

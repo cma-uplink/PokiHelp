@@ -73,6 +73,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.feature.teams.brainui.WIDE_ACTION_ROW
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.filterByName
 import app.pokihelp.feature.teams.megaTypesByItem
@@ -296,7 +297,7 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
 @Composable
 private fun PickRow(data: GameData, pick: Suggestion, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
     val s = data.speciesById[pick.candidate.speciesId] ?: return
-    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${s.name}: add to My Pokémon", below = {
+    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${s.name}: add to My Pokémon", stackUnder = WIDE_ACTION_ROW, below = {
         ReasonList(pick.reasons, max = 2)
     }) {
         PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })

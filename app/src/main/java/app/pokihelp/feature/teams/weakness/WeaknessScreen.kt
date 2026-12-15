@@ -75,6 +75,7 @@ import app.pokihelp.core.domain.brain.ThreatUse
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.brainui.NotOwnedTag
 import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.feature.teams.brainui.WIDE_ACTION_ROW
 import app.pokihelp.feature.teams.brainui.gainText
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
@@ -239,7 +240,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
 @Composable
 private fun FixRow(
     title: String, reasons: List<Reason>, button: String, spokenButton: String, onClick: () -> Unit, sub: String? = null, lead: (@Composable () -> Unit)? = null,
-) = ActionRow(button, onClick, spokenButton = spokenButton, below = { ReasonList(reasons, max = 2) }) {
+) = ActionRow(button, onClick, spokenButton = spokenButton, stackUnder = if (lead != null) WIDE_ACTION_ROW else 0.dp, below = { ReasonList(reasons, max = 2) }) {
     if (lead != null) lead() else Column {
         Text(title, style = MaterialTheme.pokiType.cardTitle)
         if (sub != null) Body(sub)
