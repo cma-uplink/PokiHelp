@@ -1,0 +1,152 @@
+package app.pokihelp.feature.replay
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchSource
+import app.pokihelp.core.domain.pro.ProFixtures
+import app.pokihelp.feature.teams.PasteFetch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReplayViewModelTest {
+    private val json = File("src/test/resources/replay/synthetic_doubles.json").readText()
+    private val link = "https://replay.pokemonshowdown.com/gen9championsvgc2026regmd-1000000001"
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val fetched = mutableListOf<String>()
+    private var log = listOf<MatchRecord>()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private fun vm(reply: PasteFetch = PasteFetch.Text(json), name: String = "alice", saves: Boolean = true) = ReplayViewModel(
+        RealData.data, { fetched += it; reply }, { ProFixtures.usage }, { name },
+        { change -> if (saves) { log = change(log); true } else false }, { "new-id" }, dispatcher,
+    )
+
+    @Test fun aTextWithoutAReplayLinkIsRefusedWithoutFetching() {
+        val v = vm()
+        v.read("https://evil.example/gen9ou-1")
+        assertEquals(ReplayState.Problem(NOT_A_LINK), v.state.value)
+        assertTrue(fetched.isEmpty())
+    }
+
+    @Test fun fetchProblemsMapToTheSpecMessages() {
+        val nf = vm(PasteFetch.NotFound); nf.read(link)
+        assertEquals(ReplayState.Problem(NOT_FOUND), nf.state.value)
+        val off = vm(PasteFetch.Failed); off.read(link)
+        assertEquals(ReplayState.Problem(NO_NETWORK, retry = true), off.state.value)
+        off.retry()
+        assertEquals(listOf("gen9championsvgc2026regmd-1000000001", "gen9championsvgc2026regmd-1000000001"), fetched.takeLast(2))
+        val other = vm(PasteFetch.Text(json)); other.read("replay.pokemonshowdown.com/gen9ou-5") // a JSON for another id
+        assertEquals(ReplayState.Problem(NOT_FOUND), other.state.value)
+        val junk = vm(PasteFetch.Text("<html>")); junk.read(link)
+        assertEquals(ReplayState.Problem(NOT_FOUND), junk.state.value)
+    }
+
+    @Test fun theShowdownNamePicksTheSideAndSetsFollowIt() {
+        val v = vm(name = " ALICE ")
+        v.read(link)
+        val s = v.state.value as ReplayState.Ready
+        assertEquals(0, s.review.mySide)
+        assertEquals(6, s.sets.size)
+        v.pickSide(null)
+        assertTrue((v.state.value as ReplayState.Ready).sets.isEmpty())
+        val unknown = vm(name = "carol"); unknown.read(link)
+        assertEquals(null, (unknown.state.value as ReplayState.Ready).review.mySide)
+    }
+
+    @Test fun savingGoesThroughTheStoreOnceAndOpensTheEntry() = runBlocking {
+        val v = vm()
+        v.read(link)
+        val messages = mutableListOf<ReplayMessage>()
+        val job = kotlinx.coroutines.CoroutineScope(dispatcher).launchCollect(v, messages)
+        v.saveToLog()
+        assertEquals(1, log.size)
+        assertEquals(MatchSource.REPLAY, log[0].source)
+        assertEquals(ReplayMessage("Saved to your match log.", "new-id", openNow = true), messages.last())
+        v.saveToLog() // the same replay again: open the logged one, add nothing
+        assertEquals(1, log.size)
+        assertEquals(ReplayMessage("Already in your match log.", "new-id"), messages.last())
+        val failing = vm(saves = false).also { it.read(link) }
+        log = emptyList()
+        val failed = mutableListOf<ReplayMessage>()
+        val job2 = kotlinx.coroutines.CoroutineScope(dispatcher).launchCollect(failing, failed)
+        failing.saveToLog()
+        assertEquals("Couldn't save to the match log.", failed.last().text)
+        job.cancel(); job2.cancel()
+    }
+
+    @Test fun aReplayLoggedMeanwhileByAnotherScreenIsNotAddedTwice() = runBlocking {
+        val v = vm()
+        v.read(link)
+        val messages = mutableListOf<ReplayMessage>()
+        val job = kotlinx.coroutines.CoroutineScope(dispatcher).launchCollect(v, messages)
+        val other = vm().also { it.read(link) }
+        other.saveToLog()
+        log = log.map { it.copy(id = "from-the-other-screen") }
+        v.saveToLog()
+        assertEquals(1, log.size)
+        assertEquals(ReplayMessage("Already in your match log.", "from-the-other-screen"), messages.last())
+        job.cancel()
+    }
+
+    @Test fun placeholdersAreNeverPickedAndSymbolNamesMatchExactly() {
+        assertEquals(null, sideOf("Side 1", listOf("Side 1", "Side 2")))
+        assertEquals(null, sideOf("", listOf("Alice", "Bob")))
+        assertEquals(1, sideOf("~~", listOf("Alice", "~~")))
+        assertEquals(null, sideOf("!!", listOf("??", "~~"))) // both have an empty toID
+        assertEquals(1, sideOf("a-b", listOf("ab", "A-B"))) // the exact name beats the same toID
+        assertEquals(0, sideOf("al ice", listOf("Alice", "Bob")))
+    }
+
+    @Test fun onlyTheReplaysOwnLinkGoesIntoTheRoute() {
+        assertEquals(link, replayLinkFor("Look at this game! $link?p2 " + "blah ".repeat(50_000)))
+        assertEquals(null, replayLinkFor("no link here"))
+    }
+
+    @Test fun rowKeysAreUniqueEvenForIdenticalPokemon() {
+        val o = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+        val log = "|poke|p1|Garchomp|\n|poke|p2|Foo|\n|poke|p2|Foo|\n|poke|p2|Kingambit|\n|poke|p2|Kingambit|\n|start\n|turn|1\n|win|Alice"
+        val twins = kotlinx.serialization.json.JsonObject(o + ("log" to kotlinx.serialization.json.JsonPrimitive(log))).toString()
+        for (text in listOf(json, twins)) {
+            val v = vm(PasteFetch.Text(text)); v.read(link)
+            val s = v.state.value as ReplayState.Ready
+            for (tab in 0..3) replayRows(s, tab).map { it.key }.let { assertEquals(it.size, it.toSet().size) }
+            if (text == twins) assertEquals(4, replayRows(s, 2).size)
+        }
+        assertEquals("Side 2 · Bob", sideChipLabel(1, "Bob"))
+        assertEquals("Side 1", sideChipLabel(0, "Side 1"))
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.launchCollect(v: ReplayViewModel, into: MutableList<ReplayMessage>) =
+        launch { v.messages.collect { into += it } }
+
+    @Test fun fetchKeepsToTheCapAndMapsStatuses() = runBlocking {
+        fun client(code: Int, body: String, location: String? = null) = OkHttpClient.Builder().addInterceptor { chain ->
+            assertEquals("https://replay.pokemonshowdown.com/gen9ou-1.json", chain.request().url.toString())
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("t")
+                .apply { location?.let { header("Location", it) } }.body(body.toResponseBody()).build()
+        }.build()
+        assertEquals(PasteFetch.Text("{}"), fetchReplay(client(200, "{}"), "gen9ou-1"))
+        assertEquals(PasteFetch.NotFound, fetchReplay(client(404, ""), "gen9ou-1"))
+        assertEquals(PasteFetch.Failed, fetchReplay(client(500, ""), "gen9ou-1"))
+        assertEquals(PasteFetch.Failed, fetchReplay(client(302, "", "https://evil.example/"), "gen9ou-1")) // never followed
+        assertEquals(PasteFetch.Failed, fetchReplay(client(200, "x".repeat(2_000_001)), "gen9ou-1"))
+    }
+}

@@ -48,7 +48,6 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.ProDense
 import app.pokihelp.core.designsystem.StandardDense
-import app.pokihelp.core.domain.replay.replayIdOf
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.drills.DRILLS_READY
 import app.pokihelp.feature.drills.DrillsScreen
@@ -67,6 +66,7 @@ import app.pokihelp.feature.ranked.MatchLogScreen
 import app.pokihelp.feature.ranked.MatchStatsScreen
 import app.pokihelp.feature.ranked.SeasonsScreen
 import app.pokihelp.feature.replay.REPLAY_READY
+import app.pokihelp.feature.replay.replayLinkFor
 import app.pokihelp.feature.replay.ReplayScreen
 import app.pokihelp.feature.tracker.TrackerScreen
 import kotlinx.coroutines.flow.filterNotNull
@@ -369,7 +369,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     // A Showdown replay link shared into the app opens replay review; the team import skips these links (consumeIncoming).
     LaunchedEffect(container) {
         if (REPLAY_READY) container.incoming.filterNotNull().collect { t ->
-            if (replayIdOf(t) != null && container.incoming.compareAndSet(t, null)) nav.navigate(Routes.replay(t)) { launchSingleTop = true }
+            val link = replayLinkFor(t) // only the replay's own link goes into the route, never the whole shared text
+            if (link != null && container.incoming.compareAndSet(t, null)) nav.navigate(Routes.replay(link)) { launchSingleTop = true }
         }
     }
     LaunchedEffect(shortcuts) {
