@@ -59,8 +59,9 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
         val resists: (Member) -> Boolean = { it.takes[t] <= 0.5 }
         val exposed = weak.sortedWith(compareBy({ -it.second.takes[t] }, { it.first }))
         val empty = slots.indexOfFirst { it.speciesId == null }
-        // Into the first empty slot; a full team tries them in place of its most exposed member.
-        val target = if (empty >= 0) empty else exposed.firstOrNull()?.first ?: filled.first().first
+        // Into the first empty slot; a full team tries them in place of its most exposed member (highest multiplier, earliest
+        // slot, even when nobody is weak): the same rule as the screen's mostExposed, so the gain shown is for the member swapped out.
+        val target = if (empty >= 0) empty else filled.minWith(compareBy({ -it.second.takes[t] }, { it.first })).first
         val (owned, notOwned) = filler.rank(slots, target, resists, 5, pass2 = 5, checkCancel = checkCancel)
 
         val held = slots.mapNotNull { it.item }.toSet()
@@ -93,8 +94,21 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
 
         val swaps = exposed.take(2).mapNotNull { (i, _) ->
             val (o, n) = filler.rank(slots, i, resists, 1, pass2 = 2, checkCancel = checkCancel)
-            (o + n).maxByOrNull { it.gain }?.let { Swap(i, it) }
+            (o + n).maxByOrNull { it.gain }?.let { Swap(i, it.leadWithType(filled, i, type, t)) }
         }
-        return WeaknessFixes(owned + notOwned, berries, moves, abilities, swaps)
+        return WeaknessFixes((owned + notOwned).map { it.leadWithType(filled, target, type, t) }, berries, moves, abilities, swaps)
+    }
+
+    /**
+     * The screen is about [type], so a resister's first reason is always what it does to that type, read before → after
+     * ("Ice: 3 weak · 1 resist → 3 weak · 2 resist"); the score diff's own line for the type is dropped as a repeat.
+     */
+    private fun Suggestion.leadWithType(filled: List<Pair<Int, Member>>, into: Int, type: String, t: Int): Suggestion {
+        val incoming = brain.member(candidate.slot) ?: return this
+        val was = brain.scorer.typeLine(filled.map { it.second }, t)
+        val now = brain.scorer.typeLine(filled.filter { it.first != into }.map { it.second } + incoming, t)
+        if (was == now) return this
+        val line = Reason("weak:$type:change", beforeAfter(was, now), 0.0, Tone.GOOD)
+        return copy(reasons = (listOf(line) + reasons.filterNot { it.key.startsWith("weak:$type:") }).take(3))
     }
 }

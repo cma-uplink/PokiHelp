@@ -332,8 +332,11 @@ private fun SlotEditor(
                 PixelText("Stat Points")
                 Text("${slot.sp.total} of ${state.maxSpTotal} SP", style = t.table14)
             }
-            Stat.entries.forEach { stat ->
-                SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.maxSpPerStat)
+            // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
+            Column {
+                Stat.entries.forEach { stat ->
+                    SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.maxSpPerStat, height = 40.dp)
+                }
             }
         }
         if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions) // H7

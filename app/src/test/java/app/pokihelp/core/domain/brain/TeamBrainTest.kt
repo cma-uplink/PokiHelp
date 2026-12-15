@@ -2,9 +2,11 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainFixtures.brain
 import app.pokihelp.core.domain.brain.BrainFixtures.data
+import app.pokihelp.core.domain.brain.BrainFixtures.fresh
 import app.pokihelp.core.domain.brain.BrainFixtures.meta
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
 import app.pokihelp.core.domain.brain.BrainFixtures.six
@@ -109,6 +111,29 @@ class TeamBrainTest {
         assertEquals(3, g.notOwned.size)
     }
 
+    @Test fun theMemberCacheStaysCapped() {
+        val fresh = fresh()
+        // Distinct slots: every HP/Atk SP pair of a Garchomp build.
+        val slots = (0..32).flatMap { hp -> (0..32).map { atk -> mon("garchomp", "earthquake", sp = Stats(hp, atk, 0, 0, 0, 0)) } }
+        assertTrue(slots.size > MEMBER_CACHE)
+        slots.forEach { fresh.member(it) }
+        assertEquals(MEMBER_CACHE, fresh.cachedMembers())
+        assertTrue(fresh.member(slots.last()) === fresh.member(slots.last())) // recent entries stay cached
+    }
+
+    @Test fun aFullTeamsResisterGainIsForTheMemberTheScreenSwapsOut() {
+        // Sun resists Fire; nobody is weak, so "most exposed" is the highest multiplier, earliest slot, not simply slot 0.
+        listOf("Fire", "Ground").forEach { type ->
+            val w = b.weakness(sun, type)
+            val out = app.pokihelp.feature.teams.weakness.mostExposed(w.members)!!
+            val before = b.score(sun).total
+            w.fixes.resisters.forEach { r ->
+                val after = b.score(sun.toMutableList().also { it[out] = r.candidate.slot }).total
+                assertEquals("$type ${r.candidate.speciesId}", after - before, r.gain, 1e-6)
+            }
+        }
+    }
+
     @Test fun weaknessFillsEveryFixKind() {
         val team = six(mon("incineroar", "fakeout", "flareblitz", ability = "intimidate", item = "sitrusberry"), mon("kingambit", "kowtowcleave", "suckerpunch"), mon("rotomwash", "hydropump", "thunderbolt"), mon("charizard", "heatwave", "airslash"))
         val w = b.weakness(team, "Ground")
@@ -123,6 +148,8 @@ class TeamBrainTest {
         assertEquals(worst.sortedDescending(), worst)
         assertTrue(w.fixes.resisters.isNotEmpty())
         w.fixes.resisters.forEach { assertTrue(b.member(it.candidate.slot)!!.takesFrom("Ground") <= 0.5) }
+        // The first reason says what the resister does to Ground, before → after.
+        (w.fixes.resisters + w.fixes.swaps.map { it.incoming }).forEach { val r = it.reasons.first().text; assertTrue(r, r.startsWith("Ground: ") && " → " in r) }
         assertEquals(listOf(0, 1), w.fixes.berries.map { it.first })
         assertTrue(w.fixes.berries.all { it.second.itemId == "shucaberry" })
         assertTrue(w.fixes.moves.isNotEmpty())

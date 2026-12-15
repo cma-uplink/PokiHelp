@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -63,13 +65,15 @@ import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.ThreatUse
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.brainui.NotOwnedTag
-import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.ActionRow
+import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.ui.LocalAppContainer
@@ -156,9 +160,9 @@ private fun GameData.name(speciesId: String?) = speciesId?.let { speciesById[it]
 /** Sprite, name and a tappable row that opens the Pokémon; [content] sits beside the name and drops under it when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, content: @Composable () -> Unit = {}) =
+private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, content: @Composable () -> Unit = {}) =
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
+        modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon", onClick = onOpen) else Modifier)
             .clearAndSetSemantics {
                 contentDescription = spoken
@@ -167,12 +171,15 @@ private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: 
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         SpriteSlot(species?.spriteId, species?.types?.first() ?: "Normal", Dense.listSprite, contentDescription = null)
-        FlowRow(
-            Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(breakAfterHyphen(name), Modifier.realName(name), style = MaterialTheme.pokiType.cardTitle)
-            content()
+        Column(Modifier.weight(1f)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(breakAfterHyphen(name), Modifier.realName(name), style = MaterialTheme.pokiType.cardTitle)
+                content()
+            }
+            if (sub != null) Body(sub)
         }
     }
 
@@ -196,21 +203,20 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     val threat = use.threat.speciesId?.let(data.speciesById::get)
     val move = data.movesById[use.moveId]?.name ?: use.moveId
     val title = "${threat?.name ?: use.threat.speciesId.orEmpty()} · $move"
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SpeciesRow(threat, title, title, threat?.let { { onOpenPokemon(it.id) } })
-        Body("From the ${use.metaTeamName} sample team")
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SpeciesRow(threat, title, "$title, from the ${use.metaTeamName} sample team", threat?.let { { onOpenPokemon(it.id) } }, sub = "${use.metaTeamName} sample team")
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
+        // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken).
         use.hits.forEach { hit ->
             val member = data.name(s.team.slots.getOrNull(hit.slot)?.let { battleSpecies(data, it)?.id ?: it.speciesId })
             val range = hitRange(hit)
-            FlowRow(
-                Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" },
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
+            Row(
+                Modifier.fillMaxWidth().padding(start = Dense.listSprite + Spacing.sm).clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" },
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(breakAfterHyphen(member), Modifier.realName(member), style = MaterialTheme.pokiType.body)
-                KoVerdictBadge(hit.text, hit.kind, compact = true)
-                Text(range, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(breakAfterHyphen(member), Modifier.weight(1f).realName(member), style = MaterialTheme.pokiType.body)
+                KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true)
+                Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
             }
         }
     }
@@ -218,13 +224,11 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
 
 private fun gainText(gain: Double) = String.format(Locale.ROOT, "%+.0f", gain)
 
-/** One fix: a title line (wraps by words), up to two reasons, and its button on its own line so nothing is squeezed. */
+/** One fix: the title (wraps by words) with its compact button at the row's end, then up to two before → after reasons. */
 @Composable
 private fun FixRow(title: String, reasons: List<Reason>, button: String, spokenButton: String, onClick: () -> Unit, lead: (@Composable () -> Unit)? = null) =
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    ActionRow(button, onClick, spokenButton = spokenButton, below = { ReasonList(reasons, max = 2) }) {
         if (lead != null) lead() else Text(title, style = MaterialTheme.pokiType.cardTitle)
-        reasons.take(2).forEach { ReasonLine(it) }
-        PixelButton(button, onClick, style = PixelButtonStyle.Secondary, spokenText = spokenButton)
     }
 
 @Composable
@@ -268,7 +272,7 @@ private fun ColumnScope.Fixes(data: GameData, s: WeaknessUi.Ready, onFix: (Fix) 
             val incoming = data.name(swap.incoming.candidate.speciesId)
             val out = member(swap.outSlot)
             FixRow(
-                "Swap $out for $incoming: ${gainText(swap.incoming.gain)} points", swap.incoming.reasons, "Swap", "Swap $out for $incoming",
+                "Swap $out for $incoming: ${gainText(swap.incoming.gain)} team score", swap.incoming.reasons, "Swap", "Swap $out for $incoming",
                 { onFix(Fix.AddPokemon(swap.incoming, swap.outSlot, swap.incoming.reasons.firstOrNull() ?: why)) },
             )
         }
@@ -285,9 +289,8 @@ private fun ResisterRow(data: GameData, sug: Suggestion, swapOut: String?, onApp
         name, sug.reasons, if (swapOut == null) "Add" else "Swap in",
         if (swapOut == null) "Add $name" else "Swap $name in for $swapOut", onApply,
         lead = {
-            SpeciesRow(sp, name, "$name$owned, $gain points", { onOpenPokemon(sug.candidate.speciesId) }) {
+            SpeciesRow(sp, name, "$name$owned, $gain team score", { onOpenPokemon(sug.candidate.speciesId) }, sub = "$gain team score") {
                 if (!sug.candidate.owned) NotOwnedTag()
-                Text(gain, style = MaterialTheme.pokiType.body)
             }
         },
     )

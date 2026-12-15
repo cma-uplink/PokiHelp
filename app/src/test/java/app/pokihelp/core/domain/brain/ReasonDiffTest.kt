@@ -19,7 +19,7 @@ class ReasonDiffTest {
         )
         assertEquals(
             listOf(
-                Reason("weak:Ground", "Fixes: Ground: 3 weak", 6.0, Tone.GOOD),
+                Reason("weak:Ground", "Ground: 3 weak → fixed", 6.0, Tone.GOOD),
                 Reason("role:fakeout", "Fake Out: Incineroar", 5.0, Tone.GOOD),
                 Reason("weak:Ice", "Ice: 2 weak", -3.0, Tone.BAD),
             ),
@@ -27,5 +27,18 @@ class ReasonDiffTest {
         )
         assertEquals(1, diffReasons(before, after, limit = 1).size)
         assertEquals(emptyList<Reason>(), diffReasons(after, after))
+    }
+
+    @Test fun aChangedLevelReadsAsOneBeforeAfterLine() {
+        val before = score(PartScore(Part.TYPE_BALANCE, 6.0, 18.0, listOf(Reason("weak:Ice:2.0", "Ice: 3 weak, 1 resist", -6.0, Tone.BAD))))
+        val after = score(PartScore(Part.TYPE_BALANCE, 15.0, 18.0, listOf(Reason("weak:Ice:1.0", "Ice: 3 weak, 2 resist", -3.0, Tone.BAD))))
+        assertEquals(listOf(Reason("weak:Ice:1.0", "Ice: 3 weak · 1 resist → 3 weak · 2 resist", 3.0, Tone.GOOD)), diffReasons(before, after))
+        assertEquals(listOf(Reason("weak:Ice:2.0", "Ice: 3 weak · 2 resist → 3 weak · 1 resist", -3.0, Tone.BAD)), diffReasons(after, before))
+    }
+
+    @Test fun twoMembersFactsNeverPairUp() {
+        val before = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:a", "A has low base stats", -1.0, Tone.WARN))))
+        val after = score(PartScore(Part.POWER, 8.0, 10.0, listOf(Reason("power:low:b", "B has low base stats", -1.0, Tone.WARN))))
+        assertEquals(listOf("A has low base stats → fixed", "B has low base stats"), diffReasons(before, after).map { it.text })
     }
 }

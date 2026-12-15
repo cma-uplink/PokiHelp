@@ -121,7 +121,7 @@ class TeamScorerTest {
         val before = b.score(six(mon("garchomp", "earthquake")))
         val after = b.score(six(mon("garchomp", "earthquake"), mon("incineroar", "fakeout", "flareblitz", ability = "intimidate")))
         val d = diffReasons(before, after, 10)
-        assertTrue(d.any { it.text == "Fixes: No Fake Out" && it.points == 5.0 })
-        assertTrue(d.any { it.text == "Fixes: No Intimidate" })
+        assertTrue(d.any { it.text == "No Fake Out → fixed" && it.points == 5.0 })
+        assertTrue(d.any { it.text == "No Intimidate → fixed" })
     }
 }
