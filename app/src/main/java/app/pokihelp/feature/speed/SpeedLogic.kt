@@ -211,12 +211,12 @@ data class SpeedUiState(
     val meta: MetaSpeedShare? = null, val usage: UsageFile? = null, val doubles: Boolean = true,
 )
 
-/** "Outspeeds 71% of the top 50, ties 2"; in Trick Room the slower side moves first, so it counts the faster ones. Ties are their own count. */
+/** "Outspeeds 71% of top 50, ties 2"; in Trick Room the slower side moves first, so it counts the faster ones. Ties are their own count. */
 fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
     val n = if (trickRoom) m.outspedBy.size else m.outspeeds.size
     val pct = if (m.total == 0) 0 else Math.round(n * 100.0 / m.total).toInt()
     val ties = if (m.ties.isEmpty()) "" else ", ties ${m.ties.size}"
-    return (if (trickRoom) "Moves first vs $pct% of the top ${m.total}" else "Outspeeds $pct% of the top ${m.total}") + ties
+    return (if (trickRoom) "Moves first vs $pct% of top ${m.total}" else "Outspeeds $pct% of top ${m.total}") + ties
 }
 
 /**
