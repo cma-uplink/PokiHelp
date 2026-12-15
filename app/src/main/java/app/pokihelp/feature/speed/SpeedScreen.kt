@@ -39,7 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.wrapContentWidth
+import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -136,14 +140,19 @@ private data class TableWidths(val rank: Float, val col: Float, val you: Float, 
 @Composable
 private fun nameStyle(): TextStyle = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold)
 
-private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d: Density, youChars: Int): TableWidths = with(d) {
+private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d: Density, youChars: Int, roster: List<Species>): TableWidths = with(d) {
     fun w(s: String, st: TextStyle) = m.measure(s, st, softWrap = false, maxLines = 1).size.width.toDp().value
+    // The widest pair of small type chips in the roster (label at 11sp, 6dp padding each side, a little border slack, 4dp apart):
+    // the name block must hold it on one line, so a row never grows a second chip line.
+    val chip = t.label.scaledBy(11f / LabelSp)
+    val chipW = roster.flatMap { it.types }.distinct().associateWith { w(it.uppercase(), chip) + 12f + 2f }
+    val pair = roster.maxOfOrNull { s -> s.types.sumOf { chipW.getValue(it).toDouble() }.toFloat() + 4f * (s.types.size - 1) } ?: 0f
     TableWidths(
         rank = w("000", t.table14) + 1f,
         col = maxOf(w("0000", t.table14), w("32 SP", t.caption)) + 1f,
         you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.table14) + 1f,
         // A typical long name ("Garchomp-Mega", 13 letters) on one line; longer ones end in a middle "…".
-        nameMin = w("Garchomp-Mega", name),
+        nameMin = maxOf(w("Garchomp-Mega", name), pair),
     )
 }
 
@@ -171,10 +180,12 @@ fun SpeedContent(
     val firstRow = state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }
     val labels = firstRow?.labels ?: listOf("0 SP", "32 SP", "Max")
     val chars = diffChars(state.entries)
-    val widths = remember(chars, type, density) { measureWidths(measurer, type, name, density, chars) }
+    val widths = remember(chars, type, density, state.roster) { measureWidths(measurer, type, name, density, chars, state.roster) }
+    val pinned = state.pinned != null
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, widths.you, widths.nameMin)
-        val table = Table(spec, widths, labels)
+        // The You column only takes room while something is pinned; pinning may drop a column once (owner: fine).
+        val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, if (pinned) widths.you else 0f, widths.nameMin)
+        val table = Table(spec, widths, labels, pinned)
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = pad, end = pad, bottom = Spacing.lg),
@@ -224,7 +235,7 @@ fun SpeedContent(
                         PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true })
                         // Trick Room forces turn order (slowest first), so the sort toggle then reads "Slowest first" and is off.
                         val forced = spe && i.trickRoom
-                        ColumnHeader(table, pinned = state.pinned != null) { SortToggle(i.lowestFirst || forced, forced) { actions.onLowestFirst(!i.lowestFirst) } }
+                        ColumnHeader(table) { SortToggle(i.lowestFirst || forced, forced) { actions.onLowestFirst(!i.lowestFirst) } }
                     }
                 }
                 if (state.entries.isEmpty()) item {
@@ -250,7 +261,7 @@ fun SpeedContent(
 }
 
 /** One table's geometry, shared by the header, the rows, the pinned row and the marker so every column lines up. */
-private data class Table(val spec: TableSpec, val w: TableWidths, val labels: List<String>) {
+private data class Table(val spec: TableSpec, val w: TableWidths, val labels: List<String>, val pinned: Boolean) {
     /** Indices of [labels] shown as columns: the last [TableSpec.valueCols]. */
     val shown: List<Int> get() = labels.indices.toList().takeLast(spec.valueCols)
 }
@@ -374,14 +385,16 @@ private fun PinChips(m: SpeedMods, actions: SpeedActions, title: String) = FlowR
 /** "▼ Highest first" as a small 48dp text toggle in the name column's header; [forced] (Trick Room) shows it fixed. */
 @Composable
 private fun SortToggle(lowest: Boolean, forced: Boolean, onToggle: () -> Unit) {
-    val label = if (forced) "Slowest first" else if (lowest) "Lowest first" else "Highest first"
+    val order = if (forced) "slowest first, fixed by Trick Room" else if (lowest) "lowest first, tap to flip" else "highest first, tap to flip"
+    // Arrow plus the short word "Rank", which always fits; the full order is in the description.
     Row(
         Modifier.heightIn(min = 48.dp)
-            .clickable(enabled = !forced, role = Role.Button, onClickLabel = if (lowest) "Show highest first" else "Show lowest first", onClick = onToggle),
+            .clickable(enabled = !forced, role = Role.Button, onClickLabel = if (lowest) "Show highest first" else "Show lowest first", onClick = onToggle)
+            .semantics { contentDescription = "Sorted $order" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         PixelIcon(if (lowest) PixelIcons.arrowUp else PixelIcons.arrowDown, null)
-        Text(label, style = MaterialTheme.pokiType.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Rank", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.label, maxLines = 1, softWrap = false)
     }
 }
 
@@ -438,7 +451,7 @@ private fun RowShell(
 
 /** The sticky header row: column names right-aligned over their columns, a hairline under it; the sort toggle over the names. */
 @Composable
-private fun ColumnHeader(table: Table, pinned: Boolean, lead: @Composable () -> Unit) {
+private fun ColumnHeader(table: Table, lead: @Composable () -> Unit) {
     val line = MaterialTheme.colorScheme.outlineVariant
     RowShell(
         table,
@@ -453,7 +466,7 @@ private fun ColumnHeader(table: Table, pinned: Boolean, lead: @Composable () -> 
                     Caption(table.labels[idx], Modifier.width(table.w.col.dp))
                     Spacer(Modifier.width(T_COL_GAP.dp))
                 }
-                Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) { if (pinned) Caption("You") }
+                if (table.pinned) Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) { Caption("You") }
             }
         },
     )
@@ -490,8 +503,12 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
                     Text(s.name, Modifier.weight(1f, fill = false).realName(s.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
                     if (boosted) BoostMark()
                 }
-                // Wraps (taller row) rather than squeezing a chip label, in the rare narrow case two long type names don't fit.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                // Always one line: the table keeps the widest chip pair's width for names. In the last-resort narrow layout a pair
+                // that still overflows is clipped at the edge; the row never grows (types are also read by TalkBack).
+                Row(
+                    Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) { s.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             }
         },
         cells = {
@@ -499,7 +516,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
                 Value(vals[idx], table.w.col, bold = idx == vals.lastIndex, color = valueColor)
                 Spacer(Modifier.width(T_COL_GAP.dp))
             }
-            Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) {
+            if (table.pinned) Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) {
                 if (order != null && diff != null) DiffCell(diff, order)
             }
         },

@@ -31,10 +31,16 @@ class TierLayoutTest {
         assertEquals(108f, s.nameDp, 0.01f)
     }
 
-    @Test fun theYouColumnIsAlwaysCountedSoPinningNeverChangesColumns() {
-        // Same inputs pinned or not: the spec has no pin input at all, and the You width is always subtracted.
-        assertEquals(tableSpec(379f, 3, 26f, 35f, 52f, 100f), tableSpec(379f, 3, 26f, 35f, 52f, 100f))
+    @Test fun unpinnedTheYouRoomGoesToNames() {
+        val s = tableSpec(379f, 3, 26f, 35f, youDp = 0f, nameMinDp = 100f)
+        assertEquals(TableSpec(true, 3, 172f), s) // 116 + the 52dp column and its 4dp gap
         assertEquals(2, tableSpec(379f, 3, 26f, 35f, 52f + 20f, 100f).valueCols) // a much wider You column drops 0 SP
+    }
+
+    @Test fun pinningMayDropOneColumnOnce() {
+        // A name block that must hold a 125dp chip pair: all columns unpinned, 0 SP goes when You appears.
+        assertEquals(3, tableSpec(379f, 3, 26f, 35f, 0f, 125f).valueCols)
+        assertEquals(2, tableSpec(379f, 3, 26f, 35f, 52f, 125f).valueCols)
     }
 
     @Test fun hpAndBstHaveFewerColumns() {

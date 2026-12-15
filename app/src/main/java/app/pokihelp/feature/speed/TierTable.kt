@@ -17,12 +17,12 @@ internal data class TableSpec(val showRank: Boolean, val valueCols: Int, val nam
 
 /**
  * Picks the columns for a [rowDp]-wide row: all [valueCount] benchmarks and the rank when the name keeps [nameMinDp], else 0 SP
- * goes, then 32 SP, then the rank. The You column ([youDp]) is always counted, pinned or not, so pinning never changes the columns.
+ * goes, then 32 SP, then the rank. [youDp] is the You column's width while something is pinned, 0 otherwise (its room goes to names).
  * Widths come measured from the screen (they follow the font scale).
  */
 internal fun tableSpec(rowDp: Float, valueCount: Int, rankDp: Float, colDp: Float, youDp: Float, nameMinDp: Float): TableSpec {
     fun room(rank: Boolean, k: Int) = rowDp - 2 * T_PAD - (if (rank) rankDp + T_COL_GAP else 0f) - T_SPRITE - T_SPRITE_GAP - T_NAME_GAP -
-        k * colDp - (k - 1) * T_COL_GAP - (T_COL_GAP + youDp)
+        k * colDp - (k - 1) * T_COL_GAP - (if (youDp > 0f) T_COL_GAP + youDp else 0f)
     for (k in valueCount downTo 1) if (room(true, k) >= nameMinDp) return TableSpec(true, k, room(true, k))
     return TableSpec(false, 1, room(false, 1))
 }
