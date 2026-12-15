@@ -175,7 +175,8 @@ class BestSixPlanTest {
     @Test fun everyJobLabelIsBackedByItsReason() {
         val sun = fresh(owned = listOf("torkoal", "venusaur", "hatterene", "farigiraf", "camerupt", "gengar", "charizard", "garchomp", "whimsicott", "sylveon", "incineroar", "corviknight", "tyranitar", "kingambit").map { OwnedEntry(it) })
             .bestSix(BestSixOptions(plan = TeamPlan.SUN, budgetMs = 60_000))
-        sun.members.firstOrNull { it.candidate.speciesId == "whimsicott" && "tailwind" in it.candidate.slot.moves }?.let { assertEquals(PlanJob.SPEED, sun.plan!!.jobs[it.slotIndex]) }
+        // Tailwind on a Pokémon with no other part in the plan reads as speed support.
+        sun.members.firstOrNull { it.candidate.speciesId == "whimsicott" && "tailwind" in it.candidate.slot.moves && sun.plan!!.jobs[it.slotIndex] !in setOf(PlanJob.SETTER, PlanJob.BACKUP_SETTER) }?.let { assertEquals(PlanJob.SPEED, sun.plan!!.jobs[it.slotIndex]) }
         for (t in results.values + sun) t.members.forEach { p ->
             val job = t.plan!!.jobs[p.slotIndex]
             val keys = p.reasons.map { it.key }

@@ -262,6 +262,12 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
     /** A member with a part in the plan: it sets it, gains from it, protects the setter, or does its work anyway. */
     fun helps(f: PlanFacts): Boolean = !plan.needsSetter || f.setter > 0 || f.gainsBy != null || f.protects > 0 || independent(f)
 
+    /** Teammates whose own-type attacks a member's weather weakens: rain on Fire attackers, sun on Water ones. */
+    fun soured(ms: List<Member>): Int = ms.sumOf { setter ->
+        val type = when (FIELD_SETTER_ABILITIES[setter.ability]) { FieldKind.RAIN -> "Fire"; FieldKind.SUN -> "Water"; else -> null } ?: return@sumOf 0
+        ms.count { it !== setter && type in it.types && it.damaging.any { m -> m.type == type } }
+    }
+
     /** A member with no job at all: none of the plan's, none of the blueprint's, and no clear answer to the top threats. */
     fun idle(f: PlanFacts): Boolean {
         val jobs = f.setter > 0 || f.gainsBy != null || f.protects > 0 || independent(f) || f.m.ability == INTIMIDATE ||
@@ -331,7 +337,7 @@ class PlanJudge(private val brain: DefaultTeamBrain, val plan: TeamPlan) {
             val weak = ms.count { it.takes[t] > 1.0 }
             if (weak < 2) 0 else (weak - 1 - ms.count { it.takes[t] < 1.0 }).coerceAtLeast(0) + (weak - 3).coerceAtLeast(0)
         }
-        return points + PLAN_WEIGHT * fitOf(fs, star) / 100 - PLAN_STACK_COST * stacked - IDLE_COST * fs.count(::idle)
+        return points + PLAN_WEIGHT * fitOf(fs, star) / 100 - PLAN_STACK_COST * stacked - IDLE_COST * fs.count(::idle) - SKY_COST * soured(ms)
     }
 
     /** Orders candidates before the search: what they do for the plan, then their own strength. */
@@ -412,6 +418,8 @@ private val COMMON = listOf(
     TeamJob.INDEPENDENT to 5.0, TeamJob.MEGA to 5.0,
 )
 private const val PAIRS_MAX = 10.0
+/** Search points per teammate whose attacks a member's weather weakens. */
+private const val SKY_COST = 8.0
 /** Search points a member with no job costs. */
 private const val IDLE_COST = 6.0
 private val SETTER_MOVES = setOf("trickroom", "tailwind") + FIELD_SETTER_MOVES.keys

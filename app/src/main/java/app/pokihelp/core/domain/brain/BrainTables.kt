@@ -105,6 +105,9 @@ val SELF_KO_MOVES = setOf("selfdestruct", "explosion", "mistyexplosion", "finalg
 /** Moves a plan build avoids: they lock the user in, fail without a terrain, or fail when it is hit first. */
 val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch", "burnup", "firstimpression", "dreameater", "synchronoise", "upperhand")
 /** What an attack's own stat drops cost in plan builds: lower defences mean it falls sooner, a halved attack stat wastes the next turn. */
+/** Abilities that double the holder's Attack. */
+val DOUBLE_ATTACK = setOf("hugepower", "purepower")
+
 val SELF_DROPS = mapOf("overheat" to 22.0, "leafstorm" to 22.0, "dracometeor" to 16.0, "closecombat" to 8.0, "armorcannon" to 14.0, "headlongrush" to 14.0, "superpower" to 20.0, "makeitrain" to 8.0, "hammerarm" to 6.0, "icehammer" to 6.0)
 /** Attacks that heal their user: a little more time on the field in plan builds. */
 val DRAIN_MOVES = setOf("gigadrain", "drainpunch", "hornleech", "leechlife", "drainingkiss", "matchagotcha", "paraboliccharge", "bitterblade")

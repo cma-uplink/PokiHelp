@@ -225,11 +225,11 @@ class BestSix(private val brain: DefaultTeamBrain) {
             val c = team[i].e.candidate
             if (c.source != BuildSource.PROPOSED) return@map c.slot
             val others = members.filterIndexed { j, _ -> j != i }
-            // A plan build is only traded for one made among these teammates when the plan is no worse for it.
+            // A proposed Pokémon always gets its build for the plan, made among these teammates; only a saved build stays as it is.
             val s = planBuild(team[i].m.species, judge, others, team[i].way, team[i].m.form.megaItem)
             val m = brain.member(s)!!
-            val rest = others.map(judge::facts)
-            if (judge.total(rest + judge.facts(m), star) >= judge.total(rest + judge.facts(members[i]), star) - PLAN_REBUILD_SLACK) { members[i] = m; s } else c.slot
+            members[i] = m
+            s
         }
         val fixed = team.indices.filter { team[it].e.candidate.source == BuildSource.OWNED_BUILD || team[it].m.isMega }.mapNotNull { i -> slots[i].item?.let { i to it } }.toMap()
         val bare = slots.map { brain.member(it.copy(item = null))!! }

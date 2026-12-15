@@ -204,8 +204,9 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val power = if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power
         val stab = move.type in form.types
         val stabMod = if (!stab) 1.0 else if (ability == "adaptability") 2.0 else 1.5
-        val stat = when { move.id in DEF_AS_ATTACK -> b.def; move.category == "Physical" -> b.atk; else -> b.spa }
-        val fit = stat.toDouble() / maxOf(b.atk, b.spa, 1)
+        val atk = b.atk * if (ability in DOUBLE_ATTACK) 2 else 1 // Huge Power and Pure Power make it a physical attacker
+        val stat = when { move.id in DEF_AS_ATTACK -> b.def; move.category == "Physical" -> atk; else -> b.spa }
+        val fit = stat.toDouble() / maxOf(atk, b.spa, 1)
         val spread = doubles && move.target in SPREAD_TARGETS
         val plan = needs.plan != null
         // In Doubles a spread move does 1.5 times one hit's damage in all, but never focuses one foe; one that hits the partner too is worth less than a single hit.
@@ -239,7 +240,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         if (move.id in PIVOT_MOVES) { u += if (!plan) 10 else if (ability == INTIMIDATE) 40 else 22; texts?.add("Switches out after the hit") }
         if (plan && move.priority > 0 && TERRAIN_SETTERS[if (form.isMega) form.abilities.slot0 else ability] == Terrain.PSYCHIC) u -= 60 // its own terrain stops it
         if (plan) SELF_DROPS[move.id]?.let { u -= it } // stat drops leave it easier to knock out or weaker next turn
-        if (sameType) u -= if (!plan) 35 else if (doubles && !sameShape) 25 else 60
+        if (sameType) u -= if (!plan) 35 else if (doubles && !sameShape) 15 else 60
         if (plan && otherKind && !ownKind) u -= 20 // its nature raises one attack stat: a lone move of the other kind is weak
         if (plan && fit < 0.85) u -= 20 // off its weaker attack, which the nature lowers too
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
@@ -258,8 +259,11 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         // Prankster puts status moves first; Psychic Terrain from its own ability stops its priority moves against grounded foes.
         val quick = plan && ability == "prankster"
         val psychic = plan && TERRAIN_SETTERS[if (form.isMega) form.abilities.slot0 else ability] == Terrain.PSYCHIC
-        // Fake Out or redirection already buys the safe turn Protect would: their users want another tool.
-        val covered = ids.any { it == FAKE_OUT || it in REDIRECT_MOVES }
+        // Redirection, or Fake Out on a bulky Pokémon, already buys the safe turn Protect would: their users want another tool.
+        val bulky = form.baseStats.hp * (form.baseStats.def + form.baseStats.spd) >= 15_000
+        val covered = ids.any { it in REDIRECT_MOVES || it == FAKE_OUT && bulky }
+        // Its ability sets the plan's weather on entry, so its own first turn is free for Tailwind.
+        val skySetter = plan && needs.plan?.weather != null && FIELD_SETTER_ABILITIES[if (form.isMega) form.abilities.slot0 else ability] == needs.plan.weather
         fun v(d: Double, s: Double, text: String) = Pick(move, if (doubles) d else s, listOf(reason(move, text)))
         fun v(both: Double, text: String) = v(both, both, text)
         return when (val id = move.id) {
@@ -267,9 +271,10 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             FAKE_OUT -> if (psychic) v(0.0, "Its own Psychic Terrain stops it") else if (needs.plan?.needsSetter == true) v(92.0, 20.0, "Stops one foe on the turn the plan goes up") else if (needs.fakeOut) v(if (needs.plan != null) 72.0 else 40.0, 10.0, "A second Fake Out for turn 1") else v(if (needs.plan != null) 92.0 else 70.0, 10.0, "Your team has no Fake Out")
             "tailwind" -> when {
                 !doubles -> v(30.0, "Doubles your side's Speed")
-                trTeam -> v(0.0, "Clashes with Trick Room")
-                !needs.speedControl -> v(if (quick) 95.0 else 66.0, "Your team has no speed control")
-                else -> v(if (quick) 70.0 else if (plan) 55.0 else 35.0, "Backs up your speed control")
+                // Only a Trick Room plan gives up Tailwind; other teams run both and pick one per battle.
+                if (plan) needs.plan == TeamPlan.TRICK_ROOM else trTeam -> v(0.0, "Clashes with Trick Room")
+                !needs.speedControl -> v(if (quick || skySetter) 95.0 else 66.0, "Your team has no speed control")
+                else -> v(if (quick || skySetter) 80.0 else if (plan) 55.0 else 35.0, "Backs up your speed control")
             }
             "trickroom" -> when {
                 !doubles -> v(25.0, "Slower Pokémon move first")

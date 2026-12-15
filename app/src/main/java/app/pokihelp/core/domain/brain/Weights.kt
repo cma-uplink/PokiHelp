@@ -50,5 +50,3 @@ const val PLAN_TR_SPEED = 80
 /** Points a plan team loses for each member past the third that is weak to one type: the type balance part bottoms out before that. */
 const val PLAN_STACK_COST = 3.0
 
-/** Points an in-context plan build may lose in the search's value and still replace the one the search used: it fits its teammates. */
-const val PLAN_REBUILD_SLACK = 1.5
