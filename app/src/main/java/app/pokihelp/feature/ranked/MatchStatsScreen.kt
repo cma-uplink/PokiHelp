@@ -73,7 +73,7 @@ private val StatsHelp = HelpTopic(
     listOf(
         "Win rate is wins over wins plus losses. Ties are shown but leave it alone.",
         "Worst matchups list their Pokémon you have met 5 or more times.",
-        "Under 10 games is a small sample: read it as a hint, not a fact.",
+        "Under 10 wins plus losses is a small sample: read it as a hint, not a fact.",
     ),
     "26 wins, 16 losses, 2 ties: 61.9% (26-16).",
 )
@@ -90,15 +90,17 @@ fun MatchStatsScreen(data: GameData, teamId: String?, onOpenPokemon: (String) ->
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     var team by rememberSaveable { mutableStateOf(teamId) }
     var allFormats by rememberSaveable { mutableStateOf(false) }
+    // Null until the team's history has loaded: version labels wait for it instead of flashing "Earlier version".
     val history by remember(container, team) { team?.takeIf { it.isNotEmpty() }?.let { container.teamHistory.versions(it) } ?: flowOf(HistoryState(emptyList())) }
-        .collectAsStateWithLifecycle(HistoryState(emptyList()))
+        .collectAsStateWithLifecycle(null)
     val s = state
     val f = format
     if (s == null || f == null || teamsState == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
     val is24h = DateFormat.is24HourFormat(LocalContext.current)
     val current = teamsState?.teams?.firstOrNull { it.id == team }?.let { teamHash(it.slots) }
+    val saved = remember(teamsState) { teamsState?.teams.orEmpty().associate { it.id to it.name } }
     MatchStatsContent(
-        data, s.matches, f, team, allFormats, current, history.versions, { versionTime(it, ZoneId.systemDefault(), is24h) },
+        data, s.matches, f, team, allFormats, current, history?.versions, saved, { versionTime(it, ZoneId.systemDefault(), is24h) },
         onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenPokemon = onOpenPokemon,
     )
 }
@@ -107,13 +109,15 @@ fun MatchStatsScreen(data: GameData, teamId: String?, onOpenPokemon: (String) ->
 @Composable
 fun MatchStatsContent(
     data: GameData, matches: List<MatchRecord>, format: BattleFormat, team: String?, allFormats: Boolean,
-    currentHash: String?, history: List<TeamVersion>, timeText: (Long) -> String,
+    currentHash: String?, history: List<TeamVersion>?, savedNames: Map<String, String>, timeText: (Long) -> String,
     onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
     val t = MaterialTheme.pokiType
     val formatted = remember(matches, format, allFormats) { inFormat(matches, format.takeUnless { allFormats }) }
     val teams = remember(formatted) { byTeam(formatted) }
+    val chips = remember(teams, team, savedNames) { teamChipKeys(teams, team).map { k -> k to breakAfterHyphen(teamNameOf(matches, k, savedNames[k])) } }
     val shown = remember(formatted, team) { if (team == null) formatted else formatted.filter { it.teamId.orEmpty() == team } }
+    val overall = remember(shown) { headerText(winLoss(shown)) }
     val preview = remember(shown) { byTheirPreview(shown) }
     val brought = remember(shown) { byTheirBrought(shown).associateBy { it.key } }
     var allTheirs by rememberSaveable { mutableStateOf(false) }
@@ -129,27 +133,28 @@ fun MatchStatsContent(
                     PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                 }
-                if (teams.size > 1 || team != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                if (chips.size > 1 || team != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelFilterChip("All teams", team == null, { onTeam(null) })
-                    teams.forEach { r -> PixelFilterChip(breakAfterHyphen(teamNameOf(formatted, r.key)), team == r.key, { onTeam(r.key) }) }
+                    chips.forEach { (k, name) -> PixelFilterChip(name, team == k, { onTeam(k) }) }
                 }
-                Text(headerText(winLoss(shown)), style = t.table14)
+                Text(overall, style = t.table14)
             }
             if (shown.isEmpty()) {
                 EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
                 return@Column
             }
             if (team == null && teams.size > 1) SectionCard("By team") {
-                teams.forEach { r -> StatLine(teamNameOf(formatted, r.key), r) }
+                teams.forEach { r -> StatLine(teamNameOf(matches, r.key, savedNames[r.key]), r) }
             }
             if (team != null && team.isNotEmpty()) SectionCard("By team version") {
-                byVersion(shown).forEach { r -> StatLine(versionLabel(r.key, currentHash, history, timeText), r) }
+                if (history == null) SkeletonBlock(Modifier.fillMaxWidth().height(96.dp))
+                else byVersion(shown).forEach { r -> StatLine(versionLabel(r.key, currentHash, history, timeText), r) }
                 HonestyNote("Versions come from the team's history. A version edited away and back counts as the same one.")
             }
             val worst = worstMatchups(preview)
             SectionCard("Worst matchups") {
                 if (worst.isEmpty()) HonestyNote("Shows once you have met a Pokémon at team preview $WORST_MIN_GAMES or more times.")
-                worst.forEach { r -> StatLine(name(r.key), r, sp = data.speciesById[r.key], small = r.smallSample, onClick = { onOpenPokemon(r.key) }) }
+                worst.forEach { r -> StatLine(name(r.key), r, sp = data.speciesById[r.key], onClick = { onOpenPokemon(r.key) }) }
             }
             if (preview.isNotEmpty()) SectionCard("Their Pokémon") {
                 (if (allTheirs) preview else preview.take(THEIR_ROWS)).forEach { r ->
@@ -174,7 +179,7 @@ fun MatchStatsContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatLine(
-    title: String, r: StatRow, sp: Species? = null, small: Boolean = false, detail: String? = null, onClick: (() -> Unit)? = null,
+    title: String, r: StatRow, sp: Species? = null, detail: String? = null, onClick: (() -> Unit)? = null,
 ) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
@@ -193,7 +198,7 @@ private fun StatLine(
                     Text(rateText(r.wl), style = t.table14)
                     Text(games + if (r.wl.ties > 0) ", ${r.wl.ties} tied" else "", style = t.table14, color = c.onSurfaceVariant)
                 } else Text(detail, style = t.table14)
-                if (small) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
+                if (r.smallSample) StatusTag("Small sample", PixelIcons.info, StatusTone.NEUTRAL)
             }
         }
     }
@@ -205,7 +210,7 @@ private fun previewStats(): List<MatchRecord> = buildList {
 }
 
 @Composable private fun StatsSample() =
-    MatchStatsContent(previewDetailData, previewStats(), BattleFormat.DOUBLES, null, false, null, emptyList(), { "12 Dec, 14:32" }, {}, {}, {})
+    MatchStatsContent(previewDetailData, previewStats(), BattleFormat.DOUBLES, null, false, null, emptyList(), emptyMap(), { "12 Dec, 14:32" }, {}, {}, {})
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1400) @Composable private fun StatsLight() =
     PokiHelpTheme(darkTheme = false) { Surface { StatsSample() } }

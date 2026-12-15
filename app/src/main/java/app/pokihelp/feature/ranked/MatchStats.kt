@@ -43,7 +43,8 @@ fun inFormat(matches: List<MatchRecord>, format: BattleFormat?) = if (format == 
 
 /** One row of a stats table: a key (a species id, a pair "a+b", a team id or hash), its ids, and its record. */
 data class StatRow(val key: String, val ids: List<String>, val wl: WinLoss) {
-    val smallSample: Boolean get() = wl.games < SMALL_SAMPLE
+    /** The rate rests on wins and losses only, so ties don't make a sample bigger. */
+    val smallSample: Boolean get() = wl.wins + wl.losses < SMALL_SAMPLE
 }
 
 const val SMALL_SAMPLE = 10
@@ -81,9 +82,13 @@ fun worstMatchups(preview: List<StatRow>): List<StatRow> = preview.filter { it.w
     .sortedWith(compareBy<StatRow> { it.wl.rate ?: 0.5 }.thenByDescending { it.wl.games }.thenBy { it.key })
     .take(WORST_SHOWN)
 
-/** The newest name a team had in its matches (deleted teams keep theirs). */
-fun teamNameOf(matches: List<MatchRecord>, teamId: String): String =
-    matches.firstOrNull { it.teamId.orEmpty() == teamId }?.teamName?.ifBlank { null } ?: if (teamId.isEmpty()) "No team" else "Untitled team"
+/** The newest name a team had in its matches (deleted teams keep theirs), else its [saved] name. */
+fun teamNameOf(matches: List<MatchRecord>, teamId: String, saved: String? = null): String =
+    if (teamId.isEmpty()) "No team"
+    else matches.firstOrNull { it.teamId == teamId }?.teamName?.ifBlank { null } ?: saved?.ifBlank { null } ?: "Untitled team"
+
+/** The team chips: every team in [rows], plus the selected [team] when it has no matches here, so one chip is always on. */
+fun teamChipKeys(rows: List<StatRow>, team: String?): List<String> = rows.map { it.key }.let { if (team != null && team !in it) it + team else it }
 
 /**
  * The brain's history names a team version by hash: "Current" for the team's slots now; else a history version with the

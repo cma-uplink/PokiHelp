@@ -11,7 +11,6 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** A win-rate goal counts only from this many decided matches. */
 const val WIN_RATE_MIN_MATCHES = 20
@@ -63,12 +62,13 @@ fun goalProgress(goal: Goal, season: Season, inSeason: List<MatchRecord>): GoalP
         GoalKind.WIN_RATE -> {
             val wl = winLoss(inSeason)
             val played = wl.wins + wl.losses
-            val pct = wl.rate?.let { (it * 100).roundToInt() }
+            val pct = wl.rate?.let { it * 100 }
             val enough = played >= WIN_RATE_MIN_MATCHES
+            // Compared unrounded: 59.57% is not 60%. Shown with one decimal, as Stats shows it.
             val done = enough && pct != null && pct >= goal.target
             GoalProgress(
-                "Win rate ${pct?.let { "$it%" } ?: "none yet"} of ${goal.target}% (needs $WIN_RATE_MIN_MATCHES matches, ${n(played)} played)",
-                of(pct ?: 0, goal.target), done,
+                "Win rate ${wl.rate?.let(::percent1) ?: "none yet"} of ${goal.target}% (needs $WIN_RATE_MIN_MATCHES matches, ${n(played)} played)",
+                if (goal.target <= 0) 1f else ((pct ?: 0.0) / goal.target).toFloat().coerceIn(0f, 1f), done,
                 when {
                     done -> null
                     !enough -> "${plural(WIN_RATE_MIN_MATCHES - played, "match", "matches")} to go for a win rate"

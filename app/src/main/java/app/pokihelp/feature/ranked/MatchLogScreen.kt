@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -52,6 +53,7 @@ import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.teamHash
 import app.pokihelp.core.designsystem.LocalDenseTokens
@@ -126,6 +128,54 @@ fun withTeam(draft: MatchRecord, original: MatchRecord?, team: Team?): MatchReco
     else -> draft
 }
 
+/** Brought chip: unticking one also takes it out of the leads (a lead is always brought). */
+fun pickBrought(brought: List<String>, leads: List<String>, id: String, cap: Int): Pair<List<String>, List<String>> {
+    val b = toggleCapped(brought, id, cap)
+    return b to leads.filter { it in b }
+}
+
+/** Lead chip: a lead is always brought, so picking one adds it to brought when there is room; refused when brought is full without it. */
+fun pickLead(brought: List<String>, leads: List<String>, id: String, broughtCap: Int, leadCap: Int): Pair<List<String>, List<String>> = when {
+    id in leads -> brought to leads - id
+    leads.size >= leadCap -> brought to leads
+    id in brought -> brought to leads + id
+    brought.size < broughtCap -> brought + id to leads + id
+    else -> brought to leads
+}
+
+/** Keeps the lists inside [f]'s caps, leads inside brought. */
+fun MatchRecord.fitFormat(f: BattleFormat): MatchRecord {
+    val mine = myBrought.take(broughtCap(f))
+    val theirs = oppBrought.take(broughtCap(f))
+    return copy(
+        format = f, myBrought = mine, oppBrought = theirs,
+        myLeads = myLeads.filter { it in mine }.take(leadCap(f)), oppLeads = oppLeads.filter { it in theirs }.take(leadCap(f)),
+    )
+}
+
+/** A rating of 0 (or "00000") is not a rating. */
+fun parseRating(text: String): Int? = text.filter(Char::isDigit).take(RATING_DIGITS).toIntOrNull()?.takeIf { it > 0 }
+
+enum class CapOutcome { FITS, DROPS_OLDEST, TOO_OLD }
+
+/** What saving [rec] does to a full log, worked out as MatchLogStore.update does it: newest first, room = cap less unreadable. */
+fun capOutcome(readable: List<MatchRecord>, unreadable: Int, rec: MatchRecord, cap: Int = MAX_MATCHES): CapOutcome {
+    val changed = (readable.filter { it.id != rec.id } + rec).sortedByDescending { it.at }
+    val dropped = changed.drop((cap - unreadable).coerceAtLeast(0))
+    return when {
+        dropped.isEmpty() -> CapOutcome.FITS
+        dropped.any { it.id == rec.id } -> CapOutcome.TOO_OLD
+        else -> CapOutcome.DROPS_OLDEST
+    }
+}
+
+/** The log warns from here on that the oldest matches will go. */
+const val NEAR_CAP = 2_900
+private val CAP_TEXT = String.format(Locale.US, "%,d", MAX_MATCHES)
+val FULL_DROPS_OLDEST = "The log keeps $CAP_TEXT matches. Saving this one removes your oldest match."
+val FULL_TOO_OLD = "The log is full ($CAP_TEXT matches) and this match is older than all of them, so it can't be kept. Delete old matches to make room."
+fun nearCapText(total: Int) = String.format(Locale.US, "%,d of %,d matches. When the log is full, saving removes the oldest.", total, MAX_MATCHES)
+
 private val LogHelp = HelpTopic(
     "Match log",
     listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone."),
@@ -141,14 +191,16 @@ fun MatchLogScreen(
 ) {
     val container = LocalAppContainer.current
     val state by remember(container) { container.matches.state }.collectAsStateWithLifecycle(null)
+    val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     var team by rememberSaveable { mutableStateOf(teamId) }
     var allFormats by rememberSaveable { mutableStateOf(false) }
     val s = state
     val f = format
     if (s == null || f == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return }
+    val saved = remember(teamsState) { teamsState?.teams.orEmpty().associate { it.id to it.name } }
     MatchLogContent(
-        data, s, f, team, allFormats, rememberTimeLabel(),
+        data, s, f, team, allFormats, rememberTimeLabel(), saved,
         onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = onOpenMatch, onAdd = { onOpenMatch("new") },
         onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY },
     )
@@ -158,12 +210,16 @@ fun MatchLogScreen(
 @Composable
 fun MatchLogContent(
     data: GameData, state: MatchLogState, format: BattleFormat, team: String?, allFormats: Boolean, time: (Long) -> String,
-    onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
+    savedNames: Map<String, String>, onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
     onStats: () -> Unit, onSeasons: () -> Unit, onTrack: (() -> Unit)?, modifier: Modifier = Modifier,
 ) {
-    val inFormat = inFormat(state.matches, format.takeUnless { allFormats })
-    val teams = remember(inFormat) { byTeam(inFormat) }
-    val shown = if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }
+    val inFormat = remember(state.matches, format, allFormats) { inFormat(state.matches, format.takeUnless { allFormats }) }
+    val chips = remember(inFormat, team, savedNames) {
+        teamChipKeys(byTeam(inFormat), team).map { k -> k to breakAfterHyphen(teamNameOf(state.matches, k, savedNames[k])) }
+    }
+    val shown = remember(inFormat, team) { (if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }).distinctBy { it.id } }
+    val header = remember(shown) { headerText(winLoss(shown)) }
+    val total = state.matches.size + state.unreadable
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
@@ -172,16 +228,17 @@ fun MatchLogContent(
         ) {
             item(key = "head") {
                 SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
-                    Text(headerText(winLoss(shown)), style = MaterialTheme.pokiType.table14)
+                    Text(header, style = MaterialTheme.pokiType.table14)
+                    if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
                     if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                         PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                     }
-                    if (teams.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip("All", team == null, { onTeam(null) })
-                        teams.forEach { r -> PixelFilterChip(breakAfterHyphen(teamNameOf(inFormat, r.key)), team == r.key, { onTeam(r.key) }) }
+                        chips.forEach { (k, name) -> PixelFilterChip(name, team == k, { onTeam(k) }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
@@ -196,7 +253,7 @@ fun MatchLogContent(
             if (shown.isEmpty() && !state.error) item(key = "empty") {
                 EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
             }
-            items(shown.distinctBy { it.id }, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
+            items(shown, key = { it.id }) { m -> MatchRow(data, m, time(m.at)) { onOpenMatch(m.id) } }
         }
     }
 }
@@ -256,6 +313,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) }
+    var fullWarning by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val s = state
@@ -281,14 +339,24 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                     val ok = withContext(NonCancellable) { container.matches.update(change) }
                     if (ok) onDone() else snackbar.showSnackbar(failed)
                 }
+                fun save() {
+                    val rec = withTeam(d, original, teams.firstOrNull { it.id == d.teamId })
+                    write({ list -> list.filter { it.id != rec.id } + rec }, "Couldn't save the match. Try again.")
+                }
                 MatchEditContent(
                     data, d, teams, original != null, onChange = { draft = it },
                     onSave = {
-                        val rec = withTeam(d, original, teams.firstOrNull { it.id == d.teamId })
-                        write({ list -> list.filter { it.id != rec.id } + rec }, "Couldn't save the match. Try again.")
+                        when (capOutcome(s.matches, s.unreadable, d)) {
+                            CapOutcome.FITS -> save()
+                            CapOutcome.DROPS_OLDEST -> fullWarning = true
+                            CapOutcome.TOO_OLD -> scope.launch { snackbar.showSnackbar(FULL_TOO_OLD, duration = SnackbarDuration.Long) }
+                        }
                     },
                     onDelete = { write({ list -> list.filter { it.id != d.id } }, "Couldn't delete the match. Try again.") },
                 )
+                if (fullWarning) ActionSheet("The log is full", listOf(
+                    SheetAction("Save and remove the oldest", PixelIcons.check, FULL_DROPS_OLDEST) { save() },
+                )) { fullWarning = false }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
@@ -315,14 +383,19 @@ fun MatchEditContent(
     // My species: the team's slots; a deleted team still shows what was logged.
     val mine = team?.slots?.mapNotNull { it.speciesId }?.distinct() ?: (d.myBrought + d.myLeads).distinct()
     @Composable
-    fun Chips(label: String, ids: List<String>, picked: List<String>, cap: Int, onPick: (List<String>) -> Unit) {
+    fun ChipRow(label: String, ids: List<String>, cap: Int, on: (String) -> Boolean, can: (String) -> Boolean, pick: (String) -> Unit) {
         Text("$label (up to $cap)", style = t.label, color = c.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            ids.forEach { id ->
-                val on = id in picked
-                PixelFilterChip(breakAfterHyphen(data.speciesById[id]?.name ?: id), on, { onPick(toggleCapped(picked, id, cap)) }, enabled = on || picked.size < cap)
-            }
+            ids.forEach { id -> PixelFilterChip(breakAfterHyphen(data.speciesById[id]?.name ?: id), on(id), { pick(id) }, enabled = on(id) || can(id)) }
         }
+    }
+    /** Brought and Leads chips for one side; a lead is always one of the brought (picking it adds it there). */
+    @Composable
+    fun Side(ids: List<String>, brought: List<String>, leads: List<String>, onPick: (Pair<List<String>, List<String>>) -> Unit) {
+        val bc = broughtCap(d.format)
+        val lc = leadCap(d.format)
+        ChipRow("Brought", ids, bc, { it in brought }, { brought.size < bc }) { onPick(pickBrought(brought, leads, it, bc)) }
+        ChipRow("Leads", ids, lc, { it in leads }, { leads.size < lc && (it in brought || brought.size < bc) }) { onPick(pickLead(brought, leads, it, bc, lc)) }
     }
     Column(
         modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -336,7 +409,7 @@ fun MatchEditContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 BattleFormat.entries.forEach { f ->
                     PixelFilterChip(formatWord(f), d.format == f, {
-                        onChange(d.copy(format = f, myBrought = d.myBrought.take(broughtCap(f)), oppBrought = d.oppBrought.take(broughtCap(f)), myLeads = d.myLeads.take(leadCap(f)), oppLeads = d.oppLeads.take(leadCap(f))))
+                        onChange(d.fitFormat(f))
                     })
                 }
             }
@@ -360,8 +433,7 @@ fun MatchEditContent(
                 if (d.teamId != null && team == null) PixelFilterChip(breakAfterHyphen(d.teamName.ifBlank { "Deleted team" }) + " (deleted)", true, {})
             }
             if (mine.isNotEmpty()) {
-                Chips("Brought", mine, d.myBrought, broughtCap(d.format)) { onChange(d.copy(myBrought = it)) }
-                Chips("Leads", mine, d.myLeads, leadCap(d.format)) { onChange(d.copy(myLeads = it)) }
+                Side(mine, d.myBrought, d.myLeads) { (b, l) -> onChange(d.copy(myBrought = b, myLeads = l)) }
             }
         }
         SectionCard("Their side") {
@@ -379,13 +451,12 @@ fun MatchEditContent(
                 }
             }
             if (d.oppPreview.isNotEmpty()) {
-                Chips("Brought", d.oppPreview, d.oppBrought, broughtCap(d.format)) { onChange(d.copy(oppBrought = it)) }
-                Chips("Leads", d.oppPreview, d.oppLeads, leadCap(d.format)) { onChange(d.copy(oppLeads = it)) }
+                Side(d.oppPreview, d.oppBrought, d.oppLeads) { (b, l) -> onChange(d.copy(oppBrought = b, oppLeads = l)) }
             }
         }
         SectionCard("Details") {
             PixelTextBox(
-                d.rating?.toString().orEmpty(), { v -> onChange(d.copy(rating = v.filter(Char::isDigit).take(RATING_DIGITS).toIntOrNull())) },
+                d.rating?.toString().orEmpty(), { v -> onChange(d.copy(rating = parseRating(v))) },
                 "Your rating after the battle", "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
@@ -430,7 +501,7 @@ private val previewMatches = listOf(
 )
 
 @Composable private fun LogSample() = MatchLogContent(
-    previewDetailData, MatchLogState(previewMatches), BattleFormat.DOUBLES, null, false, { "Today 14:32" }, {}, {}, {}, {}, {}, {}, {},
+    previewDetailData, MatchLogState(previewMatches), BattleFormat.DOUBLES, null, false, { "Today 14:32" }, emptyMap(), {}, {}, {}, {}, {}, {}, {},
 )
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 800) @Composable private fun MatchLogLight() =

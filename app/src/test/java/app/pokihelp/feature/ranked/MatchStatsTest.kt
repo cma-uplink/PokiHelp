@@ -91,6 +91,19 @@ class MatchStatsTest {
         assertEquals("12 Dec, 2:32 PM", versionTime(1_765_549_920_000, ZoneId.of("UTC"), false))
     }
 
+    @Test fun smallSampleCountsWinsAndLossesNotTies() {
+        assertTrue(StatRow("x", listOf("x"), WinLoss(4, 0, 6)).smallSample) // 10 games, but the rate rests on 4
+        assertFalse(StatRow("x", listOf("x"), WinLoss(6, 4, 0)).smallSample)
+    }
+
+    @Test fun theSelectedTeamAlwaysHasAChip() {
+        val rows = byTeam(listOf(m(WIN).copy(teamId = "t1")))
+        assertEquals(listOf("t1"), teamChipKeys(rows, null))
+        assertEquals(listOf("t1", "t9"), teamChipKeys(rows, "t9")) // opened from a team with no matches in this format
+        assertEquals(listOf("t9"), teamChipKeys(emptyList(), "t9"))
+        assertEquals("Rain", teamNameOf(emptyList(), "t9", saved = "Rain"))
+    }
+
     @Test fun deletedTeamsKeepTheirStoredName() {
         val list = listOf(m(WIN).copy(teamId = "gone", teamName = "Old rain"), m(WIN))
         assertEquals("Old rain", teamNameOf(list, "gone"))

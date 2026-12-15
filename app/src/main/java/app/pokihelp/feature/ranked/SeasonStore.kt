@@ -2,6 +2,7 @@ package app.pokihelp.feature.ranked
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -69,6 +70,30 @@ class SeasonStore(private val store: DataStore<Prefs>) {
             return false
         }
         return saved
+    }
+
+    private val seededKey = booleanPreferencesKey("seeded")
+
+    /**
+     * The first visit's default season: added only when the store was never seeded and holds nothing, then marked seeded, so
+     * deleting every season later never brings one back. An unreadable store is left alone. True when a season was added.
+     */
+    suspend fun seedOnce(make: () -> Season): Boolean {
+        var added = false
+        try {
+            store.edit { p ->
+                if (p[seededKey] == true) return@edit
+                val now = decode(p[key]) ?: return@edit
+                if (now.seasons.isEmpty() && now.raw.isEmpty()) {
+                    p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(listOf(json.encodeToJsonElement(Season.serializer(), make()))))
+                    added = true
+                }
+                p[seededKey] = true
+            }
+        } catch (e: IOException) {
+            return false
+        }
+        return added
     }
 
     /** Null when the stored text isn't a JSON array. An entry with dates that don't parse counts as unreadable. */

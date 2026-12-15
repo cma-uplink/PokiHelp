@@ -2,6 +2,17 @@ package app.pokihelp.feature.ranked
 
 import android.Manifest
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.pokihelp.core.data.GameJson
+import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -104,23 +115,31 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var notifyOff by rememberSaveable { mutableStateOf(false) }
-    val today = remember { LocalDate.now() }
+    // Rolls over at local midnight while the screen stays open.
+    val today by produceState(LocalDate.now()) {
+        while (true) {
+            val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            delay((next - System.currentTimeMillis()).coerceAtLeast(1_000))
+            value = LocalDate.now()
+        }
+    }
+    // Notification settings can change while the user is away (the "Open settings" button): read them again on resume.
+    var canNotify by remember { mutableStateOf(SeasonReminders.canNotify(app)) }
+    LifecycleResumeEffect(Unit) { canNotify = SeasonReminders.canNotify(app); onPauseOrDispose { } }
     val s = state
     fun change(f: (List<Season>) -> List<Season>) = scope.launch {
-        if (!withContext(NonCancellable) { store.update(f) }) snackbar.showSnackbar("Couldn't save. Try again.")
+        val ok = withContext(NonCancellable) { store.update(f).also { if (it) SeasonReminders.syncStored(app) } } // alarm follows the save
+        if (!ok) snackbar.showSnackbar("Couldn't save. Try again.")
     }
-    // A first visit gets this month's season, ready to edit.
-    LaunchedEffect(s?.seasons?.isEmpty() == true && !s.error && s.unreadable == 0) {
-        if (s != null && s.seasons.isEmpty() && !s.error && s.unreadable == 0) store.update { if (it.isEmpty()) listOf(defaultSeason(today, UUID.randomUUID().toString())) else it }
-    }
-    // The alarm follows the stored switches (also re-arms it if the system dropped it).
-    LaunchedEffect(s) { if (s != null && !s.error) SeasonReminders.sync(app, s.seasons) }
+    // The first visit ever gets this month's season; a stored flag stops it coming back after the user deletes it.
+    LaunchedEffect(Unit) { store.seedOnce { defaultSeason(LocalDate.now(), UUID.randomUUID().toString()) } }
     fun setReminder(id: String, on: Boolean) = change { list -> list.map { if (it.id == id) it.copy(reminder = on) else it } }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val id = asking ?: return@rememberLauncherForActivityResult
         asking = null
-        if (granted && SeasonReminders.canNotify(app)) { notifyOff = false; setReminder(id, true) } else notifyOff = true
+        canNotify = SeasonReminders.canNotify(app)
+        if (granted && canNotify) { notifyOff = false; setReminder(id, true) } else notifyOff = true
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when {
@@ -128,13 +147,14 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
             s.error -> EmptyState(BittoPose.Error, "Couldn't read your seasons", "Nothing was changed. Try again later.", Modifier.padding(screenPadding()))
             else -> SeasonsContent(
                 s.seasons, matchState?.matches.orEmpty(), today, ZoneId.systemDefault(),
-                notifyOff = notifyOff || (s.seasons.any { it.reminder } && !SeasonReminders.canNotify(app)),
+                notifyOff = !canNotify && (notifyOff || s.seasons.any { it.reminder }),
+                onOpenSettings = { openNotificationSettings(context) },
                 onChange = { change(it) },
                 onReminder = { id, on ->
                     when {
                         !on -> { notifyOff = false; setReminder(id, false) }
                         SeasonReminders.needsPermission(app) -> { asking = id; permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
-                        SeasonReminders.canNotify(app) -> { notifyOff = false; setReminder(id, true) }
+                        SeasonReminders.canNotify(app) -> { canNotify = true; notifyOff = false; setReminder(id, true) }
                         else -> notifyOff = true
                     }
                 },
@@ -145,23 +165,40 @@ fun SeasonsScreen(data: GameData, onOpenMatches: () -> Unit) {
     }
 }
 
+/** The app's notification settings (Android 8+), else its app info page. */
+private fun openNotificationSettings(context: Context) {
+    val notif = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    try { context.startActivity(notif) } catch (e: ActivityNotFoundException) {
+        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+    }
+}
+
+/** The open sheet, saved across rotation. Sheets hold ids, so edits apply to the season as it is when saved. */
+@Serializable
 private sealed interface SeasonSheet
-private data class EditSeason(val season: Season, val isNew: Boolean) : SeasonSheet
-private data class LogRating(val seasonId: String) : SeasonSheet
-private data class AddGoal(val seasonId: String, val kind: GoalKind?) : SeasonSheet
-private data class GoalMenu(val seasonId: String, val goal: Goal) : SeasonSheet
-private data class SeasonMenu(val season: Season) : SeasonSheet
+@Serializable private data class EditSeason(val season: Season, val isNew: Boolean) : SeasonSheet
+@Serializable private data class LogRating(val seasonId: String) : SeasonSheet
+@Serializable private data class AddGoal(val seasonId: String, val kind: GoalKind?) : SeasonSheet
+@Serializable private data class GoalMenu(val seasonId: String, val goal: Goal) : SeasonSheet
+@Serializable private data class SeasonMenu(val season: Season) : SeasonSheet
+@Serializable private data class DeleteGoal(val seasonId: String, val goal: Goal) : SeasonSheet
+@Serializable private data class DeleteSeason(val season: Season) : SeasonSheet
+
+private val SheetSaver = listSaver<SeasonSheet?, String>(
+    save = { s -> listOfNotNull(s?.let { GameJson.encodeToString(SeasonSheet.serializer(), it) }) },
+    restore = { l -> l.firstOrNull()?.let { runCatching { GameJson.decodeFromString(SeasonSheet.serializer(), it) }.getOrNull() } },
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonsContent(
-    seasons: List<Season>, matches: List<MatchRecord>, today: LocalDate, zone: ZoneId, notifyOff: Boolean,
+    seasons: List<Season>, matches: List<MatchRecord>, today: LocalDate, zone: ZoneId, notifyOff: Boolean, onOpenSettings: () -> Unit,
     onChange: ((List<Season>) -> List<Season>) -> Unit, onReminder: (id: String, on: Boolean) -> Unit, onOpenMatches: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
-    var sheet by remember { mutableStateOf<SeasonSheet?>(null) }
+    var sheet by rememberSaveable(stateSaver = SheetSaver) { mutableStateOf<SeasonSheet?>(null) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
     val current = currentSeason(seasons, today)
     val others = seasons.filter { it.id != current?.id }.sortedByDescending { it.startDate }
@@ -201,7 +238,10 @@ fun SeasonsContent(
                 PixelButton("New season", { newSeason() }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, shorter = listOf("New"))
             }
             SwitchRow("Weekly reminder", "Sundays at 18:00 with what is left to do.", current.reminder) { onReminder(current.id, it) }
-            if (notifyOff) StatusTag(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
+            if (notifyOff) {
+                StatusTag(NOTIFICATIONS_OFF, PixelIcons.warn, StatusTone.WARN)
+                PixelButton("Open settings", onOpenSettings, style = PixelButtonStyle.Secondary, spokenText = "Open notification settings")
+            }
         }
         PixelButton("Match log", onOpenMatches, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
         if (others.isNotEmpty()) SectionCard("Other seasons") {
@@ -229,7 +269,12 @@ fun SeasonsContent(
 
     when (val sh = sheet) {
         null -> {}
-        is EditSeason -> SeasonEditSheet(sh.season, sh.isNew, { s -> onChange { list -> if (sh.isNew) list + s else list.map { if (it.id == s.id) s else it } }; sheet = null }) { sheet = null }
+        is EditSeason -> SeasonEditSheet(sh.season, sh.isNew, { name, start, end ->
+            // Only name and dates come from the sheet, merged into the season as stored now.
+            if (sh.isNew) onChange { list -> list + sh.season.copy(name = name, start = start, end = end) }
+            else edit(sh.season.id) { it.copy(name = name, start = start, end = end) }
+            sheet = null
+        }) { sheet = null }
         is LogRating -> NumberSheet("Log rating", "Rating", "Your rating now", 1..99_999, { v ->
             edit(sh.seasonId) { it.copy(ratings = it.ratings + RatingPoint(System.currentTimeMillis(), v)) }; sheet = null
         }) { sheet = null }
@@ -246,11 +291,17 @@ fun SeasonsContent(
             if (sh.goal.kind == GoalKind.RANK) SheetAction(if (sh.goal.done) "Mark not done" else "Mark done", PixelIcons.check) {
                 edit(sh.seasonId) { s -> s.copy(goals = s.goals.map { if (it.id == sh.goal.id) it.copy(done = !it.done) else it }) }
             } else null,
-            SheetAction("Delete goal", PixelIcons.cross) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
+            SheetAction("Delete goal", PixelIcons.cross) { sheet = DeleteGoal(sh.seasonId, sh.goal) },
+        )) { sheet = null }
+        is DeleteGoal -> ActionSheet("Delete this goal?", listOf(
+            SheetAction("Delete", PixelIcons.cross, goalTitle(sh.goal)) { edit(sh.seasonId) { s -> s.copy(goals = s.goals.filter { it.id != sh.goal.id }) } },
+        )) { sheet = null }
+        is DeleteSeason -> ActionSheet("Delete ${sh.season.name}?", listOf(
+            SheetAction("Delete", PixelIcons.cross, "Its goals and logged ratings go too. Matches stay in the log.") { onChange { list -> list.filter { it.id != sh.season.id } } },
         )) { sheet = null }
         is SeasonMenu -> ActionSheet(sh.season.name, listOf(
             SheetAction("Edit season", PixelIcons.calendar) { sheet = EditSeason(sh.season, isNew = false) },
-            SheetAction("Delete season", PixelIcons.cross, "Its goals go too. Matches stay in the log.") { onChange { list -> list.filter { it.id != sh.season.id } } },
+            SheetAction("Delete season", PixelIcons.cross, "Asks first. Matches stay in the log.") { sheet = DeleteSeason(sh.season) },
         )) { sheet = null }
     }
 }
@@ -305,7 +356,7 @@ private fun TextSheet(title: String, label: String, onSave: (String) -> Unit, on
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (Season) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
+private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (name: String, start: String, end: String) -> Unit, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf(initial.name) }
     var start by rememberSaveable { mutableStateOf(initial.start) }
@@ -328,7 +379,7 @@ private fun SeasonEditSheet(initial: Season, isNew: Boolean, onSave: (Season) ->
         }
         if (problem != null) StatusTag(problem, PixelIcons.warn, StatusTone.BAD)
         HonestyNote("Use the dates the game shows. Both days count.")
-        PixelButton("Save", { onSave(initial.copy(name = name.trim().ifEmpty { initial.name }, start = start, end = end)) }, Modifier.fillMaxWidth(), enabled = problem == null, icon = PixelIcons.check)
+        PixelButton("Save", { onSave(name.trim().ifEmpty { initial.name }, start, end) }, Modifier.fillMaxWidth(), enabled = problem == null, icon = PixelIcons.check)
     }
 }
 
@@ -340,7 +391,7 @@ private val previewSeason = Season(
 
 @Composable private fun SeasonsSample(notifyOff: Boolean) = SeasonsContent(
     listOf(previewSeason, previewSeason.copy(id = "o", name = "Season Nov 2026", start = "2026-11-01", end = "2026-11-30")),
-    emptyList(), LocalDate.parse("2026-12-19"), ZoneId.of("UTC"), notifyOff, {}, { _, _ -> }, {},
+    emptyList(), LocalDate.parse("2026-12-19"), ZoneId.of("UTC"), notifyOff, {}, {}, { _, _ -> }, {},
 )
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1200) @Composable private fun SeasonsLight() =

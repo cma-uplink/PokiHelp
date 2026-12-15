@@ -65,7 +65,7 @@ class SeasonsTest {
         assertNull(matches.toGo)
 
         val rate = p(Goal("4", GoalKind.WIN_RATE, 60))
-        assertEquals("Win rate 58% of 60% (needs 20 matches, 31 played)", rate.text)
+        assertEquals("Win rate 58.1% of 60% (needs 20 matches, 31 played)", rate.text)
         assertFalse(rate.done)
         assertEquals("win rate up to 60%", rate.toGo)
         assertTrue(p(Goal("4", GoalKind.WIN_RATE, 55)).done)
@@ -75,6 +75,46 @@ class SeasonsTest {
 
         assertEquals("reach Master", p(Goal("5", GoalKind.RANK, label = "Master")).toGo)
         assertTrue(p(Goal("5", GoalKind.RANK, label = "Master", done = true)).done)
+    }
+
+    @Test fun winRateGoalComparesUnroundedAndShowsStatsText() {
+        val list = buildList {
+            repeat(28) { add(m(MatchResult.WIN, "2026-12-02")) }
+            repeat(19) { add(m(MatchResult.LOSS, "2026-12-03")) }
+        }
+        val p = goalProgress(Goal("r", GoalKind.WIN_RATE, 60), dec, list) // 59.57%: rounds to 60 but is not 60
+        assertFalse(p.done)
+        assertEquals("Win rate 59.6% of 60% (needs 20 matches, 47 played)", p.text)
+        assertEquals(percent1(28.0 / 47), "59.6%") // the same text Stats shows
+        assertTrue(goalProgress(Goal("r", GoalKind.WIN_RATE, 59), dec, list).done)
+    }
+
+    @Test fun aFailedReadPostsNothingButKeepsTheAlarm() {
+        val today = LocalDate.parse("2026-12-20")
+        val on = dec.copy(reminder = true)
+        assertEquals(ReminderPlan(null, arm = true), reminderPlan(null, today)) // the read threw
+        assertEquals(ReminderPlan(null, arm = true), reminderPlan(SeasonsState(emptyList(), error = true), today))
+        assertEquals(ReminderPlan(on, arm = true), reminderPlan(SeasonsState(listOf(on)), today))
+        assertEquals(ReminderPlan(null, arm = false), reminderPlan(SeasonsState(listOf(dec)), today)) // every reminder off
+        assertEquals(ReminderPlan(null, arm = false), reminderPlan(SeasonsState(listOf(on)), LocalDate.parse("2027-01-01"))) // ended
+    }
+
+    @Test fun theDefaultSeasonIsSeededOnceAndNeverAfterADelete() = runBlocking {
+        val ds = MemoryPrefsStore()
+        val store = SeasonStore(ds)
+        assertTrue(store.seedOnce { dec })
+        assertEquals(listOf(dec), store.state.first().seasons)
+        assertTrue(store.update { emptyList() }) // the user deletes the only season
+        assertFalse(store.seedOnce { dec })
+        assertEquals(emptyList<Season>(), store.state.first().seasons)
+        // A user who already had seasons is marked seeded without a new one.
+        val other = SeasonStore(MemoryPrefsStore()).apply { update { listOf(dec) } }
+        assertFalse(other.seedOnce { dec.copy(id = "x") })
+        assertEquals(listOf("s"), other.state.first().seasons.map { it.id })
+        // An unreadable store is left alone.
+        val broken = MemoryPrefsStore().apply { edit { it[key] = "{oops" } }
+        assertFalse(SeasonStore(broken).seedOnce { dec })
+        assertEquals("{oops", broken.data.first()[key])
     }
 
     @Test fun daysLeftAndDateChecks() {
