@@ -1,0 +1,302 @@
+{
+ "info": {
+  "metagame": "gen9championsvgc2026regmc",
+  "cutoff": 1500,
+  "cutoff deviation": 0,
+  "team type": null,
+  "number of battles": 1063949
+ },
+ "data": {
+  "Sneasler": {
+   "Raw count": 693541,
+   "Abilities": {
+    "unburden": 342789.8165471497,
+    "poisontouch": 48448.80742151967,
+    "pressure": 1872.7979856072504
+   },
+   "Items": {
+    "whiteherb": 167021.01989182693,
+    "psychicseed": 86840.055996567,
+    "focussash": 59874.813560894094,
+    "grassyseed": 42351.411484286175,
+    "electricseed": 26768.016166575802,
+    "lifeorb": 2133.2275264106256,
+    "lumberry": 1714.483879508663,
+    "normalgem": 1400.956680749492,
+    "ironball": 1381.5166568840004,
+    "mentalherb": 838.2441196479043
+   },
+   "Spreads": {
+    "Adamant:2/32/0/0/0/32": 130018.88707362294,
+    "Jolly:2/32/0/0/0/32": 69776.90004947201,
+    "Adamant:0/32/0/0/2/32": 12746.045201019657,
+    "Adamant:16/20/0/0/0/30": 12010.936226920778
+   },
+   "Moves": {
+    "closecombat": 391493.76345405553,
+    "direclaw": 312790.69120515377,
+    "protect": 289463.74698276934,
+    "fakeout": 192845.6685368046,
+    "rockslide": 102641.22185653498,
+    "throatchop": 42996.91566308773,
+    "poisonjab": 41658.77894324423,
+    "coaching": 38325.4858015303,
+    "gunkshot": 33427.193289007795,
+    "swordsdance": 32819.67373184213,
+    "rocktomb": 31915.715311643253,
+    "quickguard": 19911.81366405315,
+    "acrobatics": 16566.01219253342,
+    "feint": 8076.134247916605
+   },
+   "Tera Types": {
+    "nothing": 393111.421954281
+   },
+   "Teammates": {
+    "Kingambit": 131130.9091266886,
+    "Rillaboom": 108816.97015384899,
+    "Incineroar": 92448.80387285262,
+    "Basculegion": 87359.27401624055,
+    "Salamence-Mega": 82850.37129992586,
+    "Indeedee-F": 76618.03286837788
+   },
+   "Checks and Counters": {},
+   "usage": 0.34544440000000004
+  },
+  "Charizard-Mega-Y": {
+   "Raw count": 303672,
+   "Abilities": {
+    "drought": 184719.81897012188
+   },
+   "Items": {
+    "charizarditey": 184719.81897012188
+   },
+   "Spreads": {
+    "Timid:2/0/0/32/0/32": 26506.566451492934,
+    "Modest:2/0/0/32/0/32": 11720.049484663812,
+    "Modest:20/0/32/1/0/13": 9949.771400788059
+   },
+   "Moves": {
+    "protect": 183324.43995910377,
+    "heatwave": 183013.44847291627,
+    "weatherball": 171040.72303643328,
+    "solarbeam": 110451.97148381697,
+    "ancientpower": 45367.62971307949,
+    "hurricane": 21540.275967585145
+   },
+   "Tera Types": {
+    "nothing": 184719.81897012188
+   },
+   "Teammates": {
+    "Garchomp": 84342.23361279586,
+    "Whimsicott": 72390.6183324612,
+    "Kingambit": 66192.19165266276,
+    "Sneasler": 63654.018366365155
+   },
+   "Checks and Counters": {},
+   "usage": 0.16261050000000002
+  },
+  "Floette-Mega": {
+   "Raw count": 186427,
+   "Abilities": {
+    "fairyaura": 120622.27042640407
+   },
+   "Items": {
+    "floettite": 120622.27042640407
+   },
+   "Spreads": {
+    "Timid:2/0/0/32/0/32": 13144.794762716027,
+    "Modest:2/0/0/32/0/32": 9558.374763728823,
+    "Modest:10/0/25/16/0/15": 8483.998415843718
+   },
+   "Moves": {
+    "protect": 119711.44897732184,
+    "dazzlinggleam": 103607.78893840015,
+    "calmmind": 93221.20966897614,
+    "moonblast": 89732.54609546716,
+    "drainingkiss": 45234.19772681263
+   },
+   "Tera Types": {
+    "nothing": 120622.27042640407
+   },
+   "Teammates": {
+    "Incineroar": 64448.59768403559,
+    "Sneasler": 62885.78793178713,
+    "Rillaboom": 60048.16127933005,
+    "Basculegion": 48235.64383003575
+   },
+   "Checks and Counters": {},
+   "usage": 0.1070646
+  },
+  "Incineroar": {
+   "Raw count": 615669,
+   "Abilities": {
+    "intimidate": 334793.0199339208,
+    "blaze": 1287.8602632878406
+   },
+   "Items": {
+    "sitrusberry": 199394.9820077623,
+    "chopleberry": 51937.316069276916,
+    "whiteherb": 20500.27561668659,
+    "passhoberry": 16392.289681860668,
+    "rockyhelmet": 10931.436424929096,
+    "charcoal": 8759.93837034841,
+    "leftovers": 8441.521631095718,
+    "lifeorb": 7824.249323433782,
+    "expertbelt": 2611.3046503400847,
+    "shucaberry": 2338.995275343525
+   },
+   "Spreads": {
+    "Adamant:32/32/0/0/2/0": 16080.386660364918,
+    "Careful:32/0/14/0/20/0": 11125.348931480288,
+    "Careful:30/0/13/0/21/2": 11067.289836916305
+   },
+   "Moves": {
+    "fakeout": 331887.21402106003,
+    "partingshot": 316235.025659792,
+    "flareblitz": 310743.03322539205,
+    "darkestlariat": 132601.65144020962,
+    "throatchop": 97104.57418531436,
+    "protect": 57723.982179817096,
+    "helpinghand": 27848.993326644122,
+    "snarl": 24816.61175662236
+   },
+   "Tera Types": {
+    "nothing": 336080.88019720913
+   },
+   "Teammates": {
+    "Rillaboom": 177141.85563247534,
+    "Sneasler": 92448.80387285262,
+    "Raichu-Mega-Y": 66804.9335378564,
+    "Floette-Mega": 64448.59768403559
+   },
+   "Checks and Counters": {},
+   "usage": 0.2973272
+  },
+  "Garchomp": {
+   "Raw count": 309751,
+   "Abilities": {
+    "roughskin": 170714.40764550984,
+    "sandveil": 4976.89473995058
+   },
+   "Items": {
+    "choicescarf": 77949.173474456,
+    "lifeorb": 75104.38811308172,
+    "sitrusberry": 5380.56120448124,
+    "rockyhelmet": 3699.358866300558,
+    "nothing": 8784.56511927302
+   },
+   "Spreads": {
+    "Jolly:2/32/0/0/0/32": 47327.343689644826,
+    "Adamant:2/32/0/0/0/32": 40846.09350579173,
+    "Jolly:6/28/0/0/0/32": 10888.847281662464,
+    "Jolly:32/32/32/0/0/0": 158122.17214691438,
+    "Silly:2/32/0/0/0/32": 140553.04190836832
+   },
+   "Moves": {
+    "dragonclaw": 159004.02684826453,
+    "rockslide": 155466.86293121168,
+    "earthquake": 134080.94928087937,
+    "stompingtantrum": 116632.47429466389,
+    "protect": 91069.65921595425,
+    "poisonjab": 12158.662810358996,
+    "": 3513.826047709208
+   },
+   "Tera Types": {
+    "nothing": 175691.30238546038
+   },
+   "Teammates": {
+    "Charizard-Mega-Y": 84342.23361279586,
+    "Kingambit": 61562.173188967645,
+    "Whimsicott": 56764.92241776682,
+    "Sneasler": 47798.91013265317,
+    "Missingno": 173934.3893616058
+   },
+   "Checks and Counters": {},
+   "usage": 0.1544738
+  },
+  "Missingno": {
+   "Raw count": 309751,
+   "Abilities": {
+    "roughskin": 170714.40764550984,
+    "sandveil": 4976.89473995058
+   },
+   "Items": {
+    "choicescarf": 77949.173474456,
+    "lifeorb": 75104.38811308172,
+    "sitrusberry": 5380.56120448124,
+    "rockyhelmet": 3699.358866300558,
+    "nothing": 8784.56511927302
+   },
+   "Spreads": {
+    "Jolly:2/32/0/0/0/32": 47327.343689644826,
+    "Adamant:2/32/0/0/0/32": 40846.09350579173,
+    "Jolly:6/28/0/0/0/32": 10888.847281662464,
+    "Jolly:32/32/32/0/0/0": 158122.17214691438,
+    "Silly:2/32/0/0/0/32": 140553.04190836832
+   },
+   "Moves": {
+    "dragonclaw": 159004.02684826453,
+    "rockslide": 155466.86293121168,
+    "earthquake": 134080.94928087937,
+    "stompingtantrum": 116632.47429466389,
+    "protect": 91069.65921595425,
+    "poisonjab": 12158.662810358996,
+    "": 3513.826047709208
+   },
+   "Tera Types": {
+    "nothing": 175691.30238546038
+   },
+   "Teammates": {
+    "Charizard-Mega-Y": 84342.23361279586,
+    "Kingambit": 61562.173188967645,
+    "Whimsicott": 56764.92241776682,
+    "Sneasler": 47798.91013265317,
+    "Missingno": 173934.3893616058
+   },
+   "Checks and Counters": {},
+   "usage": 0.9
+  },
+  "Beedrill": {
+   "Raw count": 309751,
+   "Abilities": {
+    "roughskin": 170714.40764550984,
+    "sandveil": 4976.89473995058
+   },
+   "Items": {
+    "choicescarf": 77949.173474456,
+    "lifeorb": 75104.38811308172,
+    "sitrusberry": 5380.56120448124,
+    "rockyhelmet": 3699.358866300558,
+    "nothing": 8784.56511927302
+   },
+   "Spreads": {
+    "Jolly:2/32/0/0/0/32": 47327.343689644826,
+    "Adamant:2/32/0/0/0/32": 40846.09350579173,
+    "Jolly:6/28/0/0/0/32": 10888.847281662464,
+    "Jolly:32/32/32/0/0/0": 158122.17214691438,
+    "Silly:2/32/0/0/0/32": 140553.04190836832
+   },
+   "Moves": {
+    "dragonclaw": 159004.02684826453,
+    "rockslide": 155466.86293121168,
+    "earthquake": 134080.94928087937,
+    "stompingtantrum": 116632.47429466389,
+    "protect": 91069.65921595425,
+    "poisonjab": 12158.662810358996,
+    "": 3513.826047709208
+   },
+   "Tera Types": {
+    "nothing": 175691.30238546038
+   },
+   "Teammates": {
+    "Charizard-Mega-Y": 84342.23361279586,
+    "Kingambit": 61562.173188967645,
+    "Whimsicott": 56764.92241776682,
+    "Sneasler": 47798.91013265317,
+    "Missingno": 173934.3893616058
+   },
+   "Checks and Counters": {},
+   "usage": 0.004
+  }
+ }
+}

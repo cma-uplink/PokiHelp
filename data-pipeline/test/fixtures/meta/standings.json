@@ -1,0 +1,866 @@
+[
+ {
+  "decklist": [
+   {
+    "id": "salamence",
+    "name": "Salamence",
+    "item": "Salamencite",
+    "ability": "Intimidate",
+    "attacks": [
+     "Draco Meteor",
+     "Hyper Voice",
+     "Tailwind",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "raichu",
+    "name": "Raichu",
+    "item": "Raichunite Y",
+    "ability": "Lightning Rod",
+    "attacks": [
+     "Zap Cannon",
+     "Focus Blast",
+     "Fake Out",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "rillaboom",
+    "name": "Rillaboom",
+    "item": "Assault Vest",
+    "ability": "Grassy Surge",
+    "attacks": [
+     "Wood Hammer",
+     "U-turn",
+     "Grassy Glide",
+     "Fake Out"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "sneasler",
+    "name": "Sneasler",
+    "item": "Grassy Seed",
+    "ability": "Unburden",
+    "attacks": [
+     "Close Combat",
+     "Swords Dance",
+     "Acrobatics",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "basculegion",
+    "name": "Basculegion",
+    "item": "Choice Scarf",
+    "ability": "Adaptability",
+    "attacks": [
+     "Wave Crash",
+     "Last Respects",
+     "Flip Turn",
+     "Aqua Jet"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "heatran",
+    "name": "Heatran",
+    "item": "Shuca Berry",
+    "ability": "Flash Fire",
+    "attacks": [
+     "Magma Storm",
+     "Earth Power",
+     "Substitute",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   }
+  ],
+  "placing": 1,
+  "record": {
+   "wins": 9,
+   "losses": 2,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "pelipper",
+    "name": "Pelipper",
+    "item": "Sitrus Berry",
+    "ability": "Drizzle",
+    "attacks": [
+     "Wide Guard",
+     "Tailwind",
+     "Weather Ball",
+     "Hurricane"
+    ],
+    "nature": "Bold",
+    "tera": null
+   },
+   {
+    "id": "basculegion",
+    "name": "Basculegion",
+    "item": "Choice Band",
+    "ability": "Swift Swim",
+    "attacks": [
+     "Wave Crash",
+     "Aqua Jet",
+     "Flip Turn",
+     "Last Respects"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "archaludon",
+    "name": "Archaludon",
+    "item": "Assault Vest",
+    "ability": "Stamina",
+    "attacks": [
+     "Electro Shot",
+     "Draco Meteor",
+     "Snarl",
+     "Flash Cannon"
+    ],
+    "nature": "Bold",
+    "tera": null
+   },
+   {
+    "id": "grimmsnarl",
+    "name": "Grimmsnarl",
+    "item": "Light Clay",
+    "ability": "Prankster",
+    "attacks": [
+     "Spirit Break",
+     "Reflect",
+     "Light Screen",
+     "Parting Shot"
+    ],
+    "nature": "Careful",
+    "tera": null
+   },
+   {
+    "id": "metagross",
+    "name": "Metagross",
+    "item": "Metagrossite",
+    "ability": "Clear Body",
+    "attacks": [
+     "Protect",
+     "Psychic Fangs",
+     "Iron Head",
+     "Body Press"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "garchomp",
+    "name": "Garchomp",
+    "item": "Choice Scarf",
+    "ability": "Rough Skin",
+    "attacks": [
+     "Stomping Tantrum",
+     "Rock Tomb",
+     "Rock Slide",
+     "Dragon Claw"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   }
+  ],
+  "placing": 2,
+  "record": {
+   "wins": 10,
+   "losses": 1,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "raichu",
+    "name": "Raichu",
+    "item": "Raichunite X",
+    "ability": "Lightning Rod",
+    "attacks": [
+     "Fake Out",
+     "Volt Tackle",
+     "Volt Switch",
+     "Feint"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "farigiraf",
+    "name": "Farigiraf",
+    "item": "Sitrus Berry",
+    "ability": "Armor Tail",
+    "attacks": [
+     "Psychic Noise",
+     "Trick Room",
+     "Helping Hand",
+     "Protect"
+    ],
+    "nature": "Calm",
+    "tera": null
+   },
+   {
+    "id": "pelipper",
+    "name": "Pelipper",
+    "item": "Damp Rock",
+    "ability": "Drizzle",
+    "attacks": [
+     "Hurricane",
+     "Weather Ball",
+     "Helping Hand",
+     "Wide Guard"
+    ],
+    "nature": "Bold",
+    "tera": null
+   },
+   {
+    "id": "golisopod",
+    "name": "Golisopod",
+    "item": "Golisopite",
+    "ability": "Emergency Exit",
+    "attacks": [
+     "Leech Life",
+     "Iron Head",
+     "Sucker Punch",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "basculegion",
+    "name": "Basculegion",
+    "item": "Choice Band",
+    "ability": "Swift Swim",
+    "attacks": [
+     "Wave Crash",
+     "Flip Turn",
+     "Last Respects",
+     "Aqua Jet"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "archaludon",
+    "name": "Archaludon",
+    "item": "Assault Vest",
+    "ability": "Stamina",
+    "attacks": [
+     "Dragon Pulse",
+     "Electro Shot",
+     "Flash Cannon",
+     "Snarl"
+    ],
+    "nature": "Calm",
+    "tera": null
+   }
+  ],
+  "placing": 3,
+  "record": {
+   "wins": 7,
+   "losses": 3,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "tyranitar",
+    "name": "Tyranitar",
+    "item": "Tyranitarite",
+    "ability": "Sand Stream",
+    "attacks": [
+     "Knock Off",
+     "Dragon Dance",
+     "Rock Slide",
+     "Protect"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "excadrill",
+    "name": "Excadrill",
+    "item": "Focus Sash",
+    "ability": "Sand Rush",
+    "attacks": [
+     "Rock Slide",
+     "Iron Head",
+     "High Horsepower",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "sinistcha",
+    "name": "Sinistcha",
+    "item": "Coba Berry",
+    "ability": "Hospitality",
+    "attacks": [
+     "Strength Sap",
+     "Matcha Gotcha",
+     "Rage Powder",
+     "Protect"
+    ],
+    "nature": "Relaxed",
+    "tera": null
+   },
+   {
+    "id": "staraptor",
+    "name": "Staraptor",
+    "item": "Staraptite",
+    "ability": "Intimidate",
+    "attacks": [
+     "Close Combat",
+     "Brave Bird",
+     "Tailwind",
+     "Protect"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "primarina",
+    "name": "Primarina",
+    "item": "Leftovers",
+    "ability": "Liquid Voice",
+    "attacks": [
+     "Hyper Voice",
+     "Haze",
+     "Moonblast",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   },
+   {
+    "id": "gholdengo",
+    "name": "Gholdengo",
+    "item": "Life Orb",
+    "ability": "Good as Gold",
+    "attacks": [
+     "Make It Rain",
+     "Shadow Ball",
+     "Nasty Plot",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   }
+  ],
+  "placing": 4,
+  "record": {
+   "wins": 7,
+   "losses": 3,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "whimsicott",
+    "name": "Whimsicott",
+    "item": "Focus Sash",
+    "ability": "Prankster",
+    "attacks": [
+     "Moonblast",
+     "Tailwind",
+     "Encore",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "regidrago",
+    "name": "Regidrago",
+    "item": "Life Orb",
+    "ability": "Dragon's Maw",
+    "attacks": [
+     "Dragon Energy",
+     "Earth Power",
+     "Draco Meteor",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "indeedee-f",
+    "name": "Indeedee ♀",
+    "item": "Rocky Helmet",
+    "ability": "Psychic Surge",
+    "attacks": [
+     "Follow Me",
+     "Psychic",
+     "Helping Hand",
+     "Protect"
+    ],
+    "nature": "Relaxed",
+    "tera": null
+   },
+   {
+    "id": "sneasler",
+    "name": "Sneasler",
+    "item": "Psychic Seed",
+    "ability": "Unburden",
+    "attacks": [
+     "Close Combat",
+     "Dire Claw",
+     "Rock Tomb",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "charizard",
+    "name": "Charizard",
+    "item": "Charizardite Y",
+    "ability": "Blaze",
+    "attacks": [
+     "Heat Wave",
+     "Scorching Sands",
+     "Weather Ball",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   },
+   {
+    "id": "metagross",
+    "name": "Metagross",
+    "item": "Metagrossite",
+    "ability": "Clear Body",
+    "attacks": [
+     "Steel Roller",
+     "Psychic Fangs",
+     "Stomping Tantrum",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   }
+  ],
+  "placing": 5,
+  "record": {
+   "wins": 7,
+   "losses": 2,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "sneasler",
+    "name": "Sneasler",
+    "item": "Grassy Seed",
+    "ability": "Unburden",
+    "attacks": [
+     "Close Combat",
+     "Gunk Shot",
+     "Acrobatics",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "heatran",
+    "name": "Heatran",
+    "item": "Shuca Berry",
+    "ability": "Flash Fire",
+    "attacks": [
+     "Heat Wave",
+     "Earth Power",
+     "Flash Cannon",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   },
+   {
+    "id": "salamence",
+    "name": "Salamence",
+    "item": "Salamencite",
+    "ability": "Intimidate",
+    "attacks": [
+     "Hyper Voice",
+     "Draco Meteor",
+     "Tailwind",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "basculegion",
+    "name": "Basculegion",
+    "item": "Focus Sash",
+    "ability": "Adaptability",
+    "attacks": [
+     "Liquidation",
+     "Last Respects",
+     "Aqua Jet",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "rillaboom",
+    "name": "Rillaboom",
+    "item": "Assault Vest",
+    "ability": "Grassy Surge",
+    "attacks": [
+     "Wood Hammer",
+     "Grassy Glide",
+     "High Horsepower",
+     "Fake Out"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "floette-eternal",
+    "name": "Eternal Flower Floette",
+    "item": "Floettite",
+    "ability": "Flower Veil",
+    "attacks": [
+     "Moonblast",
+     "Dazzling Gleam",
+     "Calm Mind",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   }
+  ],
+  "placing": 6,
+  "record": {
+   "wins": 6,
+   "losses": 3,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "whimsicott",
+    "name": "Whimsicott",
+    "item": "Focus Sash",
+    "ability": "Prankster",
+    "attacks": [
+     "Moonblast",
+     "Tailwind",
+     "Protect",
+     "Encore"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "regidrago",
+    "name": "Regidrago",
+    "item": "Dragon Fang",
+    "ability": "Dragon's Maw",
+    "attacks": [
+     "Draco Meteor",
+     "Dragon Energy",
+     "Earth Power",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "metagross",
+    "name": "Metagross",
+    "item": "Metagrossite",
+    "ability": "Clear Body",
+    "attacks": [
+     "Steel Roller",
+     "Bullet Punch",
+     "Psychic Fangs",
+     "Stomping Tantrum"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "indeedee-f",
+    "name": "Indeedee ♀",
+    "item": "Sitrus Berry",
+    "ability": "Psychic Surge",
+    "attacks": [
+     "Psychic",
+     "Helping Hand",
+     "Follow Me",
+     "Trick Room"
+    ],
+    "nature": "Relaxed",
+    "tera": null
+   },
+   {
+    "id": "sneasler",
+    "name": "Sneasler",
+    "item": "Psychic Seed",
+    "ability": "Unburden",
+    "attacks": [
+     "Close Combat",
+     "Gunk Shot",
+     "Rock Slide",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "charizard",
+    "name": "Charizard",
+    "item": "Charizardite Y",
+    "ability": "Blaze",
+    "attacks": [
+     "Heat Wave",
+     "Weather Ball",
+     "Solar Beam",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   }
+  ],
+  "placing": 7,
+  "record": {
+   "wins": 6,
+   "losses": 3,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "regieleki",
+    "name": "Regieleki",
+    "item": "Focus Sash",
+    "ability": "Transistor",
+    "attacks": [
+     "Electroweb",
+     "Rising Voltage",
+     "Volt Switch",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "archaludon",
+    "name": "Archaludon",
+    "item": "Assault Vest",
+    "ability": "Stamina",
+    "attacks": [
+     "Electro Shot",
+     "Flash Cannon",
+     "Snarl",
+     "Dragon Pulse"
+    ],
+    "nature": "Calm",
+    "tera": null
+   },
+   {
+    "id": "pelipper",
+    "name": "Pelipper",
+    "item": "Damp Rock",
+    "ability": "Keen Eye",
+    "attacks": [
+     "Weather Ball",
+     "Hurricane",
+     "Wide Guard",
+     "Helping Hand"
+    ],
+    "nature": "Bold",
+    "tera": null
+   },
+   {
+    "id": "basculegion",
+    "name": "Basculegion",
+    "item": "Choice Band",
+    "ability": "Swift Swim",
+    "attacks": [
+     "Soak",
+     "Last Respects",
+     "Wave Crash",
+     "Flip Turn"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "raichu",
+    "name": "Raichu",
+    "item": "Raichunite X",
+    "ability": "ligthining rod",
+    "attacks": [
+     "Feint",
+     "Fake Out",
+     "Volt Tackle",
+     "Volt Switch"
+    ],
+    "nature": "Jolly",
+    "tera": null
+   },
+   {
+    "id": "golisopod",
+    "name": "Golisopod",
+    "item": "Golisopite",
+    "ability": "emergency exit",
+    "attacks": [
+     "Leech Life",
+     "Iron Head",
+     "Sucker Punch",
+     "Protect"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   }
+  ],
+  "placing": 8,
+  "record": {
+   "wins": 6,
+   "losses": 3,
+   "ties": 0
+  },
+  "drop": null,
+  "deck": {}
+ },
+ {
+  "decklist": [
+   {
+    "id": "raichu",
+    "name": "Raichu",
+    "item": "Raichunite Y",
+    "ability": "Lightning Rod",
+    "attacks": [
+     "Zap Cannon",
+     "Focus Blast",
+     "Fake Out",
+     "Protect"
+    ],
+    "nature": "Timid",
+    "tera": null
+   },
+   {
+    "id": "camerupt",
+    "name": "Camerupt",
+    "item": "Cameruptite",
+    "ability": "Solid Rock",
+    "attacks": [
+     "Heat Wave",
+     "Earth Power",
+     "Ancient Power",
+     "Protect"
+    ],
+    "nature": "Quiet",
+    "tera": null
+   },
+   {
+    "id": "incineroar",
+    "name": "Incineroar",
+    "item": "White Herb",
+    "ability": "Intimidate",
+    "attacks": [
+     "Flare Blitz",
+     "Darkest Lariat",
+     "Parting Shot",
+     "Fake Out"
+    ],
+    "nature": "Brave",
+    "tera": null
+   },
+   {
+    "id": "rillaboom",
+    "name": "Rillaboom",
+    "item": "Life Orb",
+    "ability": "Grassy Surge",
+    "attacks": [
+     "Wood Hammer",
+     "Grassy Glide",
+     "U-turn",
+     "Fake Out"
+    ],
+    "nature": "Adamant",
+    "tera": null
+   },
+   {
+    "id": "primarina",
+    "name": "Primarina",
+    "item": "Mystic Water",
+    "ability": "Liquid Voice",
+    "attacks": [
+     "Hyper Voice",
+     "Moonblast",
+     "Calm Mind",
+     "Protect"
+    ],
+    "nature": "Modest",
+    "tera": null
+   },
+   {
+    "id": "farigiraf",
+    "name": "Farigiraf",
+    "item": "Sitrus Berry",
+    "ability": "Armor Tail",
+    "attacks": [
+     "Psychic",
+     "Trick Room",
+     "Helping Hand",
+     "Protect"
+    ],
+    "nature": "Bold",
+    "tera": null
+   }
+  ],
+  "placing": null,
+  "record": {
+   "wins": 0,
+   "losses": 2,
+   "ties": 0
+  },
+  "drop": 2,
+  "deck": {}
+ }
+]

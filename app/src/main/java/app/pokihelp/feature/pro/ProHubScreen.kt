@@ -97,7 +97,7 @@ internal val ProTool.icon: ImageVector get() = when (this) {
     ProTool.MASS_CALC -> ProIcons.target
     ProTool.KO_ODDS -> ProIcons.target
     ProTool.TEAM_SHEET -> ProIcons.sheet
-    ProTool.MATCH_LOG -> ProIcons.tracker
+    ProTool.MATCH_LOG -> ProIcons.matchLog
     ProTool.SEASONS -> ProIcons.trophy
     ProTool.DRILLS -> ProIcons.drill
 }

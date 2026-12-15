@@ -70,7 +70,8 @@ class AppContainer(context: Context) {
     val meta = MetaRepository(
         bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "meta"),
-        fetcher = OkHttpFetcher(http),
+        // A whole-call limit and a 2 MB cap (spec: usage <= 600 KB): a slow or huge body can't hang or fill memory.
+        fetcher = OkHttpFetcher(http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build(), maxBytes = 2_000_000),
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
     )
     val matches = MatchLogStore(context.matchesDataStore)

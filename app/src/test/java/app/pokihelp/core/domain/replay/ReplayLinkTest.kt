@@ -11,7 +11,7 @@ class ReplayLinkTest {
         listOf(
             "https://replay.pokemonshowdown.com/$id", "http://replay.pokemonshowdown.com/$id", "replay.pokemonshowdown.com/$id",
             "https://replay.pokemonshowdown.com/$id.json", "https://replay.pokemonshowdown.com/$id.log", "https://replay.pokemonshowdown.com/$id?p2",
-            "https://Replay.PokemonShowdown.com/$id/", "Watch this: https://replay.pokemonshowdown.com/$id it was close",
+            "https://Replay.PokemonShowdown.com/$id/", "replay.pokemonshowdown.com/$id.", "(replay.pokemonshowdown.com/$id),", "Watch this: https://replay.pokemonshowdown.com/$id it was close",
         ).forEach { assertEquals(it, id, replayIdOf(it)) }
     }
 
