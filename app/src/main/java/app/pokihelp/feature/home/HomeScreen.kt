@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 
 import app.pokihelp.core.designsystem.PixelShapes
@@ -283,7 +284,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
             r.species.forEach { s ->
                 ResultRow({ onOpenPokemon(s.id) }) {
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
-                    Text(breakAfterHyphen(s.name), Modifier.weight(1f).sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
+                    // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
+                    Column(Modifier.weight(1f)) {
+                        Text(breakAfterHyphen(s.name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
+                        if (s.isUpcoming) NotInChampionsNote()
+                    }
                     s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
                 }
             }

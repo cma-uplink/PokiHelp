@@ -34,6 +34,7 @@ import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.teams.NotInChampionsNote
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 
@@ -51,7 +52,10 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             items(shown, key = { it.id }) { s ->
                 // The Dex list's compact row (density pass): 40dp sprite, small chips, 56dp min.
-                PokemonListRow(s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) })
+                PokemonListRow(
+                    s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
+                    note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null, // Compare lists upcoming forms
+                )
             }
             // Said, not blank: a search can match nothing, or Species Clause can hide every form (Rotom-Wash picked hides all Rotom).
             if (shown.isEmpty()) item {
