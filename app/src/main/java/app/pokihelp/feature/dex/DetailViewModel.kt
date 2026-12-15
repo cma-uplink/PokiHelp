@@ -3,7 +3,6 @@ package app.pokihelp.feature.dex
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.sample.PokemonSample
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
@@ -34,24 +33,29 @@ interface DetailActions {
 class DetailViewModel(
     private val data: GameData,
     speciesId: String,
-    private val samples: List<PokemonSample>,
+    meta: Flow<DetailMeta>,
     favorites: Flow<Set<String>>,
     private val setFavorite: suspend (String, Boolean) -> Unit,
     addRecent: suspend (String) -> Unit = {},
+    initialTab: DetailTab = DetailTab.STATS,
 ) : ViewModel(), DetailActions {
     // "Open in calc" works only for species the calc's own attacker picker accepts.
     private val calcAttackers = attackerRoster(data, calcRoster(data)).mapTo(HashSet()) { it.id }
     private var favoriteIds: Set<String> = emptySet()
-    private val _state = MutableStateFlow(build(DetailInputs(speciesId)))
+    private var detailMeta = DetailMeta()
+    private var metaRead = false
+    private val _state = MutableStateFlow(build(DetailInputs(speciesId, tab = initialTab)))
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
 
     init {
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
+        // Usage follows the top bar's format and the newest meta files.
+        meta.onEach { m -> detailMeta = m; metaRead = true; edit { it } }.launchIn(viewModelScope)
         // Home's Recent row. Once per opened id (the view model is keyed by it); a failed write only loses the shortcut.
         viewModelScope.launch { try { addRecent(speciesId) } catch (e: IOException) { } }
     }
 
-    private fun build(inputs: DetailInputs) = buildDetail(inputs, data, samples, favoriteIds, calcAttackers)
+    private fun build(inputs: DetailInputs) = buildDetail(inputs, data, detailMeta, favoriteIds, calcAttackers).copy(usageLoading = !metaRead)
     private fun edit(change: (DetailInputs) -> DetailInputs) = _state.update { build(change(it.inputs)) }
 
     override fun onForm(id: String) {

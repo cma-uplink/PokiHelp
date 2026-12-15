@@ -1,10 +1,198 @@
 package app.pokihelp.feature.meta
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
-import app.pokihelp.feature.placeholder.ComingSoonScreen
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.meta.TourTeam
+import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.WidthClass
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.SAVE_FAILED_MESSAGE
+import app.pokihelp.feature.teams.copyText
+import app.pokihelp.feature.teams.formatShowdownTeam
+import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.launch
+import java.util.UUID
 
-/** P2, route TOURNAMENT. Flag: [META_READY]. */
+/** P2, route TOURNAMENT (spec 8.3): header, then each top team with its sets, copy to My teams and Showdown text. Flag: [META_READY]. */
 @Composable
-fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, onOpenPokemon: (String) -> Unit) =
-    ComingSoonScreen("Tournaments arrive soon", "Top teams from recent tournaments, ready to copy.")
+fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, onOpenPokemon: (String) -> Unit) {
+    val container = LocalAppContainer.current
+    val file by container.meta.tournaments.collectAsStateWithLifecycle()
+    val t = file?.tournaments?.firstOrNull { it.id == id }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // placing of the team whose Showdown text is open
+    if (t == null) {
+        EmptyState(BittoPose.NoResults, "Tournament not found", "It isn't in the latest tournament data.", Modifier.fillMaxSize())
+        return
+    }
+    val megaTypes = remember(data) { megaTypesByItem(data.species) }
+    val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    val teams = remember(t) { t.teams.sortedBy { it.placing } }
+    fun copy(team: TourTeam) {
+        val newId = UUID.randomUUID().toString()
+        scope.launch {
+            val ok = copyTournamentTeam(container.teams::update, data, t, team, newId)
+            if (!ok) { snackbar.showSnackbar(SAVE_FAILED_MESSAGE); return@launch }
+            if (snackbar.showSnackbar(COPIED, actionLabel = "Open") == SnackbarResult.ActionPerformed) onOpenTeam(newId)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        MetaList(rememberLazyListState()) {
+            item(key = "header") { TournamentTop(t, file!!.label, file!!.source, Capped) }
+            items(teams.chunked(perRow), key = { row -> "t-" + row.first().placing }) { row ->
+                Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    row.forEach { team ->
+                        TeamCard(t, team, data, megaTypes, { copy(team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
+                    }
+                    if (row.size < perRow) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
+    }
+    sheet?.let { placing -> teams.firstOrNull { it.placing == placing }?.let { ShowdownSheet(t, it, data) { sheet = null } } }
+}
+
+@Composable
+private fun TournamentTop(t: Tournament, label: String, source: String, modifier: Modifier) {
+    val uri = LocalUriHandler.current
+    val link = safeLink(t.url)
+    PixelCard(modifier) {
+        Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        Body("${tournamentLine(t)} · ${t.regulation}")
+        SourceLine(label, "$source · ${t.teams.size} top teams", null)
+        Body(SP_NOTE)
+        if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
+    }
+}
+
+/** Spec 8.3 team card: placing and record, six sprites with item art, the sets on request, copy and Showdown text. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TeamCard(
+    t: Tournament, team: TourTeam, data: GameData, megaTypes: Map<String, List<String>>, onCopy: () -> Unit, onText: () -> Unit,
+    onOpenPokemon: (String) -> Unit, modifier: Modifier,
+) {
+    var sets by rememberSaveable(t.id, team.placing) { mutableStateOf(false) }
+    val mons = teamSpecies(team, data)
+    PixelCard(modifier) {
+        Row(Modifier.clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
+            Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            mons.forEach { (sp, item) -> SpriteWithItem(sp, item, megaTypes) { onOpenPokemon(sp.id) } }
+        }
+        // A full-width toggle row rather than a third button.
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { sets = !sets }
+                .semantics(mergeDescendants = true) { stateDescription = if (sets) "Shown" else "Hidden" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Text(if (sets) "Hide sets" else "Show sets", Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            PixelIcon(if (sets) PixelIcons.chevronUp else PixelIcons.chevronDown, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        if (sets) team.slots.forEach { s ->
+            val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(breakAfterHyphen(sp.name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+                Body(listOfNotNull(s.item?.let { data.itemsById[it]?.name }, s.ability?.let { data.abilitiesById[it]?.name }, s.nature.displayName).joinToString(" · "))
+                Text(s.moves.filterNotNull().joinToString(" · ") { data.movesById[it]?.name ?: it }, style = MaterialTheme.pokiType.body)
+            }
+        }
+        if (team.spGuessed) Body(SP_NOTE)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            PixelButton("Showdown text", onText, style = PixelButtonStyle.Secondary, shorter = listOf("Text"), spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
+            PixelButton("Copy to My teams", onCopy, icon = PixelIcons.copy, shorter = listOf("Copy"), spokenText = "Copy the ${ordinal(team.placing)} place team to My teams")
+        }
+    }
+}
+
+/** A 40dp sprite with its item's art at the corner; one 48dp button that opens the Pokémon page. */
+@Composable
+private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${sp.name}", onClick = onClick).padding(end = 6.dp, bottom = 6.dp)
+        .semantics(mergeDescendants = true) { contentDescription = sp.name }) {
+        SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+        if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShowdownSheet(t: Tournament, team: TourTeam, data: GameData, onDismiss: () -> Unit) = PixelBottomSheet(onDismiss) {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copy = remember(t, team) { copiedTeam(t, team, data, "preview") }
+    val text = remember(copy) { formatShowdownTeam(copy, data) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Text("${ordinal(team.placing)} · ${t.name}", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        Body(SP_NOTE)
+        SelectionContainer { Text(text, style = MaterialTheme.pokiType.body) }
+        PixelButton("Copy", { scope.launch { copyText(clipboard, copy.name, text); onDismiss() } }, Modifier.fillMaxWidth(), icon = PixelIcons.copy, spokenText = "Copy the Showdown text")
+    }
+}
+

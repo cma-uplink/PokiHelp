@@ -2,7 +2,15 @@ package app.pokihelp.feature.dex
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
-import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures.format
+import app.pokihelp.core.data.meta.MetaFixtures.mon
+import app.pokihelp.core.data.meta.MetaFixtures.tournament
+import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
+import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.SpreadShare
+import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import org.junit.Assert.assertEquals
@@ -10,12 +18,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class DetailLogicTest {
     private val data = RealData.data
     private fun sp(id: String) = data.speciesById.getValue(id)
-    private val samples = SampleRepository { File("src/main/assets/sample/$it").readText() }.pokemon()
 
     @Test fun formGroups() {
         val chomp = listOf("garchomp", "garchompmega", "garchompmegaz")
@@ -117,22 +123,72 @@ class DetailLogicTest {
         assertTrue("charizard" in ids)
     }
 
-    @Test fun usageSampleMapsToNames() {
-        val u = usageView(samples.firstOrNull { it.speciesId == "garchomp" }, data)!!
-        assertEquals(18.7, u.ladderUsage, 0.0)
-        assertEquals("Life Orb", u.item)
-        assertEquals("Rough Skin", u.ability)
-        assertEquals(listOf("Dragon Claw", "Rock Slide", "Stomping Tantrum", "Protect"), u.moves.map { it.name })
-        assertNull(usageView(null, data))
+    private val chompUsage = mon(
+        "garchomp", 3, 0.187, prevUsage = 0.16, items = listOf(Share("lifeorb", 0.6), Share("", 0.1), Share("notanitem", 0.05)),
+        abilities = listOf(Share("roughskin", 0.9)), moves = listOf(Share("dragonclaw", 0.9), Share("earthquake", 0.8)),
+        spreads = listOf(SpreadShare("Jolly:2/32/0/0/0/32", 0.5)),
+    ).copy(lead = 0.05, trend = listOf(null, 0.12, 0.187), teammates = listOf(Share("incineroar", 0.4), Share("notapokemon", 0.2)))
+    private val usage = usageFile(doubles = format(chompUsage, mon("sneasler", 1, 0.41)).copy(regulation = "Reg M-C", months = listOf("2026-09", "2026-10", "2026-11")))
+
+    @Test fun usageViewMapsTheRealFileToNames() {
+        val u = usageView(DetailMeta(true, usage, null), sp("garchomp"), data)!!
+        assertEquals("Doubles", u.formatName)
+        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", u.regulationNote)
+        val e = u.entry!!
+        assertEquals(3, e.rank)
+        assertEquals(2, e.ranked)
+        assertEquals(listOf("Life Orb", "No item"), e.items.map { it.label }) // unknown ids are skipped
+        assertEquals(listOf("Rough Skin"), e.abilities.map { it.label })
+        assertEquals(listOf("Dragon Claw", "Earthquake"), e.moves.map { it.label })
+        assertEquals(listOf("Jolly · 2 HP / 32 Atk / 32 Spe"), e.spreads.map { it.label })
+        assertEquals(listOf("Incineroar"), e.teammates.map { it.label })
+        assertEquals("#3 of 2 · last month 16.0% · lead share 5.0%", usageSummary(e))
+        assertEquals(listOf(0.12, 0.187), trendPoints(e.trend))
+    }
+
+    @Test fun usageViewSaysWhenThePokemonOrFormatHasNoNumbers() {
+        val u = usageView(DetailMeta(true, usage, null), sp("gardevoir"), data)!!
+        assertNull(u.entry) // the page shows "No usage data yet"
+        assertNull(usageView(DetailMeta(false, usage, null), sp("garchomp"), data)) // no Singles numbers in this file
+        assertNull(usageView(DetailMeta(true, null, null), sp("garchomp"), data))
+    }
+
+    @Test fun spreadWords() {
+        assertEquals("Adamant · 2 HP / 32 Atk / 32 Spe", spreadText("Adamant:2/32/0/0/0/32"))
+        assertEquals("Hardy · no SP", spreadText("Hardy:0/0/0/0/0/0"))
+        assertEquals("broken", spreadText("broken"))
+    }
+
+    @Test fun tournamentUseCountsMegasByTheirStone() {
+        val stoneSlot = TeamSlot("garchomp", item = "garchompite")
+        val plain = TeamSlot("garchomp", item = "lifeorb")
+        val file = tournamentFile(tournaments = listOf(
+            tournament("a", 100, teams = listOf(TourTeam(2, 5, 1, 0, listOf(stoneSlot)), TourTeam(1, 6, 0, 0, listOf(TeamSlot("sneasler"))))),
+            tournament("b", 50, teams = listOf(TourTeam(1, 6, 0, 0, listOf(plain)))),
+        ))
+        val base = tourPresence(file, sp("garchomp"))!!
+        assertEquals(TourPresence(2, 3, 2, listOf("1st · Cup b", "2nd · Cup a")), base) // every Garchomp slot, Mega or not
+        val mega = tourPresence(file, sp("garchompmega"))!!
+        assertEquals(TourPresence(1, 3, 1, listOf("2nd · Cup a")), mega)
+        assertNull(tourPresence(null, sp("garchomp")))
+    }
+
+    @Test fun aTabRequestAppliesOnceAndOnlyToItsPokemon() {
+        DetailTabRequest.request("garchomp", DetailTab.USAGE)
+        assertNull(DetailTabRequest.take("sneasler")) // another page: dropped
+        assertNull(DetailTabRequest.take("garchomp"))
+        DetailTabRequest.request("garchomp", DetailTab.USAGE)
+        assertEquals(DetailTab.USAGE, DetailTabRequest.take("garchomp"))
+        assertNull(DetailTabRequest.take("garchomp"))
     }
 
     @Test fun buildDetailWiresItTogether() {
-        val s = buildDetail(DetailInputs("garchompmega"), data, samples, setOf("garchomp"), setOf("garchompmega"))
+        val s = buildDetail(DetailInputs("garchompmega"), data, DetailMeta(true, usage, null), setOf("garchomp"), setOf("garchompmega"))
         assertEquals("Mega Garchomp", s.name)
         assertEquals("garchomp", s.rootId)
         assertTrue(s.favorite) // favourites are stored by the base form
         assertTrue(s.canOpenInCalc)
-        assertNull(s.usage) // the handoff gives usage for base Garchomp only
+        assertNull(s.usage!!.entry) // the file has numbers for base Garchomp only
         assertEquals(700, s.bst)
         assertEquals(66, s.spLeft)
         assertEquals("garchompmega", s.inputs.openedId)
