@@ -96,6 +96,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
@@ -181,6 +185,9 @@ fun DexContent(
         }
     }
     var sheet by rememberSaveable { mutableStateOf<FilterKind?>(null) }
+    @OptIn(ExperimentalLayoutApi::class) val imeOpen = WindowInsets.isImeVisible
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(sheet) { if (sheet != null) focusManager.clearFocus() } // a picker takes over from the search field
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     // A search counts as used when a Pokémon is opened from it.
     val openFromList: (String) -> Unit = { id -> if (f.query.isNotBlank()) onSearchUsed(f.query); onOpenPokemon(id) }
@@ -200,8 +207,9 @@ fun DexContent(
             DisposableEffect(Unit) { onDispose { focused = false } }
             if (pokemonTab) HelpButton(DEX_HELP)
         }
-        if (pokemonTab && focused && f.query.isEmpty()) {
-            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm))
+        // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
+        if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {
+            RecentSearches(recentSearches.take(4), onQuery, onClearRecentSearches, rowPad.padding(bottom = Spacing.sm), showHint = false)
         }
         SearchFilterChips(filters, { onQuery(removeToken(f.query, it)) }, rowPad.padding(bottom = Spacing.xs))
         emptyStatRange(filters)?.let { stat ->
