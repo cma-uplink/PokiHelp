@@ -76,6 +76,7 @@ fun SpriteSlot(
     containerColor: Color? = null,
     style: SpriteStyle = SpriteStyle.Pixel,
     bobUp: (() -> Boolean)? = null,
+    uncropped: Boolean = false, // the sprite viewer: at large sizes the ground margin would cut rows off the sprite
 ) {
     val t = LocalPokiTypeColors.current[primaryType]
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -95,7 +96,7 @@ fun SpriteSlot(
         }
         val ground = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
         // The shadow is drawn outside the layer, so it stays on the ground while the sprite lifts.
-        val living = if (bobUp == null) Modifier else Modifier
+        val living = if (uncropped) Modifier.requiredSize(size * 0.8f) else if (bobUp == null) Modifier else Modifier
             .drawBehind { groundShadow(ground, bobUp()) }
             .graphicsLayer { translationY = if (bobUp()) -PokiMotion.bobDp.dp.snapPx(density) else 0f }
         Box(Modifier.size(size * 0.8f).padding(bottom = size * 0.1f).then(living).clip(RectangleShape), contentAlignment = Alignment.BottomCenter) {

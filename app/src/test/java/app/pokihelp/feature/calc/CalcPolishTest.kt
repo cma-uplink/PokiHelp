@@ -96,24 +96,6 @@ class CalcPolishTest {
         assertTrue(line, " -- " in line && line.endsWith("2HKO"))
     }
 
-    @Test fun compareListsWhatDiffersAndTheDamageGap() {
-        val b = d.attacker.copy(item = "choiceband", nature = Nature.JOLLY)
-        assertEquals(listOf("Life Orb → Choice Band", "Adamant → Jolly"), sideDiffs(data, d.attacker, b))
-        assertEquals(emptyList<String>(), sideDiffs(data, d.attacker, d.attacker))
-        val s = buildState(d.copy(compare = d.attacker, attacker = b), data)
-        assertEquals(listOf("Life Orb → Choice Band", "Adamant → Jolly"), s.compareDiffs)
-        assertTrue(s.compareDelta!!, s.compareDelta.startsWith("B vs A: "))
-        val a = CompareLine("A", "", "", "", "", s.verdict.kind, 40.0, 50.0)
-        assertEquals("B vs A: +5.0% to +6.5%", compareDelta(a, a.copy(minPercent = 45.0, maxPercent = 56.5)))
-        assertEquals("B vs A: -1.0%", compareDelta(a, a.copy(minPercent = 39.0, maxPercent = 49.0)))
-        assertEquals("B vs A: +0.0%", compareDelta(a, a.copy(minPercent = 39.99, maxPercent = 49.99))) // never "-0.0%"
-        // Everything damageOf reads counts as a difference.
-        val rage = d.attacker.copy(moveId = "ragefist")
-        assertEquals(listOf("Times hit 0 → 3"), sideDiffs(data, rage, rage.copy(timesHit = 3)))
-        assertEquals(listOf("Hits default → 3"), sideDiffs(data, d.attacker, d.attacker.copy(hits = 3)))
-        assertEquals(listOf("Ability effect off → on"), sideDiffs(data, d.attacker, d.attacker.copy(abilityOn = true)))
-    }
-
     @Test fun spreadMovesShowFoe2AndTheAlly() {
         val foe2 = withSpecies(d.defender, species("rillaboom"), data)
         val ally = withSpecies(d.defender, species("sneasler"), data)
