@@ -67,6 +67,7 @@ import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What a TeamCard needs: empty slots show as silhouettes. */
@@ -86,7 +87,7 @@ fun TeamsScreen(
     val container = LocalAppContainer.current
     val vm: TeamsViewModel = viewModel(
         key = "teams-${data.dataVersion}",
-        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection) } },
+        factory = viewModelFactory { initializer { TeamsViewModel(data, container.teams, container.teamSaver, container.collection, container.backupStores) } },
     )
     val state by vm.teams.collectAsStateWithLifecycle()
     val imported by vm.imported.collectAsStateWithLifecycle()
@@ -108,17 +109,18 @@ fun TeamsScreen(
             }
         }
     }
+    val restoring by vm.restoring.collectAsStateWithLifecycle()
+    if (restoring) LaunchedEffect(Unit) { delay(400); snackbar.showSnackbar("Restoring…", duration = SnackbarDuration.Indefinite) } // goes when it ends
     val s = state ?: return
+    val backup = rememberTeamBackup(vm)
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
             "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
-        )
+        ) { DamagedTeamsActions(backup, vm::startFresh) }
         return
     }
     val list = s.teams
-    val hasOwned by vm.hasOwned.collectAsStateWithLifecycle()
-    val backup = rememberTeamBackup(vm, list.isNotEmpty() || hasOwned)
     TeamsContent(
         items = remember(list, data) { teamListItems(list, data) },
         unreadable = s.unreadable,
@@ -257,9 +259,7 @@ internal fun teamsMenu(
     SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", onImport),
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
     onOpenCollection?.let { SheetAction("My Pokémon", PixelIcons.dex, "The Pokémon you own", it) },
-    onBackup?.let { SheetAction("Back up", PixelIcons.download, "Save your teams to a file", it) },
-    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Load teams from a backup", it) },
-)
+) + backupSheetActions(onBackup, onRestore)
 
 @Composable
 private fun TeamsPreview(dark: Boolean, empty: Boolean) = PokiHelpTheme(darkTheme = dark) {

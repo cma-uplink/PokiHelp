@@ -7,12 +7,14 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.feature.calc.attackerRoster
 import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.withSp
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,7 +39,7 @@ class DetailViewModel(
     speciesId: String,
     meta: Flow<DetailMeta>,
     favorites: Flow<Set<String>>,
-    private val setFavorite: suspend (String, Boolean) -> Unit,
+    private val setFavorite: suspend (String, Boolean) -> Boolean,
     addRecent: suspend (String) -> Unit = {},
     initialTab: DetailTab = DetailTab.STATS,
     loadGraceMs: Long = 3_000L,
@@ -55,6 +57,9 @@ class DetailViewModel(
             ?: usageView(detailMeta, species, data).also { usageCache = Triple(detailMeta, species.id, it) }
     private val _state = MutableStateFlow(build(DetailInputs(speciesId, tab = initialTab)))
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages: Flow<String> = _messages.receiveAsFlow()
 
     init {
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
@@ -91,6 +96,6 @@ class DetailViewModel(
 
     override fun onFavorite() {
         val s = _state.value
-        viewModelScope.launch { setFavorite(s.rootId, !s.favorite) }
+        viewModelScope.launch { if (!setFavorite(s.rootId, !s.favorite)) _messages.trySend("Couldn't save that favorite. Try again.") }
     }
 }

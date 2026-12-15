@@ -87,6 +87,7 @@ import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.history.rememberTimeLabel
@@ -182,7 +183,7 @@ fun nearCapText(total: Int) = String.format(Locale.US, "%,d of %,d matches. When
 
 private val LogHelp = HelpTopic(
     "Match log",
-    listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone."),
+    listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone and in backups you make."),
     "Win with Rain vs Garchomp and Rotom-Wash: both count it in Their Pokémon.",
 )
 
@@ -206,7 +207,7 @@ fun MatchLogScreen(
     MatchLogContent(
         data, s, f, team, allFormats, rememberTimeLabel(), saved,
         onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = onOpenMatch, onAdd = { onOpenMatch("new") },
-        onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY },
+        onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY }, onStartFresh = container.matches::startFresh,
     )
 }
 
@@ -216,6 +217,7 @@ fun MatchLogContent(
     data: GameData, state: MatchLogState, format: BattleFormat, team: String?, allFormats: Boolean, time: (Long) -> String,
     savedNames: Map<String, String>, onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
     onStats: () -> Unit, onSeasons: () -> Unit, onTrack: (() -> Unit)?, modifier: Modifier = Modifier,
+    onStartFresh: suspend () -> Boolean = { false },
 ) {
     val inFormat = remember(state.matches, format, allFormats) { inFormat(state.matches, format.takeUnless { allFormats }) }
     val chips = remember(inFormat, team, savedNames) {
@@ -235,6 +237,7 @@ fun MatchLogContent(
                     Text(header, style = MaterialTheme.pokiType.table14)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
+                    if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
                     if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
@@ -338,7 +341,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
         val d = draft
         when {
             s == null || f == null || teamsState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-            s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Try again later.", Modifier.padding(screenPadding()))
+            s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Go back to the match log to start fresh.", Modifier.padding(screenPadding()))
             id != "new" && original == null && d == null ->
                 EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.", Modifier.padding(screenPadding()))
             d == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
@@ -471,7 +474,7 @@ fun MatchEditContent(
                 "Your rating after the battle", "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
-            Text("Optional. Stays on this phone.", style = t.body, color = c.onSurfaceVariant)
+            Text("Optional. Kept on this phone and in backups you make.", style = t.body, color = c.onSurfaceVariant)
             PixelTextBox(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", singleLine = false)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

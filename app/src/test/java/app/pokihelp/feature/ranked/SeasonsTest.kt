@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import org.junit.Assert.assertNotNull
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
@@ -37,6 +38,32 @@ class SeasonsTest {
         assertNull(currentSeason(listOf(dec), LocalDate.parse("2027-01-01")))
         assertEquals(Season("x", "Season Dec 2026", "2026-12-15", "2026-12-31"), defaultSeason(today, "x"))
         assertEquals("2027-02-28", defaultSeason(LocalDate.parse("2027-02-03"), "x").end)
+    }
+
+    @Test fun aSeasonWithGoalsOrRatingsIsCurrentOverALaterEmptyOne() {
+        val today = LocalDate.parse("2026-12-15")
+        val empty = defaultSeason(today, "z")
+        val used = dec.copy(id = "used", start = "2026-12-01", goals = listOf(Goal("g", GoalKind.WINS, 30)), reminder = true)
+        val rated = used.copy(id = "rated", goals = emptyList(), ratings = listOf(RatingPoint(1, 1_500)))
+        assertEquals(used, currentSeason(listOf(empty, used), today))
+        assertEquals(rated, currentSeason(listOf(rated, empty), today))
+        assertEquals(used, reminderSeason(listOf(empty, used), today))
+        val reminded = dec.copy(id = "reminded", start = "2026-12-01", reminder = true)
+        assertEquals(reminded, currentSeason(listOf(empty, reminded), today))
+        assertEquals(reminded, reminderSeason(listOf(empty, reminded), today))
+    }
+
+    @Test fun seasonsWithImpossibleDatesCountAsUnreadable() = runBlocking<Unit> {
+        fun e(id: String, start: String, end: String) = """{"id":"$id","name":"S","start":"$start","end":"$end"}"""
+        val ds = MemoryPrefsStore()
+        ds.edit { it[stringPreferencesKey("seasons_json")] = "[" + listOf(
+            e("far", "2026-01-01", "+999999999-12-31"), e("farther", "+300000000-01-01", "+300000001-01-01"), e("back", "2026-02-01", "2026-01-01"), e("ok", "2000-01-01", "2100-12-31"),
+        ).joinToString(",") + "]" }
+        val s = SeasonStore(ds).state.first()
+        assertEquals(listOf("ok"), s.seasons.map { it.id })
+        assertEquals(3, s.unreadable)
+        assertNotNull("the editor never saves such dates", seasonDatesProblem(LocalDate.parse("1999-12-31"), LocalDate.parse("2026-01-01")))
+        assertNotNull(seasonDatesProblem(LocalDate.parse("2026-01-01"), LocalDate.parse("2101-01-01")))
     }
 
     @Test fun goalProgressPerKind() {

@@ -111,7 +111,7 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
                 ReplayViewModel(
                     data, { fetchReplay(container.http, it) }, { d -> container.meta.usageFor(d).first() },
                     { container.preferences.showdownName.first() },
-                    container.matches::update, { UUID.randomUUID().toString() },
+                    container.matches::update, { UUID.randomUUID().toString() }, unreadable = { container.matches.state.first().unreadable },
                 ).also { m -> link?.let { m.read(it.take(300)) } }
             }
         },

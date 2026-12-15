@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +39,16 @@ class FlakyStore(
     override val data: Flow<Preferences> get() = if (failReads) flow { throw IOException("read failed") } else real.data
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
         if (failWrites.getAndUpdate { maxOf(0, it - 1) } > 0) throw IOException("disk full")
+        return real.updateData(transform)
+    }
+}
+
+/** Holds every write until [gate] completes, as a slow disk would: cancelling a write that waits here is leaving the screen mid-save. */
+class SlowStore(private val real: DataStore<Preferences> = MemoryPrefsStore()) : DataStore<Preferences> {
+    val gate = CompletableDeferred<Unit>()
+    override val data: Flow<Preferences> get() = real.data
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+        gate.await()
         return real.updateData(transform)
     }
 }

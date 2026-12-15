@@ -3,6 +3,8 @@ package app.pokihelp.feature.settings
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
+import app.pokihelp.core.data.SettingsDamage
+import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
 
@@ -82,6 +84,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
+    val damage by vm.prefs.damage.collectAsStateWithLifecycle(SettingsDamage.NONE)
     val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
     SettingsContent(
         theme = theme, format = format,
@@ -95,7 +98,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
-        onMessage = vm::say,
+        onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
     )
 }
 
@@ -112,8 +115,18 @@ fun SettingsContent(
     proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
+    damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
+        settingsFreshRemoves(damage)?.let { removes -> item {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    if (damage == SettingsDamage.SAVED_CALCS) "Your saved calcs can't be read, so calcs can't be saved." else "Your settings can't be read, so changes can't be saved.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
+            }
+        } }
         section("Appearance", VoxelIcons.theme)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -354,3 +367,10 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
     SettingsPreview(UpdateState.Downloading(previewRelease, 0.42f), false)
 @Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAwaitingDark() =
     SettingsPreview(UpdateState.AwaitingConfirmation(previewRelease), true)
+
+/** What Start fresh removes for [d], in words; null when nothing is damaged. */
+fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {
+    SettingsDamage.NONE -> null
+    SettingsDamage.SAVED_CALCS -> "your saved calcs"
+    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, Showdown name, recent calcs, recent Pokémon and recent searches"
+}
