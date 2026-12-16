@@ -244,18 +244,19 @@ private fun TeamPage(
     pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
 ) = PixelCard {
     val t = MaterialTheme.pokiType
-    val pipsWidth = if (pages > 1) (PIP + PIP_GAP) * pages else 0.dp
+    // The marks' touch box is at least 48dp each way; the name and the line under it leave that room, so it never covers them.
+    val pipsWidth = if (pages > 1) maxOf(48.dp, (PIP + PIP_GAP) * pages) else 0.dp
     Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
                 .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(openLabel) { onOpen(); true }; customActions = paging },
             verticalArrangement = Arrangement.spacedBy(Rhythm.item),
         ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = GRADE_TILE), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = if (pages > 1) LINE else GRADE_TILE), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 tile()
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = pipsWidth)) {
                     // Only the user's own name may end early, after two lines.
-                    Text(breakAfterHyphen(name), Modifier.padding(end = pipsWidth), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(breakAfterHyphen(name), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
