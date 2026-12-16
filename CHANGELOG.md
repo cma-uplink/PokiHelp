@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Updates now open the download page instead of installing by themselves, so Bitto no longer asks for permission to install apps. Google Play Protect warned about that permission.
+- Fixed: turning on Pro mode closed the app, and it then closed again every time it opened.
 
 ## 0.14.0
 - A new team page: your six sit at the top as cards with their item and a "To do" mark, and shrink to one row as you scroll. Below are six tabs: Summary, Defense, Offense, Threats, Speed and Damage, worked out in the background so typing and sliders stay smooth, and each team remembers its tab. Tap a card to edit that Pokémon in a full-height sheet with the most used moves, items, abilities and natures one tap away ("Fill from most used" fills only what is empty), a new Pokémon starts with no ability picked when it has a choice, hold and drag a card to reorder, and find share, notes, history, tools, folders, print and delete in one menu.
