@@ -123,7 +123,7 @@ fun CalcScreen(
                 vm.deleteSaved(row.id) { entry, index ->
                     appScope.launch {
                         val r = snackbar.showSnackbar("Saved calc deleted", actionLabel = "Undo", duration = SnackbarDuration.Long)
-                        if (r == SnackbarResult.ActionPerformed) vm.restoreSaved(entry, index)
+                        if (r == SnackbarResult.ActionPerformed && !vm.restoreSaved(entry, index)) snackbar.showSnackbar(SAVE_CALC_FAILED)
                     }
                 }
             },
@@ -239,7 +239,7 @@ fun CalcContent(
                 // Density pass: both at their own width (were two half-screen tiles), Save stays the primary look.
                 Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // On: the selected look (gold, check); a tap closes Compare.
-                    val comparing = state.compare != null
+                    val comparing = state.inputs.compare != null
                     PixelButton(
                         "Compare", actions::onCompare, Modifier.semantics { selected = comparing },
                         style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,

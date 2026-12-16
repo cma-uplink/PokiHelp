@@ -1,9 +1,16 @@
 package app.pokihelp.feature.teams
 
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalUriHandler
+import app.pokihelp.core.designsystem.Rhythm
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -85,7 +93,15 @@ internal fun PixelTextBox(
 @Composable
 internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
     PixelText("Notes")
-    PixelTextBox(note, { onNote(it.take(NOTE_MAX_CHARS)) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    val (text, link) = splitNote(note)
+    val uri = LocalUriHandler.current
+    // Clearing the whole note clears its link too; any other edit keeps it.
+    PixelTextBox(text, { onNote(noteWithLink(it, link.takeIf { _ -> it.isNotEmpty() })) }, "Team notes", "Game plan, leads, what to bring…", singleLine = false)
+    if (link != null) Box(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clickable(role = Role.Button) { runCatching { uri.openUri(link) } }
+            .semantics(mergeDescendants = true) { contentDescription = "Open the tournament standings" },
+        contentAlignment = Alignment.CenterStart,
+    ) { Text("Standings", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline) }
     if (note.length > NOTE_MAX_CHARS - 100) {
         Text("${note.length} of $NOTE_MAX_CHARS characters", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -103,18 +119,13 @@ internal fun shareShowdownText(context: Context, team: Team, data: GameData, onM
 /** A folder's heading in My teams: name and team count, then (named folders only) one options button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) =
-    Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        // The count drops under a long name instead of squeezing it.
-        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-            SectionHeader(folder ?: "No folder")
-            Text(
-                if (count == 1) "1 team" else "$count teams", Modifier.padding(bottom = Dense.headerGap),
-                style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Unit) {
+    // The options button's 48dp target carries 6dp of air of its own.
+    SectionHeader(folder ?: "No folder", Modifier.padding(top = if (folder == null) Rhythm.section else Rhythm.section - 6.dp)) {
+        Text(if (count == 1) "1 team" else "$count teams", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (folder != null) PixelIconButton(ShareIcons.more, "Options for folder $folder", { onOptions(folder) })
     }
+}
 
 /** Pick a folder (or No folder) for [teamName], or type a new one. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -122,7 +133,7 @@ internal fun FolderHeader(folder: String?, count: Int, onOptions: (String) -> Un
 internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List<String>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Move $teamName", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 PixelFilterChip("No folder", current == null, { onMove("") })
@@ -140,7 +151,7 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
 internal fun FolderNameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(current) }
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Rename folder", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "Folder name", "Folder name")
             PixelButton("Save", { onSave(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null)
@@ -152,37 +163,87 @@ class TeamBackupActions(val backup: () -> Unit, val restore: () -> Unit)
 
 /** Back up to and restore from a file the user picks (Storage Access Framework: no storage permission). */
 @Composable
-internal fun rememberTeamBackup(vm: TeamsViewModel, hasSomething: Boolean): TeamBackupActions {
+internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var ready by remember { mutableStateOf<TeamsViewModel.Backup?>(null) } // built before the picker opens
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            val b = vm.backupJson() ?: return@launch vm.say("Teams couldn't be read, so nothing was backed up.")
+            val b = ready ?: vm.backupJson() // gone if Android closed the app while the picker was open
+            ready = null
+            b.problem?.let {
+                withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) } } // no empty file
+                return@launch vm.say(it)
+            }
             val ok = withContext(Dispatchers.IO) { writeText(context, uri, b.json) }
-            vm.say(if (ok) backupMessage(b.unreadable) else "Couldn't write the backup file. Try another place.")
+            vm.say(if (ok) backupMessage(b.unreadable, b.missing, b.versionsLeftOut) else "Couldn't write the backup file. Try another place.")
         }
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
                 null -> vm.say("Couldn't read that file.")
-                TOO_BIG -> vm.say("This file is too big to be a PokiHelp backup.")
+                TOO_BIG -> vm.say("This file is too big to be a 14bit Arena backup.")
                 else -> vm.restoreBackup(r)
             }
         }
     }
     fun launch(block: () -> Unit) = try { block() } catch (e: ActivityNotFoundException) { vm.say("This phone has no file picker.") }
     return TeamBackupActions(
-        backup = { if (!hasSomething) vm.say("Nothing to back up yet") else launch { create.launch("pokihelp-teams-${LocalDate.now()}.json") } },
+        backup = {
+            scope.launch {
+                val b = vm.backupJson()
+                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("14bit-arena-backup-${LocalDate.now()}.json") } }
+            }
+        },
         // Any type: file managers label .json files differently; the content is validated instead.
         restore = { launch { open.launch(arrayOf("*/*")) } },
     )
 }
 
-internal fun backupMessage(unreadable: Int): String = when (unreadable) {
-    0 -> "Teams backed up"
-    1 -> "Teams backed up. 1 team couldn't be backed up."
-    else -> "Teams backed up. $unreadable teams couldn't be backed up."
+/** [missing]: other parts that couldn't be read in full ("matches"). [versionsLeftOut]: the file would have been too big. */
+internal fun backupMessage(unreadable: Int, missing: List<String> = emptyList(), versionsLeftOut: Boolean = false): String {
+    val left = listOfNotNull(when (unreadable) { 0 -> null; 1 -> "1 team"; else -> "$unreadable teams" }) + missing.map { if (it == "teams") "your teams" else "some $it" } // a damaged teams file: none are in it
+    return listOfNotNull(
+        if (left.isEmpty()) "Backup saved." else "Backup saved, but ${inWords(left)} couldn't be read and aren't in it.",
+        "Some team versions were left out: the file would be too big to restore.".takeIf { versionsLeftOut },
+    ).joinToString(" ")
+}
+
+/** The two backup actions, for any sheet that offers them. */
+internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)?): List<SheetAction> = listOfNotNull(
+    onBackup?.let {
+        SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
+    },
+    onRestore?.let { SheetAction("Restore", PixelIcons.refresh, "Bring them back from a backup file. What you saved on this phone stays.", it) },
+)
+
+/** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
+@Composable
+internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    PixelButton("Back up and restore", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"))
+    StartFreshButton("teams", "your saved teams", onStartFresh)
+    if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
+}
+
+/**
+ * For a store that can't be read: asks in plain words, then keeps the damaged file aside and starts empty. [what]: "teams";
+ * [removes]: exactly what goes, "your saved teams".
+ */
+@Composable
+internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspend () -> Boolean) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
+    if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
+    if (asking) ActionSheet("Start fresh: $what?", listOf(
+        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
+            scope.launch { failed = !onStartFresh() }
+        },
+        SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},
+    )) { asking = false }
 }
 
 /**
@@ -201,7 +262,7 @@ internal fun TeamExportRow(
         SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
         SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
         onShareImage?.let { SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", it) },
-        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in PokiHelp to get the team.", it) },
+        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in 14bit Arena to get the team.", it) },
     )) { menu = false }
 }
 

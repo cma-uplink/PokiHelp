@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -105,11 +106,8 @@ fun ItemContent(
         // Real data only; with real data and no users the section still says so.
         if (usage != null) {
             item(key = "usersHead") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}", Modifier.weight(1f))
-                        HelpButton(ITEM_USAGE_HELP)
-                    }
+                Column(Modifier.padding(top = Rhythm.section - Spacing.md, bottom = Spacing.xs)) {
+                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}", trailing = { HelpButton(ITEM_USAGE_HELP) })
                     SourceLine(label, usageSourceText(label, usage), sourceUrl)
                     if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -1,0 +1,99 @@
+package app.pokihelp.feature.tracker
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.PixelLines
+import app.pokihelp.core.designsystem.Rhythm
+
+// Sizes and fit rules of the tracker's screens. Pure, so TrackerLayoutTest can check them with the real fonts.
+
+/** How far a card's slab reaches below it. It is drawn, not laid out, so the gap under a card adds it to keep [Rhythm.block] clear. */
+private val CARD_SLAB = 8.dp
+/** Down from one card to the next, with [Rhythm.block] of clear space. */
+internal val BLOCK_GAP = Rhythm.block + CARD_SLAB
+/** A matchup cell's two sprites and the gap between them. */
+internal val PAIR_SPRITE = 32.dp
+internal val PAIR_GAP = 2.dp
+/** The small gap inside a cell or tile. */
+internal val CELL_GAP = 6.dp
+/** Between two matchup cells: the 1dp line and its room on each side. */
+internal val CELL_BETWEEN = CELL_GAP * 2 + PixelLines.outline
+/** What the KO badge adds around its text: 6dp padding each side, and with its icon also the 16dp icon and a 4dp gap. */
+internal fun koChrome(icon: Boolean) = if (icon) 32.dp else 12.dp
+internal val METER_HEIGHT = 8.dp
+internal val ITEM_ICON = 24.dp
+/** The Bring / Lead columns: a 48dp target, the same width in both preview cards so they line up. */
+internal val PICK_COLUMN = 48.dp
+internal val LOG_TILE_HEIGHT = 48.dp
+internal val LOG_GAP = 4.dp
+internal val LOG_PAD = 8.dp
+internal val LOG_PAD_NARROW = 4.dp
+internal val LOG_PAD_V = 6.dp
+/** The tile's border and 1dp of air, both sides. */
+internal val LOG_TILE_INSET = 4.dp
+internal val LOG_LABEL_SP = listOf(13f, 12f)
+
+/** One log tile, in the order shown. [short] is drawn when [label] doesn't fit; TalkBack always hears [label]. */
+enum class LogAction(val label: String, val short: String = label) {
+    MOVE("Move"), SWITCH("Switch"), ITEM("Item"), ABILITY("Ability"), FAINTED("Fainted"), NEXT("Next turn", "Next"), UNDO("Undo")
+}
+
+internal const val MORE = "More"
+
+/** Who keeps a tile when not all fit, most needed first; Ability goes behind "More" first. */
+private val KEEP = listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.NEXT, LogAction.UNDO, LogAction.ITEM, LogAction.FAINTED, LogAction.ABILITY)
+
+/** [shown] tiles plus a "More" tile when [more] isn't empty. [style]: index of the label size. */
+data class LogBarFit(val shown: List<LogAction>, val short: Boolean, val style: Int) {
+    val more: List<LogAction> get() = LogAction.entries - shown.toSet()
+    val tiles: Int get() = shown.size + if (more.isEmpty()) 0 else 1
+    /** Tiles left to right, null = "More": before Next and Undo, which stay at the end. */
+    val order: List<LogAction?> get() = shown.filter { it < LogAction.NEXT } + (if (more.isEmpty()) emptyList() else listOf(null)) + shown.filter { it >= LogAction.NEXT }
+    fun label(a: LogAction) = if (short) a.short else a.label
+}
+
+/**
+ * The most equal tiles that fit one row of [barPx] with every label whole on one line, each at least [minTilePx] wide: all seven,
+ * else fewer plus "More". [labelPx]: a label's width at a label size. Any unit, as long as it is the same one.
+ */
+internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Float, styles: Int, labelPx: (String, Int) -> Float): LogBarFit {
+    for (tiles in LogAction.entries.size downTo 3) {
+        val shown = if (tiles == LogAction.entries.size) LogAction.entries.toList() else KEEP.take(tiles - 1).sorted()
+        val tilePx = (barPx - gapPx * (tiles - 1)) / tiles
+        if (tilePx < minTilePx) continue
+        for (short in listOf(false, true)) for (style in 0 until styles) {
+            val fit = LogBarFit(shown, short, style)
+            val labels = shown.map(fit::label) + if (fit.more.isEmpty()) emptyList() else listOf(MORE)
+            if (labels.all { labelPx(it, style) + insetPx <= tilePx }) return fit
+        }
+    }
+    return LogBarFit(KEEP.take(2).sorted(), true, styles - 1)
+}
+
+/** Width of one of [columns] equal cells in [contentPx]. */
+internal fun cellPx(contentPx: Float, columns: Int, gapPx: Float): Float = (contentPx - gapPx * (columns - 1)) / columns
+
+/** Narrower than this per unit of font scale, the battle is lists (a row per Pokémon, a table of matchups) instead of tiles. */
+private val TILES_FROM = 360.dp
+
+/** Small phones, and large text on any phone: two tiles side by side would wrap every line there. */
+internal fun battleAsList(content: Dp, fontScale: Float): Boolean = content < TILES_FROM * fontScale
+
+/** More than two tiles or matchups share a row only when each gets this much (tablets). */
+private val WIDE_CELL = 150.dp
+
+/** Tiles or matchups per row, of [count]: all of them on a tablet, else two. */
+internal fun tileColumns(content: Dp, count: Int, gap: Dp, fontScale: Float): Int =
+    if (cellPx(content.value, count, gap.value) >= WIDE_CELL.value * fontScale) count else minOf(2, count)
+
+/** How every row of the Pokémon list draws its name: sprite size in dp, index of the text style, or ([above]) on a line of its own over the row. */
+internal data class RowFit(val spriteDp: Int, val style: Int, val above: Boolean = false)
+
+/** The biggest sprite, then the biggest style, whose widest word ([wordDp], per style) fits a row with [roomDp] for both and [gapDp] between. */
+internal fun rowFit(roomDp: Float, gapDp: Float, wordDp: List<Float>): RowFit {
+    for (sprite in listOf(40, 32)) wordDp.forEachIndexed { i, w -> if (sprite + gapDp + w <= roomDp) return RowFit(sprite, i) }
+    return RowFit(40, 0, above = true)
+}
+
+/** Width of each of the two damage columns of the matchup table in [contentDp], after the sprite pair. */
+internal fun tableColumn(contentDp: Float): Float = (contentDp - (PAIR_SPRITE * 2 + PAIR_GAP + CELL_GAP * 2).value) / 2

@@ -1,5 +1,9 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import androidx.compose.runtime.saveable.rememberSaveable
 import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
@@ -64,6 +68,7 @@ import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.nameWords
@@ -105,7 +110,28 @@ internal fun LazyListScope.movesTab(state: DetailUiState, actions: DetailActions
 }
 
 @Composable
-private fun MoveFilters(state: DetailUiState, actions: DetailActions) {
+private fun MoveFilters(state: DetailUiState, actions: DetailActions) = BoxWithConstraints {
+    if (dexHeaderIsTight(maxWidth.value, LocalDensity.current.fontScale)) MoveFilterButtons(state, actions) else MoveFilterChips(state, actions)
+}
+
+/** The same filters as two buttons that fit a small screen; each opens its choices. */
+@Composable
+private fun MoveFilterButtons(state: DetailUiState, actions: DetailActions) {
+    var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    val type = state.inputs.moveType
+    val cats = MOVE_CATEGORIES.filter { it in state.inputs.categories }
+    ButtonPair(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.xs)) { m ->
+        PixelButton(type ?: "All types", { sheet = "type" }, m, if (type == null) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, spokenText = "Filter by type, ${type ?: "all"}")
+        PixelButton(categoryLabel(cats), { sheet = "category" }, m, if (cats.isEmpty()) PixelButtonStyle.Secondary else PixelButtonStyle.Primary, spokenText = "Filter by category, ${cats.joinToString().ifEmpty { "all" }}")
+    }
+    when (sheet) {
+        "type" -> PickSheet("Move type", listOf(null to "All types") + state.moveTypes.map { it to it }, { it == type }, { sheet = null }, single = true) { actions.onMoveType(it); sheet = null }
+        "category" -> PickSheet("Move category", MOVE_CATEGORIES.map { it to it }, { it in cats }, { sheet = null }, onPick = actions::onMoveCategory)
+    }
+}
+
+@Composable
+private fun MoveFilterChips(state: DetailUiState, actions: DetailActions) {
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -200,8 +226,8 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             // Wraps at spaces and after hyphens; never ellipsized.
             Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = moveNameStyle())
-            if (cols.twoLine) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                TypeChip(move.type, size = ChipSize.Sm)
+            if (cols.twoLine) TypeChipFlow(gap = 10.dp, lineGap = 2.dp) {
+                TypeChip(move.type, size = ChipSize.Sm, symbol = false) // the same in every row: the numbers need the line
                 InlineStat("PWR", power, powerSpoken, bold = true)
                 InlineStat("ACC", acc, accSpoken)
                 InlineStat("PP", "${move.pp}", "${move.pp} PP")
@@ -267,9 +293,10 @@ private fun HiddenChip(text: String) {
 }
 
 /** Abilities tab: each ability opens its sheet; the hidden one is marked with icon + word. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpen: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         rows.forEach { r ->
             Surface(
                 onClick = { onOpen(r.id) }, modifier = Modifier.fillMaxWidth(),
@@ -277,7 +304,7 @@ internal fun AbilitiesTab(rows: List<AbilityRow>, megaNotes: List<String>, onOpe
             ) {
                 Row(Modifier.heightIn(min = Dense.rowMin).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(r.name, style = MaterialTheme.typography.titleMedium)
                             if (r.slot == AbilitySlot.HIDDEN) HiddenChip("Hidden")
                         }
@@ -345,7 +372,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
         SpriteDisc(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(displayName(species), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
         }
         if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

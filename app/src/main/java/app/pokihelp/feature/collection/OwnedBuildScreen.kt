@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -43,6 +44,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -75,7 +77,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
         OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
-        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen 14bit Arena, then try again.")
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
     }
 }
@@ -95,7 +97,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.sm),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {
@@ -103,7 +105,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
             }
             PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")

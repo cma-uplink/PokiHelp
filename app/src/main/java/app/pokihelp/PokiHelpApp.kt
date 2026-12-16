@@ -1,5 +1,9 @@
 package app.pokihelp
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.art.TypeIcons
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
@@ -19,6 +23,8 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Painted before the first list needs them, so scrolling never paints one.
+        container.appScope.launch(Dispatchers.Default) { TypeIcons.warm(resources.displayMetrics.density, ChipSize.entries.map { it.symbol.value }) }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: Activity) { resumedCount++ }
             override fun onActivityPaused(activity: Activity) { resumedCount-- }

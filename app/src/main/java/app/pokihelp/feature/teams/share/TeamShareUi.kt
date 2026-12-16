@@ -156,7 +156,7 @@ private fun QrSheet(team: Team, data: GameData, onDismiss: () -> Unit) {
                 SheetTitle(teamTitle(team))
                 if (qr == null) NoteRow("This team is too big for a QR code. Copy it as Showdown text instead.")
                 else {
-                    Text("Scan it in PokiHelp: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
+                    Text("Scan it in 14bit Arena: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
                     QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.fillMaxWidth(), maxSide = qrMax)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                         PixelIcon(PixelIcons.info, "Tip", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -196,7 +196,7 @@ fun QrImage(qr: QrCode, description: String, modifier: Modifier = Modifier, maxS
 
 /**
  * Opens the Play services code scanner (no camera permission). Whatever it reads goes into [incoming], the app-wide flow
- * shared texts use, so one preview handles PokiHelp codes, Showdown text and pokepast.es links, and the result survives
+ * shared texts use, so one preview handles 14bit Arena codes, Showdown text and pokepast.es links, and the result survives
  * a rotation mid-scan. Problems starting the scanner come back through [onMessage].
  */
 fun startTeamScan(activity: Activity, incoming: MutableStateFlow<String?>, onMessage: (String) -> Unit) {

@@ -27,6 +27,7 @@ fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
     // A gone compare side, foe 2 or ally is dropped alone; the calc itself still opens.
     return inputs.copy(
         compare = compare?.takeIf { it.moveId != null && known(it, data) },
+        compareField = inputs.compareField?.takeIf { compare != null && compare.moveId != null && known(compare, data) },
         // Partners are only built in Doubles with a spread move, so knownInputs' build may not reach them: clamp their SP here.
         foe2 = inputs.foe2?.takeIf { known(it, data) }?.let { it.copy(sp = legalSp(data, it.sp)) },
         ally = inputs.ally?.takeIf { known(it, data) }?.let { it.copy(sp = legalSp(data, it.sp)) },
@@ -39,5 +40,8 @@ fun withKnownIds(inputs: CalcInputs, data: GameData): CalcInputs? {
  */
 fun knownInputs(inputs: CalcInputs, data: GameData): CalcInputs? {
     val known = withKnownIds(inputs, data) ?: return null
-    return listOf(known, known.copy(compare = null), known.copy(compare = null, foe2 = null, ally = null)).distinct().firstOrNull { runCatching { buildState(it, data) }.isSuccess }
+    return listOf(known, known.copy(compare = null, compareField = null), known.copy(compare = null, compareField = null, foe2 = null, ally = null)).distinct().firstOrNull { i ->
+        // The pinned side's damage alone shows whether it builds; its KO odds are worked out later, off the main thread.
+        runCatching { buildState(i, data); pinnedInputs(i)?.let { damageOf(data, it) } }.isSuccess
+    }
 }

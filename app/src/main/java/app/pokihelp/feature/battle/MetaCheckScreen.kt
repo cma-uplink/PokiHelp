@@ -1,5 +1,9 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.feature.teams.teamLabel
+import androidx.compose.ui.text.style.TextOverflow
 import app.pokihelp.core.data.meta.metaCheckIntro
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,12 +74,12 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     LazyColumn(
         modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Meta check", icon = VoxelIcons.meta, trailing = { SampleTag() }) {
-                state.team?.let { Text(it.name.ifBlank { "Untitled team" }, style = MaterialTheme.typography.titleMedium) }
+            SectionCard("Your team", icon = VoxelIcons.teams, trailing = { SampleTag() }) {
+                state.team?.let { Text(teamLabel(it.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))
                 else Text(state.summary, style = MaterialTheme.pokiType.cardTitle)
@@ -101,7 +105,12 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
     SectionCard(null, modifier) {
         // The action sits on the name row as a compact button (density pass: six big primary buttons were heavy).
         ActionRow("Plan", { onPlan(m.index) }, spokenButton = "Plan this battle against ${m.team.name}, ${LocalMetaSource.current.label.lowercase()}", below = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                // Real teams are named at the top of the screen; sample ones say so on every card.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+                    StatusTag(m.verdict.label, icon, tone)
+                    if (LocalMetaSource.current.isSample) SampleTag()
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     m.team.slots.forEach { s ->
                         val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
@@ -111,14 +120,7 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
                 ReasonList(m.reasons, max = 2)
             }
         }) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(m.team.name, style = MaterialTheme.typography.titleMedium)
-                SampleTag()
-                StatusTag(m.verdict.label, icon, tone)
-            }
+            Text(m.team.name, Modifier.realName(m.team.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

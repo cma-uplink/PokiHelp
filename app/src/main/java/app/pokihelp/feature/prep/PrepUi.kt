@@ -80,6 +80,6 @@ internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (()
             Text(breakAfterHyphen(species.name), style = MaterialTheme.pokiType.cardTitle)
         }
     }
-    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${species.name}", stackUnder = 260.dp, below = body) { title() }
+    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${species.name}", stackUnder = 200.dp, below = body) { title() }
     else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); body() }
 }
