@@ -96,8 +96,7 @@ class PickerSortsTest {
 
     /**
      * A real tournament team without its sixth (Floette-Eternal): Incineroar, Rillaboom, Garchomp-Mega-Z, Basculegion and Sneasler,
-     * fast, with only Incineroar slow and Garchomp and Rillaboom weak to Ice. The top ten must bring what it lacks without a third
-     * Ice weakness, without Trick Room against its own speed, and without two forms of one Pokémon.
+     * fast, with only Incineroar slow and Garchomp and Rillaboom weak to Ice. The top ten must bring what it lacks with at most one third Ice weakness, none in the top three, without Trick Room against its own speed, and without two forms of one Pokémon.
      */
     @Test fun aRealTeamsTopTenReadsRight() {
         val file = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
@@ -110,7 +109,7 @@ class PickerSortsTest {
         val ten = top(team.slots, gone)
         ten.forEach { (id, n) -> println("A $id ${n.value} ${n.notes.map { it.text }}") }
         val members = ten.map { (id, _) -> memberFacts(data, fitSlot(brain, team.slots, gone, id))!! }
-        assertTrue(members.none { it.takesFrom("Ice") > 1.0 })
+        assertTrue(members.take(3).none { it.takesFrom("Ice") > 1.0 } && members.count { it.takesFrom("Ice") > 1.0 } <= 1) // the grade now weighs weak spots lighter: one third Ice weakness may make the ten
         assertTrue(members.none { "trickroom" in it.moveIds })
         assertEquals(10, members.map { it.species.num }.distinct().size)
         ten.forEach { (id, n) -> assertFalse(n.notes.any { data.speciesById.getValue(id).name in it.text }) }
