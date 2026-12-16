@@ -30,6 +30,17 @@ import kotlin.coroutines.cancellation.CancellationException
 /** A deleted team and where it was, so Undo puts it back in place. */
 data class RemovedTeam(val team: Team, val index: Int)
 
+/** [list] without team [id], and the copy Undo brings back: the newest one, including edits still waiting to be saved. Null when it isn't there. */
+fun removedFrom(list: List<Team>, id: String, pending: Team?): Pair<List<Team>, RemovedTeam>? {
+    val i = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return null
+    return list.filterIndexed { j, _ -> j != i } to RemovedTeam(pending?.copy(folder = list[i].folder) ?: list[i], i)
+}
+
+/** [removed] back where it was; nothing changes when it is already there. */
+fun restoredTo(list: List<Team>, removed: RemovedTeam): List<Team> =
+    if (list.any { it.id == removed.team.id }) list
+    else list.toMutableList().apply { add(removed.index.coerceAtMost(size), removed.team) }
+
 /** An import that changed or dropped something: the saved team and what to tell the user. */
 data class ImportedTeam(val id: String, val notes: List<String>)
 
@@ -101,17 +112,12 @@ class TeamsViewModel(
     fun delete(id: String, onDeleted: (RemovedTeam) -> Unit) {
         var removed: RemovedTeam? = null
         write(onSaved = { removed?.let(onDeleted) }) { list ->
-            val i = list.indexOfFirst { it.id == id }
-            // Undo brings back the newest copy, including edits still waiting to be saved.
-            if (i < 0) list else { removed = RemovedTeam(saver.pending.value[id]?.copy(folder = list[i].folder) ?: list[i], i); list.filterIndexed { j, _ -> j != i } }
+            removedFrom(list, id, saver.pending.value[id])?.let { (rest, gone) -> removed = gone; rest } ?: list
         }
     }
 
     /** [onFailed] lets the screen offer Undo again: the deleted team stays in memory until a restore succeeds. */
-    fun restore(removed: RemovedTeam, onFailed: () -> Unit) = write(onFailed = onFailed) { list ->
-        if (list.any { it.id == removed.team.id }) list
-        else list.toMutableList().apply { add(removed.index.coerceAtMost(size), removed.team) }
-    }
+    fun restore(removed: RemovedTeam, onFailed: () -> Unit) = write(onFailed = onFailed) { restoredTo(it, removed) }
 
     /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
     fun import(text: String, onOpen: (String) -> Unit): ImportResult? {

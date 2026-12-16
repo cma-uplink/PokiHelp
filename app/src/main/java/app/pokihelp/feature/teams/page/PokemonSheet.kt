@@ -1,0 +1,249 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.LocalNarrowWindow
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.MoveRow
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SpSlider
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.feature.collection.COLLECTION_READY
+import app.pokihelp.feature.collection.ownedBuildActions
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.ItemField
+import app.pokihelp.feature.teams.ItemSheet
+import app.pokihelp.feature.teams.MoveSheet
+import app.pokihelp.feature.teams.NatureField
+import app.pokihelp.feature.teams.NatureSheet
+import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.SlotTipsCard
+import app.pokihelp.feature.teams.brainui.SuggestedItems
+import app.pokihelp.feature.teams.history.UndoButton
+import app.pokihelp.feature.teams.share.ShareIcons
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/** A part of a Pokémon the sheet can open at: its picker shows at once, or its card comes into view. */
+enum class SheetField(val label: String) { ABILITY("Ability"), ITEM("Item"), NATURE("Nature"), MOVES("Moves"), STAT_POINTS("Stat Points") }
+
+private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
+
+/**
+ * The full-height editor of one filled slot: ability, item, nature, moves, Stat Points, with "Most used" beside each. Every edit
+ * goes to [actions] at once. [used]: what players run on it and where that comes from, or null when there are no numbers.
+ * [field] opens that part's picker straight away, or scrolls to it when it has none; [onChange] asks the page for the Pokémon picker.
+ * [own] is false for a foe's set: no "Change", and no menu with My builds and Remove.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PokemonSheet(
+    state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
+) = PixelBottomSheet(onDismiss) {
+    Column(
+        Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
+    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PokemonSheetContent(
+    state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
+) {
+    val view = state.slots[index]
+    val species = view.species ?: return
+    val slot = view.slot
+    val t = MaterialTheme.pokiType
+    val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
+    var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
+    var picker by rememberSaveable {
+        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
+    }
+    var replacement by rememberSaveable { mutableStateOf<String?>(null) } // a most used move waiting for a place
+    var message by remember { mutableStateOf<String?>(null) } // the app's own snackbar would be under this sheet
+    val abilityCard = remember { BringIntoViewRequester() }
+    val pointsCard = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos {} // the cards need a place first
+        when (field) { SheetField.ABILITY -> abilityCard.bringIntoView(); SheetField.STAT_POINTS -> pointsCard.bringIntoView(); else -> {} }
+    }
+    LaunchedEffect(message) { if (message != null) { delay(5_000); message = null } }
+
+    PixelCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            }
+            if (own) PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+            PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
+            if (own) UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
+        }
+        message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
+        if (used != null) {
+            val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
+            val filled = remember(slot, used, others) { filledFromMostUsed(slot, used.first, others) }
+            PixelButton(
+                "Fill from most used", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
+                shorter = listOf("Fill most used"), spokenText = "Fill the empty parts from most used",
+            )
+            Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
+        PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
+            view.abilities.forEach { a ->
+                val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
+                PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
+            }
+        }
+        if (slot.ability == null) NoteRow("Pick an ability.")
+        // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
+        view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
+        ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
+        MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
+        NatureField(slot.nature, { picker = Picker.NATURE })
+        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
+    }
+    PixelCard {
+        PixelText("Moves")
+        view.moves.forEachIndexed { i, m ->
+            if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; picker = Picker.MOVE })
+            else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
+        }
+        MostUsedChips("moves", used?.first?.moves?.take(most * 2)?.map { (m, p) ->
+            val at = slot.moves.indexOf(m.id)
+            Option(m.name, p, at >= 0) {
+                val free = slot.moves.indexOf(null)
+                when {
+                    at >= 0 -> actions.onMove(index, at, null)
+                    free >= 0 -> actions.onMove(index, free, m.id)
+                    else -> { replacement = m.id; picker = Picker.REPLACE }
+                }
+            }
+        }, Role.Checkbox)
+    }
+    PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            PixelText("Stat Points")
+            Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.table14)
+        }
+        // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
+        Column {
+            Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { actions.onSp(index, stat, it) }, max = state.rules.maxSpPerStat, height = 40.dp) }
+        }
+    }
+    view.stats?.let { stats ->
+        PixelCard {
+            PixelText("Level ${state.rules.level} stats")
+            StatGrid(stats, slot.nature)
+        }
+    }
+    if (EDITOR_BRAIN_READY && data != null) SlotTipsCard(data, state, index, actions)
+
+    // Its builds in My Pokémon, then the prep tools and Remove. Composed outside the menu: these rows open a picker of their own.
+    val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, { message = it }) else emptyList()
+    val close = { picker = null }
+    when (picker) {
+        Picker.ITEM -> ItemSheet(
+            state.items, slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
+            suggested = { if (EDITOR_BRAIN_READY && data != null) SuggestedItems(data, state, index) { actions.onItem(index, it); close() } },
+        )
+        Picker.NATURE -> NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)
+        Picker.MOVE -> MoveSheet(view.learnable, slot.moves.getOrNull(moveIndex) != null, { actions.onMove(index, moveIndex, it); close() }, close)
+        Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
+            SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
+        }, close)
+        Picker.MORE -> ActionSheet(species.name, builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
+        null -> {}
+    }
+}
+
+/** Where "Moves" opens: the first move the Pokémon can't have or has twice, else the first free place, else the first. */
+internal fun moveToFix(slot: TeamSlot, species: Species): Int {
+    val wrong = slot.moves.withIndex().firstOrNull { (i, m) -> m != null && (m !in species.learnset || slot.moves.indexOf(m) < i) }
+    return wrong?.index ?: slot.moves.indexOf(null).coerceAtLeast(0)
+}
+
+private class Option(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)
+
+/** "Fake Out 99%"; the name alone when there are no numbers. */
+private fun optionLabel(name: String, share: Double?): String = if (share == null) name else "$name ${(share * 100).roundToInt()}%"
+
+/** One-tap choices under their field; nothing when there are no numbers. [atLeast]: the real share is higher, shown as "12%+". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MostUsedChips(what: String, options: List<Option>?, role: Role = Role.RadioButton, atLeast: Boolean = false) {
+    if (options.isNullOrEmpty()) return
+    PixelText("Most used", color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Most used $what")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
+    }
+}

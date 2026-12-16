@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -51,7 +51,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -89,7 +88,7 @@ internal fun PixelTextBox(
     )
 }
 
-/** First card on Overview: the team's own note (game plan, leads), saved as typed. */
+/** The team's own note (game plan, leads), saved as typed. */
 @Composable
 internal fun TeamNoteCard(note: String, onNote: (String) -> Unit) = PixelCard {
     PixelText("Notes")
@@ -246,25 +245,13 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     )) { asking = false }
 }
 
-/**
- * One compact Share button; its sheet lists copy, share as text and, when given, share as image and QR. The sheet lives in
- * the button's own box, so an open sheet adds nothing to the layout around it.
- */
-@Composable
-internal fun TeamExportRow(
-    onCopy: () -> Unit, onShareText: () -> Unit, modifier: Modifier = Modifier, onShareImage: (() -> Unit)? = null, onShowQr: (() -> Unit)? = null,
-    iconOnly: Boolean = false,
-) = Box(modifier) {
-    var menu by rememberSaveable { mutableStateOf(false) }
-    if (iconOnly) PixelIconButton(ShareIcons.share, "Share team", { menu = true })
-    else PixelButton("Share", { menu = true }, style = PixelButtonStyle.Secondary, icon = ShareIcons.share, spokenText = "Share team")
-    if (menu) ActionSheet("Share team", listOfNotNull(
-        SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
-        SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
-        onShareImage?.let { SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", it) },
-        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in Bitto to get the team.", it) },
-    )) { menu = false }
-}
+/** The ways to share a team: copy, text, picture, QR. */
+internal fun shareActions(onCopy: () -> Unit, onShareText: () -> Unit, onShareImage: () -> Unit, onShowQr: () -> Unit): List<SheetAction> = listOf(
+    SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
+    SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
+    SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
+    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in Bitto to get the team.", onShowQr),
+)
 
 private const val TOO_BIG = "\u0000too big"
 

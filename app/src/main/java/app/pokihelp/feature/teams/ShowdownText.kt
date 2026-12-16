@@ -103,6 +103,9 @@ private class Lookup(data: GameData) {
     val moves = index(data.moves, { it.id }, { it.name })
 }
 
+/** Ends the note about a set whose text names no ability although there is a choice. */
+const val NO_ABILITY_NOTE = "no ability in the text, so pick one."
+
 private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes: MutableList<String>): TeamSlot? {
     // "Nickname (Species) (M) @ Item"
     val head = lines.first()
@@ -123,14 +126,17 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
             species = base
         }
     }
-    var slot = TeamSlot(speciesId = species.id, ability = species.abilities.slot0, item = item?.id)
+    // With a choice to make, the player makes it: nothing is picked for them (as in the editor).
+    var slot = TeamSlot(speciesId = species.id, ability = abilityIds(species).singleOrNull(), item = item?.id)
+    var abilityGiven = false
     val moves = mutableListOf<String>()
     for (line in lines.drop(1)) {
         when {
             line.startsWith("Ability:") -> {
                 val a = line.removePrefix("Ability:").trim()
                 val ability = lookup.abilities[normalizeForSearch(a)]
-                if (ability == null) notes += "${species.name}: unknown ability \"$a\"; kept ${data.abilitiesById[slot.ability]?.name ?: "its first ability"}."
+                abilityGiven = true
+                if (ability == null) notes += "${species.name}: unknown ability \"$a\"${if (slot.ability == null) ", so pick one" else " was dropped"}."
                 else slot = slot.copy(ability = ability.id)
             }
             line.startsWith("EVs:") -> slot = slot.copy(sp = parseSp(line.removePrefix("EVs:"), data) { notes += "${species.name}: $it" })
@@ -151,6 +157,7 @@ private fun parseSet(lines: List<String>, data: GameData, lookup: Lookup, notes:
             // Level, IVs, Tera Type, Shiny, Happiness and the rest have no place in a Champions team.
         }
     }
+    if (!abilityGiven && slot.ability == null) notes += "${species.name}: $NO_ABILITY_NOTE"
     return slot.copy(moves = List(MOVES_PER_SLOT) { moves.getOrNull(it) })
 }
 

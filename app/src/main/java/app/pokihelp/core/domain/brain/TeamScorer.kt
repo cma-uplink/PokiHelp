@@ -81,11 +81,11 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             val penalty = typePenalty(ms, t)
             if (penalty > 0) {
                 sum += penalty
-                r?.add(Reason("weak:${ALL_TYPES[t]}:$penalty", typeLine(ms, t), -max / 6 * penalty, Tone.BAD))
+                r?.add(Reason("weak:${ALL_TYPES[t]}:$penalty", typeLine(ms, t), -max / TYPE_POINTS * penalty, Tone.BAD))
             }
         }
         if (sum == 0.0) r?.add(Reason("weak:none", "No shared weak spot", 0.0, Tone.GOOD))
-        return maxOf(0.0, max - max / 6 * sum)
+        return maxOf(0.0, max - max / TYPE_POINTS * sum)
     }
 
     /** "Ground: 3 weak, 1 immune (Levitate)", in [countWords] style. */
@@ -147,7 +147,8 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         val slow = ms.count { it.slow }
         val credits = ms.mapNotNull { speedCredit(it, slow)?.second }.sortedDescending()
         if (credits.isEmpty()) return if (ms.count { it.stats.spe >= 150 } >= 3) 0.5 else 0.0
-        return minOf(1.0, credits[0] + 0.5 * credits.getOrElse(1) { 0.0 })
+        // One source alone is three quarters: Taunt, Fake Out or a knockout stops it. A second way brings it to full.
+        return minOf(1.0, ONE_SOURCE * credits[0] + 0.5 * credits.getOrElse(1) { 0.0 })
     }
 
     private fun speedControl(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
@@ -161,7 +162,11 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
             sources.isEmpty() -> r += Reason("speed:none", "No speed control", -max, Tone.BAD)
             s < 1.0 -> {
                 val tr = sources.maxBy { it.second.second }.second.first.trickRoom && slow < 2
-                val text = if (tr) "Trick Room with only $slow slow member${if (slow == 1) "" else "s"}" else "Only light speed control"
+                val text = when {
+                    tr -> "Trick Room with only $slow slow member${if (slow == 1) "" else "s"}"
+                    sources.size == 1 -> "Only one way to control speed"
+                    else -> "Only light speed control"
+                }
                 r += Reason("speed:partial:${(s * 100).roundToInt()}", text, -max * (1 - s), Tone.WARN)
             }
         }
@@ -277,3 +282,9 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
         return PartScore(Part.MEGA, -MEGA_PENALTY * wasted.size, 0.0, reasons)
     }
 }
+
+/** Type balance reaches 0 at this many penalty points; a team open to two or three types keeps about half. */
+internal const val TYPE_POINTS = 24.0
+
+/** A single speed-control source counts this much of its credit. */
+internal const val ONE_SOURCE = 0.75

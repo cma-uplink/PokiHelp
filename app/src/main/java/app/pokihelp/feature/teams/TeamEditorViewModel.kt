@@ -7,42 +7,52 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.MOVES_PER_SLOT
-import app.pokihelp.core.data.NoTeamHistory
-import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.NoTeamHistory
+import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.TeamSaver
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.history.TeamUndo
+import app.pokihelp.feature.teams.page.AnalysisInput
+import app.pokihelp.feature.teams.page.AnalysisRunner
+import app.pokihelp.feature.teams.page.Conditions
+import app.pokihelp.feature.teams.page.DamagePair
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.TeamAnalysis
+import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.followed
+import app.pokihelp.feature.teams.page.withSlotsSwapped
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 data class SlotView(
     val slot: TeamSlot,
@@ -57,14 +67,9 @@ data class SlotView(
 data class TeamEditorUiState(
     val team: Team,
     val slots: List<SlotView>,
-    val warnings: List<TeamWarning>,
-    val defense: List<TypeCoverage>,
     val roster: List<Species>,
     val items: List<Item>,
-    val level: Int,
-    val maxSpPerStat: Int,
-    val maxSpTotal: Int,
-    val offense: List<OffenseCoverage> = emptyList(),
+    val rules: Rules,
     val megaTypes: Map<String, List<String>> = emptyMap(), // Mega Stone id to the Mega's types: the stone icon's colours
     val notInChampionsItems: Set<String> = emptySet(), // greyed out in the item sheet
 )
@@ -78,8 +83,7 @@ sealed interface TeamEditorScreenState {
 }
 
 fun buildEditorState(
-    team: Team, data: GameData, roster: List<Species> = teamRoster(data), rosterIds: Set<String> = roster.mapTo(HashSet()) { it.id },
-    items: List<Item> = data.items.sortedBy { it.name },
+    team: Team, data: GameData, roster: List<Species> = teamRoster(data), items: List<Item> = data.items.sortedBy { it.name },
 ): TeamEditorUiState {
     val slots = team.slots.map { s ->
         val species = s.speciesId?.let(data.speciesById::get)
@@ -96,14 +100,9 @@ fun buildEditorState(
     return TeamEditorUiState(
         team = team,
         slots = slots,
-        warnings = validateTeam(team, data, rosterIds),
-        defense = teamDefense(data.typeChart, teamDefenders(data, team.slots)),
         roster = roster,
         items = items,
-        level = data.rules.level,
-        maxSpPerStat = data.rules.maxSpPerStat,
-        maxSpTotal = data.rules.maxSpTotal,
-        offense = teamOffense(data, team.slots),
+        rules = data.rules,
         megaTypes = megaTypesByItem(data.species),
         notInChampionsItems = data.notInChampionsItems,
     )
@@ -124,28 +123,46 @@ interface TeamEditorActions {
     fun onApplySlot(slot: Int, value: TeamSlot) {}
     /** Replaces the whole team (a fix or a restored version); the editor's own team id is kept. */
     fun onReplaceTeam(team: Team) {}
+    /** Two slots change places. */
+    fun onSwap(a: Int, b: Int) {}
+    /** Undo of a removal: [removed] goes back to [slot], or to the first empty one when somebody sits there now. False when the team is full. */
+    /** Null when it is back; else what to tell the player. */
+    fun onPutBack(slot: Int, removed: TeamSlot): String? = null
     fun onUndo() {}
     fun onRedo() {}
 }
+
+/** Where the open tab is remembered, per team id. */
+interface TeamTabMemory {
+    suspend fun load(teamId: String): TeamTab?
+    suspend fun save(teamId: String, tab: TeamTab)
+}
+
+object NoTabMemory : TeamTabMemory {
+    override suspend fun load(teamId: String): TeamTab? = null
+    override suspend fun save(teamId: String, tab: TeamTab) {}
+}
+
+data class TeamFolderState(val current: String?, val all: List<String>)
 
 /**
  * Edits one team in memory so sliders and typing stay instant, and hands every change to the app-wide [TeamSaver],
  * which writes the newest copy, retries failures and keeps unsaved edits for the next editor that opens this team.
  */
-private const val THREAT_DEBOUNCE_MS = 150L
-
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class TeamEditorViewModel(
     private val data: GameData,
     private val store: TeamsStore,
     private val saver: TeamSaver,
     private val teamId: String,
-    private val threatIds: List<String> = emptyList(),
     format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     private val history: TeamHistoryRecorder = NoTeamHistory,
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
-    private val threatIdsFor: (doubles: Boolean) -> List<String> = { threatIds }, // pro tools: real usage order per format
-    threatRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads threatIdsFor
+    private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
+    foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads topFoes
+    brains: Flow<TeamBrain?> = flowOf(null),
+    runner: AnalysisRunner = AnalysisRunner(),
+    private val tabs: TeamTabMemory = NoTabMemory,
+    private val appScope: CoroutineScope? = null, // outlives the page, for the delete; null: the page's own
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), TeamEditorActions {
@@ -157,24 +174,87 @@ class TeamEditorViewModel(
     private val _state = MutableStateFlow<TeamEditorScreenState>(TeamEditorScreenState.Loading)
     val state: StateFlow<TeamEditorScreenState> = _state.asStateFlow()
 
-    /** False when the data has none of the threat ids: the report then hides the card rather than load forever. */
-    val hasThreats: Boolean = (threatIdsFor(true) + threatIdsFor(false)).any { it in data.speciesById }
+    private val _tab = MutableStateFlow(TeamTab.SUMMARY)
+    /** The open tab, remembered per team. */
+    val tab: StateFlow<TeamTab> = _tab.asStateFlow()
+    private val foeTeam = MutableStateFlow<Foes.Team?>(null)
+    private val foeEdits = MutableStateFlow<Map<String, TeamSlot>>(emptyMap())
+    private val _pair = MutableStateFlow(DamagePair())
+    /** What Damage was asked to show. It is kept here, so quick choices add up and the member follows its card. */
+    val pair: StateFlow<DamagePair> = _pair.asStateFlow()
+
+    /** What the tabs show, worked out off the main thread while a tab is on screen; null until the first part is ready. */
+    val analysis: StateFlow<TeamAnalysis?> = runner.run(
+        combine(
+            _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
+            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
+                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)).withEdits(edits) }
+            }.flowOn(work), // the sample list may be read from a file
+            // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
+            brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(work),
+            _pair,
+        ) { slots, (doubles, foes), (brain, pending), pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, pending) }.distinctUntilChanged(),
+        _tab,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun onTab(tab: TeamTab) {
+        tabPicked = true
+        _tab.value = tab
+        viewModelScope.launch { tabs.save(teamId, tab) }
+    }
+
+    /** The foes Threats, Speed and Damage share: one team, or null for the format's top list. */
+    fun onFoes(team: Foes.Team?) {
+        foeEdits.value = emptyMap()
+        foeTeam.value = team
+        _pair.update { it.copy(foe = null) }
+    }
+
+    /** [key]: a [app.pokihelp.feature.teams.page.Foe.key]. */
+    fun onFoe(key: String) = _pair.update { it.copy(foe = key) }
+
+    fun onMine(slot: Int) = _pair.update { it.copy(mine = slot) }
+
+    fun onConditions(value: Conditions) = _pair.update { it.copy(conditions = value) }
+
+    /** The foe named [key] is judged by [set] everywhere; null puts back the set it came with. Kept until the foes change. */
+    fun onFoeSet(key: String, set: TeamSlot?) = foeEdits.update { if (set == null) it - key else it + (key to set) }
+
+    private var tabPicked = false
+
+    /** Every folder in use, and this team's: the stored one always wins over an editor copy's. */
+    val folders: StateFlow<TeamFolderState> = store.teams.map { s -> TeamFolderState(s.teams.firstOrNull { it.id == teamId }?.folder, folderNames(s.teams)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TeamFolderState(null, emptyList()))
+
+    /** Moves this team into [folder] (cleaned; blank is No folder). */
+    fun onMoveToFolder(folder: String, onFailed: () -> Unit) {
+        viewModelScope.launch { if (!written { list -> list.map { teamMovedTo(it, teamId, cleanFolderName(folder)) } }) onFailed() }
+    }
+
+    private var deleted = false // the page may still be fading out
 
     /**
-     * Meta threats for the report, null until the first result. Recomputed on a background thread once edits settle (a slider drag
-     * is one run, not one per tick) and on a Doubles/Singles change; a newer team cancels an older run between members.
+     * Deletes this team, also when the page is left meanwhile. [onDeleted] gets the copy for Undo and answers whether the page is
+     * closing; a page that stays (the app was in the background) says the team is gone.
      */
-    val threats: StateFlow<List<ThreatSummary>?> = combine(
-        _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged().debounce(THREAT_DEBOUNCE_MS),
-        format.catch { emit(BattleFormat.DOUBLES) },
-        threatRefresh.catch { emit(Unit) },
-    ) { slots, f, _ -> slots to (f == BattleFormat.DOUBLES) }
-        .mapLatest { (slots, doubles) -> withContext(work) { threatSummaries(data, slots, threatIdsFor(doubles), doubles) { ensureActive() } } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun onDelete(onDeleted: (RemovedTeam) -> Boolean, onFailed: () -> Unit) {
+        (appScope ?: viewModelScope).launch {
+            var removed: RemovedTeam? = null
+            val ok = written { list -> removedFrom(list, teamId, saver.pending.value[teamId])?.let { (rest, gone) -> removed = gone; rest } ?: list }
+            if (!ok) { onFailed(); return@launch }
+            deleted = true
+            if (removed?.let(onDeleted) != true) _state.value = TeamEditorScreenState.Missing
+        }
+    }
+
+    private suspend fun written(change: (List<Team>) -> List<Team>): Boolean =
+        try { store.update(change) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+
     private val items = data.items.sortedBy { it.name }
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)
 
     init {
+        viewModelScope.launch { tabs.load(teamId)?.let { if (!tabPicked) _tab.value = it } }
         viewModelScope.launch {
             val s = store.teams.first()
             // An unsaved copy from an earlier editor wins over the stored one, unless the team was deleted.
@@ -198,14 +278,16 @@ class TeamEditorViewModel(
         if (name != now.name.trim()) _state.value = TeamEditorScreenState.Ready(build(now.copy(name = name)))
     }
 
-    private fun build(team: Team) = buildEditorState(team, data, roster, rosterIds, items)
+    private fun build(team: Team) = buildEditorState(team, data, roster, items)
 
     /** [key] lets undo merge a run of edits to one thing (`sp:<slot>:<stat>`, `name`, `note`); [record] is false for undo/redo. */
     private fun edit(key: String? = null, record: Boolean = true, change: (Team) -> Team) {
+        if (deleted) return
         val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
         val next = change(now)
         if (next == now) return
         _state.value = TeamEditorScreenState.Ready(build(next))
+        _pair.update { it.copy(mine = followed(it.mine, now.slots, next.slots)) }
         if (record) undo.record(now, next, key)
         val saved = next.copy(name = next.name.trim()) // trimmed only in storage, so typing a space still works
         saver.save(saved)
@@ -228,13 +310,27 @@ class TeamEditorViewModel(
 
     override fun onReplaceTeam(team: Team) = edit { team.copy(id = teamId) }
 
+    override fun onSwap(a: Int, b: Int) = edit { it.withSlotsSwapped(a, b) }
+
+    override fun onPutBack(slot: Int, removed: TeamSlot): String? {
+        val slots = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team?.slots ?: return TEAM_FULL
+        if (removed in slots) return null // the bar's Undo was quicker
+        val num = removed.speciesId?.let(data.speciesById::get)?.num
+        data.speciesById[removed.speciesId]?.takeIf { num != null && slots.any { s -> s.speciesId?.let(data.speciesById::get)?.num == num } }?.let { return "${it.name} is already on the team." }
+        val at = slot.takeIf { slots.getOrNull(it)?.speciesId == null } ?: slots.indexOfFirst { it.speciesId == null }
+        if (at < 0) return TEAM_FULL
+        editSlot(at) { removed }
+        return null
+    }
+
     override fun onUndo() { undo.undo()?.let { t -> edit(record = false) { t } } }
 
     override fun onRedo() { undo.redo()?.let { t -> edit(record = false) { t } } }
 
     override fun onSpecies(slot: Int, id: String) {
         val species = data.speciesById[id]?.takeIf { it.id in rosterIds } ?: return
-        editSlot(slot) { slotWithSpecies(it, species) }
+        // The first ability is often the rare one: with a choice to make, the player makes it (Left to do lists it).
+        editSlot(slot) { slotWithSpecies(it, species).copy(ability = abilityIds(species).singleOrNull()) }
     }
 
     override fun onClearSlot(slot: Int) = editSlot(slot) { TeamSlot() }

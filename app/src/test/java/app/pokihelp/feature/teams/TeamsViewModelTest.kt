@@ -33,13 +33,13 @@ class TeamsViewModelTest {
         var opened = false
         vm.create { opened = true }
         assertEquals(SAVE_FAILED_MESSAGE, withTimeout(5_000) { vm.messages.first() })
-        vm.import("Garchomp\n- Earthquake") { opened = true }
+        vm.import("Garchomp\nAbility: Rough Skin\n- Earthquake") { opened = true }
         assertEquals(SAVE_FAILED_MESSAGE, withTimeout(5_000) { vm.messages.first() })
         assertFalse(opened)
         assertTrue(store.teams.first().teams.isEmpty())
         // The clipboard still has the paste: trying again works.
         val id = CompletableDeferred<String>()
-        vm.import("Garchomp\n- Earthquake") { id.complete(it) }
+        vm.import("Garchomp\nAbility: Rough Skin\n- Earthquake") { id.complete(it) }
         assertEquals(withTimeout(5_000) { id.await() }, store.teams.first().teams.single().id)
     }
 

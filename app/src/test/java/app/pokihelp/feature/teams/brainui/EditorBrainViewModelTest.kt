@@ -4,10 +4,10 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.GapFill
+import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.Role
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.teamOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -41,16 +41,16 @@ class EditorBrainViewModelTest {
 
     private fun team(vararg ids: String) = teamOf(*ids.map { TeamSlot(speciesId = it) }.toTypedArray()).slots
 
-    /** Counts score runs; [stuck] makes fillGaps spin (calling checkCancel) for teams whose first member is "garchomp". */
+    /** Counts item runs; [stuck] makes fillGaps spin (calling checkCancel) for teams whose first member is "garchomp". */
     private class Fake(private val real: TeamBrain) : TeamBrain by real {
-        val scores = AtomicInteger()
+        val runs = AtomicInteger()
         val cancelled = AtomicBoolean(false)
         val staleRunStarted = java.util.concurrent.CountDownLatch(1)
-        var failScore = false
-        override fun score(slots: List<TeamSlot>): TeamScore {
-            scores.incrementAndGet()
-            if (failScore) error("engine bug")
-            return real.score(slots)
+        var fail = false
+        override fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int): ItemAdvice {
+            runs.incrementAndGet()
+            if (fail) error("engine bug")
+            return real.itemsFor(slots, slot, limit)
         }
         override fun fillGaps(slots: List<TeamSlot>, role: Role?, limit: Int, checkCancel: () -> Unit): GapFill {
             if (slots[0].speciesId == "garchomp") {
@@ -64,13 +64,13 @@ class EditorBrainViewModelTest {
     @Test fun aBurstOfEditsIsOneRun() = runBlocking {
         val fake = Fake(stub)
         val vm = EditorBrainViewModel(flowOf(fake), debounceMs = 100)
-        val ready = async(Dispatchers.Default) { withTimeout(5_000) { vm.overview.first { it is Load.Ready && it.value.score.filled == 3 } } }
+        val ready = async(Dispatchers.Default) { withTimeout(5_000) { vm.items(0).first { it is Load.Ready } } }
         vm.setSlots(team("incineroar"))
         vm.setSlots(team("incineroar", "garchomp"))
         vm.setSlots(team("incineroar", "garchomp", "whimsicott"))
         ready.await()
         delay(300) // nothing else is queued
-        assertEquals(1, fake.scores.get())
+        assertEquals(1, fake.runs.get())
     }
 
     @Test fun aNewerTeamCancelsTheStaleRun() = runBlocking {
@@ -91,10 +91,10 @@ class EditorBrainViewModelTest {
     }
 
     @Test fun aBrainErrorIsUnavailableNotACrash() = runBlocking {
-        val fake = Fake(stub).apply { failScore = true }
+        val fake = Fake(stub).apply { fail = true }
         val vm = EditorBrainViewModel(flowOf(fake), debounceMs = 0)
         vm.setSlots(team("incineroar"))
-        assertEquals(Load.Failed, withTimeout(5_000) { vm.overview.first { it != Load.Loading } })
+        assertEquals(Load.Failed, withTimeout(5_000) { vm.items(0).first { it != Load.Loading } })
     }
 
     @Test fun tipsAndItemsComeFromTheBrain() = runBlocking {

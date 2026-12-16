@@ -98,8 +98,11 @@ class CounterScreenTest {
         assertEquals("2HKOs back with Earthquake 60.0–60.0%", dealtVerdict(hit(60, KoResult(2, 1.0), 2)))
         assertEquals("Hits back with Earthquake 95.0–95.0% · 87.5% OHKO", dealtVerdict(hit(95, KoResult(1, 0.875), 1)))
         assertEquals("No damaging move it can use", dealtVerdict(null))
+        assertEquals("Falls to Earthquake 120.0–120.0% · OHKO · fails if hit first", takenVerdict(hit(120, KoResult(1, 1.0), 1).copy(catch = "fails if hit first")))
+        assertEquals("2HKOs back with Earthquake 60.0–60.0% · charges first", dealtVerdict(hit(60, KoResult(2, 1.0), 2).copy(catch = "charges first")))
         val row = state(CounterChoice("garchomp", "a")).rows.single()
-        assertEquals("Outspeeds · ${row.speed} vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST)))
+        assertEquals("Outspeeds · ${row.threatSpeed + 1} vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST, speed = row.threatSpeed + 1)))
+        assertEquals("Moves first with priority · 50 vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST, speed = 50)))
         assertEquals("HP 2 · Atk 32 · Spe 32", spSummary(Stats(2, 32, 0, 0, 0, 32)))
         assertEquals("No SP", spSummary(Stats.ZERO))
     }
@@ -107,7 +110,7 @@ class CounterScreenTest {
     @Test fun aRowOpensTheCalcWithBothSides() {
         val s = state(CounterChoice("garchomp", "b")) // Snorlax: Protect only, so the threat attacks
         val row = s.rows.single()
-        val inputs = calcInputsFor(row, s.threatSide!!, doubles = true)!!
+        val inputs = calcInputsFor(row, s.threatSide!!)!!
         assertEquals("garchomp", inputs.attacker.speciesId)
         assertEquals("choicescarf", inputs.attacker.item)
         assertEquals(row.taken!!.move.id, inputs.attacker.moveId)

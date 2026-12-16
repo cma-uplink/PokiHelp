@@ -24,7 +24,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /** A filled shape in face-box units: 0..100 right and down, whatever the pixel grid. */
-private typealias Shape = (Double, Double) -> Boolean
+internal typealias Shape = (Double, Double) -> Boolean
 
 /**
  * Bitto's own symbols for the 18 types, in the [StatusArt] style: lit from the top left, extruded down and right, ringed in
@@ -49,12 +49,12 @@ object TypeIcons {
 
     // ---- Geometry, in face-box units ----
 
-    private fun points(v: DoubleArray) = List(v.size / 2) { v[2 * it] to v[2 * it + 1] }
-    private fun within(pts: List<Pair<Double, Double>>): Shape = { x, y -> PixelIconsHd.inPolygon(pts, x, y) }
-    private fun poly(vararg v: Double): Shape = within(points(v))
+    internal fun points(v: DoubleArray) = List(v.size / 2) { v[2 * it] to v[2 * it + 1] }
+    internal fun within(pts: List<Pair<Double, Double>>): Shape = { x, y -> PixelIconsHd.inPolygon(pts, x, y) }
+    internal fun poly(vararg v: Double): Shape = within(points(v))
 
     /** A closed smooth curve through the points (Catmull-Rom); a point given twice is a sharp corner. */
-    private fun curve(vararg v: Double): Shape {
+    internal fun curve(vararg v: Double): Shape {
         val p = points(v)
         fun c(a: Double, b: Double, c: Double, d: Double, t: Double) =
             b + t / 2 * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
@@ -65,22 +65,22 @@ object TypeIcons {
     }
 
     /** An ellipse, turned [deg] clockwise. */
-    private fun oval(cx: Double, cy: Double, rx: Double, ry: Double, deg: Double = 0.0): Shape {
+    internal fun oval(cx: Double, cy: Double, rx: Double, ry: Double, deg: Double = 0.0): Shape {
         val c = cos(deg * PI / 180); val s = sin(deg * PI / 180)
         return { x, y -> hypot(((x - cx) * c + (y - cy) * s) / rx, ((y - cy) * c - (x - cx) * s) / ry) <= 1 }
     }
 
-    private fun line(w: Double, ax: Double, ay: Double, bx: Double, by: Double): Shape =
+    internal fun line(w: Double, ax: Double, ay: Double, bx: Double, by: Double): Shape =
         { x, y -> StatusArt.segDist(x, y, ax, ay, bx, by) <= w / 2 }
 
     /** A star of [n] points round ([cx], [cy]), point up. */
-    private fun star(n: Int, cx: Double, cy: Double, outer: Double, inner: Double): Shape =
+    internal fun star(n: Int, cx: Double, cy: Double, outer: Double, inner: Double): Shape =
         within(List(2 * n) { i -> (if (i % 2 == 0) outer else inner).let { r -> cx + r * sin(i * PI / n) to cy - r * cos(i * PI / n) } })
 
-    private fun any(vararg s: Shape): Shape = { x, y -> s.any { it(x, y) } }
+    internal fun any(vararg s: Shape): Shape = { x, y -> s.any { it(x, y) } }
 
     /** [s] and its mirror image about the vertical centre line. */
-    private fun both(s: Shape): Shape = { x, y -> s(x, y) || s(100 - x, y) }
+    internal fun both(s: Shape): Shape = { x, y -> s(x, y) || s(100 - x, y) }
 
     // ---- The symbols ----
 

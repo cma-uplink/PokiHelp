@@ -127,9 +127,7 @@ fun TeamsScreen(
         onNew = { vm.create(onOpenTeam) },
         onImport = {
             scope.launch {
-                val clip = clipboard.getClipEntry()?.clipData
-                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                if (vm.import(text, onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
+                if (vm.import(clipboardText(clipboard, context), onOpenTeam) == null) snackbar.showSnackbar("Copy a Showdown team first, then tap Paste team")
             }
         },
         // A scan lands in the app-wide incoming flow: the same preview as a shared team (IncomingTeamHost).
@@ -166,6 +164,10 @@ fun TeamsScreen(
 }
 
 /** Copies [text] as plain text; shared by the editor's export. */
+/** The copied text, "" when there is none. */
+internal suspend fun clipboardText(clipboard: androidx.compose.ui.platform.Clipboard, context: android.content.Context): String =
+    clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+
 internal suspend fun copyText(clipboard: androidx.compose.ui.platform.Clipboard, label: String, text: String) =
     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, text)))
 

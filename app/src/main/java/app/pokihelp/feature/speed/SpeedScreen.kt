@@ -1,5 +1,10 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemIcons
+import app.pokihelp.core.designsystem.art.StatusIcon
+import app.pokihelp.core.domain.damage.Status
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -360,12 +365,12 @@ private fun FieldChips(i: SpeedInputs, actions: SpeedActions) = FlowRow(
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     GroupLabel("Field")
-    Weather.entries.drop(1).forEach { w -> PixelFilterChip(weatherLabel(w), i.weather == w, { actions.onWeather(if (i.weather == w) Weather.NONE else w) }) }
+    Weather.entries.drop(1).forEach { w -> PixelFilterChip(weatherLabel(w), i.weather == w, { actions.onWeather(if (i.weather == w) Weather.NONE else w) }, leading = { FieldIcon(FieldIcons.of(w)!!) }) }
     if (i.teamMode) {
-        PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) })
-        PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
-    } else PixelFilterChip("Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) })
-    PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) })
+        PixelFilterChip("My Tailwind", i.myTailwind, { actions.onMyTailwind(!i.myTailwind) }, leading = { FieldIcon(FieldIcons.tailwind) })
+        PixelFilterChip("Their Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) }, leading = { FieldIcon(FieldIcons.tailwind) })
+    } else PixelFilterChip("Tailwind", i.tailwind, { actions.onTailwind(!i.tailwind) }, leading = { FieldIcon(FieldIcons.tailwind) })
+    PixelFilterChip("Trick Room", i.trickRoom, { actions.onTrickRoom(!i.trickRoom) }, leading = { FieldIcon(FieldIcons.trickRoom) })
 }
 
 /** The pin's own Speed modifiers: Choice Scarf, paralysis and one stage (tap the chosen stage again for 0). */
@@ -375,8 +380,8 @@ private fun PinChips(m: SpeedMods, actions: SpeedActions, title: String) = FlowR
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     GroupLabel(title)
-    PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) })
-    PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) })
+    PixelFilterChip("Choice Scarf", m.scarf, { actions.onPinMods(m.copy(scarf = !m.scarf)) }, leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+    PixelFilterChip("Paralysis", m.paralyzed, { actions.onPinMods(m.copy(paralyzed = !m.paralyzed)) }, leading = { StatusIcon(Status.PARALYSIS) })
     // Label and chips stay on one line together, so "Stage" never wraps away from them.
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         GroupLabel("Stage")

@@ -55,6 +55,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
+    private val teamTabsKey = stringPreferencesKey("team_tabs")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -100,6 +101,13 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
     val showdownName: Flow<String> = data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
     suspend fun setShowdownName(v: String) = edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) }
+
+    /** The team page's open tab per team, as "id=TAB" lines, newest first. */
+    suspend fun teamTab(teamId: String): String? = splitLines(data.first()[teamTabsKey]).firstOrNull { it.substringBeforeLast('=') == teamId }?.substringAfterLast('=')
+    suspend fun setTeamTab(teamId: String, tab: String) = edit { p ->
+        val others = splitLines(p[teamTabsKey]).filter { it.substringBeforeLast('=') != teamId }
+        p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
+    }
 
     suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }
 
@@ -173,4 +181,9 @@ fun pushRecent(list: List<String>, id: String, cap: Int = 10): List<String> =
     (listOf(id) + list.filter { it != id }).take(cap)
 
 // Showdown ids are lower-case letters and digits, so a comma can't occur inside one.
+/** Deleted teams' lines drop off the end. */
+private const val MAX_TEAM_TABS = 200
+
+private fun splitLines(raw: String?): List<String> = raw?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
+
 private fun splitIds(raw: String?): List<String> = raw?.split(',')?.filter { it.isNotEmpty() }.orEmpty()

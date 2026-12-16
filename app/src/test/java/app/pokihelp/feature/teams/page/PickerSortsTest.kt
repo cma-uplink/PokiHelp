@@ -1,0 +1,140 @@
+package app.pokihelp.feature.teams.page
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.domain.ParsedQuery
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.core.domain.brain.memberFacts
+import app.pokihelp.core.data.meta.brainMetaTeams
+import app.pokihelp.core.data.meta.parseTournamentFile
+import app.pokihelp.core.data.meta.usableMetaTeam
+import org.junit.Assert.assertNull
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.parseQuery
+import app.pokihelp.feature.teams.snorlaxSlot
+import app.pokihelp.feature.teams.teamOf
+import app.pokihelp.feature.teams.teamRoster
+import app.pokihelp.feature.teams.weavileSlot
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class PickerSortsTest {
+    private val data = RealData.data
+    private val roster = teamRoster(data)
+    private val none = ParsedQuery("", emptyList())
+    private val slots = teamOf(weavileSlot, snorlaxSlot).slots
+
+    @Test fun speciesClauseLeavesOutEveryFormOnTheTeam() {
+        val ids = pickable(roster, teamOf(TeamSlot("rotomwash"), weavileSlot).slots).map { it.id }
+        assertFalse(ids.any { it.startsWith("rotom") })
+        assertFalse("weavile" in ids)
+        assertEquals(roster.size - roster.count { it.num == 479 } - 1, ids.size)
+        assertEquals(roster, pickable(roster, teamOf().slots))
+    }
+
+    @Test fun anOrderNeverDropsAPokemon() {
+        val rows = pickRows(roster, linkedMapOf("weavile" to PickNumber("2"), "garchomp" to PickNumber("1")), none, emptySet(), null)
+        assertEquals(listOf("weavile", "garchomp"), rows.take(2).map { it.id })
+        assertEquals(roster.filter { it.id !in setOf("weavile", "garchomp") }, rows.drop(2))
+    }
+
+    @Test fun filtersNarrowAndKeepTheOrder() {
+        val order = linkedMapOf("whimsicott" to PickNumber("2"), "garchomp" to PickNumber("1"))
+        fun ids(q: String = "", types: Set<String> = emptySet(), mine: Set<String>? = null) = pickRows(roster, order, parseQuery(q, data), types, mine).map { it.id }
+        assertEquals(listOf("whimsicott", "garchomp"), ids(mine = setOf("garchomp", "whimsicott")))
+        assertEquals("garchomp", ids(types = setOf("Dragon")).first())
+        assertTrue(ids("move:fakeout").all { "fakeout" in data.speciesById.getValue(it).learnset })
+        assertTrue("incineroar" in ids("ability:intimidate move:fakeout"))
+        assertEquals(listOf("garchomp"), ids("garchmp")) // a typo still finds it
+    }
+
+    @Test fun fitsTeamRanksEveryoneItCanTakeWithAReason() {
+        val brain = BrainFactory.create(BrainContext(data, true, listOf(OwnedEntry("incineroar")), emptyList()))
+        val fits = fitNumbers(brain, slots, 2) {}
+        assertEquals(pickable(roster, slots).map { it.id }.toSet(), fits.keys)
+        assertTrue(fits.values.all { it.notes.size in 1..2 && it.notes.first().points >= 0 })
+        val ids = fits.keys.toList()
+        assertEquals(ids.map { data.speciesById.getValue(it).num }.distinct().size, ids.indexOfFirst { id -> ids.take(ids.indexOf(id)).any { data.speciesById.getValue(it).num == data.speciesById.getValue(id).num } }.let { if (it < 0) ids.size else it }) // first forms first
+        // The quick answer is part of the full one.
+        fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> assertEquals(fits[id], n) }
+        // A swap is judged by the other five, so a full team gets an order too.
+        assertFalse("snorlax" in fitNumbers(brain, slots, 0) {})
+        assertTrue("weavile" in fitNumbers(brain, slots, 0) {})
+        assertThrows(CancellationException::class.java) { fitNumbers(brain, slots, 2) { throw CancellationException("closed") } }
+    }
+
+    @Test fun aMetNeedSaysWhatThePokemonBrings() {
+        fun mon(id: String, ability: String?, vararg moves: String) = memberFacts(data, TeamSlot(id, ability, moves = moves.toList()))!!
+        val garchomp = mon("garchomp", "roughskin", "earthquake")
+        val rillaboom = mon("rillaboom", "grassysurge", "woodhammer")
+        val basculegion = mon("basculegion", "swiftswim", "wavecrash")
+        val pelipper = mon("pelipper", "drizzle", "hurricane", "tailwind", "icywind")
+        fun text(m: app.pokihelp.core.domain.brain.Member, key: String, vararg others: app.pokihelp.core.domain.brain.Member) =
+            needMet(Reason(key, "grade text", 5.0), m, others.toList(), data)?.text
+        assertEquals("Brings speed control: Tailwind", text(pelipper, "speed:none"))
+        assertEquals("Immune to Ground, which hits 1 of yours", text(pelipper, "weak:Ground:1.0", mon("incineroar", "intimidate", "fakeout"), basculegion))
+        assertEquals("Resists Grass, which hits 1 of yours", text(mon("incineroar", "intimidate", "fakeout"), "weak:Grass:1.0", basculegion, rillaboom))
+        assertEquals("Sets rain for Basculegion", text(pelipper, "field:RAIN", basculegion, garchomp))
+        assertNull(text(pelipper, "field:RAIN", garchomp)) // nobody else gains: not a reason
+        assertEquals("Uses your rain", text(basculegion, "field:RAIN", pelipper))
+        assertEquals("Icy Wind: your first spread move", text(pelipper, "spread:0"))
+        assertEquals("Earthquake: your second spread move", text(garchomp, "spread:1"))
+        assertEquals("Answers Kingambit", text(garchomp, "threat:kingambit:0"))
+        assertEquals("A second answer to Kingambit", text(garchomp, "threat:kingambit:1"))
+        assertNull(text(garchomp, "protect:1/3"))
+        assertEquals("Weak to Ice, like 2 of yours", costOf(mon("dragonite", "multiscale", "outrage"), listOf(garchomp, rillaboom, basculegion))?.text)
+        assertNull(costOf(pelipper, listOf(garchomp, basculegion)))
+    }
+
+    /**
+     * A real tournament team without its sixth (Floette-Eternal): Incineroar, Rillaboom, Garchomp-Mega-Z, Basculegion and Sneasler,
+     * fast, with only Incineroar slow and Garchomp and Rillaboom weak to Ice. The top ten must bring what it lacks with at most one third Ice weakness, none in the top three, without Trick Room against its own speed, and without two forms of one Pokémon.
+     */
+    @Test fun aRealTeamsTopTenReadsRight() {
+        val file = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+        val brain = BrainFactory.create(BrainContext(data, true, emptyList(), brainMetaTeams(file, null).first.filter { usableMetaTeam(it, data) }))
+        val shares = usageShares(parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles)
+        fun top(slots: List<TeamSlot>, at: Int): List<Pair<String, PickNumber>> = fitNumbers(brain, slots, at, usage = shares) {}.entries.take(10).map { it.key to it.value }
+        val all = file.tournaments.flatMap { it.teams }.filter { it.slots.size == 6 }
+        val team = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "rillaboom", "garchomp", "basculegion", "sneasler")) }
+        val gone = team.slots.indexOfFirst { it.speciesId == "floetteeternal" }
+        val ten = top(team.slots, gone)
+        ten.forEach { (id, n) -> println("A $id ${n.value} ${n.notes.map { it.text }}") }
+        val members = ten.map { (id, _) -> memberFacts(data, fitSlot(brain, team.slots, gone, id))!! }
+        assertTrue(members.take(3).none { it.takesFrom("Ice") > 1.0 } && members.count { it.takesFrom("Ice") > 1.0 } <= 1) // the grade now weighs weak spots lighter: one third Ice weakness may make the ten
+        assertTrue(members.none { "trickroom" in it.moveIds })
+        assertEquals(10, members.map { it.species.num }.distinct().size)
+        ten.forEach { (id, n) -> assertFalse(n.notes.any { data.speciesById.getValue(id).name in it.text }) }
+        // B: Floette-Mega, Delphox-Mega, Sinistcha, Indeedee-F, Garchomp lost Incineroar, its Fake Out and Intimidate.
+        val b = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "delphox", "sinistcha", "indeedeef", "garchomp")) }
+        val tenB = top(b.slots, b.slots.indexOfFirst { it.speciesId == "incineroar" })
+        tenB.forEach { (id, n) -> println("B $id ${n.value} ${n.notes.map { it.text }}") }
+        assertTrue("incineroar" in tenB.take(3).map { it.first }) // the proven answer beats rare ones that fill the need a little better
+        // C: Rillaboom, Heatran, Raichu-Mega-Y, Incineroar, Primarina lost Salamence: once ten Ghost Trick Room setters.
+        val c = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("salamence", "rillaboom", "heatran", "raichu", "incineroar", "primarina")) }
+        val tenC = top(c.slots, c.slots.indexOfFirst { it.speciesId == "salamence" })
+        tenC.forEach { (id, n) -> println("C $id ${n.value} ${n.notes.map { it.text }}") }
+        assertTrue(tenC.groupingBy { it.second.notes.first().key.split(':').let { p -> if (p[0] in setOf("weak", "threat", "field", "gap")) p.take(2).joinToString(":") else p[0] } }.eachCount().values.all { it <= 3 })
+    }
+
+    private fun fitSlot(brain: app.pokihelp.core.domain.brain.TeamBrain, slots: List<TeamSlot>, at: Int, id: String) =
+        brain.fillGaps(slots.mapIndexed { i, s -> if (i == at) TeamSlot() else s }, limit = Int.MAX_VALUE).let { it.owned + it.notOwned }.first { it.candidate.speciesId == id }.candidate.slot
+
+    @Test fun mostUsedCountsAMegaWithItsPokemon() {
+        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+        val used = usedNumbers(usage.doubles)
+        fun share(id: String) = usage.doubles!!.pokemon.first { it.id == id }.usage
+        assertEquals(percent(share("garchomp") + share("garchompmega") + share("garchompmegaz")), used.getValue("garchomp").value)
+        assertFalse("garchompmegaz" in used)
+        assertTrue(used.keys.all { id -> roster.any { it.id == id } })
+        assertTrue(usedNumbers(null).isEmpty())
+    }
+}

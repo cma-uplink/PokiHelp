@@ -205,4 +205,16 @@ class EditorBrainLogicTest {
         val slot = mon("garchomp", "earthquake", "rockslide", item = "lifeorb").copy(nature = Nature.ADAMANT)
         assertEquals("Life Orb · Adamant · Earthquake, Rock Slide", buildSummary(slot, data))
     }
+
+    @Test fun theWeakestPartSaysWhatCostsIt() {
+        val parts = listOf(
+            PartScore(Part.TYPE_BALANCE, 8.0, 18.0, listOf(Reason("weak:Ice", "Ice: 3 weak, 3 resist", -2.6, Tone.BAD), Reason("weak:Fighting", "Fighting: 2 weak, 1 resist", -1.9, Tone.BAD), Reason("weak:Bug", "Bug: 1 weak", -0.75, Tone.BAD))),
+            PartScore(Part.COVERAGE, 14.0, 14.0, emptyList()),
+        )
+        assertEquals("Ice: 3 weak, 3 resist; Fighting: 2 weak, 1 resist", weakestWhy(TeamScore(70.0, parts, null, 6))?.text)
+        assertEquals(null, weakestWhy(TeamScore(0.0, parts, null, 0)))
+        assertEquals("Graded against 12 tournament teams.", gradedAgainst(false, 12))
+        val redirect = listOf(PartScore(Part.REDIRECTION, 0.0, 3.0, listOf(Reason("redirect:none", "No redirection", -3.0, Tone.BAD))))
+        assertEquals(null, weakestWhy(TeamScore(70.0, redirect, null, 6)))
+    }
 }

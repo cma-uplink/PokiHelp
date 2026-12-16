@@ -42,14 +42,12 @@ import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). */
+/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). "Left to do" shows the outcome. */
 @Composable
 fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val vm = rememberEditorBrain(data, state)
-    val message by vm.message.collectAsStateWithLifecycle()
     PixelButton("Suggest a Pokémon", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, shorter = listOf("Suggest"))
-    BrainMessage(vm, message)
     if (open) SuggestSheet(data, state, index, vm, onDismiss = { open = false }, onOpenCollection = { open = false; onOpenCollection() }) { s ->
         val result = applySuggestion(index, s, state.team.slots, data, actions)
         vm.say(result)

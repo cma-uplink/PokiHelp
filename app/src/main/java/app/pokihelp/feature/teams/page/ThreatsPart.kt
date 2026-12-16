@@ -1,0 +1,102 @@
+package app.pokihelp.feature.teams.page
+
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.feature.speed.Order
+import app.pokihelp.feature.teams.Hit
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.Threat
+import app.pokihelp.feature.teams.ThreatLevel
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.threatOf
+
+/** A member's duel with one foe. [slot] is its place in the team. [mineHp], [theirsHp]: and [needs]: see [Judged]. */
+data class Duelist(
+    val slot: Int, val species: Species, val mine: Hit?, val mineHp: Int, val theirs: Hit?, val theirsHp: Int, val order: Order, val matchup: Matchup,
+    val needs: String? = null,
+)
+
+/**
+ * One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it in the field the two bring; [best] the
+ * one that does best against it. [turnNote]: who would win or lose instead in a teammate's turn 1 weather or terrain, or null.
+ */
+data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null) {
+    val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
+}
+
+/** The [foes] with no answer first, then those with one, each group in the foes' own order. Empty without a team ([hasTeam] false) or a known foe. */
+data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>, val assumed: List<String> = emptyList()) {
+    val unanswered: Int get() = rows.count { it.level == ThreatLevel.DANGER }
+    /** Foes with a single answer. */
+    val thin: Int get() = rows.count { it.level == ThreatLevel.WATCH }
+    /** Nobody is unanswered, and fewer than a third hang on one Pokémon. */
+    val safe: Boolean get() = unanswered == 0 && thin * 3 < rows.size
+}
+
+/** Best first: a win, then the fewest turns to the KO, then the longest time to fall, then the most damage. */
+private val BEST_DUEL: Comparator<Judged> = compareBy(
+    { it.bout.matchup }, { it.bout.mine?.turns ?: Int.MAX_VALUE }, { -(it.bout.theirs?.turns ?: Int.MAX_VALUE) }, { -(it.mine?.damage?.maxPercent ?: 0.0) },
+)
+
+fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): ThreatsPart {
+    val data = input.data
+    val team = input.slots.mapIndexedNotNull { i, slot -> threatOf(data, slot)?.let { Member(i, battleSpecies(data, slot)!!, slot, it) } }
+    if (team.isEmpty()) return ThreatsPart(input.foes, false, emptyList())
+    val list = cache.foes(input)
+    val mine = team.mapTo(HashSet()) { it.species.id }
+    return ThreatsPart(input.foes, true, list.map { foe ->
+        // An answer counts in the field the two bring, never a teammate's: the safe side. Turn 1's field only adds a line.
+        val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
+        val duels = team.map { m ->
+            checkCancel()
+            val own = broughtField(data, m.threat.side, foe.threat.side, input.doubles)
+            val honest = cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, own) }
+            val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain) null else t }
+            Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, f, turn) }.bout.matchup, f, own) })
+        }
+        val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }.let { it.first to it.second }
+        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine))
+    }.sortedBy { it.level }, assumedAbilities(data, input.slots))
+}
+
+/** "Venusaur wins in your Torkoal's Sun", or "Garchomp loses in your Rillaboom's Grassy Terrain": wins first, one line. */
+/** A duel judged again in turn 1's [field], which differs from the pair's [own]. */
+private class TurnDuel(val matchup: Matchup, val field: Field, val own: Field)
+
+private fun turnNote(duels: List<Triple<Member, Judged, TurnDuel?>>, turn: TurnOne, mine: Set<String>): String? {
+    fun flipped(win: Boolean) = duels.filter { (_, honest, t) -> t != null && (honest.bout.matchup == Matchup.WINS) != win && (t.matchup == Matchup.WINS) == win }
+    val (win, who) = flipped(true).let { if (it.isNotEmpty()) true to it else false to flipped(false) }
+    if (who.isEmpty()) return null
+    val t = who.first().third!!
+    val what = turn.setters.filter { (_, w) -> t.field.weather != t.own.weather && w == weatherWord(t.field.weather) || t.field.terrain != t.own.terrain && w == terrainWord(t.field.terrain) }
+        .joinToString(" and ") { (sp, w) -> "${if (sp.id in mine) "your" else "their"} ${sp.name}'s $w" }
+    if (what.isEmpty()) return null
+    val names = who.map { it.first.species.name }.distinct()
+    return "${names.joinToString(" and ")} ${if (names.size == 1) (if (win) "wins" else "loses") else (if (win) "win" else "lose")} in $what"
+}
+
+private class Member(val slot: Int, val species: Species, val build: TeamSlot, val threat: Threat)
+
+fun duelist(slot: Int, species: Species, j: Judged) =
+    Duelist(slot, species, j.mine, j.mineHp, j.theirs, j.theirsHp, j.bout.order, j.bout.matchup, j.needs)
+
+/** "No answer", "One answer" or "Handled, 3 answers". */
+fun threatLabel(r: ThreatRow): String = if (r.level == ThreatLevel.HANDLED) "Handled, ${r.answers} answers" else r.level.label
+
+/** "3 of 20 have no answer, 5 only one", "All 20 answered, 12 by only one Pokémon" or "All 20 answered". */
+fun threatHeadline(part: ThreatsPart): String {
+    val all = part.rows.size
+    val one = part.thin
+    return when (val none = part.unanswered) {
+        0 -> "All $all answered" + if (one > 0) ", $one by only one Pokémon" else ""
+        else -> "$none of $all ${if (none == 1) "has" else "have"} no answer" + if (one > 0) ", $one only one" else ""
+    }
+}
+
+/** "Garchomp is your only answer to 5 of them": the member most foes hang on, from three foes up. */
+fun onlyAnswer(part: ThreatsPart): String? {
+    val (_, rows) = part.rows.filter { it.level == ThreatLevel.WATCH }.groupBy { it.best.slot }.maxByOrNull { it.value.size } ?: return null
+    return if (rows.size < 3) null else "${rows.first().best.species.name} is your only answer to ${rows.size} of them."
+}

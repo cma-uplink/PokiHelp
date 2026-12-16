@@ -51,20 +51,24 @@ fun IncomingTeamHost(data: GameData, onOpenTeam: (String) -> Unit) {
     val latest by rememberUpdatedState(data)
     LaunchedEffect(vm) { consumeIncoming(container.incoming) { vm.handle(it, latest) } }
     val state by vm.state.collectAsStateWithLifecycle()
-    when (val s = state) {
-        IncomingState.Idle -> {}
-        else -> PixelBottomSheet(vm::dismiss) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { IncomingContent(s, { vm.import(onOpenTeam) }, vm::retry, vm::dismiss) }
-        }
+    IncomingSheet(state, "Import this team?", "Import", { vm.import(onOpenTeam) }, vm::retry, vm::dismiss)
+}
+
+/** The preview of a team from outside the app, or why there is none; [action] is what its main button does with it. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun IncomingSheet(state: IncomingState, title: String, action: String, onAction: () -> Unit, onRetry: () -> Unit, onDismiss: () -> Unit) {
+    if (state != IncomingState.Idle) PixelBottomSheet(onDismiss) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) { IncomingContent(state, title, action, onAction, onRetry, onDismiss) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun IncomingContent(s: IncomingState, onImport: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit) {
+private fun IncomingContent(s: IncomingState, question: String, action: String, onImport: () -> Unit, onRetry: () -> Unit, onCancel: () -> Unit) {
     val t = MaterialTheme.pokiType
     val title: @Composable (String) -> Unit = { Text(it, Modifier.semantics { heading() }, style = t.title) }
     when (s) {
@@ -82,7 +86,7 @@ private fun IncomingContent(s: IncomingState, onImport: () -> Unit, onRetry: () 
             PixelButton("Close", onCancel, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
         }
         is IncomingState.Preview -> {
-            title("Import this team?")
+            title(question)
             Text(s.result.name ?: "Unnamed team", style = t.cardTitle)
             PixelText("${s.pokemon.size} Pokémon", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -95,7 +99,7 @@ private fun IncomingContent(s: IncomingState, onImport: () -> Unit, onRetry: () 
             }
             s.result.notes.forEach { NoteRow(it) }
             if (s.saveFailed) NoteRow(SAVE_FAILED_MESSAGE)
-            PixelButton("Import", onImport, Modifier.fillMaxWidth(), icon = PixelIcons.check)
+            PixelButton(action, onImport, Modifier.fillMaxWidth(), icon = PixelIcons.check)
             PixelButton("Cancel", onCancel, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
         }
     }

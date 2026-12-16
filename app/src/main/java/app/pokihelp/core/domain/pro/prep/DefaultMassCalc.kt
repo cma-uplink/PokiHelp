@@ -5,7 +5,6 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.domain.damage.Field
-import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.koByUse
@@ -20,8 +19,10 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.speed.orderOf
+import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.bestHit
+import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
@@ -39,7 +40,6 @@ object DefaultMassCalc : MassCalc {
         val me = memberSide(data, mine, mySpecies).let { if (options.countIntimidate) it else it.copy(intimidate = false) }
         val myMoves = supported(data, mine, mine.moves.filterNotNull())
         val mySpeed = effectiveSpeed(myStats.spe, SpeedMods(scarf = mine.item == "choicescarf"))
-        val field = Field(doubles = options.doubles)
         return threats.mapNotNull { threat ->
             checkCancel()
             val species = battleSpecies(data, threat.slot) ?: return@mapNotNull null
@@ -52,10 +52,11 @@ object DefaultMassCalc : MassCalc {
             val theirMoves = supported(data, threat.slot, listed).ifEmpty { supported(data, threat.slot, threat.slot.moves.filterNotNull()) }
             val topStats = slotStats(data, spreads.first().first, species) ?: return@mapNotNull null
             val theirSpeed = effectiveSpeed(topStats.spe, SpeedMods(scarf = threat.slot.item == "choicescarf"))
+            val field = broughtField(data, me, sides.first().first, options.doubles) // as bestHit sees it
             MassRow(
                 threat,
-                myHit = bestHit(data, me, myMoves, sides.first().first, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(me, s, w) }, it.move.id, it.damage) },
-                theirHit = bestHit(data, sides.first().first, theirMoves, me, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(s, me, w) }, it.move.id, it.damage) },
+                myHit = bestHit(data, me, myMoves, sides.first().first, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(me, s, w) }, it) },
+                theirHit = bestHit(data, sides.first().first, theirMoves, me, options.doubles)?.let { cell(data, field, sides.map { (s, w) -> Triple(s, me, w) }, it) },
                 speed = SpeedCompare(mySpeed, theirSpeed, orderOf(mySpeed, theirSpeed, reversed = false)),
             )
         }
@@ -77,16 +78,16 @@ object DefaultMassCalc : MassCalc {
         return if (parsed.isEmpty() || sum <= 0.0) listOf(threat.slot to 1.0) else parsed.map { it.first to it.second / sum }
     }
 
-    /** [moveId] for every (attacker, defender, weight): range over all, KO odds weighted per use count. [first]: the first pair's damage, already worked out. */
-    private fun cell(data: GameData, field: Field, pairs: List<Triple<Side, Side, Double>>, moveId: String, first: MoveDamage): CalcCell {
-        val results = pairs.mapIndexed { i, (a, d, w) -> Triple(if (i == 0) first else damageOf(data, CalcInputs(a.copy(moveId = moveId), d, field)), d, w) }
+    /** [best]'s move for every (attacker, defender, weight): range over all, KO odds weighted per use count. Its own damage is the first pair's. */
+    private fun cell(data: GameData, field: Field, pairs: List<Triple<Side, Side, Double>>, best: Hit): CalcCell {
+        val results = pairs.mapIndexed { i, (a, d, w) -> Triple(if (i == 0) best.damage else damageOf(data, CalcInputs(a.copy(moveId = best.move.id), d, field)), d, w) }
         val weighted = DoubleArray(MAX_HITS)
         for ((md, d, w) in results) {
             if (md.effectiveness == 0.0) continue // a blocked hit never KOs
             md.koByUse(MAX_HITS, d.item == "sitrusberry").forEachIndexed { i, p -> weighted[i] += w * p }
         }
         val ko = if (results.all { it.first.effectiveness == 0.0 }) null else koResultOf(weighted.toList())
-        return CalcCell(moveId, results.minOf { it.first.minPercent }, results.maxOf { it.first.maxPercent }, ko, badgeText(ko), verdictKind(ko))
+        return CalcCell(best.move.id, results.minOf { it.first.minPercent }, results.maxOf { it.first.maxPercent }, ko, badgeText(ko), verdictKind(ko), best.catch)
     }
 }
 

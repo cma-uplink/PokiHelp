@@ -1,5 +1,11 @@
 package app.pokihelp.ui
 
+import app.pokihelp.feature.teams.page.TeamPageNav
+import app.pokihelp.feature.teams.RemovedTeam
+import app.pokihelp.feature.teams.restoredTo
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import app.pokihelp.core.designsystem.titleSteps
 import app.pokihelp.core.designsystem.isNarrowWindow
@@ -429,10 +435,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title },
-                    ) else if (route != Routes.POKEMON) {
+                    ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
                         val (subTitle, subIcon) = when (route) {
                             Routes.SETTINGS -> "Settings" to VoxelIcons.settings
-                            Routes.TEAM -> "Team" to VoxelIcons.teams
                             Routes.SPEED -> "Stat tiers" to VoxelIcons.tiers
                             Routes.COUNTERS -> "Counters" to VoxelIcons.shield
                             Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
@@ -537,25 +542,31 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             } }
                             composable(Routes.TEAM, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry -> Dissolving {
                                 data?.let {
+                                    val id = entry.arguments?.getString("id").orEmpty()
                                     TeamEditorScreen(
-                                        it, entry.arguments?.getString("id").orEmpty(),
-                                        onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                        onOpenInCalc = { slot ->
-                                            val side = slotToCalcSide(it, slot)
-                                            if (side == null) {
-                                                val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
-                                                scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
-                                            } else { calcSets.trySend(side); goTop(Routes.CALC) }
+                                        it, id, onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
+                                        nav = TeamPageNav(
+                                            onBack = dropUnlessResumed { nav.popBackStack() },
+                                            onOpenInCalc = { slot ->
+                                                val side = slotToCalcSide(it, slot)
+                                                if (side == null) {
+                                                    val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
+                                                    scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
+                                                } else { calcSets.trySend(side); goTop(Routes.CALC) }
+                                            },
+                                            onOpenMatchup = { inputs -> calcMatchups.trySend(inputs); goTop(Routes.CALC) },
+                                            onOpenCounters = { threat -> open(entry, Routes.counters(threat, id)) },
+                                            onOpenWeakness = { type -> open(entry, Routes.weakness(id, type)) },
+                                            onOpenPlanner = { open(entry, Routes.planner(id)) },
+                                            onOpenMetaCheck = { open(entry, Routes.metaCheck(id)) },
+                                            onOpenHistory = { open(entry, Routes.teamHistory(id)) },
+                                            onOpenCollection = { open(entry, Routes.COLLECTION) },
+                                            onOpenTool = { r -> open(entry, r) },
+                                        ),
+                                        onDeleted = { removed ->
+                                            scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }
+                                            entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && nav.popBackStack()
                                         },
-                                        onOpenCounters = { threat, team ->
-                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.counters(threat, team))
-                                        },
-                                        onOpenWeakness = { type -> open(entry, Routes.weakness(entry.arguments?.getString("id").orEmpty(), type)) },
-                                        onOpenPlanner = { open(entry, Routes.planner(entry.arguments?.getString("id"))) },
-                                        onOpenMetaCheck = { open(entry, Routes.metaCheck(entry.arguments?.getString("id").orEmpty())) },
-                                        onOpenHistory = { open(entry, Routes.teamHistory(entry.arguments?.getString("id").orEmpty())) },
-                                        onOpenCollection = { open(entry, Routes.COLLECTION) },
-                                        onOpenTool = { r -> open(entry, r) },
                                     )
                                 } ?: LoadingSkeleton()
                             } }
@@ -911,6 +922,17 @@ private fun BattleSetup(format: BattleFormat, regulation: String?, onFormat: (Ba
                 }
             }
         }
+    }
+}
+
+/** After a delete on the team page: Undo puts the team back, and is offered again if that can't be saved. */
+private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: RemovedTeam, restore: suspend () -> Boolean) {
+    val name = removed.team.name.ifBlank { "team" }
+    var message = "Deleted $name"
+    while (snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+        val ok = try { restore() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+        if (ok) return
+        message = "Couldn't restore $name"
     }
 }
 

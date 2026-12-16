@@ -57,7 +57,8 @@ import app.pokihelp.feature.teams.brainui.ReasonList
 
 const val WATCH_NOTE = "Rising and popular Pokémon your team has one answer or none to."
 const val WATCH_EMPTY = "Your team has 2 or more answers to every rising threat."
-const val WATCH_RULE = "An answer wins the duel against the threat's most used set: it KOs in fewer hits, or in as many hits and moves first. " +
+const val WATCH_RULE = "An answer wins the duel against the threat's most used set: it KOs in fewer turns, or in as many and moves first. " +
+    "A move that charges takes two turns. " +
     "A speed tie counts half."
 
 /** Spec 8.2 Watchlist: team picker, the honesty note, one card per threat with its answers and a Fixes sheet. */

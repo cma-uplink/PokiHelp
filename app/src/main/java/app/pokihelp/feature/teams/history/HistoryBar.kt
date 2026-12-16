@@ -1,9 +1,7 @@
 package app.pokihelp.feature.teams.history
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,26 +19,16 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.HistoryIcons
 import app.pokihelp.core.designsystem.art.PixelArt
-import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.PixelButton
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelSurface
 
 /** Gates undo, redo and team history (H14-H15). SP6 sets it to true in its last commit. */
 const val HISTORY_READY = true
 
-/** H14, the editor header: Undo and Redo icon buttons and a "History" button (clock + word), on their own line. */
+/** The team page bar's Undo. */
 @Composable
-fun EditorHistoryBar(canUndo: Boolean, canRedo: Boolean, onUndo: () -> Unit, onRedo: () -> Unit, onHistory: () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        ArtButton(HistoryIcons.undo, "Undo", canUndo, onUndo)
-        ArtButton(HistoryIcons.redo, "Redo", canRedo, onRedo)
-        PixelButton("History", onHistory, style = PixelButtonStyle.Secondary, icon = PixelIcons.clock)
-    }
-}
+internal fun UndoButton(canUndo: Boolean, onUndo: () -> Unit) = ArtButton(HistoryIcons.undo, "Undo", canUndo, onUndo)
 
 /**
  * [app.pokihelp.core.designsystem.components.PixelIconButton]'s tile for art that keeps its own colours (PixelIcon would
@@ -63,7 +51,5 @@ private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClic
     }
 }
 
-@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun HistoryBarLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { EditorHistoryBar(true, false, {}, {}, {}) } }
-@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun HistoryBarDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { EditorHistoryBar(false, true, {}, {}, {}) } }
+@Preview(showBackground = true) @Composable private fun UndoLight() = PokiHelpTheme(darkTheme = false) { Surface { UndoButton(true) {} } }
+@Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun UndoDark() = PokiHelpTheme(darkTheme = true) { Surface { UndoButton(false) {} } }

@@ -1,5 +1,8 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,8 +80,10 @@ import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.bestHit
+import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.legalSp
 import app.pokihelp.feature.teams.memberSide
+import app.pokihelp.feature.teams.moveCatch
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -287,7 +292,6 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
     var trickRoom by rememberSaveable { mutableStateOf(false) }
     var must by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) } // species, item, theirMove, myMove
-    val field = Field(doubles = doubles)
     val threat = threats.firstOrNull { it.mon.id == threatId }
 
     // The opponent as the calc sees it; for Survive it attacks with [theirMove] (default: its best hit on me).
@@ -296,6 +300,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
         withSpecies(Side(id, preset.nature, legalSp(data, preset.sp), null, null), sp, data)
             .copy(nature = preset.nature, sp = legalSp(data, preset.sp), item = if (sp.isMega) sp.megaItem else item)
     }
+    val field = remember(opponent, me, doubles) { opponent?.let { broughtField(data, it, me, doubles) } ?: Field(doubles = doubles) }
     val bestMove = remember(opponent, threat, custom, me, doubles) {
         opponent?.let { o ->
             val moves = if (!custom && threat != null) slotMoves(data, threat.slot) else listOfNotNull(defaultMoveId(data, data.speciesById.getValue(o.speciesId)))
@@ -336,9 +341,9 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     }
                 }
                 if (kind == 0 && opponent != null) {
-                    PixelButton("Their move: ${attackMove?.let { data.movesById[it]?.name } ?: "none"}", { sheet = "theirMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    PixelButton("Their move: ${attackMove?.let { id -> data.movesById[id]?.name?.let { it + moveCatch(data, opponent, id, field)?.let { c -> ", $c" }.orEmpty() } } ?: "none"}", { sheet = "theirMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                 }
-                if (kind == 1) PixelButton("My move: ${myMove?.let { data.movesById[it]?.name } ?: "none"}", { sheet = "myMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                if (kind == 1) PixelButton("My move: ${myMove?.let { id -> data.movesById[id]?.name?.let { it + moveCatch(data, me, id, field)?.let { c -> ", $c" }.orEmpty() } } ?: "none"}", { sheet = "myMove" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                 SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 })
                 SegmentedControl(if (kind == 0) listOf("Always", "15 of 16 rolls") else listOf("Guaranteed", "50% or more"), if (strict) 0 else 1, { strict = it == 0 })
             } else {
@@ -353,9 +358,9 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind })
-                    PixelFilterChip("Scarf", scarf, { scarf = !scarf })
-                    PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom })
+                    PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind }, leading = { FieldIcon(FieldIcons.tailwind) })
+                    PixelFilterChip("Scarf", scarf, { scarf = !scarf }, leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+                    PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom }, leading = { FieldIcon(FieldIcons.trickRoom) })
                 }
                 if (trickRoom) Text("Trick Room: the goal is to be slower.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

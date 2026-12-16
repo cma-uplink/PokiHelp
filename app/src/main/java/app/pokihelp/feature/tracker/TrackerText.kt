@@ -17,6 +17,7 @@ import app.pokihelp.core.domain.pro.SpeedRange
 import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.cappedChance
 import app.pokihelp.core.domain.pro.itemShares
+import app.pokihelp.feature.teams.NO_ABILITY_NOTE
 import app.pokihelp.feature.teams.parseShowdownSet
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -115,10 +116,13 @@ fun koWords(h: LiveHit): String = cappedChance(h.koChance, h.share) ?: pct(h.koC
 fun koText(h: LiveHit): String? = if (h.koChance >= KO_SHOWN) "KO ${koWords(h)}" else null
 
 /** How many of this hit KO the likeliest set from its HP now: "1 hit", "2 hits", "2-3 hits", "5+ hits". */
-fun hitsText(h: LiveHit): String = when {
-    h.mostHits >= MANY_HITS -> "${h.fewestHits}+ hits"
-    h.fewestHits == h.mostHits -> if (h.mostHits == 1) "1 hit" else "${h.mostHits} hits"
-    else -> "${h.fewestHits}-${h.mostHits} hits"
+fun hitsText(h: LiveHit): String = hitsText(h.fewestHits, h.mostHits)
+
+/** [hitsText] for an answer of [app.pokihelp.core.domain.pro.live.hitsToKo]. */
+fun hitsText(fewest: Int, most: Int): String = when {
+    most >= MANY_HITS -> "$fewest+ hits"
+    fewest == most -> if (most == 1) "1 hit" else "$most hits"
+    else -> "$fewest-$most hits"
 }
 
 /** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
@@ -251,7 +255,8 @@ data class PasteResult(val preview: List<String?>, val facts: List<LoggedEvent>,
 
 /**
  * Up to six species (Species Clause: a second of the same Pokémon is skipped) and the given items, abilities and moves as seen
- * facts. An ability counts only when its line is in the text (the parser fills a default otherwise).
+ * facts. An ability counts only when its line is in the text (the parser fills in an only one otherwise); theirs
+ * is not ours to pick, so a missing one is no note.
  */
 fun pasteTheirTeam(text: String, data: GameData): PasteResult {
     val blocks = text.lines().map { it.trim() }.filterNot { it.startsWith("===") }
@@ -261,7 +266,7 @@ fun pasteTheirTeam(text: String, data: GameData): PasteResult {
     val notes = mutableListOf<String>()
     for (block in blocks) {
         val (slot, n) = parseShowdownSet(block, data)
-        notes += n
+        notes += n.filterNot { it.endsWith(NO_ABILITY_NOTE) }
         val sp = slot?.speciesId?.let(data.speciesById::get) ?: continue
         if (preview.size == 6) { notes += "Only the first six Pokémon were kept."; break }
         if (preview.any { data.speciesById[it]?.num == sp.num }) { notes += "Skipped a second ${sp.name} (Species Clause)."; continue }

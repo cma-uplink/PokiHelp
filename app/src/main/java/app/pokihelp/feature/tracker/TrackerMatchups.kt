@@ -61,6 +61,7 @@ import app.pokihelp.core.domain.pro.live.TOP_SETS
 import app.pokihelp.core.domain.pro.myForm
 import app.pokihelp.core.domain.pro.topGuess
 import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.feature.teams.CHARGES_FIRST
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
@@ -153,7 +154,7 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
 
 private const val YOU_HIT = "You hit"
 private const val FOE_HITS = "Foe hits"
-private const val CHARGES = "charges first"
+private const val CHARGES = CHARGES_FIRST
 private const val TABLE_HINT = "Tap a row for the moves and who moves first."
 
 private fun pairSpoken(data: GameData, live: LiveState, mu: LiveMatchup, stale: Boolean): String {
