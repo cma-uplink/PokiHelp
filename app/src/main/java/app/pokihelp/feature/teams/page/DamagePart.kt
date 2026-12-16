@@ -15,7 +15,6 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.blockedReason
 import app.pokihelp.feature.calc.defaultAbility
-import app.pokihelp.feature.calc.setterNote
 import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.speed.Order
@@ -25,7 +24,6 @@ import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.STRONGEST
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.moveHit
 import app.pokihelp.feature.teams.threatOf
 import java.util.Locale
@@ -75,15 +73,16 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
         else -> DEFAULT_BUILD_NOTE
     }
     val duel = if (member == null || foe == null) null
-        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, checkCancel)
+        // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe.
+        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, if (input.foes is Foes.Team) list else listOf(foe)), checkCancel)
     return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel, assumedAbilities(data, listOfNotNull(member?.let { input.slots[it.slot] }, foe?.slot)))
 }
 
 private fun damageDuel(
-    data: GameData, member: DamageMember, me: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, checkCancel: () -> Unit,
+    data: GameData, member: DamageMember, me: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, turn: TurnOne, checkCancel: () -> Unit,
 ): DamageDuel {
     val them = foe.threat
-    val field = broughtField(data, me.side, them.side, doubles).let {
+    val field = Field(doubles = doubles, weather = turn.weather, terrain = turn.terrain).let {
         it.copy(
             weather = conditions.weather ?: it.weather, terrain = conditions.terrain ?: it.terrain, crit = conditions.crit,
             helpingHand = conditions.helpingHand && doubles, reflect = conditions.screens, lightScreen = conditions.screens,
@@ -105,7 +104,7 @@ private fun damageDuel(
         duelist(member.slot, member.species, j), foe.species, j.bout.mine?.turns, j.bout.theirs?.turns,
         lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100),
         lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100),
-        sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, setterNote(data, inputs),
+        sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, turn.line,
         when { // the calc's attacker always has a move; its Swap needs one on the other side too
             mineId != null -> CalcInputs(me.side.copy(moveId = mineId), them.side.copy(moveId = theirsId), field)
             theirsId != null -> CalcInputs(them.side.copy(moveId = theirsId), me.side, field)

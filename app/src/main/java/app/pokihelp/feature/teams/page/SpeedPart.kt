@@ -8,6 +8,9 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.damage.finalSpeed
@@ -29,10 +32,53 @@ data class SpeedMember(val slot: Int, val build: TeamSlot, val species: Species,
  * One Pokémon of the Speed list. [slot]: its place in the team, or null for a foe. [battler] holds what decides its Speed.
  * [abilityName]: null while the player has not picked one. [guess]: a foe with no known set, so a typical one is used.
  */
-data class SpeedLine(val slot: Int?, val species: Species, val battler: Battler, val nature: Nature, val speedSp: Int, val abilityName: String?, val guess: Boolean = false)
+data class SpeedLine(
+    val slot: Int?, val species: Species, val battler: Battler, val nature: Nature, val speedSp: Int, val abilityName: String?, val guess: Boolean = false,
+    val moves: Set<String> = emptySet(),
+)
 
-/** [lines]: the six and [foes] together, before any switch; [speedOrder] sorts them. */
-data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>)
+/** [lines]: the six and [foes] together, before any switch; [speedOrder] sorts them. [turnOne]: the field their abilities set. */
+data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>, val turnOne: TurnOne = TurnOne.NONE)
+
+/**
+ * The weather and terrain that come up by themselves on turn 1, from an ability on switch-in or after Mega Evolution. [setters]: who
+ * sets what, the one that stays first. [notes]: when two set the same kind, which one stays and why.
+ */
+data class TurnOne(val weather: Weather, val terrain: Terrain, val setters: List<Pair<Species, String>>, val notes: List<String>) : java.io.Serializable {
+    /** "Turn 1: Rillaboom sets Grassy Terrain, Torkoal sets Sun", or null when nobody sets anything. */
+    val line: String? get() = setters.takeIf { it.isNotEmpty() }?.let { s -> "Turn 1: " + s.joinToString(", ") { (sp, what) -> "${sp.name} sets $what" } }
+
+    companion object { val NONE = TurnOne(Weather.NONE, Terrain.NONE, emptyList(), emptyList()) }
+}
+
+internal fun terrainWord(t: Terrain) = t.name.lowercase().replaceFirstChar(Char::uppercase) + " Terrain"
+
+/**
+ * [lines]' setters in the order they act: switch-in abilities by Speed, fastest first, then Mega Evolution, so the last one's field
+ * stays: a Mega's, else the slowest setter's (the rule Damage uses too, [broughtField]). Speed ties take the first listed.
+ */
+fun turnOne(lines: List<SpeedLine>): TurnOne {
+    val setters = lines.filter { it.battler.ability in WEATHER_SETTERS || it.battler.ability in TERRAIN_SETTERS }
+    if (setters.isEmpty()) return TurnOne.NONE
+    val plain = Field()
+    val lastFirst = setters.sortedWith(compareBy({ !it.species.isMega }, { finalSpeed(it.battler, false, plain) }))
+    fun stays(kind: Map<String, *>) = lastFirst.firstOrNull { it.battler.ability in kind }
+    val weatherBy = stays(WEATHER_SETTERS)
+    val terrainBy = stays(TERRAIN_SETTERS)
+    val weather = weatherBy?.let { WEATHER_SETTERS.getValue(it.battler.ability!!) } ?: Weather.NONE
+    val terrain = terrainBy?.let { TERRAIN_SETTERS.getValue(it.battler.ability!!) } ?: Terrain.NONE
+    fun note(kind: Map<String, *>, by: SpeedLine?, what: String): String? {
+        val all = setters.filter { it.battler.ability in kind }.distinctBy { kind[it.battler.ability] }
+        if (by == null || all.size < 2) return null
+        val why = if (by.species.isMega) "${by.species.name} sets it after Mega Evolution" else "${by.species.name} is the slowest setter"
+        return "${all.joinToString(" and ") { it.species.name }} ${if (all.size == 2) "both" else "all"} set ${if (kind === WEATHER_SETTERS) "weather" else "terrain"}: $why, so $what stays."
+    }
+    return TurnOne(
+        weather, terrain,
+        listOfNotNull(weatherBy?.let { it.species to weatherWord(weather) }, terrainBy?.let { it.species to terrainWord(terrain) }),
+        listOfNotNull(note(WEATHER_SETTERS, weatherBy, weatherWord(weather)), note(TERRAIN_SETTERS, terrainBy, terrainWord(terrain))),
+    )
+}
 
 fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): SpeedPart {
     val data = input.data
@@ -43,23 +89,40 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     val mine = members.map { speedLine(data, it.slot, it.build, it.species, guess = false) }
     // The battle form of its set: a top foe can be listed by its base.
     val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
-    return SpeedPart(input.foes, members, mine + foes)
+    // A top list is many possible foes, not who leads: only a chosen team's setters count for turn 1.
+    return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine))
 }
+
+/** [turnOne] for the six in [slots] and [foes]: Damage's default field, so Speed and Damage agree. */
+fun turnOneFor(data: GameData, slots: List<TeamSlot>, foes: List<Foe>): TurnOne = turnOne(
+    slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { speedLine(data, i, s, it, guess = false) } } +
+        foes.map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = false) },
+)
 
 private fun speedLine(data: GameData, slot: Int?, build: TeamSlot, species: Species, guess: Boolean): SpeedLine {
     val ability = battleAbility(build, species) // null while there is a choice nobody made: it changes no Speed
     val side = memberSide(data, build, species)
-    return SpeedLine(slot, species, defenderBattler(data, side).copy(ability = ability), side.nature, side.sp.spe, ability?.let { data.abilitiesById[it]?.name }, guess)
+    return SpeedLine(
+        slot, species, defenderBattler(data, side).copy(ability = ability), side.nature, side.sp.spe, ability?.let { data.abilitiesById[it]?.name }, guess,
+        build.moves.filterNotNull().toSet(),
+    )
 }
 
-/** The Speed tab's switches. A Choice Scarf somebody holds always counts; [myScarf] and [foeScarf] ask "what if they held one". */
+/**
+ * The Speed tab's switches. A Choice Scarf somebody holds always counts; [myScarf] and [foeScarf] ask "what if they held one".
+ * A null [weather] or [terrain] is turn 1's ([TurnOne]); a choice, also "none", replaces it.
+ */
 data class SpeedSwitches(
     val myTailwind: Boolean = false, val foeTailwind: Boolean = false, val myScarf: Boolean = false, val foeScarf: Boolean = false,
-    val trickRoom: Boolean = false, val weather: Weather = Weather.NONE,
+    val trickRoom: Boolean = false, val weather: Weather? = null, val terrain: Terrain? = null,
 ) : java.io.Serializable { // kept by rememberSaveable
-    /** "Trick Room, Rain, your Tailwind", or null when nothing is on. */
-    val summary: String? get() = listOfNotNull(
-        "Trick Room".takeIf { trickRoom }, weatherWord(weather).takeIf { weather != Weather.NONE },
+    fun weatherIn(t: TurnOne) = weather ?: t.weather
+    fun terrainIn(t: TurnOne) = terrain ?: t.terrain
+
+    /** "Trick Room, Rain, Grassy Terrain, your Tailwind", or null when nothing is on. */
+    fun summary(t: TurnOne = TurnOne.NONE): String? = listOfNotNull(
+        "Trick Room".takeIf { trickRoom }, weatherWord(weatherIn(t)).takeIf { weatherIn(t) != Weather.NONE },
+        terrainWord(terrainIn(t)).takeIf { terrainIn(t) != Terrain.NONE },
         "your Tailwind".takeIf { myTailwind }, "your Scarf".takeIf { myScarf }, "foe Tailwind".takeIf { foeTailwind }, "foe Scarf".takeIf { foeScarf },
     ).takeIf { it.isNotEmpty() }?.joinToString(", ")
 }
@@ -69,17 +132,21 @@ internal fun weatherWord(w: Weather) = w.name.lowercase().replaceFirstChar(Char:
 /** [details]: what its Speed rests on ("Jolly", "32 SP", "Choice Scarf"). [tiedWith]: the others with the same Speed. */
 data class SpeedRow(val line: SpeedLine, val speed: Int, val details: List<String>, val tiedWith: List<Species> = emptyList())
 
-/** Everyone in turn order under [s]: fastest first, slowest first in Trick Room. Equal Speed is a tie, yours listed first. */
-fun speedOrder(lines: List<SpeedLine>, s: SpeedSwitches): List<SpeedRow> {
-    val field = Field(weather = s.weather)
+/**
+ * Everyone in turn order under [s] on the field of [turn]: fastest first, slowest first in Trick Room. Equal Speed is a tie, yours
+ * listed first. Grassy Glide moving first in Grassy Terrain is said on its row; the order itself is by Speed.
+ */
+fun speedOrder(lines: List<SpeedLine>, s: SpeedSwitches, turn: TurnOne = TurnOne.NONE): List<SpeedRow> {
+    val field = Field(weather = s.weatherIn(turn), terrain = s.terrainIn(turn))
     val rows = lines.map { l ->
         val mine = l.slot != null
         val b = if ((if (mine) s.myScarf else s.foeScarf) && !l.species.isMega) l.battler.copy(item = "choicescarf") else l.battler // a Mega keeps its stone
         val tailwind = if (mine) s.myTailwind else s.foeTailwind
         SpeedRow(l, finalSpeed(b, tailwind, field), listOfNotNull(
             l.nature.displayName, "${l.speedSp} SP", "Choice Scarf".takeIf { b.item == "choicescarf" },
-            l.abilityName.takeIf { doublesSpeedIn(b.ability, s.weather) },
+            l.abilityName.takeIf { finalSpeed(b, false, field) != finalSpeed(b, false, Field()) }, // Swift Swim, Surge Surfer, Quark Drive...
             "${finalSpeed(b.copy(item = null, abilityOn = true), tailwind, field)} with Unburden".takeIf { b.ability == "unburden" && b.item != null && b.item != "choicescarf" },
+            "Grassy Glide moves first".takeIf { field.terrain == Terrain.GRASSY && "grassyglide" in l.moves },
             "typical set".takeIf { l.guess },
         ))
     }

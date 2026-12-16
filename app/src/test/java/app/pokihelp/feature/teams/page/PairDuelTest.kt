@@ -78,14 +78,17 @@ class PairDuelTest {
         assertEquals(81 to 96, line.hurt!!.damage.min to line.hurt!!.damage.max)
     }
 
-    /** Only the pair's own weather counts. Chlorophyll Venusaur gets nothing from a Torkoal beside it. */
-    @Test fun aTeammatesSunNeverCountsAndAWinThatNeedsWeatherSaysSo() {
+    /** Turn 1's weather counts by default, as on the Speed tab (Torkoal beside Venusaur brings Sun), and one switch takes it away. */
+    @Test fun aTeammatesSunCountsOnTurnOneUntilSwitchedOffAndAWinThatNeedsWeatherSaysSo() {
         val venusaur = slot("venusaur", "chlorophyll", Nature.MODEST, fast.copy(atk = 0, spa = 32), "solarbeam", "sludgebomb")
         val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "eruption")
         val foes = Foes.Team("Rival", listOf(garchomp))
-        fun row(team: List<TeamSlot>) = damagePart(AnalysisInput(data, emptySet(), team, true, null, foes)) {}.duel!!
-        assertEquals(Weather.NONE, row(listOf(venusaur, torkoal)).field.weather)
-        assertEquals(CHARGES_FIRST, row(listOf(venusaur, torkoal)).deals.first { it.hit.move.id == "solarbeam" }.hit.catch)
+        fun row(team: List<TeamSlot>, c: Conditions = Conditions()) = damagePart(AnalysisInput(data, emptySet(), team, true, null, foes, DamagePair(conditions = c))) {}.duel!!
+        assertEquals(Weather.SUN, row(listOf(venusaur, torkoal)).field.weather)
+        assertEquals("Turn 1: Torkoal sets Sun", row(listOf(venusaur, torkoal)).setters)
+        val off = Conditions(weather = Weather.NONE)
+        assertEquals(Weather.NONE, row(listOf(venusaur, torkoal), off).field.weather)
+        assertEquals(CHARGES_FIRST, row(listOf(venusaur, torkoal), off).deals.first { it.hit.move.id == "solarbeam" }.hit.catch)
         // Heat Wave does 50 to 60% of Mega Staraptor in the sun, two thirds of that without it: then Close Combat is quicker.
         val quiet = torkoal.copy(item = "charcoal", moves = listOf("heatwave", null, null, null))
         val staraptor = slot("staraptor", "intimidate", Nature.JOLLY, Stats(29, 1, 0, 0, 4, 32), "closecombat", "bravebird", item = "staraptite")
@@ -173,7 +176,7 @@ class PairDuelTest {
         assertEquals(1, part.mine!!.slot) // the first slot is empty
         val d = part.duel!!
         assertEquals(Weather.SUN, d.field.weather)
-        assertEquals("Drought sets Sun", d.setters)
+        assertEquals("Turn 1: Charizard-Mega-Y sets Sun", d.setters) // the Speed tab's turn 1 rule
         assertEquals(listOf("heatwave", "solarbeam", "weatherball"), d.takes.map { it.hit.move.id }.sorted())
         assertTrue(d.takes.none { it.hit.catch != null })
         assertEquals(d.field, d.calc!!.field)

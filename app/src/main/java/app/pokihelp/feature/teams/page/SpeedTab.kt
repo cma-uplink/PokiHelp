@@ -45,6 +45,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.StatChangeLine
 import app.pokihelp.feature.teams.StatusTag
@@ -64,15 +65,16 @@ internal fun SpeedTab(
         return
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val rows = remember(part, switches) { speedOrder(part.lines, switches) }
-    PixelCard { Conditions(switches, onSwitches) }
+    val rows = remember(part, switches) { speedOrder(part.lines, switches, part.turnOne) }
+    PixelCard { Conditions(switches, part.turnOne, onSwitches) }
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelText("Speed order", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
             UpdatingText(updating)
             StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
-        val order = if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first."
+        val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
+            if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
         Text(order + if (part.foes is Foes.Top) " Foes use their most used set." else "", style = MaterialTheme.pokiType.body, color = muted)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
     }
@@ -104,18 +106,22 @@ private fun NatureLine(m: SpeedMember) = FlowRow(horizontalArrangement = Arrange
 
 /** One line that says what is on; the switches open under it, so the list stays in view. Open at first where there is room. */
 @Composable
-private fun Conditions(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
+private fun Conditions(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
     val narrow = LocalNarrowWindow.current
     var open by rememberSaveable { mutableStateOf(!narrow) }
-    ExpandHeader("Conditions", s.summary ?: "None on", open) { open = !open }
+    ExpandHeader("Conditions", s.summary(turn) ?: "None on", open) { open = !open }
+    turn.line?.let { Text(it, style = MaterialTheme.pokiType.body) }
+    turn.notes.forEach { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (!open) return
     // No gaps: every switch already has a 48dp target.
-    Column { Switches(s, onChange) }
+    Column { Switches(s, turn, onChange) }
     if (s.myScarf || s.foeScarf) Text("Scarf on: each one as if it held a Choice Scarf. Megas keep their stone.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun Switches(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
+private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) -> Unit) {
+    val weather = s.weatherIn(turn)
+    val terrain = s.terrainIn(turn)
     SwitchRow("Yours") {
         PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"))
         PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"))
@@ -129,7 +135,12 @@ private fun Switches(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
     }
     SwitchRow("Weather") {
         Weather.entries.drop(1).forEach { w ->
-            PixelFilterChip(weatherWord(w), s.weather == w, { onChange(s.copy(weather = if (s.weather == w) Weather.NONE else w)) })
+            PixelFilterChip(weatherWord(w), weather == w, { onChange(s.copy(weather = if (weather == w) Weather.NONE else w)) })
+        }
+    }
+    SwitchRow("Terrain") {
+        Terrain.entries.drop(1).forEach { t ->
+            PixelFilterChip(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, Modifier.spoken(terrainWord(t)))
         }
     }
 }

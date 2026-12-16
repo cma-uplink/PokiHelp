@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.snorlaxSlot
 import app.pokihelp.feature.teams.teamOf
@@ -94,7 +95,37 @@ class SpeedPartTest {
     }
 
     @Test fun theSummaryNamesWhatIsOn() {
-        assertNull(SpeedSwitches().summary)
-        assertEquals("Trick Room, Rain, your Tailwind, foe Scarf", SpeedSwitches(myTailwind = true, foeScarf = true, trickRoom = true, weather = Weather.RAIN).summary)
+        assertNull(SpeedSwitches().summary())
+        assertEquals("Trick Room, Rain, your Tailwind, foe Scarf", SpeedSwitches(myTailwind = true, foeScarf = true, trickRoom = true, weather = Weather.RAIN).summary())
+    }
+
+    @Test fun surgeSurferDoublesInElectricTerrain() {
+        val raichu = part(listOf(slot("raichualola", "surgesurfer", Nature.JOLLY)), emptyList()) // (110 + 32 + 20) × 1.1 = 178
+        assertEquals(listOf("raichualola" to 178), order(raichu))
+        val rows = speedOrder(raichu.lines, SpeedSwitches(terrain = Terrain.ELECTRIC))
+        assertEquals(356, rows.single().speed)
+        assertEquals("Surge Surfer", rows.single().details.last())
+    }
+
+    @Test fun rillaboomStartsGrassyTerrainAndMarksGrassyGlide() {
+        val rilla = TeamSlot("rillaboom", "grassysurge", null, Nature.ADAMANT, Stats(0, 0, 0, 0, 0, 8), listOf("grassyglide", "woodhammer", "fakeout", "protect"))
+        val p = part(listOf(rilla, garchomp), emptyList())
+        assertEquals(Terrain.GRASSY, p.turnOne.terrain)
+        assertEquals("Turn 1: Rillaboom sets Grassy Terrain", p.turnOne.line)
+        assertEquals("Grassy Terrain", SpeedSwitches().summary(p.turnOne))
+        assertTrue("Grassy Glide moves first" in speedOrder(p.lines, SpeedSwitches(), p.turnOne).first { it.line.species.id == "rillaboom" }.details)
+        val off = SpeedSwitches(terrain = Terrain.NONE) // one tap turns it off
+        assertNull(off.summary(p.turnOne))
+        assertTrue(speedOrder(p.lines, off, p.turnOne).none { "Grassy Glide moves first" in it.details })
+    }
+
+    @Test fun whenBothSidesSetWeatherTheSlowerSettersStays() {
+        // Torkoal 36 (Drought) against Pelipper, Modest 0 SP: 65 + 20 = 85 (Drizzle). Torkoal's Sun comes up last.
+        val p = part(listOf(torkoal), listOf(slot("pelipper", "drizzle", Nature.MODEST, 0)))
+        assertEquals(Weather.SUN, p.turnOne.weather)
+        assertEquals("Turn 1: Torkoal sets Sun", p.turnOne.line)
+        assertEquals(listOf("Torkoal and Pelipper both set weather: Torkoal is the slowest setter, so Sun stays."), p.turnOne.notes)
+        val top = speedPart(AnalysisInput(data, emptySet(), teamOf(garchomp).slots, true, null, Foes.Top(listOf("pelipper"))))
+        assertEquals(TurnOne.NONE, top.turnOne) // a top list is not who leads
     }
 }
