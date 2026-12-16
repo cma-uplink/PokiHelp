@@ -47,7 +47,7 @@ object StatusIcons {
      * rim and a core shadow inside its bottom-right rim (five tones in all, following the shape), and [glints] (pixels set
      * to the near-white of their face) for a specular catch-light.
      */
-    private fun icon(name: String, vararg layers: StatusArt.Layer, glints: Set<Pair<Int, Int>> = emptySet()): ImageVector {
+    internal fun icon(name: String, vararg layers: StatusArt.Layer, glints: Set<Pair<Int, Int>> = emptySet(), prefix: String = "status"): ImageVector {
         val g = StatusArt.paint(N, layers.toList()).map { it.toMutableList() }
         fun top(x: Int, y: Int) = if (x in b.x0..b.x1 && y in b.y0..b.y1) layers.indexOfLast { it.mask(x, y) } else -1
         for (y in 0 until N) for (x in 0 until N) {
@@ -62,7 +62,7 @@ object StatusIcons {
             }
             if (x to y in glints) g[y][x] = r.h.mix(Color.White, 0.6f)
         }
-        return VoxelArt.fromColours("status-$name-hd", g)
+        return VoxelArt.fromColours("$prefix-$name-hd", g)
     }
 
     /** The pixel centres within [r] of ([cx], [cy]): a round catch-light. */

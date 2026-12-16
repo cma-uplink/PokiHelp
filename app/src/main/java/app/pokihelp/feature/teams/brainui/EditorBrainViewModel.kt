@@ -10,11 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BuildAdvice
-import app.pokihelp.core.domain.brain.CheckItem
 import app.pokihelp.core.domain.brain.GapFill
 import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.CancellationException
@@ -34,10 +32,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
-
-data class BrainOverview(val score: TeamScore, val checklist: List<CheckItem>)
 
 /**
  * The team brain for one open team (spec 8), shared by H6-H9. Edits arrive through [setSlots]; a burst of them is one run
@@ -67,9 +62,6 @@ class EditorBrainViewModel(
     } catch (e: Exception) {
         Load.Failed
     }
-
-    val overview: StateFlow<Load<BrainOverview>> = results { b, s -> BrainOverview(b.score(s), b.checklist(s)) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Load.Loading)
 
     fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index) }
 

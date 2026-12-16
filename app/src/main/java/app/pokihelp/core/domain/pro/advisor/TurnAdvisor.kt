@@ -124,7 +124,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
         m.pos to koChance(attacksOn(m.pos, m.side, { 1.0 - it.protectP }) { _, _ -> 1.0 }, m.hp, m.mon.maxHp, m.sitrus)
     }
 
-    private fun chargesNow(m: Me, move: Move) = charges(move, ctx.field.weather, m.mon.slot.item.takeUnless { m.mon.itemGone })
+    private fun chargesNow(m: Me, move: Move) = charges(move, ctx.field.weather, m.mon.slot.item.takeUnless { m.mon.itemGone }, m.ability)
 
     /** Chance [a]'s foe acts before my [m] using a move of priority [pr], over every set it might run (as the live calcs). */
     private fun firstOverAll(a: FoeAction, m: Me, pr: Int): Double =

@@ -22,6 +22,9 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+/** How many of the most used Pokémon a team is checked against. */
+const val TOP_THREATS = 20
+
 /** The files beside champions.json (spec 5.2; regulations and effects from Release K, team lists from 0.14.0): DataRepository's bundled / downloaded / atomic-replace pattern. */
 class MetaRepository(
     private val bundled: (String) -> String,   // file name -> text, from assets/meta/
@@ -118,14 +121,14 @@ class MetaRepository(
     /** The format for the app toggle; null when the file has none. */
     fun usageFor(doubles: Boolean): Flow<UsageFormat?> = usage.map { f -> if (doubles) f?.doubles else f?.singles }
 
-    /** Report threats: usage ids by rank (top 12, ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
+    /** The team page's top foes: usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
     fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository): List<String> {
         val f = usage.value?.takeIf { it.label != SAMPLE_LABEL }
         val format = if (doubles) f?.doubles else f?.singles
         if (format != null) {
-            return format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.id }.filter { it in data.speciesById }.distinct().take(MAX_THREATS)
+            return format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.id }.filter { it in data.speciesById }.distinct().take(TOP_THREATS)
         }
-        return runCatching { samples.threatIds() }.getOrDefault(emptyList()) // a broken sample file only hides the threats
+        return runCatching { samples.threatIds().take(TOP_THREATS) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
     }
 
     /** Brain meta teams and their label, live (Section 5.4). */
@@ -133,6 +136,4 @@ class MetaRepository(
         val sample = runCatching { samples.metaSample() }.getOrNull() // read once per collector; a broken file means no sample teams
         emitAll(tournaments.map { brainMetaTeams(it, sample).first })
     }
-
-    private companion object { const val MAX_THREATS = 12 }
 }

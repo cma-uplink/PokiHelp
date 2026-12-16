@@ -9,6 +9,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpecialMovesTest {
+    /** Draco Meteor, Overheat, Leaf Storm, Make It Rain: -2 Sp. Atk after the first use, so the second does half. */
+    @Test fun aMoveThatLowersItsUserHitsSofterTheNextTime() {
+        val data = RealData.data
+        val stats = Stats(150, 100, 100, 200, 100, 100)
+        val user = Battler(listOf("Normal"), stats)
+        val foe = Battler(listOf("Normal"), stats)
+        fun use(b: Battler, id: String = "dracometeor") = calcMoveDamage(b, foe, data.movesById.getValue(id), Field(doubles = false), data.typeChart)
+        val half = use(user.copy(boosts = mapOf(Stat.SPA to -2)))
+        assertEquals(half.hits.map { it.rolls }, use(user).later.map { it.rolls })
+        assertEquals(use(user).hits.map { it.rolls }, use(user.copy(item = "whiteherb")).later.map { it.rolls })
+        assertTrue(use(user.copy(ability = "contrary")).later.first().max > use(user).hits.first().max)
+        assertEquals(use(user, "dragonpulse").hits.map { it.rolls }, use(user, "dragonpulse").later.map { it.rolls })
+    }
+
     private val chart = RealData.data.typeChart
     private val flat = Stats(100, 100, 100, 100, 100, 100)
     private val attacker = Battler(types = listOf("Water"), stats = flat)

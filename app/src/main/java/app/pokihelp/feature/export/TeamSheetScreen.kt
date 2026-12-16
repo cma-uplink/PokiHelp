@@ -261,7 +261,7 @@ private fun SheetOptions(
 ) = SectionCard("Sheet") {
     SegmentedControl(listOf("Open sheet", "Full sheet"), if (full) 1 else 0, { onFull(it == 1) })
     Body(if (full) "Adds nature and Stat Points to each Pokémon." else "Species, item, ability and moves: what an open team sheet shows.")
-    SwitchRow("Add cheat sheet page", "Speed tiers and key calcs against the most used Pokémon.", cheat, onCheat)
+    SwitchRow("Add cheat sheet page", "Speed tiers and key calcs against the most used Pokémon.", cheat, onChange = onCheat)
     if (cheat) {
         if (sample) SampleTag(label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         if (!hasThreats) HonestyNote("No meta data yet, so the speed tiers list your team only.")

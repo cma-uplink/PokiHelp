@@ -64,7 +64,7 @@ class Member(
     val grounded: Boolean get() = "Flying" !in form.types && ability != "levitate"
     val effectiveBst: Int = form.baseStats.total + (POWER_BONUS[ability] ?: 0)
     /** Effective BST as its base form (for a second Mega Stone holder, whose stone is wasted). */
-    val baseEffectiveBst: Int = species.baseStats.total + (POWER_BONUS[slot.ability ?: species.abilities.slot0] ?: 0)
+    val baseEffectiveBst: Int = species.baseStats.total + (POWER_BONUS[battleAbility(slot, species)] ?: 0)
     val isMega: Boolean get() = form.isMega
     /** Multiplier taken from each of [ALL_TYPES], ability counted; [typeOnly] without the ability. */
     val typeOnly: DoubleArray = DoubleArray(ALL_TYPES.size) { multiplier(data.typeChart, ALL_TYPES[it], form.types) }
@@ -130,9 +130,9 @@ class Member(
     fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
 }
 
-/** The ability a member battles with: the Mega's own, else the build's, else slot 0 (spec 5.2). */
+/** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */
 fun battleAbility(slot: TeamSlot, form: Species): String? =
-    if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
+    if (form.isMega) form.abilities.slot0 else slot.ability ?: abilityIds(form).singleOrNull()
 
 /** Member facts for a filled slot whose species is in the data, else null. */
 fun memberFacts(data: GameData, slot: TeamSlot): Member? {

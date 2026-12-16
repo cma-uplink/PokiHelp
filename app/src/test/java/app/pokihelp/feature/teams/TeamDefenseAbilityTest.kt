@@ -84,10 +84,8 @@ class TeamDefenseAbilityTest {
         assertEquals(emptyList<Pair<String, String>>(), missing)
     }
 
-    @Test fun immunityNoteNamesTheAbilities() {
+    @Test fun theSentenceNamesTheAbility() {
         val cov = teamDefense(chart, listOf(Defender(listOf("Dragon", "Ground"), ability("levitate")), Defender(listOf("Water"), ability("voltabsorb"))))
-        assertEquals("Immune by ability: Electric (Volt Absorb), Ground (Levitate)", abilityImmunityNote(cov))
         assertEquals("Ground: 1 immune (Levitate)", coverageSentence(cov.first { it.type == "Ground" }))
-        assertNull(abilityImmunityNote(teamDefense(chart, listOf(Defender(listOf("Water"), null)))))
     }
 }

@@ -1,5 +1,12 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.calc.defaultAbility
+import app.pokihelp.feature.calc.speciesAbilities
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
+import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.pro.live.charges
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -20,7 +27,9 @@ import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
+import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.damageOf
+import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.SpeedMods
@@ -30,13 +39,36 @@ import app.pokihelp.feature.speed.orderOf
 /** A member's verdict against the threat (spec 7). Ordinal order is the sort order. */
 enum class Matchup(val label: String) { WINS("Wins"), SPEED_TIE("Speed tie"), LOSES("Loses") }
 
-/** One side's best hit. [uses]: the first use count with at least a 50% KO chance within [MAX_HITS] (spec ruling 17), else null. */
-data class Hit(val move: Move, val damage: MoveDamage, val ko: KoResult?, val uses: Int?)
+/**
+ * One side's best hit. [uses]: the first use count with at least a 50% KO chance within [MAX_HITS] (spec ruling 17), else null.
+ * [catch]: why it may not land this turn ([CHARGES_FIRST], [FAILS_IF_HIT]), in words to show with it, else null.
+ */
+data class Hit(val move: Move, val damage: MoveDamage, val ko: KoResult?, val uses: Int?, val catch: String? = null) {
+    /** Turns to that likely KO: a move that charges spends two turns on every use. */
+    val turns: Int? get() = if (catch == CHARGES_FIRST) uses?.times(2) else uses
+}
+
+/** [Hit.turns] in a duel with a foe whose best hit is [theirs]: Focus Punch moves last, so it never lands while the foe can hit its user. */
+fun Hit.turnsAgainst(theirs: Hit?): Int? = turns.takeUnless { catch == FAILS_IF_HIT && theirs != null }
+
+/** Moves that fail when their user takes damage first. */
+private val FAILS_WHEN_HIT = setOf("focuspunch")
+
+/** Also in the tracker's live calcs. */
+const val CHARGES_FIRST = "charges first"
+const val FAILS_IF_HIT = "fails if hit first"
+
+private fun catchOf(move: Move, item: String?, ability: String?, weather: Weather): String? = when {
+    charges(move, weather, item, ability) -> CHARGES_FIRST
+    move.id in FAILS_WHEN_HIT -> FAILS_IF_HIT
+    else -> null
+}
 
 /** One team member against the threat: what it deals, what it takes, Speed, and the verdict. */
 data class CounterRow(
     val species: Species, val dealt: Hit?, val taken: Hit?, val speed: Int, val threatSpeed: Int, val order: Order, val matchup: Matchup,
     val member: Side, val index: Int, // the member's calc side and its slot index in the team
+    val field: Field, // the weather and terrain the two bring
 )
 
 /** Spec ruling 16: a +nature and 32 SP on the better attacking stat (Atk on a tie), 32 Speed SP, 2 HP SP, no item (a Mega: its stone). */
@@ -47,17 +79,35 @@ fun threatSide(data: GameData, species: Species): Side {
     return Side(speciesId = species.id, nature = if (physical) Nature.ADAMANT else Nature.MODEST, sp = legalSp(data, sp), item = species.megaItem.takeIf { species.isMega }, moveId = null)
 }
 
-/** A team member as the calc sees it, as [species] (its Mega when it holds the stone). A Mega battles holding its stone. */
+/**
+ * A team member as the calc sees it, as [species] (its Mega when it holds the stone). A Mega battles holding its stone. An ability
+ * nobody chose is [assumedAbility]: never one that sets weather or terrain or changes Speed, as on the Speed tab.
+ */
 fun memberSide(data: GameData, slot: TeamSlot, species: Species): Side = Side(
     speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
     item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
-    moveId = null, intimidate = slot.ability == "intimidate", ability = slot.ability.takeUnless { species.isMega },
+    moveId = null, intimidate = slot.ability == "intimidate", ability = if (species.isMega) null else slot.ability ?: assumedAbility(species),
 )
 
-/** One move's [Hit]: a single KO program run gives both the first use with any KO chance and the first likely one. */
-private fun hitOf(move: Move, damage: MoveDamage, sitrus: Boolean): Hit {
-    val byUse = damage.koByUse(MAX_HITS, sitrus)
-    return Hit(move, damage, koResultOf(byUse), byUse.indexOfFirst { it >= 0.5 }.takeIf { it >= 0 }?.plus(1))
+/** Abilities that set the field or change Speed: they count only when chosen, or when the Pokémon has no other. */
+private val FIELD_OR_SPEED: Set<String> = WEATHER_SETTERS.keys + TERRAIN_SETTERS.keys +
+    setOf("chlorophyll", "swiftswim", "sandrush", "slushrush", "surgesurfer", "unburden", "quickfeet", "protosynthesis", "quarkdrive", "slowstart")
+
+/** The ability the calc counts while nobody chose one: its only one, else the likeliest ([defaultAbility]) that doesn't set the field or change Speed. */
+fun assumedAbility(species: Species): String = speciesAbilities(species).let { own ->
+    own.singleOrNull() ?: (listOf(defaultAbility(species)) + own).firstOrNull { it !in FIELD_OR_SPEED } ?: own.first() // every one sets the field: the calc still needs one
+}
+
+/** Why [moveId] may not land this turn when [user] uses it, or null. */
+fun moveCatch(data: GameData, user: Side, moveId: String, field: Field): String? =
+    data.movesById[moveId]?.let { catchOf(it, user.item, abilityOf(user, data.speciesById.getValue(user.speciesId)), field.weather) }
+
+/** One move's [Hit] on this [field]: a single KO program run gives both the first use with any KO chance and the first likely one. */
+fun moveHit(data: GameData, attacker: Side, moveId: String, defender: Side, field: Field): Hit {
+    val move = data.movesById.getValue(moveId)
+    val damage = damageOf(data, CalcInputs(attacker.copy(moveId = moveId), defender, field))
+    val byUse = damage.koByUse(MAX_HITS, defender.item == "sitrusberry")
+    return Hit(move, damage, koResultOf(byUse), byUse.indexOfFirst { it >= 0.5 }.takeIf { it >= 0 }?.plus(1), moveCatch(data, attacker, moveId, field))
 }
 
 /** Fewer uses wins; equal uses goes to whoever moves first; no KO at all loses. */
@@ -70,17 +120,33 @@ fun matchupOf(mine: Int?, theirs: Int?, order: Order): Matchup = when {
     else -> Matchup.LOSES
 }
 
-/** [attacker]'s best move into [defender] (see [strongestHit]), through the calc's own damage path; null when none hits. */
-fun bestHit(data: GameData, attacker: Side, moveIds: List<String>, defender: Side, doubles: Boolean): Hit? {
-    val sitrus = defender.item == "sitrusberry"
-    return strongestHit(moveIds.map { id ->
-        hitOf(data.movesById.getValue(id), damageOf(data, CalcInputs(attacker.copy(moveId = id), defender, Field(doubles = doubles))), sitrus)
-    })
+/** [attacker]'s best move into [defender] (see [strongestHit]), through the calc's own damage path and in [broughtField]; null when none hits. */
+fun bestHit(data: GameData, attacker: Side, moveIds: List<String>, defender: Side, doubles: Boolean): Hit? =
+    broughtField(data, attacker, defender, doubles).let { f -> strongestHit(moveIds.map { moveHit(data, attacker, it, defender, f) }) }
+
+/**
+ * The weather and terrain two Pokémon bring by being there: Mega Charizard Y never attacks without its sun. With a setter on each
+ * side the last one to act keeps it: a Mega evolves after both are out, else the slower one.
+ */
+fun broughtField(data: GameData, a: Side, b: Side, doubles: Boolean): Field {
+    val plain = Field(doubles = doubles)
+    fun species(s: Side) = data.speciesById.getValue(s.speciesId)
+    val setters = listOf(a, b).filter { s -> abilityOf(s, species(s)).let { it in WEATHER_SETTERS || it in TERRAIN_SETTERS } }
+    if (setters.isEmpty()) return plain
+    val lastFirst = setters.sortedWith(compareBy({ !species(it).isMega }, { sideSpeed(data, CalcInputs(a, b, plain), it, false) }, { it.speciesId })).map { abilityOf(it, species(it)) }
+    return plain.copy(
+        weather = lastFirst.firstNotNullOfOrNull(WEATHER_SETTERS::get) ?: Weather.NONE, terrain = lastFirst.firstNotNullOfOrNull(TERRAIN_SETTERS::get) ?: Terrain.NONE,
+    )
 }
 
-/** The fewest uses to a likely KO, then the highest max damage; a move with no likely KO ranks after every one with. Null when none hits. */
-fun strongestHit(hits: List<Hit>): Hit? =
-    hits.filter { it.damage.effectiveness > 0.0 }.minWithOrNull(compareBy<Hit>({ it.uses ?: Int.MAX_VALUE }, { -it.damage.max }))
+/**
+ * The fewest [Hit.turns] to a likely KO, then a hit that lands at once, then the highest max damage; a move with no likely KO ranks
+ * after every one with, and Focus Punch after them all. Null when none hits.
+ */
+fun strongestHit(hits: List<Hit>): Hit? = hits.filter { it.damage.effectiveness > 0.0 }.minWithOrNull(STRONGEST)
+
+/** [strongestHit]'s order, best first. */
+val STRONGEST: Comparator<Hit> = compareBy({ it.catch == FAILS_IF_HIT }, { it.turns ?: Int.MAX_VALUE }, { it.catch != null }, { -it.damage.max })
 
 private fun supportedMoves(data: GameData, species: Species): Set<String> =
     moveOptions(data, species).filter { it.supported }.mapTo(LinkedHashSet()) { it.move.id }
@@ -130,9 +196,9 @@ fun countersAgainst(data: GameData, slots: List<TeamSlot>, threat: Threat, doubl
         val taken = bestHit(data, t, threat.moves, member, doubles)
         val speed = effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf"))
         val order = orderOf(speed, threat.speed, reversed = false)
-        CounterRow(species, dealt, taken, speed, threat.speed, order, matchupOf(dealt?.uses, taken?.uses, order), member, i)
+        CounterRow(species, dealt, taken, speed, threat.speed, order, matchupOf(dealt?.turnsAgainst(taken), taken?.turnsAgainst(dealt), order), member, i, broughtField(data, member, t, doubles))
     }.sortedWith(
-        compareBy<CounterRow>({ it.matchup.ordinal }, { it.dealt?.uses ?: Int.MAX_VALUE }, { -(it.taken?.uses ?: Int.MAX_VALUE) }, { -it.speed }),
+        compareBy<CounterRow>({ it.matchup.ordinal }, { it.dealt?.turns ?: Int.MAX_VALUE }, { -(it.taken?.turns ?: Int.MAX_VALUE) }, { -it.speed }),
     )
 }
 
@@ -169,8 +235,8 @@ fun prefillBuild(data: GameData, id: String, format: UsageFormat?): Pair<TeamSlo
  * The full calc for a row: the threat's best move into the member, or, when the threat cannot hit it, the member's best move into
  * the threat. Null when neither side hits.
  */
-fun calcInputsFor(row: CounterRow, threat: Side, doubles: Boolean): CalcInputs? = when {
-    row.taken != null -> CalcInputs(threat.copy(moveId = row.taken.move.id), row.member, Field(doubles = doubles))
-    row.dealt != null -> CalcInputs(row.member.copy(moveId = row.dealt.move.id), threat, Field(doubles = doubles))
+fun calcInputsFor(row: CounterRow, threat: Side): CalcInputs? = when {
+    row.taken != null -> CalcInputs(threat.copy(moveId = row.taken.move.id), row.member, row.field)
+    row.dealt != null -> CalcInputs(row.member.copy(moveId = row.dealt.move.id), threat, row.field)
     else -> null
 }

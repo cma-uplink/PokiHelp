@@ -137,7 +137,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         item {
             HonestyNote(
                 "Each threat uses its most used item, ability and moves with its most common spread (or top 3, weighted by use). " +
-                    "Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts.",
+                    "Unusual sets are not covered. Speed is without Trick Room, Tailwind or stat changes; Choice Scarf counts. Weather and terrain that either Pokémon's ability sets are counted.",
             )
         }
     }
@@ -156,7 +156,7 @@ private fun movesLine(data: GameData, slot: TeamSlot, fromCalc: Boolean): String
 private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val species = data.speciesById[row.threat.slot.speciesId]
     val cell: CalcCell? = if (theirs) row.theirHit else row.myHit
-    val move = cell?.let { data.movesById[it.moveId]?.name ?: it.moveId }
+    val move = cell?.let { (data.movesById[it.moveId]?.name ?: it.moveId) + it.catch?.let { c -> ", $c" }.orEmpty() }
     val spoken = buildString {
         append("${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
         append(if (cell == null) "No damaging move. " else "$move, ${formatRange(cell.minPercent, cell.maxPercent)}, ${cell.badge}. ")

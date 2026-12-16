@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.calc.sideSpeed
+import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
@@ -131,6 +133,8 @@ val COUNTERS_HELP = HelpTopic(
     listOf(
         "Pick a threat. Its build starts as its most used real set: item, ability, nature, SP and moves. Change any part.",
         "Each of your Pokémon gets a verdict: the threat's best hit on it, its best hit back, and who moves first.",
+        "The best hit is the one that gets the KO in the fewest turns. A move that charges first takes two turns each time, unless the weather or an ability like Mega Sol skips that. Focus Punch only counts when the other side can't hit.",
+        "Each verdict counts only the weather and terrain these two set, never a teammate's. Priority moves, Speed abilities and the HP left after the first hit count, as on the team page.",
         "Compare 2 items runs every verdict again with a second item, side by side. Tap a Pokémon for the full calc.",
     ),
     "Garchomp with Choice Scarf: Weavile survives Earthquake 45.2–53.6% · 2HKO, OHKOs back with Triple Axel, and is slower.",
@@ -193,10 +197,10 @@ fun buildCounterState(
     val quick = choice.quick.mapNotNull { prefillBuild(data, it, format)?.first }
     val all = teams + listOfNotNull(Team(QUICK_TEAM_ID, "Quick team", quick).takeIf { quick.isNotEmpty() })
     val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull()
-    val rows = if (threat != null && team != null) countersAgainst(data, team.slots, threat, doubles, checkCancel) else emptyList()
+    val rows = if (threat != null && team != null) judged(data, team.slots, threat, doubles, countersAgainst(data, team.slots, threat, doubles, checkCancel)) else emptyList()
     val threatB = if (choice.compare && build != null && team != null) threatOf(data, build.copy(item = itemB)) else null
     val rowsB = if (threatB != null && team != null) {
-        val byIndex = countersAgainst(data, team.slots, threatB, doubles, checkCancel).associateBy { it.index }
+        val byIndex = judged(data, team.slots, threatB, doubles, countersAgainst(data, team.slots, threatB, doubles, checkCancel)).associateBy { it.index }
         rows.map { byIndex[it.index] }
     } else emptyList()
     return CounterUiState(
@@ -223,6 +227,9 @@ fun koWords(ko: KoResult?, uses: Int?): String {
     return listOfNotNull(badgeText(ko), likely).joinToString(" · ")
 }
 
+/** " · charges first": the hit's catch, after its numbers. */
+private fun catchWords(h: Hit) = h.catch?.let { " · $it" }.orEmpty()
+
 /** The threat's best hit on a member: "Survives Heat Wave 62.1–73.4% · 2HKO", "May fall to ... · 37.5% OHKO", "Falls to ... · OHKO". */
 fun takenVerdict(h: Hit?): String {
     if (h == null) return "Takes no damage"
@@ -232,7 +239,7 @@ fun takenVerdict(h: Hit?): String {
         ko?.hits == 1 && ko.chance >= SURE_KO -> "Falls to $hit · OHKO"
         ko?.hits == 1 -> "May fall to $hit · ${koWords(ko, h.uses)}"
         else -> "Survives $hit · ${koWords(ko, h.uses)}"
-    }
+    } + catchWords(h)
 }
 
 /** A member's best hit back: "OHKOs back with Rock Slide 104.0–123.0%", "2HKOs back with ...", "Hits back with ... · 87.5% OHKO". */
@@ -240,8 +247,8 @@ fun dealtVerdict(h: Hit?): String {
     if (h == null) return "No damaging move it can use"
     val hit = "${h.move.name} ${formatRange(h.damage.minPercent, h.damage.maxPercent)}"
     val ko = h.ko
-    return if (ko != null && ko.chance >= SURE_KO) "${if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"}s back with $hit"
-    else "Hits back with $hit · ${koWords(ko, h.uses)}"
+    return (if (ko != null && ko.chance >= SURE_KO) "${if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"}s back with $hit"
+    else "Hits back with $hit · ${koWords(ko, h.uses)}") + catchWords(h)
 }
 
 /** The tone of [takenVerdict]: no damage or survives is good, a chance to fall is a warning, a sure OHKO is bad. */
@@ -262,12 +269,12 @@ fun dealtTone(h: Hit?): StatusTone = when {
 }
 
 /** Neither side has a likely KO in [MAX_HITS] uses (a harmless threat included): shown as a draw, not a loss. */
-fun isDraw(r: CounterRow): Boolean = r.dealt?.uses == null && r.taken?.uses == null
+fun isDraw(r: CounterRow): Boolean = r.matchup == Matchup.LOSES && r.dealt?.uses == null && r.taken?.uses == null // never hides a win
 
 /** "Outspeeds · 152 vs 121 Speed", "Slower · 99 vs 121 Speed", "Speed tie · 121 Speed". */
 fun speedLine(r: CounterRow): String = when (r.order) {
-    Order.FIRST -> "Outspeeds · ${r.speed} vs ${r.threatSpeed} Speed"
-    Order.LAST -> "Slower · ${r.speed} vs ${r.threatSpeed} Speed"
+    Order.FIRST -> (if (r.speed <= r.threatSpeed) "Moves first with priority" else "Outspeeds") + " · ${r.speed} vs ${r.threatSpeed} Speed"
+    Order.LAST -> (if (r.speed >= r.threatSpeed) "Moves after its priority move" else "Slower") + " · ${r.speed} vs ${r.threatSpeed} Speed"
     Order.TIE -> "Speed tie · ${r.speed} Speed"
 }
 
@@ -426,8 +433,8 @@ fun CounterContent(
             val itemB = state.itemB?.let { data.itemsById[it]?.name ?: it } ?: "No item"
             state.rows.forEachIndexed { i, r ->
                 val b = state.rowsB.getOrNull(i)
-                val inputs = state.threatSide?.let { calcInputsFor(r, it, state.doubles) }
-                val inputsB = if (b != null) state.threatSideB?.let { calcInputsFor(b, it, state.doubles) } else null
+                val inputs = state.threatSide?.let { calcInputsFor(r, it) }
+                val inputsB = if (b != null) state.threatSideB?.let { calcInputsFor(b, it) } else null
                 val open: (() -> Unit)? = when {
                     state.compare && (inputs != null || inputsB != null) -> { { openChoice = inputs to inputsB } }
                     inputs != null -> { { onOpenCalc(inputs) } }
@@ -591,7 +598,7 @@ private fun SpSheet(data: GameData, sp: Stats, onChange: (Stats) -> Unit, onDism
 /** One member's verdict: the threat's hit on it, its hit back, Speed; with Compare, the same for item A and item B side by side. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, itemA: String, itemB: String, onOpen: (() -> Unit)?) {
+internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, itemA: String, itemB: String, onOpen: (() -> Unit)?) {
     // The label wins over the card's own unlabelled click action when the semantics merge.
     PixelCard(Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -658,3 +665,19 @@ private fun MatchupTag(r: CounterRow) = when {
     r.matchup == Matchup.SPEED_TIE -> StatusTag(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
     else -> StatusTag(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
 }
+
+/**
+ * [rows] judged as the Threats tab does: priority, Speed abilities and the HP left after the first hit, in the field the two bring.
+ * The tag, both hits and the Speed line all come from that one judge, so a card never says "Wins" above "Slower" and "Falls to".
+ * Wins first.
+ */
+internal fun judged(data: GameData, slots: List<TeamSlot>, threat: Threat, doubles: Boolean, rows: List<CounterRow>): List<CounterRow> = rows.map { r ->
+    val me = threatOf(data, slots[r.index]) ?: return@map r
+    val field = broughtField(data, me.side, threat.side, doubles)
+    val j = judge(data, me, threat, field)
+    val inputs = CalcInputs(me.side, threat.side, field)
+    r.copy(
+        dealt = j.mine, taken = j.theirs, order = j.bout.order, matchup = j.bout.matchup, field = field,
+        speed = sideSpeed(data, inputs, me.side, false), threatSpeed = sideSpeed(data, inputs, threat.side, false),
+    )
+}.sortedBy { it.matchup.ordinal }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.art.FieldIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -108,7 +109,7 @@ internal fun AttackerCard(
         ItemPicker(state.attacker, side.item, state.items) { actions.onItem(CalcSide.ATTACKER, it) }
         AbilityPicker(state.attacker, state.allAbilities) { actions.onAbility(CalcSide.ATTACKER, it) }
         MoreConditions(side, state.attacker, CalcSide.ATTACKER, actions) {
-            state.attackerToggle?.let { SwitchRow(it, null, side.abilityOn, actions::onAbilityOn) }
+            state.attackerToggle?.let { SwitchRow(it, null, side.abilityOn, onChange = actions::onAbilityOn) }
             state.counter?.let { k -> Stepper(k.label, counterValue(side, k), { actions.onCounter(k, counterValue(side, k) + it) }, range = 0..k.max, signed = false) }
         }
     }
@@ -132,7 +133,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
         ItemPicker(state.defender, side.item, state.items) { actions.onItem(CalcSide.DEFENDER, it) }
         AbilityPicker(state.defender, state.allAbilities) { actions.onAbility(CalcSide.DEFENDER, it) }
         // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
-        if (state.defender.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, actions::onIntimidate)
+        if (state.defender.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", side.intimidate, onChange = actions::onIntimidate)
         MoreConditions(side, state.defender, CalcSide.DEFENDER, actions)
     }
 }
@@ -146,13 +147,14 @@ internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifie
 
 /** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath, never beside the word. */
 @Composable
-internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val fire = rememberFeedback()
     Column(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch) { fire(toggleFeedback(it)); onChange(it) },
         verticalArrangement = Arrangement.Center,
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            if (icon != null) FieldIcon(icon)
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             PixelSwitch(checked, null)
         }

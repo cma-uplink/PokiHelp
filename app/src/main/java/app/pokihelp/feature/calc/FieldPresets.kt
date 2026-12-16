@@ -1,5 +1,7 @@
 package app.pokihelp.feature.calc
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -9,6 +11,14 @@ enum class FieldPreset(val label: String) {
     SUN("Sun"), RAIN("Rain"), SAND("Sand"), SNOW("Snow"),
     ELECTRIC("Electric Terrain"), GRASSY("Grassy Terrain"), PSYCHIC("Psychic Terrain"), MISTY("Misty Terrain"),
     TAILWIND("Tailwind"), TRICK_ROOM("Trick Room"), SCREENS("Screens"),
+}
+
+/** The preset's glyph, shown before its word. */
+val FieldPreset.icon: ImageVector get() = when (this) {
+    FieldPreset.TAILWIND -> FieldIcons.tailwind
+    FieldPreset.TRICK_ROOM -> FieldIcons.trickRoom
+    FieldPreset.SCREENS -> FieldIcons.screens
+    else -> weatherOf(this)?.let(FieldIcons::of) ?: terrainOf(this)?.let(FieldIcons::of) ?: FieldIcons.screens
 }
 
 private fun weatherOf(p: FieldPreset): Weather? = when (p) {

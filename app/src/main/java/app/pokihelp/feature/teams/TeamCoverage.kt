@@ -5,6 +5,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
+import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.multiplier
 
 /**
@@ -23,13 +24,12 @@ data class Defender(val types: List<String>, val ability: Ability?)
 
 /**
  * The filled slots as [Defender]s. A member holding its Mega Stone is the Mega, with the Mega's types and ability; otherwise
- * its chosen ability, or its species' first ability when none is chosen.
+ * its chosen ability, or none when that choice is still open (see [battleAbility]).
  */
 fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot) ?: return@mapNotNull null
-    val id = if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
     // Missing from the data: a title-cased id ("Voltabsorb") rather than the raw id.
-    Defender(form.types, data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, ""))
+    Defender(form.types, battleAbility(slot, form)?.let { id -> data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, "") })
 }
 
 /**
@@ -72,31 +72,6 @@ fun countWords(cov: TypeCoverage): List<String> = listOfNotNull(
     cov.immune.takeIf { it > 0 }?.let { "$it immune" },
 ).ifEmpty { listOf("Neutral") }
 
-/** One line at the top of the weaknesses card: the biggest risk, "No weak spots.", or a prompt when the team is empty. */
-fun defenseSummary(list: List<TypeCoverage>): String {
-    if (list.all { it.neutral }) return "Add Pokémon to see the summary."
-    val top = sortedForGrid(list).first()
-    if (top.net <= 0) return "No weak spots."
-    val w = countWords(top)
-    return "Biggest risk: ${top.type}, " + (if (w.size == 1) w[0] else w.dropLast(1).joinToString(", ") + " and " + w.last()) + "."
-}
-
-/** The weaknesses card's sections, each in the order of the list they came from. */
-data class DefenseGroups(val weakTo: List<TypeCoverage>, val even: List<TypeCoverage>, val resisted: List<TypeCoverage>, val neutral: List<TypeCoverage>)
-
-/** Weak to: weak > answers. Even: weak == answers > 0. Resisted: answers > weak. Neutral: no counts at all. */
-fun defenseGroups(list: List<TypeCoverage>) = DefenseGroups(
-    weakTo = list.filter { it.net > 0 },
-    even = list.filter { it.net == 0 && !it.neutral },
-    resisted = list.filter { it.net < 0 },
-    neutral = list.filter { it.neutral },
-)
-
 /** "Ground: 1 immune (Levitate)": the counts, and the abilities behind any immunity. */
 fun coverageSentence(cov: TypeCoverage): String =
     "${cov.type}: ${countWords(cov).joinToString(", ")}" + if (cov.immuneBy.isEmpty()) "" else " (${cov.immuneBy.joinToString(", ")})"
-
-/** "Immune by ability: Electric (Volt Absorb), Ground (Levitate)" in type order, or null when no ability gives an immunity. */
-fun abilityImmunityNote(list: List<TypeCoverage>): String? =
-    list.filter { it.immuneBy.isNotEmpty() }.sortedBy { ALL_TYPES.indexOf(it.type) }.takeIf { it.isNotEmpty() }
-        ?.joinToString(", ", prefix = "Immune by ability: ") { "${it.type} (${it.immuneBy.joinToString(", ")})" }

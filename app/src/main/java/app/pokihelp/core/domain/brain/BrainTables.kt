@@ -136,3 +136,21 @@ val ADVISED_ITEMS: Set<String> = setOf(
     "choicescarf", "choiceband", "choicespecs", "lifeorb", "expertbelt", "focussash", "assaultvest", "sitrusberry", "leftovers",
     "rockyhelmet", "lightclay", "terrainextender", "weaknesspolicy", "lumberry", "mentalherb", "muscleband", "wiseglasses", "lightball",
 ) + WEATHER_ROCKS.keys + TERRAIN_SEEDS.keys + RESIST_BERRY.values + TYPE_BOOSTERS.keys
+
+/*
+ * More roles for the team page's "What your team brings". The grade doesn't count these.
+ */
+
+/** Moves that bring in a teammate: [PIVOT_MOVES] and the ones that don't attack. */
+val SWITCH_MOVES = PIVOT_MOVES + setOf("chillyreception", "shedtail") // Baton Pass is left out: a slow pass, not a pivot
+/** Sure Speed drops besides [SPEED_CONTROL]'s. */
+val MORE_SPEED_DROPS = setOf("pounce", "drumbeating", "mudshot", "syrupbomb", "stringshot", "cottonspore")
+val HEAL_MOVES = setOf(
+    "recover", "roost", "softboiled", "slackoff", "milkdrink", "synthesis", "moonlight", "morningsun", "strengthsap", "wish", "healbell",
+)
+/** These need a partner: Doubles only. */
+val ALLY_MOVES = setOf("helpinghand", "healpulse", "lifedew", "pollenpuff", "coaching", "decorate", "wideguard", "quickguard", "allyswitch")
+/** Status moves and Snarl that weaken or stop a foe. */
+val DISRUPT_MOVES = TAUNT_MOVES + setOf("disable", "willowisp", "spore", "sleeppowder", "hypnosis", "yawn", "snarl", "haze")
+/** Abilities that help the partner: Doubles only. */
+val ALLY_ABILITIES = setOf("hospitality", "friendguard", "healer", "armortail", "queenlymajesty", "aromaveil", "sweetveil")
