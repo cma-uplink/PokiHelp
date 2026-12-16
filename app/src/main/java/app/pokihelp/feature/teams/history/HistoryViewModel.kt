@@ -55,10 +55,12 @@ class HistoryViewModel(
     teams: Flow<TeamsState>,
     pending: Flow<Map<String, Team>>,
     private val history: TeamHistoryStore,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     private val apply: (Team) -> Unit, // TeamEditBus.apply: saved, and applied by an open editor
 ) : ViewModel() {
     val state: StateFlow<HistoryUi?> = combine(teams, pending, history.versions(teamId)) { s, p, h -> buildHistoryUi(data, teamId, s, p, h) }
-        .flowOn(Dispatchers.Default)
+        .flowOn(work)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -110,9 +112,11 @@ fun buildDiffUi(data: GameData, teamId: String, a: String, b: String, s: TeamsSt
 class TeamDiffViewModel(
     data: GameData, teamId: String, a: String, b: String,
     teams: Flow<TeamsState>, pending: Flow<Map<String, Team>>, history: TeamHistoryStore, brains: Flow<TeamBrain>,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     val state: StateFlow<DiffUi?> = combine(teams, pending, history.versions(teamId)) { s, p, h -> buildDiffUi(data, teamId, a, b, s, p, h) }
-        .flowOn(Dispatchers.Default)
+        .flowOn(work)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** "Score 61 → 68" and why; null until computed, and stays null when the brain fails (the diff still shows). */
@@ -120,7 +124,7 @@ class TeamDiffViewModel(
         .distinctUntilChanged()
         .mapLatest { t ->
             t?.let { (x, y, brain) ->
-                withContext(Dispatchers.Default) {
+                withContext(work) {
                     val before = brain.score(x)
                     ensureActive()
                     val after = brain.score(y)

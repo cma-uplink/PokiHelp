@@ -29,7 +29,7 @@ class TeamBackupFlowTest {
     @Before fun setUp() = Dispatchers.setMain(Dispatchers.Unconfined)
     @After fun tearDown() = releaseMain()
 
-    private fun vm(store: TeamsStore, saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default))) = TeamsViewModel(RealData.data, store, saver)
+    private fun vm(store: TeamsStore, saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default))) = TeamsViewModel(RealData.data, store, saver, work = Dispatchers.Unconfined)
 
     @Test fun backupThenRestoreOnAnotherPhone() = runBlocking<Unit> {
         val ds = MemoryPrefsStore()
@@ -38,7 +38,7 @@ class TeamBackupFlowTest {
         val b = vm(phone).backupJson()
         assertEquals(1, b.unreadable)
 
-        val other = TeamsStore(FlakyStore())
+        val other = TeamsStore(FlakyStore(), io = Dispatchers.Unconfined)
         other.update { listOf(Team("mine", "Mine")) }
         val vm = vm(other)
         vm.restoreBackup(b.json)
@@ -65,16 +65,16 @@ class TeamBackupFlowTest {
     }
 
     @Test fun myPokemonTravelWithTheBackup() = runBlocking<Unit> {
-        val mine = CollectionStore(MemoryPrefsStore())
+        val mine = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         mine.update { listOf(OwnedEntry("garchomp", addedAt = 1), OwnedEntry("pelipper", addedAt = 2)) }
-        val phone = TeamsStore(MemoryPrefsStore())
+        val phone = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         phone.update { listOf(Team("a", "Rain")) }
-        val b = TeamsViewModel(RealData.data, phone, TeamSaver(phone, CoroutineScope(Dispatchers.Default)), mine).backupJson()
+        val b = TeamsViewModel(RealData.data, phone, TeamSaver(phone, CoroutineScope(Dispatchers.Default)), mine, work = Dispatchers.Unconfined).backupJson()
 
-        val theirs = CollectionStore(MemoryPrefsStore())
+        val theirs = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         theirs.update { listOf(OwnedEntry("garchomp", addedAt = 7)) }
-        val other = TeamsStore(MemoryPrefsStore())
-        val vm = TeamsViewModel(RealData.data, other, TeamSaver(other, CoroutineScope(Dispatchers.Default)), theirs)
+        val other = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        val vm = TeamsViewModel(RealData.data, other, TeamSaver(other, CoroutineScope(Dispatchers.Default)), theirs, work = Dispatchers.Unconfined)
         vm.restoreBackup(b.json)
         assertEquals("Restored 1 team. Added 1 Pokémon to My Pokémon.", withTimeout(5_000) { vm.messages.first() })
         assertEquals(listOf(OwnedEntry("garchomp", addedAt = 7), OwnedEntry("pelipper", addedAt = 2)), theirs.state.first().entries)

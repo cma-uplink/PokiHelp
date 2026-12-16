@@ -64,6 +64,8 @@ interface PlannerActions {
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlannerViewModel(
     private val data: GameData, teams: Flow<List<Team>>, private val brains: Flow<TeamBrain>, teamId: String?, metaIndex: Int?,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), PlannerActions {
     val roster: List<Species> by lazy { teamRoster(data) }
     private val chosen = MutableStateFlow(teamId)
@@ -88,7 +90,7 @@ class PlannerViewModel(
                 else -> {
                     val index = opp.indices.filter { opp[it].speciesId != null }
                     try {
-                        val plan = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
+                        val plan = withContext(work) { brain.bringFour(sixSlots(team.slots), index.map(opp::get)) { ensureActive() } }
                         base.copy(plan = plan, opponentIndex = index)
                     } catch (e: CancellationException) {
                         throw e

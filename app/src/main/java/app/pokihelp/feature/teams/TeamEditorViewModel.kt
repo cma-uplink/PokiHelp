@@ -163,6 +163,8 @@ class TeamEditorViewModel(
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
     private val appScope: CoroutineScope? = null, // outlives the page, for the delete; null: the page's own
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), TeamEditorActions {
     private val undo = TeamUndo()
     val canUndo: StateFlow<Boolean> = undo.canUndo
@@ -187,9 +189,9 @@ class TeamEditorViewModel(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
             combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
                 (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)).withEdits(edits) }
-            }.flowOn(Dispatchers.Default), // the sample list may be read from a file
+            }.flowOn(work), // the sample list may be read from a file
             // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
-            brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(Dispatchers.Default),
+            brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(work),
             _pair,
         ) { slots, (doubles, foes), (brain, pending), pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, pending) }.distinctUntilChanged(),
         _tab,

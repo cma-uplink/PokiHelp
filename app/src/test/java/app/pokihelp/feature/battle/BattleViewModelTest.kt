@@ -47,14 +47,14 @@ class BattleViewModelTest {
     }
 
     @Test fun aFailingBrainShowsUnavailable() = runTest {
-        val planner = PlannerViewModel(data, teams, MutableStateFlow(broken()), "a", 1)
+        val planner = PlannerViewModel(data, teams, MutableStateFlow(broken()), "a", 1, work = Dispatchers.Unconfined)
         assertEquals(app.pokihelp.feature.teams.brainui.UNAVAILABLE, planner.until { it.loadedSample == 1 && it.message != PICK_THEIRS }.message)
-        val meta = MetaCheckViewModel(teams, MutableStateFlow(broken()), "a")
+        val meta = MetaCheckViewModel(teams, MutableStateFlow(broken()), "a", work = Dispatchers.Unconfined)
         assertEquals(app.pokihelp.feature.teams.brainui.UNAVAILABLE, meta.until { true }.message)
     }
 
     @Test fun plannerAsksForOpponentsThenPlansAndFollowsEdits() = runTest {
-        val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), "a", null)
+        val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), "a", null, work = Dispatchers.Unconfined)
         assertEquals(PICK_THEIRS, vm.until { true }.message)
         vm.onOpponent(1, "garchomp")
         val s = vm.until { it.plan != null }
@@ -72,13 +72,13 @@ class BattleViewModelTest {
     }
 
     @Test fun plannerLoadsSamplesAndTheRoutePreset() = runTest {
-        val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), null, 2)
+        val vm = PlannerViewModel(data, teams, MutableStateFlow(brain()), null, 2, work = Dispatchers.Unconfined)
         val preset = vm.until { it.loadedSample == 2 }
         assertEquals(sixSlots(meta[2].slots), preset.opponents)
         assertEquals("first team when none is given", "a", preset.team!!.id)
         vm.onLoadSample(4)
         assertEquals(sixSlots(meta[4].slots), vm.until { it.loadedSample == 4 }.opponents)
-        val ignored = PlannerViewModel(data, teams, MutableStateFlow(brain()), "gone", 42)
+        val ignored = PlannerViewModel(data, teams, MutableStateFlow(brain()), "gone", 42, work = Dispatchers.Unconfined)
         val s = ignored.until { true }
         assertEquals(-1, s.loadedSample)
         assertTrue(s.opponents.all { it.speciesId == null })
@@ -87,7 +87,7 @@ class BattleViewModelTest {
 
     @Test fun plannerNeedsEnoughMembersAndRecomputesOnFormatChange() = runTest {
         val brains = MutableStateFlow(brain())
-        val vm = PlannerViewModel(data, teams, brains, "b", 0)
+        val vm = PlannerViewModel(data, teams, brains, "b", 0, work = Dispatchers.Unconfined)
         assertEquals("Add at least 4 Pokémon to your team.", vm.until { it.loadedSample == 0 }.message)
         brains.value = brain(doubles = false) // Singles: three is enough
         val singles = vm.until { it.plan != null }
@@ -98,19 +98,19 @@ class BattleViewModelTest {
     }
 
     @Test fun plannerWithNoTeams() = runTest {
-        val s = PlannerViewModel(data, MutableStateFlow(emptyList()), MutableStateFlow(brain()), null, null).until { true }
+        val s = PlannerViewModel(data, MutableStateFlow(emptyList()), MutableStateFlow(brain()), null, null, work = Dispatchers.Unconfined).until { true }
         assertNull(s.team); assertNull(s.message); assertNull(s.plan)
     }
 
     @Test fun metaCheckStates() = runTest {
-        val ok = MetaCheckViewModel(teams, MutableStateFlow(brain()), "a").until { true }
+        val ok = MetaCheckViewModel(teams, MutableStateFlow(brain()), "a", work = Dispatchers.Unconfined).until { true }
         assertEquals(meta.size, ok.matchups.size)
         assertEquals("0 good, 6 even, 0 bad", ok.summary)
         assertNull(ok.message)
-        assertEquals(TEAM_NOT_FOUND, MetaCheckViewModel(teams, MutableStateFlow(brain()), "gone").until { true }.message)
-        assertEquals(NO_SAMPLES, MetaCheckViewModel(teams, MutableStateFlow(brain(metaTeams = emptyList())), "a").until { true }.message)
+        assertEquals(TEAM_NOT_FOUND, MetaCheckViewModel(teams, MutableStateFlow(brain()), "gone", work = Dispatchers.Unconfined).until { true }.message)
+        assertEquals(NO_SAMPLES, MetaCheckViewModel(teams, MutableStateFlow(brain(metaTeams = emptyList())), "a", work = Dispatchers.Unconfined).until { true }.message)
         val brains = MutableStateFlow(brain())
-        val vm = MetaCheckViewModel(teams, brains, "b")
+        val vm = MetaCheckViewModel(teams, brains, "b", work = Dispatchers.Unconfined)
         assertEquals("Add at least 4 Pokémon to your team.", vm.until { true }.message)
         brains.value = brain(doubles = false)
         assertEquals(meta.size, vm.until { it.message == null }.matchups.size)

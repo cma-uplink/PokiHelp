@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.pro
 
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -86,7 +87,7 @@ val Context.matchesDataStore: DataStore<Prefs> by preferencesDataStore(name = "m
 
 /** TeamsStore pattern: key "matches_json", each entry decoded on its own, unreadable kept, never written after a failed read.
  *  Newest first. Adding past MAX_MATCHES drops the oldest readable entries. */
-class MatchLogStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+class MatchLogStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default) {
     private val key = stringPreferencesKey("matches_json")
 
     private class Decoded(val matches: List<MatchRecord>, val raw: List<JsonElement>)
@@ -96,7 +97,7 @@ class MatchLogStore(private val store: DataStore<Prefs>, private val file: Store
         // Never a corruption handler that resets: it would wipe every match. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(MatchLogState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
-        .flowOn(Dispatchers.Default) // up to 3,000 entries decode per change: off the main thread
+        .flowOn(io) // up to 3,000 entries decode per change: off the main thread
 
     /**
      * Applies [change] to the readable matches and saves, newest first, capped; unreadable entries are written back after them.
