@@ -5,6 +5,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.core.domain.TypeChart
+import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.multiplier
 
 /**
@@ -23,13 +24,12 @@ data class Defender(val types: List<String>, val ability: Ability?)
 
 /**
  * The filled slots as [Defender]s. A member holding its Mega Stone is the Mega, with the Mega's types and ability; otherwise
- * its chosen ability, or its species' first ability when none is chosen.
+ * its chosen ability, or none when that choice is still open (see [battleAbility]).
  */
 fun teamDefenders(data: GameData, slots: List<TeamSlot>): List<Defender> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot) ?: return@mapNotNull null
-    val id = if (form.isMega) form.abilities.slot0 else slot.ability ?: form.abilities.slot0
     // Missing from the data: a title-cased id ("Voltabsorb") rather than the raw id.
-    Defender(form.types, data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, ""))
+    Defender(form.types, battleAbility(slot, form)?.let { id -> data.abilitiesById[id] ?: Ability(id, id.replaceFirstChar { it.uppercase() }, "") })
 }
 
 /**
