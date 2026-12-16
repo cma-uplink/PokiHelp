@@ -26,7 +26,7 @@ fun withTheseOrder(file: TeamListFile, regulation: String, partial: Collection<S
         else -> "at least ${u.shared} of your ${mine.size} Pokémon"
     }
     return TournamentOrder(
-        u.species.associate { it.speciesId to PickNumber(percent(it.share), Reason("teams", "${it.teams} of ${teamCount(u.teams)}")) },
+        u.species.associate { it.speciesId to PickNumber(percent(it.share), listOf(Reason("teams", "${it.teams} of ${teamCount(u.teams)}"))) },
         if (u.teams == 0) "No tournament team has any of your Pokémon." else "Counted from ${teamCount(u.teams)} with $whose.", u.fewTeams,
     )
 }
@@ -45,7 +45,7 @@ fun winRateOrder(stats: TeamListStats): TournamentOrder {
     return TournamentOrder(
         rated.associate { (id, rate, w) ->
             val against = average?.let { averageText(rate, it) + ", " }.orEmpty()
-            id to PickNumber(percent(rate), Reason("rate", against + teamCount(w.teams)))
+            id to PickNumber(percent(rate), listOf(Reason("rate", against + teamCount(w.teams))))
         },
         "Counted from ${teamCount(stats.usage.teams)}." + average?.let { " They win ${percent(it)} on average, because some matches count as a loss for both players." }.orEmpty(),
     )

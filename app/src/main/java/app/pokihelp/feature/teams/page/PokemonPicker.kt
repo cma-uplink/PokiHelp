@@ -41,6 +41,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TeamListFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -151,6 +152,7 @@ internal fun PokemonPicker(
     val hidden = if (order == PickSort.WIN_RATE && counted != null && !unrated) found.count { it.id !in numbers } else 0
     val rows = if (hidden > 0) found.filter { it.id in numbers } else found
 
+    val reasonsShown = if (LocalNarrowWindow.current) 1 else 2 // a row stays three short lines on a small phone
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
@@ -187,7 +189,7 @@ internal fun PokemonPicker(
                 val n = numbers[s.id]
                 PokemonListRow(
                     s.num, s.name, s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
-                    note = n?.note?.let { { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
+                    note = n?.notes?.takeIf { it.isNotEmpty() }?.let { r -> { r.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
                 )
                 DashedDivider()
             }
@@ -254,7 +256,7 @@ private fun SourceNote(source: String, note: String) {
 @Composable
 private fun FitsInfo(fits: Load<*>) = InfoText(
     when (fits) {
-        is Load.Ready -> "Points your grade gains, with a typical set or your own from My Pokémon."
+        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Every extra shared weakness counts."
         Load.Failed -> "$UNAVAILABLE Sorted by number."
         else -> "Working out who fits your team. Sorted by number until then."
     },

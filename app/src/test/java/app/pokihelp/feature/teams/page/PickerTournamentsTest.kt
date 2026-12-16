@@ -22,7 +22,7 @@ class PickerTournamentsTest {
         assertFalse(o.few)
         assertEquals(listOf("c", "d"), o.numbers.keys.take(2))
         assertEquals("75.0%", o.numbers.getValue("c").value)
-        assertEquals("9 of 12 teams", o.numbers.getValue("c").note?.text)
+        assertEquals("9 of 12 teams", o.numbers.getValue("c").notes.single().text)
         assertEquals("Counted from 12 teams with at least 2 of your 3 Pokémon.", withTheseOrder(f, reg, listOf("a", "c", "d"))!!.basis)
     }
 
@@ -40,9 +40,9 @@ class PickerTournamentsTest {
         val f = teamListFile(List(25) { Row(six("a"), 4, 1) } + List(25) { Row(six("b"), 1, 4) } + List(5) { Row(six("c"), 1, 1) })
         val o = winRateOrder(teamListStats(f, reg))
         assertEquals(listOf("a", "b"), o.numbers.keys.toList())
-        assertEquals(PickNumber("80.0%", o.numbers.getValue("a").note), o.numbers.getValue("a"))
-        assertEquals("30.0 above average, 25 teams", o.numbers.getValue("a").note?.text)
-        assertEquals("30.0 below average, 25 teams", o.numbers.getValue("b").note?.text)
+        assertEquals(PickNumber("80.0%", o.numbers.getValue("a").notes), o.numbers.getValue("a"))
+        assertEquals("30.0 above average, 25 teams", o.numbers.getValue("a").notes.single().text)
+        assertEquals("30.0 below average, 25 teams", o.numbers.getValue("b").notes.single().text)
         assertTrue(o.basis.startsWith("Counted from 55 teams. They win 50.0% on average"))
         assertTrue(winRateOrder(teamListStats(null, reg)).numbers.isEmpty())
     }
