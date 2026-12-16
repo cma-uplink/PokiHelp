@@ -77,8 +77,8 @@ import app.pokihelp.feature.teams.share.ShareIcons
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
-/** A part of a Pokémon the sheet can open at: its picker shows at once. */
-enum class SheetField { ITEM, NATURE, MOVES }
+/** A part of a Pokémon the sheet can open at: its picker shows at once, or its card comes into view. */
+enum class SheetField(val label: String) { ABILITY("Ability"), ITEM("Item"), NATURE("Nature"), MOVES("Moves"), STAT_POINTS("Stat Points") }
 
 private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
 
