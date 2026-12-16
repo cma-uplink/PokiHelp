@@ -52,7 +52,7 @@ The picker for a slot sorts by:
 - **Win rate**: from the same tournament results, hidden under 20 teams or 100 matches, with both numbers shown, and compared with the average of all teams (which is not 50%).
 Owned Pokémon carry a mark and a "My Pokémon" filter; type, move and ability filters are there too. Nothing is hidden without a "Show all".
 
-Usage and win rate never drive advice. Fits my team, Fix it and Best 6 use what the team needs.
+Usage and win rate never drive advice. Fits my team, Fix it and Best 6 use what the team needs. **Exception (coordinator ruling, 2026-12-16):** in the picker's Fits my team order only, ladder usage may move a Pokémon that already fills a need ahead of rarer ones, by at most half its own points; the number shown never includes usage.
 
 **Data:** the pipeline already downloads the full standings of each tournament and keeps only the top 8. Add one compact file with the team lists of those same tournaments: six species ids, wins, losses, ties. No player names, ids or links, and all teams in one pool, so none can be traced to its tournament page by date or size. Show the source and dates.
 
