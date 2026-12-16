@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.TournamentFile
@@ -33,7 +34,7 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
 data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
 /** What the Usage tab needs from the meta files, live: the app's format and both files. */
-data class DetailMeta(val doubles: Boolean = true, val usage: UsageFile? = null, val tournaments: TournamentFile? = null)
+data class DetailMeta(val doubles: Boolean = true, val usage: UsageFile? = null, val tournaments: TournamentFile? = null, val regulations: RegulationFile? = null)
 
 /** One option and its share; [spriteId]/[type] for teammates. */
 data class ShareLine(val id: String, val label: String, val p: Double, val spriteId: String? = null, val type: String? = null)
@@ -234,7 +235,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
         UsageEntry(
             rank = m.rank, usage = m.usage, prevUsage = m.prevUsage, mover = trendOf(f, m),
             lead = m.lead, trend = m.trend, months = f.months, regChanges = f.regChanges,
-            items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name },
+            items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name ?: meta.regulations?.recordedName(id)?.let { "$it (removed)" } },
             abilities = named(m.abilities) { data.abilitiesById[it]?.name },
             moves = named(m.moves) { data.movesById[it]?.name },
             spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p) },
