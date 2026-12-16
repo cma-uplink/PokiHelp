@@ -56,6 +56,7 @@ import app.pokihelp.feature.teams.brainui.ExpandHeader
  * The turn order of the six and the foes under [switches], then each member's stat block. One of yours opens that Pokémon.
  * [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpeedTab(
     part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit, onEdit: (slot: Int) -> Unit,
@@ -68,8 +69,9 @@ internal fun SpeedTab(
     val rows = remember(part, switches) { speedOrder(part.lines, switches, part.turnOne) }
     PixelCard { Conditions(switches, part.turnOne, onSwitches) }
     PixelCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelText("Speed order", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
+        // A long source tag drops under the title instead of squeezing it to one letter a line.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
+            PixelText("Speed order", maxLines = Int.MAX_VALUE)
             UpdatingText(updating)
             StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
