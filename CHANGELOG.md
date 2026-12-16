@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Home: tapping the end of a team's name opens the team instead of moving to the next one.
+
 ## 0.13.1
 - Home starts with your team: swipe between the teams you edited last and see each one's grade and the two things most worth fixing, such as "Weak to Rock: 3 of 6" or "No answer to Garchomp". A tap opens the screen that fixes it. Below it: one row to pick up your battle, calc or Pokémon where you left off, six tools, this month's biggest movers with the newest tournament winner to copy, and your season once you log a match.
 - The daily quiz moved to Train, with the drills. It now remembers today's answer and counts the days in a row you played. Find Train in All tools, or search for "quiz" or "drill".
