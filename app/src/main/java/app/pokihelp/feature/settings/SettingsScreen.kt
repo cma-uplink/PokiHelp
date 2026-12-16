@@ -281,8 +281,8 @@ private fun AppUpdateRow(
     onCheck: () -> Unit, onUpdate: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text("App version", style = MaterialTheme.typography.bodyLarge)
-        Text(versionName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Bitto by 14bit", style = MaterialTheme.typography.bodyLarge)
+        Text("Version $versionName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!updaterEnabled) {
             Text("Updates are only available in release builds", style = MaterialTheme.typography.bodyMedium)
             return@Column
@@ -325,7 +325,7 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                 val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
                 // No browser: copy the link so it can still be pasted somewhere that opens it.
                 if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
-                    runCatching { copyText(clipboard, "14bit Arena problem report", url) }
+                    runCatching { copyText(clipboard, "Bitto problem report", url) }
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },

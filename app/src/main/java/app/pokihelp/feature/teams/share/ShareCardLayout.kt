@@ -64,7 +64,7 @@ object CardSpec {
     const val SPRITE = 192 // a 96 px gen5 sprite at 2x
     const val ICON = 64 // a 32-grid item icon at 2x
     const val ICON_GAP = 12
-    const val FOOTER = "Made with 14bit Arena"
+    const val FOOTER = "Made with Bitto"
 }
 
 /** Width in px of a text drawn in a style: the renderer passes Paint.measureText, so CJK, emoji and fallback fonts measure true. */

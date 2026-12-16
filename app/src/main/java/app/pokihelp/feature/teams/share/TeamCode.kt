@@ -9,7 +9,7 @@ import java.util.zip.DataFormatException
 import java.util.zip.Deflater
 import java.util.zip.Inflater
 
-/** Marks a 14bit Arena team code: version 1 is raw-Deflate Showdown text, base64url without padding. */
+/** Marks a Bitto team code: version 1 is raw-Deflate Showdown text, base64url without padding. */
 const val TEAM_CODE_PREFIX = "PKH1:"
 
 /** A scanned code can't make us unpack more than this (a tiny code can inflate to a huge text). */
@@ -35,7 +35,7 @@ fun encodeTeamCode(team: Team, data: GameData): String {
     }
 }
 
-/** Showdown text from a scanned code: a [TEAM_CODE_PREFIX] code unpacked, anything else as it is. Null for a broken 14bit Arena code. */
+/** Showdown text from a scanned code: a [TEAM_CODE_PREFIX] code unpacked, anything else as it is. Null for a broken Bitto code. */
 fun decodeTeamCode(code: String): String? {
     val trimmed = code.trim()
     if (!trimmed.startsWith(TEAM_CODE_PREFIX)) return trimmed

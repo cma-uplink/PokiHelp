@@ -1,8 +1,6 @@
 package app.pokihelp.core.designsystem.art
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.VectorPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -30,25 +28,6 @@ class PixelArtTest {
             assertTrue(name, hd.root.size >= 1)
             assertSame(name, hd, HdTwins.of(small))
         }
-    }
-
-    @Test fun bittoPosesAre24x24() {
-        assertEquals(10, Bitto.all.size)
-        (Bitto.all + Bitto.idleBlink + Bitto.thinkingBlink + Bitto.searchingBlink).forEach {
-            assertEquals(24f, it.viewportWidth, 0f)
-            assertEquals(24f, it.viewportHeight, 0f)
-            assertTrue(it.root.size >= 1)
-        }
-    }
-
-    @Test fun bittoPosesAreAllDifferent() {
-        fun sig(v: ImageVector) = v.root.filterIsInstance<VectorPath>().map { it.pathData }
-        val sigs = (Bitto.all + Bitto.idleBlink + Bitto.thinkingBlink + Bitto.searchingBlink).map(::sig)
-        assertEquals(sigs.size, sigs.toSet().size)
-    }
-
-    @Test fun everyPoseHasItsOwnArt() {
-        assertEquals(Bitto.all.size, BittoPose.entries.map { it.art }.toSet().size)
     }
 
     @Test fun spriteSlotSizes() {

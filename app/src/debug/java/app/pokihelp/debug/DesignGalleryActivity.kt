@@ -50,7 +50,8 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
-import app.pokihelp.core.designsystem.art.Bitto
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -257,10 +258,10 @@ private fun Art() {
         }
         Spacer(Modifier.height(8.dp))
     }
-    H("Bitto 3x")
+    H("Bitto")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("idle", "happy", "thinking", "sleeping", "error", "celebrating").zip(Bitto.all).forEach { (n, v) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { PixelImage(v, 72.dp, n); Label(n) }
+        BittoPose.entries.forEach {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }
         }
     }
     H("Silhouette + pedestals")

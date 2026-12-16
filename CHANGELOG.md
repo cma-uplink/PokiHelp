@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- 14bit Arena is now called Bitto (say BIT-oh), after the robot in the app. It is the same app: your teams, settings and backups stay as they are, updates install as before, and old backups and shared team codes still open.
+- Bitto has a new look: a sleek tournament robot with a gold scarf and a crystal 14 on his chest that glows blue, gold, red or grey with his mood. He has a new pose for every message, a new app icon (with a one-colour version for themed icons) and a new start screen.
+
 - New data behind the scenes for the coming team page: the teams from the biggest recent online tournaments, as six Pokémon and a win-loss record each (no player names, and not which tournament), refreshed every week with the tournament results.
 - New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
 ## 0.13.0

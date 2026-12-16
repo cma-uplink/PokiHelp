@@ -30,7 +30,9 @@ object Dense {
     val glyph = 16.dp
     val glyphButton = 24.dp
     val voxel = 28.dp
-    val emptyArt = 48.dp
+    /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */
+    val emptyArt = 74.dp
+    val emptyArtTight = 48.dp
     val searchHeight = 48.dp
     val topBar = 56.dp
 }
