@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New data behind the scenes for the coming team page: the teams from the biggest recent online tournaments, as six Pokémon and a win-loss record each (no player names, and not which tournament), refreshed every week with the tournament results.
 - New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.

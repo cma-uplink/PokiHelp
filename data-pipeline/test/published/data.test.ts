@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { effectProblems } from "../../src/meta/build-effects.ts";
 import { regulationProblems } from "../../src/meta/build-regulations.ts";
+import { teamListProblems } from "../../src/meta/team-lists.ts";
 
 const data = JSON.parse(readFileSync(new URL("../../../data/champions.json", import.meta.url), "utf8"));
 const desc = (list: any[], id: string) => list.find((x) => x.id === id)?.desc;
@@ -68,4 +69,11 @@ test("effects.json is publishable and has the links everyone knows", () => {
   has("spikes", "blocks", "abilities", "levitate");
   has("stickyweb", "blocks", "items", "whiteherb");
   assert.ok(!e.brn.blocks.abilities.includes("limber"));
+});
+
+test("team-lists.json is publishable and holds counts only", () => {
+  const f = file("team-lists.json");
+  assert.ok(!("tournaments" in f) && !("players" in f));
+  // After a regulation change it stays behind until enough tournaments are in: the app ignores it then, and it may name removed Pokémon.
+  if (f.regulation === data.regulation) assert.deepEqual(teamListProblems(f, data, null), []);
 });

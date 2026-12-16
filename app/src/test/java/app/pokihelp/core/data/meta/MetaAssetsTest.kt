@@ -1,6 +1,7 @@
 package app.pokihelp.core.data.meta
 
 import app.pokihelp.RealData
+import app.pokihelp.feature.teams.teamRoster
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +69,15 @@ class MetaAssetsTest {
                 l.items.forEach { assertTrue(it, it in data.itemsById) }
             }
         }
+    }
+
+    @Test fun teamListsDecodeAndEveryIdIsATeamSpecies() {
+        val f = parseTeamListFile(File("src/main/assets/meta/team-lists.json").readText())
+        assertEquals(emptyList<String>(), teamListProblems(f))
+        // After a regulation change the file stays behind for a while; the app ignores it then, and it may name removed Pokémon.
+        if (f.regulation != data.regulation) return
+        val roster = teamRoster(data).map { it.id }.toSet()
+        f.species.forEach { assertTrue(it, it in roster) }
     }
 
     @Test fun everyTournamentSlotIdIsInTheData() {

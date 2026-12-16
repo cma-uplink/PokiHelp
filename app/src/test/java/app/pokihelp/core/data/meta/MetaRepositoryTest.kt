@@ -36,7 +36,10 @@ class MetaRepositoryTest {
     private val bundledLearn = mapOf(
         "regulations.json" to GameJson.encodeToString(RegulationFile.serializer(), MetaFixtures.regulationFile()),
         "effects.json" to GameJson.encodeToString(EffectFile.serializer(), MetaFixtures.effectFile()),
+        "team-lists.json" to teamListText(1),
     )
+    private fun teamListText(version: Long) = GameJson.encodeToString(TeamListFile.serializer(),
+        MetaFixtures.teamListFile(listOf(MetaFixtures.Row(listOf("garchomp", "incineroar", "rillaboom", "sneasler", "pelipper", "basculegion"), 6, 2)), version = version))
 
     private fun repo() = MetaRepository(
         bundled = { n -> when (n) { "usage.json" -> bundledUsage; "tournaments.json" -> bundledTours; else -> bundledLearn.getValue(n) } }, dir = dir,
@@ -68,7 +71,7 @@ class MetaRepositoryTest {
         served["usage.json"] = usageText(usageFile(version = 2))
         served["tournaments.json"] = tourText(tournamentFile(version = 2))
         assertEquals(UpdateResult.UPDATED, r.checkForUpdate())
-        assertEquals(listOf("usage", "tournaments", "regulations", "effects").map { "https://example.test/data/$it.json" }, fetched)
+        assertEquals(listOf("usage", "tournaments", "regulations", "effects", "team-lists").map { "https://example.test/data/$it.json" }, fetched)
         assertEquals("Smogon", r.usage.value!!.label)
         assertEquals("Tournament", r.metaSource.value.label)
         assertFalse(dir.resolve("usage.json.tmp").exists())
@@ -126,6 +129,31 @@ class MetaRepositoryTest {
         assertEquals(2L, r.regulations.value!!.version)
         assertEquals(1L, r.effects.value!!.version) // an unreadable newer file leaves the bundled copy
         assertEquals(2L, repo().apply { load() }.regulations.value!!.version)
+    }
+
+    @Test fun teamListsFollowTheSameRules() = runTest {
+        val r = repo().apply { load() }
+        assertEquals(1L, r.teamLists.value!!.version)
+        served["team-lists.json"] = teamListText(2).replace("[0,1,2,3,4,5,", "[0,0,2,3,4,5,")
+        r.checkForUpdate()
+        assertEquals(1L, r.teamLists.value!!.version) // a team with a Pokémon twice: the whole download is refused
+        served["team-lists.json"] = teamListText(2)
+        assertEquals(UpdateResult.UPDATED, r.checkForUpdate(force = true))
+        assertEquals(2L, repo().apply { load() }.teamLists.value!!.version)
+    }
+
+    @Test fun missingTeamListsOnTheServerAreNotAFailedCheck() = runTest {
+        val r = repo().apply { load() }
+        served["usage.json"] = bundledUsage
+        served["tournaments.json"] = bundledTours
+        served["team-lists.json"] = null
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate(force = true))
+        assertEquals(1L, r.teamLists.value!!.version)
+        served["team-lists.json"] = "{broken"
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate(force = true)) // there but unreadable: that is a failure
+        served["team-lists.json"] = null
+        served["usage.json"] = null
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate(force = true)) // another file missing still fails
     }
 
     @Test fun unsafeLinksInADownloadAreDropped() = runTest {
