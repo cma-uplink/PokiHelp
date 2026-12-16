@@ -72,7 +72,7 @@ class BackupExtrasTest {
 
     private class Phone(
         val settings: DataStore<Prefs> = MemoryPrefsStore(), val matchesDs: DataStore<Prefs> = MemoryPrefsStore(), teamsDs: DataStore<Prefs> = MemoryPrefsStore(),
-        historyDs: DataStore<Prefs> = MemoryPrefsStore(),
+        historyDs: DataStore<Prefs> = MemoryPrefsStore(), work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined,
     ) {
         val scope = CoroutineScope(Dispatchers.Default)
         val teams = TeamsStore(teamsDs)
@@ -82,7 +82,7 @@ class BackupExtrasTest {
         val seasons = SeasonStore(MemoryPrefsStore())
         val drills = DrillScoreStore(MemoryPrefsStore())
         val history = TeamHistoryStore(historyDs, emptyFlow(), scope)
-        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history), work = Dispatchers.Unconfined)
+        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history), work = work)
         suspend fun restore(json: String): String { vm.restoreBackup(json); return withTimeout(10_000) { vm.messages.first() } }
     }
 
@@ -229,7 +229,7 @@ class BackupExtrasTest {
         Dispatchers.setMain(main)
         try {
             val stores = List(3) { Recorder() }
-            val phone = Phone(matchesDs = stores[0], teamsDs = stores[1], historyDs = stores[2])
+            val phone = Phone(matchesDs = stores[0], teamsDs = stores[1], historyDs = stores[2], work = Dispatchers.Default) // this test is about the real worker thread
             phone.restore(json)
             assertEquals(listOf(1, 1, 1), stores.map { it.threads.size })
             assertTrue(stores.toString(), stores.flatMap { it.threads }.none { "fake-main" in it })
