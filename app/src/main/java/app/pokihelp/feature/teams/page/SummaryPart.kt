@@ -60,23 +60,12 @@ internal fun offenseHeadline(part: OffensePart): Headline {
     }
 }
 
-/** [noMoves]: nobody on the team has a move yet, so "no answer" would judge a choice that wasn't made. */
-internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline {
-    val none = part.rows.count { it.level == ThreatLevel.DANGER }
-    val one = part.rows.count { it.level == ThreatLevel.WATCH }
-    val foes = part.foes
-    val all = when {
-        foes is Foes.Team -> "${part.rows.size} Pokémon in ${foes.name}"
-        foes is Foes.Top && foes.label == null -> "${part.rows.size} sample foes"
-        else -> "the top ${part.rows.size}"
-    }
-    fun has(n: Int) = if (n == 1) "has" else "have"
-    return when {
-        !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
-        noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
-        part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
-        none > 0 -> Headline(TeamTab.THREATS, "At risk", if (none * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, "$none of $all ${has(none)} no answer.")
-        one > 0 -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, "$one of $all ${has(one)} only one answer.")
-        else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, "Two answers or more to each of $all.")
-    }
+/** [noMoves]: nobody on the team has a move yet, so "no answer" would judge a choice that wasn't made. The words are the Threats tab's own ([threatHeadline]). */
+internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline = when {
+    !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
+    noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
+    part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
+    part.unanswered > 0 -> Headline(TeamTab.THREATS, "At risk", if (part.unanswered * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, threatHeadline(part) + ".")
+    !part.safe -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, threatHeadline(part) + ".")
+    else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, threatHeadline(part) + ".")
 }

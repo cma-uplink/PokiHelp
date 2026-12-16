@@ -34,7 +34,8 @@ class AdvisorTest {
     @Test fun duelAgreesWithTheCounterFinder() {
         val pairs = listOf(
             weavileSlot to "garchomp", snorlaxSlot to "garchomp",
-            mon("abomasnow", "blizzard", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)) to "garchomp",
+            // Soundproof: the finder counts the snow Snow Warning brings, the brain's duel has no weather.
+            mon("abomasnow", "blizzard", ability = "soundproof", nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)) to "garchomp",
             mon("tyranitar", "rockslide", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32)) to "charizard",
             mon("garchomp", "earthquake", nature = Nature.JOLLY, sp = Stats(2, 32, 0, 0, 0, 32)) to "incineroar",
         )

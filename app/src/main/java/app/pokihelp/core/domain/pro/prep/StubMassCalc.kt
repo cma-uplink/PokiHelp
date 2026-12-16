@@ -45,5 +45,5 @@ object StubMassCalc : MassCalc {
         }
     }
 
-    private fun Hit.cell() = CalcCell(move.id, damage.minPercent, damage.maxPercent, ko, badgeText(ko), verdictKind(ko))
+    private fun Hit.cell() = CalcCell(move.id, damage.minPercent, damage.maxPercent, ko, badgeText(ko), verdictKind(ko), catch)
 }

@@ -26,6 +26,7 @@ class SummaryPartTest {
     @Test fun theHandWorkedTeamsJobs() {
         val j = jobs(handTeam)
         assertEquals(listOf("Tailwind: Whimsicott"), j.getValue(JobKind.SPEED).text())
+        assertEquals("Only one way: Taunt, Fake Out or a knockout stops it.", j.getValue(JobKind.SPEED).note)
         assertEquals(listOf("Fake Out: Incineroar, Rillaboom"), j.getValue(JobKind.FAKE_OUT).text())
         assertEquals(listOf("Parting Shot: Incineroar", "Volt Switch: Rotom-Wash"), j.getValue(JobKind.PIVOT).text())
         assertEquals(listOf("Intimidate: Incineroar"), j.getValue(JobKind.INTIMIDATE).text())
@@ -116,6 +117,8 @@ class SummaryPartTest {
         assertEquals("Open to Fighting.", d.text)
         assertEquals("Nothing super effective into Normal.", o.text)
         assertEquals(TeamTab.THREATS, t.tab)
+        val threats = analysis(pageInput(foes = Foes.Top(listOf("garchomp", "incineroar")))).threats!!
+        assertEquals(threatHeadline(threats) + ".", t.text) // the Threats tab's own words
         assertTrue(headlines(TeamAnalysis(pageInput())).all { it.word == "Checking" })
         val empty = headlines(analysis(pageInput(emptyList())))
         assertTrue(empty.all { it.word == "Not yet" && it.tone == StatusTone.NEUTRAL })

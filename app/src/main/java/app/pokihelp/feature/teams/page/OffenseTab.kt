@@ -62,7 +62,10 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
     else {
         TileSection("Nothing super effective", PixelIcons.warn) {
             grid(gaps)
-            if (fixes != null) PixelButton("Fix", { fixing = true }, style = PixelButtonStyle.Secondary, spokenText = "Fix the gaps")
+            if (fixes != null) PixelButton(
+                if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard", { fixing = true }, Modifier.fillMaxWidth(),
+                style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Find moves"),
+            )
         }
         if (gaps.size < part.types.size) TileSection("Hit hard", PixelIcons.check) { grid(part.types - gaps.toSet()) }
     }

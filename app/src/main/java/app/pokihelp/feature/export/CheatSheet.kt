@@ -88,7 +88,7 @@ fun speedTiers(team: Team, data: GameData, threats: List<ThreatSet>): List<Speed
 
 /** "Earthquake 45.2–53.1% · 2HKO": the range as the calc prints it (one decimal), so it always agrees with the badge. */
 fun hitText(data: GameData, cell: CalcCell): String =
-    "${data.movesById[cell.moveId]?.name ?: cell.moveId} ${formatRange(cell.minPercent, cell.maxPercent)} · ${cell.badge}"
+    "${data.movesById[cell.moveId]?.name ?: cell.moveId} ${formatRange(cell.minPercent, cell.maxPercent)} · ${cell.badge}" + cell.catch?.let { " · $it" }.orEmpty()
 
 /** For each of my filled slots, the [calc] both ways against the first [CALC_THREATS] threats. */
 fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCalc, doubles: Boolean): List<KeyCalcGroup> {

@@ -99,7 +99,7 @@ fun TeamPage(
     mostUsed: (TeamSlot) -> Pair<MostUsed, String>? = { null },
     nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
     pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
-    onFoe: (foe: String) -> Unit = {},
+    damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
     onRemoved: (message: String, undo: () -> Boolean) -> Unit = { _, _ -> }, // undo is false when the team has no room left
 ) {
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
@@ -128,7 +128,7 @@ fun TeamPage(
                 )
                 TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, onFoe)
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
                 }
             }
             if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
@@ -196,12 +196,18 @@ internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowS
 @Composable
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
-    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, onFoe: (String) -> Unit,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
 ) {
     val updating = analysis != null && tab in analysis.pending
+    if (analysis != null && data != null) when (tab) {
+        TeamTab.THREATS -> analysis.threats?.foes
+        TeamTab.SPEED -> analysis.speed?.foes
+        TeamTab.DAMAGE -> analysis.damage?.foes
+        else -> null
+    }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) } // the foes the rows below are about
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
-        analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair != pair) ->
+        analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
             repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
         else -> when (tab) {
             TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
@@ -213,9 +219,9 @@ private fun OpenTab(
                     if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
                 )
             }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { onFoe(it); onTab(TeamTab.DAMAGE) }
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) }
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, onFoe, nav.onOpenMatchup, nav.onOpenCounters)
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
         }
     }
 }

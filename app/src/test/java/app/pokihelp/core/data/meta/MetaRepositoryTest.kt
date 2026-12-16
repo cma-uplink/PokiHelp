@@ -120,11 +120,11 @@ class MetaRepositoryTest {
     @Test fun threatIdsUseRealUsageRanksElseTheSampleOrder() = runTest {
         val data = RealData.data
         val r = repo().apply { load() }
-        assertEquals(samples.threatIds(), r.threatIds(true, data, samples))
+        assertEquals(samples.threatIds().take(TOP_THREATS), r.threatIds(true, data, samples))
         served["usage.json"] = usageText(usageFile(version = 2, doubles = format(mon("incineroar", 2, 0.2), mon("notamon", 1, 0.3), mon("garchomp", 3, 0.1))))
         r.checkForUpdate()
         assertEquals(listOf("incineroar", "garchomp"), r.threatIds(true, data, samples))
-        assertEquals(samples.threatIds(), r.threatIds(false, data, samples)) // no Singles format: the sample order
+        assertEquals(samples.threatIds().take(TOP_THREATS), r.threatIds(false, data, samples)) // no Singles format: the sample order
     }
 
     @Test fun anyRealPipelineFileBeatsTheBundledSampleFixtures() = runTest {

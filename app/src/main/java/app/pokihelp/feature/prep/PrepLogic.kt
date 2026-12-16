@@ -10,6 +10,8 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Status
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
 import kotlin.coroutines.cancellation.CancellationException
 import app.pokihelp.core.domain.pro.prep.DefaultMassCalc
 import app.pokihelp.core.domain.pro.prep.Goal
@@ -23,10 +25,12 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.defaultMoveId
+import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.moveOptions
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
@@ -94,6 +98,10 @@ fun spLine(sp: Stats, maxTotal: Int): String {
 
 fun planTitle(plan: SpreadPlan, index: Int): String = "Plan ${index + 1}: ${plan.nature.displayName}"
 
+/** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
+private fun fieldWords(f: Field): String =
+    listOfNotNull(f.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), f.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString("") { " · $it" }
+
 /** The goal before it is checked: "Survive Garchomp Earthquake · 2 hits · always". */
 fun goalLabel(data: GameData, goal: Goal): String {
     fun name(id: String) = data.speciesById[id]?.name ?: id
@@ -101,9 +109,9 @@ fun goalLabel(data: GameData, goal: Goal): String {
     fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
     return when (goal) {
         is Goal.Survive -> "Survive ${name(goal.attacker.speciesId)} ${move(goal.attacker.moveId)} · ${hits(goal.hits)} · " +
-            if (goal.maxKoChance <= 0.0) "always" else "15 of 16 rolls"
+            (if (goal.maxKoChance <= 0.0) "always" else "15 of 16 rolls") + fieldWords(goal.field)
         is Goal.Ko -> "KO ${name(goal.defender.speciesId)} with ${move(goal.moveId)} · ${hits(goal.hits)} · " +
-            if (goal.minKoChance >= 1.0) "guaranteed" else "50% or more"
+            (if (goal.minKoChance >= 1.0) "guaranteed" else "50% or more") + fieldWords(goal.field)
         is Goal.Outspeed -> {
             val mods = listOfNotNull("Tailwind".takeIf { goal.mods.tailwind }, "Scarf".takeIf { goal.mods.scarf }).joinToString("") { " · $it" }
             (if (goal.under) "Slower than ${goal.label} (${goal.target}) · Trick Room" else "Outspeed ${goal.label} (${goal.target})") + mods
@@ -138,7 +146,7 @@ fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Bo
     val them = memberSide(data, DefaultMassCalc.threatSpreads(data, row.threat, 1).first().first, theirSpecies)
         .let { if (countIntimidate) it else it.copy(intimidate = false) }
     val cell = (if (mineAttacks) row.myHit else row.theirHit) ?: return null
-    val field = Field(doubles = doubles)
+    val field = broughtField(data, me, them, doubles)
     return if (mineAttacks) CalcInputs(me.copy(moveId = cell.moveId), them, field) else CalcInputs(them.copy(moveId = cell.moveId), me, field)
 }
 

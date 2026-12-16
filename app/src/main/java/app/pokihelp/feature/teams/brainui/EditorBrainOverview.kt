@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.LocalMetaSource
-import app.pokihelp.core.data.meta.metaThreatsLine
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.DashedDivider
@@ -65,9 +64,9 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
     if (score == null && pending) BrainLoading()
     else if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()))
+        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)))
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
-        if (sample) Text(metaThreatsLine(LocalMetaSource.current) + ".", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScoreDetails(score)
     }
 }

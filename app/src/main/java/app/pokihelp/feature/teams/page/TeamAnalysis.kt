@@ -5,6 +5,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.prefillBuild
@@ -26,32 +28,54 @@ enum class TeamTab(val label: String) {
 
 /** Who the team is checked against; Threats, Speed and Damage share it. */
 sealed interface Foes {
+    /** Sets the player changed on the Damage tab, by [Foe.key]. */
+    val edits: Map<String, TeamSlot>
+    fun withEdits(edits: Map<String, TeamSlot>): Foes
+
     /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
-    data class Top(val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null) : Foes
+    data class Top(
+        val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null, override val edits: Map<String, TeamSlot> = emptyMap(),
+    ) : Foes {
+        override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
+    }
     /** One team: a tournament, saved, pasted or scanned one. Its own sets are used. */
-    data class Team(val name: String, val slots: List<TeamSlot>) : Foes
+    data class Team(val name: String, val slots: List<TeamSlot>, override val edits: Map<String, TeamSlot> = emptyMap()) : Foes {
+        override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
+    }
 }
 
 /**
  * One foe with the set it is judged by, [slot]. [fromUsage]: that is its most used real set, not a typical hard-hitting build.
- * [key] names it in a [DamagePair]: its species id in the top list, its slot in a team.
+ * [key] names it in a [DamagePair]: its species id in the top list, its slot in a team. [edited]: the player changed the set.
  */
-data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean, val slot: TeamSlot, val key: String)
+data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean, val slot: TeamSlot, val key: String, val edited: Boolean = false)
 
 /** The foes the data knows, with the same sets as the counter finder, so the two never disagree. Parts ask [AnalysisCache.foes]. */
 fun foeThreats(data: GameData, foes: Foes): List<Foe> = when (foes) {
     is Foes.Top -> foes.ids.mapNotNull { topFoe(data, foes, it) }
-    is Foes.Team -> foes.slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { sp -> threatOf(data, s)?.let { Foe(sp, it, false, s, "$i") } } }
+    is Foes.Team -> foes.slots.mapIndexedNotNull { i, s -> foeOf(data, foes, "$i", s, real = false) }
 }
 
 /** [id] as a foe of [top], also when the list has no such Pokémon (any more); null when the data doesn't know it. */
 fun topFoe(data: GameData, top: Foes.Top, id: String): Foe? {
     val (slot, real) = prefillBuild(data, id, top.usage) ?: return null
-    return threatOf(data, slot)?.let { Foe(data.speciesById.getValue(id), it, real, slot, id) }
+    return foeOf(data, top, id, slot, real)
+}
+
+/** The foe named [key] with the player's set, else [slot]. */
+private fun foeOf(data: GameData, foes: Foes, key: String, slot: TeamSlot, real: Boolean): Foe? {
+    val set = foes.edits[key] ?: slot
+    val species = battleSpecies(data, set) ?: return null
+    return threatOf(data, set)?.let { Foe(species, it, real && set == slot, set, key, edited = set != slot) }
 }
 
 /** Damage's choice: [mine] is a slot, which follows its Pokémon through swaps; [foe] is a [Foe.key], null for the first of the list. */
-data class DamagePair(val mine: Int = 0, val foe: String? = null)
+data class DamagePair(val mine: Int = 0, val foe: String? = null, val conditions: Conditions = Conditions())
+
+/** What Damage adds to the field, for both sides alike. Null [weather] or [terrain]: what the two Pokémon's own abilities set. */
+data class Conditions(
+    val weather: Weather? = null, val terrain: Terrain? = null, val crit: Boolean = false, val helpingHand: Boolean = false, val screens: Boolean = false,
+)
 
 /** Where the Pokémon in slot [mine] of [before] is in [after]: the same slot unless that very build now sits in another one. */
 fun followed(mine: Int, before: List<TeamSlot>, after: List<TeamSlot>): Int {

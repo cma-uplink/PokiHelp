@@ -20,16 +20,16 @@ class TeamScorerTest {
         // weak 3, answers 1 (Levitate): net 2, plus 1 for three weak members.
         assertEquals("weak:Ground:3.0", ground.key)
         assertEquals("Ground: 3 weak, 1 immune (Levitate)", ground.text)
-        assertEquals(-9.0, ground.points, 1e-9)
+        assertEquals(-18.0 / TYPE_POINTS * 3, ground.points, 1e-9)
         assertEquals(Tone.BAD, ground.tone)
         val tb = part(s, Part.TYPE_BALANCE)
         assertEquals(maxOf(0.0, 18.0 + tb.reasons.sumOf { it.points }), tb.points, 1e-9)
     }
 
     @Test fun typeBalanceAndCoverageOfALoneGarchomp() {
-        // Ice x4 (2), Dragon x2 (1), Fairy x2 (1): penalty 4, so 18 - 3 * 4.
+        // Ice x4 (2), Dragon x2 (1), Fairy x2 (1): penalty 4, so 18 - 0.75 * 4.
         val s = b.score(six(mon("garchomp", "earthquake")))
-        assertEquals(6.0, part(s, Part.TYPE_BALANCE).points, 1e-9)
+        assertEquals(15.0, part(s, Part.TYPE_BALANCE).points, 1e-9)
         // Earthquake: 5 types super-effective, Grass, Bug and Flying resist or are immune, 10 neutral.
         assertEquals(14.0 * 10 / 18, part(s, Part.COVERAGE).points, 1e-9)
         val cov = part(s, Part.COVERAGE).reasons
@@ -42,10 +42,13 @@ class TeamScorerTest {
 
     @Test fun trickRoomNeedsTwoSlowMembers() {
         val one = b.score(six(mon("hatterene", "trickroom")))
-        assertEquals(6.0, part(one, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(12 * 0.75 * 0.5, part(one, Part.SPEED_CONTROL).points, 1e-9)
         assertTrue(part(one, Part.SPEED_CONTROL).reasons.any { it.text == "Trick Room with only 1 slow member" })
         val two = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave")))
-        assertEquals(12.0, part(two, Part.SPEED_CONTROL).points, 1e-9)
+        assertEquals(9.0, part(two, Part.SPEED_CONTROL).points, 1e-9) // one source: Taunt or a knockout stops it
+        assertEquals("Only one way to control speed", part(two, Part.SPEED_CONTROL).reasons.last().text)
+        val both = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("whimsicott", "tailwind")))
+        assertEquals(12.0, part(both, Part.SPEED_CONTROL).points, 1e-9)
         val none = b.score(six(mon("garchomp", "earthquake")))
         assertEquals(0.0, part(none, Part.SPEED_CONTROL).points, 0.0)
         assertEquals("No speed control", part(none, Part.SPEED_CONTROL).reasons.single().text)

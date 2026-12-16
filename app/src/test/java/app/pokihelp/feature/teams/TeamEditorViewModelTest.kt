@@ -18,6 +18,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.teams.page.Conditions
 import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.SheetField
@@ -160,13 +161,21 @@ class TeamEditorViewModelTest {
         val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertFalse(first.input.doubles)
         assertEquals(18, first.offense!!.types.size)
-        assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().summary.level)
+        assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().level)
         assertEquals(listOf("weavile"), first.speed!!.members.map { it.species.id })
         vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot, weavileSlot).slots))
-        assertEquals(listOf("snorlax", "weavile"), part(vm) { a -> a.threats?.rows?.map { it.summary.species.id }?.takeIf { it.size == 2 } })
+        assertEquals(listOf("weavile", "snorlax"), part(vm) { a -> a.threats?.rows?.map { it.species.id }?.takeIf { it.size == 2 } })
         vm.onFoe("1")
         assertEquals("weavile", part(vm) { a -> a.damage?.foe?.species?.id?.takeIf { it == "weavile" } })
-        vm.onFoes(null) // back to the top list, from its first
+        vm.onConditions(Conditions(crit = true))
+        vm.onFoeSet("1", snorlaxSlot) // the set changes; the pair and the conditions stay
+        val changed = part(vm) { a -> a.damage?.takeIf { it.foe?.species?.id == "snorlax" && it.pair.conditions.crit } }
+        assertTrue(changed.foe!!.edited)
+        assertTrue(changed.duel!!.field.crit)
+        vm.onFoeSet("1", null)
+        assertFalse(part(vm) { a -> a.damage?.foe?.takeIf { it.species.id == "weavile" } }.edited)
+        vm.onFoeSet("garchomp", snorlaxSlot)
+        vm.onFoes(null) // back to the top list, from its first, and without the old foes' changes
         assertEquals("garchomp", part(vm) { a -> a.damage?.foe?.species?.id?.takeIf { it == "garchomp" } })
         vm.onClearSlot(0)
         part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.speed!!.members.isEmpty() && it.threats!!.rows.isEmpty() } }
