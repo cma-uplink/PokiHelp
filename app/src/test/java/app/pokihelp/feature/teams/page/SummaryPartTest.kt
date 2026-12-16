@@ -99,14 +99,14 @@ class SummaryPartTest {
     }
 
     @Test fun ruleBreaksComeFirstAndOpenThePokemonThatBreaksThem() {
-        val twice = handTeamWith(5) { it.copy(item = "lifeorb", moves = listOf("grassyglide", "earthpower", "fakeout", "protect")) }
+        val twice = handTeamWith(5) { it.copy(item = "lifeorb", moves = listOf("grassyglide", "icebeam", "fakeout", "protect")) }
         assertEquals(
-            listOf(Todo(5, SheetField.MOVES, "Rillaboom can't learn Earth Power.", broken = true), Todo(5, SheetField.ITEM, "Item Clause: more than one Pokémon holds Life Orb.", broken = true)),
+            listOf(Todo(5, SheetField.MOVES, "Rillaboom can't learn Ice Beam.", broken = true), Todo(5, SheetField.ITEM, "Item Clause: more than one Pokémon holds Life Orb.", broken = true)),
             summaryPart(pageInput(twice)) {}.todo,
         )
     }
 
-    private fun analysis(input: AnalysisInput) = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input) {}) }
+    private fun analysis(input: AnalysisInput) = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input, AnalysisCache()) {}) }
 
     @Test fun headlinesAreTheTabsOwnAnswers() {
         val (d, o, t) = headlines(analysis(pageInput(foes = Foes.Top(listOf("garchomp", "incineroar")))))

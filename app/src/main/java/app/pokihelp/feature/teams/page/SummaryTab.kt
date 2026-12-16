@@ -60,9 +60,11 @@ import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
  */
 @Composable
 internal fun SummaryTab(
-    part: SummaryPart, analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
+    analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit,
 ) {
+    val part = analysis.summary ?: return
+    UpdatingText(analysis.pending.any { it != TeamTab.SPEED && it != TeamTab.DAMAGE }) // the headlines repeat three other tabs
     PixelCard {
         headlines(analysis).forEachIndexed { i, h ->
             if (i > 0) DashedDivider()

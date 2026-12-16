@@ -38,12 +38,13 @@ private enum class Stand(val label: String, val icon: ImageVector, val tone: Sta
 
 /** The 18 attacking types against the six, the open ones first. A tile opens the six; from there the weakness screen has fixes and who walls it. */
 @Composable
-internal fun DefenseTab(part: DefensePart, onOpenWeakness: (type: String) -> Unit) {
+internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (type: String) -> Unit) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (part.filled == 0) {
         Muted("Add Pokémon to see which types your team is open to.")
         return
     }
+    UpdatingText(updating)
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Each tile counts your Pokémon that are weak, neutral or resist" },
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically,

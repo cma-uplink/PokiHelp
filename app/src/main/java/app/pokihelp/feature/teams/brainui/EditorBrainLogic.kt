@@ -60,12 +60,12 @@ fun gradeView(score: TeamScore): GradeView {
 }
 
 /** The strongest and the weakest part by share of their maximum; none for an empty team. */
-fun partHighlights(score: TeamScore): List<Reason> {
+fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
     val parts = score.parts.filter { it.max > 0 }
     if (score.filled == 0 || parts.isEmpty()) return emptyList()
     val best = parts.maxBy { it.points / it.max }
     val worst = parts.minBy { it.points / it.max }
-    fun line(p: PartScore) = "${p.part.label}, ${pointsText(p.points)} of ${pointsText(p.max)}"
+    fun line(p: PartScore) = "${label(p.part)}, ${pointsText(p.points)} of ${pointsText(p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
@@ -73,6 +73,9 @@ fun partHighlights(score: TeamScore): List<Reason> {
 
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
+
+/** The brain judges threats by tournament teams, the Threats tab by the most used Pokémon: the name keeps the two apart. */
+fun brainThreatsLabel(sample: Boolean): String = if (sample) "Threats, sample teams" else "Threats, tournament teams"
 
 fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
 

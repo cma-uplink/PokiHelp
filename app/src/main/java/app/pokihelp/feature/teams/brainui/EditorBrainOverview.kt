@@ -40,6 +40,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckItem
 import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -63,12 +64,16 @@ fun GradeCard(score: TeamScore?, left: Int) = PixelCard {
     }
     if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score))
+        GradeBlock(gradeView(score), partHighlights(score, partName()))
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
         if (sample) Text(metaThreatsLine(LocalMetaSource.current) + ".", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScoreDetails(score)
     }
 }
+
+/** The brain's threats by their own name ([brainThreatsLabel]); every other part by its label. */
+@Composable
+private fun partName(): (Part) -> String = LocalMetaSource.current.isSample.let { sample -> { if (it == Part.THREATS) brainThreatsLabel(sample) else it.label } }
 
 /** Collapsed by default: per part "Type balance 12 of 18", a block bar and its reasons. */
 @Composable
@@ -76,10 +81,11 @@ private fun ScoreDetails(score: TeamScore) {
     var open by rememberSaveable { mutableStateOf(false) }
     DashedDivider()
     ExpandHeader("Score details", null, open) { open = !open }
+    val name = partName()
     if (open) score.parts.forEach { p ->
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(p.part.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+                Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.table14)
             }
             if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar

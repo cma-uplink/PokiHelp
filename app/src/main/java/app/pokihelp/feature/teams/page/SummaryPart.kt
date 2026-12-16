@@ -33,7 +33,7 @@ fun headlines(a: TeamAnalysis): List<Headline> = listOf(
     if (TeamTab.DEFENSE in a.failed) unavailable(TeamTab.DEFENSE) else a.defense?.let(::defenseHeadline) ?: checking(TeamTab.DEFENSE),
     if (TeamTab.OFFENSE in a.failed) unavailable(TeamTab.OFFENSE) else a.offense?.let(::offenseHeadline) ?: checking(TeamTab.OFFENSE),
     if (TeamTab.THREATS in a.failed) unavailable(TeamTab.THREATS)
-    else a.threats?.let { threatsHeadline(it, a.input.slots.any { s -> s.moves.any { m -> m != null } }) } ?: checking(TeamTab.THREATS),
+    else a.threats?.let { threatsHeadline(it, noMoves = a.offense?.let { o -> o.filled > 0 && o.guessed.size == o.filled } == true) } ?: checking(TeamTab.THREATS),
 )
 
 private fun checking(tab: TeamTab) = Headline(tab, "Checking", StatusTone.NEUTRAL, "One moment.")
@@ -60,15 +60,23 @@ internal fun offenseHeadline(part: OffensePart): Headline {
     }
 }
 
-internal fun threatsHeadline(part: ThreatsPart, anyMoves: Boolean): Headline {
+/** [noMoves]: nobody on the team has a move yet, so "no answer" would judge a choice that wasn't made. */
+internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline {
     val none = part.rows.count { it.level == ThreatLevel.DANGER }
     val one = part.rows.count { it.level == ThreatLevel.WATCH }
-    val all = part.rows.size
+    val foes = part.foes
+    val all = when {
+        foes is Foes.Team -> "${part.rows.size} Pokémon in ${foes.name}"
+        foes is Foes.Top && foes.label == null -> "${part.rows.size} sample foes"
+        else -> "the top ${part.rows.size}"
+    }
+    fun has(n: Int) = if (n == 1) "has" else "have"
     return when {
-        !anyMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
-        all == 0 -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
-        none > 0 -> Headline(TeamTab.THREATS, "At risk", if (none * 4 >= all) StatusTone.BAD else StatusTone.WARN, "$none of $all ${if (none == 1) "has" else "have"} no answer.")
-        one > 0 -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, "$one of $all ${if (one == 1) "has" else "have"} only one answer.")
-        else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, "All $all have two answers or more.")
+        !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
+        noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
+        part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
+        none > 0 -> Headline(TeamTab.THREATS, "At risk", if (none * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, "$none of $all ${has(none)} no answer.")
+        one > 0 -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, "$one of $all ${has(one)} only one answer.")
+        else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, "Two answers or more to each of $all.")
     }
 }

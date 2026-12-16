@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.snorlaxSlot
 import app.pokihelp.feature.teams.teamOf
 import app.pokihelp.feature.teams.weavileSlot
@@ -16,13 +17,34 @@ class TeamPageLogicTest {
     private val rules = RealData.data.rules
     private val done = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.CAREFUL, Stats(32, 2, 0, 0, 32, 0), listOf("fakeout", "flareblitz", "partingshot", "protect"))
 
+    private fun view(slot: TeamSlot) = buildEditorState(teamOf(slot), RealData.data).slots[0]
+
     @Test fun aCardIsUnfinishedUntilEveryPartIsSet() {
-        assertFalse(isUnfinished(done, rules))
-        assertTrue(isUnfinished(done.copy(item = null), rules))
-        assertTrue(isUnfinished(done.copy(ability = null), rules))
-        assertTrue(isUnfinished(done.copy(moves = listOf("fakeout", null, "protect", "flareblitz")), rules))
-        assertTrue(isUnfinished(done.copy(sp = Stats(32, 1, 0, 0, 32, 0)), rules)) // 65 of 66
-        assertFalse(isUnfinished(TeamSlot(), rules)) // empty is empty, not unfinished
+        fun unfinished(slot: TeamSlot) = isUnfinished(view(slot), rules)
+        assertFalse(unfinished(done))
+        assertTrue(unfinished(done.copy(item = null)))
+        assertTrue(unfinished(done.copy(ability = null)))
+        assertTrue(unfinished(done.copy(moves = listOf("fakeout", null, "protect", "flareblitz"))))
+        assertTrue(unfinished(done.copy(sp = Stats(32, 1, 0, 0, 32, 0)))) // 65 of 66
+        assertFalse(unfinished(TeamSlot())) // empty is empty, not unfinished
+    }
+
+    /** Ditto learns one move: with it, nothing is left to do. */
+    @Test fun aPokemonWithFewMovesNeedsOnlyThose() {
+        val ditto = TeamSlot("ditto", "imposter", "choicescarf", Nature.RELAXED, Stats(32, 0, 32, 0, 2, 0), listOf("transform", null, null, null))
+        assertEquals(1, view(ditto).learnable.size)
+        assertFalse(isUnfinished(view(ditto), rules))
+        assertTrue(isUnfinished(view(ditto.copy(moves = List(4) { null })), rules))
+    }
+
+    @Test fun theChosenMemberIsFollowedThroughSwapsAndStaysThroughEdits() {
+        val t = teamOf(weavileSlot, snorlaxSlot).slots
+        val swapped = teamOf(weavileSlot, snorlaxSlot).withSlotsSwapped(0, 1).slots
+        assertEquals(1, followed(0, t, swapped)) // Weavile went to slot 2
+        assertEquals(0, followed(1, swapped, t)) // and back, as Undo does
+        assertEquals(0, followed(0, t, listOf(weavileSlot.copy(item = "lifeorb")) + t.drop(1))) // edited in place
+        assertEquals(0, followed(0, t, listOf(TeamSlot()) + t.drop(1))) // removed: the slot stays chosen
+        assertEquals(3, followed(3, t, swapped)) // an empty slot follows nobody
     }
 
     @Test fun theCardsWordsNameEverythingShown() {

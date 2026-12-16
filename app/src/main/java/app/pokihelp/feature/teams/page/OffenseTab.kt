@@ -40,13 +40,14 @@ import app.pokihelp.feature.teams.weakness.timesText
 
 /** The 18 defending types and how many of the six hit each super effectively, the gaps first. [fixes]: the sheet with moves that would close the gaps, while its argument is true; null without the brain. */
 @Composable
-internal fun OffenseTab(part: OffensePart, fixes: (@Composable (open: Boolean, onClose: () -> Unit) -> Unit)? = null) {
+internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composable (open: Boolean, onClose: () -> Unit) -> Unit)? = null) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var fixing by rememberSaveable { mutableStateOf(false) }
     if (!part.attacks) {
         Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.")
         return
     }
+    UpdatingText(updating)
     Muted("How many of your team hit each type super effectively with a move they carry.")
     if (part.guessed.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PixelIcon(PixelIcons.info, null)
@@ -129,7 +130,7 @@ private fun HitPips(tile: OffenseTile) = Row(
 private fun TilesPreview(dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     val input = AnalysisInput(previewTeamData, emptySet(), previewTeam.slots, true, null, Foes.Top(emptyList()))
     Surface {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { DefenseTab(defensePart(input)) {}; OffenseTab(offensePart(input)) }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) { DefenseTab(defensePart(input), false) {}; OffenseTab(offensePart(input), false) }
     }
 }
 
