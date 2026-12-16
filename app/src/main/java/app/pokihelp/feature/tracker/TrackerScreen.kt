@@ -245,7 +245,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
         if (s.oppFacts.isNotEmpty()) Text("${s.oppFacts.size} facts from the pasted sheet are marked as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     SectionCard(null) {
-        SwitchRow("Best of 3", "What you see carries to the next game.", s.bestOf3, vm::onBestOf3)
+        SwitchRow("Best of 3", "What you see carries to the next game.", s.bestOf3, onChange = vm::onBestOf3)
         if (s.bestOf3) PixelTextBox(s.setName, vm::onSetName, "Set name", "Set name (optional)")
     }
     val ready = vm.canStart(s)

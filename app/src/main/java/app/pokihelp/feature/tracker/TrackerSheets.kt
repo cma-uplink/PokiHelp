@@ -1,5 +1,8 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -274,6 +277,16 @@ internal fun MoreSheet(actions: List<LogAction>, onPick: (LogAction) -> Unit, on
 internal fun FaintSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> Unit, onDismiss: () -> Unit) =
     LogSheetFrame("Who fainted?", onDismiss) { WhoRows(data, st.session, activeRefs(st.read)) { log(LoggedEvent.Hp(it, 0)); onDismiss() } }
 
+/** A field toggle's glyph (weather and terrain take theirs from the value). */
+internal fun fieldIcon(k: FieldKey): ImageVector? = when (k) {
+    FieldKey.MY_TAILWIND, FieldKey.THEIR_TAILWIND -> FieldIcons.tailwind
+    FieldKey.TRICK_ROOM -> FieldIcons.trickRoom
+    FieldKey.MY_REFLECT, FieldKey.THEIR_REFLECT -> FieldIcons.reflect
+    FieldKey.MY_LIGHT_SCREEN, FieldKey.THEIR_LIGHT_SCREEN -> FieldIcons.lightScreen
+    FieldKey.MY_VEIL, FieldKey.THEIR_VEIL -> FieldIcons.auroraVeil
+    FieldKey.WEATHER, FieldKey.TERRAIN -> null
+}
+
 /** Every field toggle; each tap logs at once (and can be undone). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -282,7 +295,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
     fun group(title: String, keys: List<FieldKey>) {
         SubHeading(title)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            keys.forEach { k -> val on = k in read.field; PixelFilterChip(k.label, on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }) }
+            keys.forEach { k -> val on = k in read.field; PixelFilterChip(k.label, on, { log(LoggedEvent.Field(k.key, if (on) null else ON)) }, leading = fieldIcon(k)?.let { { FieldIcon(it) } }) }
         }
     }
     group("Speed", listOf(FieldKey.MY_TAILWIND, FieldKey.THEIR_TAILWIND, FieldKey.TRICK_ROOM))
@@ -291,7 +304,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
         val now = read.field[FieldKey.WEATHER]?.value
         Weather.entries.forEach { w ->
             val label = if (w == Weather.NONE) "None" else fieldName(FieldKey.WEATHER, w.name)
-            PixelFilterChip(label, (now ?: Weather.NONE.name) == w.name, { log(LoggedEvent.Field(FieldKey.WEATHER.key, w.name.takeIf { w != Weather.NONE })) })
+            PixelFilterChip(label, (now ?: Weather.NONE.name) == w.name, { log(LoggedEvent.Field(FieldKey.WEATHER.key, w.name.takeIf { w != Weather.NONE })) }, leading = FieldIcons.of(w)?.let { { FieldIcon(it) } })
         }
     }
     SubHeading("Terrain")
@@ -299,7 +312,7 @@ internal fun FieldSheet(read: TrackerRead, log: (LoggedEvent) -> Unit, onDismiss
         val now = read.field[FieldKey.TERRAIN]?.value
         Terrain.entries.forEach { t ->
             val label = if (t == Terrain.NONE) "None" else fieldName(FieldKey.TERRAIN, t.name)
-            PixelFilterChip(label, (now ?: Terrain.NONE.name) == t.name, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { t != Terrain.NONE })) })
+            PixelFilterChip(label, (now ?: Terrain.NONE.name) == t.name, { log(LoggedEvent.Field(FieldKey.TERRAIN.key, t.name.takeIf { t != Terrain.NONE })) }, leading = FieldIcons.of(t)?.let { { FieldIcon(it) } })
         }
     }
     group("Screens (you)", listOf(FieldKey.MY_REFLECT, FieldKey.MY_LIGHT_SCREEN, FieldKey.MY_VEIL))
