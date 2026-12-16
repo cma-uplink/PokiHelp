@@ -57,7 +57,7 @@ class TeamEditorViewModelTest {
     private suspend fun screen(vm: TeamEditorViewModel) = withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } }
     private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
 
-    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }) =
+    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Unconfined)) { 10L }) =
         TeamEditorViewModel(data, store, saver, id, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
