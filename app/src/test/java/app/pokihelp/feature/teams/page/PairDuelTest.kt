@@ -53,7 +53,7 @@ class PairDuelTest {
         val j = judge(torkoal, sneasler)
         assertEquals(47, j.bout.mine!!.hp)
         assertEquals(67 to 81, j.mine!!.damage.min to j.mine!!.damage.max)
-        assertEquals(2, j.bout.mine.turns)
+        assertEquals(3, j.bout.mine.turns) // two average 148 of 157
         assertEquals(Matchup.LOSES, j.bout.matchup)
     }
 
