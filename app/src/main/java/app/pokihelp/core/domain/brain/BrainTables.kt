@@ -142,7 +142,7 @@ val ADVISED_ITEMS: Set<String> = setOf(
  */
 
 /** Moves that bring in a teammate: [PIVOT_MOVES] and the ones that don't attack. */
-val SWITCH_MOVES = PIVOT_MOVES + setOf("chillyreception", "shedtail", "batonpass")
+val SWITCH_MOVES = PIVOT_MOVES + setOf("chillyreception", "shedtail") // Baton Pass is left out: a slow pass, not a pivot
 /** Sure Speed drops besides [SPEED_CONTROL]'s. */
 val MORE_SPEED_DROPS = setOf("pounce", "drumbeating", "mudshot", "syrupbomb", "stringshot", "cottonspore")
 val HEAL_MOVES = setOf(
