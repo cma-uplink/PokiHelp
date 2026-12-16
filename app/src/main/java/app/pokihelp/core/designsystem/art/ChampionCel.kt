@@ -26,33 +26,33 @@ internal enum class Mat(vararg val ramp: Int) {
 }
 
 /** A 2D shape in art units: [d] is the signed distance to its edge, negative inside. [w] x [h] about ([cx], [cy]) is its rough size. */
-internal class Shape(val cx: Float, val cy: Float, val w: Float, val h: Float, val d: (Float, Float) -> Float) {
+internal class CelShape(val cx: Float, val cy: Float, val w: Float, val h: Float, val d: (Float, Float) -> Float) {
     /** Turned by [deg], scaled and mirrored about the origin, then moved: a part drawn at (0, 0) lands anywhere. */
-    fun at(x: Float, y: Float, deg: Float = 0f, scale: Float = 1f, flip: Boolean = false): Shape {
+    fun at(x: Float, y: Float, deg: Float = 0f, scale: Float = 1f, flip: Boolean = false): CelShape {
         val a = Math.toRadians(deg.toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat(); val m = if (flip) -1f else 1f
         val ox = cx * m * scale; val oy = cy * scale
-        return Shape(x + ox * c - oy * s, y + ox * s + oy * c, w * scale, h * scale) { px, py ->
+        return CelShape(x + ox * c - oy * s, y + ox * s + oy * c, w * scale, h * scale) { px, py ->
             val dx = px - x; val dy = py - y
             d((dx * c + dy * s) / scale * m, (-dx * s + dy * c) / scale) * scale
         }
     }
 
-    infix fun or(o: Shape): Shape {
+    infix fun or(o: CelShape): CelShape {
         val x0 = min(cx - w / 2, o.cx - o.w / 2); val x1 = max(cx + w / 2, o.cx + o.w / 2)
         val y0 = min(cy - h / 2, o.cy - o.h / 2); val y1 = max(cy + h / 2, o.cy + o.h / 2)
-        return Shape((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0) { x, y -> min(d(x, y), o.d(x, y)) }
+        return CelShape((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0) { x, y -> min(d(x, y), o.d(x, y)) }
     }
 
-    infix fun and(o: Shape) = Shape(cx, cy, w, h) { x, y -> max(d(x, y), o.d(x, y)) }
-    operator fun minus(o: Shape) = Shape(cx, cy, w, h) { x, y -> max(d(x, y), -o.d(x, y)) }
-    fun grown(by: Float) = Shape(cx, cy, w + 2 * by, h + 2 * by) { x, y -> d(x, y) - by }
+    infix fun and(o: CelShape) = CelShape(cx, cy, w, h) { x, y -> max(d(x, y), o.d(x, y)) }
+    operator fun minus(o: CelShape) = CelShape(cx, cy, w, h) { x, y -> max(d(x, y), -o.d(x, y)) }
+    fun grown(by: Float) = CelShape(cx, cy, w + 2 * by, h + 2 * by) { x, y -> d(x, y) - by }
 
     companion object {
         /** A box with its corners cut at 45 degrees by [cut], then rounded by [round]: the cartridge shape. */
-        fun box(x0: Float, y0: Float, x1: Float, y1: Float, cut: Float = 0f, round: Float = 0f): Shape {
+        fun box(x0: Float, y0: Float, x1: Float, y1: Float, cut: Float = 0f, round: Float = 0f): CelShape {
             if (cut <= 0f) {
                 val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
-                return Shape(cx, cy, x1 - x0, y1 - y0) { x, y ->
+                return CelShape(cx, cy, x1 - x0, y1 - y0) { x, y ->
                     val qx = abs(x - cx) - (x1 - x0) / 2 + round; val qy = abs(y - cy) - (y1 - y0) / 2 + round
                     hypot(max(qx, 0f), max(qy, 0f)) + min(max(qx, qy), 0f) - round
                 }
@@ -61,21 +61,21 @@ internal class Shape(val cx: Float, val cy: Float, val w: Float, val h: Float, v
         }
 
         /** A thick line from one round end to the other, [ra] wide at the start and [rb] at the end. */
-        fun limb(xa: Float, ya: Float, xb: Float, yb: Float, ra: Float, rb: Float = ra): Shape {
+        fun limb(xa: Float, ya: Float, xb: Float, yb: Float, ra: Float, rb: Float = ra): CelShape {
             val bx = xb - xa; val by = yb - ya; val l2 = bx * bx + by * by
-            return Shape((xa + xb) / 2, (ya + yb) / 2, abs(bx) + ra + rb, abs(by) + ra + rb) { x, y ->
+            return CelShape((xa + xb) / 2, (ya + yb) / 2, abs(bx) + ra + rb, abs(by) + ra + rb) { x, y ->
                 val t = if (l2 == 0f) 0f else (((x - xa) * bx + (y - ya) * by) / l2).coerceIn(0f, 1f)
                 hypot(x - xa - bx * t, y - ya - by * t) - (ra + (rb - ra) * t)
             }
         }
 
-        fun oval(cx: Float, cy: Float, rx: Float, ry: Float = rx) = Shape(cx, cy, 2 * rx, 2 * ry) { x, y ->
+        fun oval(cx: Float, cy: Float, rx: Float, ry: Float = rx) = CelShape(cx, cy, 2 * rx, 2 * ry) { x, y ->
             val k = hypot((x - cx) / rx, (y - cy) / ry)
             if (k == 0f) -min(rx, ry) else (k - 1f) * hypot(x - cx, y - cy) / k
         }
 
         /** A polygon from x, y pairs, its corners softened by [round] (the size stays the same). */
-        fun poly(vararg p: Float, round: Float = 0f): Shape {
+        fun poly(vararg p: Float, round: Float = 0f): CelShape {
             val n = p.size / 2
             val xs = FloatArray(n) { p[2 * it] }; val ys = FloatArray(n) { p[2 * it + 1] }
             fun raw(x: Float, y: Float): Float {
@@ -92,7 +92,7 @@ internal class Shape(val cx: Float, val cy: Float, val w: Float, val h: Float, v
                 return sign * sqrt(best)
             }
             val w = xs.max() - xs.min(); val h = ys.max() - ys.min()
-            return Shape((xs.max() + xs.min()) / 2, (ys.max() + ys.min()) / 2, w, h) { x, y ->
+            return CelShape((xs.max() + xs.min()) / 2, (ys.max() + ys.min()) / 2, w, h) { x, y ->
                 if (round == 0f) raw(x, y) else {
                     // Round by eroding: sample the inset field so corners bend and straight sides stay put.
                     val d = raw(x, y)
@@ -116,7 +116,7 @@ internal class Shape(val cx: Float, val cy: Float, val w: Float, val h: Float, v
         }
 
         /** A star with [points] tips. */
-        fun star(cx: Float, cy: Float, r: Float, inner: Float = r * .45f, points: Int = 5): Shape = poly(
+        fun star(cx: Float, cy: Float, r: Float, inner: Float = r * .45f, points: Int = 5): CelShape = poly(
             *FloatArray(points * 4) { i ->
                 val k = i / 2; val rr = if (k % 2 == 0) r else inner
                 val a = Math.PI * k / points - Math.PI / 2
@@ -127,10 +127,11 @@ internal class Shape(val cx: Float, val cy: Float, val w: Float, val h: Float, v
 }
 
 /**
- * A square pixel canvas that paints [Shape]s as lit, outlined parts, back to front. Coordinates are always in [UNITS] art
- * units, so the same parts draw the full-size and the small Bitto. One light, from the top left, for everything.
+ * A square pixel canvas that paints [CelShape]s as lit, outlined parts, back to front. Coordinates are always in [UNITS] art
+ * units, so the same parts draw the full-size and the small Bitto. One light, from the top left, for everything. [bust] leaves out
+ * the raised arm, for the launcher icon.
  */
-internal class Cel(val size: Int) {
+internal class Cel(val size: Int, val bust: Boolean = false) {
     private val unit = size / UNITS
     private val mat = arrayOfNulls<Mat>(size * size)
     private val tone = IntArray(size * size)
@@ -141,13 +142,13 @@ internal class Cel(val size: Int) {
     /** True on the full-size canvas: draw rivets, seams and other detail that would be noise on the small one. */
     val fine = size >= 80
 
-    private inline fun each(s: Shape, pad: Float = 1f, f: (i: Int, x: Float, y: Float) -> Unit) {
+    private inline fun each(s: CelShape, pad: Float = 1f, f: (i: Int, x: Float, y: Float) -> Unit) {
         val x0 = ((s.cx - s.w / 2 - pad) * unit).toInt().coerceIn(0, size); val x1 = ((s.cx + s.w / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
         val y0 = ((s.cy - s.h / 2 - pad) * unit).toInt().coerceIn(0, size); val y1 = ((s.cy + s.h / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
         for (y in y0 until y1) for (x in x0 until x1) f(y * size + x, (x + .5f) / unit, (y + .5f) / unit)
     }
 
-    private fun mask(s: Shape): BooleanArray = BooleanArray(size * size).also { m -> each(s, 2f) { i, x, y -> m[i] = s.d(x, y) < 0f } }
+    private fun mask(s: CelShape): BooleanArray = BooleanArray(size * size).also { m -> each(s, 2f) { i, x, y -> m[i] = s.d(x, y) < 0f } }
 
     /** Darkens what is already drawn below and right of [m] by one tone: the part's shadow on the parts behind it. */
     private fun castFrom(m: BooleanArray, dist: Float) {
@@ -165,7 +166,7 @@ internal class Cel(val size: Int) {
      * light of polished metal; [cast] is how far its shadow falls on the parts behind.
      */
     fun paint(
-        s: Shape, m: Mat, bevel: Float = 3f, grad: Float = .55f, lift: Float = 0f, outline: Boolean = true,
+        s: CelShape, m: Mat, bevel: Float = 3f, grad: Float = .55f, lift: Float = 0f, outline: Boolean = true,
         metal: Boolean = false, cast: Float = 2f, tune: ((Float, Float, Float) -> Float)? = null,
     ) {
         val inside = mask(s)
@@ -195,17 +196,17 @@ internal class Cel(val size: Int) {
     }
 
     /** Flat pixels of one tone on top of what is there, without an outline: eyes, stripes, glints. */
-    fun decal(s: Shape, m: Mat, t: Int) = each(s) { i, x, y ->
+    fun decal(s: CelShape, m: Mat, t: Int) = each(s) { i, x, y ->
         if (s.d(x, y) < 0f) { mat[i] = m; tone[i] = t; line[i] = t == 0; fixed[i] = true }
     }
 
     /** Changes the tone of what is already drawn inside [s] by [by]: shines, seams, glows, soft shadows. [only] limits it to one material. */
-    fun shift(s: Shape, by: Int, only: Mat? = null, cap: Int = 6) = each(s) { i, x, y ->
+    fun shift(s: CelShape, by: Int, only: Mat? = null, cap: Int = 6) = each(s) { i, x, y ->
         if (s.d(x, y) < 0f && mat[i] != null && !line[i] && (only == null || mat[i] == only)) tone[i] = (tone[i] + by).coerceIn(1, maxOf(cap, tone[i]))
     }
 
     /** Draws only the line of [s] where it borders another material or nothing: joins a part to the ones under it. */
-    fun edge(s: Shape, m: Mat) {
+    fun edge(s: CelShape, m: Mat) {
         val inside = mask(s)
         each(s, 2f) { i, _, _ ->
             val px = i % size; val py = i / size
@@ -216,14 +217,14 @@ internal class Cel(val size: Int) {
     /** A cut line in a panel: dark, with a light lip on its lower right side. */
     fun seam(x0: Float, y0: Float, x1: Float, y1: Float, only: Mat? = null) {
         val o = 1f / unit
-        shift(Shape.limb(x0 + o * .7f, y0 + o, x1 + o * .7f, y1 + o, .5f / unit), 1, only)
-        shift(Shape.limb(x0, y0, x1, y1, .52f / unit), -2, only)
+        shift(CelShape.limb(x0 + o * .7f, y0 + o, x1 + o * .7f, y1 + o, .5f / unit), 1, only)
+        shift(CelShape.limb(x0, y0, x1, y1, .52f / unit), -2, only)
     }
 
     /** The soft shadow under the feet, in two see-through steps, only where nothing is drawn. */
     fun floorShadow(cx: Float, cy: Float, rx: Float, ry: Float) {
         for ((k, a) in listOf(1f to 0x2E, .72f to 0x55)) {
-            val s = Shape.oval(cx, cy, rx * k, ry * k)
+            val s = CelShape.oval(cx, cy, rx * k, ry * k)
             each(s) { i, x, y -> if (s.d(x, y) < 0f) ground[i] = (a shl 24) or INK }
         }
     }

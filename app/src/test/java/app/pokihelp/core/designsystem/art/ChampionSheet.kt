@@ -25,9 +25,8 @@ internal object ChampionSheet {
 
     /**
      * The middle 72dp of the adaptive icon at 5 px per dp: gold with a soft glow, the figure's ([cx], [cy]) in the centre, [k] px per art pixel.
-     * Columns from [cut] on are left out, so no sliver of a hand shows at the edge.
      */
-    private fun icon(px: Array<IntArray>, cx: Int, cy: Int, k: Int, cut: Int): BufferedImage {
+    private fun icon(px: Array<IntArray>, cx: Int, cy: Int, k: Int): BufferedImage {
         val n = 360
         val img = BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics()
@@ -36,7 +35,7 @@ internal object ChampionSheet {
             g.color = Color(if (r < 95) 0xFFE58A else if (r < 150) 0xFFD75E else 0xFFC83D); g.fillRect(x, y, 5, 5)
         }
         // No floor shadow on an icon: keep solid pixels only.
-        g.art(px.map { row -> IntArray(row.size) { if (it < cut && row[it] ushr 24 == 255) row[it] else 0 } }.toTypedArray(), n / 2 - cx * k, n / 2 - cy * k, k)
+        g.art(px.map { row -> IntArray(row.size) { if (row[it] ushr 24 == 255) row[it] else 0 } }.toTypedArray(), n / 2 - cx * k, n / 2 - cy * k, k)
         g.dispose()
         return img
     }
@@ -81,7 +80,7 @@ internal object ChampionSheet {
                 g.art(full, x + 20, sy + 60, 1)
                 g.art(Cel(48).apply(o.draw).argb(), x + 44, sy + 190, 1)
                 val (cx, cy, k) = icons.getValue(o)
-                val ic = icon(full, cx, cy, k, if (o == ChampionOption.A) 96 else 76)
+                val ic = icon(Cel(96, bust = true).apply(o.draw).argb(), cx, cy, k)
                 g.circle(ic, x + 6, sy + 270, 126)
                 g.circle(ic, x + 155, sy + 40, 360)
             }

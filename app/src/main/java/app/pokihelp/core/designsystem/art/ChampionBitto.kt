@@ -1,10 +1,10 @@
 package app.pokihelp.core.designsystem.art
 
-import app.pokihelp.core.designsystem.art.Shape.Companion.box
-import app.pokihelp.core.designsystem.art.Shape.Companion.limb
-import app.pokihelp.core.designsystem.art.Shape.Companion.oval
-import app.pokihelp.core.designsystem.art.Shape.Companion.poly
-import app.pokihelp.core.designsystem.art.Shape.Companion.star
+import app.pokihelp.core.designsystem.art.CelShape.Companion.box
+import app.pokihelp.core.designsystem.art.CelShape.Companion.limb
+import app.pokihelp.core.designsystem.art.CelShape.Companion.oval
+import app.pokihelp.core.designsystem.art.CelShape.Companion.poly
+import app.pokihelp.core.designsystem.art.CelShape.Companion.star
 
 /** Three idle poses for the owner to choose from (Champion Bitto spec, order step 1). Only the chosen one stays. */
 internal enum class ChampionOption(val draw: Cel.() -> Unit) { A(Cel::compact), B(Cel::heroic), C(Cel::sleek) }
@@ -47,8 +47,10 @@ private fun Cel.heroic() {
     belt(37f, 61f, 70f, 4f)
     arm(28f, 56f, 17f, 64f, 27f, 70f, 4.6f)
     hand(HandPose.Hip, 33f, 71f, .9f)
-    arm(70f, 56f, 79f, 64f, 85f, 56f, 4.6f)
-    hand(HandPose.ThumbUp, 86f, 54f, 1f, 0f, flip = true)
+    if (!bust) {
+        arm(70f, 56f, 79f, 64f, 85f, 56f, 4.6f)
+        hand(HandPose.ThumbUp, 86f, 54f, 1f, 0f, flip = true)
+    }
     head(24f, 14f, 70f, 48f, 5f, 5.5f, 4.5f)
     antenna(50f, 12f, 50f, 8f, 53f, 5f, 4f)
     hub(23f, 32f, 6f, 4f)
@@ -78,8 +80,10 @@ private fun Cel.sleek() {
     paint(poly(37f, 49f, 57f, 49f, 54f, 60f, 47f, 65f, 40f, 60f, round = 1f), Mat.Violet, bevel = 2.5f, cast = 0f)
     arm(31f, 54f, 24f, 60f, 21f, 69f, 3.8f)
     hand(HandPose.Rest, 20.5f, 70f, .82f, 8f)
-    arm(63f, 54f, 73f, 59f, 79f, 49f, 3.8f)
-    hand(HandPose.Point, 80f, 47f, 1f, 0f, flip = true)
+    if (!bust) {
+        arm(63f, 54f, 73f, 59f, 79f, 49f, 3.8f)
+        hand(HandPose.Point, 80f, 47f, 1f, 0f, flip = true)
+    }
     for (d in intArrayOf(-1, 1)) pauldron(47f + d * 17f, 52f)
     paint(box(41f, 42f, 53f, 50f), Mat.Steel, bevel = 4f)
     head(25f, 18f, 67f, 46f, 7.5f, 5f, 4f, Mat.Plum)

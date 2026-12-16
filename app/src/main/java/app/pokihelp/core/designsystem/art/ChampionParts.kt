@@ -1,9 +1,9 @@
 package app.pokihelp.core.designsystem.art
 
-import app.pokihelp.core.designsystem.art.Shape.Companion.box
-import app.pokihelp.core.designsystem.art.Shape.Companion.limb
-import app.pokihelp.core.designsystem.art.Shape.Companion.oval
-import app.pokihelp.core.designsystem.art.Shape.Companion.poly
+import app.pokihelp.core.designsystem.art.CelShape.Companion.box
+import app.pokihelp.core.designsystem.art.CelShape.Companion.limb
+import app.pokihelp.core.designsystem.art.CelShape.Companion.oval
+import app.pokihelp.core.designsystem.art.CelShape.Companion.poly
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -51,7 +51,7 @@ internal fun Cel.antenna(x: Float, y: Float, bendX: Float, bendY: Float, tipX: F
 }
 
 /** The screen: a gold frame, then curved glass that is brighter in the middle, with scan lines and a shine across the top left. */
-internal fun Cel.screen(frame: Shape, glass: Shape) {
+internal fun Cel.screen(frame: CelShape, glass: CelShape) {
     paint(frame, Mat.Gold, bevel = 2.4f, grad = .9f, metal = true, cast = 1.6f)
     paint(glass, Mat.Glass, bevel = 1f, grad = 0f, cast = 0f) { x, y, _ ->
         val r = hypot((x - glass.cx) / (glass.w * .56f), (y - glass.cy - glass.h * .06f) / (glass.h * .60f))
@@ -66,8 +66,8 @@ internal fun Cel.screen(frame: Shape, glass: Shape) {
 }
 
 /** A lit eye [w] x [h] with a bright top and a glint, over its glow on the glass; [lid] cuts it for an expression. */
-private fun Cel.eye(x: Float, y: Float, w: Float, h: Float, lid: Shape? = null) {
-    fun part(k: Float, dy: Float = 0f): Shape {
+private fun Cel.eye(x: Float, y: Float, w: Float, h: Float, lid: CelShape? = null) {
+    fun part(k: Float, dy: Float = 0f): CelShape {
         val b = box(x - w / 2 + k, y - h / 2 + k + dy, x + w / 2 - k, y + h / 2 - k, round = (w / 2 - k).coerceAtMost(h / 2 - k) * .96f)
         return if (lid == null) b else b - lid
     }
@@ -77,7 +77,8 @@ private fun Cel.eye(x: Float, y: Float, w: Float, h: Float, lid: Shape? = null) 
     decal(part(1f), Mat.Glow, 4)
     decal(part(1f) and box(x - w, y - h, x + w, y + h * .12f), Mat.Glow, 5)
     if (fine) {
-        decal(part(1f) and box(x - w * .28f, y - h * .36f, x + w * .02f, y - h * .10f, round = .8f), Mat.Glow, 6)
+        val drop = if (lid == null) 0f else h * .2f
+        decal(part(1f) and box(x - w * .28f, y - h * .36f + drop, x + w * .02f, y - h * .10f + drop, round = .8f), Mat.Glow, 6)
         decal(part(1f) and box(x + w * .10f, y + h * .16f, x + w * .26f, y + h * .28f), Mat.Glow, 6)
     }
 }
@@ -92,7 +93,7 @@ internal fun Cel.face(pose: FacePose, x: Float, y: Float, gap: Float, w: Float, 
     val lw = if (fine) .75f else 1.1f
     val by = y + h * .5f // where the eyes end
     /** A straight lid over the eye at [ex]: [inner] and [outer] are how far below the top of the eye it sits. */
-    fun lid(ex: Float, inner: Float, outer: Float): Shape {
+    fun lid(ex: Float, inner: Float, outer: Float): CelShape {
         val k = if (ex < x) 1f else -1f; val top = y - h / 2
         return poly(ex + k * w, top - 6f, ex + k * w, top + inner + (inner - outer) * .5f, ex - k * w, top + outer - (inner - outer) * .5f, ex - k * w, top - 6f)
     }
@@ -103,7 +104,7 @@ internal fun Cel.face(pose: FacePose, x: Float, y: Float, gap: Float, w: Float, 
             glowLine(lw, 4, x - 3.5f, by - 1.5f, x - 1.6f, by + .5f, x + 1.6f, by + .5f, x + 3.5f, by - 1.5f)
         }
         FacePose.Determined -> {
-            for (k in intArrayOf(-1, 1)) eye(x + k * gap, y, w, h, lid(x + k * gap, h * .31f, h * .10f))
+            for (k in intArrayOf(-1, 1)) eye(x + k * gap, y, w, h, lid(x + k * gap, h * .38f, h * .05f))
             glowLine(lw, 4, x - 4f, by - .5f, x - 3f, by + .5f, x + 1f, by + .5f, x + 3f, by - 1.5f)
         }
         FacePose.Wink -> {
@@ -141,7 +142,7 @@ internal fun Cel.ribbon(pts: FloatArray, w0: Float, w1: Float, m: Mat = Mat.Scar
         return dx / l to dy / l
     }
     /** Along and across the cloth at a point: how far past the end, and the signed distance from the middle. */
-    val shape = Shape((cx.min() + cx.max()) / 2, (cy.min() + cy.max()) / 2, cx.max() - cx.min() + w0 + w1, cy.max() - cy.min() + w0 + w1) { x, y ->
+    val shape = CelShape((cx.min() + cx.max()) / 2, (cy.min() + cy.max()) / 2, cx.max() - cx.min() + w0 + w1, cy.max() - cy.min() + w0 + w1) { x, y ->
         val k = nearest(x, y); val (dx, dy) = dir(k); val ox = x - cx[k]; val oy = y - cy[k]
         val along = ox * dx + oy * dy; val across = abs(-ox * dy + oy * dx)
         val side = across - width(k)
@@ -200,8 +201,8 @@ internal fun Cel.arm(sx: Float, sy: Float, ex: Float, ey: Float, hx: Float, hy: 
 
 /** A gloved hand with its wrist at ([x], [y]), fingers pointing up before it is turned by [deg]. [flip] makes it the other hand. */
 internal fun Cel.hand(pose: HandPose, x: Float, y: Float, s: Float, deg: Float = 0f, flip: Boolean = false, m: Mat = Mat.Glove) {
-    fun Shape.put() = at(x, y, deg, s, flip)
-    fun part(a: Shape, bevel: Float = 2.6f, lift: Float = 0f, cast: Float = 1f) = paint(a.put(), m, bevel = bevel * s, lift = lift, grad = .3f, cast = cast)
+    fun CelShape.put() = at(x, y, deg, s, flip)
+    fun part(a: CelShape, bevel: Float = 2.6f, lift: Float = 0f, cast: Float = 1f) = paint(a.put(), m, bevel = bevel * s, lift = lift, grad = .3f, cast = cast)
     fun crease(x0: Float, y0: Float, x1: Float, y1: Float) = shift(limb(x0, y0, x1, y1, .55f / s).put(), -2, m)
     when (pose) {
         HandPose.Rest -> { // hanging down, fingers loosely curled
