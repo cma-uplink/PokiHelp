@@ -30,10 +30,8 @@ import app.pokihelp.core.designsystem.blinkGapMs
 import app.pokihelp.core.designsystem.isLifecycleStarted
 import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.snapPx
-import app.pokihelp.core.designsystem.art.blinkArt
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.art
-import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
@@ -49,10 +47,9 @@ fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier 
 private fun BittoArt(pose: BittoPose) {
     val reduced = rememberReducedMotion()
     val up = rememberBobUp(!reduced)
-    val blinkArt = pose.blinkArt
     var blink by remember { mutableStateOf(false) }
     val run = !reduced && isLifecycleStarted()
-    if (run && blinkArt != null) LaunchedEffect(pose) {
+    if (run && pose.blinks) LaunchedEffect(pose) {
         blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
         while (true) {
             delay(blinkGapMs(Random.Default))
@@ -61,9 +58,9 @@ private fun BittoArt(pose: BittoPose) {
             blink = false
         }
     }
-    PixelImage(
-        if (blink && run && blinkArt != null) blinkArt else pose.art, targetDp = Dense.emptyArt, contentDescription = null,
-        modifier = Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+    BittoImage(
+        pose, Dense.emptyArt, Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+        shut = blink && run,
     )
 }
 

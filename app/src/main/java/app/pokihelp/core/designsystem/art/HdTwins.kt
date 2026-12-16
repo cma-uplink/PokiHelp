@@ -3,7 +3,7 @@ package app.pokihelp.core.designsystem.art
 import androidx.compose.ui.graphics.vector.ImageVector
 import java.util.IdentityHashMap
 
-/** HD spec H2 rulings 1-2: finds the HD twin of a small vector (icons by contract name, Bitto's frames by [Bitto.fullOf]). */
+/** HD spec H2 rulings 1-2: finds the HD twin of a small icon, by contract name. */
 internal object HdTwins {
     private val twins: Map<ImageVector, ImageVector> by lazy {
         IdentityHashMap<ImageVector, ImageVector>().apply {
@@ -16,16 +16,13 @@ internal object HdTwins {
         IdentityHashMap<ImageVector, ImageVector>().apply { PixelIconsMid.all.forEach { (name, mid) -> put(PixelIcons.all.getValue(name), mid) } }
     }
 
-    fun of(small: ImageVector): ImageVector? = twins[small] ?: Bitto.fullOf(small)
+    fun of(small: ImageVector): ImageVector? = twins[small]
 
     fun midOf(small: ImageVector): ImageVector? = mids[small]
 
     /** The finest twin of [art] (32 grid, then 24) that draws at least as big and within today's overhang in [targetDp], else [art]. */
-    fun pick(art: ImageVector, targetDp: Float, density: Float, nearest: Boolean): ImageVector {
-        // Asked first, so a box that keeps the small Bitto never draws the full one.
-        if (Bitto.isFrame(art) && !PixelArt.useHd(Bitto.SMALL, Bitto.FULL, targetDp, density, nearest)) return art
-        return listOfNotNull(of(art), midOf(art)).firstOrNull {
+    fun pick(art: ImageVector, targetDp: Float, density: Float, nearest: Boolean): ImageVector =
+        listOfNotNull(of(art), midOf(art)).firstOrNull {
             PixelArt.useHd(art.viewportWidth.toInt(), it.viewportWidth.toInt(), targetDp, density, nearest)
         } ?: art
-    }
 }

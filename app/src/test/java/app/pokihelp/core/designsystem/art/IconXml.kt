@@ -23,8 +23,8 @@ internal object IconXml {
     const val ICON_Y = 17
     /** Idle with both arms down and the antenna pulled in. */
     private val iconStance = Stance(FacePose.Wink, tipX = 57f, tipY = 10f)
-    val icon: Pixels by lazy { solid(Bitto.pixels(iconStance, Bitto.FULL)) }
-    val splashArt: Pixels by lazy { solid(Bitto.pixels(stance(BittoPose.Idle), Bitto.FULL)) }
+    val icon: Pixels by lazy { solid(bittoPixels(iconStance, Bitto.FULL)) }
+    val splashArt: Pixels by lazy { solid(bittoPixels(stance(BittoPose.Idle), Bitto.FULL)) }
 
     /** The themed icon's own plainer drawing of [icon]: a solid head and body, with his face and the 14 in two windows. */
     val mono: Pixels by lazy {

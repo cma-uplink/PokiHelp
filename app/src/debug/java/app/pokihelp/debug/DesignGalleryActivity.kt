@@ -50,8 +50,8 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberPixelPressed
+import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.art
 import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
@@ -261,7 +261,7 @@ private fun Art() {
     H("Bitto")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BittoPose.entries.forEach {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { PixelImage(it.art, 74.dp, it.name); Label(it.name) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }
         }
     }
     H("Silhouette + pedestals")
