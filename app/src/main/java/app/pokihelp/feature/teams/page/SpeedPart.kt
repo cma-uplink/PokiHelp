@@ -79,7 +79,7 @@ fun speedOrder(lines: List<SpeedLine>, s: SpeedSwitches): List<SpeedRow> {
         SpeedRow(l, finalSpeed(b, tailwind, field), listOfNotNull(
             l.nature.displayName, "${l.speedSp} SP", "Choice Scarf".takeIf { b.item == "choicescarf" },
             l.abilityName.takeIf { doublesSpeedIn(b.ability, s.weather) },
-            "Unburden ${finalSpeed(b.copy(item = null, abilityOn = true), tailwind, field)} once its item is used".takeIf { b.ability == "unburden" && b.item != null && b.item != "choicescarf" },
+            "${finalSpeed(b.copy(item = null, abilityOn = true), tailwind, field)} with Unburden".takeIf { b.ability == "unburden" && b.item != null && b.item != "choicescarf" },
             "typical set".takeIf { l.guess },
         ))
     }

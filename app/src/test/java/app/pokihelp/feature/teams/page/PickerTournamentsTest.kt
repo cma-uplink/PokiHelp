@@ -41,8 +41,8 @@ class PickerTournamentsTest {
         val o = winRateOrder(teamListStats(f, reg))
         assertEquals(listOf("a", "b"), o.numbers.keys.toList())
         assertEquals(PickNumber("80.0%", o.numbers.getValue("a").note), o.numbers.getValue("a"))
-        assertEquals("30.0 above average, 25 teams, 125 matches", o.numbers.getValue("a").note?.text)
-        assertEquals("30.0 below average, 25 teams, 125 matches", o.numbers.getValue("b").note?.text)
+        assertEquals("30.0 above average, 25 teams", o.numbers.getValue("a").note?.text)
+        assertEquals("30.0 below average, 25 teams", o.numbers.getValue("b").note?.text)
         assertTrue(o.basis.startsWith("Counted from 55 teams. They win 50.0% on average"))
         assertTrue(winRateOrder(teamListStats(null, reg)).numbers.isEmpty())
     }

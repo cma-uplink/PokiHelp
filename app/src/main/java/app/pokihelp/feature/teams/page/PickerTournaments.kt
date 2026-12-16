@@ -13,8 +13,7 @@ import kotlin.math.roundToInt
 /** An order counted from tournament teams: its [numbers], a sentence on what they rest on, and whether that is [few] teams. */
 data class TournamentOrder(val numbers: Map<String, PickNumber>, val basis: String, val few: Boolean = false)
 
-private fun count(n: Int, one: String, many: String) = NumberFormat.getIntegerInstance(Locale.US).format(n) + " " + if (n == 1) one else many
-private fun teamCount(n: Int) = count(n, "team", "teams")
+private fun teamCount(n: Int) = NumberFormat.getIntegerInstance(Locale.US).format(n) + if (n == 1) " team" else " teams"
 
 /** How often each Pokémon stands beside [partial]'s on tournament teams; null without any Pokémon to stand beside. */
 fun withTheseOrder(file: TeamListFile, regulation: String, partial: Collection<String>): TournamentOrder? {
@@ -46,7 +45,7 @@ fun winRateOrder(stats: TeamListStats): TournamentOrder {
     return TournamentOrder(
         rated.associate { (id, rate, w) ->
             val against = average?.let { averageText(rate, it) + ", " }.orEmpty()
-            id to PickNumber(percent(rate), Reason("rate", "$against${teamCount(w.teams)}, ${count(w.matches, "match", "matches")}"))
+            id to PickNumber(percent(rate), Reason("rate", against + teamCount(w.teams)))
         },
         "Counted from ${teamCount(stats.usage.teams)}." + average?.let { " They win ${percent(it)} on average, because some matches count as a loss for both players." }.orEmpty(),
     )

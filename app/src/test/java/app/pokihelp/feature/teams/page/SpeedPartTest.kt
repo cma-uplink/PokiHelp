@@ -81,11 +81,11 @@ class SpeedPartTest {
         assertNull(movesBeforeText(speedOrder(part(listOf(garchomp), emptyList()).lines, SpeedSwitches()), 0, false))
     }
 
-    @Test fun unburdenSaysItsSpeedOnceTheItemIsUsed() {
+    @Test fun unburdenSaysTheSpeedItHasOnceItsItemIsGone() {
         val p = part(listOf(slot("sneasler", "unburden", Nature.JOLLY, item = "whiteherb")), emptyList())
         val row = speedOrder(p.lines, SpeedSwitches()).single()
         assertEquals(189, row.speed)
-        assertEquals("Unburden 378 once its item is used", row.details.last())
+        assertEquals("378 with Unburden", row.details.last())
     }
 
     @Test fun aTopFoeWithNoNumbersIsMarked() {

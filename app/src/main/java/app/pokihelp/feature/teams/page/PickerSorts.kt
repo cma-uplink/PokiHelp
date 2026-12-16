@@ -9,6 +9,7 @@ import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.SPEED_CONTROL
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.diffReasons
@@ -64,10 +65,25 @@ fun fitNumbers(brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int =
 
 private const val FIXED = " → fixed"
 
-/** The grade's "No Fake Out → fixed" as what the Pokémon does for the team: "Brings Fake Out". Other reasons stay as they are. */
+/** Whether "Ground: 2 weak → 2 weak · 1 immune" has more [word] after the arrow than before. */
+private fun counted(text: String, word: String): Boolean {
+    val (before, after) = text.split(" → ", limit = 2).takeIf { it.size == 2 } ?: return false
+    fun n(side: String) = Regex("(\\d+)\\s$word").find(side)?.groupValues?.get(1)?.toInt() ?: 0
+    return n(after) > n(before)
+}
+
+/** "Sets sun: Torkoal; used by Torkoal, Incineroar" for Torkoal itself: "Sets sun for Incineroar". */
+private fun fieldText(text: String, name: String?): String? {
+    val m = Regex("Sets (.+): (.+); used by (.+)").matchEntire(text) ?: return null
+    val (field, setters, users) = m.destructured
+    if (name !in setters.split(", ")) return "Uses your $field"
+    return users.split(", ").filter { it != name }.takeIf { it.isNotEmpty() }?.let { "Sets $field for ${it.joinToString(" and ")}" } ?: "Sets $field"
+}
+
+/** The grade's "No Fake Out → fixed" as what the Pokémon does for the team: "Brings Fake Out". A cost stays as it is. */
 internal fun needMet(r: Reason, slot: TeamSlot, data: GameData): Reason {
+    if (r.points <= 0) return r
     val fixed = r.text.endsWith(FIXED)
-    if (!fixed && !(r.points > 0 && r.key.startsWith("speed:"))) return r // a better speed control move reads "light → light"
     val subject = r.key.split(':').getOrElse(1) { "" }
     fun move(ids: Collection<String>) = ids.firstOrNull { it in slot.moves }?.let { data.movesById[it]?.name }
     val text = when (r.key.substringBefore(':')) {
@@ -75,9 +91,15 @@ internal fun needMet(r: Reason, slot: TeamSlot, data: GameData): Reason {
         "fakeout" -> "Brings Fake Out"
         "intimidate" -> "Brings Intimidate"
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
-        "spread" -> "Brings a spread move"
+        "spread" -> slot.moves.mapNotNull { it?.let(data.movesById::get) }.firstOrNull { it.category != "Status" && it.target in SPREAD_TARGETS }?.let { "Brings a spread move: ${it.name}" }
         "threat" -> data.speciesById[subject]?.let { "Answers ${it.name}" }
-        "weak" -> "Covers your $subject weakness"
+        "weak" -> when {
+            fixed -> "Covers your $subject weakness"
+            counted(r.text, "immune") -> "Adds a $subject immunity"
+            counted(r.text, "resist") -> "Adds a $subject resist"
+            else -> null
+        }
+        "field" -> fieldText(r.text, data.speciesById[slot.speciesId]?.name)
         "gap" -> subject.takeIf { it in ALL_TYPES }?.let { "Hits $it super effectively" }
         else -> null
     }

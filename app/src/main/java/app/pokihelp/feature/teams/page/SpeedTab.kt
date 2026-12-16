@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
@@ -74,13 +76,14 @@ internal fun SpeedTab(
         Text(order + if (part.foes is Foes.Top) " Foes use their most used set." else "", style = MaterialTheme.pokiType.body, color = muted)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
     }
+    SectionHeader("Stats at level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(breakAfterHyphen(m.species.name), Modifier.realName(m.species.name), style = MaterialTheme.pokiType.cardTitle)
-                    Text("Level $level, ${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
+                    Text("${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
                 }
             }
             StatGrid(m.stats, m.build.nature, m.sp)
@@ -106,6 +109,13 @@ private fun Conditions(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
     var open by rememberSaveable { mutableStateOf(!narrow) }
     ExpandHeader("Conditions", s.summary ?: "None on", open) { open = !open }
     if (!open) return
+    // No gaps: every switch already has a 48dp target.
+    Column { Switches(s, onChange) }
+    if (s.myScarf || s.foeScarf) Text("Scarf on: each one as if it held a Choice Scarf. Megas keep their stone.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Switches(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
     SwitchRow("Yours") {
         PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"))
         PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"))
@@ -116,11 +126,12 @@ private fun Conditions(s: SpeedSwitches, onChange: (SpeedSwitches) -> Unit) {
     }
     SwitchRow("Field") {
         PixelFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) })
+    }
+    SwitchRow("Weather") {
         Weather.entries.drop(1).forEach { w ->
             PixelFilterChip(weatherWord(w), s.weather == w, { onChange(s.copy(weather = if (s.weather == w) Weather.NONE else w)) })
         }
     }
-    if (s.myScarf || s.foeScarf) Text("Scarf on: each one as if it held a Choice Scarf. Megas keep their stone.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun Modifier.spoken(words: String) = semantics { contentDescription = words }
@@ -130,7 +141,7 @@ private fun Modifier.spoken(words: String) = semantics { contentDescription = wo
 @Composable
 private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.widthIn(min = 40.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, Modifier.widthIn(min = 54.dp * LocalDensity.current.fontScale), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
 }
@@ -160,7 +171,7 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
             Text(breakAfterHyphen(species.name), style = t.cardTitle, color = fg)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (slot != null) PixelIcon(PixelIcons.user, null, Modifier.padding(top = 2.dp), tint = fg)
-                Text((listOfNotNull("Yours".takeIf { slot != null }) + r.details).joinToString(" · ") { it.replace(" SP", "\u00A0SP") }, style = t.body, color = muted)
+                Text((listOfNotNull("Yours".takeIf { slot != null }) + r.details).joinToString(", ") { it.replace(" SP", "\u00A0SP") }, style = t.body, color = muted)
             }
         }
         Column(horizontalAlignment = Alignment.End) {

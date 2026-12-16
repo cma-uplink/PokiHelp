@@ -76,6 +76,11 @@ class PickerSortsTest {
         assertEquals("Solves: Only 1 of 3 can Protect", text("protect:1/3", "Only 1 of 3 can Protect → fixed"))
         assertEquals("Covers your Ground weakness", text("weak:Ground:1.0", "Ground: 1 weak → fixed"))
         assertEquals("Brings speed control: Icy Wind", text("speed:partial:75", "Only light speed control → Only light speed control", "icywind"))
+        assertEquals("Adds a Ground immunity", text("weak:Ground:1.0", "Ground: 2 weak · 1\u00A0resist → 2 weak · 1\u00A0resist · 1\u00A0immune"))
+        assertEquals("Adds a Rock resist", text("weak:Rock:1.0", "Rock: 2\u00A0weak · 1\u00A0resist → 2\u00A0weak · 2\u00A0resist"))
+        assertEquals("Brings a spread move: Rock Slide", text("spread:0", "No spread moves → fixed", "tackle", "rockslide"))
+        assertEquals("Sets rain for Basculegion and Archaludon", text("field:RAIN", "Sets rain: Pelipper; used by Pelipper, Basculegion, Archaludon"))
+        assertEquals("Uses your sun", text("field:SUN", "Sets sun: Torkoal; used by Pelipper"))
         assertEquals("Ice: 3 weak → 2 weak", text("weak:Ice:1.0", "Ice: 3 weak → 2 weak"))
     }
 

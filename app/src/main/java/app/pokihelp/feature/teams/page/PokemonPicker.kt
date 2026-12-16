@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
@@ -50,7 +54,6 @@ import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PokemonListRow
-import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -162,7 +165,7 @@ internal fun PokemonPicker(
                     PickerField("Order", order.label, { sheet = PickerSheet.ORDER })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelFilterChip("My Pokémon", mine, { mine = !mine })
-                        TypeFilterButton(types, { sheet = PickerSheet.TYPE })
+                        AddFilterChip("Type", typeNames.isNotEmpty(), typeNames.joinToString(", ")) { sheet = PickerSheet.TYPE }
                         AddFilterChip("Move", parsed.filters.any { it is QueryFilter.Learns }) { sheet = PickerSheet.MOVE }
                         AddFilterChip("Ability", parsed.filters.any { it is QueryFilter.HasAbility }) { sheet = PickerSheet.ABILITY }
                     }
@@ -184,7 +187,7 @@ internal fun PokemonPicker(
                 val n = numbers[s.id]
                 PokemonListRow(
                     s.num, s.name, s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
-                    note = n?.note?.let { { ReasonLine(it) } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
+                    note = n?.note?.let { { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
                 )
                 DashedDivider()
             }
@@ -193,7 +196,8 @@ internal fun PokemonPicker(
                 EmptyState(
                     BittoPose.NoResults, "No Pokémon here",
                     when {
-                        onTeam != null -> "${onTeam.name} is already on your team, or shares its number with one that is (Species Clause)."
+                        onTeam != null && slots.any { it.speciesId == onTeam.id } -> "${onTeam.name} is already on your team (Species Clause)."
+                        onTeam != null -> "Your team already has a form of ${onTeam.name} (Species Clause)."
                         mine && owned.isEmpty() -> "You haven't marked any Pokémon in My Pokémon yet."
                         else -> "Check the spelling, or show all to clear the filters."
                     },
@@ -225,16 +229,32 @@ private val PickerSources.usageFormat get() = if (doubles) usage?.doubles else u
 private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
 
 @Composable
-private fun AddFilterChip(label: String, on: Boolean, onClick: () -> Unit) =
-    PixelFilterChip(label, on, onClick, Modifier.asButton("Add a ${label.lowercase()} filter", onClick), leading = { PixelIcon(PixelIcons.plus, null) })
+private fun AddFilterChip(label: String, on: Boolean, picked: String = "", onClick: () -> Unit) =
+    PixelFilterChip(picked.ifEmpty { label }, on, onClick, Modifier.asButton(if (picked.isEmpty()) "Add a ${label.lowercase()} filter" else "$label: $picked. Change", onClick))
 
 @Composable
 private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+/** One line on where the numbers come from; a tap opens the [note] under it. */
+@Composable
+private fun SourceNote(source: String, note: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open },
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PixelIcon(PixelIcons.info, null, tint = muted)
+        Text(source, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = muted)
+        PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, tint = muted)
+    }
+    if (open) InfoText(note)
+}
+
 @Composable
 private fun FitsInfo(fits: Load<*>) = InfoText(
     when (fits) {
-        is Load.Ready -> "The number is how many points your team's grade gains, with a typical set or your own from My Pokémon."
+        is Load.Ready -> "Points your grade gains, with a typical set or your own from My Pokémon."
         Load.Failed -> "$UNAVAILABLE Sorted by number."
         else -> "Working out who fits your team. Sorted by number until then."
     },
@@ -260,7 +280,7 @@ private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, double
             if (o == null) { InfoText("Add a Pokémon to your team first. Then this shows who plays beside it."); return }
             InfoText(o.basis)
             if (o.few) StatusTag("Few teams", PixelIcons.warn, StatusTone.WARN)
-            InfoText("${tournamentSource(teams)}. $TEAM_LIST_SOURCE_NOTE")
+            SourceNote(tournamentSource(teams), TEAM_LIST_SOURCE_NOTE)
         }
         load == Load.Failed -> InfoText("${order.label} can't be worked out right now. Sorted by number.")
         else -> InfoText("Counting tournament teams.")
