@@ -95,7 +95,7 @@ private val FIELD_OR_SPEED: Set<String> = WEATHER_SETTERS.keys + TERRAIN_SETTERS
 
 /** The ability the calc counts while nobody chose one: its only one, else the likeliest ([defaultAbility]) that doesn't set the field or change Speed. */
 fun assumedAbility(species: Species): String = speciesAbilities(species).let { own ->
-    own.singleOrNull() ?: (listOf(defaultAbility(species)) + own).first { it !in FIELD_OR_SPEED }.let { a -> if (a in FIELD_OR_SPEED) own.first() else a }
+    own.singleOrNull() ?: (listOf(defaultAbility(species)) + own).firstOrNull { it !in FIELD_OR_SPEED } ?: own.first() // every one sets the field: the calc still needs one
 }
 
 /** Why [moveId] may not land this turn when [user] uses it, or null. */

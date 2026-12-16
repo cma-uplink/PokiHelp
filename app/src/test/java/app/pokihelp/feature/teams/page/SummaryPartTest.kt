@@ -51,6 +51,14 @@ class SummaryPartTest {
         assertEquals(JobStatus.NOT_YET to "Whimsicott learns Tailwind and has a free move.", free.status to free.note)
     }
 
+    /** Review M6: one Mud Shot is no Tailwind, even as the team's only way. */
+    @Test fun aSingleTargetDropIsOnlyPartly() {
+        val mud = jobs(listOf(mon("swampert", "mudshot", "earthquake", "protect", ability = "torrent"))).getValue(JobKind.SPEED)
+        assertEquals(JobStatus.PARTLY to "Slows one foe at a time.", mud.status to mud.note)
+        val wind = jobs(listOf(mon("whimsicott", "tailwind", "moonblast", ability = "prankster"))).getValue(JobKind.SPEED)
+        assertEquals(JobStatus.DONE, wind.status)
+    }
+
     @Test fun missingJobsSayWhyOnlyWhenItMatters() {
         val room = jobs(listOf(mon("hatterene", "trickroom", "psychic", "dazzlinggleam", "mysticalfire", ability = "healer")))
         assertEquals("Nothing keeps Hatterene safe while it uses Trick Room.", room.getValue(JobKind.FAKE_OUT).note)

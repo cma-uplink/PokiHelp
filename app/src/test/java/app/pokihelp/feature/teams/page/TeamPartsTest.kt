@@ -111,7 +111,7 @@ class TeamPartsTest {
     /** The calc can't leave an ability out, so the page names the one it counts. */
     @Test fun damageNamesTheAbilityItHasToAssume() {
         val slots = teamOf(TeamSlot("dragonite"), weavileSlot.copy(ability = "pressure")).slots
-        assertEquals(listOf("Dragonite has no ability yet. Damage counts Multiscale."), damagePart(input(slots = slots)) {}.assumed)
+        assertEquals(listOf("Dragonite has no ability yet. Counted as Multiscale."), damagePart(input(slots = slots)) {}.assumed)
         assertEquals(emptyList<String>(), assumedAbilities(data, teamOf(TeamSlot("gyarados")).slots)) // the finder doesn't assume its Intimidate
     }
 

@@ -1,9 +1,11 @@
 package app.pokihelp.feature.home
 
-import app.pokihelp.feature.teams.page.threatsPart
+import app.pokihelp.feature.teams.page.judge
+import app.pokihelp.feature.teams.page.foeThreats
+import app.pokihelp.feature.teams.threatOf
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.page.Foes
-import app.pokihelp.feature.teams.page.AnalysisInput
-import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
@@ -95,15 +97,17 @@ class HomeLogicTest {
         assertEquals(listOf("No answer to Garchomp", "5 slots empty"), g.attention.map { it.text })
     }
 
-    /** Review I1: Home names the same unanswered foes as the Threats tab, with the same sets and judge. */
-    @Test fun homeAndThreatsAgree() {
+    /** Review I1: Home's unanswered foes are the ones no member beats one on one, worked out here duel by duel. */
+    @Test fun homeNamesTheFoesNobodyBeats() {
         val usage = parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText()).doubles!!
         val ids = usage.pokemon.sortedBy { it.rank }.map { it.id }.filter { it in data.speciesById }.take(6)
-        val t = team("garchomp", "incineroar", "whimsicott", "kingambit")
+        val t = team("whimsicott", "incineroar")
+        val expected = foeThreats(data, Foes.Top(ids, null, usage)).filter { foe ->
+            t.slots.mapNotNull { threatOf(data, it) }.none { me -> judge(data, me, foe.threat, broughtField(data, me.side, foe.threat.side, true)).bout.matchup == Matchup.WINS }
+        }.map { it.species.name }
         val home = teamGlance(t, data, true, brain, ids, usage = usage).attention.map { it.text }.filter { it.startsWith("No answer to ") }.map { it.removePrefix("No answer to ") }
-        val threats = threatsPart(AnalysisInput(data, emptySet(), t.slots, true, brain, Foes.Top(ids, null, usage))) {}.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species.name }
-        assertTrue(home.isNotEmpty() || threats.isEmpty())
-        assertEquals(threats.take(home.size), home) // Home shows the first ones only
+        assertTrue(expected.isNotEmpty())
+        assertEquals(expected.take(home.size), home) // Home shows the first ones only
     }
 
     @Test fun theCardReadsAsOneSummary() {

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.feature.speed.Order
@@ -16,8 +18,11 @@ data class Duelist(
     val needs: String? = null,
 )
 
-/** One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it; [best] the one that does best against it. */
-data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist) {
+/**
+ * One foe: [foe] is its [Foe.key], for the Damage pair; [answers] how many of the team beat it in the field the two bring; [best] the
+ * one that does best against it. [turnNote]: who would win or lose instead in a teammate's turn 1 weather or terrain, or null.
+ */
+data class ThreatRow(val foe: String, val species: Species, val answers: Int, val best: Duelist, val turnNote: String? = null) {
     val level: ThreatLevel get() = when (answers) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED }
 }
 
@@ -40,16 +45,36 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
     val team = input.slots.mapIndexedNotNull { i, slot -> threatOf(data, slot)?.let { Member(i, battleSpecies(data, slot)!!, slot, it) } }
     if (team.isEmpty()) return ThreatsPart(input.foes, false, emptyList())
     val list = cache.foes(input)
+    val mine = team.mapTo(HashSet()) { it.species.id }
     return ThreatsPart(input.foes, true, list.map { foe ->
-        // Turn 1's field, as Damage opens with: every setter of your six and of the foe team (or this top foe).
+        // An answer counts in the field the two bring, never a teammate's: the safe side. Turn 1's field only adds a line.
         val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
         val duels = team.map { m ->
             checkCancel()
-            m to cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, turnField(turn, input.doubles), turn) }
+            val own = broughtField(data, m.threat.side, foe.threat.side, input.doubles)
+            val honest = cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, own) }
+            val other = turnField(turn, input.doubles).let { t -> if (t.weather == own.weather && t.terrain == own.terrain) null else t }
+            Triple(m, honest, other?.let { f -> TurnDuel(cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, f, turn) }.bout.matchup, f, own) })
         }
-        val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }
-        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best))
+        val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }.let { it.first to it.second }
+        ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best), turnNote(duels, turn, mine))
     }.sortedBy { it.level }, assumedAbilities(data, input.slots))
+}
+
+/** "Venusaur wins in your Torkoal's Sun", or "Garchomp loses in your Rillaboom's Grassy Terrain": wins first, one line. */
+/** A duel judged again in turn 1's [field], which differs from the pair's [own]. */
+private class TurnDuel(val matchup: Matchup, val field: Field, val own: Field)
+
+private fun turnNote(duels: List<Triple<Member, Judged, TurnDuel?>>, turn: TurnOne, mine: Set<String>): String? {
+    fun flipped(win: Boolean) = duels.filter { (_, honest, t) -> t != null && (honest.bout.matchup == Matchup.WINS) != win && (t.matchup == Matchup.WINS) == win }
+    val (win, who) = flipped(true).let { if (it.isNotEmpty()) true to it else false to flipped(false) }
+    if (who.isEmpty()) return null
+    val t = who.first().third!!
+    val what = turn.setters.filter { (_, w) -> t.field.weather != t.own.weather && w == weatherWord(t.field.weather) || t.field.terrain != t.own.terrain && w == terrainWord(t.field.terrain) }
+        .joinToString(" and ") { (sp, w) -> "${if (sp.id in mine) "your" else "their"} ${sp.name}'s $w" }
+    if (what.isEmpty()) return null
+    val names = who.map { it.first.species.name }.distinct()
+    return "${names.joinToString(" and ")} ${if (names.size == 1) (if (win) "wins" else "loses") else (if (win) "win" else "lose")} in $what"
 }
 
 private class Member(val slot: Int, val species: Species, val build: TeamSlot, val threat: Threat)

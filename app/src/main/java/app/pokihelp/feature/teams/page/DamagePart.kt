@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
@@ -97,7 +98,7 @@ private fun damageDuel(
         val hit = moveHit(data, from.side, id, to, field)
         val (fewest, most) = hitsToKo(hit.damage, hit.damage.startHp, to.item == "sitrusberry")
         val hurt = if (hp in 1..99) moveHit(data, from.side.copy(hpPercent = hp), id, to, field).takeIf { it.damage.max != hit.damage.max } else null
-        val priority = priorityOf(hit.move, abilityOf(from.side, data.speciesById.getValue(from.side.speciesId)), 100.0, field.terrain)
+        val priority = priorityOf(hit.move, abilityOf(from.side, data.speciesById.getValue(from.side.speciesId)), 100.0, if (groundedSide(data, from.side)) field.terrain else Terrain.NONE)
         DamageLine(hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp)
     }.sortedWith(compareBy<DamageLine> { it.hit.damage.effectiveness == 0.0 }.then { a, b -> STRONGEST.compare(a.hit, b.hit) })
     val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId
@@ -121,7 +122,7 @@ private fun damageDuel(
 fun assumedAbilities(data: GameData, slots: List<TeamSlot>): List<String> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot)?.takeIf { slot.ability == null && !it.isMega } ?: return@mapNotNull null
     val ability = assumedAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
-    "${form.name} has no ability yet. Damage counts ${data.abilitiesById[ability]?.name ?: ability}."
+    "${form.name} has no ability yet. Counted as ${data.abilitiesById[ability]?.name ?: ability}."
 }
 
 private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"

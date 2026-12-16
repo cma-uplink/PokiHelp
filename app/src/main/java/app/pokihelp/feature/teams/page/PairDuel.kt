@@ -55,7 +55,7 @@ private val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion",
  */
 private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat, private val field: Field) {
     private inner class Swing(val hit: Hit, val from: Fighter, val to: Fighter, val foeHits: Boolean) {
-        val priority = priorityOf(hit.move, from.ability, 100.0, field.terrain)
+        val priority = priorityOf(hit.move, from.ability, 100.0, if (from.grounded) field.terrain else Terrain.NONE) // Grassy Glide: grounded users only
         /** HP the target has left on average after turn 1, in percent; a move that charges or fails has not hit yet. */
         val leaves: Int = if (hit.catch != null) 100 else (100 - meanDamage(hit.damage) * 100 / hit.damage.defenderHp).toInt().let { if (it <= 0) (if (hit.damage.holdsOn) 1 else 0) else it }
         private fun turnsOf(h: Hit): Int? =
@@ -75,6 +75,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
     private inner class Fighter(threat: Threat) {
         val side: Side = threat.side
         val ability: String = abilityOf(side, data.speciesById.getValue(side.speciesId))
+        val grounded = groundedSide(data, side)
         val moves = threat.moves
     }
 
@@ -129,7 +130,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
 /**
  * [bout] with both moves' numbers, each at the HP its user has when it acts (at full HP when it falls first). [mineHp], [theirsHp]:
  * that HP when it changes the attack, 0 when its user falls first, else 100. [needs]: the weather or terrain a win depends on
- * ("Torkoal's Sun"); only these two bring any, a teammate's never counts. Worked out when asked: a list shows one pair of six.
+ * ("Torkoal's Sun"); on Threats only these two bring any, on Damage [turn] may name a teammate. Worked out when asked: a list shows one pair of six.
  */
 class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field, private val turn: TurnOne = TurnOne.NONE) {
     private val me get() = mineAs.side
@@ -159,6 +160,11 @@ class Judged(val bout: Bout, private val data: GameData, private val mineAs: Thr
         if (b == null || h == null || b.hp == 0 || b.hp == 100) b?.hp ?: 100
         else if (moveHit(data, from, b.moveId, to, field).damage.max == h.damage.max) 100 else b.hp
 }
+
+/** Whether [side] stands on the ground: terrain reaches it and Grassy Glide gains priority. */
+fun groundedSide(data: GameData, side: Side): Boolean =
+    side.item == "ironball" || "Flying" !in data.speciesById.getValue(side.speciesId).types &&
+        abilityOf(side, data.speciesById.getValue(side.speciesId)) !in setOf("levitate", "eelevate") && side.item != "airballoon"
 
 fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged =
     Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field, turn)

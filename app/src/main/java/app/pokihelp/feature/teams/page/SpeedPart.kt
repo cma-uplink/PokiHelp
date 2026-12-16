@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -58,8 +59,13 @@ internal fun terrainWord(t: Terrain) = t.name.lowercase().replaceFirstChar(Char:
  * stays: a Mega's, else the slowest setter's (the rule Damage uses too, [broughtField]). Speed ties take the first listed.
  */
 fun turnOne(lines: List<SpeedLine>): TurnOne {
-    val setters = lines.filter { it.battler.ability in WEATHER_SETTERS || it.battler.ability in TERRAIN_SETTERS }
-    if (setters.isEmpty()) return TurnOne.NONE
+    // Only one Pokémon a side can Mega Evolve: the first Mega in team order does; another Mega's ability isn't up.
+    val firstMega = lines.groupBy { it.slot != null }.mapValues { (_, side) -> side.firstOrNull { it.species.isMega } }
+    fun setsField(l: SpeedLine) = l.battler.ability in WEATHER_SETTERS || l.battler.ability in TERRAIN_SETTERS
+    val megaNotes = lines.filter { it.species.isMega && firstMega[it.slot != null] !== it && setsField(it) }
+        .map { "Only one Pokémon a side can Mega Evolve: ${firstMega.getValue(it.slot != null)!!.species.name} does, so ${it.species.name}'s ability isn't counted." }
+    val setters = lines.filter { setsField(it) && (!it.species.isMega || firstMega[it.slot != null] === it) }
+    if (setters.isEmpty()) return if (megaNotes.isEmpty()) TurnOne.NONE else TurnOne(Weather.NONE, Terrain.NONE, emptyList(), megaNotes)
     val plain = Field()
     val lastFirst = setters.sortedWith(compareBy({ !it.species.isMega }, { finalSpeed(it.battler, false, plain) }))
     fun stays(kind: Map<String, *>) = lastFirst.firstOrNull { it.battler.ability in kind }
@@ -70,13 +76,16 @@ fun turnOne(lines: List<SpeedLine>): TurnOne {
     fun note(kind: Map<String, *>, by: SpeedLine?, what: String): String? {
         val all = setters.filter { it.battler.ability in kind }.distinctBy { kind[it.battler.ability] }
         if (by == null || all.size < 2) return null
+        val tied = !by.species.isMega && all.any { it !== by && !it.species.isMega && finalSpeed(it.battler, false, plain) == finalSpeed(by.battler, false, plain) }
+        val kindWord = if (kind === WEATHER_SETTERS) "weather" else "terrain"
+        if (tied) return "${all.joinToString(" and ") { it.species.name }} set $kindWord at the same Speed: a speed tie, so either may stay."
         val why = if (by.species.isMega) "${by.species.name} sets it after Mega Evolution" else "${by.species.name} is the slowest setter"
         return "${all.joinToString(" and ") { it.species.name }} ${if (all.size == 2) "both" else "all"} set ${if (kind === WEATHER_SETTERS) "weather" else "terrain"}: $why, so $what stays."
     }
     return TurnOne(
         weather, terrain,
         listOfNotNull(weatherBy?.let { it.species to weatherWord(weather) }, terrainBy?.let { it.species to terrainWord(terrain) }),
-        listOfNotNull(note(WEATHER_SETTERS, weatherBy, weatherWord(weather)), note(TERRAIN_SETTERS, terrainBy, terrainWord(terrain))),
+        megaNotes + listOfNotNull(note(WEATHER_SETTERS, weatherBy, weatherWord(weather)), note(TERRAIN_SETTERS, terrainBy, terrainWord(terrain))),
     )
 }
 
@@ -152,7 +161,7 @@ fun speedOrder(lines: List<SpeedLine>, s: SpeedSwitches, turn: TurnOne = TurnOne
             l.nature.displayName, "${l.speedSp} SP", "Choice Scarf".takeIf { b.item == "choicescarf" },
             l.abilityName.takeIf { finalSpeed(b, false, field) != finalSpeed(b, false, Field()) }, // Swift Swim, Surge Surfer, Quark Drive...
             "${finalSpeed(b.copy(item = null, abilityOn = true), tailwind, field)} with Unburden".takeIf { b.ability == "unburden" && b.item != null && b.item != "choicescarf" },
-            "Grassy Glide moves first".takeIf { field.terrain == Terrain.GRASSY && "grassyglide" in l.moves },
+            "Grassy Glide moves first".takeIf { field.terrain == Terrain.GRASSY && "grassyglide" in l.moves && isGrounded(b, b.ability, b.item) },
             "typical set".takeIf { l.guess },
         ))
     }

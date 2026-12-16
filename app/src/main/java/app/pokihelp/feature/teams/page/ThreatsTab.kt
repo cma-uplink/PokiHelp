@@ -74,7 +74,7 @@ internal fun threatSpoken(r: ThreatRow): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
     return "${r.species.name}. ${threatLabel(r)}. Your best, ${b.species.name}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
-        b.needs?.let { " ${needsWords(it)}" }.orEmpty()
+        b.needs?.let { " ${needsWords(it)}" }.orEmpty() + r.turnNote?.let { " Turn 1: $it." }.orEmpty()
 }
 
 /** Under a row whose win depends on it: "Only in Torkoal's Sun." */
@@ -104,6 +104,7 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
         HitLine("You", b.species.name, b.mine, b.mineHp, b.theirs, "no attack it can use")
         HitLine("Foe", null, b.theirs, b.theirsHp, b.mine, "no attack")
         b.needs?.let { Text(needsWords(it), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        r.turnNote?.let { Text("Turn 1: $it.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
