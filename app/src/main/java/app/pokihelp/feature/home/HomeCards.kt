@@ -203,7 +203,7 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
     HorizontalPager(
         pager, if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2)),
         // The bottom room is for the card's slab, which the easing would clip.
-        contentPadding = PaddingValues(start = pad, end = pad, bottom = 4.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
+        contentPadding = PaddingValues(start = pad, end = pad, bottom = 6.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
         key = { i -> shown.getOrNull(i)?.id ?: "all" },
     ) { i ->
         val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) }

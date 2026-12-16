@@ -238,12 +238,12 @@ fun DrillsContent(
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            if (!playing) {
-                quiz()
-                SectionHeader("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
+            if (!playing) quiz()
+            Column {
+                if (!playing) SectionHeader("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // the chips' 48dp targets bring their own air
+                    modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
+                }
             }
             DataLabel(current, usageFile, usage, tournaments)
             val best = scores.best[current]
