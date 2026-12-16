@@ -59,7 +59,6 @@ import app.pokihelp.core.domain.TEAM_LIST_SOURCE_NOTE
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
-import app.pokihelp.core.domain.teamListStats
 import app.pokihelp.feature.dex.MAX_POKEMON_TYPES
 import app.pokihelp.feature.dex.NameFilterSheet
 import app.pokihelp.feature.dex.SearchFilterChips
@@ -93,8 +92,14 @@ private enum class PickerSheet { ORDER, TYPE, MOVE, ABILITY }
 private fun <T> worked(vararg keys: Any?, work: (CoroutineScope.() -> T)?): Load<T> = produceState<Load<T>>(Load.Loading, *keys) {
     value = Load.Loading
     if (work == null) return@produceState
-    value = try { Load.Ready(withContext(Dispatchers.Default) { work() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { Load.Failed }
+    value = load(work)
 }.value
+
+private suspend fun <T> load(work: CoroutineScope.() -> T): Load<T> =
+    try { Load.Ready(withContext(Dispatchers.Default) { work() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { Load.Failed }
+
+/** How many of My Pokémon, and of the others, are ranked before the rest. */
+private const val QUICK_FITS = 20
 
 /**
  * The picker for slot [index] (team page spec 5): the whole list at once, sorted by what fits the team as soon as that is worked
@@ -119,17 +124,21 @@ internal fun PokemonPicker(
     LaunchedEffect(sheet) { if (sheet != null) focus.clearFocus() }
 
     val pool = remember(roster, slots) { pickable(roster, slots) }
-    val fits = worked(brain, slots, index, work = brain?.let { b -> { fitNumbers(b, slots, index) { ensureActive() } } })
-    // The order changes under the finger only while the list is still at its top; further down it waits for a tap.
+    // The likely best ones first, which is quick, then everyone.
+    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index) {
+        value = Load.Loading
+        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit) { ensureActive() } }
+    }
+    // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
     val fitsReady = (fits as? Load.Ready)?.value
-    LaunchedEffect(fitsReady) { if (fitsReady != null && (fitsShown != null || !list.canScrollBackward)) fitsShown = fitsReady }
+    LaunchedEffect(fitsReady, list.canScrollBackward) { if (fitsReady != null && !list.canScrollBackward) fitsShown = fitsReady }
 
     val used = remember(sources) { usedNumbers(sources.usageFormat) }
     val teams = sources.teams?.takeIf { sources.doubles && it.regulation == data.regulation }
     val beside = remember(slots, index) { slots.filterIndexed { i, _ -> i != index }.mapNotNull { it.speciesId } }
     val withThese = worked(teams, beside, work = teams?.let { t -> { withTheseOrder(t, data.regulation, beside) } })
-    val rates = worked(teams, work = teams?.let { t -> { winRateOrder(teamListStats(t, data.regulation)) } })
+    val rates = worked(teams, work = teams?.let { t -> { winRateOrder(t) } })
 
     val tournament = when (order) { PickSort.WITH_THESE -> withThese; PickSort.WIN_RATE -> rates; else -> null }
     val counted = (tournament as? Load.Ready)?.value
@@ -143,7 +152,7 @@ internal fun PokemonPicker(
         Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", onClear = { query = "" })
-            if (order == PickSort.FITS && fitsReady != null && fitsShown == null) {
+            if (order == PickSort.FITS && fitsReady != null && fitsShown !== fitsReady && list.canScrollBackward) {
                 PixelButton("Sort by best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
             }
         }

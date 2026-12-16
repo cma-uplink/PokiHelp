@@ -3,6 +3,7 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.meta.TeamListFile
 import app.pokihelp.core.domain.TeamListStats
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.teamListStats
 import app.pokihelp.core.domain.teamUsage
 import app.pokihelp.feature.meta.dateText
 import java.text.NumberFormat
@@ -30,6 +31,13 @@ fun withTheseOrder(file: TeamListFile, regulation: String, partial: Collection<S
         if (u.teams == 0) "No tournament team has any of your Pokémon." else "Counted from ${teamCount(u.teams)} with $whose.", u.fewTeams,
     )
 }
+
+private class Rates(val file: TeamListFile, val order: TournamentOrder)
+@Volatile private var lastRates: Rates? = null
+
+/** [winRateOrder] of [file], worked out once per file: it reads every team. */
+fun winRateOrder(file: TeamListFile): TournamentOrder =
+    lastRates?.takeIf { it.file === file }?.order ?: winRateOrder(teamListStats(file, file.regulation)).also { lastRates = Rates(file, it) }
 
 /** Win rates against the average of all these teams (under 50%: some matches count as a loss for both). Pokémon with too few teams or matches have no number. */
 fun winRateOrder(stats: TeamListStats): TournamentOrder {

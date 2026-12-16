@@ -9,7 +9,9 @@ import app.pokihelp.core.domain.ParsedQuery
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.SPEED_CONTROL
+import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.diffReasons
 import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.feature.teams.brainui.gainText
@@ -45,13 +47,18 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
 
 /**
  * Every Pokémon that can fill slot [index], the one the team needs most first, with the points its grade gains and the top
- * reason for it. CPU work: call it off the main thread.
+ * reason for it. [limit] works out only that many of My Pokémon and of the others, the likely best ones: about a tenth of the
+ * time. CPU work: call it off the main thread.
  */
-fun fitNumbers(brain: TeamBrain, slots: List<TeamSlot>, index: Int, checkCancel: () -> Unit): Map<String, PickNumber> {
+fun fitNumbers(brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, checkCancel: () -> Unit): Map<String, PickNumber> {
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
-    val fill = brain.fillGaps(open, limit = Int.MAX_VALUE, checkCancel = checkCancel)
+    val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
+    val before = brain.score(open)
+    // A suggestion carries its three biggest reasons, and all three may be costs: the row wants what it brings.
+    fun reasonFor(s: Suggestion) = s.reasons.firstOrNull { it.points > 0 }
+        ?: diffReasons(before, brain.score(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }), Int.MAX_VALUE).firstOrNull { it.points > 0 }
     return (fill.owned + fill.notOwned).sortedWith(compareBy({ -it.gain }, { it.candidate.speciesId })).associate { s ->
-        s.candidate.speciesId to PickNumber(gainText(s.gain), (s.reasons.firstOrNull { it.points > 0 } ?: s.reasons.firstOrNull())?.let { needMet(it, s.candidate.slot, brain.context.data) })
+        s.candidate.speciesId to PickNumber(gainText(s.gain), (reasonFor(s) ?: s.reasons.firstOrNull())?.let { needMet(it, s.candidate.slot, brain.context.data) })
     }
 }
 
@@ -59,7 +66,8 @@ private const val FIXED = " → fixed"
 
 /** The grade's "No Fake Out → fixed" as what the Pokémon does for the team: "Brings Fake Out". Other reasons stay as they are. */
 internal fun needMet(r: Reason, slot: TeamSlot, data: GameData): Reason {
-    if (!r.text.endsWith(FIXED)) return r
+    val fixed = r.text.endsWith(FIXED)
+    if (!fixed && !(r.points > 0 && r.key.startsWith("speed:"))) return r // a better speed control move reads "light → light"
     val subject = r.key.split(':').getOrElse(1) { "" }
     fun move(ids: Collection<String>) = ids.firstOrNull { it in slot.moves }?.let { data.movesById[it]?.name }
     val text = when (r.key.substringBefore(':')) {
@@ -69,10 +77,11 @@ internal fun needMet(r: Reason, slot: TeamSlot, data: GameData): Reason {
         "redirect" -> move(REDIRECT_MOVES)?.let { "Brings redirection: $it" }
         "spread" -> "Brings a spread move"
         "threat" -> data.speciesById[subject]?.let { "Answers ${it.name}" }
+        "weak" -> "Covers your $subject weakness"
         "gap" -> subject.takeIf { it in ALL_TYPES }?.let { "Hits $it super effectively" }
         else -> null
     }
-    return r.copy(text = text ?: "Solves: ${r.text.removeSuffix(FIXED)}")
+    return r.copy(text = text ?: if (fixed) "Solves: ${r.text.removeSuffix(FIXED)}" else r.text)
 }
 
 /** Ladder usage per team Pokémon, most used first. A Mega is counted with the Pokémon that holds its stone: no team has both. */

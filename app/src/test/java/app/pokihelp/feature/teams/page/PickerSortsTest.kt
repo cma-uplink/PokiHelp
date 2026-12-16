@@ -59,11 +59,13 @@ class PickerSortsTest {
         val t1 = System.nanoTime(); fitNumbers(brain, slots, 2) {}; println("again: ${(System.nanoTime() - t1) / 1_000_000} ms")
         val full = teamOf(weavileSlot, snorlaxSlot, TeamSlot("incineroar", "intimidate", null, moves = listOf("fakeout", "flareblitz", "partingshot", "protect")), TeamSlot("garchomp", "roughskin", null, moves = listOf("earthquake", "dragonclaw", "protect", null))).slots
         for (n in listOf(5, 20, 60, 999, 5, 20, 60, 999)) { val t = System.nanoTime(); brain.fillGaps(full, limit = n); println("limit $n: ${(System.nanoTime() - t) / 1_000_000} ms") }
-        fitNumbers(brain, full, 5) {}.entries.filterIndexed { i, _ -> i % 8 == 0 }.forEach { println(it) }
+        fitNumbers(brain, full, 5) {}.entries.filterIndexed { i, _ -> i % 6 == 0 }.forEach { println(it) }
         assertEquals(pickable(roster, slots).map { it.id }.toSet(), fits.keys)
         assertTrue(fits.values.all { it.note != null })
         val gains = fits.values.map { it.value.replace('−', '-').toDouble() }
         assertEquals(gains.sortedDescending(), gains)
+        // The quick answer is part of the full one.
+        fitNumbers(brain, slots, 2, limit = 5) {}.forEach { (id, n) -> assertEquals(fits[id], n) }
         // A swap is judged by the other five, so a full team gets an order too.
         assertFalse("snorlax" in fitNumbers(brain, slots, 0) {})
         assertTrue("weavile" in fitNumbers(brain, slots, 0) {})
@@ -78,6 +80,8 @@ class PickerSortsTest {
         assertEquals("Answers Kingambit", text("threat:kingambit:0", "No answer to Kingambit → fixed"))
         assertEquals("Hits Ghost super effectively", text("gap:Ghost", "Nothing hits Ghost super-effectively → fixed"))
         assertEquals("Solves: Only 1 of 3 can Protect", text("protect:1/3", "Only 1 of 3 can Protect → fixed"))
+        assertEquals("Covers your Ground weakness", text("weak:Ground:1.0", "Ground: 1 weak → fixed"))
+        assertEquals("Brings speed control: Icy Wind", text("speed:partial:75", "Only light speed control → Only light speed control", "icywind"))
         assertEquals("Ice: 3 weak → 2 weak", text("weak:Ice:1.0", "Ice: 3 weak → 2 weak"))
     }
 
