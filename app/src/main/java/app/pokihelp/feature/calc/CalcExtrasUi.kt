@@ -352,7 +352,7 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
 private fun SpeedEntryRow(e: MetaSpeedEntry) =
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         SpriteSlot(e.spriteId, e.type, 32.dp, contentDescription = null)
-        Text(e.name, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        Text(breakAfterHyphen(e.name), Modifier.weight(1f).realName(e.name), style = MaterialTheme.pokiType.body)
         // Right-aligned to a fixed least width, so Speed and usage stay in their columns whatever the digits.
         Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
         Text(String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
