@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+- New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.

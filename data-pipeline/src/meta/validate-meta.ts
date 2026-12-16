@@ -10,12 +10,12 @@ export const MAX_BYTES = 600 * 1024;
 export const repoPath = (p: string): string => fileURLToPath(new URL(p, new URL("../../../", import.meta.url)));
 
 const inUnit = (x: unknown) => typeof x === "number" && x >= 0 && x <= 1;
-const sizeProblem = (f: unknown) => {
+export const sizeProblem = (f: unknown) => {
   const bytes = Buffer.byteLength(JSON.stringify(f));
   return bytes > MAX_BYTES ? [`file is ${bytes} bytes, over ${MAX_BYTES}`] : [];
 };
 
-function ids(d: GameData) {
+export function ids(d: GameData) {
   return {
     species: new Set(d.species.map((s) => s.id)),
     items: new Set(d.items.map((i) => i.id)),
@@ -43,6 +43,10 @@ export function usageProblems(f: UsageFile, d: GameData): string[] {
         if (known && !known.has(s.id)) out.push(`${mon}: unknown ${what} ${s.id}`);
       }
     };
+    for (const [what, list, known] of [["item", fmt.itemUsage, k.items], ["ability", fmt.abilityUsage, k.abilities], ["move", fmt.moveUsage, k.moves]] as const) {
+      if (!list.length) out.push(`${at}: no overall ${what} usage`);
+      for (const s of list) if (!inUnit(s.pct) || !known.has(s.id)) out.push(`${at}: overall ${what} ${s.id} ${s.pct}`);
+    }
     fmt.pokemon.forEach((m, i) => {
       if (m.rank !== i + 1) out.push(`${at}: ${m.id} rank ${m.rank}, expected ${i + 1}`);
       if (!k.species.has(m.id)) out.push(`${at}: unknown species ${m.id}`);
@@ -116,7 +120,7 @@ export function decideWrites<T extends MetaFile>(old: T | null, asset: T | null,
   return (asset?.version ?? -Infinity) < old.version ? { asset: old } : { data: file, asset: file };
 }
 
-const readJson = <T>(f: string): T | null => {
+export const readJson = <T>(f: string): T | null => {
   try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; }
 };
 

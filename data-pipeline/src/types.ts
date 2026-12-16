@@ -20,7 +20,7 @@ export interface Move {
   category: "Physical" | "Special" | "Status";
   power: number; accuracy: number | null; pp: number; priority: number;
   target: string; desc: string;
-  /** Damage-relevant Showdown flags only (see MOVE_FLAGS in extract.ts). */
+  /** Showdown flags the calc or the move filters use (see MOVE_FLAGS in extract.ts). */
   flags: string[];
   /** Recoil or crash damage (Reckless). */
   recoil: boolean;

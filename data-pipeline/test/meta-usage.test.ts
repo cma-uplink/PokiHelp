@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STATS, buildUsage, chooseCurrent } from "../src/meta/build-usage.ts";
-import { formatLetters, letterOf, parseMonths, parseSpread, parseTable, round4, toID } from "../src/meta/smogon.ts";
+import { formatLetters, letterOf, overall, parseMonths, parseSpread, parseTable, round4, toID } from "../src/meta/smogon.ts";
 import { MAX_BYTES, decideWrites, sameMeta, usageProblems } from "../src/meta/validate-meta.ts";
 import type { UsageFile } from "../src/meta/types.ts";
 
@@ -158,6 +158,23 @@ test("shares: weight over the ability total, rounded to 4 places; nothing and em
   assert.equal(chomp.otherSpreads, Math.max(0, round4(1 - chomp.spreads.reduce((a, s) => a + s.p, 0))));
 });
 
+test("overall usage: each Pokémon weighs by its usage, the tail under the list's cut counts, unknown ids do not", async () => {
+  const entry = (usage: number, Abilities: object, Items: object) => ({ usage, Abilities, Items, Moves: {}, Spreads: {}, Teammates: {} });
+  const mini: any = { info: {}, data: {
+    Garchomp: entry(0.3, { roughskin: 200 }, { lifeorb: 100, choicescarf: 100 }),
+    Sneasler: entry(0.1, { unburden: 50 }, { lifeorb: 50, nothing: 0 }),
+    Beedrill: entry(0.001, { swarm: 4 }, { focussash: 3, madeup: 1 }),
+    Empty: entry(0.5, {}, {}),
+  } };
+  const items = overall(mini, "Items", new Set(["lifeorb", "choicescarf", "focussash"]));
+  // (0.3 * 0.5 + 0.1) / 0.401, 0.15 / 0.401, 0.00075 / 0.401
+  assert.deepEqual(items, [{ id: "lifeorb", pct: 0.62344 }, { id: "choicescarf", pct: 0.37406 }, { id: "focussash", pct: 0.00187 }]);
+  const d = (await buildUsage(fakeSmogon().get, champions, null, NOW)).doubles!;
+  assert.ok(d.itemUsage.length && d.abilityUsage.length && d.moveUsage.length);
+  assert.ok(d.itemUsage.every((s) => s.id !== "" && s.id !== "nothing"));
+  assert.deepEqual(d.moveUsage.map((s) => s.pct), d.moveUsage.map((s) => s.pct).sort((a, b) => b - a));
+});
+
 test("same input gives the same bytes; content equality ignores version and time", async () => {
   const a = await buildUsage(fakeSmogon().get, champions, null, NOW);
   const b = await buildUsage(fakeSmogon().get, champions, null, NOW);
@@ -174,7 +191,9 @@ test("validation: size cap, shares outside 0..1, ranks and unknown ids", async (
   bad.doubles!.pokemon[0].items[0].p = 1.2;
   bad.doubles!.pokemon[1].rank = 1;
   bad.doubles!.pokemon[2].teammates.push({ id: "missingno", p: 0.1 });
+  bad.doubles!.itemUsage.push({ id: "missingitem", pct: 0.1 });
   const problems = usageProblems(bad, champions);
+  assert.ok(problems.some((p) => p.includes("overall item missingitem")));
   assert.ok(problems.some((p) => p.includes("share 1.2")));
   assert.ok(problems.some((p) => p.includes("rank 1, expected 2")));
   assert.ok(problems.some((p) => p.includes("unknown teammate missingno")));

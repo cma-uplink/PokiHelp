@@ -91,7 +91,7 @@ data class Move(
     val target: String,
     val desc: String,
     // Schema 2, for the damage calc. Defaults keep hand-made data and older files readable.
-    val flags: List<String> = emptyList(), // contact, punch, bite, sound, pulse, slicing, bullet
+    val flags: List<String> = emptyList(), // contact, punch, bite, sound, pulse, slicing, bullet, charge, noparentalbond; kinds only: wind, powder, dance, heal
     val recoil: Boolean = false,           // recoil or crash damage (Reckless)
     val secondary: Boolean = false,        // has effects Sheer Force removes
     val willCrit: Boolean = false,

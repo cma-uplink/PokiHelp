@@ -15,6 +15,19 @@ object MetaFixtures {
     fun usageFile(label: String = "Smogon", version: Long = 1, doubles: UsageFormat? = format(mon("garchomp", 1, 0.3)), singles: UsageFormat? = null) =
         UsageFile(1, version, "", label, "Smogon / Pokémon Showdown usage stats", "https://www.smogon.com/stats/2026-11/", doubles, singles)
 
+    fun regulationFile(version: Long = 1) = RegulationFile(
+        1, version, "", "Pokémon Showdown formats", "https://pokemonshowdown.com/",
+        listOf(
+            Regulation("regma", "Reg M-A", end = "2026-06-17", legal = LegalIds(listOf("garchomp"), listOf("lifeorb"))),
+            Regulation("regmb", "Reg M-B", "2026-06-17", added = LegalIds(listOf("sneasler")), removed = LegalIds(), legal = LegalIds(listOf("garchomp", "sneasler"), listOf("lifeorb"))),
+        ),
+    )
+
+    fun effectFile(version: Long = 1) = EffectFile(
+        1, version, "", "Pokémon Showdown battle code (Champions)", "https://pokemonshowdown.com/",
+        listOf(BattleEffect("brn", EffectKind.STATUS, "Burn", "Loses HP each turn.", causes = EffectLinks(moves = listOf("willowisp")))),
+    )
+
     fun team(placing: Int, vararg species: String) = TourTeam(placing, 5, 1, 0, species.map { TeamSlot(speciesId = it) })
 
     fun tournament(id: String, players: Int, date: String = "2026-12-01", teams: List<TourTeam>) =

@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.RealData
 import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
@@ -24,6 +25,66 @@ class MetaFilesTest {
     @Test fun goodFilesHaveNoProblems() {
         assertEquals(emptyList<String>(), usageProblems(usageFile()))
         assertEquals(emptyList<String>(), tournamentProblems(tournamentFile()))
+    }
+
+    @Test fun filesWithoutTheReleaseKFieldsStillDecode() {
+        val text = """{"schema":1,"version":1,"generatedAt":"","label":"Smogon","source":"s","sourceUrl":"","doubles":{"format":"f","regulation":"Reg M-C",
+            "month":"2026-11","cutoff":1630,"battles":5,"months":["2026-11"],"pokemon":[{"id":"garchomp","rank":1,"usage":0.3,"abilities":[],"items":[],
+            "moves":[],"spreads":[],"teammates":[]}]}}"""
+        val f = parseUsageFile(text)
+        assertEquals(emptyList<String>(), usageProblems(f))
+        assertTrue(f.doubles!!.let { it.itemUsage.isEmpty() && it.abilityUsage.isEmpty() && it.moveUsage.isEmpty() })
+    }
+
+    @Test fun overallSharesOutsideTheRangeAreProblems() {
+        assertTrue(usageProblems(usageFile(doubles = format(mon("garchomp", 1, 0.3)).copy(itemUsage = listOf(OverallShare("lifeorb", 12.0))))).isNotEmpty())
+    }
+
+    @Test fun regulationAndEffectFilesRoundTripAndAreChecked() {
+        val r = MetaFixtures.regulationFile()
+        assertEquals(r, parseRegulationFile(GameJson.encodeToString(RegulationFile.serializer(), r)))
+        assertEquals(emptyList<String>(), regulationProblems(r))
+        assertTrue(regulationProblems(r.copy(schema = 2)).isNotEmpty())
+        assertTrue(regulationProblems(r.copy(regulations = emptyList())).isNotEmpty())
+        assertTrue(regulationProblems(r.copy(regulations = listOf(r.regulations[1].copy(start = "June")))).isNotEmpty())
+        val e = MetaFixtures.effectFile()
+        assertEquals(e, parseEffectFile(GameJson.encodeToString(EffectFile.serializer(), e)))
+        assertEquals(emptyList<String>(), effectProblems(e))
+        assertTrue(effectProblems(e.copy(effects = e.effects + e.effects)).isNotEmpty())
+        assertEquals("", parseEffectFile(GameJson.encodeToString(EffectFile.serializer(), e.copy(sourceUrl = "intent://x"))).sourceUrl)
+    }
+
+    @Test fun regulationsWithoutLegalItemsOrPokemonAreProblems() {
+        val r = MetaFixtures.regulationFile()
+        val last = r.regulations.last()
+        listOf(last.legal.copy(items = emptyList()), last.legal.copy(species = emptyList())).forEach {
+            assertTrue(regulationProblems(r.copy(regulations = listOf(r.regulations.first(), last.copy(legal = it)))).isNotEmpty())
+        }
+        val noItems = """{"schema":1,"version":9,"generatedAt":"","source":"s","sourceUrl":"","regulations":[{"id":"regma","name":"Reg M-A","legal":{"species":["garchomp"]}}]}"""
+        assertTrue(regulationProblems(parseRegulationFile(noItems)).isNotEmpty())
+    }
+
+    @Test fun aRemovedIdThatLeftTheDataStillHasAReadableName() {
+        val gone = LegalIds(listOf("missingmon", "absentmonmega"), listOf("oldorb"))
+        val f = MetaFixtures.regulationFile().let { f ->
+            f.copy(
+                names = mapOf("absentmonmega" to "Absentmon-Mega", "oldorb" to "Old Orb", "garchomp" to "not used"),
+                regulations = f.regulations.mapIndexed { i, r -> if (i == 0) r.copy(legal = LegalIds(r.legal.species + gone.species, r.legal.items + gone.items)) else r.copy(removed = gone) },
+            )
+        }
+        val read = parseRegulationFile(GameJson.encodeToString(RegulationFile.serializer(), f))
+        assertEquals(f, read)
+        assertEquals(emptyList<String>(), regulationProblems(read))
+        val data = RealData.data
+        assertEquals(listOf("Missingmon", "Absentmon-Mega", "Old Orb"), read.regulations.last().removed!!.let { it.species + it.items }.map { read.nameOf(it, data) })
+        assertEquals(listOf("Garchomp", "Life Orb"), listOf("garchomp", "lifeorb").map { read.nameOf(it, data) })
+    }
+
+    @Test fun onlyIdsTheRegulationsRecordHaveARecordedName() {
+        val f = MetaFixtures.regulationFile().let { f ->
+            f.copy(names = mapOf("absentmonmega" to "Absentmon-Mega"), regulations = f.regulations.map { it.copy(removed = LegalIds(listOf("missingmon"), listOf("oldorb"))) })
+        }
+        assertEquals(listOf("Absentmon-Mega", "Missingmon", "Oldorb", null, null), listOf("absentmonmega", "missingmon", "oldorb", "garchomp", "notanything").map { f.recordedName(it) })
     }
 
     @Test fun badSchemaNoFormatAndShareOverOneAreProblems() {
