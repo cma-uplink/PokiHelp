@@ -1,5 +1,8 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -353,9 +356,9 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind })
-                    PixelFilterChip("Scarf", scarf, { scarf = !scarf })
-                    PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom })
+                    PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind }, leading = { FieldIcon(FieldIcons.tailwind) })
+                    PixelFilterChip("Scarf", scarf, { scarf = !scarf }, leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
+                    PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom }, leading = { FieldIcon(FieldIcons.trickRoom) })
                 }
                 if (trickRoom) Text("Trick Room: the goal is to be slower.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

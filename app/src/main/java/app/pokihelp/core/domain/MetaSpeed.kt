@@ -6,7 +6,7 @@ import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.parseSpread
 
 /** One meta Pokémon's Speed: species id and name (Megas as their own form), its level-50 Speed and its usage share 0..1. */
-data class MetaSpeedEntry(val id: String, val name: String, val speed: Int, val usage: Double)
+data class MetaSpeedEntry(val id: String, val name: String, val speed: Int, val usage: Double, val spriteId: String = id, val type: String = "normal")
 
 /**
  * How a Speed compares with the meta. [share] = [outspeeds] / [total], 0..1. Each list is by usage rank (most used first).
@@ -37,7 +37,7 @@ object MetaSpeed {
             val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) }
                 ?: (Nature.HARDY to Stats.ZERO)
             val spe = statsAt50(species.baseStats, Stats.ZERO.copy(spe = sp.spe), nature, data.rules.maxSpPerStat).spe
-            MetaSpeedEntry(species.id, species.name, spe, mon.usage)
+            MetaSpeedEntry(species.id, species.name, spe, mon.usage, species.spriteId, species.types.first())
         }.take(top).toList()
         if (entries.isEmpty()) return null
         val faster = entries.filter { speed > it.speed }
