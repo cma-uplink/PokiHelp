@@ -12,7 +12,7 @@ import app.pokihelp.core.domain.brain.FIELD_SETTER_ABILITIES
 import app.pokihelp.core.domain.brain.FIELD_SETTER_MOVES
 import app.pokihelp.core.domain.brain.FIELD_USER_ABILITIES
 import app.pokihelp.core.domain.brain.FieldKind
-import app.pokihelp.core.domain.brain.HEAL_MOVES
+import app.pokihelp.core.domain.brain.TEAM_HEALS
 import app.pokihelp.core.domain.brain.INTIMIDATE
 import app.pokihelp.core.domain.brain.MORE_SPEED_DROPS
 import app.pokihelp.core.domain.brain.Member
@@ -216,7 +216,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
     }
 
     private fun support(): Job {
-        val ok = { m: Move -> m.id in HEAL_MOVES || m.id in SCREEN_MOVES || m.id in DISRUPT_MOVES || doubles && m.id in ALLY_MOVES }
+        val ok = { m: Move -> m.id in TEAM_HEALS || m.id in SCREEN_MOVES || m.id in DISRUPT_MOVES || doubles && m.id in ALLY_MOVES }
         val abilities = if (doubles) ALLY_ABILITIES else emptySet()
         val who = lines { m -> listOfNotNull(m.ability?.takeIf { it in abilities }?.let(::ability)) + m.moves.filter(ok).map { it.name } }
         return if (who.isNotEmpty()) Job(JobKind.SUPPORT, JobStatus.DONE, who) else nobody(JobKind.SUPPORT, open(abilities, ok))

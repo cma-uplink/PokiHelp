@@ -13,6 +13,7 @@ import app.pokihelp.core.domain.brain.REDIRECT_MOVES
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.TYPE_POINTS
 import app.pokihelp.core.domain.brain.TeamScorer
+import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.memberFacts
 import app.pokihelp.core.domain.brain.partMax
@@ -24,6 +25,7 @@ import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.feature.teams.brainui.gainText
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The picker's orders (team page spec 5). The last three are facts about what others play, never advice. */
@@ -68,7 +70,8 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * likely best ones: about a tenth of the time. CPU work: call it off the main thread.
  */
 fun fitNumbers(
-    brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(), checkCancel: () -> Unit,
+    brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(),
+    plan: TeamPlan = TeamPlan.OVERALL, never: Set<String> = emptySet(), checkCancel: () -> Unit,
 ): Map<String, PickNumber> {
     val data = brain.context.data
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
@@ -78,6 +81,7 @@ fun fitNumbers(
     val scorer = TeamScorer(data, brain.context.doubles, emptyList()) // only its type and speed rules are used
     val typeMax = partMax(Part.TYPE_BALANCE, brain.context.doubles, hasThreats = true)
     val slowOthers = others.count { it.slow }
+    val fitBefore = if (plan == TeamPlan.OVERALL) 0.0 else brain.planFit(open, plan)
     fun part(t: TeamScore, p: Part) = t.parts.firstOrNull { it.part == p }?.points ?: 0.0
     val rows = (fill.owned + fill.notOwned).mapNotNull { s ->
         checkCancel()
@@ -92,12 +96,21 @@ fun fitNumbers(
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
         val reasons = (brings.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }.take(2) + listOfNotNull(costOf(m, others))).take(2)
         val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
-        FitRow(m.species, gain, gain + proven, reasons)
+        // Best 6's plan: half its fit gain counts in the order, and a clear gain is said first. Never use: last, and said.
+        val fit = if (plan == TeamPlan.OVERALL) 0.0 else brain.planFit(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o }, plan) - fitBefore
+        val planNote = Reason("plan", "${plan.label} plan: fit up ${fit.roundToInt()}", fit, Tone.GOOD).takeIf { fit >= PLAN_NOTE_MIN }
+        if (m.species.id in never) return@mapNotNull FitRow(m.species, gain, gain - NEVER_COST, listOf(Reason("never", "On your Never use list in Best 6", 0.0, Tone.WARN)))
+        FitRow(m.species, gain, gain + proven + fit / 2, (listOfNotNull(planNote) + reasons).take(2))
     }.sortedWith(compareBy({ -it.rank }, { it.species.id }))
     val seen = HashSet<Int>()
     val (first, more) = rows.partition { seen.add(it.species.num) }
     return (varied(first) + more).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
 }
+
+/** A plan fit gain at least this big is named on the row. */
+private const val PLAN_NOTE_MIN = 5.0
+/** Pokémon on the Never use list sort after every other. */
+private const val NEVER_COST = 1000.0
 
 private class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
     /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */

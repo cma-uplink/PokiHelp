@@ -53,6 +53,8 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val calcHistoryKey = stringPreferencesKey("calc_history")
     private val recentSearchesKey = stringPreferencesKey("recent_searches")
     private val proModeKey = booleanPreferencesKey("pro_mode")
+    private val bestSixPlanKey = stringPreferencesKey("best_six_plan")
+    private val bestSixRulesKey = stringPreferencesKey("best_six_rules")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
 
@@ -107,6 +109,12 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
         val others = splitLines(p[teamTabsKey]).filter { it.substringBeforeLast('=') != teamId }
         p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
     }
+    /** The last Best 6 plan (see PlanChoice in feature/teams/brainui); null when none was built yet. */
+    val bestSixPlan: Flow<String?> = data.map { it[bestSixPlanKey] }.distinctUntilChanged()
+    suspend fun setBestSixPlan(v: String) = edit { it[bestSixPlanKey] = v }
+    /** Best 6's rules (see BestSixRules in feature/teams/brainui); null when none were set. */
+    val bestSixRules: Flow<String?> = data.map { it[bestSixRulesKey] }.distinctUntilChanged()
+    suspend fun setBestSixRules(v: String) = edit { it[bestSixRulesKey] = v }
 
     suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }
 

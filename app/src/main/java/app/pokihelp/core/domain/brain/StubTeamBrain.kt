@@ -115,6 +115,9 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
         return BestTeam(slots, score(slots), picks.mapIndexed { i, c -> MemberPick(i, c, listOf(info("member"))) }, picks.count { !it.owned }, false, all.size)
     }
 
+    override fun planReadiness(ownedOnly: Boolean, checkCancel: () -> Unit): Map<TeamPlan, PlanReadiness> =
+        TeamPlan.entries.associateWith { PlanReadiness(ReadyLevel.READY, "Ready: stub") }
+
     override fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int): ItemAdvice {
         val heldBy = slots.withIndex().filter { it.index != slot }.mapNotNull { (i, s) -> s.item?.let { it to i } }.toMap()
         val all = STUB_ITEMS.filter { it.first in data.itemsById }.map { (id, v) -> ItemSuggestion(id, v, listOf(info("item")), heldBy[id]) }

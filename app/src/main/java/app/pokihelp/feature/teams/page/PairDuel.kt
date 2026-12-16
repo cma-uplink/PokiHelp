@@ -40,13 +40,16 @@ fun interface DuelJudge {
     fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field): Bout
 }
 
-val duelJudge = DuelJudge { data, mine, theirs, field -> MoveDuel(data, mine, theirs, field).bout() }
+val moveDuelJudge = DuelJudge { data, mine, theirs, field -> MoveDuel(data, mine, theirs, field).bout() }
+
+/** The judge everything asks: the brain's turn-by-turn duel ([turnDuelJudge]). */
+val duelJudge: DuelJudge get() = turnDuelJudge
 
 /** Attacks that hit for more or less as their user loses HP. */
 private val USER_HP_MOVES = setOf("eruption", "waterspout", "dragonenergy", "flail", "reversal")
 /** Attacks that can't be used two turns in a row, or that take their user out: they only count when one use is enough. */
-private val ONE_USE_MOVES = FIRST_TURN_MOVES + RECHARGE_MOVES
-private val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit")
+internal val ONE_USE_MOVES = FIRST_TURN_MOVES + RECHARGE_MOVES
+internal val SELF_KO_MOVES = setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit")
 
 /**
  * Each side keeps to one attack. Mine is the one that does best against whatever they pick, theirs the one that answers it best.

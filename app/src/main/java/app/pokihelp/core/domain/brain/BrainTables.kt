@@ -1,5 +1,7 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.damage.Weather
+
 /*
  * Curated id tables (spec 5.1): champions.json has no move flags or effects, so the brain's knowledge of roles lives here.
  * BrainTablesTest checks every id against the data; ids missing at run time are simply never matched.
@@ -31,6 +33,9 @@ enum class FieldKind(val label: String, val weather: Boolean) {
     SUN("sun", true), RAIN("rain", true), SAND("sand", true), SNOW("snow", true),
     ELECTRIC("Electric Terrain", false), GRASSY("Grassy Terrain", false), PSYCHIC("Psychic Terrain", false), MISTY("Misty Terrain", false),
 }
+
+/** The damage engine's weather for this field; null for a terrain. */
+fun FieldKind.asWeather(): Weather? = if (weather) Weather.valueOf(name) else null
 
 /** Abilities that set a field (credit 1.0). */
 val FIELD_SETTER_ABILITIES: Map<String, FieldKind> = mapOf(
@@ -76,6 +81,17 @@ val SPECIAL_SETUP = setOf("nastyplot", "calmmind", "quiverdance")
 val SETUP_MOVES = PHYSICAL_SETUP + SPECIAL_SETUP + "shellsmash"
 val PIVOT_MOVES = setOf("uturn", "voltswitch", "flipturn", "partingshot")
 val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon")
+/** Moves that heal the user; the bulky plan values them all, today's scoring only [OVERALL_HEALS]. */
+val HEAL_MOVES = setOf(
+    "recover", "roost", "strengthsap", "slackoff", "softboiled", "milkdrink", "synthesis", "moonlight", "morningsun", "wish", "lifedew",
+)
+val OVERALL_HEALS = setOf("recover", "roost", "strengthsap")
+/** The team page's healing and support: [HEAL_MOVES] and Heal Bell. */
+val TEAM_HEALS = HEAL_MOVES + "healbell"
+/** Support moves that make the foe hit softer or less often. */
+val SOFTEN_MOVES = setOf("willowisp", "snarl", "partingshot", "nuzzle", "thunderwave", FAKE_OUT, "wideguard")
+/** Abilities that cripple their holder; plan searches leave them out (today's overall search does not know them). */
+val HANDICAP_ABILITIES = setOf("slowstart", "truant", "defeatist")
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
 /**
@@ -86,6 +102,17 @@ val AWKWARD_MOVES = setOf(
     "skyattack", "solarbeam", "solarblade", "fly", "bounce", "dig", "dive", "phantomforce", "meteorbeam", "electroshot",
     "explosion", "selfdestruct", "mistyexplosion", "finalgambit", "futuresight", "steelbeam", "lastresort",
 )
+/** Moves that take their user out: a plan's setter never gets one, or the plan goes with it. */
+val SELF_KO_MOVES = setOf("selfdestruct", "explosion", "mistyexplosion", "finalgambit", "memento", "healingwish", "lunardance", "perishsong")
+/** Moves a plan build avoids: they lock the user in, fail without a terrain, or fail when it is hit first. */
+val UNRELIABLE_MOVES = setOf("outrage", "petaldance", "thrash", "ragingfury", "steelroller", "focuspunch", "burnup", "firstimpression", "dreameater", "synchronoise", "upperhand")
+/** What an attack's own stat drops cost in plan builds: lower defences mean it falls sooner, a halved attack stat wastes the next turn. */
+/** Abilities that double the holder's Attack. */
+val DOUBLE_ATTACK = setOf("hugepower", "purepower")
+
+val SELF_DROPS = mapOf("overheat" to 22.0, "leafstorm" to 22.0, "dracometeor" to 16.0, "closecombat" to 8.0, "armorcannon" to 14.0, "headlongrush" to 14.0, "superpower" to 20.0, "makeitrain" to 8.0, "hammerarm" to 6.0, "icehammer" to 6.0)
+/** Attacks that heal their user: a little more time on the field in plan builds. */
+val DRAIN_MOVES = setOf("gigadrain", "drainpunch", "hornleech", "leechlife", "drainingkiss", "matchagotcha", "paraboliccharge", "bitterblade")
 val WEATHER_CHARGE_MOVES: Map<String, FieldKind> = mapOf("solarbeam" to FieldKind.SUN, "solarblade" to FieldKind.SUN, "electroshot" to FieldKind.RAIN)
 const val AWKWARD_PENALTY = 30.0
 
@@ -145,9 +172,6 @@ val ADVISED_ITEMS: Set<String> = setOf(
 val SWITCH_MOVES = PIVOT_MOVES + setOf("chillyreception", "shedtail") // Baton Pass is left out: a slow pass, not a pivot
 /** Sure Speed drops besides [SPEED_CONTROL]'s. */
 val MORE_SPEED_DROPS = setOf("pounce", "drumbeating", "mudshot", "syrupbomb", "stringshot", "cottonspore")
-val HEAL_MOVES = setOf(
-    "recover", "roost", "softboiled", "slackoff", "milkdrink", "synthesis", "moonlight", "morningsun", "strengthsap", "wish", "healbell",
-)
 /** These need a partner: Doubles only. */
 val ALLY_MOVES = setOf("helpinghand", "healpulse", "lifedew", "pollenpuff", "coaching", "decorate", "wideguard", "quickguard", "allyswitch")
 /** Status moves and Snarl that weaken or stop a foe. */

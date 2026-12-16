@@ -141,9 +141,9 @@ class ItemAdvisor(
     /**
      * Items for a whole team (spec 5.7 assignItems): [fixed] (owned-build items, by slot) first, a clash keeping the earlier
      * slot; then greedy over every (slot, item, value), highest first, at most one Mega Stone. Returns the slots and a reason
-     * per reassigned slot.
+     * per reassigned slot. [allow] false: that item would work against the team's plan on that slot.
      */
-    fun assign(slots: List<TeamSlot>, fixed: Map<Int, String>): Pair<List<TeamSlot>, Map<Int, List<Reason>>> {
+    fun assign(slots: List<TeamSlot>, fixed: Map<Int, String>, allow: (Int, String) -> Boolean = { _, _ -> true }): Pair<List<TeamSlot>, Map<Int, List<Reason>>> {
         val out = slots.toMutableList()
         val notes = HashMap<Int, MutableList<Reason>>()
         val taken = HashMap<String, Int>()
@@ -163,7 +163,7 @@ class ItemAdvisor(
                 .map { Triple(i, it, it.value) }
         }.sortedWith(compareBy({ -it.third }, { it.first }, { it.second.itemId }))
         for ((i, s, _) in options) {
-            if (i in done || s.itemId in taken) continue
+            if (i in done || s.itemId in taken || !allow(i, s.itemId)) continue
             val isStone = s.itemId in stones
             if (isStone && mega) continue
             taken[s.itemId] = i

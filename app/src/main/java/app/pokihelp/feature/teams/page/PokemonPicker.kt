@@ -61,6 +61,7 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.TEAM_LIST_SOURCE_NOTE
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.MAX_POKEMON_TYPES
@@ -86,8 +87,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What other players bring: the ladder's [usage] and the tournaments' [teams]. Either may be missing. */
-data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null)
+/**
+ * What other players bring: the ladder's [usage] and the tournaments' [teams]. Either may be missing. [plan] and [never]: Best 6's
+ * plan and Never use list, which "Fits my team" follows too.
+ */
+data class PickerSources(
+    val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null, val plan: TeamPlan = TeamPlan.OVERALL, val never: Set<String> = emptySet(),
+)
 
 private enum class PickerSheet { ORDER, TYPE, MOVE, ABILITY }
 
@@ -131,9 +137,9 @@ internal fun PokemonPicker(
     // The likely best ones first, which is quick, then everyone.
     // Sample numbers never weigh in: only real use counts.
     val shares = remember(sources) { if (sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
-    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares) {
+    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares, sources.plan, sources.never) {
         value = Load.Loading
-        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares) { ensureActive() } }
+        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares, sources.plan, sources.never) { ensureActive() } }
     }
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }

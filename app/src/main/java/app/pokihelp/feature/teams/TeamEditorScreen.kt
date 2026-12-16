@@ -35,7 +35,10 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelSnackbar
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.TeamPlan
 import app.pokihelp.feature.battle.savedTeams
+import app.pokihelp.feature.teams.brainui.BestSixRules
+import app.pokihelp.feature.teams.brainui.PlanChoice
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
@@ -92,6 +95,10 @@ fun TeamEditorScreen(
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val mostUsed = remember(usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, usage, format == BattleFormat.DOUBLES, data) } }
     val teamLists by container.meta.teamLists.collectAsStateWithLifecycle()
+    // "Fits my team" follows Best 6's plan and Never use list; Around a Pokémon needs its Pokémon, so it counts as overall here.
+    val planSaved by container.preferences.bestSixPlan.collectAsStateWithLifecycle(null)
+    val rulesSaved by container.preferences.bestSixRules.collectAsStateWithLifecycle(null)
+    val pickPlan = PlanChoice.of(planSaved).plan.takeIf { it != TeamPlan.AROUND } ?: TeamPlan.OVERALL
     val saved by remember(container) { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
     val importer: IncomingTeamViewModel = viewModel(key = "foes", factory = viewModelFactory { initializer { IncomingTeamViewModel(container.teams) { fetchPaste(container.http, it) } } })
     val activity = LocalActivity.current
@@ -116,7 +123,7 @@ fun TeamEditorScreen(
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
                     s.ui, vm, analysis, tab, vm::onTab, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
-                    mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists), nav = nav,
+                    mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists, pickPlan, BestSixRules.of(rulesSaved).never), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
                             onCopy = {
