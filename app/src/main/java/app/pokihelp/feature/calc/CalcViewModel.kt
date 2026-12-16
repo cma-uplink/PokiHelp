@@ -109,6 +109,8 @@ class CalcViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     usageFile: Flow<UsageFile?> = flowOf(null),
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), CalcActions {
     private var usage: UsageFile? = null
     private val roster = calcRoster(data)
@@ -275,7 +277,7 @@ class CalcViewModel(
     override fun onSwapCompare() = edit(::swapCompare)
     override fun onCloseCompare() = edit { it.copy(compare = null, compareField = null) }
     override suspend fun compare(inputs: CalcInputs): CompareView? =
-        withContext(Dispatchers.Default) { compareView(data, inputs) { ensureActive() } } // a newer edit cancels this one
+        withContext(work) { compareView(data, inputs) { ensureActive() } } // a newer edit cancels this one
             .also { v -> lastCompare = v?.let { inputs to it } }
 
     @Volatile private var lastCompare: Pair<CalcInputs, CompareView>? = null
@@ -284,7 +286,7 @@ class CalcViewModel(
         lastCompare?.takeIf { (i, _) -> i.compare == inputs.compare && i.compareField == inputs.compareField }?.second
 
     override suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult =
-        withContext(Dispatchers.Default) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
+        withContext(work) { reverseCalc(data, inputs, goal, hits) { ensureActive() } } // a newer input cancels this search
 
     override fun onApplyBuild(side: CalcSide, plan: SpPlan) {
         val r = data.rules

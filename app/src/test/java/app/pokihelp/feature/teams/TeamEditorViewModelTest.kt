@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.teams.page.AnalysisRunner
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -56,8 +57,8 @@ class TeamEditorViewModelTest {
     private suspend fun screen(vm: TeamEditorViewModel) = withTimeout(5_000) { vm.state.first { it !is TeamEditorScreenState.Loading } }
     private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
 
-    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }) =
-        TeamEditorViewModel(data, store, saver, id)
+    private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Unconfined)) { 10L }) =
+        TeamEditorViewModel(data, store, saver, id, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
@@ -156,7 +157,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") })
+        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         assertNull(vm.analysis.value) // loading
         val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertFalse(first.input.doubles)
@@ -212,7 +213,7 @@ class TeamEditorViewModelTest {
             override suspend fun load(teamId: String) = kept[teamId]
             override suspend fun save(teamId: String, tab: TeamTab) { kept[teamId] = tab }
         }
-        fun open(id: String) = TeamEditorViewModel(data, store, saver, id, tabs = memory)
+        fun open(id: String) = TeamEditorViewModel(data, store, saver, id, tabs = memory, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         assertEquals(TeamTab.SUMMARY, open("a").tab.value)
         open("a").onTab(TeamTab.SPEED)
         assertEquals(TeamTab.SPEED, open("a").tab.value)
@@ -302,7 +303,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(ds, io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }
         val page = ViewModelStore()
-        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", appScope = CoroutineScope(Dispatchers.Unconfined))
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", appScope = CoroutineScope(Dispatchers.Unconfined), work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         page.put("a", vm)
         ready(vm)
         ds.slow = true
@@ -332,7 +333,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val brains = MutableSharedFlow<TeamBrain?>(replay = 1)
-        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", brains = brains)
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", brains = brains, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         val early = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertEquals(18, early.defense!!.types.size)
         assertTrue(early.summary!!.brainPending)
@@ -395,7 +396,7 @@ class TeamEditorViewModelTest {
             override fun onEdited(team: Team) { edited += team }
             override fun onOpened(team: Team) { opened += team }
         }
-        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", history = recorder)
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", history = recorder, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         ready(vm)
         vm.onRename("Rain ")
         vm.onRename("Rain ") // no change, nothing recorded

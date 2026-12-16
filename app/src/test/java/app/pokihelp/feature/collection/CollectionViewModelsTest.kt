@@ -19,6 +19,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -46,11 +47,11 @@ class CollectionViewModelsTest {
     private val chomp = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, moves = listOf("earthquake", null, null, null))
 
     private fun collectionVm(store: CollectionStore, teams: TeamsStore, saver: TeamSaver = TeamSaver(teams, CoroutineScope(Dispatchers.Default))) =
-        CollectionViewModel(data, store, teams, saver, flowOf(StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))), { 42L }, { "id" }).tracked()
+        CollectionViewModel(data, store, teams, saver, flowOf(StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))), { 42L }, { "id" }, work = Dispatchers.Unconfined).tracked()
 
     @Test fun addFromTeamsUsesUnsavedEditorCopies() = runBlocking<Unit> {
-        val store = CollectionStore(MemoryPrefsStore())
-        val teams = TeamsStore(MemoryPrefsStore())
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        val teams = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         teams.update { listOf(Team("a", "A")) }
         // A saver whose writer never runs: the copy stays unsaved, so the test always checks the editor-copy path (no race with the write).
         val saver = TeamSaver(teams, CoroutineScope(Job().apply { cancel() }))
@@ -62,10 +63,10 @@ class CollectionViewModelsTest {
     }
 
     @Test fun deleteBuildOffersUndo() = runBlocking<Unit> {
-        val store = CollectionStore(MemoryPrefsStore())
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val b = OwnedBuild("b", "Scarf", chomp)
         store.update { listOf(OwnedEntry("garchomp", listOf(OwnedBuild("a", slot = chomp.copy(item = null)), b))) }
-        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore()))
+        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined))
         vm.deleteBuild("garchomp", b)
         val m = withTimeout(5_000) { vm.messages.first() }
         assertEquals("Deleted Scarf", m.text)
@@ -76,8 +77,8 @@ class CollectionViewModelsTest {
     }
 
     @Test fun failedSavesSaySo() = runBlocking<Unit> {
-        val store = CollectionStore(FlakyStore(failWrites = 1))
-        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore()))
+        val store = CollectionStore(FlakyStore(failWrites = 1), io = Dispatchers.Unconfined)
+        val vm = collectionVm(store, TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined))
         vm.add("garchomp")
         assertEquals(COLLECTION_SAVE_FAILED, withTimeout(5_000) { vm.messages.first() }.text)
         vm.markAll(listOf("garchomp", "pelipper"))
@@ -86,28 +87,28 @@ class CollectionViewModelsTest {
     }
 
     @Test fun strongPicksComeFromTheBrain() = runBlocking<Unit> {
-        val vm = collectionVm(CollectionStore(MemoryPrefsStore()), TeamsStore(MemoryPrefsStore()))
+        val vm = collectionVm(CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined))
         val picks = withTimeout(5_000) { vm.strongPicks.first { it != null } }!!
         assertEquals(10, picks.size)
         assertTrue(picks.none { it.candidate.owned })
     }
 
     @Test fun bulkAddSavesTheTicks() = runBlocking<Unit> {
-        val store = CollectionStore(MemoryPrefsStore())
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
         val vm = BulkAddViewModel(data, store) { 9L }.tracked()
         withTimeout(5_000) { vm.ticked.first { it != null } }
         assertTrue(vm.roster.none { it.isUpcoming || it.isMega })
         vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar"))
-        var done = false
-        vm.save { done = true }
+        val done = CompletableDeferred<Unit>()
+        vm.save { done.complete(Unit) }
+        withTimeout(5_000) { done.await() } // the callback comes after the write, not with it
         withTimeout(5_000) { store.state.first { "pelipper" in it.ids } }
-        assertTrue(done)
         assertEquals(listOf(OwnedEntry("incineroar", addedAt = 9), OwnedEntry("pelipper", addedAt = 9)), store.state.first().entries)
     }
 
     @Test fun newBuildIsWrittenOnItsFirstChangeOnly() = runBlocking<Unit> {
-        val store = CollectionStore(MemoryPrefsStore())
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val scope = CoroutineScope(Dispatchers.Default)
         val vm = OwnedBuildViewModel(data, store, "garchompmega", null, scope, { 5L }, { "new" }).tracked()
         val ready = withTimeout(5_000) { vm.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
@@ -124,9 +125,9 @@ class CollectionViewModelsTest {
 
     @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {
         val scope = CoroutineScope(Dispatchers.Default)
-        val vm = OwnedBuildViewModel(data, CollectionStore(MemoryPrefsStore()), "garchomp", "gone", scope).tracked()
+        val vm = OwnedBuildViewModel(data, CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined), "garchomp", "gone", scope).tracked()
         assertEquals(OwnedBuildState.Missing, withTimeout(5_000) { vm.state.first { it != OwnedBuildState.Loading } })
-        val bad = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failReads = true)), "garchomp", null, scope).tracked()
+        val bad = OwnedBuildViewModel(data, CollectionStore(FlakyStore(failReads = true), io = Dispatchers.Unconfined), "garchomp", null, scope).tracked()
         assertEquals(OwnedBuildState.Unreadable, withTimeout(5_000) { bad.state.first { it != OwnedBuildState.Loading } })
     }
 }

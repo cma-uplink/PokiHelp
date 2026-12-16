@@ -38,6 +38,8 @@ class WeaknessViewModel(
     private val teamId: String,
     private val routeType: String,
     private val applyEdit: (Team) -> Unit,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val canonical = knownTypes(listOf(routeType)).firstOrNull()
     private val type = MutableStateFlow(canonical)
@@ -50,7 +52,7 @@ class WeaknessViewModel(
         .mapLatest { (t, brain, ty) ->
             if (t == null) return@mapLatest WeaknessUi.Loading
             weaknessProblem(t.first, t.second, ty) ?: try {
-                withContext(Dispatchers.Default) {
+                withContext(work) {
                     val detail = brain.weakness(t.first!!.slots, ty!!) { ensureActive() }
                     WeaknessUi.Ready(t.first!!, detail, chipTypes(detail, canonical!!, ty), brain.context.metaTeams.isNotEmpty())
                 }
