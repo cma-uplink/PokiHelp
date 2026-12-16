@@ -137,12 +137,12 @@ internal fun PokemonSheetContent(
                 Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                 TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             }
-            UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet
             PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
             PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
+            UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
         if (used != null) {
