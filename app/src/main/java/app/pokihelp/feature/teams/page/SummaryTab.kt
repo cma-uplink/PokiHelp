@@ -41,7 +41,7 @@ internal fun SummaryTab(
 ) {
     val part = analysis.summary ?: return
     val brain = EDITOR_BRAIN_READY && data != null // null in previews: the brain needs the app container
-    if (brain) EditorBrainOverview(part.overview?.let { Load.Ready(it) } ?: Load.Failed, data!!, state, actions, nav.onOpenWeakness, nav.onOpenCounters)
+    if (brain) EditorBrainOverview(part.overview?.let { Load.Ready(it) } ?: if (part.brainPending) Load.Loading else Load.Failed, data!!, state, actions, nav.onOpenWeakness, nav.onOpenCounters)
     PixelCard {
         PixelText(if (part.warnings.isEmpty()) "Ready" else "${part.warnings.size} to fix")
         if (part.warnings.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

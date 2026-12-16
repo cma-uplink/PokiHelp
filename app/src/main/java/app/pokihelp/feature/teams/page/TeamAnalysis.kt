@@ -83,10 +83,10 @@ fun followed(mine: Int, before: List<TeamSlot>, after: List<TeamSlot>): Int {
     return if (after.getOrNull(mine) == member) mine else after.indexOf(member).takeIf { it >= 0 } ?: mine
 }
 
-/** Everything a part may read. [brain] is null only when it can't be made. */
+/** Everything a part may read. [brain] is null while the first one is on its way ([brainPending]) or when it can't be made. */
 data class AnalysisInput(
     val data: GameData, val rosterIds: Set<String>, val slots: List<TeamSlot>, val doubles: Boolean, val brain: TeamBrain?, val foes: Foes,
-    val pair: DamagePair = DamagePair(),
+    val pair: DamagePair = DamagePair(), val brainPending: Boolean = false,
 )
 
 /**

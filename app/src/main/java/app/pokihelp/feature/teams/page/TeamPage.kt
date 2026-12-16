@@ -21,7 +21,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -99,14 +98,16 @@ fun TeamPage(
     nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
     pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
     damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
-    onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
+    onRemoved: (message: String, undo: () -> Boolean) -> Unit = { _, _ -> }, // undo is false when the team has no room left
 ) {
-    val team by rememberUpdatedState(state.team) // Undo puts the slot back into the team as it is then
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     val cardsEnd = remember { mutableIntStateOf(Int.MAX_VALUE) }
-    val shrunk by remember { derivedStateOf { scroll.value >= cardsEnd.intValue } }
+    val tabsHeight = remember { mutableIntStateOf(0) }
+    val shrunk by remember { derivedStateOf { cardsEnd.intValue != Int.MAX_VALUE && stripShown(scroll.value, cardsEnd.intValue, tabsHeight.intValue) } }
+    // Another tab starts at its top, with the tabs in view; a page that isn't scrolled that far stays put.
+    LaunchedEffect(tab) { if (scroll.value > cardsEnd.intValue) scroll.scrollTo(cardsEnd.intValue) }
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
 
@@ -123,7 +124,7 @@ fun TeamPage(
                     state.slots, state.rules, state.megaTypes, { edit(it, null) }, actions::onSwap,
                     Modifier.onSizeChanged { cardsEnd.intValue = it.height }.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = Rhythm.block),
                 )
-                TeamTabs(tab, onTab)
+                TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
                 }
@@ -134,8 +135,9 @@ fun TeamPage(
 
     val close = { sheet = null }
     when (sheet) {
-        // Nothing for an empty slot: right after a pick the new team can arrive a frame later.
-        PageSheet.POKEMON -> if (state.slots[slot].species != null) PokemonSheet(
+        // An empty slot has no sheet. Right after a pick the new team can arrive a frame later; after an Undo it stays empty, so it closes.
+        PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { delay(500); close() }
+        else PokemonSheet(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {
@@ -143,9 +145,9 @@ fun TeamPage(
                 val removed = state.slots[at]
                 close()
                 actions.onClearSlot(at)
-                onRemoved("Removed ${removed.species?.name}") { actions.onReplaceTeam(team.copy(slots = team.slots.mapIndexed { i, s -> if (i == at) removed.slot else s })) }
+                onRemoved("Removed ${removed.species?.name}") { actions.onPutBack(at, removed.slot) }
             },
-            onDismiss = close, field = field,
+            onDismiss = close, field = field, canUndo = canUndo,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
         PageSheet.PICK -> PokemonPicker(state.roster, owned, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close)

@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class TeamPageLogicTest {
     private val rules = RealData.data.rules
@@ -92,5 +93,23 @@ class TeamPageLogicTest {
         tools.forEach { it.onClick() }
         assertEquals(5, routes.distinct().size)
         assertEquals(listOf("Optimize SP", "Vs the meta", "Remove"), slotMenu("t1", 2, {}, {}).map { it.label })
+    }
+
+    /** The other half of section 7: each piece the old editor held is still placed by the page, not only defined somewhere. */
+    @Test fun everyPieceOfTheOldEditorIsStillPlaced() {
+        val sources = File("src/main/java/app/pokihelp/feature/teams/page").listFiles()!!.filter { it.extension == "kt" }
+            .flatMap { f -> f.readLines().map { it.trim() } }.filterNot { it.startsWith("import ") || it.startsWith("*") || it.startsWith("/") || "fun " in it.substringBefore("(") }
+        val pieces = listOf(
+            "ItemSheet(", "NatureSheet(", "MoveSheet(", "SpSlider(", "StatGrid(", "SlotTipsCard(", "SuggestedItems(", "ownedBuildActions(", "slotMenu(", // the sheet
+            "EditorBrainOverview(", "SuggestPokemonButton(", "onOpenWeakness", "CoverageRow(", "onOpenCounters(", "CounterRowCard(", // the tabs
+            "toolsMenu(", "TeamNoteCard(", "RenameSheet(", "MoveToFolderSheet(", "shareActions", "UndoButton(", "onRedo()", "onOpenHistory()", "onDelete()", // the bar
+        )
+        assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
+    }
+
+    @Test fun theStripMarksUnfinishedPokemonAndTabsStayBelowIt() {
+        assertFalse(stripShown(scroll = 0, cardsEnd = 600, tabsHeight = 250))
+        assertFalse(stripShown(scroll = 600, cardsEnd = 600, tabsHeight = 250)) // the tabs have just reached the top
+        assertTrue(stripShown(scroll = 850, cardsEnd = 600, tabsHeight = 250))
     }
 }

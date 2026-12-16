@@ -87,7 +87,8 @@ internal fun DamageTab(
         if (foe == null) Text("There is nobody to check against yet. Pick a team above.", style = t.body)
         else {
             Choice("Foe", foe.species) { sheet = DamageSheet.FOE }
-            Text(listOfNotNull(part.setNote, data?.let { setLine(it, foe) }).joinToString(": "), style = t.body, color = dim)
+            data?.let { Text(setLine(it, foe), style = t.body) }
+            part.setNote?.let { Text(it, style = t.body, color = dim) }
             if (data != null) PixelButton(
                 "Change its set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
                 spokenText = "Change ${foe.species.name}'s set",
@@ -120,7 +121,7 @@ internal fun DamageTab(
             Text(duelSentence(duel), style = t.body)
             Text(speedSentence(duel), style = t.body)
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
-            duel.noAbility?.let { NoteRow(it) }
+            part.assumed.forEach { NoteRow(it) }
         }
         Attacks("${duel.verdict.species.name} hits", duel.deals)
         Attacks("${duel.foe.name} hits", duel.takes)

@@ -2,19 +2,22 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.live.hitsToKo
 import app.pokihelp.core.domain.pro.priorityOf
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.calc.abilityById
 import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.blockedReason
+import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.setterNote
 import app.pokihelp.feature.calc.sideSpeed
-import app.pokihelp.feature.calc.speciesAbilities
+import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.Hit
@@ -39,20 +42,20 @@ data class DamageMember(val slot: Int, val species: Species)
 /**
  * One of yours ([mine]) against one foe of [list], or the one that was picked before it left the list. [foes] and [pair] are what this
  * was worked out for; the pair may name an empty slot or no foe, [mine] and [foe] never do. [setNote]: where the foe's set comes from.
- * [duel] is null without both.
+ * [duel] is null without both. [assumed]: see [assumedAbilities].
  */
 data class DamagePart(
     val foes: Foes, val pair: DamagePair, val doubles: Boolean, val members: List<DamageMember> = emptyList(), val list: List<Foe> = emptyList(),
     val mine: DamageMember? = null, val foe: Foe? = null, val setNote: String? = null, val duel: DamageDuel? = null,
+    val assumed: List<String> = emptyList(),
 )
 
 /**
- * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun". [noAbility]: what yours counts as while its ability is not picked. [mineTurns], [theirsTurns]:
- * turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
+ * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun". [mineTurns], [theirsTurns]: turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
  */
 data class DamageDuel(
     val verdict: Duelist, val foe: Species, val mineTurns: Int?, val theirsTurns: Int?, val deals: List<DamageLine>, val takes: List<DamageLine>,
-    val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val noAbility: String?, val calc: CalcInputs?,
+    val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?,
 )
 
 fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): DamagePart {
@@ -67,13 +70,13 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
     val note = when {
         foe == null -> null
         foe.edited -> "Your changes to its set"
-        input.foes is Foes.Team -> "Its set on this team"
-        foe.fromUsage -> "Its most used set"
+        input.foes is Foes.Team -> null // its own set
+        foe.fromUsage -> "Most used set: " + ((input.foes as Foes.Top).label?.let { "$it, ${monthText(input.foes.usage!!.month)}" } ?: SAMPLE_LABEL)
         else -> DEFAULT_BUILD_NOTE
     }
     val duel = if (member == null || foe == null) null
         else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, checkCancel)
-    return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel)
+    return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel, assumedAbilities(data, listOfNotNull(member?.let { input.slots[it.slot] }, foe?.slot)))
 }
 
 private fun damageDuel(
@@ -103,7 +106,6 @@ private fun damageDuel(
         lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100),
         lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100),
         sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, setterNote(data, inputs),
-        abilityNote(data, member.species, me.side),
         when { // the calc's attacker always has a move; its Swap needs one on the other side too
             mineId != null -> CalcInputs(me.side.copy(moveId = mineId), them.side.copy(moveId = theirsId), field)
             theirsId != null -> CalcInputs(them.side.copy(moveId = theirsId), me.side, field)
@@ -112,11 +114,14 @@ private fun damageDuel(
     )
 }
 
-/** "Politoed has no ability yet: Water Absorb is counted." The calc always has one, except that Intimidate waits to be picked. */
-private fun abilityNote(data: GameData, species: Species, side: Side): String? {
-    if (side.ability != null || speciesAbilities(species).size < 2) return null
-    val counted = abilityOf(side, species)
-    return "${species.name} has no ability yet: ${if (counted == "intimidate") "none" else abilityById(data, counted).name} is counted."
+/**
+ * A calc can't leave an ability out: while nobody has picked one it counts the likeliest ([defaultAbility]). This names it for each
+ * of [slots] where that changes a number. Intimidate doesn't: it only counts when it is picked.
+ */
+fun assumedAbilities(data: GameData, slots: List<TeamSlot>): List<String> = slots.mapNotNull { slot ->
+    val form = battleSpecies(data, slot)?.takeIf { slot.ability == null && !it.isMega } ?: return@mapNotNull null
+    val ability = defaultAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
+    "${form.name} has no ability yet. Damage counts ${data.abilitiesById[ability]?.name ?: ability}."
 }
 
 private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
