@@ -56,6 +56,8 @@ class CollectionViewModel(
     brains: Flow<TeamBrain>,
     clock: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val writer = CollectionWriter(store, clock)
     val roster = teamRoster(data)
@@ -68,11 +70,11 @@ class CollectionViewModel(
 
     val progress: StateFlow<CollectionProgress?> = combine(store.state, allTeams) { c, t ->
         if (c.error) null else collectionProgress(data, c.entries, t, roster)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** "Strong picks you don't have": null while working; a failing brain shows none. */
     val strongPicks: StateFlow<List<Suggestion>?> = brains
-        .mapLatest { b -> withContext(Dispatchers.Default) { b.strongPicks(10) { ensureActive() } } }
+        .mapLatest { b -> withContext(work) { b.strongPicks(10) { ensureActive() } } }
         .catch { if (it is CancellationException) throw it else emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

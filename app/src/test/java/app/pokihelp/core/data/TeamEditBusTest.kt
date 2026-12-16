@@ -39,7 +39,7 @@ class TeamEditBusTest {
         val store = storeWith(Team("a", "A"), Team("b", "B"))
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val bus = TeamEditBus(saver)
-        val vm = TeamEditorViewModel(RealData.data, store, saver, "a", edits = bus.edits)
+        val vm = TeamEditorViewModel(RealData.data, store, saver, "a", edits = bus.edits, work = Dispatchers.Unconfined)
         // The screen state follows an edit from another thread, so wait for the team that is expected.
         suspend fun team(expected: (Team) -> Boolean = { true }) =
             (withTimeout(5_000) { vm.state.first { it is TeamEditorScreenState.Ready && expected(it.ui.team) } } as TeamEditorScreenState.Ready).ui.team

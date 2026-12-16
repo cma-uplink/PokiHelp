@@ -92,13 +92,13 @@ class EditorBrainViewModelTest {
 
     @Test fun aBrainErrorIsUnavailableNotACrash() = runBlocking {
         val fake = Fake(stub).apply { failScore = true }
-        val vm = EditorBrainViewModel(flowOf(fake), debounceMs = 0)
+        val vm = EditorBrainViewModel(flowOf(fake), debounceMs = 0, dispatcher = Dispatchers.Unconfined)
         vm.setSlots(team("incineroar"))
         assertEquals(Load.Failed, withTimeout(5_000) { vm.overview.first { it != Load.Loading } })
     }
 
     @Test fun tipsAndItemsComeFromTheBrain() = runBlocking {
-        val vm = EditorBrainViewModel(flowOf(stub), debounceMs = 0)
+        val vm = EditorBrainViewModel(flowOf(stub), debounceMs = 0, dispatcher = Dispatchers.Unconfined)
         val slots = team("incineroar", "garchomp")
         vm.setSlots(slots)
         val tips = withTimeout(5_000) { vm.tips(1).first { it is Load.Ready } } as Load.Ready

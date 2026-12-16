@@ -45,7 +45,7 @@ class TeamFoldersTest {
         withTimeout(5_000) { store.teams.first { s -> s.teams.map { it.folder } == want } }
 
     @Test fun moveRenameAndDeleteFolderNeverDeleteTeams() = runBlocking<Unit> {
-        val store = TeamsStore(FlakyStore())
+        val store = TeamsStore(FlakyStore(), io = Dispatchers.Unconfined)
         store.update { teams }
         val vm = vm(store)
         vm.moveToFolder("2", " New ")
@@ -59,7 +59,7 @@ class TeamFoldersTest {
     }
 
     @Test fun aSaverWriteNeverChangesTheStoredFolder() = runBlocking<Unit> {
-        val store = TeamsStore(FlakyStore())
+        val store = TeamsStore(FlakyStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A", folder = "New")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default))
         saver.save(Team("a", "A", note = "edit", folder = "Old"))
@@ -68,10 +68,10 @@ class TeamFoldersTest {
     }
 
     @Test fun aStaleEditorDoesNotUndoAMoveOrARename() = runBlocking<Unit> {
-        val store = TeamsStore(FlakyStore())
+        val store = TeamsStore(FlakyStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "Old")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default))
-        val editor = TeamEditorViewModel(RealData.data, store, saver, "a")
+        val editor = TeamEditorViewModel(RealData.data, store, saver, "a", work = Dispatchers.Unconfined)
         withTimeout(5_000) { editor.state.first { it is TeamEditorScreenState.Ready } }
         // Editor kept alive on another tab's stack while the list moves and renames the team.
         val list = vm(store, saver)
@@ -86,7 +86,7 @@ class TeamFoldersTest {
     }
 
     @Test fun deleteFolderCanBeUndone() = runBlocking<Unit> {
-        val store = TeamsStore(FlakyStore())
+        val store = TeamsStore(FlakyStore(), io = Dispatchers.Unconfined)
         store.update { teams }
         val vm = vm(store)
         val ids = kotlinx.coroutines.CompletableDeferred<List<String>>()

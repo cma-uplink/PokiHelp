@@ -43,6 +43,8 @@ const val SAVE_FAILED_MESSAGE = "Couldn't save your teams. Try again."
 class TeamsViewModel(
     private val data: GameData, private val store: TeamsStore, private val saver: TeamSaver, private val collection: CollectionStore? = null,
     private val extras: BackupStores? = null,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /** Null until the store has been read once. */
     val teams: StateFlow<TeamsState?> = store.teams.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -158,7 +160,7 @@ class TeamsViewModel(
      * Everything readable, teams with unsaved editor changes (the stored folder wins). A part that can't be read never blocks
      * the rest. [Backup.problem] says why there is nothing to write, including when there is nothing at all. [maxBytes]: team versions, the biggest part, are left out (unnamed ones first) when the file would be larger.
      */
-    suspend fun backupJson(maxBytes: Int = BACKUP_MAX_BYTES): Backup = withContext(Dispatchers.Default) {
+    suspend fun backupJson(maxBytes: Int = BACKUP_MAX_BYTES): Backup = withContext(work) {
         val s = store.teams.first()
         val pending = saver.pending.value
         val teams = s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }
@@ -195,7 +197,7 @@ class TeamsViewModel(
         if (!_restoring.compareAndSet(false, true)) return
         viewModelScope.launch {
             val message = try {
-                withContext(Dispatchers.Default) {
+                withContext(work) {
                     when (val r = decodeBackup(text)) {
                         is BackupRead.Bad -> r.message
                         is BackupRead.Ok -> withContext(NonCancellable) { restore(r) }

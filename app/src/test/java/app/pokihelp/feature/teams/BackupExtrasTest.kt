@@ -76,13 +76,13 @@ class BackupExtrasTest {
     ) {
         val scope = CoroutineScope(Dispatchers.Default)
         val teams = TeamsStore(teamsDs)
-        val owned = CollectionStore(MemoryPrefsStore())
+        val owned = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         val prefs = Preferences(settings)
         val matches = MatchLogStore(matchesDs)
         val seasons = SeasonStore(MemoryPrefsStore())
         val drills = DrillScoreStore(MemoryPrefsStore())
         val history = TeamHistoryStore(historyDs, emptyFlow(), scope)
-        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history))
+        val vm = TeamsViewModel(RealData.data, teams, TeamSaver(teams, scope), owned, BackupStores(prefs, matches, seasons, drills, history), work = Dispatchers.Unconfined)
         suspend fun restore(json: String): String { vm.restoreBackup(json); return withTimeout(10_000) { vm.messages.first() } }
     }
 

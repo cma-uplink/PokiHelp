@@ -156,13 +156,15 @@ class MetaViewModel(
     private val markSeen: suspend (String, WatchSeen) -> Unit,
     newId: () -> String,
     loadGraceMs: Long = LOAD_GRACE_MS,
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
     private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
     private val doubles = format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
 
     val state: StateFlow<MetaState?> = combine(usage, tournaments, doubles, settled) { u, t, d, ok -> if (u == null && t == null && !ok) null else Triple(u, t, d) }
-        .mapLatest { it?.let { (u, t, d) -> withContext(Dispatchers.Default) { buildMetaState(data, u, t, d) } } }
+        .mapLatest { it?.let { (u, t, d) -> withContext(work) { buildMetaState(data, u, t, d) } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The newest copy of every team: the saver's unsaved copy when there is one (as the editor loads it). */
@@ -188,7 +190,7 @@ class MetaViewModel(
         val format = (if (i.doubles) i.usage?.doubles else i.usage?.singles) ?: return WatchUi.NoUsage
         if (team.slots.none { it.speciesId != null }) return WatchUi.Ready(team, emptyList(), emptySet())
         val rows = try {
-            withContext(Dispatchers.Default) { watchlistFor(format, data, team.slots, i.doubles) { ensureActive() } }
+            withContext(work) { watchlistFor(format, data, team.slots, i.doubles) { ensureActive() } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -234,7 +236,7 @@ class MetaViewModel(
         viewModelScope.launch {
             val groups = try {
                 val brain = brains.first()
-                withContext(Dispatchers.Default) { watchFixes(brain, data, team.slots, row.candidate.threat) { ensureActive() } }
+                withContext(work) { watchFixes(brain, data, team.slots, row.candidate.threat) { ensureActive() } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

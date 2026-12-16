@@ -43,7 +43,7 @@ class CalcViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = releaseMain()
 
-    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES))
+    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), work = Dispatchers.Unconfined)
 
     @Test fun teamSetHandoffShowsTheEditorStatsAndAppliesOnce() = runTest(dispatcher) {
         val vm = vm()
@@ -69,7 +69,7 @@ class CalcViewModelTest {
     }
 
     @Test fun singlesUserNeverSeesDoublesFirst() = runTest(dispatcher) {
-        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES))
+        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES), work = Dispatchers.Unconfined)
         assertNull(vm.state.value)
         runCurrent()
         assertFalse(vm.state.value!!.inputs.field.doubles)
@@ -77,7 +77,7 @@ class CalcViewModelTest {
 
     @Test fun formatDrivesSpreadAndReflect() = runTest(dispatcher) {
         val format = MutableStateFlow(BattleFormat.DOUBLES)
-        val vm = CalcViewModel(data, format)
+        val vm = CalcViewModel(data, format, work = Dispatchers.Unconfined)
         runCurrent()
         vm.onField(vm.state.value!!.inputs.field.copy(reflect = true))
         val doublesRolls = vm.state.value!!.result.rolls
@@ -252,14 +252,14 @@ class CalcViewModelTest {
 
     @Test fun restoresTheSavedCalc() = runTest(dispatcher) {
         val saved = swapSides(defaultInputs(data))
-        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(encodeLastCalc(saved)))
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(encodeLastCalc(saved)), work = Dispatchers.Unconfined)
         runCurrent()
         assertEquals(saved, vm.state.value!!.inputs)
     }
 
     @Test fun restoreFollowsTheCurrentFormat() = runTest(dispatcher) {
         val saved = defaultInputs(data) // saved in Doubles
-        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES), flowOf(encodeLastCalc(saved)))
+        val vm = CalcViewModel(data, flowOf(BattleFormat.SINGLES), flowOf(encodeLastCalc(saved)), work = Dispatchers.Unconfined)
         runCurrent()
         assertFalse(vm.state.value!!.inputs.field.doubles)
         assertEquals(saved.attacker, vm.state.value!!.inputs.attacker)
@@ -268,7 +268,7 @@ class CalcViewModelTest {
     @Test fun staleOrUnreadableSavedCalcStartsFromDefaults() = runTest(dispatcher) {
         val stale = defaultInputs(data).let { it.copy(attacker = it.attacker.copy(speciesId = "missingno")) }
         for (saved in listOf(flowOf(encodeLastCalc(stale)), flowOf("{oops"), flow<String?> { throw IOException("read failed") })) {
-            val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), saved)
+            val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), saved, work = Dispatchers.Unconfined)
             runCurrent()
             assertEquals(defaultInputs(data), vm.state.value!!.inputs)
         }
@@ -276,7 +276,7 @@ class CalcViewModelTest {
 
     @Test fun savesEditsAfterAPauseButNotTheOpeningState() = runTest(dispatcher) {
         val saved = mutableListOf<String>()
-        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null), saveCalc = { saved += it })
+        val vm = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), flowOf(null), saveCalc = { saved += it }, work = Dispatchers.Unconfined)
         runCurrent()
         advanceTimeBy(1_000); runCurrent()
         assertTrue(saved.isEmpty()) // opening the calc is not an edit
@@ -355,7 +355,7 @@ class CalcViewModelTest {
         savedCalcs = saved.flow, updateSavedCalcs = saved::update,
         calcHistory = history.flow, updateCalcHistory = history::update,
         now = { 42L }, newId = { "id${ids++}" },
-    )
+    work = Dispatchers.Unconfined)
 
     @Test fun saveAddsOnceAndLoadKeepsTheFormat() = runTest(dispatcher) {
         val vm = savingVm(FakeList())

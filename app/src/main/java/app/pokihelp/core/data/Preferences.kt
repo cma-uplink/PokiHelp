@@ -1,5 +1,6 @@
 package app.pokihelp.core.data
 
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -36,7 +37,7 @@ enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
 /** What a restore added to the settings file. */
 data class SettingsAdded(val favorites: Int, val settings: Int)
 
-class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default) {
     /** A file that can't be read shows the defaults instead of crashing; nothing is written over it (edits fail the same way). */
     private val data: Flow<Prefs> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .let { file?.rereading(it) ?: it }
@@ -130,7 +131,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess
 
     /** What can't be read: then nothing, or no calc, can be saved, and that is what Start fresh removes. */
-    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }.flowOn(Dispatchers.Default)
+    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }.flowOn(io)
         .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
         .let { file?.rereading(it) ?: it }.distinctUntilChanged()
 

@@ -79,7 +79,7 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
         key = "history-$teamId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                HistoryViewModel(data, teamId, container.teams.teams, container.teamSaver.pending, container.teamHistory, container.teamEdits::apply)
+                HistoryViewModel(data, teamId, container.teams.teams, container.teamSaver.pending, container.teamHistory, apply = container.teamEdits::apply)
             }
         },
     )

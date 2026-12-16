@@ -38,12 +38,12 @@ fun metaCheckState(team: Team?, brain: TeamBrain, check: (Team) -> List<MetaMatc
 
 /** Meta check (spec 9.3): one bring plan per sample team, recomputed when the team or the brain (format) changes. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class MetaCheckViewModel(teams: Flow<List<Team>>, brains: Flow<TeamBrain>, teamId: String) : ViewModel() {
+class MetaCheckViewModel(teams: Flow<List<Team>>, brains: Flow<TeamBrain>, teamId: String, private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default) : ViewModel() {
     val state: StateFlow<MetaCheckUiState?> = combine(teams, brains) { ts, b -> ts.firstOrNull { it.id == teamId } to b }
         .distinctUntilChanged() // another team's edit changes nothing here
         .mapLatest { (team, brain) ->
             try {
-                withContext(Dispatchers.Default) { metaCheckState(team, brain) { t -> brain.metaCheck(sixSlots(t.slots)) { ensureActive() } } }
+                withContext(work) { metaCheckState(team, brain) { t -> brain.metaCheck(sixSlots(t.slots)) { ensureActive() } } }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -49,7 +50,7 @@ val Context.seasonsDataStore: DataStore<Prefs> by preferencesDataStore(name = "s
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /** TeamsStore pattern: key "seasons_json", each entry decoded on its own, unreadable kept, never written after a failed read. */
-class SeasonStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+class SeasonStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default) {
     private val key = stringPreferencesKey("seasons_json")
 
     private class Decoded(val seasons: List<Season>, val raw: List<JsonElement>)
@@ -59,7 +60,7 @@ class SeasonStore(private val store: DataStore<Prefs>, private val file: StoreFi
         // Never a corruption handler that resets: it would wipe every season. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(SeasonsState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
-        .flowOn(Dispatchers.Default)
+        .flowOn(io)
 
     /** Applies [change] to the readable seasons and saves; unreadable entries are written back after them. False when nothing was saved. */
     suspend fun update(change: (List<Season>) -> List<Season>): Boolean {

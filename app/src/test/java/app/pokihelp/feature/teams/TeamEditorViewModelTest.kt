@@ -42,7 +42,7 @@ class TeamEditorViewModelTest {
     private suspend fun ready(vm: TeamEditorViewModel) = (screen(vm) as TeamEditorScreenState.Ready).ui
 
     private fun vm(store: TeamsStore, id: String = "a", saver: TeamSaver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }) =
-        TeamEditorViewModel(data, store, saver, id)
+        TeamEditorViewModel(data, store, saver, id, work = Dispatchers.Unconfined)
 
     @Test fun editsShowAtOnceRespectSpLimitsAndAreSaved() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
@@ -120,7 +120,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES))
+        val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES), work = Dispatchers.Unconfined)
         assertNull(vm.threats.value) // loading
         assertTrue(vm.hasThreats)
         assertEquals(18, ready(vm).offense.size)
@@ -134,8 +134,8 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
-        assertFalse(TeamEditorViewModel(data, store, saver, "a").hasThreats)
+        assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon"), work = Dispatchers.Unconfined).hasThreats)
+        assertFalse(TeamEditorViewModel(data, store, saver, "a", work = Dispatchers.Unconfined).hasThreats)
     }
 
     /** Waits for the editor's latest copy to be written, so no save lands after the test resets Dispatchers.Main. */
@@ -178,7 +178,7 @@ class TeamEditorViewModelTest {
             override fun onEdited(team: Team) { edited += team }
             override fun onOpened(team: Team) { opened += team }
         }
-        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", history = recorder)
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", history = recorder, work = Dispatchers.Unconfined)
         ready(vm)
         vm.onRename("Rain ")
         vm.onRename("Rain ") // no change, nothing recorded

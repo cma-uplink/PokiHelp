@@ -146,6 +146,8 @@ class TeamEditorViewModel(
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
     private val threatIdsFor: (doubles: Boolean) -> List<String> = { threatIds }, // pro tools: real usage order per format
     threatRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads threatIdsFor
+    /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), TeamEditorActions {
     private val undo = TeamUndo()
     val canUndo: StateFlow<Boolean> = undo.canUndo
@@ -167,7 +169,7 @@ class TeamEditorViewModel(
         format.catch { emit(BattleFormat.DOUBLES) },
         threatRefresh.catch { emit(Unit) },
     ) { slots, f, _ -> slots to (f == BattleFormat.DOUBLES) }
-        .mapLatest { (slots, doubles) -> withContext(Dispatchers.Default) { threatSummaries(data, slots, threatIdsFor(doubles), doubles) { ensureActive() } } }
+        .mapLatest { (slots, doubles) -> withContext(work) { threatSummaries(data, slots, threatIdsFor(doubles), doubles) { ensureActive() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val items = data.items.sortedBy { it.name }
     val saveFailed: StateFlow<Boolean> = saver.failing.map { teamId in it }.stateIn(viewModelScope, SharingStarted.Eagerly, teamId in saver.failing.value)

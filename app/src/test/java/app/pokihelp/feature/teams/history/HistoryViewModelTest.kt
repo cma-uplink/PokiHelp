@@ -67,7 +67,7 @@ class HistoryViewModelTest {
         assertTrue(store.restore(Team("t", "Seed"), TeamVersion("x", 0, old)) != null) // seeds one "restore" version
         val version = store.versions("t").first().versions.last()
         val applied = mutableListOf<Team>()
-        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store) { applied += it }
+        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store, work = Dispatchers.Unconfined) { applied += it }
         val collector = CoroutineScope(Dispatchers.Default).launchCollect(vm)
         withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
         val message = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }
@@ -83,7 +83,7 @@ class HistoryViewModelTest {
         val slow = SlowStore()
         val store = TeamHistoryStore(slow, flowOf(teams), CoroutineScope(Dispatchers.Default))
         val applied = CompletableDeferred<Team>()
-        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store) { applied.complete(it) }
+        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store, work = Dispatchers.Unconfined) { applied.complete(it) }
         val collector = CoroutineScope(Dispatchers.Default).launchCollect(vm)
         withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
         vm.restore(TeamVersion("x", 0, Team("t", "Old")), "Today 14:32")
@@ -96,7 +96,7 @@ class HistoryViewModelTest {
     @Test fun restoringTheSameTeamChangesNothing() = runBlocking {
         val store = TeamHistoryStore(MemoryPrefsStore(), flowOf(teams), CoroutineScope(Dispatchers.Default))
         val applied = mutableListOf<Team>()
-        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store) { applied += it }
+        val vm = HistoryViewModel(data, "t", flowOf(teams), MutableStateFlow(emptyMap()), store, work = Dispatchers.Unconfined) { applied += it }
         val collector = CoroutineScope(Dispatchers.Default).launchCollect(vm)
         withTimeout(5_000) { vm.state.filterNotNull().first { it.current != null } }
         val message = async(Dispatchers.Default) { withTimeout(5_000) { vm.messages.first() } }

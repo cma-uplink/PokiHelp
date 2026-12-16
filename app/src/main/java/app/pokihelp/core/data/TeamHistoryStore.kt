@@ -1,5 +1,6 @@
 package app.pokihelp.core.data
 
+import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -63,6 +64,7 @@ class TeamHistoryStore(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val debounceMs: Long = HISTORY_DEBOUNCE_MS,
     private val keepOrphans: () -> Boolean = { false },
+    private val io: CoroutineDispatcher = Dispatchers.Default,
 ) : TeamHistoryRecorder {
     /** The app's store; lets AppContainer wire it in one line. */
     constructor(context: Context, teams: Flow<TeamsState>, scope: CoroutineScope, keepOrphans: () -> Boolean) :
@@ -98,7 +100,7 @@ class TeamHistoryStore(
             }.toMap()
         }
         .catch { if (it is IOException) emit(emptyMap()) else throw it }
-        .distinctUntilChanged().flowOn(Dispatchers.Default)
+        .distinctUntilChanged().flowOn(io)
 
     fun versions(teamId: String): Flow<HistoryState> = store.data
         .map { p -> decode(p[key(teamId)])?.let { HistoryState(it) } ?: HistoryState(emptyList(), error = true) }
