@@ -1,9 +1,14 @@
 package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.LocalWidthClass
+import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +54,8 @@ private fun BittoArt(pose: BittoPose) {
     val up = rememberBobUp(!reduced)
     var blink by remember { mutableStateOf(false) }
     val run = !reduced && isLifecycleStarted()
+    // On a narrow phone the keyboard leaves too little room for the full size and the text.
+    @OptIn(ExperimentalLayoutApi::class) val tight = LocalWidthClass.current == WidthClass.Compact && WindowInsets.isImeVisible
     if (run && pose.blinks) LaunchedEffect(pose) {
         blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
         while (true) {
@@ -59,7 +66,7 @@ private fun BittoArt(pose: BittoPose) {
         }
     }
     BittoImage(
-        pose, Dense.emptyArt, Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+        pose, if (tight) Dense.emptyArtTight else Dense.emptyArt, Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
         shut = blink && run,
     )
 }

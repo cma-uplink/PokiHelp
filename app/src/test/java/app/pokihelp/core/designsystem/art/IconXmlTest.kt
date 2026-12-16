@@ -43,8 +43,10 @@ class IconXmlTest {
 
     /** The head with its antenna (everything above the shoulders) and the 14 lie inside the 66dp circle no mask cuts. */
     @Test fun headAndFourteenStayInsideTheSafeCircle() {
-        val far = farthest(IconXml.icon, IconXml.ICON_X, IconXml.ICON_Y, IconXml.ICON_VIEWPORT) { x, y -> y < 45 || (x in 38..55 && y in 55..66) }
-        assertTrue("farthest corner is ${far}dp from the centre", far <= 33.0)
+        for ((name, px) in listOf("colour" to IconXml.icon, "themed" to IconXml.mono)) {
+            val far = farthest(px, IconXml.ICON_X, IconXml.ICON_Y, IconXml.ICON_VIEWPORT) { x, y -> y < 45 || (x in 38..55 && y in 55..66) }
+            assertTrue("$name: farthest corner is ${far}dp from the centre", far <= 33.0)
+        }
     }
 
     @Test fun iconGridsCoverTheCanvas() {

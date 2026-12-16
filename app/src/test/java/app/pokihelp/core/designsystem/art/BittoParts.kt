@@ -308,7 +308,7 @@ internal val FOURTEEN = listOf(
 )
 
 /** The same stone on the small canvas, where each stroke is two pixels. */
-private val FOURTEEN_SMALL = listOf(
+internal val FOURTEEN_SMALL = listOf(
     ".54...64.",
     "654..654.",
     ".53.64.53",

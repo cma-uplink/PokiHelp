@@ -72,10 +72,12 @@ class BittoTest {
 
     /** Nothing covers the 14 in any pose, and it glows in the mood of the pose. */
     @Test fun theFourteenIsWholeInEveryPose() {
-        for (f in frames.filter { it.size == Bitto.FULL }) {
-            val ramp = stance(f.pose).gem.ramp.toList().drop(1)
-            val lit = (55 until 67).sumOf { y -> (38 until 56).count { x -> (f.drawn[y][x] and 0xFFFFFF) in ramp } }
-            assertEquals(f.key, FOURTEEN.sumOf { row -> row.count { it != '.' } }, lit)
+        for (f in frames) {
+            val (cut, left, top) = if (f.size == Bitto.FULL) Triple(FOURTEEN, 38, 55) else Triple(FOURTEEN_SMALL, 20, 28)
+            val ramp = stance(f.pose).gem.ramp
+            cut.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c -> if (c != '.') assertEquals("${f.key} at ($x,$y)", ramp[c - '0'], f.drawn[top + y][left + x] and 0xFFFFFF) }
+            }
         }
         assertEquals(Mat.GemGold, stance(BittoPose.Celebrating).gem)
         assertEquals(Mat.GemRed, stance(BittoPose.Error).gem)

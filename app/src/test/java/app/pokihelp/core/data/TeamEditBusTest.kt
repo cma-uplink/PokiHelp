@@ -40,13 +40,14 @@ class TeamEditBusTest {
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val bus = TeamEditBus(saver)
         val vm = TeamEditorViewModel(RealData.data, store, saver, "a", edits = bus.edits)
-        suspend fun team() = (withTimeout(5_000) { vm.state.first { it is TeamEditorScreenState.Ready } } as TeamEditorScreenState.Ready).ui.team
+        // The screen state follows an edit from another thread, so wait for the team that is expected.
+        suspend fun team(expected: (Team) -> Boolean = { true }) =
+            (withTimeout(5_000) { vm.state.first { it is TeamEditorScreenState.Ready && expected(it.ui.team) } } as TeamEditorScreenState.Ready).ui.team
         team()
         vm.onRename("Mine") // the editor's in-memory copy
         bus.apply(Team("b", "Other team"))
-        assertEquals("Mine", team().name)
-        bus.apply(team().copy(note = "Gave Shuca Berry"))
-        assertEquals(Team("a", "Mine", note = "Gave Shuca Berry"), team())
+        bus.apply(team { it.name == "Mine" }.copy(note = "Gave Shuca Berry"))
+        team { it == Team("a", "Mine", note = "Gave Shuca Berry") }
         // The editor's later edit builds on the bus edit instead of overwriting it.
         vm.onRename("Mine 2")
         val saved = withTimeout(5_000) { store.teams.first { s -> s.teams.first { it.id == "a" }.name == "Mine 2" } }
