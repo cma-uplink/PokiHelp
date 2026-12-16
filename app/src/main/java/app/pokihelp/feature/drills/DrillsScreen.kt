@@ -26,6 +26,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.domain.QuizQuestion
+import app.pokihelp.core.domain.dailyQuiz
+import java.time.LocalDate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,7 +99,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
-/** Gates pro drills (P9) and the quiz card's Pro drills button. */
+/** Gates the Train page (P9): the daily quiz, then the drills. */
 const val DRILLS_READY = true
 
 /**
@@ -136,7 +141,7 @@ private val DRILL_HELP = HelpTopic(
     "Two players on the same format and data version see the same ten questions today.",
 )
 
-/** P9, route DRILLS; [mode] is a DrillMode name, or null for the mode picker. */
+/** The Train page, route DRILLS: the daily quiz, then the drills. [mode] is a DrillMode name, or null for the mode picker. */
 @Composable
 fun DrillsScreen(data: GameData, mode: String?) {
     val container = LocalAppContainer.current
@@ -149,6 +154,9 @@ fun DrillsScreen(data: GameData, mode: String?) {
     // Ticks over at UTC midnight while the screen stays open.
     val day by produceState(utcDay()) { while (true) { delay(((value + 1) * DAY_MS - System.currentTimeMillis()).coerceAtLeast(1_000)); value = utcDay() } }
     val scores by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(DrillScores())
+    val quizDay = remember { LocalDate.now().toEpochDay() } // the phone's own day, as on Home before
+    val quiz = remember(data) { dailyQuiz(data, quizDay) }
+    val quizRecord by remember(store) { store.quiz }.collectAsStateWithLifecycle(null)
     var picked by rememberSaveable { mutableStateOf(DrillMode.entries.firstOrNull { it.name == mode } ?: DrillMode.SPEED) }
     var run by rememberSaveable(stateSaver = RunSaver) { mutableStateOf<DrillRun?>(null) }
     var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -195,7 +203,21 @@ fun DrillsScreen(data: GameData, mode: String?) {
             if (next !== r && next.picks.size == next.drills.size) record(next) // saved on the last pick, not on "See score"
         },
         onNext = { run = run?.let { it.copy(at = it.at + 1) } },
+        quiz = {
+            DailyQuiz(quiz, quizRecord, quizDay) { a -> container.appScope.launch { store.answerQuiz(quizDay, a) } }
+        },
     )
+}
+
+/** "Daily quiz" with its streak at the end of the heading, then the question. */
+@Composable
+private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, onAnswer: (Double) -> Unit) = Column {
+    val streak = record?.streakOn(day) ?: 0
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SectionHeader("Daily quiz", Modifier.weight(1f))
+        if (streak > 0) Text("$streak-day streak", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    QuizCard(quiz, record?.takeIf { it.day == day }?.answer, onAnswer)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,14 +226,22 @@ fun DrillsContent(
     data: GameData, modes: List<DrillMode>, current: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?,
     scores: DrillScores, run: DrillRun?, building: Boolean, teams: List<Team>, leadTeam: Team?,
     onMode: (DrillMode) -> Unit, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
-    modifier: Modifier = Modifier,
+    modifier: Modifier = Modifier, quiz: @Composable () -> Unit = {},
 ) {
+    // A drill in progress has the page to itself.
+    val playing = run != null && run.drills.isNotEmpty() && run.at < run.drills.size
+    val scroll = rememberScrollState()
+    LaunchedEffect(playing) { if (playing) scroll.scrollTo(0) }
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(scroll)
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
+            if (!playing) {
+                quiz()
+                SectionHeader("Drills", Modifier.padding(top = Rhythm.section - Rhythm.block))
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
             }

@@ -3,8 +3,6 @@ package app.pokihelp.feature.pro
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MetaFixtures
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProHubTest {
@@ -12,20 +10,23 @@ class ProHubTest {
 
     @Test fun allFlagsOnShowsEverySectionInOrder() {
         val all = proHubSections(ProFlags(tracker = true, replay = true, prep = true, sheet = true, ranked = true, drills = true))
-        assertEquals(listOf("Battle", "Prep", "Ranked", "Practice"), all.map { it.title })
+        assertEquals(listOf("Basics", "Battle", "Prep", "Ranked", "Practice"), all.map { it.title })
         assertEquals(
             listOf(ProTool.TRACKER, ProTool.REPLAY, ProTool.OPTIMIZER, ProTool.MASS_CALC, ProTool.KO_ODDS, ProTool.TEAM_SHEET, ProTool.MATCH_LOG, ProTool.SEASONS, ProTool.DRILLS),
-            all.flatMap { it.tools },
+            all.drop(1).flatMap { it.tools },
         )
     }
 
     @Test fun rowsFollowTheirFlagsAndEmptySectionsHide() {
-        assertEquals(emptyList<ProSection>(), proHubSections(off))
-        assertFalse(off.any)
+        assertEquals(listOf("Basics"), proHubSections(off).map { it.title })
         val sheetOnly = proHubSections(off.copy(sheet = true))
-        assertEquals(listOf(ProSection("Prep", listOf(ProTool.TEAM_SHEET))), sheetOnly)
-        assertEquals(listOf("Battle"), proHubSections(off.copy(replay = true)).map { it.title })
-        assertTrue(off.copy(drills = true).any)
+        assertEquals(ProSection("Prep", listOf(ProTool.TEAM_SHEET)), sheetOnly.last())
+        assertEquals(listOf("Basics", "Battle"), proHubSections(off.copy(replay = true)).map { it.title })
+    }
+
+    @Test fun theHubListsEveryToolOnce() {
+        assertEquals(ProTool.entries.toSet(), proHubSections().flatMap { it.tools }.toSet())
+        assertEquals(ProTool.entries.size, proHubSections().sumOf { it.tools.size })
     }
 
     @Test fun everyRowButTeamSheetHasARoute() {

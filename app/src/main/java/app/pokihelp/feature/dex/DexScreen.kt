@@ -139,11 +139,12 @@ fun DexScreen(
     val recents = rememberRecentSearches()
     val container = LocalAppContainer.current
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
+    val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
-        onOpenAbility = onOpenAbility, onOpenItem = onOpenItem,
+        onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
     )
 }
 
@@ -169,12 +170,14 @@ fun DexContent(
     onOpenMatchFinder: () -> Unit = {},
     onOpenAbility: (String) -> Unit = {},
     onOpenItem: (String) -> Unit = {},
+    favourites: Set<String> = emptySet(), // starred ids: the Favourites chip
+    onFavouritesOnly: () -> Unit = {},
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
     // Parsed once per keystroke; only the Pokémon tab understands filters.
     val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
-    val rows = remember(data, f, parsed, owned) { dexRows(data, f, parsed, owned) }
+    val rows = remember(data, f, parsed, owned, favourites) { dexRows(data, f, parsed, owned, favourites) }
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
     val grid = rememberLazyGridState()
@@ -251,6 +254,7 @@ fun DexContent(
             item(key = "move") { AddChip("Move", filters.any { it is QueryFilter.Learns }) { sheet = FilterKind.MOVE } }
             item(key = "ability") { AddChip("Ability", filters.any { it is QueryFilter.HasAbility }) { sheet = FilterKind.ABILITY } }
             if (COLLECTION_READY) item(key = "owned") { PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" }) }
+            item(key = "favourites") { PixelFilterChip("Favourites", f.favouritesOnly, onFavouritesOnly, Modifier.semantics { contentDescription = "Only favourites" }) }
             if (WEAKNESS_READY) item(key = "matchup") { PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) }) }
         }
         if (!tight && f.tab == DexTab.MOVES) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -278,6 +282,9 @@ fun DexContent(
                 if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
                     BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
                     action = { PixelButton("Open My Pokémon", onOpenCollection, icon = PixelIcons.dex) },
+                ) else if (pokemonTab && f.favouritesOnly && favourites.isEmpty()) EmptyState(
+                    BittoPose.Searching, "No favourites yet", "Tap the star on a Pokémon's page to keep it here.",
+                    action = { PixelButton("Show all Pokémon", onFavouritesOnly) },
                 ) else EmptyState(
                     BittoPose.NoResults, "Nothing found", "Check the spelling or clear filters.",
                     action = if (f.active) ({ PixelButton("Clear filters", { onQuery(""); onClear() }) }) else null,
@@ -324,6 +331,7 @@ fun DexContent(
             SheetAction("Move", PixelIcons.plus, "Pokémon that can learn it") { sheet = FilterKind.MOVE },
             SheetAction("Ability", PixelIcons.plus, "Pokémon that can have it") { sheet = FilterKind.ABILITY },
             if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.cross else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
+            SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.cross else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
             if (WEAKNESS_READY) SheetAction("By matchup", PixelIcons.shield, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
@@ -348,8 +356,8 @@ private fun Modifier.bleed(pad: Dp) = layout { m, c ->
 /** Which chip-bar picker is open. */
 private enum class FilterKind { TYPE, STAT, MOVE, ABILITY, SORT, CATEGORY, ALL }
 
-/** Filters on the Pokémon list: the query's, the picked types and Owned. */
-internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = filters.size + f.pokemonTypes.size + if (f.ownedOnly) 1 else 0
+/** Filters on the Pokémon list: the query's, the picked types, Owned and Favourites. */
+internal fun dexFilterCount(filters: List<QueryFilter>, f: DexFilters): Int = filters.size + f.pokemonTypes.size + listOf(f.ownedOnly, f.favouritesOnly).count { it }
 
 /** "Category", the one picked, or how many. */
 internal fun categoryLabel(picked: List<String>): String = when (picked.size) { 0 -> "Category"; 1 -> picked[0]; else -> "Category: ${picked.size}" }

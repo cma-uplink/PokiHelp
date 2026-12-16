@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Home starts with your team: swipe between the teams you edited last and see each one's grade and the two things most worth fixing, such as "Weak to Rock: 3 of 6" or "No answer to Garchomp". A tap opens the screen that fixes it. Below it: one row to pick up your battle, calc or Pokémon where you left off, six tools, this month's biggest movers with the newest tournament winner to copy, and your season once you log a match.
+- The daily quiz moved to Train, with the drills. It now remembers today's answer and counts the days in a row you played. Find Train in All tools, or search for "quiz" or "drill".
+- Favourites are a filter in the Dex, and the Pokémon you opened last show when you tap Home's search.
+- All tools lists every tool in one place.
+
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.

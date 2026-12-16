@@ -175,4 +175,18 @@ class TeamHistoryStoreTest {
         val h = history(FlakyStore(failReads = true, failWrites = Int.MAX_VALUE))
         assertNull(h.restore(t("b"), TeamVersion("v", 0, t("a"))))
     }
+
+    @Test fun editedAtIsTheNewestVersionsTime() = runTest {
+        val ds = MemoryPrefsStore()
+        val h = history(ds)
+        assertEquals(emptyMap<String, Long>(), h.editedAt.first())
+        h.onEdited(t("a")); settle()
+        val first = h.editedAt.first().getValue("t")
+        h.onEdited(t("b")); settle()
+        assertEquals(h.list().last().at, h.editedAt.first().getValue("t"))
+        assertTrue(h.editedAt.first().getValue("t") > first)
+        ds.edit { it[stringPreferencesKey("h_broken")] = "nope" } // one unreadable team never hides the others
+        assertEquals(setOf("t"), h.editedAt.first().keys)
+        assertEquals(emptyMap<String, Long>(), history(app.pokihelp.FlakyStore(failReads = true)).editedAt.first())
+    }
 }

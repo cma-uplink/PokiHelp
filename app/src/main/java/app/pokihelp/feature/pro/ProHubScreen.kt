@@ -37,6 +37,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
+import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -45,7 +46,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.drills.DRILLS_READY
 import app.pokihelp.feature.export.SHEET_READY
-import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.replay.REPLAY_READY
@@ -59,15 +59,17 @@ import app.pokihelp.ui.Routes
 data class ProFlags(
     val tracker: Boolean = TRACKER_READY, val replay: Boolean = REPLAY_READY, val prep: Boolean = PREP_READY,
     val sheet: Boolean = SHEET_READY, val ranked: Boolean = RANKED_READY, val drills: Boolean = DRILLS_READY,
-) {
-    val any: Boolean get() = tracker || replay || prep || sheet || ranked || drills
-}
+)
 
-/** True once any hub tool is ready: Home shows its "Pro" tile from then on. */
-val ANY_PRO_READY: Boolean get() = ProFlags().any
-
-/** One hub row. [route] null: Team sheet, which first asks which team. */
-enum class ProTool(val title: String, val line: String, val route: String?) {
+/** One hub row. [route] null: Team sheet, which first asks which team. [words]: extra search terms. */
+enum class ProTool(val title: String, val line: String, val route: String?, val words: String = "") {
+    CALC("Damage calc", "Damage and KO chances", Routes.CALC, "calculator"),
+    SPEED("Stat tiers", "Who outspeeds whom", Routes.SPEED, "speed tiers"),
+    TYPE_CHART("Type chart", "Type matchups", Routes.TYPE_CHART, "weakness effectiveness"),
+    COUNTERS("Counters", "Who beats a Pokémon", Routes.counters(), "checks threats"),
+    BEST_SIX("Best 6", "The strongest six for you", Routes.BEST_SIX, "best team"),
+    MY_POKEMON("My Pokémon", "The Pokémon you own", Routes.COLLECTION, "collection owned"),
+    MATCHUP("Find by matchup", "Pokémon that resist or hit types", Routes.matchFinder(emptyList()), "resist"),
     TRACKER("Battle tracker", "Track a live battle and narrow their sets", Routes.tracker()),
     REPLAY("Replay review", "Read a Showdown replay", Routes.replay()),
     OPTIMIZER("Spread optimizer", "Stat Points that meet your goals", Routes.optimizer()),
@@ -76,13 +78,14 @@ enum class ProTool(val title: String, val line: String, val route: String?) {
     TEAM_SHEET("Team sheet", "Print your team or a cheat sheet", null),
     MATCH_LOG("Match log", "Log battles and see what works", Routes.matches()),
     SEASONS("Season goals", "Set a rating goal and track it", Routes.SEASONS),
-    DRILLS("Pro drills", "Speed, OHKO and lead drills", Routes.drills()),
+    DRILLS("Train", "Daily quiz, speed, OHKO and lead drills", Routes.drills(), "quiz drills practice"),
 }
 
 data class ProSection(val title: String, val tools: List<ProTool>)
 
-/** Spec 8.1: Battle, Prep, Ranked, Practice; a row shows only when its flag is true, a section with no rows is hidden. */
+/** Basics, then (spec 8.1) Battle, Prep, Ranked, Practice; a flagged row shows only when its flag is true, a section with no rows is hidden. */
 fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
+    ProSection("Basics", listOf(ProTool.CALC, ProTool.SPEED, ProTool.TYPE_CHART, ProTool.COUNTERS, ProTool.BEST_SIX, ProTool.MY_POKEMON, ProTool.MATCHUP)),
     ProSection("Battle", listOfNotNull(ProTool.TRACKER.takeIf { flags.tracker }, ProTool.REPLAY.takeIf { flags.replay })),
     ProSection(
         "Prep",
@@ -93,6 +96,12 @@ fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
 ).filter { it.tools.isNotEmpty() }
 
 internal val ProTool.icon: ImageVector get() = when (this) {
+    ProTool.CALC -> VoxelIcons.calc
+    ProTool.SPEED -> VoxelIcons.tiers
+    ProTool.TYPE_CHART, ProTool.MATCHUP -> VoxelIcons.types
+    ProTool.COUNTERS -> VoxelIcons.shield
+    ProTool.BEST_SIX -> VoxelIcons.teams
+    ProTool.MY_POKEMON -> VoxelIcons.dex
     ProTool.TRACKER -> ProIcons.tracker
     ProTool.REPLAY -> ProIcons.replay
     ProTool.OPTIMIZER -> ProIcons.optimize
@@ -104,7 +113,7 @@ internal val ProTool.icon: ImageVector get() = when (this) {
     ProTool.DRILLS -> ProIcons.drill
 }
 
-/** Route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */
+/** All tools, route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */
 @Composable
 fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
     val container = LocalAppContainer.current
@@ -114,10 +123,6 @@ fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
 
 @Composable
 fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    if (sections.isEmpty()) {
-        ComingSoonScreen("Pro tools arrive soon", "Battle, prep, ranked and practice tools for tournament play.", modifier)
-        return
-    }
     var pickTeam by rememberSaveable { mutableStateOf(false) }
     val pro = LocalProMode.current // Pro mode keeps the hub tighter
     val dense = LocalDenseTokens.current

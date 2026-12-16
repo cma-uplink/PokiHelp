@@ -49,7 +49,6 @@ import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.ProDense
 import app.pokihelp.core.designsystem.StandardDense
 import app.pokihelp.feature.calc.CalcInputs
-import app.pokihelp.feature.drills.DRILLS_READY
 import app.pokihelp.feature.drills.DrillsScreen
 import app.pokihelp.feature.export.TeamSheetScreen
 import app.pokihelp.feature.meta.META_READY
@@ -58,7 +57,6 @@ import app.pokihelp.feature.meta.TournamentScreen
 import app.pokihelp.feature.prep.KoOddsScreen
 import app.pokihelp.feature.prep.MassCalcScreen
 import app.pokihelp.feature.prep.OptimizerScreen
-import app.pokihelp.feature.pro.ANY_PRO_READY
 import app.pokihelp.feature.pro.ProHubScreen
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.ranked.MatchEditScreen
@@ -449,7 +447,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.META_CHECK -> "Meta check" to VoxelIcons.meta
                             Routes.TEAM_HISTORY -> "History" to VoxelIcons.teams
                             Routes.TEAM_DIFF -> "Compare versions" to VoxelIcons.teams
-                            Routes.PRO -> "Pro tools" to VoxelIcons.calc
+                            Routes.PRO -> "All tools" to VoxelIcons.calc
                             Routes.TOURNAMENT -> "Tournament" to VoxelIcons.meta
                             Routes.OPTIMIZER -> "Spread optimizer" to VoxelIcons.tiers
                             Routes.MASS_CALC -> "Vs the meta" to VoxelIcons.calc
@@ -460,7 +458,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             Routes.MATCH_EDIT -> "Match" to VoxelIcons.teams
                             Routes.MATCH_STATS -> "Match stats" to VoxelIcons.meta
                             Routes.SEASONS -> "Season goals" to VoxelIcons.meta
-                            Routes.DRILLS -> "Pro drills" to VoxelIcons.tiers
+                            Routes.DRILLS -> "Train" to VoxelIcons.tiers
                             Routes.TEAM_SHEET -> "Team sheet" to VoxelIcons.teams
                             Routes.ABILITY -> "Ability" to VoxelIcons.dex
                             Routes.ITEM -> "Item" to VoxelIcons.dex
@@ -497,20 +495,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                     data?.let {
                                         HomeScreen(
                                             it, remember(searchRequests) { searchRequests.receiveAsFlow() },
-                                            onOpenRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
-                                            onMessage = { m -> scope.launch { snackbar.showSnackbar(m) } },
-                                            onOpenPokemon = { id -> // a double tap must not push two details
-                                                if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
-                                            },
-                                            onOpenTeam = { id -> if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.team(id)) },
-                                            onOpenTeams = { goTop(Routes.TEAMS) },
-                                            onOpenCalc = { goTop(Routes.CALC) }, // the Calc VM restores the saved calc itself
-                                            onOpenSpeed = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.SPEED) { launchSingleTop = true } },
-                                            onOpenTypeChart = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.TYPE_CHART) { launchSingleTop = true } },
+                                            snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
                                             onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
-                                            onOpenPro = if (ANY_PRO_READY) ({ open(entry, Routes.PRO) }) else null,
-                                            onOpenDrills = if (DRILLS_READY) ({ open(entry, Routes.drills()) }) else null,
-                                            onOpenRoute = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
                                         )
                                     } ?: LoadingSkeleton()
                                 }

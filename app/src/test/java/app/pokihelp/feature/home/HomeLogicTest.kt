@@ -1,0 +1,160 @@
+package app.pokihelp.feature.home
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.ranked.Goal
+import app.pokihelp.feature.ranked.GoalKind
+import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.search.searchTools
+import app.pokihelp.feature.teams.TypeCoverage
+import app.pokihelp.feature.teams.prefillBuild
+import app.pokihelp.feature.teams.teamListItems
+import app.pokihelp.feature.tracker.GameLog
+import app.pokihelp.feature.tracker.TrackerSession
+import app.pokihelp.feature.tracker.TrackerStage
+import app.pokihelp.ui.Routes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+class HomeLogicTest {
+    private val data = RealData.data
+    private fun sp(id: String) = data.speciesById.getValue(id)
+    private val chomp = sp("garchomp")
+    private val incin = sp("incineroar")
+
+    @Test fun teamsEditedLastComeFirstAndTheRestKeepTheirOrder() {
+        val teams = listOf("a", "b", "c", "d").map { Team(it, it) }
+        assertEquals(listOf("c", "b", "a", "d"), recentTeams(teams, mapOf("b" to 5L, "c" to 9L, "gone" to 99L)).map { it.id })
+        assertEquals(teams, recentTeams(teams, emptyMap()))
+    }
+
+    // --- Attention lines
+
+    private val rock3 = TypeCoverage("Rock", 3, 1, 0)
+    private val ice2 = TypeCoverage("Ice", 2, 0, 0)
+    private val fire4 = TypeCoverage("Fire", 4, 4, 0) // as many answers as weaknesses: not a weak spot
+
+    @Test fun worstComesFirstAndOnlyTwoShow() {
+        val lines = attentionLines("t", 5, listOf(rock3, ice2, fire4), listOf(chomp, incin))
+        assertEquals(listOf("Weak to Rock: 3 of 5", "No answer to Garchomp"), lines.map { it.text })
+        assertEquals(listOf(Routes.weakness("t", "Rock"), Routes.counters("garchomp", "t")), lines.map { it.route })
+    }
+
+    @Test fun emptySlotsComeBeforeASmallWeakSpot() {
+        assertEquals(listOf("No answer to Garchomp", "2 slots empty"), attentionLines("t", 4, listOf(ice2), listOf(chomp)).map { it.text })
+        assertEquals(listOf("1 slot empty", "Weak to Ice: 2 of 5"), attentionLines("t", 5, listOf(ice2), emptyList()).map { it.text })
+        assertEquals(Routes.team("t"), attentionLines("t", 5, emptyList(), emptyList()).single().route)
+    }
+
+    @Test fun moreOfAKindFillsTheSecondLine() =
+        assertEquals(listOf("No answer to Garchomp", "No answer to Incineroar"), attentionLines("t", 6, emptyList(), listOf(chomp, incin)).map { it.text })
+
+    @Test fun aFineTeamHasNoneAndAnEmptyOneOnlySaysSo() {
+        assertEquals(emptyList<Attention>(), attentionLines("t", 6, listOf(fire4), emptyList()))
+        assertEquals(listOf("6 slots empty"), attentionLines("t", 0, listOf(rock3), listOf(chomp)).map { it.text })
+    }
+
+    // --- The whole glance, with the team editor's own code
+
+    private val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList()))
+    private fun team(vararg ids: String) = Team("t", "Team", ids.map { prefillBuild(data, it, null)!!.first } + List(6 - ids.size) { TeamSlot() })
+
+    @Test fun aGlanceGradesAFullTeamAndNamesItsWeakSpot() {
+        // Four of six take double damage or more from Rock.
+        val g = teamGlance(team("charizard", "talonflame", "pelipper", "volcarona", "garchomp", "incineroar"), data, true, brain, listOf("garchomp", "missingno"))
+        assertNotNull(g.grade)
+        assertEquals("Grade", g.grade!!.headline.substringBefore(' '))
+        assertEquals("Weak to Rock: 5 of 6", g.attention.first().text)
+    }
+
+    @Test fun aTeamWithNoMovesHasNoAnswers() {
+        val g = teamGlance(Team("t", "", List(6) { TeamSlot(if (it == 0) "magikarp".takeIf { id -> id in data.speciesById } ?: "pikachu" else null) }), data, true, brain, listOf("garchomp"))
+        assertEquals(listOf("No answer to Garchomp", "5 slots empty"), g.attention.map { it.text })
+    }
+
+    @Test fun theCardReadsAsOneSummary() {
+        val t = team("garchomp", "incineroar")
+        val home = HomeTeam(teamListItems(listOf(t), data).single(), t.slots)
+        val glance = TeamGlance(null, listOf(Attention("4 slots empty", "")))
+        assertEquals("Team 2 of 4: Team. Garchomp, Incineroar. 4 slots empty.", teamCardSpoken(home, 1, 4, glance))
+        assertEquals("Team. Garchomp, Incineroar.", teamCardSpoken(home, 0, 1, null))
+        assertEquals("2 of 6 Pokémon", teamSubline(home, glance))
+    }
+
+    // --- Pick up
+
+    private val calc = defaultInputs(data)
+    private fun battle(stage: TrackerStage, turns: Int = 1) =
+        TrackerSession("s", 0, BattleFormat.DOUBLES, stage = stage, games = listOf(GameLog(turns = List(turns) { emptyList() })))
+
+    @Test fun aBattleBeatsACalcBeatsAPokemon() {
+        val b = pickUp(battle(TrackerStage.BATTLE, 3), calc, "garchomp", data)!!
+        assertEquals("Continue battle, turn 3" to Routes.tracker(), b.wordings.first() to b.route)
+        assertEquals("Continue battle, team preview", pickUp(battle(TrackerStage.PREVIEW), calc, null, data)!!.wordings.first())
+        val c = pickUp(battle(TrackerStage.SETUP), calc, "garchomp", data)!! // nothing to continue before the battle is set up
+        assertEquals(listOf("Garchomp, Earthquake vs Incineroar", "Garchomp vs Incineroar"), c.wordings)
+        assertEquals(Routes.CALC, c.route)
+        assertEquals(Routes.pokemon("garchomp"), pickUp(null, null, "garchomp", data)!!.route)
+        assertNull(pickUp(null, null, "missingno", data))
+        assertNull(pickUp(null, null, null, data))
+    }
+
+    // --- Meta now
+
+    private fun mon(id: String, rank: Int, now: Double, before: Double?) = MetaFixtures.mon(id, rank, now, before)
+    private val usage = MetaFixtures.usageFile(
+        doubles = MetaFixtures.format(mon("garchomp", 1, 0.30, 0.28), mon("incineroar", 2, 0.25, 0.35), mon("pelipper", 3, 0.20, null), mon("rillaboom", 4, 0.2, 0.15), mon("sneasler", 5, 0.1, 0.1)),
+    )
+
+    @Test fun theBiggestChangesUpOrDownLead() =
+        assertEquals(listOf("incineroar", "rillaboom", "garchomp"), metaNow(data, usage, null, true)!!.movers.map { it.id })
+
+    @Test fun theNewestTournamentWithAWinnerTheAppCanCopy() {
+        val file = MetaFixtures.tournamentFile(
+            tournaments = listOf(
+                MetaFixtures.tournament("new", 64, teams = listOf(MetaFixtures.team(1, "missingno"), MetaFixtures.team(2, "garchomp"))),
+                MetaFixtures.tournament("old", 64, teams = listOf(MetaFixtures.team(1, "garchomp"))),
+            ),
+        )
+        assertEquals("old" to 1, metaNow(data, null, file, true)!!.winner!!.let { (t, team) -> t.id to team.placing })
+        assertNull(metaNow(data, null, file, doubles = false)) // Doubles teams only
+    }
+
+    @Test fun noMetaDataNoCard() = assertNull(metaNow(data, null, null, true))
+
+    // --- My season
+
+    private val today = LocalDate.parse("2026-12-15")
+    private fun match(day: String, r: MatchResult) = MatchRecord(day + r, LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(), BattleFormat.DOUBLES, r)
+    private val season = Season("s", "Season Dec 2026", "2026-12-01", "2026-12-31", listOf(Goal("w", GoalKind.WINS, 10), Goal("m", GoalKind.MATCHES, 4), Goal("d", GoalKind.MATCHES, 1)))
+
+    @Test fun theSeasonShowsItsRecordAndTheGoalClosestToDone() {
+        val s = seasonNow(listOf(season), listOf(match("2026-12-02", MatchResult.WIN), match("2026-12-03", MatchResult.LOSS), match("2026-11-30", MatchResult.WIN)), today, ZoneOffset.UTC)!!
+        assertEquals(1 to 1, s.record.wins to s.record.losses)
+        assertEquals("Matches 2 of 4", s.goal!!.text)
+    }
+
+    @Test fun noMatchThisSeasonNoCard() {
+        assertNull(seasonNow(listOf(season), listOf(match("2026-11-30", MatchResult.WIN)), today, ZoneOffset.UTC))
+        assertNull(seasonNow(emptyList(), listOf(match("2026-12-02", MatchResult.WIN)), today, ZoneOffset.UTC))
+    }
+
+    /** What 0.13.0's Home opened, each still a tap on Home or in All tools, or found by Home's search. */
+    @Test fun everyOldHomeDestinationIsStillReachable() {
+        val now = HOME_TOOLS.map { it.route } + searchTools().map { it.route }
+        for (old in listOf(Routes.REGULATION, Routes.CALC, Routes.SPEED, Routes.TEAMS, Routes.PRO, Routes.TYPE_CHART, Routes.drills())) assertTrue(old, old in now)
+    }
+}

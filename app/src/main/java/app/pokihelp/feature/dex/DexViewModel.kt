@@ -20,7 +20,7 @@ class DexViewModel : ViewModel() {
     }
     fun onQuery(q: String) = _filters.update { it.copy(query = q) }
     /** Home's "Open in Dex": the Pokémon tab with that query, and no type chips left over to narrow it further. */
-    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
+    fun openSearch(q: String) = _filters.update { it.copy(tab = DexTab.POKEMON, query = q, pokemonTypes = emptyList(), ownedOnly = false, favouritesOnly = false, savedQueries = it.savedQueries - DexTab.POKEMON) }
     fun onSort(s: DexSort) = _filters.update { it.copy(sort = s) }
     // Each tab keeps its own type filter, so nothing invisible carries over. The type picker caps Pokémon at two.
     fun onTypes(types: Set<String>) = _filters.update {
@@ -28,7 +28,8 @@ class DexViewModel : ViewModel() {
     }
     fun onCategory(c: String) = _filters.update { it.copy(categories = it.categories.toggle(c)) }
     fun onOwnedOnly() = _filters.update { it.copy(ownedOnly = !it.ownedOnly) }
-    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), ownedOnly = false) }
+    fun onFavouritesOnly() = _filters.update { it.copy(favouritesOnly = !it.favouritesOnly) }
+    fun clearFilters() = _filters.update { it.copy(query = "", pokemonTypes = emptyList(), moveTypes = emptySet(), categories = emptySet(), ownedOnly = false, favouritesOnly = false) }
 
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
 }
