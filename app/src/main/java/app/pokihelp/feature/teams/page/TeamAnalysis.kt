@@ -3,10 +3,11 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.defaultThreat
+import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.threatOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,16 +26,25 @@ enum class TeamTab(val label: String) {
 
 /** Who the team is checked against; Threats, Speed and Damage share it. */
 sealed interface Foes {
-    /** The format's top Pokémon, most used first. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
-    data class Top(val ids: List<String>, val label: String? = null) : Foes
+    /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
+    data class Top(val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null) : Foes
     /** One team: a tournament, saved, pasted or scanned one. Its own sets are used. */
     data class Team(val name: String, val slots: List<TeamSlot>) : Foes
 }
 
-/** The foes the data knows, each with the set the counter finder uses. A pair's `foe` is a position in this list. */
-fun foeThreats(data: GameData, foes: Foes): List<Pair<Species, Threat>> = when (foes) {
-    is Foes.Top -> foes.ids.mapNotNull(data.speciesById::get).map { it to defaultThreat(data, it) }
-    is Foes.Team -> foes.slots.mapNotNull { s -> battleSpecies(data, s)?.let { sp -> threatOf(data, s)?.let { sp to it } } }
+/** One foe with the set it is judged by. [fromUsage]: that is its most used real set, not a typical hard-hitting build. */
+data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean)
+
+/**
+ * The foes the data knows, with the same sets as the counter finder, so the two never disagree. A pair's `foe` is a position in
+ * this list.
+ */
+fun foeThreats(data: GameData, foes: Foes): List<Foe> = when (foes) {
+    is Foes.Top -> foes.ids.mapNotNull { id ->
+        val (slot, real) = prefillBuild(data, id, foes.usage) ?: return@mapNotNull null
+        threatOf(data, slot)?.let { Foe(data.speciesById.getValue(id), it, real) }
+    }
+    is Foes.Team -> foes.slots.mapNotNull { s -> battleSpecies(data, s)?.let { sp -> threatOf(data, s)?.let { Foe(sp, it, false) } } }
 }
 
 /** Damage's choice: [mine] is a slot index, [foe] a position in [foeThreats]. */

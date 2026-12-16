@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.damage.Weather
+import app.pokihelp.core.domain.pro.live.charges
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.MOVES_PER_SLOT
@@ -30,8 +32,20 @@ import app.pokihelp.feature.speed.orderOf
 /** A member's verdict against the threat (spec 7). Ordinal order is the sort order. */
 enum class Matchup(val label: String) { WINS("Wins"), SPEED_TIE("Speed tie"), LOSES("Loses") }
 
-/** One side's best hit. [uses]: the first use count with at least a 50% KO chance within [MAX_HITS] (spec ruling 17), else null. */
-data class Hit(val move: Move, val damage: MoveDamage, val ko: KoResult?, val uses: Int?)
+/**
+ * One side's best hit. [uses]: the first use count with at least a 50% KO chance within [MAX_HITS] (spec ruling 17), else null.
+ * [catch]: why it may not land this turn ("charges first"), in words to show with it, else null.
+ */
+data class Hit(val move: Move, val damage: MoveDamage, val ko: KoResult?, val uses: Int?, val catch: String? = null)
+
+/** Moves that fail when their user takes damage first. */
+private val FAILS_WHEN_HIT = setOf("focuspunch")
+
+private fun catchOf(move: Move, item: String?): String? = when {
+    charges(move, Weather.NONE, item) -> "charges first" // the finder has no weather
+    move.id in FAILS_WHEN_HIT -> "fails if hit first"
+    else -> null
+}
 
 /** One team member against the threat: what it deals, what it takes, Speed, and the verdict. */
 data class CounterRow(
@@ -55,9 +69,9 @@ fun memberSide(data: GameData, slot: TeamSlot, species: Species): Side = Side(
 )
 
 /** One move's [Hit]: a single KO program run gives both the first use with any KO chance and the first likely one. */
-private fun hitOf(move: Move, damage: MoveDamage, sitrus: Boolean): Hit {
+private fun hitOf(move: Move, damage: MoveDamage, sitrus: Boolean, item: String?): Hit {
     val byUse = damage.koByUse(MAX_HITS, sitrus)
-    return Hit(move, damage, koResultOf(byUse), byUse.indexOfFirst { it >= 0.5 }.takeIf { it >= 0 }?.plus(1))
+    return Hit(move, damage, koResultOf(byUse), byUse.indexOfFirst { it >= 0.5 }.takeIf { it >= 0 }?.plus(1), catchOf(move, item))
 }
 
 /** Fewer uses wins; equal uses goes to whoever moves first; no KO at all loses. */
@@ -74,13 +88,13 @@ fun matchupOf(mine: Int?, theirs: Int?, order: Order): Matchup = when {
 fun bestHit(data: GameData, attacker: Side, moveIds: List<String>, defender: Side, doubles: Boolean): Hit? {
     val sitrus = defender.item == "sitrusberry"
     return strongestHit(moveIds.map { id ->
-        hitOf(data.movesById.getValue(id), damageOf(data, CalcInputs(attacker.copy(moveId = id), defender, Field(doubles = doubles))), sitrus)
+        hitOf(data.movesById.getValue(id), damageOf(data, CalcInputs(attacker.copy(moveId = id), defender, Field(doubles = doubles))), sitrus, attacker.item)
     })
 }
 
-/** The fewest uses to a likely KO, then the highest max damage; a move with no likely KO ranks after every one with. Null when none hits. */
+/** A hit that lands this turn before one with a [Hit.catch] (as in the tracker); then the fewest uses to a likely KO, then the highest max damage; a move with no likely KO ranks after every one with. Null when none hits. */
 fun strongestHit(hits: List<Hit>): Hit? =
-    hits.filter { it.damage.effectiveness > 0.0 }.minWithOrNull(compareBy<Hit>({ it.uses ?: Int.MAX_VALUE }, { -it.damage.max }))
+    hits.filter { it.damage.effectiveness > 0.0 }.minWithOrNull(compareBy<Hit>({ it.catch != null }, { it.uses ?: Int.MAX_VALUE }, { -it.damage.max }))
 
 private fun supportedMoves(data: GameData, species: Species): Set<String> =
     moveOptions(data, species).filter { it.supported }.mapTo(LinkedHashSet()) { it.move.id }

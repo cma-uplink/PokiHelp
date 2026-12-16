@@ -98,6 +98,8 @@ class CounterScreenTest {
         assertEquals("2HKOs back with Earthquake 60.0–60.0%", dealtVerdict(hit(60, KoResult(2, 1.0), 2)))
         assertEquals("Hits back with Earthquake 95.0–95.0% · 87.5% OHKO", dealtVerdict(hit(95, KoResult(1, 0.875), 1)))
         assertEquals("No damaging move it can use", dealtVerdict(null))
+        assertEquals("Falls to Earthquake 120.0–120.0% · OHKO · fails if hit first", takenVerdict(hit(120, KoResult(1, 1.0), 1).copy(catch = "fails if hit first")))
+        assertEquals("2HKOs back with Earthquake 60.0–60.0% · charges first", dealtVerdict(hit(60, KoResult(2, 1.0), 2).copy(catch = "charges first")))
         val row = state(CounterChoice("garchomp", "a")).rows.single()
         assertEquals("Outspeeds · ${row.speed} vs ${row.threatSpeed} Speed", speedLine(row.copy(order = app.pokihelp.feature.speed.Order.FIRST)))
         assertEquals("HP 2 · Atk 32 · Spe 32", spSummary(Stats(2, 32, 0, 0, 0, 32)))

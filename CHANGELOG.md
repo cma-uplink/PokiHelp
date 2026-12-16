@@ -2,6 +2,7 @@
 
 ## Unreleased
 - A new team page: your six sit at the top as cards with their item and a "To do" mark, and shrink to one row as you scroll. Below are six tabs: Summary, Defense, Offense, Threats, Speed and Damage, worked out in the background so typing and sliders stay smooth, and each team remembers its tab. Tap a card to edit that Pokémon in a full-height sheet with the most used moves, items, abilities and natures one tap away ("Fill from most used" fills only what is empty), hold and drag a card to reorder, and find share, notes, history, tools, folders, print and delete in one menu.
+- Fairer matchups: Threats and Damage judge a top Pokémon by its most used real set, not by every move it could learn, and everywhere the app picks a best hit, a move that charges first or fails when its user is hit (Focus Punch) only counts when there is nothing else, and Counters and the team page then say so.
 
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.

@@ -77,6 +77,19 @@ class TeamCountersTest {
         assertNull(strongestHit(listOf(Hit(hit(1, 1).move, MoveDamage(listOf(DamageResult(List(16) { 0 }, 200, 0.0))), null, null))))
     }
 
+    @Test fun aHitWithACatchRanksLastAndSaysSo() {
+        val strongButFails = hit(400, 1).copy(catch = "fails if hit first")
+        assertEquals(hit(60, null), strongestHit(listOf(strongButFails, hit(60, null))))
+        assertEquals(strongButFails, strongestHit(listOf(strongButFails))) // all there is
+        val sneasler = threatOf(data, TeamSlot("sneasler", moves = listOf("focuspunch", "closecombat", "direclaw", null)))!!
+        val foe = threatSide(data, species("incineroar"))
+        assertEquals("closecombat", bestHit(data, sneasler.side, sneasler.moves, foe, true)!!.move.id) // not the stronger Focus Punch
+        assertEquals("fails if hit first", bestHit(data, sneasler.side, listOf("focuspunch"), foe, true)!!.catch)
+        val grass = threatSide(data, species("venusaur"))
+        assertEquals("charges first", bestHit(data, grass, listOf("solarbeam"), foe, true)!!.catch)
+        assertNull(bestHit(data, grass.copy(item = "powerherb"), listOf("solarbeam"), foe, true)!!.catch)
+    }
+
     @Test fun theFinderStopsWhenCancelled() {
         var checks = 0
         findCounters(data, teamOf(weavileSlot, snorlaxSlot).slots, species("garchomp"), doubles = true) { checks++ }

@@ -38,6 +38,7 @@ internal fun DamageTab(part: DamagePart, doubles: Boolean, onFoe: (Int) -> Unit,
         PixelText("Against")
         if (foe == null) Text("There is no list of top Pokémon to check against yet.", style = MaterialTheme.pokiType.body)
         else PickerField("Foe", foe.name, { picking = true }, leading = { SpriteSlot(foe.spriteId, foe.types.first(), Dense.listSprite, contentDescription = null) })
+        part.setNote?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         PixelButton(
             if (foe == null) "Pick any Pokémon" else "Change its set", { onOpenCounters(foe?.id) }, Modifier.fillMaxWidth(),
             style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = if (foe == null) "Pick any Pokémon" else "Change ${foe.name}'s set",

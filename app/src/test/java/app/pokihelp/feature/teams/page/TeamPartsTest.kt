@@ -2,26 +2,33 @@ package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.MAX_META_THREATS
 import app.pokihelp.feature.teams.ThreatLevel
-import app.pokihelp.feature.teams.findCounters
+import app.pokihelp.feature.teams.countersAgainst
+import app.pokihelp.feature.teams.defaultBuild
+import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.snorlaxSlot
 import app.pokihelp.feature.teams.teamDefenders
 import app.pokihelp.feature.teams.teamDefense
 import app.pokihelp.feature.teams.teamOf
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.feature.teams.threatLabel
+import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.teams.weavileSlot
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /** Weavile (Dark/Ice, Triple Axel and Ice Shard) and Snorlax (Normal, Choice Scarf, only Protect), worked out by hand. */
 class TeamPartsTest {
@@ -68,9 +75,24 @@ class TeamPartsTest {
         val foes = Foes.Top(listOf("incineroar", "garchomp"))
         val part = damagePart(input(foes = foes, pair = DamagePair(foe = 1))) {}
         assertEquals("garchomp", part.foe?.id)
-        assertEquals(findCounters(data, slots, garchomp, false), part.rows)
+        assertEquals(countersAgainst(data, slots, threatOf(data, defaultBuild(data, garchomp))!!, false), part.rows)
         assertEquals("incineroar", damagePart(input(foes = foes, pair = DamagePair(foe = 9))) {}.foe?.id) // a shorter list falls back to its first
         assertNull(damagePart(input(foes = Foes.Top(emptyList()))) {}.foe)
+    }
+
+    /** The shipped usage file: Threats and Damage judge a top foe by its real set, as the counter finder does. */
+    @Test fun aTopFoeUsesItsMostUsedSet() {
+        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val foes = Foes.Top(listOf("sneasler"), "Smogon", usage)
+        val foe = foeThreats(data, foes).single()
+        assertTrue(foe.fromUsage)
+        assertEquals(threatOf(data, prefillBuild(data, "sneasler", usage)!!.first), foe.threat)
+        assertFalse("focuspunch" in foe.threat.moves) // it can learn it, but nobody runs it
+        val damage = damagePart(input(foes = foes).copy(doubles = true)) {}
+        assertEquals("Most used set", damage.setNote)
+        assertTrue(damage.rows.all { it.taken == null || it.taken!!.move.id in foe.threat.moves })
+        assertEquals(DEFAULT_BUILD_NOTE, damagePart(input()) {}.setNote)
+        assertNull(damagePart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}.setNote)
     }
 
     @Test fun summaryIsTheBrainsGradeAndChecklistWithTheRuleBreaks() {

@@ -41,6 +41,7 @@ import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
 import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.ui.LocalAppContainer
@@ -62,7 +63,10 @@ fun TeamEditorScreen(
                 TeamEditorViewModel(
                     data, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
                     // Real usage ranks once loaded, else the sample order; a broken sample file only leaves the list empty.
-                    topFoes = { doubles -> Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(meta.usage.value, doubles)) },
+                    topFoes = { doubles ->
+                        val usage = meta.usage.value
+                        Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
+                    },
                     foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences),
                 )
             }
@@ -138,7 +142,7 @@ internal fun mostUsedFor(slot: TeamSlot, usage: UsageFile?, doubles: Boolean, da
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     val format = usage?.let { if (doubles) it.doubles else it.singles } ?: return null
     val mon = battleSpecies(data, slot)?.let { usageMon(format, it.id) } ?: usageMon(format, species.id) ?: return null
-    return mostUsed(mon, data, species) to if (usage.label == SAMPLE_LABEL) SAMPLE_LABEL else "${usage.label}, ${format.month}"
+    return mostUsed(mon, data, species) to if (usage.label == SAMPLE_LABEL) SAMPLE_LABEL else "${usage.label}, ${monthText(format.month)}"
 }
 
 private class SavedTabs(private val preferences: Preferences) : TeamTabMemory {

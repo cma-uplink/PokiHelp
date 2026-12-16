@@ -223,6 +223,9 @@ fun koWords(ko: KoResult?, uses: Int?): String {
     return listOfNotNull(badgeText(ko), likely).joinToString(" · ")
 }
 
+/** " · charges first": the hit's catch, after its numbers. */
+private fun catchWords(h: Hit) = h.catch?.let { " · $it" }.orEmpty()
+
 /** The threat's best hit on a member: "Survives Heat Wave 62.1–73.4% · 2HKO", "May fall to ... · 37.5% OHKO", "Falls to ... · OHKO". */
 fun takenVerdict(h: Hit?): String {
     if (h == null) return "Takes no damage"
@@ -232,7 +235,7 @@ fun takenVerdict(h: Hit?): String {
         ko?.hits == 1 && ko.chance >= SURE_KO -> "Falls to $hit · OHKO"
         ko?.hits == 1 -> "May fall to $hit · ${koWords(ko, h.uses)}"
         else -> "Survives $hit · ${koWords(ko, h.uses)}"
-    }
+    } + catchWords(h)
 }
 
 /** A member's best hit back: "OHKOs back with Rock Slide 104.0–123.0%", "2HKOs back with ...", "Hits back with ... · 87.5% OHKO". */
@@ -240,8 +243,8 @@ fun dealtVerdict(h: Hit?): String {
     if (h == null) return "No damaging move it can use"
     val hit = "${h.move.name} ${formatRange(h.damage.minPercent, h.damage.maxPercent)}"
     val ko = h.ko
-    return if (ko != null && ko.chance >= SURE_KO) "${if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"}s back with $hit"
-    else "Hits back with $hit · ${koWords(ko, h.uses)}"
+    return (if (ko != null && ko.chance >= SURE_KO) "${if (ko.hits == 1) "OHKO" else "${ko.hits}HKO"}s back with $hit"
+    else "Hits back with $hit · ${koWords(ko, h.uses)}") + catchWords(h)
 }
 
 /** The tone of [takenVerdict]: no damage or survives is good, a chance to fall is a warning, a sure OHKO is bad. */

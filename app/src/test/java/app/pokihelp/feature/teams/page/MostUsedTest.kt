@@ -6,9 +6,14 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.teams.mostUsedFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class MostUsedTest {
     private val data = RealData.data
@@ -33,6 +38,14 @@ class MostUsedTest {
         assertEquals(listOf("intimidate" to 0.98, "blaze" to 0.02), used.abilities.map { it.first.id to it.second })
         assertEquals(listOf(Nature.CAREFUL, Nature.ADAMANT), used.natures.map { it.first }) // 0.20 + 0.15 beats 0.25
         assertEquals(0.35, used.natures.first().second, 1e-9)
+    }
+
+    @Test fun theSourceReadsLikeEverywhereElse() {
+        val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
+        assertEquals("Smogon, ${monthText(usage.doubles!!.month)}", mostUsedFor(TeamSlot("sneasler"), usage, true, data)!!.second)
+        assertEquals("Sample", mostUsedFor(TeamSlot("sneasler"), usage.copy(label = "Sample"), true, data)!!.second)
+        assertNull(mostUsedFor(TeamSlot(), usage, true, data))
+        assertNull(mostUsedFor(TeamSlot("sneasler"), null, true, data))
     }
 
     @Test fun fillTouchesOnlyTheEmptyParts() {

@@ -10,8 +10,8 @@ data class ThreatsPart(val rows: List<ThreatSummary>)
 
 fun threatsPart(input: AnalysisInput, checkCancel: () -> Unit): ThreatsPart {
     if (input.slots.none { it.speciesId in input.data.speciesById }) return ThreatsPart(emptyList())
-    return ThreatsPart(foeThreats(input.data, input.foes).take(MAX_META_THREATS).map { (species, threat) ->
+    return ThreatsPart(foeThreats(input.data, input.foes).take(MAX_META_THREATS).map { foe ->
         checkCancel()
-        threatSummary(species, countersAgainst(input.data, input.slots, threat, input.doubles, checkCancel))
+        threatSummary(foe.species, countersAgainst(input.data, input.slots, foe.threat, input.doubles, checkCancel))
     })
 }
