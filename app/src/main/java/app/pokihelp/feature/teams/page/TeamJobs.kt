@@ -89,6 +89,8 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
     private fun nobody(kind: JobKind, open: String?, reason: String? = null) =
         if (open != null) Job(kind, JobStatus.NOT_YET, note = open) else Job(kind, JobStatus.MISSING, note = reason)
 
+    // A Missing job with no [Job.note] doesn't matter for this team; the tab says "Nobody on your team does this."
+
     private fun byMoves(kind: JobKind, ok: (Move) -> Boolean, reason: () -> String? = { null }): Job {
         val who = lines { m -> m.moves.filter(ok).map { it.name } }
         return if (who.isNotEmpty()) Job(kind, JobStatus.DONE, who) else nobody(kind, open(moves = ok), reason())

@@ -143,7 +143,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            job.note?.let { Muted(it) }
+            (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() })?.let { Muted(it) }
         }
         if (onFix != null) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${job.kind.label}")
     }
