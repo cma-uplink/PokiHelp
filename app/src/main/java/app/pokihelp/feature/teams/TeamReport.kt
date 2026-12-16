@@ -45,14 +45,10 @@ data class ThreatSummary(val species: Species, val answers: Int, val level: Thre
 
 const val MAX_META_THREATS = 6
 
-/** The top [MAX_META_THREATS] known threats run through [findCounters]; empty for an empty team. [checkCancel] runs per threat and member. */
-fun threatSummaries(data: GameData, slots: List<TeamSlot>, threatIds: List<String>, doubles: Boolean, checkCancel: () -> Unit = {}): List<ThreatSummary> {
-    if (slots.none { it.speciesId in data.speciesById }) return emptyList()
-    return threatIds.mapNotNull(data.speciesById::get).take(MAX_META_THREATS).map { t ->
-        checkCancel()
-        val n = findCounters(data, slots, t, doubles, checkCancel).count { it.matchup == Matchup.WINS }
-        ThreatSummary(t, n, when (n) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED })
-    }
+/** How many of [rows] beat [threat], and what that means. */
+fun threatSummary(threat: Species, rows: List<CounterRow>): ThreatSummary {
+    val n = rows.count { it.matchup == Matchup.WINS }
+    return ThreatSummary(threat, n, when (n) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED })
 }
 
 /** "No answer", "One answer" or "Handled, 3 answers". */

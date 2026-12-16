@@ -38,22 +38,4 @@ class TeamReportTest {
             assertEquals(id, 18, teamOffense(data, only(id)).size)
         assertEquals(emptyList<OffenseCoverage>(), teamOffense(data, only("seismictoss", "nightshade", "superfang", "counter")))
     }
-
-    @Test fun threatSummariesStopWhenCancelled() {
-        assertThrows(CancellationException::class.java) {
-            threatSummaries(data, teamOf(weavileSlot).slots, listOf("garchomp"), doubles = true) { throw CancellationException("newer team") }
-        }
-    }
-
-    @Test fun threatLevelsCountTheWinners() {
-        val one = threatSummaries(data, teamOf(weavileSlot).slots, listOf("garchomp"), doubles = true).single()
-        assertEquals(ThreatLevel.WATCH, one.level)
-        assertEquals("One answer", threatLabel(one))
-        val none = threatSummaries(data, teamOf(snorlaxSlot).slots, listOf("garchomp"), doubles = true).single()
-        assertEquals(ThreatLevel.DANGER, none.level)
-        val two = threatSummaries(data, teamOf(weavileSlot, weavileSlot).slots, listOf("garchomp", "notamon"), doubles = true).single()
-        assertEquals("Handled, 2 answers", threatLabel(two))
-        assertTrue(threatSummaries(data, teamOf().slots, listOf("garchomp"), doubles = true).isEmpty())
-        assertEquals(MAX_META_THREATS, threatSummaries(data, teamOf(weavileSlot).slots, data.species.take(10).map { it.id }, true).size)
-    }
 }

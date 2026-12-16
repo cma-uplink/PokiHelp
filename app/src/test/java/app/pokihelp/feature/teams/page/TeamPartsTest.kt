@@ -1,0 +1,100 @@
+package app.pokihelp.feature.teams.page
+
+import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.feature.teams.MAX_META_THREATS
+import app.pokihelp.feature.teams.ThreatLevel
+import app.pokihelp.feature.teams.findCounters
+import app.pokihelp.feature.teams.snorlaxSlot
+import app.pokihelp.feature.teams.teamDefenders
+import app.pokihelp.feature.teams.teamDefense
+import app.pokihelp.feature.teams.teamOf
+import app.pokihelp.feature.teams.teamRoster
+import app.pokihelp.feature.teams.threatLabel
+import app.pokihelp.feature.teams.weavileSlot
+import kotlinx.coroutines.CancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Weavile (Dark/Ice, Triple Axel and Ice Shard) and Snorlax (Normal, Choice Scarf, only Protect), worked out by hand. */
+class TeamPartsTest {
+    private val data = RealData.data
+    private val slots = teamOf(weavileSlot, snorlaxSlot).slots
+    private val ids = teamRoster(data).mapTo(HashSet()) { it.id }
+    private fun input(slots: List<TeamSlot> = this.slots, foes: Foes = Foes.Top(listOf("garchomp", "nosuchmon")), pair: DamagePair = DamagePair()) =
+        AnalysisInput(data, ids, slots, doubles = false, brain = null, foes = foes, pair = pair)
+
+    @Test fun defenseCountsTheTeam() {
+        val by = defensePart(input()).types.associateBy { it.type }
+        assertEquals(18, by.size)
+        assertEquals(2, by.getValue("Fighting").weak) // x4 Weavile, x2 Snorlax
+        assertEquals(1, by.getValue("Rock").weak)
+        assertEquals(1, by.getValue("Ghost").resist)
+        assertEquals(1, by.getValue("Ghost").immune)
+        assertEquals(teamDefense(data.typeChart, teamDefenders(data, slots)), defensePart(input()).types)
+    }
+
+    @Test fun offenseCountsWhoHitsHard() {
+        val by = offensePart(input()).types.associateBy { it.type }
+        assertEquals(setOf("Grass", "Ground", "Flying", "Dragon"), by.values.filter { it.superEffective > 0 }.map { it.type }.toSet())
+        assertEquals(0.5, by.getValue("Steel").best, 0.0)
+    }
+
+    @Test fun speedHoldsFinalStatsPerFilledSlot() {
+        val m = speedPart(input()).members
+        assertEquals(listOf(0, 1), m.map { it.slot })
+        assertEquals(194, m[0].stats.spe)
+        assertEquals(50, m[1].stats.spe)
+    }
+
+    @Test fun threatsSkipUnknownIdsAndTakeATeamInstead() {
+        val top = threatsPart(input()) {}
+        assertEquals(listOf("garchomp"), top.rows.map { it.species.id })
+        assertEquals(ThreatLevel.WATCH, top.rows.single().level) // only Weavile beats it
+        val team = threatsPart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}
+        assertEquals(listOf("weavile"), team.rows.map { it.species.id })
+        assertTrue(threatsPart(input(slots = teamOf().slots)) {}.rows.isEmpty())
+    }
+
+    @Test fun damageIsTheCounterFindersAnswerForTheChosenFoe() {
+        val garchomp = data.speciesById.getValue("garchomp")
+        val foes = Foes.Top(listOf("incineroar", "garchomp"))
+        val part = damagePart(input(foes = foes, pair = DamagePair(foe = 1))) {}
+        assertEquals("garchomp", part.foe?.id)
+        assertEquals(findCounters(data, slots, garchomp, false), part.rows)
+        assertEquals("incineroar", damagePart(input(foes = foes, pair = DamagePair(foe = 9))) {}.foe?.id) // a shorter list falls back to its first
+        assertNull(damagePart(input(foes = Foes.Top(emptyList()))) {}.foe)
+    }
+
+    @Test fun summaryIsTheBrainsGradeAndChecklistWithTheRuleBreaks() {
+        val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList()))
+        val part = summaryPart(input().copy(brain = brain, doubles = true)) {}
+        assertEquals(brain.score(slots), part.overview?.score)
+        assertEquals(brain.checklist(slots), part.overview?.checklist)
+        assertEquals(listOf("Slot 3 is empty.", "Slot 4 is empty.", "Slot 5 is empty.", "Slot 6 is empty."), part.warnings.map { it.text })
+        assertNull(summaryPart(input()) {}.overview) // no brain: the tab says the grade is unavailable
+        val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>): TeamScore = error("engine bug") }
+        val partly = summaryPart(input().copy(brain = broken)) {}
+        assertNull(partly.overview)
+        assertEquals(4, partly.warnings.size) // what is left to do still shows
+    }
+
+    @Test fun threatLevelsCountTheWinners() {
+        fun rows(vararg s: TeamSlot, ids: List<String> = listOf("garchomp")) = threatsPart(input(slots = teamOf(*s).slots, foes = Foes.Top(ids)).copy(doubles = true)) {}.rows
+        assertEquals("One answer", threatLabel(rows(weavileSlot).single()))
+        assertEquals(ThreatLevel.DANGER, rows(snorlaxSlot).single().level)
+        assertEquals("Handled, 2 answers", threatLabel(rows(weavileSlot, weavileSlot).single()))
+        assertEquals(MAX_META_THREATS, rows(weavileSlot, ids = data.species.take(10).map { it.id }).size)
+    }
+
+    @Test fun threatsStopWhenCancelled() {
+        assertThrows(CancellationException::class.java) { threatsPart(input()) { throw CancellationException("newer team") } }
+    }
+}
