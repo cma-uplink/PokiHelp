@@ -35,6 +35,9 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
+import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -125,24 +128,24 @@ private fun Switches(s: SpeedSwitches, turn: TurnOne, onChange: (SpeedSwitches) 
     val weather = s.weatherIn(turn)
     val terrain = s.terrainIn(turn)
     SwitchRow("Yours") {
-        PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"))
-        PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"))
+        PixelFilterChip("Tailwind", s.myTailwind, { onChange(s.copy(myTailwind = !s.myTailwind)) }, Modifier.spoken("Your Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
+        PixelFilterChip("Choice Scarf", s.myScarf, { onChange(s.copy(myScarf = !s.myScarf)) }, Modifier.spoken("Yours as if each held a Choice Scarf"), leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
     }
     SwitchRow("Foes") {
-        PixelFilterChip("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, Modifier.spoken("Foe Tailwind"))
-        PixelFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"))
+        PixelFilterChip("Tailwind", s.foeTailwind, { onChange(s.copy(foeTailwind = !s.foeTailwind)) }, Modifier.spoken("Foe Tailwind"), leading = { FieldIcon(FieldIcons.tailwind) })
+        PixelFilterChip("Choice Scarf", s.foeScarf, { onChange(s.copy(foeScarf = !s.foeScarf)) }, Modifier.spoken("Foes as if each held a Choice Scarf"), leading = { FieldIcon(ItemIcons.forItem("choicescarf")) })
     }
     SwitchRow("Field") {
-        PixelFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) })
+        PixelFilterChip("Trick Room", s.trickRoom, { onChange(s.copy(trickRoom = !s.trickRoom)) }, leading = { FieldIcon(FieldIcons.trickRoom) })
     }
     SwitchRow("Weather") {
         Weather.entries.drop(1).forEach { w ->
-            PixelFilterChip(weatherWord(w), weather == w, { onChange(s.copy(weather = if (weather == w) Weather.NONE else w)) })
+            PixelFilterChip(weatherWord(w), weather == w, { onChange(s.copy(weather = if (weather == w) Weather.NONE else w)) }, leading = { FieldIcons.of(w)?.let { FieldIcon(it) } })
         }
     }
     SwitchRow("Terrain") {
         Terrain.entries.drop(1).forEach { t ->
-            PixelFilterChip(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, Modifier.spoken(terrainWord(t)))
+            PixelFilterChip(terrainWord(t).removeSuffix(" Terrain"), terrain == t, { onChange(s.copy(terrain = if (terrain == t) Terrain.NONE else t)) }, Modifier.spoken(terrainWord(t)), leading = { FieldIcons.of(t)?.let { FieldIcon(it) } })
         }
     }
 }

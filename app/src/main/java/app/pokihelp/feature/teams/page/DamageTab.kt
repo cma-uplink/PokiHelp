@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.art.FieldIcon
+import app.pokihelp.core.designsystem.art.FieldIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -153,7 +156,7 @@ internal fun conditionWords(f: Field): String = listOfNotNull(
 private const val CRIT = "Critical hit"
 private const val HELPING_HAND = "Helping Hand"
 private const val SCREENS = "Screens"
-private const val BROUGHT = "What they bring"
+private const val BROUGHT = "Turn 1" // what the abilities of both teams set, as on the Speed tab
 
 private fun weatherWords(w: Weather) = if (w == Weather.NONE) "No weather" else enumLabel(w)
 private fun terrainWords(t: Terrain) = if (t == Terrain.NONE) "No terrain" else "${enumLabel(t)} Terrain"
@@ -166,23 +169,23 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
     var set by remember { mutableStateOf(now) } // shown at once; the numbers follow
     val change = { c: Conditions -> set = c; onChange(c) }
     @Composable
-    fun <T> Group(title: String, all: List<T>, picked: T?, words: (T) -> String, onPick: (T?) -> Unit) {
+    fun <T> Group(title: String, all: List<T>, picked: T?, words: (T) -> String, icon: (T) -> ImageVector?, onPick: (T?) -> Unit) {
         Text(title, Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelFilterChip(BROUGHT, picked == null, { onPick(null) }, role = Role.RadioButton)
-            all.forEach { v -> PixelFilterChip(words(v), picked == v, { onPick(v) }, role = Role.RadioButton) }
+            all.forEach { v -> PixelFilterChip(words(v), picked == v, { onPick(v) }, role = Role.RadioButton, leading = icon(v)?.let { i -> { FieldIcon(i) } }) }
         }
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) {
         Text("Conditions", Modifier.semantics { heading() }, style = t.title)
         Text(listOfNotNull("They count for both sides.", setters?.let { "$it." }).joinToString(" "), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Group("Weather", Weather.entries, set.weather, ::weatherWords) { change(set.copy(weather = it)) }
-        Group("Terrain", Terrain.entries, set.terrain, ::terrainWords) { change(set.copy(terrain = it)) }
+        Group("Weather", Weather.entries, set.weather, ::weatherWords, { FieldIcons.of(it) }) { change(set.copy(weather = it)) }
+        Group("Terrain", Terrain.entries, set.terrain, ::terrainWords, { FieldIcons.of(it) }) { change(set.copy(terrain = it)) }
         Text("More", Modifier.padding(top = Rhythm.block).semantics { heading() }, style = t.cardTitle)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelFilterChip(CRIT, set.crit, { change(set.copy(crit = !set.crit)) })
-            if (doubles) PixelFilterChip(HELPING_HAND, set.helpingHand, { change(set.copy(helpingHand = !set.helpingHand)) })
-            PixelFilterChip(SCREENS, set.screens, { change(set.copy(screens = !set.screens)) })
+            PixelFilterChip(CRIT, set.crit, { change(set.copy(crit = !set.crit)) }, leading = { FieldIcon(FieldIcons.crit) })
+            if (doubles) PixelFilterChip(HELPING_HAND, set.helpingHand, { change(set.copy(helpingHand = !set.helpingHand)) }, leading = { FieldIcon(FieldIcons.helpingHand) })
+            PixelFilterChip(SCREENS, set.screens, { change(set.copy(screens = !set.screens)) }, leading = { FieldIcon(FieldIcons.screens) })
         }
     }
 }
