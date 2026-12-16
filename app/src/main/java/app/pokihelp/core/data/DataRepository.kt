@@ -1,6 +1,7 @@
 package app.pokihelp.core.data
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ class DataRepository(
     private val url: String,
     private val now: () -> Long = System::currentTimeMillis,
     private val minLegal: Int = 300,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val file = File(dir, "champions.json")
     private val lastCheckFile = File(dir, "last_check.txt")
@@ -46,7 +48,7 @@ class DataRepository(
     }
 
     /** Never throws (other than cancellation): any I/O or fetcher error yields FAILED and leaves current data untouched. */
-    suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(force: Boolean = false): UpdateResult = withContext(io) {
         try {
             checkLock.withLock { doCheck(force) }
         } catch (e: CancellationException) {

@@ -38,7 +38,7 @@ class AppViewModelTest {
         repo = DataRepository(
             bundled = { json(100) }, dir = tmp.newFolder("data"),
             fetcher = { served }, url = "https://example.test/champions.json",
-            now = { 1_000_000_000L }, minLegal = 1,
+            now = { 1_000_000_000L }, minLegal = 1, io = Dispatchers.Unconfined,
         )
         // Record the force flag the view model passes to the launch check.
         return AppViewModel(repo, dispatcher, { force -> forces += force; fake ?: repo.checkForUpdate(force) }, { appChecks++ })
