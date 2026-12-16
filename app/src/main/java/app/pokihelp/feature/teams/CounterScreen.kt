@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.clickable
@@ -78,6 +79,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
@@ -364,8 +366,8 @@ fun CounterContent(
     val build = state.build
     fun edit(change: (TeamSlot) -> TeamSlot) { notes = emptyList(); actions.onEdit(change) }
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         SectionCard("Threat", icon = VoxelIcons.shield, trailing = { HelpButton(COUNTERS_HELP) }) {
             if (t == null || build == null) {
@@ -377,7 +379,7 @@ fun CounterContent(
                 SpriteSlot(t.spriteId, t.types.first(), 48.dp, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(t.name), Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { t.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
                 PixelButton("Change", { sheet = CounterSheet.THREAT }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change the threat")
             }

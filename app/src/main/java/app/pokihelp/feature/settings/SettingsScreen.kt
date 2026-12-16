@@ -1,7 +1,10 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
+import app.pokihelp.core.data.SettingsDamage
+import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
 
@@ -81,6 +84,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
     val proMode by vm.prefs.proMode.collectAsStateWithLifecycle(false)
+    val damage by vm.prefs.damage.collectAsStateWithLifecycle(SettingsDamage.NONE)
     val showdownName by vm.prefs.showdownName.collectAsStateWithLifecycle(null)
     SettingsContent(
         theme = theme, format = format,
@@ -94,7 +98,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
-        onMessage = vm::say,
+        onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
     )
 }
 
@@ -111,8 +115,18 @@ fun SettingsContent(
     proMode: Boolean = false, onProMode: (Boolean) -> Unit = {},
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
+    damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
+        settingsFreshRemoves(damage)?.let { removes -> item {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(
+                    if (damage == SettingsDamage.SAVED_CALCS) "Your saved calcs can't be read, so calcs can't be saved." else "Your settings can't be read, so changes can't be saved.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
+            }
+        } }
         section("Appearance", VoxelIcons.theme)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -186,7 +200,7 @@ fun SettingsContent(
 }
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
-    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md), icon = icon)
+    SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)
 }
 
 /** Your Showdown name, kept on the phone; replay review uses it to find your side. Typed text stays as typed, saved trimmed. */
@@ -311,7 +325,7 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                 val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
                 // No browser: copy the link so it can still be pasted somewhere that opens it.
                 if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
-                    runCatching { copyText(clipboard, "PokiHelp problem report", url) }
+                    runCatching { copyText(clipboard, "14bit Arena problem report", url) }
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },
@@ -347,7 +361,16 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
     }
 }
 
-@Preview(showBackground = true, heightDp = 1100) @Composable private fun SettingsDownloadingLight() =
+@Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsNarrowLargeText() = SettingsPreview(UpdateState.Idle, false)
+@Preview(showBackground = true, widthDp = 360, heightDp = 1400) @Composable private fun SettingsCompact() = SettingsPreview(UpdateState.Idle, false)
+@Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsDownloadingLight() =
     SettingsPreview(UpdateState.Downloading(previewRelease, 0.42f), false)
 @Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAwaitingDark() =
     SettingsPreview(UpdateState.AwaitingConfirmation(previewRelease), true)
+
+/** What Start fresh removes for [d], in words; null when nothing is damaged. */
+fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {
+    SettingsDamage.NONE -> null
+    SettingsDamage.SAVED_CALCS -> "your saved calcs"
+    SettingsDamage.WHOLE_FILE -> "your saved calcs, favorites, settings, Showdown name, recent calcs, recent Pokémon and recent searches"
+}

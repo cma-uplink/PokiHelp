@@ -308,13 +308,25 @@ fun aimOf(data: GameData, moveId: String, user: Ref, actives: List<Ref>): Aim {
     }.let { if (it is Aim.Pick && it.options.size <= 1) (if (it.options.isEmpty()) Aim.None else Aim.All(it.options)) else it }
 }
 
+/** The move a Move sheet shows after a restore: the HP step it led to may be gone ([hitOpen] false). */
+fun shownMove(move: String?, hitOpen: Boolean, aim: Aim?): String? = move?.takeIf { hitOpen || aim is Aim.Pick }
+
 /**
  * The HP step of the Move sheet: chips, steppers and typing only choose each target's HP after the hit (their percent, my HP);
  * [event] is what "Log hit" logs, with no HP for a target left unset.
  */
-data class HitEntry(val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false) {
-    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)))
-    /** [delta] from the chosen value, or from [now] when nothing is chosen yet. */
-    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (hp[target] ?: now) + delta, max)
-    fun event(missed: Boolean = false) = LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { hp[it] }, crit = crit, missed = missed)
+data class HitEntry(
+    val user: Ref, val moveId: String, val targets: List<Ref>, val hp: Map<Ref, Int> = emptyMap(), val crit: Boolean = false,
+    /** Numbers in the fields, not chosen yet (a "1" on the way to "100" or from deleting it); they count only when logged. */
+    val typed: Map<Ref, Int> = emptyMap(),
+) {
+    fun set(target: Ref, value: Int, max: Int) = copy(hp = hp + (target to value.coerceIn(0, max)), typed = typed - target)
+    /** [delta] from the typed or chosen value, or from [now] when there is neither. */
+    fun step(target: Ref, delta: Int, now: Int, max: Int) = set(target, (typed[target] ?: hp[target] ?: now) + delta, max)
+    /** The field as typed; null = emptied, which falls back to the chosen value (or none). */
+    fun type(target: Ref, value: Int?): HitEntry = copy(typed = if (value == null) typed - target else typed + (target to value))
+    /** The field lost focus: its number becomes the chosen value, so the field and the log agree. */
+    fun commit(target: Ref): HitEntry = typed[target]?.let { copy(hp = hp + (target to it), typed = typed - target) } ?: this
+    fun event(missed: Boolean = false) =
+        LoggedEvent.Move(user, moveId, targets, if (missed) emptyList() else targets.map { typed[it] ?: hp[it] }, crit = crit, missed = missed)
 }

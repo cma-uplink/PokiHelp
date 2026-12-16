@@ -1,5 +1,6 @@
 package app.pokihelp.feature.replay
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +111,7 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
                 ReplayViewModel(
                     data, { fetchReplay(container.http, it) }, { d -> container.meta.usageFor(d).first() },
                     { container.preferences.showdownName.first() },
-                    container.matches::update, { UUID.randomUUID().toString() },
+                    container.matches::update, { UUID.randomUUID().toString() }, unreadable = { container.matches.state.first().unreadable },
                 ).also { m -> link?.let { m.read(it.take(300)) } }
             }
         },
@@ -131,8 +132,8 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl * 3),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl * 3),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.item),
         ) {
             item(key = "input") { InputCard(text, { text = it }, { vm.read(text) }, state !is ReplayState.Loading, capped) }
             when (val s = state) {
@@ -177,7 +178,8 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
             HelpButton(HELP)
         }
         PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "Paste a replay link")
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            PixelButton("Read", onRead, Modifier.weight(1f), enabled = enabled && text.isNotBlank(), spokenText = "Read the replay")
             PixelButton("Paste", {
                 scope.launch {
                     val clip = clipboard.getClipEntry()?.clipData
@@ -186,7 +188,6 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
                     if (t.isNotBlank()) onText(t.trim().take(300))
                 }
             }, style = PixelButtonStyle.Secondary, spokenText = "Paste a link")
-            PixelButton("Read", onRead, enabled = enabled && text.isNotBlank(), spokenText = "Read the replay")
         }
     }
 }

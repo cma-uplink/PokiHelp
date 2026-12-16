@@ -11,8 +11,8 @@ private const val PREFIX = "https://github.com/cma-uplink/PokiHelp/releases/down
 
 private fun releaseJson(
     tag: String = "v0.3.0",
-    assetName: String = "PokiHelp-0.3.0.apk",
-    url: String = "${PREFIX}v0.3.0/PokiHelp-0.3.0.apk",
+    assetName: String = "14bit-Arena-0.3.0.apk",
+    url: String = "${PREFIX}v0.3.0/14bit-Arena-0.3.0.apk",
     digest: String? = "sha256:ABCDEF",
     draft: Boolean = false,
     prerelease: Boolean = false,
@@ -43,7 +43,7 @@ class AppUpdateCheckerTest {
         assertNull(parseRelease(releaseJson(draft = true)))
         assertNull(parseRelease(releaseJson(prerelease = true)))
         assertNull(parseRelease(releaseJson(assetName = "notes.txt")))
-        assertNull(parseRelease(releaseJson(url = "https://evil.example/PokiHelp.apk")))
+        assertNull(parseRelease(releaseJson(url = "https://evil.example/14bit-Arena.apk")))
         assertNull(parseRelease("not json"))
         assertNull(parseRelease(releaseJson(digest = "md5:123"))?.sha256)
     }

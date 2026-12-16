@@ -11,7 +11,9 @@ import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.calcDamage
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -327,13 +329,15 @@ class CalcViewModelTest {
         vm.onCompare()
         vm.onMove("dragonclaw")
         assertEquals("earthquake", vm.state.value!!.inputs.compare!!.moveId)
-        assertEquals(2, vm.state.value!!.compare!!.size)
+        val view = vm.compare(vm.state.value!!.inputs)!!
+        assertEquals(listOf("Earthquake", "Dragon Claw"), listOf(view.a, view.b).map { it.move.name })
         vm.onSwapCompare()
         assertEquals("earthquake", vm.state.value!!.inputs.attacker.moveId)
         assertEquals("dragonclaw", vm.state.value!!.inputs.compare!!.moveId)
         vm.onCloseCompare()
         assertNull(vm.state.value!!.inputs.compare)
-        assertNull(vm.state.value!!.compare)
+        assertNull(vm.state.value!!.inputs.compareField)
+        assertNull(vm.compare(vm.state.value!!.inputs))
         vm.onCompare()
         vm.onCompare() // the button reads as on, so a second tap turns Compare off
         assertNull(vm.state.value!!.inputs.compare)
@@ -391,6 +395,23 @@ class CalcViewModelTest {
         assertTrue(vm.saved.value.isEmpty())
         vm.restoreSaved(undo!!.first, undo!!.second); runCurrent()
         assertEquals(1, vm.saved.value.size)
+    }
+
+    @Test fun undoWorksAfterLeavingCalc() = runTest(dispatcher) {
+        val list = FakeList()
+        val vm = savingVm(list)
+        runCurrent()
+        vm.onSave(); runCurrent()
+        var undo: Pair<SavedCalc, Int>? = null
+        vm.deleteSaved(vm.saved.value.single().id) { e, i -> undo = e to i }
+        runCurrent()
+        vm.viewModelScope.cancel() // the snackbar outlives the screen; its Undo must still save
+        assertTrue(vm.restoreSaved(undo!!.first, undo!!.second))
+        assertEquals(1, decodeSavedCalcs(list.flow.value)!!.entries.size)
+    }
+
+    @Test fun anUndoThatCantBeSavedSaysSoToItsCaller() = runTest(dispatcher) {
+        assertFalse(savingVm(FakeList("not json")).restoreSaved(SavedCalc("c", 1, defaultInputs(data)), 0))
     }
 
     @Test fun anUnreadableSavedListIsNeverOverwritten() = runTest(dispatcher) {

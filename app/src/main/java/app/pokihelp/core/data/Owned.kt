@@ -2,11 +2,12 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,7 +42,7 @@ data class CollectionState(val entries: List<OwnedEntry>, val unreadable: Int = 
 val Context.collectionDataStore: DataStore<Prefs> by preferencesDataStore(name = "collection")
 
 /** One JSON array under key "owned_json", each entry decoded on its own (TeamsStore pattern, same Json settings). */
-class CollectionStore(private val store: DataStore<Prefs>) {
+class CollectionStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: kotlin.coroutines.CoroutineContext = Dispatchers.Default) {
     private val key = stringPreferencesKey("owned_json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -50,13 +51,15 @@ class CollectionStore(private val store: DataStore<Prefs>) {
     val state: Flow<CollectionState> = store.data
         .map { p -> decode(p[key])?.let { CollectionState(it.entries, it.raw.size) } ?: CollectionState(emptyList(), error = true) }
         .catch { if (it is IOException) emit(CollectionState(emptyList(), error = true)) else throw it }
+        .let { file?.rereading(it) ?: it }
+        .flowOn(io) // every entry decodes per change: off the main thread
 
     /** Read-change-write in one edit; never writes over a list it failed to read. False when nothing was saved. */
     suspend fun update(change: (List<OwnedEntry>) -> List<OwnedEntry>): Boolean {
         var saved = false
         try {
-            store.edit { p ->
-                val now = decode(p[key]) ?: return@edit
+            store.editFully(io) { p ->
+                val now = decode(p[key]) ?: return@editFully
                 val out = change(now.entries).map { json.encodeToJsonElement(OwnedEntry.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))
                 saved = true
@@ -66,6 +69,9 @@ class CollectionStore(private val store: DataStore<Prefs>) {
         }
         return saved
     }
+
+    /** At the user's word only: keeps the damaged file aside and starts empty. False when nothing was changed. */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, key) { decode(it) != null } ?: false
 
     /** Null when the stored text isn't a JSON array at all. */
     private fun decode(raw: String?): Decoded? {

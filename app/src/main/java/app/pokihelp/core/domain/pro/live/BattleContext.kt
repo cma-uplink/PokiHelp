@@ -7,11 +7,14 @@ import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.damage.koByUse
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.pro.BattleView
+import app.pokihelp.core.domain.pro.MANY_HITS
 import app.pokihelp.core.domain.pro.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.pro.MyMon
 import app.pokihelp.core.domain.pro.SetGuess
 import app.pokihelp.core.domain.pro.TheirMon
+import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.abilityAs
 import app.pokihelp.core.domain.pro.fieldFor
 import app.pokihelp.core.domain.pro.formOf
@@ -33,8 +36,6 @@ import kotlin.math.ceil
 const val TOP_SETS = 8
 /** Listed moves at least this likely count as their attacks (spec 6.2). */
 const val THEIR_MOVE_MIN_P = 0.3
-/** min/max damage spans sets at least this likely. */
-const val RANGE_MIN_P = 0.02
 
 /** One of my active Pokémon as built. */
 class Me(val pos: Int, val mon: MyMon, val form: Species, val side: Side, val speed: Int, val ability: String?) {
@@ -51,7 +52,16 @@ class FoeSet(val set: SetGuess, val p: Double, val beliefP: Double, val form: Sp
     val ability: String? get() = abilityAs(set, form)
 }
 
-class Foe(val pos: Int, val mon: TheirMon, val sets: List<FoeSet>, val moves: List<Move>)
+/** One set's Speed and ability, for who moves first: [p] is its weight in the whole belief. */
+class SpeedSet(val p: Double, val speed: Int, val ability: String?)
+
+/**
+ * One foe: [sets] are its [TOP_SETS] heaviest, for damage; [share] is how much of the belief they cover. [allSpeeds] holds every
+ * set, as who moves first is only a Speed comparison.
+ */
+class Foe(val pos: Int, val mon: TheirMon, val sets: List<FoeSet>, val moves: List<Move>, val share: Double = 1.0, speeds: () -> List<SpeedSet> = { emptyList() }) {
+    val allSpeeds: List<SpeedSet> by lazy(speeds)
+}
 
 /** What [BattleEngine.matchups] and the turn advisor share for one [BattleView]: sides, top sets, their moves and a damage cache. */
 class BattleContext(val data: GameData, val view: BattleView) {
@@ -68,25 +78,54 @@ class BattleContext(val data: GameData, val view: BattleView) {
         return Me(i, m, form, side, mySpeed(data, m, field), myAbility(m, form))
     }
 
+    /** Set [w] of [t] as it battles; [sum] renormalises its weight. */
+    private fun foeSet(t: TheirMon, w: Weighted<SetGuess>, sum: Double): FoeSet? {
+        val form = formOf(data, w.value, mega = true) ?: return null
+        val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
+        return FoeSet(
+            w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
+            ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
+            theirSpeed(data, w.value, t.state, field, mega = true),
+        )
+    }
+
+    /**
+     * The sets of [foe] outside its top [TOP_SETS] that are likeliest to survive [move] (mine) or fail to KO with it (theirs): per
+     * form, item and ability the one with the most bulk (or the least offence) for the move's category, plus the three most overall.
+     * A shortcut: abilities and items are judged only through these picks, not every set; enough to tell "sure" from "likely".
+     */
+    fun survivors(foe: Foe, move: Move, theyDefend: Boolean): List<FoeSet> {
+        val rest = foe.mon.belief.sets.sortedByDescending { it.p }.drop(TOP_SETS)
+        if (rest.isEmpty()) return emptyList()
+        val special = move.category == "Special"
+        val scored = rest.mapNotNull { w ->
+            val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
+            val st = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat)
+            val score = if (theyDefend) st.hp.toDouble() * (if (special) st.spd else st.def) else -(if (special) st.spa else st.atk).toDouble()
+            Triple(w, score, Triple(w.value.formId, w.value.item, w.value.ability))
+        }.sortedByDescending { it.second }
+        val picks = (scored.take(3) + scored.distinctBy { it.third }).distinctBy { it.first.value }
+        return picks.mapNotNull { foeSet(foe.mon, it.first, 1.0) }
+    }
+
     private fun foeOf(j: Int, t: TheirMon): Foe? {
         val top = t.belief.sets.sortedByDescending { it.p }.take(TOP_SETS)
         val sum = top.sumOf { it.p }.takeIf { it > 0 } ?: return null
-        val sets = top.mapNotNull { w ->
-            val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
-            val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
-            FoeSet(
-                w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
-                ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
-                theirSpeed(data, w.value, t.state, field, mega = true),
-            )
-        }
+        val sets = top.mapNotNull { foeSet(t, it, sum) }
         if (sets.isEmpty()) return null
         // Fake Out and First Impression work only on its first turn out.
         val known = t.belief.moves.filter { (it.revealed || it.p >= THEIR_MOVE_MIN_P) && (t.firstTurnOut || it.moveId !in FIRST_TURN_MOVES) }
             .mapNotNull { data.movesById[it.moveId] }
         // Nothing known (no usage, nothing revealed): assume its strongest STAB move, so it still threatens something.
         val moves = known.filter { calcSupports(it) }.ifEmpty { listOfNotNull(defaultMoveId(data, sets.first().form)?.let(data.movesById::get)) }
-        return Foe(j, t, sets, moves)
+        val total = t.belief.sets.sumOf { it.p }
+        val speeds = {
+            t.belief.sets.mapNotNull { w ->
+                val form = formOf(data, w.value, mega = true) ?: return@mapNotNull null
+                SpeedSet(w.p / total, theirSpeed(data, w.value, t.state, field, mega = true), abilityAs(w.value, form))
+            }
+        }
+        return Foe(j, t, sets, moves, (sets.sumOf { it.beliefP } / total).coerceAtMost(1.0), speeds)
     }
 
     /** My known moves in the data, in slot order; Fake Out and First Impression only on its first turn out. */
@@ -115,7 +154,8 @@ class BattleContext(val data: GameData, val view: BattleView) {
         }
 
     fun myPriority(m: Me, move: Move?): Int = move?.let { priorityOf(it, m.ability, m.hpPercent, field.terrain) } ?: 0
-    fun theirPriority(foe: Foe, f: FoeSet, move: Move?): Int = move?.let { priorityOf(it, f.ability, foe.mon.hpPercent, field.terrain) } ?: 0
+    fun theirPriority(foe: Foe, f: FoeSet, move: Move?): Int = theirPriority(foe, f.ability, move)
+    fun theirPriority(foe: Foe, ability: String?, move: Move?): Int = move?.let { priorityOf(it, ability, foe.mon.hpPercent, field.terrain) } ?: 0
 
     /** 1 when set [f] acts before me, 0.5 on a Speed tie: priority first, then Speed (Trick Room reverses Speed). */
     fun theyFirst(myPriority: Int, theirPriority: Int, mySpeed: Int, theirSpeed: Int, trickRoom: Boolean = field.trickRoom): Double = when {
@@ -134,6 +174,27 @@ fun koOnce(d: MoveDamage, startHp: Int, sitrus: Boolean): Double {
         sitrus && startHp > d.defenderHp / 2, d.counts, d.knockAt, d.sturdy, d.sash,
     )[0]
 }
+
+/**
+ * Uses of [d] that KO from [startHp], later ones as they land (no Multiscale, a resist berry eaten, Sitrus healed once), misses
+ * not counted: the first use with any chance and the first that is sure, each capped at [MANY_HITS].
+ */
+fun hitsToKo(d: MoveDamage, startHp: Int, sitrus: Boolean): Pair<Int, Int> {
+    if (d.effectiveness == 0.0) return MANY_HITS to MANY_HITS
+    val ko = koByUse(
+        d.hits.map { it.rolls }, d.later.map { it.rolls }, d.defenderHp, startHp.coerceIn(1, d.defenderHp), MANY_HITS,
+        sitrus && startHp > d.defenderHp / 2, d.counts.filterKeys { it > 0 }, d.knockAt, d.sturdy, d.sash,
+    )
+    fun first(atLeast: Double) = (ko.indexOfFirst { it >= atLeast }.takeIf { it >= 0 } ?: (MANY_HITS - 1)) + 1
+    return first(1e-9) to first(1 - 1e-9)
+}
+
+/** True when [move] spends this turn charging: two-turn moves, unless the weather or a Power Herb skips it. */
+fun charges(move: Move, weather: Weather, item: String?): Boolean = move.has("charge") && item != "powerherb" &&
+    // shortcut: Cloud Nine and Air Lock still let the weather skip the charge here; add them if they ever matter.
+    !(weather == Weather.SUN && move.id in SUN_SKIPS || weather == Weather.RAIN && move.id == "electroshot")
+
+private val SUN_SKIPS = setOf("solarbeam", "solarblade")
 
 /** The move's chance to hit, 0..1. */
 fun accuracyOf(d: MoveDamage): Double = ((d.accuracy ?: 100).coerceIn(0, 100)) / 100.0

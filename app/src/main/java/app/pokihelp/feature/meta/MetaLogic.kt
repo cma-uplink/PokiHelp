@@ -1,5 +1,7 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.feature.teams.noteWithLink
+import app.pokihelp.feature.pro.trendText
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Species
@@ -87,6 +89,40 @@ fun compareMonth(format: UsageFormat): String? = format.months.dropLast(1).lastO
 /** The header's short source: "Smogon · M-C · Nov 2026"; the rating and the battles are in the details. */
 fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regulation.removePrefix("Reg ")} · ${monthText(f.month)}"
 
+/** [shortSourceText], then without the regulation for a narrow line (the details still say it). */
+fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shortSourceText(label, f), "$label · ${monthText(f.month)}")
+
+/** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
+enum class UsageRowStyle {
+    /** Name over the share bar; percent over the trend word at the right. */
+    FULL,
+    /** Small or large-font screens: the bar is a thin line, and the trend is its arrow and signed points, so names keep their room. */
+    COMPACT,
+    /** Very large fonts: the percent and trend go under the name, which takes the whole line. */
+    STACKED,
+}
+
+/**
+ * The style for rows [contentDp] wide. 84 = the sprite, gaps and trend glyph; the rest scales with the font (Inter 600 and
+ * JetBrains Mono 14sp): two rank digits 17, then "Down 0.6" 67 and the longest name on one line 125 for FULL, or "+5.8" 34 and
+ * the longest unbreakable piece ("Basculegion-F") 102 for COMPACT (UsageRowFitTest measures them).
+ */
+fun usageRowStyle(contentDp: Float, fontScale: Float): UsageRowStyle = when {
+    contentDp >= 84 + 209 * fontScale -> UsageRowStyle.FULL
+    contentDp >= 84 + 153 * fontScale -> UsageRowStyle.COMPACT
+    else -> UsageRowStyle.STACKED
+}
+
+/** A FULL row has room for a sparkline too (48dp and its gap). */
+fun usageRowSpark(contentDp: Float, fontScale: Float): Boolean = contentDp >= 84 + 209 * fontScale + 56
+
+/** "+5.8", "−0.6" or "New": the trend where the word does not fit; TalkBack still hears "up 5.8 points". */
+fun trendShort(kind: Mover, delta: Double): String = when (kind) {
+    Mover.RISING -> "+" + trendText(kind, delta).substringAfter(' ')
+    Mover.FALLING -> "\u2212" + trendText(kind, delta).substringAfter(' ')
+    Mover.NEW -> trendText(kind, delta)
+}
+
 /** "2026-12-14" -> "14 Dec 2026"; also takes an ISO time ("2026-12-15T09:45:36Z"). Anything else as it is. */
 fun dateText(date: String): String {
     val d = date.take(10).split('-')
@@ -131,7 +167,6 @@ const val SP_NOTE = "Stat Points: a common spread, not the player's."
  */
 fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team? {
     if (!usableTourTeam(team, data)) return null
-    val source = t.url.ifEmpty { "Limitless" }
     val sp = if (team.spGuessed) " Stat Points are a common spread, not the player's." else ""
     val suffix = " · ${ordinal(team.placing)}"
     val slots = team.slots.map { it.copy(moves = List(MOVES_PER_SLOT) { i -> it.moves.getOrNull(i) }) }
@@ -139,7 +174,7 @@ fun copiedTeam(t: Tournament, team: TourTeam, data: GameData, id: String): Team?
         id = id,
         name = t.name.take(TEAM_NAME_MAX_CHARS - suffix.length).trimEnd() + suffix,
         slots = slots + List(TEAM_SIZE - slots.size) { TeamSlot() },
-        note = "From Limitless: $source.$sp".take(NOTE_MAX_CHARS),
+        note = noteWithLink("From Limitless.$sp", t.url.ifEmpty { null }),
         folder = TOURNAMENT_FOLDER.take(FOLDER_NAME_MAX_CHARS),
     )
 }

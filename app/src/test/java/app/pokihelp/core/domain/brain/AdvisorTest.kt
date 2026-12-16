@@ -106,6 +106,16 @@ class AdvisorTest {
         assertEquals("Mega Evolves: its ability becomes Drought", a.abilityReasons.single().text)
     }
 
+    @Test fun megaStonesMatchTheFormATeamHolds() {
+        fun megas(id: String) = b.items.megaForms(memberFacts(data, TeamSlot(id))!!).map { it.form.id }
+        assertEquals(listOf("floettemega"), megas("floetteeternal")) // the data's base "floette" isn't a species
+        assertEquals(listOf("meowsticfmega"), megas("meowsticf"))
+        assertEquals(listOf("meowsticmmega"), megas("meowstic")) // the male never gets the female's Mega
+        assertEquals(listOf("charizardmegax", "charizardmegay"), megas("charizard"))
+        val slot = mon("floetteeternal", "moonblast", "dazzlinggleam", "psychic", "protect")
+        assertTrue(b.itemsFor(six(slot), 0).suggested.any { it.itemId == "floettite" })
+    }
+
     @Test fun itemsHonourItemClauseAndNameTheTakenOne() {
         val chomp = mon("kingambit", "kowtowcleave", "ironhead", "suckerpunch", "lowkick", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32))
         val free = b.itemsFor(six(chomp), 0)

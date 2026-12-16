@@ -40,6 +40,7 @@ import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.damageOf
 import app.pokihelp.feature.calc.megaStones
 import app.pokihelp.feature.teams.abilityIds
+import app.pokihelp.feature.teams.megaTeamForm
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.min
@@ -142,7 +143,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     /** A Mega the prior did not hold (no usage entry for it): every set becomes that Mega, holding its stone. */
     private fun megaShift(belief: Belief, formId: String): List<Weighted<SetGuess>>? {
         if (belief.sets.any { it.value.formId == formId }) return null
-        val mega = data.speciesById[formId]?.takeIf { it.isMega && it.baseSpecies == belief.speciesId } ?: return null
+        val mega = data.speciesById[formId]?.takeIf { it.isMega && megaTeamForm(data, it) == belief.speciesId } ?: return null
         val merged = LinkedHashMap<SetGuess, Double>()
         belief.sets.forEach { w ->
             merged.merge(w.value.copy(formId = mega.id, item = mega.megaItem, ability = mega.abilities.slot0, synthetic = true), w.p, Double::plus)
@@ -183,7 +184,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
             }
             // A Mega set shows its team species' ability until it evolves.
             is Observation.AbilitySeen -> b(s.ability == obs.abilityId || data.speciesById[s.formId]?.takeIf { it.isMega }
-                ?.let { m -> data.speciesById[m.baseSpecies]?.let { obs.abilityId in abilityIds(it) } } == true)
+                ?.let { m -> data.speciesById[megaTeamForm(data, m)]?.let { obs.abilityId in abilityIds(it) } } == true)
             is Observation.MegaEvolved -> b(s.formId == obs.formId)
             Observation.MegaElsewhere -> b(data.speciesById[s.formId]?.isMega != true)
             is Observation.ItemTaken -> b(s.item != obs.itemId)

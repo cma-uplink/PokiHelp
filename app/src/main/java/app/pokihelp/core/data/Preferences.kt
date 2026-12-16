@@ -2,15 +2,23 @@ package app.pokihelp.core.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.core.Preferences as Prefs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 
 enum class BattleFormat { DOUBLES, SINGLES }
 
@@ -20,7 +28,19 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
 
-class Preferences(private val store: DataStore<Prefs>) {
+/** What a backup takes from the settings file; [savedCalcs] as stored. */
+data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?)
+
+enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
+
+/** What a restore added to the settings file. */
+data class SettingsAdded(val favorites: Int, val settings: Int)
+
+class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+    /** A file that can't be read shows the defaults instead of crashing; nothing is written over it (edits fail the same way). */
+    private val data: Flow<Prefs> = store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .let { file?.rereading(it) ?: it }
+
     private val formatKey = stringPreferencesKey("format")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
@@ -35,37 +55,37 @@ class Preferences(private val store: DataStore<Prefs>) {
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
 
-    val format: Flow<BattleFormat> = store.data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
-    val themeMode: Flow<ThemeMode> = store.data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
+    val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
+    val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
 
-    val reducedMotion: Flow<Boolean> = store.data.map { it[reducedMotionKey] ?: false }
+    val reducedMotion: Flow<Boolean> = data.map { it[reducedMotionKey] ?: false }
 
     /** Short haptic taps on presses, switches and picks (spec §3.1); on by default. */
-    val haptics: Flow<Boolean> = store.data.map { it[hapticsKey] ?: true }
+    val haptics: Flow<Boolean> = data.map { it[hapticsKey] ?: true }
 
     /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
-    val sounds: Flow<Boolean> = store.data.map { it[soundsKey] ?: false }
+    val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: false }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
-    val favoriteSpecies: Flow<Set<String>> = store.data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
+    val favoriteSpecies: Flow<Set<String>> = data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
 
     /** Recently opened Pokémon ids (form included), most recent first, at most 10. */
-    val recentSpecies: Flow<List<String>> = store.data.map { splitIds(it[recentKey]) }.distinctUntilChanged()
+    val recentSpecies: Flow<List<String>> = data.map { splitIds(it[recentKey]) }.distinctUntilChanged()
 
     /** The last damage calc as JSON (see feature/calc/LastCalc.kt); null when none was saved. */
-    val lastCalc: Flow<String?> = store.data.map { it[lastCalcKey] }.distinctUntilChanged()
+    val lastCalc: Flow<String?> = data.map { it[lastCalcKey] }.distinctUntilChanged()
 
     /** Saved calcs and calc history as JSON arrays (see feature/calc/SavedCalcs.kt); null when none. */
-    val savedCalcs: Flow<String?> = store.data.map { it[savedCalcsKey] }.distinctUntilChanged()
-    val calcHistory: Flow<String?> = store.data.map { it[calcHistoryKey] }.distinctUntilChanged()
+    val savedCalcs: Flow<String?> = data.map { it[savedCalcsKey] }.distinctUntilChanged()
+    val calcHistory: Flow<String?> = data.map { it[calcHistoryKey] }.distinctUntilChanged()
 
     /** Last searches typed into Home or the Dex, newest first, at most 8 (newline-separated: the field is one line). */
-    val recentSearches: Flow<List<String>> = store.data.map { p -> p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty() }.distinctUntilChanged()
+    val recentSearches: Flow<List<String>> = data.map { p -> p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty() }.distinctUntilChanged()
 
     suspend fun addRecentSearch(query: String) {
         val q = query.trim().replace(Regex("\\s+"), " ")
         if (q.isEmpty()) return
-        store.edit { p ->
+        edit { p ->
             val old = p[recentSearchesKey]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()
             // "Garchomp" and "garchomp" are one search: the newest spelling wins.
             p[recentSearchesKey] = (listOf(q) + old.filter { !it.equals(q, ignoreCase = true) }).take(8).joinToString("\n")
@@ -73,38 +93,75 @@ class Preferences(private val store: DataStore<Prefs>) {
     }
 
     /** Pro tools' dense layout and switch bar (pro spec 4.2); off by default. */
-    val proMode: Flow<Boolean> = store.data.map { it[proModeKey] ?: false }.distinctUntilChanged()
-    suspend fun setProMode(v: Boolean) { store.edit { it[proModeKey] = v } }
+    val proMode: Flow<Boolean> = data.map { it[proModeKey] ?: false }.distinctUntilChanged()
+    suspend fun setProMode(v: Boolean) = edit { it[proModeKey] = v }
 
     /** The user's Showdown name, to find their side in replays; stays on the phone. "" when not set. */
-    val showdownName: Flow<String> = store.data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
-    suspend fun setShowdownName(v: String) { store.edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) } }
+    val showdownName: Flow<String> = data.map { it[showdownNameKey] ?: "" }.distinctUntilChanged()
+    suspend fun setShowdownName(v: String) = edit { it[showdownNameKey] = v.trim().take(SHOWDOWN_NAME_MAX) }
 
-    suspend fun clearRecentSearches() { store.edit { it.remove(recentSearchesKey) } }
+    suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }
 
-    suspend fun setFormat(v: BattleFormat) { store.edit { it[formatKey] = v.name } }
-    suspend fun setThemeMode(v: ThemeMode) { store.edit { it[themeKey] = v.name } }
+    suspend fun setFormat(v: BattleFormat) = edit { it[formatKey] = v.name }
+    suspend fun setThemeMode(v: ThemeMode) = edit { it[themeKey] = v.name }
 
-    suspend fun setReducedMotion(v: Boolean) { store.edit { it[reducedMotionKey] = v } }
-    suspend fun setHaptics(v: Boolean) { store.edit { it[hapticsKey] = v } }
-    suspend fun setSounds(v: Boolean) { store.edit { it[soundsKey] = v } }
+    suspend fun setReducedMotion(v: Boolean) = edit { it[reducedMotionKey] = v }
+    suspend fun setHaptics(v: Boolean) = edit { it[hapticsKey] = v }
+    suspend fun setSounds(v: Boolean) = edit { it[soundsKey] = v }
 
-    suspend fun setFavorite(id: String, on: Boolean) {
-        store.edit { p ->
-            val now = p[favoritesKey] ?: emptySet()
-            p[favoritesKey] = if (on) now + id else now - id
-        }
+    suspend fun setFavorite(id: String, on: Boolean) = edit { p ->
+        val now = p[favoritesKey] ?: emptySet()
+        p[favoritesKey] = if (on) now + id else now - id
     }
 
-    suspend fun addRecent(id: String) {
-        store.edit { p -> p[recentKey] = pushRecent(splitIds(p[recentKey]), id).joinToString(",") }
-    }
+    suspend fun addRecent(id: String) = edit { p -> p[recentKey] = pushRecent(splitIds(p[recentKey]), id).joinToString(",") }
 
-    suspend fun setLastCalc(json: String) { store.edit { it[lastCalcKey] = json } }
+    suspend fun setLastCalc(json: String) = edit { it[lastCalcKey] = json }
 
     /** Read-change-write in one edit, so two quick saves never lose one. [change] returns null to leave the value alone. */
-    suspend fun updateSavedCalcs(change: (String?) -> String?) { store.edit { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
-    suspend fun updateCalcHistory(change: (String?) -> String?) { store.edit { p -> change(p[calcHistoryKey])?.let { p[calcHistoryKey] = it } } }
+    suspend fun updateSavedCalcs(change: (String?) -> String?) { store.editFully { p -> change(p[savedCalcsKey])?.let { p[savedCalcsKey] = it } } }
+    suspend fun updateCalcHistory(change: (String?) -> String?) { store.editFully { p -> change(p[calcHistoryKey])?.let { p[calcHistoryKey] = it } } }
+
+    /** False when nothing was saved (a full disk, an unreadable file). */
+    private suspend fun edit(change: (MutablePreferences) -> Unit): Boolean =
+        try { store.editFully { change(it) }; true } catch (e: IOException) { false }
+
+    /** Saved calcs are the one list in here; text that isn't a list can't be saved to. */
+    private fun readable(savedCalcs: String?) = savedCalcs == null || runCatching { Json.parseToJsonElement(savedCalcs) as JsonArray }.isSuccess
+
+    /** What can't be read: then nothing, or no calc, can be saved, and that is what Start fresh removes. */
+    val damage: Flow<SettingsDamage> = store.data.map { if (readable(it[savedCalcsKey])) SettingsDamage.NONE else SettingsDamage.SAVED_CALCS }.flowOn(Dispatchers.Default)
+        .catch { if (it is IOException) emit(SettingsDamage.WHOLE_FILE) else throw it }
+        .let { file?.rereading(it) ?: it }.distinctUntilChanged()
+
+    /** At the user's word only: keeps the damaged file aside and starts empty (saved calcs alone when the rest is fine). */
+    suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
+
+    /** The settings a backup carries, with the values each may have. */
+    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name })
+    private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
+
+    /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
+    suspend fun backup(): SettingsBackup? = try {
+        val p = store.data.first()
+        SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey])
+    } catch (e: IOException) {
+        null
+    }
+
+    /** Adds [favorites], and takes each of [settings] this phone hasn't set itself. Null when not saved. */
+    suspend fun restore(favorites: Set<String>, settings: Map<String, String>): SettingsAdded? {
+        var n = 0
+        var set = 0
+        val ok = edit { p ->
+            val now = p[favoritesKey].orEmpty()
+            n = (favorites - now).size
+            if (n > 0) p[favoritesKey] = now + favorites
+            textSettings.forEach { (k, values) -> settings[k.name]?.takeIf { it in values }?.let { if (p[k] == null) { p[k] = it; set++ } } }
+            switchSettings.forEach { k -> settings[k.name]?.toBooleanStrictOrNull()?.let { if (p[k] == null) { p[k] = it; set++ } } }
+        }
+        return if (ok) SettingsAdded(n, set) else null
+    }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
         enumValues<E>().firstOrNull { it.name == name } ?: default

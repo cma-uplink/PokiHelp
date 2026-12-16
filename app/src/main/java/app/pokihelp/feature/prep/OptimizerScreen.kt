@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -164,10 +165,10 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
     val team: Team? = st.teamId?.let { id -> teams?.firstOrNull { it.id == id } }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Spread optimizer", icon = VoxelIcons.tiers) {
+        SectionCard("Your Pokémon", icon = VoxelIcons.tiers) {
             SetHeader(data, me, st.source, onChange = { changing = true })
         }
         SectionCard("Goals") {
@@ -186,7 +187,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             else PixelButton("Add goal", { adding = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus)
         }
         SectionCard("Leftover to") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target spaces the rows
                 Stat.entries.forEach { s ->
                     PixelFilterChip(s.short, s in st.order, { st.order = if (s in st.order) st.order - s else st.order + s; st.changed() })
                 }
@@ -318,7 +319,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
     PixelBottomSheet(onDismiss) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             Text("Add goal", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             SegmentedControl(listOf("Survive a hit", "KO a Pokémon", "Outspeed"), kind, { kind = it; theirMove = null })
@@ -327,7 +328,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                 if (!custom) ThreatChips(threats, threatId) { threatId = it; theirMove = null }
                 else {
                     PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Preset.entries.forEach { p -> PixelFilterChip(p.label, preset == p, { preset = p; theirMove = null }) }
                     }
                     if (speciesId?.let { data.speciesById[it]?.isMega } != true) {
@@ -351,7 +352,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                         Stepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelFilterChip("Tailwind", tailwind, { tailwind = !tailwind })
                     PixelFilterChip("Scarf", scarf, { scarf = !scarf })
                     PixelFilterChip("Trick Room", trickRoom, { trickRoom = !trickRoom })
@@ -375,7 +376,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThreatChips(threats: List<ThreatSet>, selected: String?, speed: ((ThreatSet) -> Int?)? = null, onPick: (String) -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         threats.forEach { t ->
             val label = speed?.invoke(t)?.let { "${t.label} $it" } ?: t.label
             PixelFilterChip(label, t.mon.id == selected, { onPick(t.mon.id) })

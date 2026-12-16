@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -67,7 +68,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     val score by vm.score.collectAsStateWithLifecycle()
     when (val s = state) {
         null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, then try again.")
+        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, then try again.")
         DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
         is DiffUi.Ready -> TeamDiffContent(s, score, data)
@@ -80,8 +81,8 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
     val c = MaterialTheme.colorScheme
     val body = MaterialTheme.pokiType.body
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         val header = "Version from ${label(state.fromAt)} → ${state.toAt?.let(label) ?: "Now"}"
         Text(header, Modifier.semantics { heading(); contentDescription = spokenArrows(header) }, style = MaterialTheme.pokiType.title)

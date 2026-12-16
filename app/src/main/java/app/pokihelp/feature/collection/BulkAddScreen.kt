@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +81,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val ticked by vm.ticked.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     if (state?.error == true) {
-        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen 14bit Arena, then try again.")
         return
     }
     val t = ticked ?: run { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp)); return }
@@ -94,9 +95,9 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val save = { vm.save(onDone) }
     BackHandler(enabled = changes > 0) { ask = "discard" }
     Column(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.md)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Rhythm.block)) {
             item(key = "head") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                     Text("Tick the Pokémon you have.", style = MaterialTheme.pokiType.body)
                     PixelSearchBar(query, { query = it }, "Search ${vm.roster.size} Pokémon")
                 }
@@ -109,10 +110,10 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
                 }
             }
             item(key = "all") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     val ids = rows.map { it.id }
-                    PixelButton("Select all shown", { vm.tickAll(ids) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.check, shorter = listOf("Select all"), enabled = rows.isNotEmpty())
-                    PixelButton("Clear all shown", { vm.clearAll(ids) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Clear all"), enabled = rows.isNotEmpty())
+                    PixelButton("Select all shown", { vm.tickAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.check, shorter = listOf("Select all"), enabled = rows.isNotEmpty())
+                    PixelButton("Clear all shown", { vm.clearAll(ids) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Clear all"), enabled = rows.isNotEmpty())
                 }
             }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling or clear the type filters.") }

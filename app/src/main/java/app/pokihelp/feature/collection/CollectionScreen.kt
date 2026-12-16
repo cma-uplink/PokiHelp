@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.WIDE_ACTION_ROW
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -109,7 +111,7 @@ fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () 
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
-            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen 14bit Arena, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
             else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
@@ -135,19 +137,17 @@ private fun CollectionContent(
         LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xl)) {
             if (tab == 0) {
                 item(key = "head") {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Column(Modifier.padding(bottom = Rhythm.header), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                         Text("${pokemonCount(shown.size)} · ${buildsCount(entries.sumOf { it.builds.size })}", style = t.body)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            PixelButton("Add Pokémon", onAdd, icon = PixelIcons.plus, shorter = listOf("Add"))
-                            PixelButton("Add from my teams", vm::addFromTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("From my teams", "From teams"))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            PixelButton("Add Pokémon", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
+                            PixelButton("Add from my teams", vm::addFromTeams, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("From my teams", "From teams"))
                         }
-                        if (shown.isNotEmpty()) PixelSearchBar(query, { query = it }, "Search ${shown.size} Pokémon", Modifier.padding(bottom = Spacing.xs))
+                        if (shown.isNotEmpty()) PixelSearchBar(query, { query = it }, "Search ${shown.size} Pokémon")
                     }
                 }
                 if (shown.isEmpty()) item(key = "empty") {
-                    EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have. Team suggestions use them first.") {
-                        PixelButton("Add Pokémon", onAdd, icon = PixelIcons.plus)
-                    }
+                    EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have. Team suggestions use them first.")
                 } else if (rows.isEmpty()) item(key = "none") {
                     EmptyState(BittoPose.NoResults, "Nothing found", "Check the spelling.")
                 }
@@ -206,11 +206,13 @@ private fun EntrySheet(
                 }
             }
             item(key = "actions") {
-                FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    PixelButton("New build", { onEdit(null) }, icon = PixelIcons.plus)
-                    PixelButton("Open page", onOpenPage, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronRight)
+                Column(Modifier.padding(top = Rhythm.block)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PixelButton("New build", { onEdit(null) }, Modifier.weight(1f), icon = PixelIcons.plus)
+                        PixelButton("Open page", onOpenPage, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronRight)
+                    }
                     PixelButton(
-                        "Remove from My Pokémon", { if (entry.builds.isEmpty()) onRemove() else confirm = true },
+                        "Remove from My Pokémon", { if (entry.builds.isEmpty()) onRemove() else confirm = true }, Modifier.fillMaxWidth(),
                         style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, shorter = listOf("Remove"),
                     )
                 }
@@ -244,7 +246,7 @@ internal fun ColumnScope.BuildSummary(data: GameData, b: OwnedBuild, index: Int)
 @OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, picks: List<Suggestion>?, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
     if (p == null) { item(key = "loading") { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }; return }
-    val gap = Modifier.padding(bottom = Spacing.md)
+    val gap = Modifier.padding(bottom = Rhythm.block)
     item(key = "collection") {
         SectionCard("Collection", gap) {
             val spoken = "${p.owned} of ${p.total}"

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.teams.ActionSheet
@@ -89,7 +90,7 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, then try again.")
+            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, then try again.")
             s.current == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
             else -> HistoryContent(s, onRestore = vm::restore, onName = { v, label -> vm.rename(teamId, v, label) }, onCompare = onCompare)
         }
@@ -119,7 +120,7 @@ fun HistoryContent(
     val first = state.versions.firstOrNull { it.id == picking }
     Column(Modifier.fillMaxSize()) {
     // The compare banner stays above the list: picking a version far down must still show "Compare with now" and Cancel.
-    if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.md)) {
+    if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) {
         Text("Pick a version to compare with, or compare with now", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             PixelButton("Compare with now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"))
@@ -128,8 +129,8 @@ fun HistoryContent(
     }
     LazyColumn(
         Modifier.fillMaxWidth().weight(1f),
-        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl + 64.dp), // room for the snackbar
-        verticalArrangement = Arrangement.spacedBy(Dense.cardGap), // a list of versions: the tight card gap (density pass)
+        contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl + 64.dp), // room for the snackbar
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         if (state.historyError) item { InfoLine("Some earlier versions couldn't be read. New versions are still saved.") }
         if (state.versions.isEmpty()) item {
@@ -210,7 +211,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
     var name by rememberSaveable { mutableStateOf(current) }
     val c = MaterialTheme.colorScheme
     PixelBottomSheet(onDismiss) {
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             Text("Name this version", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             BasicTextField(
                 name, { name = it.take(VERSION_LABEL_MAX) },

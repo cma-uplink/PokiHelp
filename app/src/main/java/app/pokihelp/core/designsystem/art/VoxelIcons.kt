@@ -82,7 +82,7 @@ object VoxelIcons {
         pr(0f, 0f, 1.15f, 4f, 4f, 0.9f, BLUE), pr(0f, 0f, 2.05f, 4f, 4f, 0.25f, CREAM),
         pr(0f, 0f, 2.3f, 4f, 4f, 0.9f, BLUE),
     )
-    /** Purple PokiHelp cartridge, gold label, dark screen: the app (about, updates). */
+    /** Purple 14bit Arena cartridge, gold label, dark screen: the app (about, updates). */
     internal val appPrisms = listOf(
         pr(0f, 0f, 0f, 3.4f, 1.2f, 4.2f, PURPLE),
         pr(0.5f, 1.2f, 1.4f, 2.4f, 0.1f, 2.2f, GOLD), pr(0.8f, 1.3f, 1.8f, 1.8f, 0.1f, 1.4f, SCREEN),

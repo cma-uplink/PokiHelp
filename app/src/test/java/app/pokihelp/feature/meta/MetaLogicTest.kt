@@ -94,7 +94,7 @@ class MetaLogicTest {
         val team = copiedTeam(tour, tour.teams[0], data, "id1")!!
         assertEquals("Cup abc · 1st", team.name)
         assertEquals(TOURNAMENT_FOLDER, team.folder)
-        assertEquals("From Limitless: https://play.limitlesstcg.com/tournament/abc/standings. Stat Points are a common spread, not the player's.", team.note)
+        assertEquals("From Limitless. Stat Points are a common spread, not the player's.\nhttps://play.limitlesstcg.com/tournament/abc/standings", team.note)
         assertEquals(6, team.slots.size)
         assertEquals(listOf("incineroar", "rillaboom", "sneasler", "garchomp", null, null), team.slots.map { it.speciesId })
         val warnings = validateTeam(team, data).map { it.text }.filterNot { it.endsWith("is empty.") }
@@ -141,6 +141,7 @@ class MetaLogicTest {
 
     @Test fun shortSource() {
         assertEquals("Smogon · M-C · Nov 2026", shortSourceText("Smogon", fmt.copy(regulation = "Reg M-C")))
+        assertEquals(listOf("Smogon · M-C · Nov 2026", "Smogon · Nov 2026"), usageSourceShorts("Smogon", fmt.copy(regulation = "Reg M-C")))
     }
 
     @Test fun metaStateFollowsTheFormatAndSaysWhenTheRegulationDiffers() {

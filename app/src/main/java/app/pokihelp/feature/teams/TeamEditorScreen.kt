@@ -1,5 +1,16 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.PixelSnackbar
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.collection.ownedBuildActions
+import app.pokihelp.core.designsystem.components.MarkedTypeChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +88,8 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.isRoomyWindow
+import app.pokihelp.core.designsystem.components.TypeChipFlow
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.components.segmentRowSizes
@@ -91,7 +104,6 @@ import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.collection.COLLECTION_READY
-import app.pokihelp.feature.collection.OwnedBuildActions
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.EditorBrainOverview
 import app.pokihelp.feature.teams.brainui.SlotTipsCard
@@ -159,11 +171,13 @@ fun TeamEditorScreen(
     val clipboard = LocalClipboard.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    val undoBar = remember { SnackbarHostState() } // the shell's snackbar has no action, and Remove needs an Undo
+    Box(modifier) {
     when (val s = state) {
-        TeamEditorScreenState.Loading -> SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
-        TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.", modifier)
+        TeamEditorScreenState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
+        TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         TeamEditorScreenState.Unreadable -> EmptyState(
-            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
+            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, or update it, then try again.", modifier,
         )
         is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr -> TeamEditorContent(
             s.ui, vm,
@@ -174,7 +188,6 @@ fun TeamEditorScreen(
                 }
             },
             onOpenInCalc = onOpenInCalc,
-            modifier = modifier,
             saveFailed = saveFailed,
             threats = threats,
             showThreats = vm.hasThreats,
@@ -194,7 +207,15 @@ fun TeamEditorScreen(
             onOpenHistory = onOpenHistory,
             onOpenCollection = onOpenCollection,
             onOpenTool = onOpenTool,
+            onRemoved = { message, undo ->
+                scope.launch {
+                    undoBar.currentSnackbarData?.dismiss()
+                    if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+                }
+            },
         ) }
+    }
+    SnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
     }
 }
 
@@ -229,16 +250,18 @@ fun TeamEditorContent(
     onOpenHistory: () -> Unit = {},
     onOpenCollection: () -> Unit = {},
     onOpenTool: (String) -> Unit = {},
+    onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
 ) {
+    val team by rememberUpdatedState(state.team) // Undo puts the slot back into the team as it is then
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
     var moveIndex by rememberSaveable { mutableIntStateOf(0) }
     val slot = state.slots[selected]
-    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+        Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
-            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep PokiHelp open, or your latest changes may be lost.")
+            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep 14bit Arena open, or your latest changes may be lost.")
             // One Share button beside the name keeps the header to a single row.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 TeamNameField(state.team.name, actions::onRename, Modifier.weight(1f))
@@ -264,7 +287,13 @@ fun TeamEditorContent(
                 SlotEditor(state, selected, actions, pad,
                     onPick = { sheet = it }, onPickMove = { moveIndex = it; sheet = Sheet.MOVE },
                     onOpenInCalc = { onOpenInCalc(slot.slot) }, data = data, onMessage = onMessage,
-                    onPrep = { route -> onOpenTool(route) })
+                    onPrep = { route -> onOpenTool(route) },
+                    onRemove = {
+                        val at = selected
+                        val removed = slot.slot
+                        actions.onClearSlot(at)
+                        onRemoved("Removed ${slot.species.name}") { actions.onReplaceTeam(team.copy(slots = team.slots.mapIndexed { i, s -> if (i == at) removed else s })) }
+                    })
             }
         } else {
             Overview(state, threats, showThreats, onOpenCounters, pad, actions, data, onOpenWeakness, onOpenPlanner, onOpenMetaCheck, onOpenTool, threatsLabel)
@@ -316,38 +345,37 @@ private fun SlotStrip(slots: List<SlotView>, selected: Int, onSelect: (Int) -> U
 private fun SlotEditor(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, modifier: Modifier,
     onPick: (Sheet) -> Unit, onPickMove: (Int) -> Unit, onOpenInCalc: () -> Unit,
-    data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {},
+    data: GameData? = null, onMessage: (String) -> Unit = {}, onPrep: (String) -> Unit = {}, onRemove: () -> Unit = {},
 ) {
     val view = state.slots[index]
-    var prepOpen by rememberSaveable { mutableStateOf(false) }
+    var moreOpen by rememberSaveable { mutableStateOf(false) }
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         PixelCard {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
                 }
+                PixelIconButton(ShareIcons.more, "More for ${species.name}", { moreOpen = true })
             }
-            // Compact 40dp buttons; the two short ones first so they share a row and the long one takes the second (≤ 2 rows).
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                PixelButton("Change", { onPick(Sheet.SPECIES) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap)
-                PixelButton("Remove", { actions.onClearSlot(index) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
-                PixelButton("Open in calc", onOpenInCalc, style = PixelButtonStyle.Secondary, icon = PixelIcons.calc)
-                if (COLLECTION_READY && data != null) OwnedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) // H5
-                // Pro prep tools behind one button, so the row stays short (house rule: no rows of 3+ wide buttons).
-                if (PREP_READY) PixelButton("Prep", { prepOpen = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Prep tools for ${species.name}")
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PixelButton("Change", { onPick(Sheet.SPECIES) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+                PixelButton("Open in calc", onOpenInCalc, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
             }
-            if (prepOpen) ActionSheet(
-                "Prep ${species.name}",
-                listOf(
-                    SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) },
-                    SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) },
+            // Everything else about this slot: its builds in My Pokémon (H5), the pro prep tools and Remove.
+            val builds = if (COLLECTION_READY && data != null) ownedBuildActions(slot, data, { actions.onApplySlot(index, it) }, onMessage) else emptyList()
+            if (moreOpen) ActionSheet(
+                species.name,
+                builds + listOfNotNull(
+                    if (PREP_READY) SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onPrep(Routes.optimizer(state.team.id, index)) } else null,
+                    if (PREP_READY) SheetAction("Vs the meta", PixelIcons.meta, "This Pokémon against the top threats") { onPrep(Routes.massCalc(state.team.id, index)) } else null,
+                    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", onRemove),
                 ),
-            ) { prepOpen = false }
+            ) { moreOpen = false }
             PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 view.abilities.forEach { a ->
@@ -431,7 +459,7 @@ private fun Overview(
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         TeamNoteCard(state.team.note, actions::onNote)
         if (EDITOR_BRAIN_READY && data != null) EditorBrainOverview(data, state, actions, onOpenWeakness, onOpenCounters) // H6
         PixelCard {
@@ -489,7 +517,6 @@ private fun TeamProToolsCard(teamId: String, onOpen: (String) -> Unit) = PixelCa
 }
 
 /** H13's entry: the bring-4 planner and the meta check. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelCard {
     PixelText("Battle plan")
@@ -499,9 +526,9 @@ private fun BattlePlanCard(onPlan: () -> Unit, onMetaCheck: () -> Unit) = PixelC
         else "Pick your 4 against a team, or test against ${meta.teams} top tournament teams.",
         style = MaterialTheme.pokiType.body,
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Plan vs a team", onPlan, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
-        PixelButton("Check vs meta", onMetaCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.meta)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PixelButton("Plan vs a team", onPlan, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, shorter = listOf("Plan"))
+        PixelButton("Check vs meta", onMetaCheck, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.meta, shorter = listOf("Check"))
     }
 }
 
@@ -511,7 +538,7 @@ private fun CoverageRow(cov: OffenseCoverage) {
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        TypeChip(cov.type)
+        TypeChip(cov.type, symbol = isRoomyWindow())
         Text("Best ${multiplierText(cov.best)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         if (cov.resistsAll) StatusTag("Resists all", PixelIcons.warn, StatusTone.WARN)
     }
@@ -626,9 +653,9 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
             },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(chipWidth)) { TypeChip(cov.type) }
+        Box(Modifier.width(chipWidth)) { TypeChip(cov.type, symbol = false) } // the counts and the weak-spot tag need the line
         FlowRow(
-            Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(counts, style = MaterialTheme.pokiType.body)
@@ -642,28 +669,24 @@ private fun WeakToRow(cov: TypeCoverage, chipWidth: Dp, onOpen: (() -> Unit)? = 
 }
 
 /** Wrapping chips for [list]; [spoken] names each for TalkBack (the row reads as one sentence), [after] draws a mark after a chip. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChipFlow(list: List<TypeCoverage>, spoken: (TypeCoverage) -> String, after: @Composable (TypeCoverage) -> Unit = {}) =
-    FlowRow(
+    TypeChipFlow(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = list.joinToString("; ") { spoken(it) } },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        gap = Spacing.sm, lineGap = Spacing.sm,
     ) {
         list.forEach {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) { TypeChip(it.type); after(it) }
+            MarkedTypeChip(it.type) { after(it) }
         }
     }
 
 /** Types nobody is weak to, resists or is immune to: one wrapping row of small chips instead of tiles. Nothing when empty. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NeutralRow(types: List<String>) {
     if (types.isEmpty()) return
-    FlowRow(
+    TypeChipFlow(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "Neutral: ${types.joinToString(", ")}" },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
+        gap = Spacing.xs, lineGap = Spacing.xs,
     ) {
         Text("Neutral", Modifier.padding(end = Spacing.xs), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         types.forEach { TypeChip(it, size = ChipSize.Sm) }

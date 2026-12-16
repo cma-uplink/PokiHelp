@@ -1,5 +1,9 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.feature.teams.teamLabel
+import app.pokihelp.feature.teams.TeamChoiceRow
+import androidx.compose.ui.text.style.TextOverflow
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
@@ -83,6 +87,7 @@ import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.PixelTextBox
 import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.StartFreshButton
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.history.rememberTimeLabel
@@ -178,7 +183,7 @@ fun nearCapText(total: Int) = String.format(Locale.US, "%,d of %,d matches. When
 
 private val LogHelp = HelpTopic(
     "Match log",
-    listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone."),
+    listOf("Log each battle after you play it.", "Tap a match to change or delete it.", "Stats and season goals read this log. It stays on this phone and in backups you make."),
     "Win with Rain vs Garchomp and Rotom-Wash: both count it in Their Pokémon.",
 )
 
@@ -202,7 +207,7 @@ fun MatchLogScreen(
     MatchLogContent(
         data, s, f, team, allFormats, rememberTimeLabel(), saved,
         onTeam = { team = it }, onAllFormats = { allFormats = it }, onOpenMatch = onOpenMatch, onAdd = { onOpenMatch("new") },
-        onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY },
+        onStats = { onOpenStats(team) }, onSeasons = onOpenSeasons, onTrack = onTrack.takeIf { TRACKER_READY }, onStartFresh = container.matches::startFresh,
     )
 }
 
@@ -212,6 +217,7 @@ fun MatchLogContent(
     data: GameData, state: MatchLogState, format: BattleFormat, team: String?, allFormats: Boolean, time: (Long) -> String,
     savedNames: Map<String, String>, onTeam: (String?) -> Unit, onAllFormats: (Boolean) -> Unit, onOpenMatch: (String) -> Unit, onAdd: () -> Unit,
     onStats: () -> Unit, onSeasons: () -> Unit, onTrack: (() -> Unit)?, modifier: Modifier = Modifier,
+    onStartFresh: suspend () -> Boolean = { false },
 ) {
     val inFormat = remember(state.matches, format, allFormats) { inFormat(state.matches, format.takeUnless { allFormats }) }
     val chips = remember(inFormat, team, savedNames) {
@@ -223,23 +229,21 @@ fun MatchLogContent(
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
-            contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.md, bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+            contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             item(key = "head") {
                 SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
                     Text(header, style = MaterialTheme.pokiType.table14)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
+                    if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
                     if (state.unreadable > 0) StatusTag("${state.unreadable} unreadable, kept as they are", PixelIcons.info, StatusTone.NEUTRAL)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                         PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                     }
-                    if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        PixelFilterChip("All", team == null, { onTeam(null) })
-                        chips.forEach { (k, name) -> PixelFilterChip(name, team == k, { onTeam(k) }) }
-                    }
+                    if (chips.isNotEmpty()) MatchTeamRow(chips, team, onTeam)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
                         PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.bars)
@@ -258,6 +262,16 @@ fun MatchLogContent(
     }
 }
 
+/** The team filter of the log and its stats: "All teams", then each team in [chips] (its key and name). */
+@Composable
+internal fun MatchTeamRow(chips: List<Pair<String, String>>, team: String?, onTeam: (String?) -> Unit) = TeamChoiceRow(
+    listOf("All teams") + chips.map { teamLabel(it.second) }, matchTeamIndex(chips, team), { onTeam(matchTeamAt(chips, it)) },
+)
+
+/** Where [team] sits in the filter, whose first entry is "All teams" (null). */
+internal fun matchTeamIndex(chips: List<Pair<String, String>>, team: String?): Int = chips.indexOfFirst { it.first == team } + 1
+internal fun matchTeamAt(chips: List<Pair<String, String>>, index: Int): String? = chips.getOrNull(index - 1)?.first
+
 @Composable
 fun ResultTag(r: MatchResult) = when (r) {
     MatchResult.WIN -> StatusTag(r.label, PixelIcons.check, StatusTone.GOOD)
@@ -270,15 +284,18 @@ fun ResultTag(r: MatchResult) = when (r) {
 private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -> Unit) = PixelCard(onClick = onClick) {
     val t = MaterialTheme.pokiType
     val c = MaterialTheme.colorScheme
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         ResultTag(m.result)
-        Text(time, style = t.table14)
-        Text(breakAfterHyphen(m.teamName.ifBlank { if (m.teamId == null) "No team" else "Untitled team" }), style = t.body)
-        m.rating?.let { Text("Rating ${String.format(Locale.US, "%,d", it)}", style = t.table14, color = c.onSurfaceVariant) }
+        Text(time, Modifier.weight(1f), style = t.table14)
+        m.rating?.let {
+            val rating = String.format(Locale.US, "%,d", it)
+            Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.table14, color = c.onSurfaceVariant)
+        }
     }
+    Text(
+        breakAfterHyphen(if (m.teamName.isBlank() && m.teamId == null) "No team" else teamLabel(m.teamName)), style = t.body,
+        maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
     if (m.oppPreview.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         m.oppPreview.forEach { id ->
             val sp = data.speciesById[id]
@@ -328,7 +345,7 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
         val d = draft
         when {
             s == null || f == null || teamsState == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-            s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Try again later.", Modifier.padding(screenPadding()))
+            s.error -> EmptyState(BittoPose.Error, "Couldn't read your matches", "Nothing was changed. Go back to the match log to start fresh.", Modifier.padding(screenPadding()))
             id != "new" && original == null && d == null ->
                 EmptyState(BittoPose.Error, "Match not found", "It may have been deleted.", Modifier.padding(screenPadding()))
             d == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
@@ -399,8 +416,8 @@ fun MatchEditContent(
     }
     Column(
         modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(horizontal = screenPadding()).padding(top = Spacing.md, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap),
+            .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         SectionCard("Result", icon = ProIcons.matchLog, trailing = { HelpButton(EditHelp) }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -425,13 +442,14 @@ fun MatchEditContent(
             }
         }
         SectionCard("Your side") {
-            Text("Team", style = t.label, color = c.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                fun pick(id: String?) = onChange(if (id == d.teamId) d else d.copy(teamId = id, myBrought = emptyList(), myLeads = emptyList()))
-                PixelFilterChip("No team", d.teamId == null, { pick(null) })
-                teams.forEach { tm -> PixelFilterChip(breakAfterHyphen(tm.name.ifBlank { "Untitled team" }), tm.id == d.teamId, { pick(tm.id) }) }
-                if (d.teamId != null && team == null) PixelFilterChip(breakAfterHyphen(d.teamName.ifBlank { "Deleted team" }) + " (deleted)", true, {})
-            }
+            // "No team", the saved teams, then the match's own team when it was deleted since.
+            val deleted = d.teamId != null && team == null
+            val ids = listOf(null) + teams.map { it.id } + if (deleted) listOf(d.teamId) else emptyList()
+            TeamChoiceRow(
+                listOf("No team") + teams.map { teamLabel(it.name) } + if (deleted) listOf(teamLabel(d.teamName.ifBlank { "Deleted team" }) + " (deleted)") else emptyList(),
+                ids.indexOf(d.teamId),
+                { i -> if (ids[i] != d.teamId) onChange(d.copy(teamId = ids[i], myBrought = emptyList(), myLeads = emptyList())) },
+            )
             if (mine.isNotEmpty()) {
                 Side(mine, d.myBrought, d.myLeads) { (b, l) -> onChange(d.copy(myBrought = b, myLeads = l)) }
             }
@@ -460,7 +478,7 @@ fun MatchEditContent(
                 "Your rating after the battle", "Rating after the battle (optional)", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             PixelTextBox(d.oppName, { onChange(d.copy(oppName = it.take(OPP_NAME_MAX))) }, "Opponent name", "Opponent name")
-            Text("Optional. Stays on this phone.", style = t.body, color = c.onSurfaceVariant)
+            Text("Optional. Kept on this phone and in backups you make.", style = t.body, color = c.onSurfaceVariant)
             PixelTextBox(d.note, { onChange(d.copy(note = it.take(MATCH_NOTE_MAX))) }, "Note", "Note: what won or lost it", singleLine = false)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
