@@ -82,6 +82,17 @@ class DrillScoreStoreTest {
         assertEquals(1, DrillScoreStore(ds).quiz.first()!!.streak)
     }
 
+    @Test fun aClockSetBackKeepsTheStreak() = runBlocking {
+        val store = DrillScoreStore(MemoryPrefsStore())
+        (100L..104L).forEach { store.answerQuiz(it, 1.0) }
+        store.answerQuiz(101, 2.0) // the clock is three days behind
+        val r = store.quiz.first()!!
+        assertEquals(QuizRecord(104, 1.0, 5), r)
+        assertEquals(5, r.streakOn(101))
+        store.answerQuiz(105, 1.0) // and right again
+        assertEquals(6, store.quiz.first()!!.streak)
+    }
+
     @Test fun drillsNeitherDropTheQuizNorBackItUpAsAScore() = runBlocking {
         val store = DrillScoreStore(MemoryPrefsStore())
         store.answerQuiz(100, 1.0)

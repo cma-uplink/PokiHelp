@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -136,6 +137,7 @@ fun HomeScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
     LaunchedEffect(searchRequests) {
         searchRequests.collect {
             focus.requestFocus()
@@ -367,7 +369,7 @@ private fun NamedDescRow(name: String, desc: String, onTap: () -> Unit) =
 private fun NamedDesc(name: String, desc: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.Center) {
         Text(name, style = MaterialTheme.typography.bodyLarge)
-        Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

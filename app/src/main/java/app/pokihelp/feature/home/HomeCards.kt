@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -206,60 +207,71 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
         contentPadding = PaddingValues(start = pad, end = pad, bottom = 6.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
         key = { i -> shown.getOrNull(i)?.id ?: "all" },
     ) { i ->
-        val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) }
+        val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) { go((i + 1) % count) } }
         val paging = listOfNotNull(
             CustomAccessibilityAction("Next team") { go(i + 1); true }.takeIf { i + 1 < count },
             CustomAccessibilityAction("Previous team") { go(i - 1); true }.takeIf { i > 0 },
         )
         val team = shown.getOrNull(i)
-        if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, pips)
-        else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, pips)
+        if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
+        else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
     }
 }
 
-/** One pixel square per page, the current one filled. Silent: the card says "Team 2 of 4". */
+private val PIP = 8.dp
+private val PIP_GAP = 4.dp
+
+/** One pixel square per page, the current one filled; a 48dp button that goes to the next page, and from the last to the first. */
 @Composable
-private fun Pips(at: Int, count: Int) {
+private fun Pips(at: Int, count: Int, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(count) { i -> Box(Modifier.size(8.dp).then(if (i == at) Modifier.background(c.primary) else Modifier.border(1.dp, c.onSurfaceVariant))) }
+    Row(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the next team", onClick = onNext)
+            .semantics { contentDescription = "Page ${at + 1} of $count" }.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(PIP_GAP, Alignment.End),
+    ) {
+        repeat(count) { i -> Box(Modifier.size(PIP).then(if (i == at) Modifier.background(c.primary) else Modifier.border(1.dp, c.onSurfaceVariant))) }
     }
 }
 
-/** The four parts of a page: [top] (one button that opens [onOpen]: tile, two lines, pips, then sprites), two lines, two buttons. */
+/** The parts of a page: one button that opens the team (tile, name and [sub], sprites) with the [pages] marks over its corner, then [lines] and [buttons]. */
 @Composable
 private fun TeamPage(
     spoken: String, openLabel: String, paging: List<CustomAccessibilityAction>, onOpen: () -> Unit, tile: @Composable () -> Unit, name: String, sub: String,
-    pips: @Composable () -> Unit, members: List<TeamMember>, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
+    pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
 ) = PixelCard {
     val t = MaterialTheme.pokiType
-    Column(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
-            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(openLabel) { onOpen(); true }; customActions = paging },
-        verticalArrangement = Arrangement.spacedBy(Rhythm.item),
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = GRADE_TILE), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            tile()
-            Column(Modifier.weight(1f)) {
-                Text(name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val pipsWidth = if (pages > 1) (PIP + PIP_GAP) * pages else 0.dp
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)
+                .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick(openLabel) { onOpen(); true }; customActions = paging },
+            verticalArrangement = Arrangement.spacedBy(Rhythm.item),
+        ) {
+            Row(Modifier.fillMaxWidth().heightIn(min = GRADE_TILE), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                tile()
+                Column(Modifier.weight(1f)) {
+                    // Only the user's own name may end early, after two lines.
+                    Text(breakAfterHyphen(name), Modifier.padding(end = pipsWidth), style = t.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            pips()
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = 6.dp
-            val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(72.dp)
-            // Six reach both edges of the card.
-            Row(Modifier.fillMaxWidth().height(slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
-                members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 6.dp
+                val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(72.dp)
+                // Six reach both edges of the card.
+                Row(Modifier.fillMaxWidth().height(slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
+                    members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
+                }
             }
         }
+        Box(Modifier.align(Alignment.TopEnd)) { pips() } // after the column: its own target, not part of the card's
     }
     Column(Modifier.fillMaxWidth(), content = lines)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item), content = buttons)
 }
 
-/** A whole-width 48dp button: glyph, one line, chevron. */
+/** A whole-width 48dp button: glyph, text, chevron. A long team name may end after two lines; what the app writes is shorter. */
 @Composable
 private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = LINE).clickable(role = Role.Button, onClick = onClick),
@@ -271,10 +283,10 @@ private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit) = Ro
 }
 
 @Composable
-private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pips: @Composable () -> Unit) = TeamPage(
+private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
     tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
-    name = team.item.name, sub = teamSubline(team, glance), pips = pips, members = team.item.members,
+    name = team.item.name, sub = teamSubline(team, glance), pages = pages, pips = pips, members = team.item.members,
     lines = {
         when {
             glance == null -> repeat(MAX_ATTENTION) { i ->
@@ -294,10 +306,10 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
 @Composable
-private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pips: @Composable () -> Unit) = TeamPage(
+private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
     tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(VoxelIcons.teams, null) } },
-    name = "All teams", sub = "$total saved", pips = pips,
+    name = "All teams", sub = "$total saved", pages = pages, pips = pips,
     members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } },
     lines = { rest.take(MAX_ATTENTION).forEach { t -> LinkLine(t.item.name, null) { onOpen(Routes.team(t.id)) } } },
 ) { PixelButton("All teams", { onOpen(Routes.TEAMS) }, Modifier.weight(1f)) }
@@ -336,7 +348,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
     }
 }
 
-/** Pick up where you left off: icon, the longest wording that fits one line, chevron. */
+/** Pick up where you left off: icon, the longest wording that fits one line (the shortest wraps if none does), chevron. */
 @Composable
 fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -359,7 +371,7 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
                 val text = remember(pick, body, constraints.maxWidth, measurer) {
                     pick.wordings.getOrElse(firstFitting(pick.wordings.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)) { pick.wordings.last() }
                 }
-                Text(text, Modifier.semantics { contentDescription = (if (pick.kind == PickUpKind.CALC) "Last calc: " else "") + pick.wordings.first() }, style = body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, Modifier.semantics { contentDescription = (if (pick.kind == PickUpKind.CALC) "Last calc: " else "") + pick.wordings.first() }, style = body)
             }
             PixelIcon(PixelIcons.chevronRight, null, tint = c.onSurfaceVariant)
         }
@@ -440,7 +452,7 @@ fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: 
         if (meta.movers.isNotEmpty()) DashedDivider()
         Text(
             t.name, Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
-            style = MaterialTheme.pokiType.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.pokiType.cardTitle,
         )
         TourTeamRow(t, team, data, { onCopy(t, team) }, copyEnabled = !copying)
         if (meta.winnerLabel == SAMPLE_LABEL && meta.label != SAMPLE_LABEL) SampleTag(label = SAMPLE_LABEL)
@@ -454,7 +466,7 @@ fun SeasonCard(season: SeasonNow, onOpen: () -> Unit, modifier: Modifier = Modif
     val t = MaterialTheme.pokiType
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(season.name, style = t.cardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(season.name, style = t.cardTitle)
             Text(headerText(season.record), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         season.goal?.let { g ->

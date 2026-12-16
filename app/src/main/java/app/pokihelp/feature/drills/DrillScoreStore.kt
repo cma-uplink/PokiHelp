@@ -27,12 +27,16 @@ const val DAILY_KEEP_DAYS = 30
 /** The daily quiz: the last [day] answered (local epoch day), the [answer] given and how many days in a row were answered. */
 data class QuizRecord(val day: Long, val answer: Double, val streak: Int)
 
-/** [last] after answering [answer] on [day]: one answer a day, and a streak goes on only from the day before. */
+/**
+ * [last] after answering [answer] on [day]: one answer a day, and a streak goes on only from the day before. With the phone's clock
+ * set back ([last] is from a later day) nothing changes.
+ * shortcut: after a clock set forward by mistake the streak stands still until that day comes; drop [last] if that ever matters.
+ */
 fun quizAnswered(last: QuizRecord?, day: Long, answer: Double): QuizRecord =
-    if (last?.day == day) last else QuizRecord(day, answer, if (last?.day == day - 1) last.streak + 1 else 1)
+    if (last != null && last.day >= day) last else QuizRecord(day, answer, if (last?.day == day - 1) last.streak + 1 else 1)
 
-/** Days in a row as of [today]: today's answer or yesterday's keeps it alive. */
-fun QuizRecord.streakOn(today: Long): Int = if (day == today || day == today - 1) streak else 0
+/** Days in a row as of [today]: an answer from yesterday or later keeps it alive. */
+fun QuizRecord.streakOn(today: Long): Int = if (day >= today - 1) streak else 0
 
 /** Best score per mode, and today's daily score per mode (absent = not played). */
 data class DrillScores(val best: Map<DrillMode, Int> = emptyMap(), val today: Map<DrillMode, Int> = emptyMap())

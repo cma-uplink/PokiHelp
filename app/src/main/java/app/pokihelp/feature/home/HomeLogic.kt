@@ -9,6 +9,7 @@ import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.meta.UsageRow
@@ -85,9 +86,15 @@ enum class PickUpKind { BATTLE, CALC, POKEMON }
 /** "Pick up where you left off". [wordings]: longest first, the card shows the first that fits one line; [species]: the Pokémon's sprite. */
 data class PickUp(val kind: PickUpKind, val wordings: List<String>, val route: String, val species: Species? = null)
 
+/** Two wins for a side, or three games played. */
+private fun setOver(s: TrackerSession): Boolean =
+    s.gameNumber >= 3 || listOf(MatchResult.WIN, MatchResult.LOSS).any { r -> s.games.count { it.result == r } >= 2 }
+
 /** A battle being tracked, else the last calc, else the last Pokémon opened; null when there is none of them. */
 fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, data: GameData): PickUp? {
-    if (battle != null && battle.stage != TrackerStage.SETUP) {
+    if (battle != null && battle.game.result != null) { // a Best of 3 between games, or over and not closed yet
+        if (!setOver(battle)) return PickUp(PickUpKind.BATTLE, listOf("Continue set, game ${battle.gameNumber + 1}"), Routes.tracker())
+    } else if (battle != null && battle.stage != TrackerStage.SETUP) {
         val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
         return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
     }

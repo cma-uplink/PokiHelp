@@ -31,7 +31,9 @@ import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.core.domain.dailyQuiz
 import java.time.LocalDate
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
@@ -154,8 +156,11 @@ fun DrillsScreen(data: GameData, mode: String?) {
     // Ticks over at UTC midnight while the screen stays open.
     val day by produceState(utcDay()) { while (true) { delay(((value + 1) * DAY_MS - System.currentTimeMillis()).coerceAtLeast(1_000)); value = utcDay() } }
     val scores by remember(store, day) { store.scores(day) }.collectAsStateWithLifecycle(DrillScores())
-    val quizDay = remember { LocalDate.now().toEpochDay() } // the phone's own day, as on Home before
-    val quiz = remember(data) { dailyQuiz(data, quizDay) }
+    // The phone's own day, read again on each return: a question open past midnight keeps its own day until then.
+    var quizDay by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    LifecycleResumeEffect(Unit) { quizDay = LocalDate.now().toEpochDay(); onPauseOrDispose { } }
+    var quizPick by rememberSaveable(quizDay) { mutableStateOf<Double?>(null) } // shown at once, and when the store keeps a later day's answer
+    val quiz = remember(data, quizDay) { dailyQuiz(data, quizDay) }
     val quizRecord by remember(store) { store.quiz }.collectAsStateWithLifecycle(null)
     var picked by rememberSaveable { mutableStateOf(DrillMode.entries.firstOrNull { it.name == mode } ?: DrillMode.SPEED) }
     var run by rememberSaveable(stateSaver = RunSaver) { mutableStateOf<DrillRun?>(null) }
@@ -204,20 +209,24 @@ fun DrillsScreen(data: GameData, mode: String?) {
         },
         onNext = { run = run?.let { it.copy(at = it.at + 1) } },
         quiz = {
-            DailyQuiz(quiz, quizRecord, quizDay) { a -> container.appScope.launch { store.answerQuiz(quizDay, a) } }
+            val day = quizDay // the day of the question on screen
+            DailyQuiz(quiz, quizRecord, day, quizRecord?.takeIf { it.day == day }?.answer ?: quizPick) { a ->
+                quizPick = a
+                container.appScope.launch { store.answerQuiz(day, a) }
+            }
         },
     )
 }
 
 /** "Daily quiz" with its streak at the end of the heading, then the question. */
 @Composable
-private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, onAnswer: (Double) -> Unit) = Column {
+private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, answer: Double?, onAnswer: (Double) -> Unit) = Column {
     val streak = record?.streakOn(day) ?: 0
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         SectionHeader("Daily quiz", Modifier.weight(1f))
         if (streak > 0) Text("$streak-day streak", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    QuizCard(quiz, record?.takeIf { it.day == day }?.answer, onAnswer)
+    QuizCard(quiz, answer, onAnswer)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

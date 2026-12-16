@@ -29,6 +29,15 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import app.pokihelp.core.data.pro.MatchLogState
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.ranked.SeasonsState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -48,13 +57,16 @@ class HomeViewModelTest {
         lastCalc: Flow<String?> = flowOf(null), usage: Flow<UsageFile?> = flowOf(null), tournaments: Flow<TournamentFile?> = flowOf(null),
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
+        format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, { _, _ -> error("unused") }, {}, TestScope(dispatcher), dispatcher)
         val from = HomeSources(
-            store ?: teams, pending, editedAt, recent, lastCalc, brains = brains, threatIds = { listOf("garchomp") }, usage = usage, tournaments = tournaments,
+            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, usage = usage, tournaments = tournaments,
+            matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
-        return HomeViewModel(RealData.data, updates, from, work = dispatcher)
+        return HomeViewModel(RealData.data, updates, from, work = dispatcher, today = today, zone = zone)
     }
 
     private fun team(id: String, vararg ids: String) = Team(id, "Team $id", List(6) { i -> TeamSlot(ids.getOrNull(i)) })
@@ -156,6 +168,43 @@ class HomeViewModelTest {
         val recent = flowOf(listOf("missingno", "incineroar"))
         assertEquals(PickUpKind.CALC, page(vm(recent = recent, lastCalc = flowOf(encodeLastCalc(defaultInputs(RealData.data)))))!!.pickUp!!.kind)
         assertEquals("incineroar", page(vm(recent = recent, lastCalc = flowOf("{oops")))!!.pickUp!!.species!!.id)
+    }
+
+    @Test fun switchingTheFormatWorksEveryGlanceOutAgain() = runTest(dispatcher) {
+        val format = MutableStateFlow(BattleFormat.DOUBLES)
+        val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), format = format, threats = { doubles -> listOf(if (doubles) "kingambit" else "incineroar") })
+        fun first() = vm.page.value!!.glances.values.single().attention.first().text
+        page(vm)
+        assertEquals("No answer to Kingambit", first()) // no moves, so nobody is answered
+        format.value = BattleFormat.SINGLES
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals("No answer to Incineroar", first())
+        format.value = BattleFormat.DOUBLES
+        runCurrent(); format.value = BattleFormat.SINGLES // changed back before it settles
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals("No answer to Incineroar", first())
+    }
+
+    @Test fun aDeletedTeamLeavesWithItsGlance() = runTest(dispatcher) {
+        val store = MutableStateFlow(TeamsState(listOf(team("a", "garchomp"), team("b", "incineroar"))))
+        val vm = vm(store = store)
+        assertEquals(2, page(vm)!!.glances.size)
+        store.value = TeamsState(store.value.teams.drop(1))
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(listOf("b"), (vm.page.value!!.teams as HomeTeams.Loaded).teams.map { it.id })
+        assertEquals(listOf("b"), vm.page.value!!.glances.keys.map { it.id })
+    }
+
+    @Test fun theSeasonIsReadAgainOnReturn() = runTest(dispatcher) {
+        var day = LocalDate.parse("2026-12-31")
+        var zone: ZoneId = ZoneOffset.UTC
+        val late = MatchRecord("m", Instant.parse("2026-11-30T23:30:00Z").toEpochMilli(), BattleFormat.DOUBLES, MatchResult.WIN)
+        val vm = vm(matches = listOf(late), seasons = listOf(Season("s", "Dec", "2026-12-01", "2026-12-31")), today = { day }, zone = { zone })
+        assertNull(page(vm)!!.season)
+        zone = ZoneId.of("Asia/Tokyo"); vm.onResume(); runCurrent()
+        assertEquals("Dec", vm.page.value!!.season!!.name)
+        day = day.plusDays(1); vm.onResume(); runCurrent() // past midnight the season is over
+        assertNull(vm.page.value!!.season)
     }
 
     @Test fun copyingTheWinnerAddsItAndOffersToOpenIt() = runTest(dispatcher) {

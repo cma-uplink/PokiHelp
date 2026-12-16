@@ -118,6 +118,15 @@ class HomeLogicTest {
         assertNull(pickUp(null, null, null, data))
     }
 
+    @Test fun aSavedGameIsNeverABattleToContinue() {
+        fun set(vararg results: MatchResult) =
+            TrackerSession("s", 0, BattleFormat.DOUBLES, stage = TrackerStage.BATTLE, bestOf3 = true, games = results.map { GameLog(result = it) })
+        assertEquals(listOf("Continue set, game 2"), pickUp(set(MatchResult.WIN), calc, null, data)!!.wordings)
+        assertEquals(listOf("Continue set, game 3"), pickUp(set(MatchResult.WIN, MatchResult.LOSS), calc, null, data)!!.wordings)
+        assertEquals(PickUpKind.CALC, pickUp(set(MatchResult.LOSS, MatchResult.LOSS), calc, null, data)!!.kind) // the set is over
+        assertEquals(PickUpKind.CALC, pickUp(set(MatchResult.WIN, MatchResult.TIE, MatchResult.LOSS), calc, null, data)!!.kind)
+    }
+
     // --- Meta now
 
     private fun mon(id: String, rank: Int, now: Double, before: Double?) = MetaFixtures.mon(id, rank, now, before)
@@ -151,6 +160,15 @@ class HomeLogicTest {
         val s = seasonNow(listOf(season), listOf(match("2026-12-02", MatchResult.WIN), match("2026-12-03", MatchResult.LOSS), match("2026-11-30", MatchResult.WIN)), today, ZoneOffset.UTC)!!
         assertEquals(1 to 1, s.record.wins to s.record.losses)
         assertEquals("Matches 2 of 4", s.goal!!.text)
+    }
+
+    @Test fun aSeasonsEdgesFollowTheTimeZone() {
+        // 23:30 UTC on 30 November is already 1 December in Tokyo, and still 30 November in New York.
+        val late = MatchRecord("m", java.time.Instant.parse("2026-11-30T23:30:00Z").toEpochMilli(), BattleFormat.DOUBLES, MatchResult.WIN)
+        fun at(zone: String) = seasonNow(listOf(season), listOf(late), today, java.time.ZoneId.of(zone))
+        assertEquals(1, at("Asia/Tokyo")!!.record.wins)
+        assertNull(at("UTC"))
+        assertNull(at("America/New_York"))
     }
 
     @Test fun noMatchThisSeasonNoCard() {

@@ -119,6 +119,7 @@ class HomeViewModel(
     private val from: HomeSources,
     private val work: CoroutineDispatcher = Dispatchers.Default,
     private val today: () -> LocalDate = LocalDate::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
     newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState(update = updates.state.value))
@@ -140,31 +141,36 @@ class HomeViewModel(
         .filter { it.second }.map { it.first }.distinctUntilChanged()
 
     private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>)
-    private var glanceKey: List<Any> = emptyList()
-    private val glanceCache = ConcurrentHashMap<HomeTeam, TeamGlance>() // a cancelled run may still be finishing its last team
+    /** Glances for one set of inputs ([key]: brain, format, threats). Other inputs get a cache of their own, so a cancelled run's last write never reaches them. */
+    private class GlanceCache(val key: List<Any>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
+    @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
     private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, _ ->
         GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d))
     }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
         val key = listOf(i.brain, i.doubles, i.threats)
-        if (key != glanceKey) { glanceCache.clear(); glanceKey = key }
-        glanceCache.keys.retainAll(i.teams.toSet())
-        emit(glanceCache.toMap())
+        val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }
+        cache.done.keys.retainAll(i.teams.toSet())
+        emit(cache.done.toMap())
         val context = currentCoroutineContext()
-        i.teams.filterNot(glanceCache::containsKey).forEach { t ->
-            glanceCache[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats) { context.ensureActive() }
-            emit(glanceCache.toMap())
+        i.teams.filterNot(cache.done::containsKey).forEach { t ->
+            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats) { context.ensureActive() }
+            emit(cache.done.toMap())
         }
     }.catch { }
 
     private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, doubles) { u, t, d -> metaNow(data, u, t, d) }.catch { emit(null) }
 
-    private val season: Flow<SeasonNow?> = combine(from.seasons, from.matches) { s, m -> seasonNow(s.seasons, m.matches, today(), ZoneId.systemDefault()) }.catch { emit(null) }
+    /** The phone's day and time zone, read again on each [onResume]. */
+    private val clock = MutableStateFlow(today() to zone())
+    fun onResume() { clock.value = today() to zone() }
+
+    private val season: Flow<SeasonNow?> = combine(from.seasons, from.matches, clock) { s, m, (day, zone) -> seasonNow(s.seasons, m.matches, day, zone) }.catch { emit(null) }
 
     /** Null until the teams and the pick-up row are known; coming back to Home starts from what it showed last, so nothing jumps. */
     val page: StateFlow<HomePage?> = combine(
-        teams, pickUps, glances.onStart { emit(glanceCache.toMap()) }, meta.onStart { emit(page.value?.meta) }, season.onStart { emit(page.value?.season) }, ::HomePage,
+        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) }, meta.onStart { emit(page.value?.meta) }, season.onStart { emit(page.value?.season) }, ::HomePage,
     ).flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)
