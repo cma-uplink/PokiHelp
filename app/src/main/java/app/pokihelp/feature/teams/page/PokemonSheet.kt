@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -108,6 +109,7 @@ internal fun PokemonSheetContent(
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
+    val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
     var moveIndex by rememberSaveable { mutableIntStateOf(slot.moves.indexOf(null).coerceAtLeast(0)) }
     var picker by rememberSaveable {
         mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; null -> null })
@@ -152,9 +154,9 @@ internal fun PokemonSheetContent(
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
         view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
-        MostUsedChips("items", used?.first?.items?.take(OPTIONS)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
+        MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
-        MostUsedChips("natures", used?.first?.natures?.take(OPTIONS)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
+        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
     }
     PixelCard {
         PixelText("Moves")
@@ -162,7 +164,7 @@ internal fun PokemonSheetContent(
             if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; picker = Picker.MOVE })
             else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
         }
-        MostUsedChips("moves", used?.first?.moves?.take(MOVE_OPTIONS)?.map { (m, p) ->
+        MostUsedChips("moves", used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             Option(m.name, p, at >= 0) {
                 val free = slot.moves.indexOf(null)
@@ -209,9 +211,6 @@ internal fun PokemonSheetContent(
         null -> {}
     }
 }
-
-private const val OPTIONS = 4
-private const val MOVE_OPTIONS = 8
 
 private class Option(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -28,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -36,11 +38,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.pokihelp.core.data.Rules
+import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Dense
@@ -51,18 +56,37 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.firstFitting
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scaledBy
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.SlotView
 import kotlin.math.roundToInt
 
 private const val COLUMNS = 3
+private val CARD_PAD = 2.dp
 
 /** A filled slot that still misses a move, item or ability, or has Stat Points to spend. */
 fun isUnfinished(slot: TeamSlot, rules: Rules): Boolean =
     slot.speciesId != null && (slot.item == null || slot.ability == null || slot.moves.any { it == null } || slot.sp.total < rules.maxSpTotal)
+
+/** How far a card's name may step down so it stays whole: from the user's font size to the same text at font size 1, never below. */
+internal fun nameScales(fontScale: Float): List<Float> = (1f / fontScale).coerceAtMost(1f).let { floor -> listOf(1f, (1f + floor) / 2, floor).distinct() }
+
+/** The biggest style in which every name fits a card, so all six read alike; the smallest when the longest never fits (it then ends in "…"). */
+@Composable
+private fun cardNameStyle(names: List<String>, availablePx: Int): TextStyle {
+    val body = MaterialTheme.pokiType.body
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(names, availablePx, body, measurer, density) {
+        val styles = nameScales(density.fontScale).map(body::scaledBy)
+        val widest = styles.map { st -> names.maxOfOrNull { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } ?: 0 }
+        styles[firstFitting(widest, availablePx).takeIf { it >= 0 } ?: styles.lastIndex]
+    }
+}
 
 /** What TalkBack says for a card. */
 internal fun cardWords(index: Int, name: String?, item: String?, unfinished: Boolean): String =
@@ -86,30 +110,33 @@ internal fun TeamCards(slots: List<SlotView>, rules: Rules, megaTypes: Map<Strin
     var by by remember { mutableStateOf(Offset.Zero) }
     val swap by rememberUpdatedState(onSwap)
     val haptics = LocalHapticFeedback.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-        slots.indices.chunked(COLUMNS).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().height(IntrinsicSize.Max).zIndex(if (dragged in row) 1f else 0f), // the held card passes over the other row
-                horizontalArrangement = Arrangement.spacedBy(Rhythm.item),
-            ) {
-                row.forEach { i ->
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().zIndex(if (dragged == i) 1f else 0f)
-                            .graphicsLayer { if (dragged == i) { translationX = by.x; translationY = by.y } }
-                            .pointerInput(i, slots[i].species?.id) {
-                                if (slots[i].species == null) return@pointerInput
-                                val gap = Rhythm.item.toPx()
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { dragged = i; by = Offset.Zero; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                                    onDragCancel = { dragged = null },
-                                    onDragEnd = {
-                                        val to = dropTarget(i, by.x, by.y, size.width + gap, size.height + gap)
-                                        dragged = null
-                                        if (to != i) swap(i, to)
-                                    },
-                                ) { change, amount -> change.consume(); by += amount }
-                            },
-                    ) { SlotCard(i, slots[i], rules, megaTypes, slots, { onOpen(i) }, { swap(i, it) }) }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val nameStyle = cardNameStyle(slots.mapNotNull { it.species?.name }, with(LocalDensity.current) { ((maxWidth - Rhythm.item * (COLUMNS - 1)) / COLUMNS - CARD_PAD * 2).roundToPx() })
+        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            slots.indices.chunked(COLUMNS).forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Max).zIndex(if (dragged in row) 1f else 0f), // the held card passes over the other row
+                    horizontalArrangement = Arrangement.spacedBy(Rhythm.item),
+                ) {
+                    row.forEach { i ->
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().zIndex(if (dragged == i) 1f else 0f)
+                                .graphicsLayer { if (dragged == i) { translationX = by.x; translationY = by.y } }
+                                .pointerInput(i, slots[i].species?.id) {
+                                    if (slots[i].species == null) return@pointerInput
+                                    val gap = Rhythm.item.toPx()
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { dragged = i; by = Offset.Zero; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                        onDragCancel = { dragged = null },
+                                        onDragEnd = {
+                                            val to = dropTarget(i, by.x, by.y, size.width + gap, size.height + gap)
+                                            dragged = null
+                                            if (to != i) swap(i, to)
+                                        },
+                                    ) { change, amount -> change.consume(); by += amount }
+                                },
+                        ) { SlotCard(i, slots[i], rules, megaTypes, nameStyle, { onOpen(i) }, { swap(i, it) }) }
+                    }
                 }
             }
         }
@@ -117,7 +144,7 @@ internal fun TeamCards(slots: List<SlotView>, rules: Rules, megaTypes: Map<Strin
 }
 
 @Composable
-private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<String, List<String>>, all: List<SlotView>, onOpen: () -> Unit, onMoveTo: (Int) -> Unit) {
+private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<String, List<String>>, nameStyle: TextStyle, onOpen: () -> Unit, onMoveTo: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val species = v.species
     val unfinished = isUnfinished(v.slot, rules)
@@ -127,13 +154,13 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
             contentDescription = words
             role = Role.Button
             onClick(if (species == null) "Pick a Pokémon" else "Edit") { onOpen(); true }
-            if (species != null) customActions = all.indices.filter { it != index }
+            if (species != null) customActions = (0 until TEAM_SIZE).filter { it != index }
                 .map { to -> CustomAccessibilityAction("Move to slot ${to + 1}") { onMoveTo(to); true } }
         },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = 6.dp)
+            Modifier.fillMaxWidth().padding(horizontal = CARD_PAD, vertical = 6.dp)
                 .align(if (species == null) Alignment.Center else Alignment.TopCenter), // a finished card's sprite lines up with its neighbours'
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -147,7 +174,7 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
                     v.slot.item?.let { ItemTile(it, megaTypes[it], size = 24.dp) }
                 }
                 // One line: names are single words, and a word never breaks.
-                Text(species.name, style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(species.name, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 if (unfinished) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.pokiColors.warning)
                     Text("To do", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)

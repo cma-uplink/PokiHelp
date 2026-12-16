@@ -31,6 +31,12 @@ class TeamPageLogicTest {
         assertEquals("Slot 3, Weavile, no item, unfinished", cardWords(2, "Weavile", null, true))
     }
 
+    @Test fun cardNamesStepDownToFontSizeOneAndNoFurther() {
+        assertEquals(listOf(1f), nameScales(1f))
+        assertEquals(listOf(1f), nameScales(0.85f)) // a small font is never made smaller
+        assertEquals(listOf(1f, 0.75f, 0.5f), nameScales(2f))
+    }
+
     @Test fun aCardDropsOnTheCellUnderIt() {
         assertEquals(0, dropTarget(0, 20f, 10f, cellW = 100f, cellH = 80f)) // hardly moved
         assertEquals(1, dropTarget(0, 60f, 0f, 100f, 80f))
