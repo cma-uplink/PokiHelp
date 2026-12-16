@@ -87,5 +87,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await publishMeta("tournaments.json", (old) => buildTournaments(pacer, champions, usage?.doubles ?? null, old, new Date(), seen),
     (f) => tournamentProblems(f, champions));
   // After tournaments.json is written, so nothing here can hold it back.
-  await publishMeta("team-lists.json", async (old) => buildTeamLists(seen, champions, old, new Date()), (f) => teamListProblems(f, champions));
+  await publishMeta("team-lists.json", async (old) => buildTeamLists(seen, champions, old, new Date()), (f, old) => teamListProblems(f, champions, old));
 }

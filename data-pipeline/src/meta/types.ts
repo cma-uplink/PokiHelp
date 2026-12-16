@@ -82,16 +82,19 @@ export interface TournamentFile {
 }
 
 /**
- * team-lists.json: every public team of the tournaments in tournaments.json, for counting only. A team is nine numbers:
- * six indexes into [species] (ascending), then wins, losses and ties. No names, ids, countries, links or placings, and
- * the teams are sorted by those numbers, so their order gives no placing away either.
+ * team-lists.json: for counting only, the team lists from the tournaments in tournaments.json (the biggest recent ones where
+ * at least four of the top eight showed a legal team). A team is nine numbers: six indexes into [species] (ascending), then
+ * wins, losses and ties. No names, ids, countries, links or placings, and nothing that ties a team to its tournament: all
+ * teams are one pool, sorted by those numbers.
  */
 export interface TeamListFile {
   schema: 1; version: number; generatedAt: string;
   label: string; source: string; sourceUrl: string;
-  regulation: string;     // of every tournament here; Doubles only
+  regulation: string;     // of every team here; Doubles only
+  from: string; to: string; // days of the first and last tournament
+  events: number;         // how many tournaments
   species: string[];      // team species ids, sorted
-  tournaments: { date: string; players: number; teams: number[][] }[]; // newest first
+  teams: number[][];
 }
 
 /** champions.json species and item ids. */

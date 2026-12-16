@@ -40,7 +40,7 @@ object MetaFixtures {
         val species = rows.flatMap { it.six }.distinct().sorted()
         val teams = rows.map { r -> r.six.map(species::indexOf).sorted() + listOf(r.wins, r.losses, r.ties) }
         return TeamListFile(1, version, "", "Limitless", "Limitless tournament results", "https://play.limitlesstcg.com/tournaments/completed?game=VGC",
-            regulation, species, listOf(TeamListEvent("2026-12-14", maxOf(rows.size, 16), teams)))
+            regulation, "2026-12-01", "2026-12-14", 3, species, teams)
     }
 
     fun tournamentFile(label: String = "Limitless", version: Long = 1, tournaments: List<Tournament> = listOf(tournament("a", 64, teams = listOf(team(1, "garchomp"))))) =

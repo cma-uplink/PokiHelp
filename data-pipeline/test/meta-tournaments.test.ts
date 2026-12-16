@@ -200,25 +200,26 @@ const event = (over: Partial<SeenEvent> = {}): SeenEvent => ({
     entry(null, rec(0, 2, 1), ["floette", "Floettite"], "pelipper", "garchomp", "metagross", "charizard", "raichu"),
   ], ...over,
 });
+const one = (date: string, w = 4): SeenEvent => event({ date, standings: [entry(1, rec(w, 1), ...SIX)] });
 const lists = (...events: SeenEvent[]) => buildTeamLists(events, champions, null, NOW);
-const read = (f: ReturnType<typeof lists>, i = 0) => f.tournaments[i].teams.map((t) => [t.slice(0, 6).map((x) => f.species[x]), ...t.slice(6)]);
+const read = (f: ReturnType<typeof lists>) => f.teams.map((t) => [t.slice(0, 6).map((x) => f.species[x]), ...t.slice(6)]);
 
-test("team lists: every player's six and record, dropped players too, in an order that says nothing about placing", () => {
-  const f = lists(event());
-  assert.equal(f.regulation, "Reg M-D");
-  assert.deepEqual([f.tournaments[0].date, f.tournaments[0].players], ["2026-12-14", 20]);
+test("team lists: one pool of sixes and records, dropped players too, that tells neither the event nor the placing", () => {
+  const events = [event(), one("2026-12-10"), one("2026-12-12", 9)];
+  const f = lists(...events);
+  assert.deepEqual([f.regulation, f.from, f.to, f.events], ["Reg M-D", "2026-12-10", "2026-12-14", 3]);
   assert.deepEqual(f.species, [...f.species].sort());
   assert.deepEqual(new Set(read(f).map((t) => JSON.stringify(t))), new Set([
-    [[...SIX].sort(), 7, 1, 0],
+    [[...SIX].sort(), 7, 1, 0], [[...SIX].sort(), 4, 1, 0], [[...SIX].sort(), 9, 1, 0],
     [["charizard", "floetteeternal", "garchomp", "indeedeef", "metagross", "pelipper"], 6, 2, 0],
     [["charizard", "floetteeternal", "garchomp", "metagross", "pelipper", "raichu"], 0, 2, 1],
   ].map((t) => JSON.stringify(t))));
-  const reversed = event();
-  reversed.standings.reverse();
-  assert.deepEqual(lists(reversed).tournaments, f.tournaments);
-  assert.deepEqual(Object.keys(f.tournaments[0]), ["date", "players", "teams"]);
-  assert.doesNotMatch(JSON.stringify(f), /someone|ZZ|"name"|placing|decklist/i);
-  assert.deepEqual(teamListProblems(f, champions), []);
+  // The same teams dealt to the events in another way, or placed in another order, give the same file.
+  const all = events.flatMap((e) => e.standings).reverse();
+  assert.deepEqual(lists({ ...events[0], standings: all.slice(0, 2) }, { ...events[1], standings: all.slice(2, 3) }, { ...events[2], standings: all.slice(3) }), f);
+  assert.deepEqual(Object.keys(f).sort(), ["events", "from", "generatedAt", "label", "regulation", "schema", "source", "sourceUrl", "species", "teams", "to", "version"]);
+  assert.doesNotMatch(JSON.stringify(f), /someone|ZZ|"name"|players|placing|decklist/i);
+  assert.deepEqual(teamListProblems(f, champions, null), []);
 });
 
 test("team lists leave out hidden, short, unknown and doubled teams, and rows without a record", () => {
@@ -231,8 +232,9 @@ test("team lists leave out hidden, short, unknown and doubled teams, and rows wi
     entry(6, rec(3, 2), ...SIX.slice(1), "charizard-mega-y"),
     entry(7, rec(3, 2), ...SIX.slice(1), "floette"), // no Floettite: not surely the Eternal Flower form
     entry(8, null, ...SIX),
-  ] }), event({ standings: [{ ...entry(1, rec(4, 1)), decklist: null }] }));
-  assert.equal(f.tournaments.length, 1); // an event that hides every list is left out
+  ] }), event({ date: "2026-12-01", standings: [{ ...entry(1, rec(4, 1)), decklist: null }] }), // hides every list
+    event({ date: "2026-12-02", players: 2 })); // three teams from two players: not to be trusted
+  assert.deepEqual([f.events, f.from, f.to], [1, "2026-12-14", "2026-12-14"]);
   assert.deepEqual(read(f), [[[...SIX].sort(), 5, 0, 0]]);
   assert.throws(() => lists(event({ standings: [] })), /No tournament published/);
 });
@@ -244,23 +246,40 @@ test("a Limitless id becomes the form a team holds", () => {
 });
 
 test("team list validation: shape, indexes, records, duplicates and any field that is not expected", () => {
-  const bad = (change: (f: any) => void) => { const f: any = structuredClone(lists(event())); change(f); return teamListProblems(f, champions); };
+  const good = lists(event(), one("2026-12-10"), one("2026-12-12"));
+  const bad = (change: (f: any) => void) => { const f: any = structuredClone(good); change(f); return teamListProblems(f, champions, null); };
   assert.deepEqual(bad(() => {}), []);
   for (const change of [
     (f: any) => { f.schema = 2; },
     (f: any) => { f.regulation = "M-D"; },
-    (f: any) => { f.tournaments = []; },
+    (f: any) => { f.teams = []; },
     (f: any) => { f.species[0] = "missingno"; },
     (f: any) => { f.species[0] = f.species[1]; },
-    (f: any) => { f.tournaments[0].date = "yesterday"; },
-    (f: any) => { f.tournaments[0].players = 2; }, // fewer players than teams
-    (f: any) => { f.tournaments[0].name = "Cup"; },
-    (f: any) => { f.tournaments[0].teams = []; },
-    (f: any) => { f.tournaments[0].teams[0][0] = 99; },
-    (f: any) => { f.tournaments[0].teams[0][1] = f.tournaments[0].teams[0][0]; },
-    (f: any) => { f.tournaments[0].teams[0][6] = -1; },
-    (f: any) => { f.tournaments[0].teams[0].push(1); }, // a tenth number could be a placing
+    (f: any) => { f.from = "yesterday"; },
+    (f: any) => { f.from = "2026-12-15"; }, // after the last one
+    (f: any) => { f.tournaments = []; },
+    (f: any) => { f.players = 60; },
+    (f: any) => { f.teams[0][0] = 99; },
+    (f: any) => { f.teams[0][1] = f.teams[0][0]; },
+    (f: any) => { f.teams[0][6] = -1; },
+    (f: any) => { f.teams[0].push(1); }, // a tenth number could be a placing
+    (f: any) => { f.teams.reverse(); }, // an order that could tell something
   ]) assert.notDeepEqual(bad(change), [], String(change));
+});
+
+test("a shrunken team list file is refused, so the old one stays", () => {
+  const days = (n: number, per = 1) => lists(...Array.from({ length: n }, (_, i) => event({ date: `2026-12-0${i + 1}`,
+    standings: Array.from({ length: per }, () => entry(1, rec(1, 1), ...SIX)) })));
+  const check = (f: ReturnType<typeof lists>, old: ReturnType<typeof lists> | null) => teamListProblems(f, champions, old);
+  assert.match(check(days(2), null).join(), /2 tournaments/); // under three, also the first time
+  assert.deepEqual(check(days(3), null), []);
+  assert.deepEqual(check(days(4), days(8)), []); // exactly half
+  assert.match(check(days(3), days(8)).join(), /3 tournaments, the old file has 8/);
+  assert.deepEqual(check(days(4, 5), days(4, 10)), []);
+  assert.match(check(days(4, 4), days(4, 10)).join(), /16 teams, the old file has 40/);
+  // A new regulation starts small; falling back to an older one is never an update.
+  assert.deepEqual(check({ ...days(3), regulation: "Reg M-E" }, days(8)), []);
+  assert.match(check(days(8), { ...days(3), regulation: "Reg M-E" }).join(), /older regulation/);
 });
 
 test("the team lists come from the tournaments.json downloads, with no extra request", async () => {
@@ -271,8 +290,8 @@ test("the team lists come from the tournaments.json downloads, with no extra req
   assert.deepEqual(seen.map((s) => [s.regulation, s.date, s.players]), [["Reg M-D", "2026-12-14", 39], ["Reg M-D", "2026-12-13", 24]]);
   const l = lists(...seen);
   assert.equal(l.regulation, f.regulation);
-  assert.equal(l.tournaments[0].teams.length, 9); // the dropped player and the misspelt ability count here
-  assert.deepEqual(teamListProblems(l, champions), []);
+  assert.equal(l.teams.length, 18); // 9 each: the dropped player and the misspelt ability count here
+  assert.deepEqual(teamListProblems(l, champions, null), ["only 2 tournaments"]);
 });
 
 test("a file that fails validation is not written, ends the job red and lets the next file through", async () => {
