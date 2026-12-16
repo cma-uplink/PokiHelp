@@ -62,6 +62,11 @@ class HomeLogicTest {
     @Test fun moreOfAKindFillsTheSecondLine() =
         assertEquals(listOf("No answer to Garchomp", "No answer to Incineroar"), attentionLines("t", 6, emptyList(), listOf(chomp, incin)).map { it.text })
 
+    @Test fun aFineLineOnlyClaimsTheThreatsItChecked() {
+        assertEquals(FINE, teamGlance(team("garchomp"), data, true, brain, listOf("garchomp")).fine)
+        assertEquals(FINE_UNCHECKED, teamGlance(team("garchomp"), data, true, brain, listOf("missingno")).fine)
+    }
+
     @Test fun aFineTeamHasNoneAndAnEmptyOneOnlySaysSo() {
         assertEquals(emptyList<Attention>(), attentionLines("t", 6, listOf(fire4), emptyList()))
         assertEquals(listOf("6 slots empty"), attentionLines("t", 0, listOf(rock3), listOf(chomp)).map { it.text })
@@ -92,6 +97,7 @@ class HomeLogicTest {
         assertEquals("Team 2 of 4: Team. Garchomp, Incineroar. 4 slots empty.", teamCardSpoken(home, 1, 4, glance))
         assertEquals("Team. Garchomp, Incineroar.", teamCardSpoken(home, 0, 1, null))
         assertEquals("2 of 6 Pokémon", teamSubline(home, glance))
+        assertEquals("Team. Garchomp, Incineroar. $FINE.", teamCardSpoken(home, 0, 1, TeamGlance(null, emptyList())))
     }
 
     // --- Pick up

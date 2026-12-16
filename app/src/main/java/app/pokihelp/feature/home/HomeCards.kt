@@ -1,6 +1,8 @@
 package app.pokihelp.feature.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,6 +73,7 @@ import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -175,7 +178,7 @@ fun teamCardSpoken(team: HomeTeam, at: Int, of: Int, glance: TeamGlance?): Strin
     if (of > 1) "Team ${at + 1} of $of: ${team.item.name}" else team.item.name,
     glance?.grade?.spoken,
     team.item.members.filter { it.spriteId != null }.joinToString { it.name }.ifEmpty { null },
-).plus(glance?.attention.orEmpty().map { it.text }).joinToString(". ") + "."
+).plus(glance?.let { g -> g.attention.map { it.text }.ifEmpty { listOf(g.fine) } }.orEmpty()).joinToString(". ") + "."
 
 /** Under the name: the grade, or how much of the team is there. */
 fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
@@ -184,8 +187,8 @@ fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
 }
 
 /**
- * Your team: one card per page, edited last first, at most [MAX_HOME_TEAMS], then a page with the rest. Every page has the same
- * four parts in the same heights, so paging and late numbers never move what is below.
+ * Your team: one card per page, edited last first, at most [MAX_HOME_TEAMS], then a page with the rest. A page is as
+ * tall as its lines; going from one to two eases the height (at once under reduced motion).
  */
 @Composable
 fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen: (String) -> Unit, pad: Dp) {
@@ -198,7 +201,9 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
     fun go(page: Int) = scope.launch { if (reduced) pager.scrollToPage(page) else pager.animateScrollToPage(page) }
     val fling = if (reduced) PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap()) else PagerDefaults.flingBehavior(pager)
     HorizontalPager(
-        pager, contentPadding = PaddingValues(horizontal = pad), pageSpacing = pad, flingBehavior = fling,
+        pager, if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2)),
+        // The bottom room is for the card's slab, which the easing would clip.
+        contentPadding = PaddingValues(start = pad, end = pad, bottom = 4.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
         key = { i -> shown.getOrNull(i)?.id ?: "all" },
     ) { i ->
         val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) }
@@ -243,13 +248,14 @@ private fun TeamPage(
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = 6.dp
-            val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(48.dp)
-            Row(Modifier.height(slot), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(72.dp)
+            // Six reach both edges of the card.
+            Row(Modifier.fillMaxWidth().height(slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
                 members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
             }
         }
     }
-    Column(Modifier.fillMaxWidth().heightIn(min = LINE * MAX_ATTENTION), verticalArrangement = Arrangement.Center, content = lines)
+    Column(Modifier.fillMaxWidth(), content = lines)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.item), content = buttons)
 }
 
@@ -274,9 +280,9 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
             glance == null -> repeat(MAX_ATTENTION) { i ->
                 Box(Modifier.height(LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
             }
-            glance.attention.isEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.check, null)
-                Text("Nothing to fix right now", style = MaterialTheme.pokiType.body)
+                Text(glance.fine, style = MaterialTheme.pokiType.body)
             }
             else -> glance.attention.forEach { a -> LinkLine(a.text, PixelIcons.warn) { onOpen(a.route) } }
         }
@@ -376,7 +382,7 @@ private const val TOOLS_PER_ROW = 3
 /** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */
 private val TOOL_SIDE = 6.dp
 
-/** The tiles, all one size: the full labels when every one fits its tile on one line, else the short ones, a step smaller if it must be. */
+/** The tiles, all one size: the full labels when every one fits its tile on one line, else the short ones; a step smaller if it must be. */
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) {
     val t = MaterialTheme.pokiType
@@ -387,7 +393,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
         val (useShort, style) = remember(tools, t, roomPx, density, measurer) {
             fun fits(short: Boolean, st: TextStyle) = tools.all { measurer.measure(if (short) it.short else it.label, st, softWrap = false, maxLines = 1).size.width <= roomPx }
             val steps = listOf(t.label, t.label.scaledBy(12 / LabelSp), t.label.scaledBy(11 / LabelSp))
-            if (fits(false, steps[0])) false to steps[0] else true to (steps.firstOrNull { fits(true, it) } ?: steps.last())
+            steps.take(2).firstOrNull { fits(false, it) }?.let { false to it } ?: (true to (steps.firstOrNull { fits(true, it) } ?: steps.last()))
         }
         Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             tools.chunked(TOOLS_PER_ROW).forEach { row ->
@@ -424,7 +430,7 @@ fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: 
     if (meta.movers.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
         val style = usageRowStyle(maxWidth.value, LocalDensity.current.fontScale)
         val top = meta.movers.maxOf { it.mon.usage }
-        Column { meta.movers.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }) } }
+        Column { meta.movers.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = false) } }
     }
     meta.winner?.let { (t, team) ->
         if (meta.movers.isNotEmpty()) DashedDivider()

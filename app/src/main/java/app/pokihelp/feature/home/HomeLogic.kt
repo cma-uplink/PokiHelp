@@ -49,8 +49,11 @@ fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = te
 /** Something on a team to look at, and the [route] of the screen that fixes it. */
 data class Attention(val text: String, val route: String)
 
-/** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. */
-data class TeamGlance(val grade: GradeView?, val attention: List<Attention>)
+/** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
+data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE)
+
+const val FINE = "No open weakness, answers all top threats"
+const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
 
 /**
  * At most [MAX_ATTENTION] lines, worst first: a type half the team or more is weak to, the most used Pokémon nobody beats,
@@ -71,10 +74,10 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 /** The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. CPU work: not for the main thread. */
 fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}): TeamGlance {
     val filled = team.slots.count { it.speciesId in data.speciesById }
-    val unanswered = if (filled == 0) emptyList() else threatIds.mapNotNull(data.speciesById::get).take(MAX_META_THREATS)
-        .filter { t -> checkCancel(); findCounters(data, team.slots, t, doubles, checkCancel).none { it.matchup == Matchup.WINS } }
-    val grade = try { gradeView(brain.score(team.slots)) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-    return TeamGlance(grade, attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered))
+    val threats = threatIds.mapNotNull(data.speciesById::get).take(MAX_META_THREATS)
+    val unanswered = if (filled == 0) emptyList() else threats.filter { t -> checkCancel(); findCounters(data, team.slots, t, doubles, checkCancel).none { it.matchup == Matchup.WINS } }
+    val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE)
 }
 
 enum class PickUpKind { BATTLE, CALC, POKEMON }
