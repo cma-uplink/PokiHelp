@@ -30,6 +30,9 @@ data class UsageMon(
     val otherSpreads: Double = 0.0,    // share not in [spreads]
 )
 
+/** An item, ability or move across the whole format. [pct] is the share of all Pokémon on teams that run it, 0..1 (moves sum to about 4). */
+@Serializable data class OverallShare(val id: String, val pct: Double)
+
 @Serializable
 data class UsageFormat(
     val format: String,        // "gen9championsvgc2026regmc"
@@ -40,6 +43,10 @@ data class UsageFormat(
     val months: List<String>,  // trend months, oldest first, newest == month
     val regChanges: List<String> = emptyList(), // months whose regulation differs from the month before
     val pokemon: List<UsageMon>,
+    // Most used first, from the full stats (Pokémon under the list's cut included). Empty in files from before Release K.
+    val itemUsage: List<OverallShare> = emptyList(), // "no item" is left out
+    val abilityUsage: List<OverallShare> = emptyList(),
+    val moveUsage: List<OverallShare> = emptyList(),
 )
 
 @Serializable
@@ -107,6 +114,7 @@ fun usageProblems(f: UsageFile): List<String> {
     if (formats.isEmpty()) p += "no format"
     formats.forEach { fmt ->
         if (fmt.pokemon.isEmpty()) p += "${fmt.format}: no Pokémon"
+        if ((fmt.itemUsage + fmt.abilityUsage + fmt.moveUsage).any { !it.pct.isShare() }) p += "${fmt.format}: an overall share outside 0..1"
         fmt.pokemon.forEach { m ->
             val shares = listOfNotNull(m.usage, m.prevUsage, m.lead, m.otherItems, m.otherSpreads) + m.trend.filterNotNull() +
                 (m.abilities + m.items + m.moves + m.teammates).map { it.p } + m.spreads.map { it.p }

@@ -8,7 +8,10 @@ import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.tournament
 import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.data.meta.LegalIds
+import app.pokihelp.core.data.meta.MetaFixtures
 import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.feature.meta.trendPoints
@@ -144,6 +147,17 @@ class DetailLogicTest {
         assertEquals(listOf("Incineroar"), e.teammates.map { it.label })
         assertEquals("Rank 3 on the ladder · last month 16.0% · lead share 5.0%", usageSummary(e))
         assertEquals(listOf(0.12, 0.187), trendPoints(e.trend))
+    }
+
+    /** A regulation removed an item the old usage file still names: shown by its recorded name and marked, never put on a set. */
+    @Test fun usageViewNamesAnItemARegulationRemoved() {
+        val regs = MetaFixtures.regulationFile().let { f ->
+            f.copy(names = mapOf("oldorb" to "Old Orb"), regulations = f.regulations.map { it.copy(removed = LegalIds(items = listOf("oldorb"))) })
+        }
+        val m = chompUsage.copy(items = listOf(Share("oldorb", 0.7)) + chompUsage.items)
+        val e = usageView(DetailMeta(true, usageFile(doubles = format(m)), null, regs), sp("garchomp"), data)!!.entry!!
+        assertEquals(listOf("Old Orb (removed)", "Life Orb", "No item"), e.items.map { it.label }) // ids unknown everywhere are still skipped
+        assertEquals("lifeorb", topSet(m, data)!!.item)
     }
 
     @Test fun usageViewSaysWhenThePokemonOrFormatHasNoNumbers() {

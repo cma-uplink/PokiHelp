@@ -11,6 +11,10 @@ class MetaAssetsTest {
     private val data = RealData.data
     private val usage = parseUsageFile(File("src/main/assets/meta/usage.json").readText())
     private val tours = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+    private val regs = parseRegulationFile(File("src/main/assets/meta/regulations.json").readText())
+    /** A species or item in the data, or one a regulation removed: the old usage file names it until the next refresh. */
+    private fun species(id: String) = id in data.speciesById || regs.recordedName(id) != null
+    private fun item(id: String) = id in data.itemsById || regs.recordedName(id) != null
 
     @Test fun filesDecodeWithoutProblems() {
         assertEquals(emptyList<String>(), usageProblems(usage))
@@ -19,13 +23,59 @@ class MetaAssetsTest {
 
     @Test fun everyUsageIdIsInTheData() {
         listOfNotNull(usage.doubles, usage.singles).flatMap { it.pokemon }.forEach { m ->
-            assertTrue(m.id, m.id in data.speciesById)
-            m.base?.let { assertTrue(it, it in data.speciesById) }
-            m.items.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.itemsById) }
+            assertTrue(m.id, species(m.id))
+            m.base?.let { assertTrue(it, species(it)) }
+            m.items.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, item(it.id)) }
             m.abilities.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
             m.moves.filter { it.id.isNotEmpty() }.forEach { assertTrue(it.id, it.id in data.movesById) }
-            m.teammates.forEach { assertTrue(it.id, it.id in data.speciesById) }
+            m.teammates.forEach { assertTrue(it.id, species(it.id)) }
         }
+    }
+
+    @Test fun everyOverallUsageIdIsInTheData() {
+        listOfNotNull(usage.doubles, usage.singles).forEach { f ->
+            assertTrue(f.itemUsage.isNotEmpty() && f.abilityUsage.isNotEmpty() && f.moveUsage.isNotEmpty())
+            f.itemUsage.forEach { assertTrue(it.id, item(it.id)) }
+            f.abilityUsage.forEach { assertTrue(it.id, it.id in data.abilitiesById) }
+            f.moveUsage.forEach { assertTrue(it.id, it.id in data.movesById) }
+        }
+    }
+
+    @Test fun regulationsDecodeAndTheNewestListIsInTheData() {
+        val f = parseRegulationFile(File("src/main/assets/meta/regulations.json").readText())
+        assertEquals(emptyList<String>(), regulationProblems(f))
+        assertEquals(data.regulation, f.regulations.last().name)
+        f.regulations.last().legal.let { l ->
+            l.species.forEach { assertTrue(it, it in data.speciesById) }
+            l.items.forEach { assertTrue(it, it in data.itemsById) }
+        }
+        // Older lists may hold ids a later regulation removed from the data: those come with their recorded name.
+        f.regulations.forEach { r ->
+            r.legal.species.forEach { assertTrue(it, it in data.speciesById || it in f.names) }
+            r.legal.items.forEach { assertTrue(it, it in data.itemsById || it in f.names) }
+        }
+    }
+
+    @Test fun effectsDecodeAndEveryIdIsInTheData() {
+        val f = parseEffectFile(File("src/main/assets/meta/effects.json").readText())
+        assertEquals(emptyList<String>(), effectProblems(f))
+        assertEquals(EffectKind.entries.toSet(), f.effects.map { it.kind }.toSet())
+        f.effects.forEach { e ->
+            assertTrue(e.id, e.causes != EffectLinks())
+            listOf(e.causes, e.blocks).forEach { l ->
+                l.moves.forEach { assertTrue(it, it in data.movesById) }
+                l.abilities.forEach { assertTrue(it, it in data.abilitiesById) }
+                l.items.forEach { assertTrue(it, it in data.itemsById) }
+            }
+        }
+    }
+
+    @Test fun teamListsDecodeAndEveryIdIsATeamSpecies() {
+        val f = parseTeamListFile(File("src/main/assets/meta/team-lists.json").readText())
+        assertEquals(emptyList<String>(), teamListProblems(f))
+        val roster = app.pokihelp.feature.teams.teamRoster(data).map { it.id }.toSet()
+        f.species.forEach { assertTrue(it, it in roster) }
+        assertTrue(f.tournaments.sumOf { it.teams.size } > 0)
     }
 
     @Test fun everyTournamentSlotIdIsInTheData() {

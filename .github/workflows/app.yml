@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+      # The published files in data/. Only here: a refresh job must be able to run, and repair them, when they don't pass.
+      - run: npm run test:data
   android:
     runs-on: ubuntu-latest
     steps:

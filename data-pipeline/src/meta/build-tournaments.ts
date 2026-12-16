@@ -5,13 +5,17 @@ import type { GameData } from "../types.ts";
 import { httpGet, sleep } from "./http.ts";
 import { API, LimitlessError, MAX_PAGES, PAGE_SIZE, Pacer, lastPage, pickTournaments, teamSlots, type LimitlessTournament, type Standing } from "./limitless.ts";
 import { letterOf, regulationName } from "./smogon.ts";
+import { buildTeamLists, teamListProblems } from "./team-lists.ts";
 import type { Tournament, TournamentFile, UsageFile, UsageFormat } from "./types.ts";
 import { publishMeta, repoPath, tournamentProblems } from "./validate-meta.ts";
 
 const MIN_TEAMS = 4;
 
-/** Builds tournaments.json from Limitless (spec 7.3). Stores no player names or ids: only placing, record and the team. */
-export async function buildTournaments(pacer: Pacer, champions: GameData, usage: UsageFormat | null, oldVersion: number | null, now: Date): Promise<TournamentFile> {
+/** A tournament that made it into tournaments.json, with the standings as downloaded (they hold player names: never write them). */
+export interface SeenEvent { regulation: string; date: string; players: number; standings: Standing[] }
+
+/** Builds tournaments.json from Limitless (spec 7.3). Stores no player names or ids: only placing, record and the team. [seen] collects the full standings for team-lists.json. */
+export async function buildTournaments(pacer: Pacer, champions: GameData, usage: UsageFormat | null, oldVersion: number | null, now: Date, seen: SeenEvent[] = []): Promise<TournamentFile> {
   const letter = letterOf(champions.regulation);
   if (!letter) throw new Error(`No M-letter in regulation "${champions.regulation}"`);
   const list: LimitlessTournament[] = [];
@@ -55,6 +59,7 @@ export async function buildTournaments(pacer: Pacer, champions: GameData, usage:
         bestOf: details.phases?.at(-1)?.mode === "BO3" ? 3 : 1,
         teams,
       });
+      seen.push({ regulation: regulationName(l), date: t.date.slice(0, 10), players: t.players, standings });
     }
     console.log(`${regulationName(l)}: ${tournaments.length} tournaments, ${dropped} teams dropped as not legal, ${pacer.calls} calls`);
     if (!tournaments.length) continue;
@@ -78,6 +83,9 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const usagePath = repoPath("data/usage.json");
   const usage: UsageFile | null = existsSync(usagePath) ? JSON.parse(readFileSync(usagePath, "utf8")) : null;
   const pacer = new Pacer((u) => httpGet(u), sleep, Date.now);
-  await publishMeta("tournaments.json", (old) => buildTournaments(pacer, champions, usage?.doubles ?? null, old, new Date()),
+  const seen: SeenEvent[] = [];
+  await publishMeta("tournaments.json", (old) => buildTournaments(pacer, champions, usage?.doubles ?? null, old, new Date(), seen),
     (f) => tournamentProblems(f, champions));
+  // After tournaments.json is written, so nothing here can hold it back.
+  await publishMeta("team-lists.json", async (old) => buildTeamLists(seen, champions, old, new Date()), (f) => teamListProblems(f, champions));
 }

@@ -1,5 +1,5 @@
 import type { GameData } from "../types.ts";
-import type { Share, SpreadShare, UsageFormat, UsageMon } from "./types.ts";
+import type { OverallShare, Share, SpreadShare, UsageFormat, UsageMon } from "./types.ts";
 
 export const CUTOFF = 1630;
 export const MIN_USAGE = 0.005;
@@ -84,6 +84,22 @@ function top(weights: Record<string, number>, total: number, n: number, map: (k:
   return out;
 }
 
+/**
+ * Every [known] id with its share of all Pokémon on teams, most used first: each chaos entry counts by its usage, the
+ * long tail under MIN_USAGE included. "No item" and shares that round to 0 are left out, so items sum to a bit under 1.
+ */
+export function overall(chaos: Chaos, field: "Items" | "Abilities" | "Moves", known: Set<string>): OverallShare[] {
+  const sums: Record<string, number> = {};
+  let all = 0;
+  for (const e of Object.values(chaos.data)) {
+    const total = Object.values(e.Abilities).reduce((a, b) => a + b, 0);
+    if (!total) continue;
+    all += e.usage;
+    for (const [id, w] of Object.entries(e[field])) if (known.has(id)) sums[id] = (sums[id] ?? 0) + (e.usage * w) / total;
+  }
+  return Object.entries(sums).sort(byWeight).map(([id, w]) => ({ id, pct: Math.round((w / all) * 1e5) / 1e5 })).filter((s) => s.pct > 0);
+}
+
 const rest = (shares: { p: number }[]) => Math.max(0, round4(1 - shares.reduce((a, s) => a + s.p, 0)));
 
 /** Known species ids of a table in rank order, with their usage. */
@@ -151,6 +167,9 @@ export function buildFormat(inp: FormatInput): { format: UsageFormat; dropped: s
       months,
       regChanges: months.filter((_, i) => i > 0 && letters[i] !== letters[i - 1]),
       pokemon,
+      itemUsage: overall(inp.chaos, "Items", items),
+      abilityUsage: overall(inp.chaos, "Abilities", abilities),
+      moveUsage: overall(inp.chaos, "Moves", moves),
     },
     dropped,
   };
