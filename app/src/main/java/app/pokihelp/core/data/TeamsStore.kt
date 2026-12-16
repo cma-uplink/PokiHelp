@@ -50,7 +50,7 @@ val Context.teamsDataStore: DataStore<Prefs> by preferencesDataStore(name = "tea
 data class TeamsState(val teams: List<Team>, val unreadable: Int = 0, val error: Boolean = false)
 
 /** Saved teams as one JSON array in DataStore (spec: no Room). Each team decodes on its own, so one bad entry hides only itself. */
-class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null) {
+class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: kotlin.coroutines.CoroutineContext = Dispatchers.Default) {
     private val key = stringPreferencesKey("teams_json")
     // Own Json: defaults are written so a later change of a default never changes what a saved team means.
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -62,7 +62,7 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
         // Never a ReplaceFileCorruptionHandler: it would wipe every team. A read failure shows the error state instead.
         .catch { if (it is IOException) emit(TeamsState(emptyList(), error = true)) else throw it }
         .let { file?.rereading(it) ?: it }
-        .flowOn(Dispatchers.Default) // every team decodes per change: off the main thread
+        .flowOn(io) // every team decodes per change: off the main thread
 
     /**
      * Applies [change] to the readable teams and saves; unreadable entries are written back as they were, after the
@@ -71,7 +71,7 @@ class TeamsStore(private val store: DataStore<Prefs>, private val file: StoreFil
     suspend fun update(change: (List<Team>) -> List<Team>): Boolean {
         var saved = false
         try {
-            store.editFully { p ->
+            store.editFully(io) { p ->
                 val now = decode(p[key]) ?: return@editFully // never overwrite a list we failed to read
                 val out = change(now.teams).map { json.encodeToJsonElement(Team.serializer(), it) } + now.raw
                 p[key] = json.encodeToString(JsonArray.serializer(), JsonArray(out))

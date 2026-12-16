@@ -77,7 +77,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
         OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
-        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen PokiHelp, then try again.")
+        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen 14bit Arena, then try again.")
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
     }
 }

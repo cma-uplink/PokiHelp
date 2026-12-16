@@ -116,7 +116,7 @@ fun TeamsScreen(
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
-            "Your saved teams are kept and were not changed. Close and reopen PokiHelp, or update it, then try again.", modifier,
+            "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, or update it, then try again.", modifier,
         ) { DamagedTeamsActions(backup, vm::startFresh) }
         return
     }

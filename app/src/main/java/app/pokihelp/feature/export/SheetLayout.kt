@@ -48,7 +48,7 @@ object SheetSpec {
     const val SPRITE = 64f
     const val LABEL_W = 44f
     const val SPEED_W = 150f
-    const val FOOTER = "Made with PokiHelp"
+    const val FOOTER = "Made with 14bit Arena"
 }
 
 private class PageBuilder(val measure: SheetMeasure) {
