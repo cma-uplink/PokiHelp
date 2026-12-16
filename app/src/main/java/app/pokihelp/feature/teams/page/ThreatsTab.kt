@@ -35,7 +35,7 @@ import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.tracker.widestDp
 
-private const val ANSWER_RULE = "An answer wins one on one, and only hits with the HP it has left when it moves second. Tap a row for every move."
+private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for all moves."
 
 /** Each foe with how many of the team beat it and the duel of the one that does best. A row opens Damage for that pair. [updating]: newer rows are on their way. */
 @Composable
@@ -46,10 +46,11 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow
         part.rows.isEmpty() -> Text("There is nobody to check against yet. Pick a team above.", style = t.body)
         else -> {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(if (part.unanswered == 0) PixelIcons.check else PixelIcons.warn, null)
+                PixelIcon(if (part.safe) PixelIcons.check else PixelIcons.warn, null)
                 Text(threatHeadline(part), Modifier.weight(1f).semantics { heading() }, style = t.cardTitle)
                 UpdatingText(updating)
             }
+            onlyAnswer(part)?.let { Text(it, style = t.body) }
             Text(ANSWER_RULE, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             part.rows.forEach { row ->
                 DashedDivider()
@@ -69,8 +70,12 @@ internal fun hitNote(h: Hit, hp: Int): String? = h.catch ?: when (hp) { 100 -> n
 internal fun threatSpoken(r: ThreatRow): String {
     val b = r.best
     fun words(h: Hit?, hp: Int, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp)?.let { n -> ", $n" }.orEmpty() } ?: none
-    return "${r.species.name}. ${threatLabel(r)}. Your best, ${b.species.name}: ${words(b.mine, b.mineHp, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, "no attack")}."
+    return "${r.species.name}. ${threatLabel(r)}. Your best, ${b.species.name}: ${words(b.mine, b.mineHp, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, "no attack")}." +
+        b.needs?.let { " ${needsWords(it)}" }.orEmpty()
 }
+
+/** Under a row whose win depends on it; one of the two brings it, never a teammate. */
+private fun needsWords(needs: String) = "Only in $needs, which one of the two brings."
 
 @Composable
 private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
@@ -95,6 +100,7 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
         val b = r.best
         HitLine("You", b.species.name, b.mine, b.mineHp, "no attack it can use")
         HitLine("Foe", null, b.theirs, b.theirsHp, "no attack")
+        b.needs?.let { Text(needsWords(it), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

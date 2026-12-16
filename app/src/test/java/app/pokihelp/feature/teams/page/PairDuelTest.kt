@@ -57,6 +57,60 @@ class PairDuelTest {
         assertEquals(Matchup.LOSES, j.bout.matchup)
     }
 
+    /**
+     * Quiet Torkoal with Charcoal, Doubles, its own sun, after Close Combat (85 to 102 of 177 HP, 47% left).
+     * Eruption: 150 x 83 / 177 = 70 power, Charcoal 84; 22 x 84 x 150 / 100 / 50 + 2 = 57, spread 43, sun 64, STAB: 81 to 96.
+     * Heat Wave: 95 power, Charcoal 114; 77, spread 58, sun 87, STAB: 109 to 130. From full HP Eruption does more, here Heat Wave does.
+     */
+    @Test fun theBestHitIsTheBestOneAtTheHpLeft() {
+        val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "eruption", "heatwave", item = "charcoal")
+        val j = judge(torkoal, sneasler)
+        assertEquals("heatwave", j.mine!!.move.id)
+        assertEquals(109 to 130, j.mine!!.damage.min to j.mine!!.damage.max)
+        assertEquals(100, j.mineHp) // its own HP doesn't change Heat Wave, so the row names none
+        assertEquals(2 to 2, j.bout.mine!!.turns to j.bout.theirs!!.turns)
+        assertEquals(Matchup.LOSES, j.bout.matchup) // as many turns, and Sneasler is faster
+        val alone = judge(torkoal.copy(moves = listOf("eruption", null, null, null)), sneasler)
+        assertEquals(81 to 96, alone.mine!!.damage.min to alone.mine!!.damage.max)
+        assertEquals(47, alone.mineHp)
+        val line = damagePart(AnalysisInput(data, emptySet(), listOf(torkoal), true, null, Foes.Team("Rival", listOf(sneasler)))) {}.duel!!.deals.first()
+        assertEquals("eruption", line.hit.move.id) // the list is from full HP, with the weakened numbers beside it
+        assertEquals(81 to 96, line.hurt!!.damage.min to line.hurt!!.damage.max)
+    }
+
+    /** Only the pair's own weather counts. Chlorophyll Venusaur gets nothing from a Torkoal beside it. */
+    @Test fun aTeammatesSunNeverCountsAndAWinThatNeedsWeatherSaysSo() {
+        val venusaur = slot("venusaur", "chlorophyll", Nature.MODEST, fast.copy(atk = 0, spa = 32), "solarbeam", "sludgebomb")
+        val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "eruption")
+        val foes = Foes.Team("Rival", listOf(garchomp))
+        fun row(team: List<TeamSlot>) = damagePart(AnalysisInput(data, emptySet(), team, true, null, foes)) {}.duel!!
+        assertEquals(Weather.NONE, row(listOf(venusaur, torkoal)).field.weather)
+        assertEquals(CHARGES_FIRST, row(listOf(venusaur, torkoal)).deals.first { it.hit.move.id == "solarbeam" }.hit.catch)
+        // [needs] says what two fresh duels say: won in the sun, not won without it.
+        val all = listOf("kingambit", "rillaboom", "sinistcha", "milotic", "gholdengo", "archaludon", "farigiraf").map { slot(it, data.speciesById.getValue(it).abilities.slot0, Nature.HARDY, Stats(32, 0, 0, 0, 0, 0), "tackle") }
+        all.forEach { foe ->
+            val (x, y) = threatOf(data, torkoal)!! to threatOf(data, foe)!!
+            val j = judge(torkoal, foe)
+            val dry = duelJudge.judge(data, x, y, broughtField(data, x.side, y.side, true).copy(weather = Weather.NONE, terrain = app.pokihelp.core.domain.damage.Terrain.NONE)).matchup
+            assertEquals(j.bout.matchup == Matchup.WINS && dry != Matchup.WINS, j.needs != null)
+        }
+    }
+
+    @Test fun theHeadlineCountsThinAnswersAndNamesWhoTheyHangOn() {
+        fun row(answers: Int, slot: Int, id: String = "garchomp") = ThreatRow("x", data.speciesById.getValue("sneasler"), answers, Duelist(slot, data.speciesById.getValue(id), null, 100, null, 100, Order.FIRST, Matchup.WINS))
+        fun part(vararg r: ThreatRow) = ThreatsPart(Foes.Top(emptyList()), true, r.toList())
+        val thin = part(row(1, 0), row(1, 0), row(1, 0), row(1, 1, "kingambit"), row(2, 0))
+        assertEquals("All 5 answered, 4 by only one Pokémon", threatHeadline(thin))
+        assertEquals("Garchomp is your only answer to 3 of them.", onlyAnswer(thin))
+        assertEquals(false, thin.safe)
+        val good = part(row(2, 0), row(3, 0), row(2, 1), row(1, 0))
+        assertTrue(good.safe)
+        assertNull(onlyAnswer(good))
+        assertEquals("All 2 answered", threatHeadline(part(row(2, 0), row(2, 0))))
+        assertEquals("1 of 3 has no answer, 1 only one", threatHeadline(part(row(0, 0), row(1, 0), row(2, 0))))
+        assertEquals("2 of 2 have no answer", threatHeadline(part(row(0, 0), row(0, 0))))
+    }
+
     /** Gengar is faster and Focus Blast (x4) ends Kingambit. Kowtow Cleave hits harder, but only Sucker Punch gets there first. */
     @Test fun aPriorityMoveThatKnocksOutBeatsTheStrongerSlowOne() {
         val kingambit = slot("kingambit", "defiant", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), "kowtowcleave", "suckerpunch")

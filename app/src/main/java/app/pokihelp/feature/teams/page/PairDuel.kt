@@ -4,12 +4,15 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.RECHARGE_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PINCH
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.pro.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.pro.live.meanDamage
 import app.pokihelp.core.domain.pro.priorityOf
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.abilityOf
+import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
@@ -58,8 +61,13 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         private val atFull = turnsOf(hit)
         private val hpMatters = hit.move.id in USER_HP_MOVES || PINCH[from.ability] == hit.move.type || from.ability == "defeatist"
 
-        fun turns(hp: Int): Int? = if (hp !in 1..99 || !hpMatters) atFull
-            else turnsOf(moveHit(data, from.side.copy(hpPercent = hp), hit.move.id, to.side, field))
+        private val weakened = HashMap<Int, Hit>()
+
+        /** This attack when its user has [hp] percent left. */
+        fun at(hp: Int): Hit = if (hp !in 1..99 || !hpMatters) hit
+            else weakened.getOrPut(hp) { moveHit(data, from.side.copy(hpPercent = hp), hit.move.id, to.side, field) }
+
+        fun turns(hp: Int): Int? = if (hp !in 1..99 || !hpMatters) atFull else turnsOf(at(hp))
     }
 
     private inner class Fighter(threat: Threat) {
@@ -91,13 +99,22 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
         }
     }
 
+    /** The attack with the best (lowest) [outcome]; among equals the one that does most at the HP its user has left when [against] goes first. */
+    private fun <T : Comparable<T>> strongest(swings: List<Swing>, against: Swing?, mine: Boolean, outcome: (Swing) -> T): Swing? {
+        val best = swings.minOfOrNull(outcome) ?: return null
+        fun hp(s: Swing): Int {
+            val second = if (mine) order(s, against) == Order.LAST else order(against, s) == Order.FIRST
+            return if (second) against?.leaves ?: 100 else 100
+        }
+        return swings.filter { outcome(it) == best }.minWithOrNull { p, q -> STRONGEST.compare(p.at(hp(p)), q.at(hp(q))) }
+    }
+
     fun bout(): Bout {
         val (mine, theirs) = hits(a, b) to hits(b, a)
         val ours = mine.map { Swing(it, a, b, theirs.isNotEmpty()) }
         val others = theirs.map { Swing(it, b, a, mine.isNotEmpty()) }
-        // minBy and maxBy keep the first of equals: the strongest one.
-        val x = ours.minByOrNull { s -> others.maxOfOrNull { result(s, it) } ?: result(s, null) }
-        val y = others.maxByOrNull { result(x, it) }
+        val x = strongest(ours, others.firstOrNull(), mine = true) { s -> others.maxOfOrNull { result(s, it) } ?: result(s, null) }
+        val y = strongest(others, x, mine = false) { s -> Matchup.entries.last().ordinal - result(x, s).ordinal }
         val o = order(x, y)
         fun blow(s: Swing, hp: Int) = Blow(s.hit.move.id, hp, s.turns(hp))
         return Bout(
@@ -109,13 +126,22 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
 
 /**
  * [bout] with both moves' numbers, each at the HP its user has when it acts (at full HP when it falls first). [mineHp], [theirsHp]:
- * that HP when it changes the attack, 0 when its user falls first, else 100. Worked out when asked: a list shows one pair of six.
+ * that HP when it changes the attack, 0 when its user falls first, else 100. [needs]: the weather or terrain a win depends on
+ * ("Sun"), which one of these two brings itself; a teammate's never counts. Worked out when asked: a list shows one pair of six.
  */
-class Judged(val bout: Bout, private val data: GameData, private val me: Side, private val foe: Side, private val field: Field) {
+class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field) {
+    private val me get() = mineAs.side
+    private val foe get() = foeAs.side
     val mine: Hit? by lazy { hit(bout.mine, me, foe) }
     val theirs: Hit? by lazy { hit(bout.theirs, foe, me) }
     val mineHp: Int by lazy { shownHp(bout.mine, mine, me, foe) }
     val theirsHp: Int by lazy { shownHp(bout.theirs, theirs, foe, me) }
+
+    val needs: String? by lazy {
+        val plain = field.copy(weather = Weather.NONE, terrain = Terrain.NONE)
+        if (bout.matchup != Matchup.WINS || plain == field || duelJudge.judge(data, mineAs, foeAs, plain).matchup == Matchup.WINS) null
+        else listOfNotNull(field.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), field.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString(" and ")
+    }
 
     private fun hit(b: Blow?, from: Side, to: Side) = b?.let { moveHit(data, from.copy(hpPercent = if (it.hp == 0) 100 else it.hp), it.moveId, to, field) }
     private fun shownHp(b: Blow?, h: Hit?, from: Side, to: Side): Int =
@@ -124,4 +150,4 @@ class Judged(val bout: Bout, private val data: GameData, private val me: Side, p
 }
 
 fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field): Judged =
-    Judged(duelJudge.judge(data, mine, theirs, field), data, mine.side, theirs.side, field)
+    Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field)
