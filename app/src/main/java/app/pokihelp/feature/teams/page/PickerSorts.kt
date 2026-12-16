@@ -23,6 +23,7 @@ import app.pokihelp.core.domain.isDirect
 import app.pokihelp.core.domain.matchSpecies
 import app.pokihelp.feature.teams.brainui.gainText
 import java.util.Locale
+import kotlin.math.sqrt
 
 /** The picker's orders (team page spec 5). The last three are facts about what others play, never advice. */
 enum class PickSort(val label: String, val detail: String) {
@@ -58,10 +59,16 @@ fun pickRows(pool: List<Species>, numbers: Map<String, PickNumber>, parsed: Pars
  * every extra shared weakness costs, also past the point where the grade's Type balance part is already at zero, and Trick Room
  * counts only when the other five already have two slow Pokémon (the grade lets the setter itself be the second, and a fast
  * team gains nothing from it).
+ * The order (not the number shown) then gives two more things their due. Being played: a Pokémon that fills a need gets up to
+ * half its points again from its ladder [usage] share (8 × the square root of the share), so a proven one beats a rare one that
+ * fills the need slightly better. Variety: after two picks whose main reason is the same need (speed control, Fake Out, the same
+ * weakness...), each further one ranks 8 points lower per pick already shown for it, so the top offers different ways to fix the team.
  * Other forms of a Pokémon come after the first form. [limit] works out only that many of My Pokémon and of the others, the
  * likely best ones: about a tenth of the time. CPU work: call it off the main thread.
  */
-fun fitNumbers(brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, checkCancel: () -> Unit): Map<String, PickNumber> {
+fun fitNumbers(
+    brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int = Int.MAX_VALUE, usage: Map<String, Double> = emptyMap(), checkCancel: () -> Unit,
+): Map<String, PickNumber> {
     val data = brain.context.data
     val open = slots.mapIndexed { i, s -> if (i == index) TeamSlot() else s } // a swap is judged by what the other five need
     val fill = brain.fillGaps(open, limit = limit, checkCancel = checkCancel)
@@ -83,12 +90,40 @@ fun fitNumbers(brain: TeamBrain, slots: List<TeamSlot>, index: Int, limit: Int =
             .mapNotNull { needMet(it, m, others, data) }
             .fold(emptyList<Reason>()) { kept, r -> if (kept.any { r.text.substringBefore(':') in it.text }) kept else kept + r } // one line per move
         val reasons = (brings.ifEmpty { listOf(Reason("power", "Base stats ${m.form.baseStats.total}", 0.0, Tone.INFO)) }.take(2) + listOfNotNull(costOf(m, others))).take(2)
-        Triple(m.species, gain, reasons)
-    }.sortedWith(compareBy({ -it.second }, { it.first.id }))
+        val proven = if (gain > 0) minOf(gain / 2, 8 * sqrt(usage[m.species.id] ?: 0.0)) else 0.0
+        FitRow(m.species, gain, gain + proven, reasons)
+    }.sortedWith(compareBy({ -it.rank }, { it.species.id }))
     val seen = HashSet<Int>()
-    val (first, more) = rows.partition { seen.add(it.first.num) }
-    return (first + more).associate { (sp, gain, reasons) -> sp.id to PickNumber(gainText(gain), reasons) }
+    val (first, more) = rows.partition { seen.add(it.species.num) }
+    return (varied(first) + more).associate { r -> r.species.id to PickNumber(gainText(r.gain), r.reasons) }
 }
+
+private class FitRow(val species: Species, val gain: Double, val rank: Double, val reasons: List<Reason>) {
+    /** The need its main reason fills: "speed" for any speed control, "weak:Ground", "fakeout"... */
+    val need: String = reasons.first().key.split(':').let { p -> if (p[0] in SUBJECT_NEEDS) "${p[0]}:${p.getOrElse(1) { "" }}" else p[0] }
+}
+
+/** Reasons whose subject is part of the need: another weakness or another threat is another need. */
+private val SUBJECT_NEEDS = setOf("weak", "threat", "field", "gap")
+
+/** [rows] (best first) picked one at a time; a need already shown twice costs 8 points per earlier pick that showed it. */
+private fun varied(rows: List<FitRow>): List<FitRow> {
+    val left = rows.toMutableList()
+    val shown = HashMap<String, Int>()
+    val out = ArrayList<FitRow>(rows.size)
+    fun cost(r: FitRow) = (shown[r.need] ?: 0).let { n -> if (n >= 2) 8.0 * (n - 1) else 0.0 }
+    while (left.isNotEmpty()) {
+        val next = left.minWith(compareBy({ -(it.rank - cost(it)) }, { it.species.id }))
+        left.remove(next)
+        out += next
+        shown.merge(next.need, 1, Int::plus)
+    }
+    return out
+}
+
+/** Ladder usage share (0..1) per team Pokémon; a Mega counts with the Pokémon that holds its stone: no team has both. */
+fun usageShares(format: UsageFormat?): Map<String, Double> =
+    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.sumOf { it.usage } }
 
 /** The worst weakness [m] shares with at least two of [others]: "Weak to Ice, like 2 of yours". */
 internal fun costOf(m: Member, others: List<Member>): Reason? = ALL_TYPES.indices
@@ -135,7 +170,6 @@ internal fun needMet(r: Reason, m: Member, others: List<Member>, data: GameData)
 
 /** Ladder usage per team Pokémon, most used first. A Mega is counted with the Pokémon that holds its stone: no team has both. */
 fun usedNumbers(format: UsageFormat?): Map<String, PickNumber> =
-    format?.pokemon.orEmpty().groupBy { it.base ?: it.id }.mapValues { (_, forms) -> forms.sumOf { it.usage } }
-        .entries.sortedWith(compareBy({ -it.value }, { it.key })).associate { (id, share) -> id to PickNumber(percent(share)) }
+    usageShares(format).entries.sortedWith(compareBy({ -it.value }, { it.key })).associate { (id, share) -> id to PickNumber(percent(share)) }
 
 internal fun percent(share: Double): String = String.format(Locale.ROOT, "%.1f%%", share * 100)

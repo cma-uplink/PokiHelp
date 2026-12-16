@@ -129,9 +129,11 @@ internal fun PokemonPicker(
 
     val pool = remember(roster, slots) { pickable(roster, slots) }
     // The likely best ones first, which is quick, then everyone.
-    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index) {
+    // Sample numbers never weigh in: only real use counts.
+    val shares = remember(sources) { if (sources.usage?.label == SAMPLE_LABEL) emptyMap() else usageShares(sources.usageFormat) }
+    val fits by produceState<Load<Map<String, PickNumber>>>(Load.Loading, brain, slots, index, shares) {
         value = Load.Loading
-        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit) { ensureActive() } }
+        if (brain != null) for (limit in intArrayOf(QUICK_FITS, Int.MAX_VALUE)) value = load { fitNumbers(brain, slots, index, limit, shares) { ensureActive() } }
     }
     // The order changes only while the list is at its top; further down it waits for a tap, so no row moves under a finger.
     var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
@@ -256,7 +258,7 @@ private fun SourceNote(source: String, note: String) {
 @Composable
 private fun FitsInfo(fits: Load<*>) = InfoText(
     when (fits) {
-        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Every extra shared weakness counts."
+        is Load.Ready -> "Points it adds to your team, with a typical set or your own from My Pokémon. Well-played Pokémon and different ways to fill a need come a little earlier."
         Load.Failed -> "$UNAVAILABLE Sorted by number."
         else -> "Working out who fits your team. Sorted by number until then."
     },
