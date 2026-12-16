@@ -42,6 +42,7 @@ class ProHubTest {
         assertEquals("New", trendText(Mover.NEW, 0.02))
         assertEquals("up 3.1 points", trendSpoken(Mover.RISING, 0.031))
         assertEquals("Nov 2026", monthText("2026-11"))
+        assertEquals("Smogon · Nov 2026", withoutRegulation("Smogon · Reg M-D · Nov 2026"))
         assertEquals("Smogon · Reg M-D · Nov 2026 · 1630+ · 1,000 battles", usageSourceText("Smogon", MetaFixtures.format()))
     }
 }

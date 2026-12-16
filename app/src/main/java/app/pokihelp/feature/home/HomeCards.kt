@@ -222,7 +222,7 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
 private fun Pips(at: Int, count: Int) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(count) { i -> Box(Modifier.size(8.dp).then(if (i == at) Modifier.background(c.primary) else Modifier.border(1.dp, c.outline))) }
+        repeat(count) { i -> Box(Modifier.size(8.dp).then(if (i == at) Modifier.background(c.primary) else Modifier.border(1.dp, c.onSurfaceVariant))) }
     }
 }
 
@@ -366,7 +366,7 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** One Tools tile; [short] is the label where a full one does not fit every tile. */
+/** One Tools tile; [short] is the label where the full one is too wide for its tile. */
 class HomeTool(val label: String, val short: String, val spoken: String, val icon: ImageVector, val route: String)
 
 /** Two rows of three. All tools is the hub that lists everything. */
@@ -381,8 +381,10 @@ val HOME_TOOLS: List<HomeTool> = listOf(
 private const val TOOLS_PER_ROW = 3
 /** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */
 private val TOOL_SIDE = 6.dp
+/** More room a full label must leave on each side. */
+private val TOOL_AIR = 4.dp
 
-/** The tiles, all one size: the full labels when every one fits its tile on one line, else the short ones; a step smaller if it must be. */
+/** The tiles, all one size: a full label where it fits its tile with air around it, else the short one; all a step smaller if one must be. */
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) {
     val t = MaterialTheme.pokiType
@@ -390,15 +392,17 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val roomPx = with(density) { (constraints.maxWidth - Rhythm.item.roundToPx() * (TOOLS_PER_ROW - 1)) / TOOLS_PER_ROW - (TOOL_SIDE * 2).roundToPx() }
-        val (useShort, style) = remember(tools, t, roomPx, density, measurer) {
-            fun fits(short: Boolean, st: TextStyle) = tools.all { measurer.measure(if (short) it.short else it.label, st, softWrap = false, maxLines = 1).size.width <= roomPx }
+        val (labels, style) = remember(tools, t, roomPx, density, measurer) {
+            fun width(text: String, st: TextStyle) = measurer.measure(text, st, softWrap = false, maxLines = 1).size.width
+            val airy = roomPx - with(density) { (TOOL_AIR * 2).roundToPx() }
+            val labels = tools.map { if (width(it.label, t.label) <= airy) it.label else it.short }
             val steps = listOf(t.label, t.label.scaledBy(12 / LabelSp), t.label.scaledBy(11 / LabelSp))
-            steps.take(2).firstOrNull { fits(false, it) }?.let { false to it } ?: (true to (steps.firstOrNull { fits(true, it) } ?: steps.last()))
+            labels to (steps.firstOrNull { st -> labels.all { width(it, st) <= roomPx } } ?: steps.last())
         }
         Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            tools.chunked(TOOLS_PER_ROW).forEach { row ->
+            tools.zip(labels).chunked(TOOLS_PER_ROW).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                    row.forEach { tool ->
+                    row.forEach { (tool, label) ->
                         PixelSurface(
                             Modifier.weight(1f).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.slabFill,
                             contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onOpen(tool.route) },
@@ -408,7 +412,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                             ) {
                                 PixelImage(tool.icon, Dense.voxel, null)
-                                Text(if (useShort) tool.short else tool.label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
+                                Text(label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
                             }
                         }
                     }
