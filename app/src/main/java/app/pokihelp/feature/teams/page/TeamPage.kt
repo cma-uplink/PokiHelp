@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -129,8 +128,8 @@ fun TeamPage(
 
     val close = { sheet = null }
     when (sheet) {
-        PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { sheet = null } // emptied from another screen
-        else PokemonSheet(
+        // Nothing for an empty slot: right after a pick the new team can arrive a frame later.
+        PageSheet.POKEMON -> if (state.slots[slot].species != null) PokemonSheet(
             state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
             onChange = { sheet = PageSheet.PICK },
             onRemove = {

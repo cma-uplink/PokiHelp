@@ -100,12 +100,12 @@ class TeamPartsTest {
         val part = summaryPart(input().copy(brain = brain, doubles = true)) {}
         assertEquals(brain.score(slots), part.overview?.score)
         assertEquals(brain.checklist(slots), part.overview?.checklist)
-        assertEquals(listOf("Slot 3 is empty.", "Slot 4 is empty.", "Slot 5 is empty.", "Slot 6 is empty."), part.warnings.map { it.text })
+        assertEquals(listOf("Weavile has no ability yet.", "Snorlax has no ability yet.", "Slot 3 is empty.", "Slot 4 is empty.", "Slot 5 is empty.", "Slot 6 is empty."), part.warnings.map { it.text })
         assertNull(summaryPart(input()) {}.overview) // no brain: the tab says the grade is unavailable
         val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>): TeamScore = error("engine bug") }
         val partly = summaryPart(input().copy(brain = broken)) {}
         assertNull(partly.overview)
-        assertEquals(4, partly.warnings.size) // what is left to do still shows
+        assertEquals(6, partly.warnings.size) // what is left to do still shows
     }
 
     @Test fun threatLevelsCountTheWinners() {

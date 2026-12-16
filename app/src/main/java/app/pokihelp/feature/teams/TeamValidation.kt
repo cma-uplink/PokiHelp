@@ -16,6 +16,7 @@ fun validateTeam(team: Team, data: GameData, rosterIds: Set<String> = teamRoster
         if (species == null) { out += TeamWarning(i, "Slot $n: this Pokémon is not in the game data."); return@forEachIndexed }
         val name = species.name
         if (id !in rosterIds) out += TeamWarning(i, "$name is not legal in ${data.regulation}.")
+        if (slot.ability == null) out += TeamWarning(i, "$name has no ability yet.")
         if (slot.ability != null && slot.ability !in abilityIds(species)) {
             out += TeamWarning(i, "$name can't have ${data.abilitiesById[slot.ability]?.name ?: slot.ability}.")
         }

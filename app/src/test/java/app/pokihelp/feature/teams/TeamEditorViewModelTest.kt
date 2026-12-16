@@ -18,6 +18,7 @@ import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.isUnfinished
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +68,23 @@ class TeamEditorViewModelTest {
         assertEquals(listOf("earthquake", null, null, null), slot.moves)
         val saved = withTimeout(5_000) { store.teams.first { it.teams.single().slots[0] == slot } }
         assertEquals(slot, saved.teams.single().slots[0])
+    }
+
+    /** Venusaur's first ability is the one almost nobody runs, so a pick must not choose for the player. */
+    @Test fun aNewPokemonStartsWithNoAbilityUnlessItHasOnlyOne() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onSpecies(0, "venusaur")
+        val slot = ready(vm).team.slots[0]
+        assertNull(slot.ability)
+        assertTrue(isUnfinished(slot, data.rules))
+        assertTrue("Venusaur has no ability yet." in validateTeam(ready(vm).team, data).map { it.text })
+        val only = teamRoster(data).first { abilityIds(it).size == 1 }
+        vm.onSpecies(1, only.id)
+        assertEquals(only.abilities.slot0, ready(vm).team.slots[1].ability)
+        saved(store, vm)
     }
 
     @Test fun failedSaveIsShownAndRetriedUntilTheLatestEditIsSaved() = runBlocking {

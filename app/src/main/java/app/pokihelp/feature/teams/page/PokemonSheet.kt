@@ -62,6 +62,7 @@ import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
+import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.SheetAction
@@ -147,6 +148,7 @@ internal fun PokemonSheetContent(
                 PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
             }
         }
+        if (slot.ability == null) NoteRow("Pick an ability.")
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
         view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })

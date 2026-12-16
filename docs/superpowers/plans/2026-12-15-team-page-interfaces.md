@@ -51,7 +51,7 @@ data class DamagePart(val foes: List<Species>, val foeIndex: Int, val foeSide: S
 ```
 
 ## Hooks that wait for T1
-- **T1a:** `onEdit(slot, field)` in `SummaryTab` opens a slot. With a `SheetField` (ITEM, NATURE, MOVES) that part's picker opens at once. Empty slots open the Pokémon picker. The headline rows need `onTab`, which `OpenTab` already has. Add values to `SheetField` for ability and Stat Points if a jump there is wanted.
+- **T1a:** `onEdit(slot, field)` in `SummaryTab` opens a slot. With a `SheetField` (ITEM, NATURE, MOVES) that part's picker opens at once. Empty slots open the Pokémon picker. The headline rows need `onTab`, which `OpenTab` already has. A picked Pokémon starts with no ability unless it has only one; `validateTeam` lists that, but not a missing item, nature or Stat Points yet. Add values to `SheetField` for ability and Stat Points if a jump there is wanted.
 - **T1c:** `TeamEditorViewModel.onFoes(Foes.Team?)` switches the foes for Threats, Speed and Damage; null is the top list. No control calls it yet. `DamagePair.mine` is carried but not read yet: today's Damage shows the foe against all six. The top list is 12 long in `MetaRepository.threatIds` and Threats shows `MAX_META_THREATS` (6); the spec wants 20.
 - **T1c, speed:** six foes take about 200 ms on a busy PC (Summary 40 to 80 ms, Damage 25 ms, the others under 5 ms). Twenty foes on a mid-range phone will miss the 300 ms target as it stands. Keep results per member and foe, so an edit only redoes the member that changed.
 - **T1d:** `input.foes` is in `speedPart`'s input already. The switches (Tailwind, Trick Room, weather, Scarf) can be the tab's own state if the part gives raw Speeds.

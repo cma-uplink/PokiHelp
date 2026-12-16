@@ -281,7 +281,8 @@ class TeamEditorViewModel(
 
     override fun onSpecies(slot: Int, id: String) {
         val species = data.speciesById[id]?.takeIf { it.id in rosterIds } ?: return
-        editSlot(slot) { slotWithSpecies(it, species) }
+        // The first ability is often the rare one: with a choice to make, the player makes it (Left to do lists it).
+        editSlot(slot) { slotWithSpecies(it, species).copy(ability = abilityIds(species).singleOrNull()) }
     }
 
     override fun onClearSlot(slot: Int) = editSlot(slot) { TeamSlot() }
