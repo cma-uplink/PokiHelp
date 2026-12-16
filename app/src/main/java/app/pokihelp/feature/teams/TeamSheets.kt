@@ -61,6 +61,8 @@ import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionHeader
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.keepParensTogether
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -295,8 +297,8 @@ internal fun PickerField(
     label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
 ) = PickerFrame(label, onClick, modifier, enabled, leading) { colour ->
-    // Wraps at word boundaries (a parenthetical stays whole); item and nature names are never cut.
-    Text(keepParensTogether(value), style = MaterialTheme.pokiType.body, color = colour)
+    // Wraps at word boundaries or after a hyphen (a parenthetical stays whole); names are never cut.
+    Text(keepParensTogether(breakAfterHyphen(value)), Modifier.realName(value), style = MaterialTheme.pokiType.body, color = colour)
 }
 
 /** "Item  [art] Life Orb ▾"; disabled (a Mega's stone) it shows the item and does not open. */
