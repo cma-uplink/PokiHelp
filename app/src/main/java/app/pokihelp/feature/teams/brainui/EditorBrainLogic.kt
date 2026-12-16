@@ -74,7 +74,8 @@ fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): Li
 /** What costs the weakest part most, in the part's own words ("Ice: 3 weak, 3 resist"); null when nothing costs it. */
 fun weakestWhy(score: TeamScore): Reason? {
     val worst = score.parts.filter { it.max > 0 }.minByOrNull { it.points / it.max }?.takeIf { score.filled > 0 && it.points < it.max } ?: return null
-    val lines = worst.reasons.filter { it.points < 0 }.sortedBy { it.points }.take(2)
+    // "No redirection" under "Weakest: Redirection" says nothing new.
+    val lines = worst.reasons.filter { it.points < 0 && !it.text.equals("No ${worst.part.label}", ignoreCase = true) }.sortedBy { it.points }.take(2)
     if (lines.isEmpty()) return null
     return Reason("why:${worst.part}", lines.joinToString("; ") { it.text }, tone = Tone.WARN)
 }

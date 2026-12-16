@@ -214,5 +214,7 @@ class EditorBrainLogicTest {
         assertEquals("Ice: 3 weak, 3 resist; Fighting: 2 weak, 1 resist", weakestWhy(TeamScore(70.0, parts, null, 6))?.text)
         assertEquals(null, weakestWhy(TeamScore(0.0, parts, null, 0)))
         assertEquals("Graded against 12 tournament teams.", gradedAgainst(false, 12))
+        val redirect = listOf(PartScore(Part.REDIRECTION, 0.0, 3.0, listOf(Reason("redirect:none", "No redirection", -3.0, Tone.BAD))))
+        assertEquals(null, weakestWhy(TeamScore(70.0, redirect, null, 6)))
     }
 }
