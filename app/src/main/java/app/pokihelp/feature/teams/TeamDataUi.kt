@@ -183,7 +183,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         if (uri != null) scope.launch {
             when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
                 null -> vm.say("Couldn't read that file.")
-                TOO_BIG -> vm.say("This file is too big to be a 14bit Arena backup.")
+                TOO_BIG -> vm.say("This file is too big to be a Bitto backup.")
                 else -> vm.restoreBackup(r)
             }
         }
@@ -193,7 +193,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         backup = {
             scope.launch {
                 val b = vm.backupJson()
-                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("14bit-arena-backup-${LocalDate.now()}.json") } }
+                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("bitto-backup-${LocalDate.now()}.json") } }
             }
         },
         // Any type: file managers label .json files differently; the content is validated instead.
@@ -262,7 +262,7 @@ internal fun TeamExportRow(
         SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
         SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
         onShareImage?.let { SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", it) },
-        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in 14bit Arena to get the team.", it) },
+        onShowQr?.let { SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in Bitto to get the team.", it) },
     )) { menu = false }
 }
 

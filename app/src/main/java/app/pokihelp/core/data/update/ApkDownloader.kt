@@ -24,7 +24,7 @@ class ApkDownloader(private val http: OkHttpClient, private val dir: File) {
         require(isTrustedReleaseUrl(release.apkUrl)) { "untrusted download URL" }
         dir.mkdirs()
         dir.listFiles()?.forEach { it.delete() } // only one pending update at a time
-        val part = File(dir, "14bit-Arena-${release.versionName}.apk.part")
+        val part = File(dir, "Bitto-${release.versionName}.apk.part")
         http.newCall(Request.Builder().url(release.apkUrl).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val total = r.body.contentLength().takeIf { it > 0 } ?: release.apkSize
@@ -43,6 +43,6 @@ class ApkDownloader(private val http: OkHttpClient, private val dir: File) {
         }
         if (release.apkSize > 0 && part.length() != release.apkSize) { part.delete(); throw IOException("size mismatch") }
         release.sha256?.let { if (sha256Hex(part) != it) { part.delete(); throw IOException("checksum mismatch") } }
-        File(dir, "14bit-Arena-${release.versionName}.apk").also { if (!part.renameTo(it)) throw IOException("couldn't save update") }
+        File(dir, "Bitto-${release.versionName}.apk").also { if (!part.renameTo(it)) throw IOException("couldn't save update") }
     }
 }

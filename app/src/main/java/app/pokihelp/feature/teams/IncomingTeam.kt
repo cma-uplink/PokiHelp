@@ -36,7 +36,7 @@ import kotlin.coroutines.cancellation.CancellationException
 const val INCOMING_MAX_CHARS = 20_000
 private const val PASTE_MAX_BYTES = 100_000L
 
-const val NOT_A_TEAM = "This isn't a team. Use a team's Showdown text, a 14bit Arena QR code or a pokepast.es link."
+const val NOT_A_TEAM = "This isn't a team. Use a team's Showdown text, a Bitto QR code or a pokepast.es link."
 
 /** What a share or link handed us. */
 sealed interface Incoming {
@@ -54,7 +54,7 @@ private val PASTE_LINK = Regex("""https?://(?:www\.)?pokepast\.es/([0-9a-f]{8,32
 fun pokepasteRawUrl(text: String): String? = PASTE_LINK.find(text)?.groupValues?.get(1)?.let { "https://pokepast.es/$it/raw" }
 
 /**
- * [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: a 14bit Arena QR code is unpacked
+ * [readTeam] parses the text and returns null when it holds no Pokémon we know. Order: a Bitto QR code is unpacked
  * (once, here), then size, a paste link, then team text: chatty text around a link ("my Garchomp team: <link>") is the
  * link, never a misread team.
  */

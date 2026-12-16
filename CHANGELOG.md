@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- 14bit Arena is now called Bitto (say BIT-oh), after the robot in the app. It is the same app: your teams, settings and backups stay as they are, updates install as before, and old backups and shared team codes still open.
+
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.

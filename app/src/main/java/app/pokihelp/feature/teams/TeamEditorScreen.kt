@@ -177,7 +177,7 @@ fun TeamEditorScreen(
         TeamEditorScreenState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).aspectRatio(1f))
         TeamEditorScreenState.Missing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         TeamEditorScreenState.Unreadable -> EmptyState(
-            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, or update it, then try again.", modifier,
+            BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, or update it, then try again.", modifier,
         )
         is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr -> TeamEditorContent(
             s.ui, vm,
@@ -261,7 +261,7 @@ fun TeamEditorContent(
     Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Column(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
-            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep 14bit Arena open, or your latest changes may be lost.")
+            if (saveFailed) NoteRow("Couldn't save. Retrying… Keep Bitto open, or your latest changes may be lost.")
             // One Share button beside the name keeps the header to a single row.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 TeamNameField(state.team.name, actions::onRename, Modifier.weight(1f))
