@@ -10,6 +10,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -28,6 +29,7 @@ import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -61,9 +64,7 @@ data class TeamEditorUiState(
     val slots: List<SlotView>,
     val roster: List<Species>,
     val items: List<Item>,
-    val level: Int,
-    val maxSpPerStat: Int,
-    val maxSpTotal: Int,
+    val rules: Rules,
     val megaTypes: Map<String, List<String>> = emptyMap(), // Mega Stone id to the Mega's types: the stone icon's colours
     val notInChampionsItems: Set<String> = emptySet(), // greyed out in the item sheet
 )
@@ -96,9 +97,7 @@ fun buildEditorState(
         slots = slots,
         roster = roster,
         items = items,
-        level = data.rules.level,
-        maxSpPerStat = data.rules.maxSpPerStat,
-        maxSpTotal = data.rules.maxSpTotal,
+        rules = data.rules,
         megaTypes = megaTypesByItem(data.species),
         notInChampionsItems = data.notInChampionsItems,
     )
@@ -174,7 +173,7 @@ class TeamEditorViewModel(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
             combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam) { f, _, team ->
                 (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)) }
-            },
+            }.flowOn(Dispatchers.Default), // the sample list may be read from a file
             brains.catch { emit(null) },
             pair,
         ) { slots, (doubles, foes), brain, pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair) }.distinctUntilChanged(),

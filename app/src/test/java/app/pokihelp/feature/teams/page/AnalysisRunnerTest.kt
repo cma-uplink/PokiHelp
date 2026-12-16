@@ -35,7 +35,7 @@ class AnalysisRunnerTest {
         TeamTab.OFFENSE -> OffensePart(emptyList())
         TeamTab.THREATS -> ThreatsPart(emptyList())
         TeamTab.SPEED -> part(i)
-        TeamTab.DAMAGE -> DamagePart(null, null, emptyList())
+        TeamTab.DAMAGE -> DamagePart(emptyList(), 0, null, emptyList())
     }
 
     @Test fun theOpenTabIsWorkedOutFirstAndATabOpenedMeanwhileIsNext() = runTest {

@@ -14,11 +14,16 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.teams.page.DamagePair
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.TeamAnalysis
+import app.pokihelp.feature.teams.page.TeamTab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
@@ -116,26 +121,75 @@ class TeamEditorViewModelTest {
         assertEquals(emptyMap<String, Team>(), saver.pending.value)
     }
 
-    @Test fun reportShowsCoverageAndMetaThreats() = runBlocking<Unit> {
-        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
-        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
-        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        val vm = TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("garchomp"), format = flowOf(BattleFormat.SINGLES))
-        assertNull(vm.threats.value) // loading
-        assertTrue(vm.hasThreats)
-        assertEquals(18, ready(vm).offense.size)
-        val threats = withTimeout(5_000) { vm.threats.first { !it.isNullOrEmpty() } }!!
-        assertEquals(ThreatLevel.WATCH, threats.single().level)
-        vm.onClearSlot(0)
-        withTimeout(5_000) { vm.threats.first { it != null && it.isEmpty() } } // recomputed after the edit
+    private fun <T> part(vm: TeamEditorViewModel, read: (TeamAnalysis) -> T?): T = runBlocking {
+        withTimeout(5_000) { vm.analysis.mapNotNull { it?.let(read) }.first() }
     }
 
-    @Test fun noKnownThreatIdsHideTheCard() = runBlocking {
+    @Test fun theAnalysisFollowsEditsTheFormatAndTheFoes() = runBlocking<Unit> {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        assertFalse(TeamEditorViewModel(data, store, saver, "a", threatIds = listOf("notamon")).hasThreats)
-        assertFalse(TeamEditorViewModel(data, store, saver, "a").hasThreats)
+        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") })
+        assertNull(vm.analysis.value) // loading
+        val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertFalse(first.input.doubles)
+        assertEquals(18, first.offense!!.types.size)
+        assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().level)
+        assertEquals(listOf("weavile"), first.speed!!.members.map { it.species.id })
+        vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot, weavileSlot).slots))
+        assertEquals(listOf("snorlax", "weavile"), part(vm) { a -> a.threats?.rows?.map { it.species.id }?.takeIf { it.size == 2 } })
+        vm.onPair(DamagePair(foe = 1))
+        assertEquals("weavile", part(vm) { a -> a.damage?.foe?.id?.takeIf { it == "weavile" } })
+        vm.onFoes(null) // back to the top list, from its first
+        assertEquals("garchomp", part(vm) { a -> a.damage?.foe?.id?.takeIf { it == "garchomp" } })
+        vm.onClearSlot(0)
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.speed!!.members.isEmpty() && it.threats!!.rows.isEmpty() } }
+        saved(store, vm)
+    }
+
+    @Test fun theOpenTabIsRememberedPerTeam() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A"), Team("b", "B")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val memory = object : TeamTabMemory {
+            val kept = mutableMapOf<String, TeamTab>()
+            override suspend fun load(teamId: String) = kept[teamId]
+            override suspend fun save(teamId: String, tab: TeamTab) { kept[teamId] = tab }
+        }
+        fun open(id: String) = TeamEditorViewModel(data, store, saver, id, tabs = memory)
+        assertEquals(TeamTab.SUMMARY, open("a").tab.value)
+        open("a").onTab(TeamTab.SPEED)
+        assertEquals(TeamTab.SPEED, open("a").tab.value)
+        assertEquals(TeamTab.SUMMARY, open("b").tab.value)
+    }
+
+    @Test fun deleteHandsBackTheNewestCopyAndFoldersComeFromTheStore() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("x", "X", folder = "Rain"), Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onMoveToFolder(" Sun ") { error("not saved") }
+        assertEquals(TeamFolderState("Sun", listOf("Rain", "Sun")), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
+        vm.onRename("Newer")
+        var removed: RemovedTeam? = null
+        vm.onDelete({ removed = it }) { error("not deleted") }
+        withTimeout(5_000) { store.teams.first { s -> s.teams.map { it.id } == listOf("x") } }
+        assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1), removed)
+        store.update { restoredTo(it, removed!!) }
+        assertEquals(listOf("X", "Newer"), store.teams.first().teams.map { it.name })
+    }
+
+    @Test fun aFailedDeleteOrMoveSaysSo() = runBlocking {
+        val flaky = FlakyStore()
+        val store = TeamsStore(flaky, io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        flaky.failWrites.set(Int.MAX_VALUE)
+        var failures = 0
+        vm.onDelete({ error("deleted") }) { failures++ }
+        vm.onMoveToFolder("Sun") { failures++ }
+        assertEquals(2, failures)
     }
 
     /** Waits for the editor's latest copy to be written, so no save lands after the test resets Dispatchers.Main. */

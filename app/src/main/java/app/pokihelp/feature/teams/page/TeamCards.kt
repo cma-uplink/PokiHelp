@@ -1,0 +1,182 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import app.pokihelp.core.data.Rules
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.teams.ItemTile
+import app.pokihelp.feature.teams.SlotView
+import kotlin.math.roundToInt
+
+private const val COLUMNS = 3
+
+/** A filled slot that still misses a move, item or ability, or has Stat Points to spend. */
+fun isUnfinished(slot: TeamSlot, rules: Rules): Boolean =
+    slot.speciesId != null && (slot.item == null || slot.ability == null || slot.moves.any { it == null } || slot.sp.total < rules.maxSpTotal)
+
+/** What TalkBack says for a card. */
+internal fun cardWords(index: Int, name: String?, item: String?, unfinished: Boolean): String =
+    if (name == null) "Slot ${index + 1}, empty. Pick a Pokémon"
+    else "Slot ${index + 1}, $name, ${item ?: "no item"}" + if (unfinished) ", unfinished" else ""
+
+/** The slot under a card from [index] let go [dx], [dy] px away, in cells of [cellW] by [cellH]; past the edge, the nearest one. */
+internal fun dropTarget(index: Int, dx: Float, dy: Float, cellW: Float, cellH: Float): Int {
+    val col = (index % COLUMNS + (dx / cellW).roundToInt()).coerceIn(0, COLUMNS - 1)
+    val row = (index / COLUMNS + (dy / cellH).roundToInt()).coerceIn(0, 1)
+    return row * COLUMNS + col
+}
+
+fun Team.withSlotsSwapped(a: Int, b: Int): Team =
+    copy(slots = slots.mapIndexed { i, s -> when (i) { a -> slots[b]; b -> slots[a]; else -> s } })
+
+/** Two rows of three cards. Tap opens [onOpen]; hold and drag (or TalkBack's "Move to slot") swaps two with [onSwap]. */
+@Composable
+internal fun TeamCards(slots: List<SlotView>, rules: Rules, megaTypes: Map<String, List<String>>, onOpen: (Int) -> Unit, onSwap: (Int, Int) -> Unit, modifier: Modifier = Modifier) {
+    var dragged by remember { mutableStateOf<Int?>(null) }
+    var by by remember { mutableStateOf(Offset.Zero) }
+    val swap by rememberUpdatedState(onSwap)
+    val haptics = LocalHapticFeedback.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+        slots.indices.chunked(COLUMNS).forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max).zIndex(if (dragged in row) 1f else 0f), // the held card passes over the other row
+                horizontalArrangement = Arrangement.spacedBy(Rhythm.item),
+            ) {
+                row.forEach { i ->
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight().zIndex(if (dragged == i) 1f else 0f)
+                            .graphicsLayer { if (dragged == i) { translationX = by.x; translationY = by.y } }
+                            .pointerInput(i, slots[i].species?.id) {
+                                if (slots[i].species == null) return@pointerInput
+                                val gap = Rhythm.item.toPx()
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { dragged = i; by = Offset.Zero; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                    onDragCancel = { dragged = null },
+                                    onDragEnd = {
+                                        val to = dropTarget(i, by.x, by.y, size.width + gap, size.height + gap)
+                                        dragged = null
+                                        if (to != i) swap(i, to)
+                                    },
+                                ) { change, amount -> change.consume(); by += amount }
+                            },
+                    ) { SlotCard(i, slots[i], rules, megaTypes, slots, { onOpen(i) }, { swap(i, it) }) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<String, List<String>>, all: List<SlotView>, onOpen: () -> Unit, onMoveTo: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val species = v.species
+    val unfinished = isUnfinished(v.slot, rules)
+    val words = cardWords(index, species?.name, v.itemName.takeIf { v.slot.item != null }, unfinished)
+    PixelSurface(
+        Modifier.fillMaxWidth().fillMaxHeight().clearAndSetSemantics {
+            contentDescription = words
+            role = Role.Button
+            onClick(if (species == null) "Pick a Pokémon" else "Edit") { onOpen(); true }
+            if (species != null) customActions = all.indices.filter { it != index }
+                .map { to -> CustomAccessibilityAction("Move to slot ${to + 1}") { onMoveTo(to); true } }
+        },
+        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = 6.dp).align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (species == null) {
+                PixelIcon(PixelIcons.plus, null, size = Dense.glyphButton)
+                Text("Add", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+            } else {
+                // The held item sits at the sprite's side, as it does in the games, so the name keeps the card's full width.
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Bottom) {
+                    SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null)
+                    v.slot.item?.let { ItemTile(it, megaTypes[it], size = 24.dp) }
+                }
+                // One line: names are single words, and a word never breaks.
+                Text(species.name, style = MaterialTheme.pokiType.body, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (unfinished) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.pokiColors.warning)
+                    Text("To do", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
+
+/** The six as one row of sprites, shown over the page while the cards are scrolled away. */
+@Composable
+internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().background(c.background)) {
+        Row(
+            Modifier.padding(horizontal = screenPadding(), vertical = Spacing.xs).fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 420.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            slots.forEachIndexed { i, v ->
+                val words = cardWords(i, v.species?.name, v.itemName.takeIf { v.slot.item != null }, isUnfinished(v.slot, rules))
+                PixelSurface(
+                    Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onOpen(i); true } },
+                    shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, onClick = { onOpen(i) },
+                ) {
+                    val sp = v.species
+                    if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)
+                    else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant))
+    }
+}

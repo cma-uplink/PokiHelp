@@ -36,6 +36,16 @@ class PreferencesHomeTest {
         assertEquals("{\"a\":1}", p.lastCalc.first())
     }
 
+    @Test fun eachTeamKeepsItsOwnTab() = runBlocking {
+        val p = Preferences(MemoryPrefsStore())
+        assertNull(p.teamTab("a"))
+        p.setTeamTab("a", "SPEED")
+        p.setTeamTab("b", "DAMAGE")
+        p.setTeamTab("a", "THREATS")
+        assertEquals("THREATS", p.teamTab("a"))
+        assertEquals("DAMAGE", p.teamTab("b"))
+    }
+
     @Test fun savedCalcsAndHistoryUpdateInOneEdit() = runBlocking {
         val p = Preferences(MemoryPrefsStore())
         assertNull(p.savedCalcs.first())

@@ -1,0 +1,224 @@
+package app.pokihelp.feature.teams.page
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelTopAppBar
+import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.MoveToFolderSheet
+import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.RenameSheet
+import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.feature.teams.TeamEditorActions
+import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.TeamFolderState
+import app.pokihelp.feature.teams.TeamNoteCard
+import app.pokihelp.feature.teams.history.UndoButton
+import app.pokihelp.feature.teams.previewEditorState
+import app.pokihelp.feature.teams.previewTeam
+import app.pokihelp.feature.teams.previewTeamData
+import app.pokihelp.feature.teams.share.ShareIcons
+import app.pokihelp.ui.Routes
+
+/** Where the page leads. Every default does nothing, for previews. */
+class TeamPageNav(
+    val onBack: () -> Unit = {},
+    val onOpenInCalc: (TeamSlot) -> Unit = {},
+    val onOpenMatchup: (CalcInputs) -> Unit = {}, // the calc with both sides filled in
+    val onOpenCounters: (threat: String?) -> Unit = {},
+    val onOpenWeakness: (type: String) -> Unit = {},
+    val onOpenPlanner: () -> Unit = {},
+    val onOpenMetaCheck: () -> Unit = {},
+    val onOpenHistory: () -> Unit = {},
+    val onOpenCollection: () -> Unit = {},
+    val onOpenTool: (route: String) -> Unit = {},
+)
+
+/** The bar menu's actions that need more than the team: sharing, folders and delete. */
+class TeamPageMenu(
+    val shareActions: List<SheetAction> = emptyList(),
+    val folders: TeamFolderState = TeamFolderState(null, emptyList()),
+    val onMoveToFolder: (String) -> Unit = {},
+    val onDelete: () -> Unit = {},
+)
+
+private enum class PageSheet { POKEMON, PICK, MENU, TOOLS, SHARE, NOTES, RENAME, FOLDER }
+
+/**
+ * The team page (spec 1): bar, the six, the tabs and the open tab. [analysis] is null until its first part is ready. Each tab,
+ * the Pokémon sheet and the picker is its own file with plain inputs; this file only places them and opens sheets.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TeamPage(
+    state: TeamEditorUiState, actions: TeamEditorActions, analysis: TeamAnalysis?, tab: TeamTab, onTab: (TeamTab) -> Unit,
+    modifier: Modifier = Modifier,
+    data: GameData? = null, // null in previews: what needs the app container is left out
+    canUndo: Boolean = false, canRedo: Boolean = false, saveFailed: Boolean = false,
+    owned: Set<String> = emptySet(), // My Pokémon species ids, badged in the picker
+    mostUsed: (TeamSlot) -> Pair<MostUsed, String>? = { null },
+    nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
+    onPair: (DamagePair) -> Unit = {},
+    onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
+) {
+    val team by rememberUpdatedState(state.team) // Undo puts the slot back into the team as it is then
+    var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
+    var slot by rememberSaveable { mutableIntStateOf(0) }
+    val scroll = rememberScrollState()
+    val cardsEnd = remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val shrunk by remember { derivedStateOf { scroll.value >= cardsEnd.intValue } }
+    var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
+    val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+
+    Column(modifier.fillMaxSize()) {
+        TeamBar(state.team.name, nav.onBack) {
+            UndoButton(canUndo, actions::onUndo)
+            PixelIconButton(ShareIcons.more, "Team menu", { sheet = PageSheet.MENU }, Modifier.padding(end = screenPadding() - 10.dp))
+        }
+        // Icon + words until a save succeeds; the edits stay on screen and keep retrying.
+        if (saveFailed) NoteRow("Couldn't save. Retrying… Keep 14bit Arena open, or your latest changes may be lost.", Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm))
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
+                TeamCards(
+                    state.slots, state.rules, state.megaTypes, { edit(it, null) }, { a, b -> actions.onReplaceTeam(team.withSlotsSwapped(a, b)) },
+                    Modifier.onSizeChanged { cardsEnd.intValue = it.height }.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = Rhythm.block),
+                )
+                TeamTabs(tab, onTab)
+                Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+                    OpenTab(tab, analysis, state, actions, data, nav, edit, onTab, onPair)
+                }
+            }
+            if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
+        }
+    }
+
+    val close = { sheet = null }
+    when (sheet) {
+        PageSheet.POKEMON -> if (state.slots[slot].species == null) LaunchedEffect(Unit) { sheet = null } // emptied from another screen
+        else PokemonSheet(
+            state, slot, actions, data, remember(state.slots[slot].slot.speciesId, state.slots[slot].slot.item, mostUsed) { mostUsed(state.slots[slot].slot) }, nav,
+            onChange = { sheet = PageSheet.PICK },
+            onRemove = {
+                val at = slot
+                val removed = state.slots[at]
+                close()
+                actions.onClearSlot(at)
+                onRemoved("Removed ${removed.species?.name}") { actions.onReplaceTeam(team.copy(slots = team.slots.mapIndexed { i, s -> if (i == at) removed.slot else s })) }
+            },
+            onDismiss = close, field = field,
+        )
+        // Picking goes on to the new Pokémon's own sheet, where its build starts.
+        PageSheet.PICK -> PokemonPicker(state.roster, owned, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close)
+        PageSheet.MENU -> ActionSheet(
+            teamTitle(state.team.name),
+            teamMenu(canRedo, state.team.note, menu.folders.current) { pick ->
+                when (pick) {
+                    TeamMenuPick.REDO -> actions.onRedo()
+                    TeamMenuPick.RENAME -> sheet = PageSheet.RENAME
+                    TeamMenuPick.SHARE -> sheet = PageSheet.SHARE
+                    TeamMenuPick.NOTES -> sheet = PageSheet.NOTES
+                    TeamMenuPick.HISTORY -> nav.onOpenHistory()
+                    TeamMenuPick.TOOLS -> sheet = PageSheet.TOOLS
+                    TeamMenuPick.FOLDER -> sheet = PageSheet.FOLDER
+                    TeamMenuPick.PRINT -> nav.onOpenTool(Routes.teamSheet(state.team.id))
+                    TeamMenuPick.DELETE -> menu.onDelete()
+                }
+            },
+            close,
+        )
+        PageSheet.TOOLS -> ActionSheet("Tools", toolsMenu(state.team.id, nav.onOpenPlanner, nav.onOpenMetaCheck, nav.onOpenTool), close)
+        PageSheet.SHARE -> ActionSheet("Share team", menu.shareActions, close)
+        PageSheet.NOTES -> PixelBottomSheet(close) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl)) { TeamNoteCard(state.team.note, actions::onNote) }
+        }
+        PageSheet.RENAME -> RenameSheet(state.team.name, { actions.onRename(it); close() }, close)
+        PageSheet.FOLDER -> MoveToFolderSheet(teamTitle(state.team.name), menu.folders.current, menu.folders.all, { menu.onMoveToFolder(it); close() }, close)
+        null -> {}
+    }
+}
+
+private fun teamTitle(name: String) = name.trim().ifEmpty { "Untitled team" }
+
+/** Back, the team's name and [actions]; also the bar of the page's loading and error states. */
+@Composable
+internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) = PixelTopAppBar(
+    teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) }, actions = actions,
+)
+
+/** The open tab's part, its skeleton while the first answer is on its way, or a sentence when it failed. */
+@Composable
+private fun OpenTab(
+    tab: TeamTab, analysis: TeamAnalysis?, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, onPair: (DamagePair) -> Unit,
+) {
+    when {
+        analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
+        analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
+        else -> when (tab) {
+            TeamTab.SUMMARY -> SummaryTab(analysis.summary!!, data, state, actions, nav, onEdit)
+            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, nav.onOpenWeakness)
+            TeamTab.OFFENSE -> OffenseTab(analysis.offense!!)
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, analysis.input.foes, hasTeam = state.slots.any { it.species != null }) { foe ->
+                onPair(analysis.input.pair.copy(foe = foe))
+                onTab(TeamTab.DAMAGE)
+            }
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, state.rules.level) { onEdit(it, null) }
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, analysis.input.doubles, { onPair(analysis.input.pair.copy(foe = it)) }, nav.onOpenMatchup, nav.onOpenCounters)
+        }
+    }
+}
+
+@Composable
+private fun PagePreview(dark: Boolean, tab: TeamTab) = PokiHelpTheme(darkTheme = dark) {
+    val input = AnalysisInput(previewTeamData, setOf("garchomp", "incineroar"), previewTeam.slots, true, null, Foes.Top(listOf("garchomp", "incineroar")))
+    val analysis = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input) {}) }
+    Surface { TeamPage(previewEditorState, object : TeamEditorActions {}, analysis, tab, {}, canUndo = true, saveFailed = dark) }
+}
+
+@Preview(showBackground = true, widthDp = 411, heightDp = 900) @Composable private fun PageSummary() = PagePreview(false, TeamTab.SUMMARY)
+@Preview(showBackground = true, widthDp = 411, heightDp = 900, backgroundColor = 0xFF121430) @Composable private fun PageDefenseDark() = PagePreview(true, TeamTab.DEFENSE)
+@Preview(showBackground = true, widthDp = 360, heightDp = 900) @Composable private fun PageThreatsMedium() = PagePreview(false, TeamTab.THREATS)
+@Preview(showBackground = true, widthDp = 320, heightDp = 900, fontScale = 1.3f) @Composable private fun PageSpeedSmall() = PagePreview(false, TeamTab.SPEED)
+@Preview(showBackground = true, widthDp = 320, heightDp = 900, fontScale = 1.3f, backgroundColor = 0xFF121430) @Composable private fun PageDamageSmallDark() = PagePreview(true, TeamTab.DAMAGE)
+@Preview(showBackground = true, widthDp = 320, heightDp = 1900, fontScale = 1.3f) @Composable private fun SheetSmall() = PokiHelpTheme(darkTheme = false) {
+    Surface {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+            PokemonSheetContent(previewEditorState, 0, object : TeamEditorActions {}, null, null, TeamPageNav(), {}, {}, {})
+        }
+    }
+}

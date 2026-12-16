@@ -57,6 +57,16 @@ data class TeamAnalysis(
     val pending: Set<TeamTab> = TeamTab.entries.toSet(),
     val failed: Set<TeamTab> = emptySet(),
 ) {
+    /** True when [tab] has an answer to show, this team's or the previous one's. */
+    fun has(tab: TeamTab): Boolean = when (tab) {
+        TeamTab.SUMMARY -> summary
+        TeamTab.DEFENSE -> defense
+        TeamTab.OFFENSE -> offense
+        TeamTab.THREATS -> threats
+        TeamTab.SPEED -> speed
+        TeamTab.DAMAGE -> damage
+    } != null
+
     /** [tab]'s new answer; a null [part] means it failed. */
     fun with(tab: TeamTab, part: Any?): TeamAnalysis {
         val next = copy(pending = pending - tab, failed = if (part == null) failed + tab else failed - tab)

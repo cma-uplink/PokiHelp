@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- A new team page: your six sit at the top as cards with their item and a "To do" mark, and shrink to one row as you scroll. Below are six tabs: Summary, Defense, Offense, Threats, Speed and Damage, worked out in the background so typing and sliders stay smooth, and each team remembers its tab. Tap a card to edit that Pokémon in a full-height sheet with the most used moves, items, abilities and natures one tap away ("Fill from most used" fills only what is empty), hold and drag a card to reorder, and find share, notes, history, tools, folders, print and delete in one menu.
+
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.

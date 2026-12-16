@@ -34,9 +34,9 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
+/** The grade and the checklist; worked out with the rest of the team page (SummaryPart). */
 data class BrainOverview(val score: TeamScore, val checklist: List<CheckItem>)
 
 /**
@@ -67,9 +67,6 @@ class EditorBrainViewModel(
     } catch (e: Exception) {
         Load.Failed
     }
-
-    val overview: StateFlow<Load<BrainOverview>> = results { b, s -> BrainOverview(b.score(s), b.checklist(s)) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Load.Loading)
 
     fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index) }
 

@@ -1,4 +1,4 @@
-package app.pokihelp.feature.teams
+package app.pokihelp.feature.teams.page
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

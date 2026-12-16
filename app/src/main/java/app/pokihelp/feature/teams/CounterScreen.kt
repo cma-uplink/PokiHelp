@@ -591,7 +591,7 @@ private fun SpSheet(data: GameData, sp: Stats, onChange: (Stats) -> Unit, onDism
 /** One member's verdict: the threat's hit on it, its hit back, Speed; with Compare, the same for item A and item B side by side. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, itemA: String, itemB: String, onOpen: (() -> Unit)?) {
+internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, itemA: String, itemB: String, onOpen: (() -> Unit)?) {
     // The label wins over the card's own unlabelled click action when the semantics merge.
     PixelCard(Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

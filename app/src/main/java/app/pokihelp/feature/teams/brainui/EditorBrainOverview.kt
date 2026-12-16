@@ -46,11 +46,10 @@ import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
-/** H6, the editor's Overview after the note card: Team grade, checklist with fixes, score details (spec 8.1). */
+/** The Summary tab's first card: Team grade, checklist with fixes, score details. [load] comes from the page's one analysis. */
 @Composable
-fun EditorBrainOverview(data: GameData, state: TeamEditorUiState, actions: TeamEditorActions, onOpenWeakness: (String) -> Unit, onOpenCounters: (String) -> Unit) {
+fun EditorBrainOverview(load: Load<BrainOverview>, data: GameData, state: TeamEditorUiState, actions: TeamEditorActions, onOpenWeakness: (String) -> Unit, onOpenCounters: (String) -> Unit) {
     val vm = rememberEditorBrain(data, state)
-    val load by vm.overview.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     var fixing by rememberSaveable { mutableStateOf<Int?>(null) } // index of the checklist row whose fixes are open
     val ready = (load as? Load.Ready)?.value
