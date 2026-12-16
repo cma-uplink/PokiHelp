@@ -2,6 +2,7 @@
 
 ## Unreleased
 - A new team page: your six sit at the top as cards with their item and a "To do" mark, and shrink to one row as you scroll. Below are six tabs: Summary, Defense, Offense, Threats, Speed and Damage, worked out in the background so typing and sliders stay smooth, and each team remembers its tab. Tap a card to edit that Pokémon in a full-height sheet with the most used moves, items, abilities and natures one tap away ("Fill from most used" fills only what is empty), a new Pokémon starts with no ability picked when it has a choice, hold and drag a card to reorder, and find share, notes, history, tools, folders, print and delete in one menu.
+- An ability you have not picked is no longer counted for your team's defenses and jobs, Damage names the one it has to assume, and a shared or copied team keeps it open instead of filling one in.
 - Fairer matchups: Threats and Damage judge a top Pokémon by its most used real set, not by every move it could learn, and everywhere the app picks a best hit, a move that charges first or fails when its user is hit (Focus Punch) only counts when there is nothing else, and Counters and the team page then say so.
 
 - New data behind the scenes for the coming team page: the teams from the biggest recent online tournaments, as six Pokémon and a win-loss record each (no player names, and not which tournament), refreshed every week with the tournament results.

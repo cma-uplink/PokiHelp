@@ -578,8 +578,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                             onOpenTool = { r -> open(entry, r) },
                                         ),
                                         onDeleted = { removed ->
-                                            if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.popBackStack()
                                             scope.launch { offerUndoDelete(snackbar, removed) { container.teams.update { l -> restoredTo(l, removed) } } }
+                                            entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && nav.popBackStack()
                                         },
                                     )
                                 } ?: LoadingSkeleton()

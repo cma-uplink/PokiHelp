@@ -182,6 +182,7 @@ class TrackerLogicTest {
         assertTrue(r.facts.none { it is LoggedEvent.Ability && it.ref.index == 1 }) // no Ability line: not seen
         assertEquals(6, r.facts.size) // 2 items, 1 ability, 3 moves
         assertTrue(r.notes.any { "Species Clause" in it })
+        assertTrue(r.notes.none { "ability" in it }) // theirs is not ours to pick
     }
 
     @Test fun targetsFollowTheMoveTarget() {

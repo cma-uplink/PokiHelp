@@ -31,6 +31,7 @@ import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.followed
 import app.pokihelp.feature.teams.page.withSlotsSwapped
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -122,6 +124,8 @@ interface TeamEditorActions {
     fun onReplaceTeam(team: Team) {}
     /** Two slots change places. */
     fun onSwap(a: Int, b: Int) {}
+    /** Undo of a removal: [removed] goes back to [slot], or to the first empty one when somebody sits there now. False when the team is full. */
+    fun onPutBack(slot: Int, removed: TeamSlot): Boolean = true
     fun onUndo() {}
     fun onRedo() {}
 }
@@ -156,6 +160,7 @@ class TeamEditorViewModel(
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
+    private val appScope: CoroutineScope? = null, // outlives the page, for the delete; null: the page's own
 ) : ViewModel(), TeamEditorActions {
     private val undo = TeamUndo()
     val canUndo: StateFlow<Boolean> = undo.canUndo
@@ -180,9 +185,10 @@ class TeamEditorViewModel(
             combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam) { f, _, team ->
                 (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)) }
             }.flowOn(Dispatchers.Default), // the sample list may be read from a file
-            brains.catch { emit(null) },
+            // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
+            brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(Dispatchers.Default),
             _pair,
-        ) { slots, (doubles, foes), brain, pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair) }.distinctUntilChanged(),
+        ) { slots, (doubles, foes), (brain, pending), pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, pending) }.distinctUntilChanged(),
         _tab,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -214,12 +220,19 @@ class TeamEditorViewModel(
         viewModelScope.launch { if (!written { list -> list.map { teamMovedTo(it, teamId, cleanFolderName(folder)) } }) onFailed() }
     }
 
-    /** Deletes this team; [onDeleted] gets the copy for Undo once it is gone. */
-    fun onDelete(onDeleted: (RemovedTeam) -> Unit, onFailed: () -> Unit) {
-        viewModelScope.launch {
+    private var deleted = false // the page may still be fading out
+
+    /**
+     * Deletes this team, also when the page is left meanwhile. [onDeleted] gets the copy for Undo and answers whether the page is
+     * closing; a page that stays (the app was in the background) says the team is gone.
+     */
+    fun onDelete(onDeleted: (RemovedTeam) -> Boolean, onFailed: () -> Unit) {
+        (appScope ?: viewModelScope).launch {
             var removed: RemovedTeam? = null
             val ok = written { list -> removedFrom(list, teamId, saver.pending.value[teamId])?.let { (rest, gone) -> removed = gone; rest } ?: list }
-            if (ok) removed?.let(onDeleted) else onFailed()
+            if (!ok) { onFailed(); return@launch }
+            deleted = true
+            if (removed?.let(onDeleted) != true) _state.value = TeamEditorScreenState.Missing
         }
     }
 
@@ -258,6 +271,7 @@ class TeamEditorViewModel(
 
     /** [key] lets undo merge a run of edits to one thing (`sp:<slot>:<stat>`, `name`, `note`); [record] is false for undo/redo. */
     private fun edit(key: String? = null, record: Boolean = true, change: (Team) -> Team) {
+        if (deleted) return
         val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
         val next = change(now)
         if (next == now) return
@@ -286,6 +300,15 @@ class TeamEditorViewModel(
     override fun onReplaceTeam(team: Team) = edit { team.copy(id = teamId) }
 
     override fun onSwap(a: Int, b: Int) = edit { it.withSlotsSwapped(a, b) }
+
+    override fun onPutBack(slot: Int, removed: TeamSlot): Boolean {
+        val slots = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team?.slots ?: return false
+        if (removed in slots) return true // the bar's Undo was quicker
+        val at = slot.takeIf { slots.getOrNull(it)?.speciesId == null } ?: slots.indexOfFirst { it.speciesId == null }
+        if (at < 0) return false
+        editSlot(at) { removed }
+        return true
+    }
 
     override fun onUndo() { undo.undo()?.let { t -> edit(record = false) { t } } }
 

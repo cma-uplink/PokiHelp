@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun TeamEditorScreen(
     data: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
-    onDeleted: (RemovedTeam) -> Unit = {}, // after the delete is saved: leave the page and offer Undo
+    onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
@@ -68,7 +68,7 @@ fun TeamEditorScreen(
                         val usage = meta.usage.value
                         Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
                     },
-                    foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences),
+                    foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
@@ -126,7 +126,7 @@ fun TeamEditorScreen(
                     onRemoved = { message, undo ->
                         scope.launch {
                             undoBar.currentSnackbarData?.dismiss()
-                            if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()
+                            if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && !undo()) undoBar.showSnackbar(TEAM_FULL)
                         }
                     },
                 )
@@ -135,6 +135,8 @@ fun TeamEditorScreen(
         SnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
     }
 }
+
+private const val TEAM_FULL = "Your team is full now, so it was not put back. Remove a Pokémon first, or use Undo at the top."
 
 /** The usage file's name when it has real numbers for the format; null for the sample file, which the threat list then doesn't use. */
 internal fun realUsageLabel(usage: UsageFile?, doubles: Boolean): String? =
