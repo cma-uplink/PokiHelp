@@ -84,7 +84,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TeamMember
@@ -412,16 +412,11 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
     }
 }
 
-/** A section's heading that also opens its screen: icon, eyebrow, chevron; 48dp, whose air is the gap above and below. */
+/** A section's heading that also opens its screen; 48dp, whose air is the gap above and below. */
 @Composable
-fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () -> Unit, modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen).semantics(mergeDescendants = true) { heading() },
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-) {
-    VoxelIcon(icon, null)
-    PixelText(text.uppercase(), Modifier.weight(1f), style = MaterialTheme.pokiType.eyebrow, spokenText = text)
-    PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () -> Unit) = SectionHeader(
+    text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
+) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
 /** The month's three biggest movers, then the newest tournament's winning team with a copy button. */
 @Composable
