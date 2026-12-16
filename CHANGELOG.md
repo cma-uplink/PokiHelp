@@ -2,7 +2,6 @@
 
 ## Unreleased
 - Home: tapping the end of a team's name opens the team instead of moving to the next one.
-- Behind the scenes: the battle tracker and data checker can now be given the thread they work on, so two tests no longer fail now and then.
 
 ## 0.13.1
 - Home starts with your team: swipe between the teams you edited last and see each one's grade and the two things most worth fixing, such as "Weak to Rock: 3 of 6" or "No answer to Garchomp". A tap opens the screen that fixes it. Below it: one row to pick up your battle, calc or Pokémon where you left off, six tools, this month's biggest movers with the newest tournament winner to copy, and your season once you log a match.
