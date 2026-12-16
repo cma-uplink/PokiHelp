@@ -60,7 +60,7 @@ class BestSixViewModelTest {
     }
 
     private fun vm(brain: TeamBrain, store: TeamsStore = TeamsStore(MemoryPrefsStore())) =
-        BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new" }, dispatcher = Dispatchers.Unconfined)
+        BestSixViewModel(flowOf(brain), flowOf(CollectionState(owned)), store, newId = { "new" })
 
     @Test fun idleThenRunningWithProgressThenDone() = runBlocking {
         val slow = Slow(stub)
