@@ -44,10 +44,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
@@ -68,9 +68,9 @@ import kotlin.math.roundToInt
 private const val COLUMNS = 3
 private val CARD_PAD = 2.dp
 
-/** A filled slot that still misses a move, item or ability, or has Stat Points to spend. */
-fun isUnfinished(slot: TeamSlot, rules: Rules): Boolean =
-    slot.speciesId != null && (slot.item == null || slot.ability == null || slot.moves.any { it == null } || slot.sp.total < rules.maxSpTotal)
+/** A filled slot that still misses a move, item or ability, or has Stat Points to spend. Ditto knows one move, so one is enough. */
+fun isUnfinished(v: SlotView, rules: Rules): Boolean = v.slot.speciesId != null &&
+    (v.slot.item == null || v.slot.ability == null || v.slot.moves.count { it != null } < minOf(MOVES_PER_SLOT, v.learnable.size) || v.slot.sp.total < rules.maxSpTotal)
 
 /** How far a card's name may step down so it stays whole: from the user's font size to the same text at font size 1, never below. */
 internal fun nameScales(fontScale: Float): List<Float> = (1f / fontScale).coerceAtMost(1f).let { floor -> listOf(1f, (1f + floor) / 2, floor).distinct() }
@@ -147,7 +147,7 @@ internal fun TeamCards(slots: List<SlotView>, rules: Rules, megaTypes: Map<Strin
 private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<String, List<String>>, nameStyle: TextStyle, onOpen: () -> Unit, onMoveTo: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val species = v.species
-    val unfinished = isUnfinished(v.slot, rules)
+    val unfinished = isUnfinished(v, rules)
     val words = cardWords(index, species?.name, v.itemName.takeIf { v.slot.item != null }, unfinished)
     PixelSurface(
         Modifier.fillMaxWidth().fillMaxHeight().clearAndSetSemantics {
@@ -194,7 +194,7 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             slots.forEachIndexed { i, v ->
-                val words = cardWords(i, v.species?.name, v.itemName.takeIf { v.slot.item != null }, isUnfinished(v.slot, rules))
+                val words = cardWords(i, v.species?.name, v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules))
                 PixelSurface(
                     Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onOpen(i); true } },
                     shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, onClick = { onOpen(i) },

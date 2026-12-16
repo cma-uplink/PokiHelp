@@ -51,11 +51,11 @@ import app.pokihelp.feature.teams.brainui.ExpandHeader
 
 /**
  * The turn order of the six and the foes under [switches], then each member's stat block. One of yours opens that Pokémon.
- * [switches] live in the page, so they survive a look at another tab.
+ * [switches] live in the page, so they survive a look at another tab. [updating]: newer numbers are on their way.
  */
 @Composable
 internal fun SpeedTab(
-    part: SpeedPart, foes: Foes, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit, onEdit: (slot: Int) -> Unit,
+    part: SpeedPart, updating: Boolean, level: Int, maxSp: Int, switches: SpeedSwitches, onSwitches: (SpeedSwitches) -> Unit, onEdit: (slot: Int) -> Unit,
 ) {
     if (part.members.isEmpty()) {
         PixelCard { Text("Add Pokémon to see who moves first.", style = MaterialTheme.pokiType.body) }
@@ -67,10 +67,11 @@ internal fun SpeedTab(
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelText("Speed order", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
-            StatusTag(foesLabel(foes), PixelIcons.info, StatusTone.NEUTRAL)
+            UpdatingText(updating)
+            StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
         val order = if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first."
-        Text(order + if (foes is Foes.Top) " Foes use their most used set." else "", style = MaterialTheme.pokiType.body, color = muted)
+        Text(order + if (part.foes is Foes.Top) " Foes use their most used set." else "", style = MaterialTheme.pokiType.body, color = muted)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
     }
     part.members.forEach { m ->

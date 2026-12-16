@@ -5,12 +5,12 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.battleAbility
 import app.pokihelp.core.domain.damage.Battler
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.doublesSpeedIn
 import app.pokihelp.core.domain.damage.finalSpeed
-import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defenderBattler
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
@@ -31,25 +31,24 @@ data class SpeedMember(val slot: Int, val build: TeamSlot, val species: Species,
  */
 data class SpeedLine(val slot: Int?, val species: Species, val battler: Battler, val nature: Nature, val speedSp: Int, val abilityName: String?, val guess: Boolean = false)
 
-data class SpeedPart(val members: List<SpeedMember>, val lines: List<SpeedLine>)
+/** [lines]: the six and [foes] together, before any switch; [speedOrder] sorts them. */
+data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>)
 
-fun speedPart(input: AnalysisInput): SpeedPart {
+fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): SpeedPart {
     val data = input.data
     val members = input.slots.mapIndexedNotNull { i, s ->
         val species = battleSpecies(data, s) ?: return@mapIndexedNotNull null
         SpeedMember(i, s, species, slotStats(data, s, species)!!, legalSp(data, s.sp))
     }
-    val mine = members.map { speedLine(data, it.slot, memberSide(data, it.build, it.species), it.species, false) }
-    val foes = foeThreats(data, input.foes).map { f ->
-        val side = f.threat.side // its battle form: a top foe can be listed by its base
-        speedLine(data, null, side, data.speciesById.getValue(side.speciesId), guess = input.foes is Foes.Top && !f.fromUsage)
-    }
-    return SpeedPart(members, mine + foes)
+    val mine = members.map { speedLine(data, it.slot, it.build, it.species, guess = false) }
+    // The battle form of its set: a top foe can be listed by its base.
+    val foes = cache.foes(input).map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = input.foes is Foes.Top && !it.fromUsage) }
+    return SpeedPart(input.foes, members, mine + foes)
 }
 
-private fun speedLine(data: GameData, slot: Int?, side: Side, species: Species, guess: Boolean): SpeedLine {
-    // An ability nobody picked yet changes no Speed.
-    val ability = if (species.isMega) species.abilities.slot0 else side.ability
+private fun speedLine(data: GameData, slot: Int?, build: TeamSlot, species: Species, guess: Boolean): SpeedLine {
+    val ability = battleAbility(build, species) // null while there is a choice nobody made: it changes no Speed
+    val side = memberSide(data, build, species)
     return SpeedLine(slot, species, defenderBattler(data, side).copy(ability = ability), side.nature, side.sp.spe, ability?.let { data.abilitiesById[it]?.name }, guess)
 }
 

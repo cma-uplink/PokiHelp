@@ -77,6 +77,7 @@ fun TeamEditorScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val analysis by vm.analysis.collectAsStateWithLifecycle() // WhileSubscribed: nothing is worked out unless collected here
     val tab by vm.tab.collectAsStateWithLifecycle()
+    val pair by vm.pair.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
@@ -121,7 +122,7 @@ fun TeamEditorScreen(
                         onMoveToFolder = { vm.onMoveToFolder(it) { onMessage(SAVE_FAILED_MESSAGE) } },
                         onDelete = { vm.onDelete(onDeleted) { onMessage(SAVE_FAILED_MESSAGE) } },
                     ),
-                    onPair = vm::onPair,
+                    pair = pair, onFoe = vm::onFoe,
                     onRemoved = { message, undo ->
                         scope.launch {
                             undoBar.currentSnackbarData?.dismiss()

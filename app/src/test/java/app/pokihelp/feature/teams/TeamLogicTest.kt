@@ -5,6 +5,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.teams.page.SheetField
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,6 +56,19 @@ class TeamLogicTest {
             }
         assertEquals(6, six.size)
         assertEquals(emptyList<TeamWarning>(), validateTeam(Team("t", "T", six), data))
+    }
+
+    @Test fun aWarningNamesTheFieldThatFixesIt() {
+        val w = validateTeam(
+            team(chomp.copy(ability = "intimidate", item = "lifeorb", moves = List(4) { null }, sp = Stats(32, 32, 32, 0, 0, 0)), chomp.copy(item = "lifeorb")), data,
+        )
+        fun field(part: String) = w.first { part in it.text }.let { it.field to it.jump }
+        assertEquals(SheetField.ABILITY to 0, field("can't have"))
+        assertEquals(SheetField.MOVES to 0, field("no moves"))
+        assertEquals(SheetField.STAT_POINTS to 0, field("more Stat Points"))
+        assertEquals(SheetField.ITEM to 1, field("Item Clause")) // a clause opens the last one that breaks it
+        assertEquals(null to 1, field("Species Clause"))
+        assertEquals(null to 2, field("Slot 3 is empty"))
     }
 
     @Test fun warnsAboutEmptySlotsIllegalPicksAndClauses() {

@@ -29,11 +29,17 @@ import app.pokihelp.feature.teams.brainui.Load
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 
 /**
- * The grade, the checklist with its fixes, and what is left to do. [onEdit] opens a slot: its Pokémon sheet, or the picker when empty; a field opens
- * that part's own picker.
+ * The grade, the checklist with its fixes, and what is left to do. It gets the whole [analysis], so a headline about another tab can
+ * only repeat that tab's own part; its own [SummaryPart] is there whenever this is shown. [onEdit] opens a slot: its Pokémon sheet, or
+ * the picker when empty; a field opens there. [onTab] opens another tab.
  */
+@Suppress("UNUSED_PARAMETER") // onTab: the headline rows of T1a
 @Composable
-internal fun SummaryTab(part: SummaryPart, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onEdit: (slot: Int, SheetField?) -> Unit) {
+internal fun SummaryTab(
+    analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit,
+) {
+    val part = analysis.summary ?: return
     val brain = EDITOR_BRAIN_READY && data != null // null in previews: the brain needs the app container
     if (brain) EditorBrainOverview(part.overview?.let { Load.Ready(it) } ?: Load.Failed, data!!, state, actions, nav.onOpenWeakness, nav.onOpenCounters)
     PixelCard {
@@ -43,10 +49,10 @@ internal fun SummaryTab(part: SummaryPart, data: GameData?, state: TeamEditorUiS
             Text("Six legal Pokémon, no clause problems.", style = MaterialTheme.pokiType.body)
         }
         part.warnings.forEach { w ->
-            val slot = w.slot
+            val slot = w.jump
             if (slot == null) NoteRow(w.text)
             else Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open slot ${slot + 1}") { onEdit(slot, null) },
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open slot ${slot + 1}") { onEdit(slot, w.field) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) { NoteRow(w.text) }
