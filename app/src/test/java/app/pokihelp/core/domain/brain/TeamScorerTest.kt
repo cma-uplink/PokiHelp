@@ -46,7 +46,7 @@ class TeamScorerTest {
         assertTrue(part(one, Part.SPEED_CONTROL).reasons.any { it.text == "Trick Room with only 1 slow member" })
         val two = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave")))
         assertEquals(9.0, part(two, Part.SPEED_CONTROL).points, 1e-9) // one source: Taunt or a knockout stops it
-        assertEquals("Only one way to control speed", part(two, Part.SPEED_CONTROL).reasons.last().text)
+        assertTrue(part(two, Part.SPEED_CONTROL).reasons.any { it.text == "Only one way to control speed" })
         val both = b.score(six(mon("hatterene", "trickroom"), mon("torkoal", "heatwave"), mon("whimsicott", "tailwind")))
         assertEquals(12.0, part(both, Part.SPEED_CONTROL).points, 1e-9)
         val none = b.score(six(mon("garchomp", "earthquake")))

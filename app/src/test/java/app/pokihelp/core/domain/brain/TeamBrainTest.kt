@@ -94,15 +94,14 @@ class TeamBrainTest {
         assertTrue(b.fillGaps(sun).let { it.owned.isEmpty() && it.notOwned.isEmpty() })
     }
 
-    @Test fun aGroundWeakTeamGetsAGroundAnswerFirst() {
+    @Test fun aGroundWeakTeamIsOfferedAGroundAnswer() {
         val owned = listOf(OwnedEntry("rotomwash"), OwnedEntry("snorlax"), OwnedEntry("machamp"), OwnedEntry("vaporeon"))
         // One Ground-weak member: a team already far past the type-balance floor gains nothing from one fix (spec 5.4 clamp).
         val team = six(mon("incineroar", "fakeout", "flareblitz", "knockoff", "protect", ability = "intimidate"))
         val gaps = BrainFixtures.fresh(owned = owned).fillGaps(team)
-        val top = gaps.owned.first()
-        val m = b.member(top.candidate.slot)!!
-        assertEquals(0.0, m.takesFrom("Ground"), 0.0)
-        assertTrue(top.reasons.any { it.text.contains("Ground") })
+        // Type balance is gentler now (TYPE_POINTS), so one weak member no longer outweighs the rest: the answer is offered, with why.
+        val answer = gaps.owned.first { b.member(it.candidate.slot)!!.takesFrom("Ground") == 0.0 }
+        assertTrue(answer.reasons.any { it.text.contains("Ground") })
     }
 
     @Test fun roleFilterKeepsOnlyThatRole() {
