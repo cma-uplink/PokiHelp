@@ -51,7 +51,7 @@ class TrackerViewModelTest {
     private fun vm(store: TrackerStore, matches: MatchLogStore = MatchLogStore(MemoryPrefsStore()), saveScope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher())) = TrackerViewModel(
         data, MutableStateFlow(listOf(team)), MutableStateFlow(StubTeamBrain(BrainContext(data, true, emptyList(), emptyList()))), flowOf(null),
         appFormat, store, matches, saveScope, "t", engineFor = { engine },
-        now = { 1000L }, newId = { "id${counter++}" }, clock = { tick },
+        now = { 1000L }, newId = { "id${counter++}" }, clock = { tick }, compute = Dispatchers.Unconfined,
     )
     private var counter = 0
 
