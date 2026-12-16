@@ -30,7 +30,7 @@ class AnalysisRunnerTest {
     private fun TestScope.settle() { testScheduler.advanceTimeBy(1_000); runCurrent() }
 
     private fun part(tab: TeamTab, i: AnalysisInput): Any = when (tab) {
-        TeamTab.SUMMARY -> SummaryPart(null, emptyList())
+        TeamTab.SUMMARY -> SummaryPart(null, emptyList(), emptyList())
         TeamTab.DEFENSE -> DefensePart(emptyList())
         TeamTab.OFFENSE -> OffensePart(emptyList())
         TeamTab.THREATS -> ThreatsPart(emptyList())

@@ -1,8 +1,5 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.data.meta.metaThreatsLine
-import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,14 +15,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.data.meta.metaThreatsLine
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -37,69 +38,35 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckItem
+import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.page.TeamPageNav
 import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
-/** The Summary tab's first card: Team grade, checklist with fixes, score details. [load] comes from the page's one analysis. */
+/** The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. */
 @Composable
-fun EditorBrainOverview(load: Load<BrainOverview>, data: GameData, state: TeamEditorUiState, actions: TeamEditorActions, onOpenWeakness: (String) -> Unit, onOpenCounters: (String) -> Unit) {
-    val vm = rememberEditorBrain(data, state)
-    val message by vm.message.collectAsStateWithLifecycle()
-    var fixing by rememberSaveable { mutableStateOf<Int?>(null) } // index of the checklist row whose fixes are open
-    val ready = (load as? Load.Ready)?.value
-    PixelCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
-            if (ready != null && usesSampleThreats(ready.score)) SampleTag()
-        }
-        BrainMessage(vm, message)
-        when (val l = load) {
-            Load.Loading -> BrainLoading(3)
-            Load.Failed -> BrainUnavailable()
-            is Load.Ready -> {
-                GradeBlock(gradeView(l.value.score), partHighlights(l.value.score))
-                if (ready != null && usesSampleThreats(ready.score)) Text(
-                    metaThreatsLine(LocalMetaSource.current) + ".", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                PixelText("Checklist", Modifier.padding(top = Spacing.xs).semantics { heading() })
-                l.value.checklist.forEachIndexed { i, item ->
-                    CheckRow(item, visibleFixes(item.fixes, WEAKNESS_READY).isNotEmpty()) { fixing = i }
-                }
-                ScoreDetails(l.value.score)
-            }
-        }
+fun GradeCard(score: TeamScore?, left: Int) = PixelCard {
+    val sample = score != null && usesSampleThreats(score)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
+        if (sample) SampleTag()
     }
-    val item = fixing?.let { ready?.checklist?.getOrNull(it) }
-    if (item != null) FixSheet(item, data, state, onDismiss = { fixing = null }) { fix ->
-        fixing = null
-        when (fix) {
-            is Fix.OpenWeakness -> onOpenWeakness(fix.type)
-            is Fix.OpenCounters -> onOpenCounters(fix.threatId)
-            else -> vm.say(applyFix(fix, state.team.slots, data, actions))
-        }
-    }
-}
-
-/** The kind with its status tag, then the text (wrapping) with a compact Fix button when there is something to apply. */
-@Composable
-private fun CheckRow(item: CheckItem, canFix: Boolean, onFix: () -> Unit) {
-    DashedDivider()
-    // Two columns on every row: what it is at the left, its status and Fix at the right.
-    Column {
-        Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(item.kind.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            CheckStatusTag(item.status)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(item.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (canFix) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${item.kind.label}")
-        }
+    if (score == null) BrainUnavailable()
+    else {
+        GradeBlock(gradeView(score), partHighlights(score))
+        if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
+        if (sample) Text(metaThreatsLine(LocalMetaSource.current) + ".", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScoreDetails(score)
     }
 }
 
@@ -121,19 +88,56 @@ private fun ScoreDetails(score: TeamScore) {
     }
 }
 
-/** "Fix: No speed control": each fix with what it does, why, and one action button. */
+/** The fix sheet for [kind] while it is not null, and for a few seconds what the applied fix did. Sits where that line should show. */
+@Composable
+internal fun Fixes(kind: CheckKind?, brain: TeamBrain, data: GameData, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav, onClose: () -> Unit) {
+    var message by remember { mutableStateOf<String?>(null) }
+    OutcomeLine(message) { message = null }
+    if (kind != null) FixSheet(kind, brain, data, state, actions, nav, onClose) { message = it }
+}
+
+/**
+ * The fixes for one checklist [kind], worked out only when asked for: they take far longer than the rest of the tab. Applying one
+ * goes through the editor, so Undo covers it; [onApplied] gets the outcome in words.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FixSheet(item: CheckItem, data: GameData, state: TeamEditorUiState, onDismiss: () -> Unit, onApply: (Fix) -> Unit) {
-    PixelBottomSheet(onDismiss) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-        ) {
-            Text("Fix: ${item.text}", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-            visibleFixes(item.fixes, WEAKNESS_READY).forEach { fix ->
-                DashedDivider()
-                FixRow(fix, data, state) { onApply(fix) }
+private fun FixSheet(
+    kind: CheckKind, brain: TeamBrain, data: GameData, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
+    onDismiss: () -> Unit, onApplied: (String) -> Unit,
+) = PixelBottomSheet(onDismiss) {
+    val slots = state.team.slots
+    val load by produceState<Load<CheckItem?>>(Load.Loading, kind, brain, slots) {
+        value = try {
+            Load.Ready(withContext(Dispatchers.Default) { brain.checklist(slots).firstOrNull { it.kind == kind } })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Load.Failed
+        }
+    }
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(Rhythm.block),
+    ) {
+        Text("Fix: ${kind.label}", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+        when (val l = load) {
+            Load.Loading -> BrainLoading(3)
+            Load.Failed -> BrainUnavailable()
+            is Load.Ready -> {
+                val fixes = visibleFixes(l.value?.fixes.orEmpty(), WEAKNESS_READY)
+                if (fixes.isEmpty()) Text("No fix found with the Pokémon and moves in this regulation.", style = MaterialTheme.pokiType.body)
+                fixes.forEach { fix ->
+                    DashedDivider()
+                    FixRow(fix, data, state) {
+                        onDismiss()
+                        when (fix) {
+                            is Fix.OpenWeakness -> nav.onOpenWeakness(fix.type)
+                            is Fix.OpenCounters -> nav.onOpenCounters(fix.threatId)
+                            else -> onApplied(applyFix(fix, slots, data, actions))
+                        }
+                    }
+                }
             }
         }
     }

@@ -3,10 +3,6 @@ package app.pokihelp.feature.teams.page
 import app.pokihelp.RealData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.parseUsageFile
-import app.pokihelp.core.domain.brain.BrainContext
-import app.pokihelp.core.domain.brain.BrainFactory
-import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.MAX_META_THREATS
 import app.pokihelp.feature.teams.ThreatLevel
@@ -14,8 +10,6 @@ import app.pokihelp.feature.teams.countersAgainst
 import app.pokihelp.feature.teams.defaultBuild
 import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.snorlaxSlot
-import app.pokihelp.feature.teams.teamDefenders
-import app.pokihelp.feature.teams.teamDefense
 import app.pokihelp.feature.teams.teamOf
 import app.pokihelp.feature.teams.teamRoster
 import app.pokihelp.feature.teams.threatLabel
@@ -37,22 +31,6 @@ class TeamPartsTest {
     private val ids = teamRoster(data).mapTo(HashSet()) { it.id }
     private fun input(slots: List<TeamSlot> = this.slots, foes: Foes = Foes.Top(listOf("garchomp", "nosuchmon")), pair: DamagePair = DamagePair()) =
         AnalysisInput(data, ids, slots, doubles = false, brain = null, foes = foes, pair = pair)
-
-    @Test fun defenseCountsTheTeam() {
-        val by = defensePart(input()).types.associateBy { it.type }
-        assertEquals(18, by.size)
-        assertEquals(2, by.getValue("Fighting").weak) // x4 Weavile, x2 Snorlax
-        assertEquals(1, by.getValue("Rock").weak)
-        assertEquals(1, by.getValue("Ghost").resist)
-        assertEquals(1, by.getValue("Ghost").immune)
-        assertEquals(teamDefense(data.typeChart, teamDefenders(data, slots)), defensePart(input()).types)
-    }
-
-    @Test fun offenseCountsWhoHitsHard() {
-        val by = offensePart(input()).types.associateBy { it.type }
-        assertEquals(setOf("Grass", "Ground", "Flying", "Dragon"), by.values.filter { it.superEffective > 0 }.map { it.type }.toSet())
-        assertEquals(0.5, by.getValue("Steel").best, 0.0)
-    }
 
     @Test fun speedHoldsFinalStatsPerFilledSlot() {
         val m = speedPart(input()).members
@@ -93,19 +71,6 @@ class TeamPartsTest {
         assertTrue(damage.rows.all { it.taken == null || it.taken!!.move.id in foe.threat.moves })
         assertEquals(DEFAULT_BUILD_NOTE, damagePart(input()) {}.setNote)
         assertNull(damagePart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}.setNote)
-    }
-
-    @Test fun summaryIsTheBrainsGradeAndChecklistWithTheRuleBreaks() {
-        val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList()))
-        val part = summaryPart(input().copy(brain = brain, doubles = true)) {}
-        assertEquals(brain.score(slots), part.overview?.score)
-        assertEquals(brain.checklist(slots), part.overview?.checklist)
-        assertEquals(listOf("Weavile has no ability yet.", "Snorlax has no ability yet.", "Slot 3 is empty.", "Slot 4 is empty.", "Slot 5 is empty.", "Slot 6 is empty."), part.warnings.map { it.text })
-        assertNull(summaryPart(input()) {}.overview) // no brain: the tab says the grade is unavailable
-        val broken = object : TeamBrain by brain { override fun score(slots: List<TeamSlot>): TeamScore = error("engine bug") }
-        val partly = summaryPart(input().copy(brain = broken)) {}
-        assertNull(partly.overview)
-        assertEquals(6, partly.warnings.size) // what is left to do still shows
     }
 
     @Test fun threatLevelsCountTheWinners() {

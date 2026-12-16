@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +34,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -110,9 +114,9 @@ internal fun PokemonSheetContent(
     val slot = view.slot
     val t = MaterialTheme.pokiType
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
-    var moveIndex by rememberSaveable { mutableIntStateOf(slot.moves.indexOf(null).coerceAtLeast(0)) }
+    var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
     var picker by rememberSaveable {
-        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; null -> null })
+        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
     }
     var replacement by rememberSaveable { mutableStateOf<String?>(null) } // a most used move waiting for a place
     var message by remember { mutableStateOf<String?>(null) } // the app's own snackbar would be under this sheet
@@ -142,7 +146,7 @@ internal fun PokemonSheetContent(
             Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    PixelCard {
+    PixelCard(Modifier.openedHere(field == SheetField.ABILITY)) {
         PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
@@ -176,7 +180,7 @@ internal fun PokemonSheetContent(
             }
         }, Role.Checkbox)
     }
-    PixelCard {
+    PixelCard(Modifier.openedHere(field == SheetField.STAT_POINTS)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             PixelText("Stat Points")
             Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.table14)
@@ -210,6 +214,20 @@ internal fun PokemonSheetContent(
         Picker.MORE -> ActionSheet(species.name, builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
         null -> {}
     }
+}
+
+/** Where "Moves" opens: the first move the Pokémon can't have or has twice, else the first free place, else the first. */
+internal fun moveToFix(slot: TeamSlot, species: Species): Int {
+    val wrong = slot.moves.withIndex().firstOrNull { (i, m) -> m != null && (m !in species.learnset || slot.moves.indexOf(m) < i) }
+    return wrong?.index ?: slot.moves.indexOf(null).coerceAtLeast(0)
+}
+
+/** Brings a card into view when the sheet opens for it ([here]). */
+@Composable
+private fun Modifier.openedHere(here: Boolean): Modifier {
+    val requester = remember { BringIntoViewRequester() }
+    if (here) LaunchedEffect(Unit) { requester.bringIntoView() }
+    return bringIntoViewRequester(requester)
 }
 
 private class Option(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)

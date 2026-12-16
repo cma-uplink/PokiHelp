@@ -161,6 +161,7 @@ fun calcDamage(
         acc * when {
             t == "Ghost" && type in setOf("Normal", "Fighting") && atkAbility in setOf("scrappy", "mindseye") -> 1.0
             move.id == "freezedry" && t == "Water" -> 2.0
+            move.id == "flyingpress" -> (chart[type]?.get(t) ?: 1.0) * (chart["Flying"]?.get(t) ?: 1.0)
             else -> chart[type]?.get(t) ?: 1.0
         }
     }

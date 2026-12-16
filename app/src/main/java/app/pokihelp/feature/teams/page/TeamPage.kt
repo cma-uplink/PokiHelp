@@ -37,6 +37,7 @@ import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.MoveToFolderSheet
@@ -47,6 +48,7 @@ import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
 import app.pokihelp.feature.teams.TeamNoteCard
+import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.history.UndoButton
 import app.pokihelp.feature.teams.previewEditorState
 import app.pokihelp.feature.teams.previewTeam
@@ -189,9 +191,15 @@ private fun OpenTab(
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis.summary!!, data, state, actions, nav, onEdit)
+            TeamTab.SUMMARY -> SummaryTab(analysis.summary!!, analysis, data, state, actions, nav, onEdit, onTab)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, nav.onOpenWeakness)
-            TeamTab.OFFENSE -> OffenseTab(analysis.offense!!)
+            TeamTab.OFFENSE -> {
+                val brain = analysis.input.brain
+                OffenseTab(
+                    analysis.offense!!,
+                    if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
+                )
+            }
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, analysis.input.foes, hasTeam = state.slots.any { it.species != null }) { foe ->
                 onPair(analysis.input.pair.copy(foe = foe))
                 onTab(TeamTab.DAMAGE)

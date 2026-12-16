@@ -10,11 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.brain.BuildAdvice
-import app.pokihelp.core.domain.brain.CheckItem
 import app.pokihelp.core.domain.brain.GapFill
 import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.CancellationException
@@ -35,9 +33,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
-
-/** The grade and the checklist; worked out with the rest of the team page (SummaryPart). */
-data class BrainOverview(val score: TeamScore, val checklist: List<CheckItem>)
 
 /**
  * The team brain for one open team (spec 8), shared by H6-H9. Edits arrive through [setSlots]; a burst of them is one run
