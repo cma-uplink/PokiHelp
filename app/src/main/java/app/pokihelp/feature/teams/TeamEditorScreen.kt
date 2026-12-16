@@ -36,6 +36,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.MostUsed
+import app.pokihelp.feature.teams.page.PickerSources
 import app.pokihelp.feature.teams.page.TeamBar
 import app.pokihelp.feature.teams.page.TeamPage
 import app.pokihelp.feature.teams.page.TeamPageMenu
@@ -83,6 +84,7 @@ fun TeamEditorScreen(
     val usage by container.meta.usage.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val mostUsed = remember(usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, usage, format == BattleFormat.DOUBLES, data) } }
+    val teamLists by container.meta.teamLists.collectAsStateWithLifecycle()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,7 +106,7 @@ fun TeamEditorScreen(
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
                     s.ui, vm, analysis, tab, vm::onTab, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
-                    mostUsed = mostUsed, nav = nav,
+                    mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
                             onCopy = {

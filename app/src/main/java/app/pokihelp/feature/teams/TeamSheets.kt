@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Move
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiLightColors
@@ -57,12 +56,10 @@ import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.keepParensTogether
 import app.pokihelp.core.designsystem.pixelSurface
@@ -98,7 +95,6 @@ private fun <T> PickSheet(
     title: String, items: List<T>, key: (T) -> String, name: (T) -> String, onDismiss: () -> Unit,
     searchHint: String? = null, clear: Pair<String, () -> Unit>? = null,
     group: ((List<T>) -> List<Pair<String, List<T>>>)? = null, top: @Composable ColumnScope.() -> Unit = {},
-    chips: @Composable () -> Unit = {}, // always shown under the search bar, e.g. the species picker's "My Pokémon" filter
     row: @Composable (T) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -109,7 +105,6 @@ private fun <T> PickSheet(
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (searchHint != null && !isShortPicker(items.size)) PixelSearchBar(query, { query = it }, searchHint)
             clear?.let { (label, action) -> PixelButton(label, action, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross) }
-            chips()
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
             // Suggestions above the list, hidden while searching (spec 8.4).
@@ -119,19 +114,6 @@ private fun <T> PickSheet(
                 items(list, key = key) { row(it); DashedDivider() }
             }
         }
-    }
-}
-
-/** [owned]: My Pokémon ids, badged; when any, a "My Pokémon" chip narrows the list to them (spec 6.7, off by default). */
-@Composable
-internal fun SpeciesSheet(roster: List<Species>, onPick: (String) -> Unit, onDismiss: () -> Unit, owned: Set<String> = emptySet()) {
-    var mine by rememberSaveable { mutableStateOf(false) }
-    val list = remember(roster, owned, mine) { if (mine) roster.filter { it.id in owned } else roster }
-    PickSheet(
-        "Choose Pokémon", list, { it.id }, { it.name }, onDismiss, searchHint = "Search ${roster.size} Pokémon",
-        chips = { if (owned.isNotEmpty()) PixelFilterChip("My Pokémon", mine, { mine = !mine }) },
-    ) { s ->
-        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) }, owned = s.id in owned)
     }
 }
 
@@ -270,7 +252,7 @@ internal fun ItemTile(id: String, megaTypes: List<String>?, modifier: Modifier =
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StatChangeLine(n: Nature, tint: Color?) {
+internal fun StatChangeLine(n: Nature, tint: Color?) {
     val plus = n.plus ?: return
     val minus = n.minus!!
     FlowRow(

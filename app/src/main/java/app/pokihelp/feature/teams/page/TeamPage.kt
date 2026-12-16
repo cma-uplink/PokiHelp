@@ -91,6 +91,7 @@ fun TeamPage(
     canUndo: Boolean = false, canRedo: Boolean = false, saveFailed: Boolean = false,
     owned: Set<String> = emptySet(), // My Pokémon species ids, badged in the picker
     mostUsed: (TeamSlot) -> Pair<MostUsed, String>? = { null },
+    picker: PickerSources = PickerSources(), // what others play, for the picker's orders
     nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
     onPair: (DamagePair) -> Unit = {},
     onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
@@ -142,7 +143,9 @@ fun TeamPage(
             onDismiss = close, field = field,
         )
         // Picking goes on to the new Pokémon's own sheet, where its build starts.
-        PageSheet.PICK -> PokemonPicker(state.roster, owned, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close)
+        PageSheet.PICK -> if (data != null) PokemonPicker(
+            state.roster, owned, data, state.team.slots, slot, analysis?.input?.brain, picker, { actions.onSpecies(slot, it); field = null; sheet = PageSheet.POKEMON }, close,
+        )
         PageSheet.MENU -> ActionSheet(
             teamTitle(state.team.name),
             teamMenu(canRedo, state.team.note, menu.folders.current) { pick ->
@@ -185,6 +188,7 @@ private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, onPair: (DamagePair) -> Unit,
 ) {
+    var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // here, so another tab's visit keeps them
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
@@ -196,7 +200,7 @@ private fun OpenTab(
                 onPair(analysis.input.pair.copy(foe = foe))
                 onTab(TeamTab.DAMAGE)
             }
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, state.rules.level) { onEdit(it, null) }
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, analysis.input.foes, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, analysis.input.doubles, { onPair(analysis.input.pair.copy(foe = it)) }, nav.onOpenMatchup, nav.onOpenCounters)
         }
     }

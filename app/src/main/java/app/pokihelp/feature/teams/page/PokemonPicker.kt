@@ -1,9 +1,259 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
-import app.pokihelp.feature.teams.SpeciesSheet
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.TeamListFile
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.designsystem.Rhythm
+import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.PixelFilterChip
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelSearchBar
+import app.pokihelp.core.designsystem.components.PokemonListRow
+import app.pokihelp.core.designsystem.components.TypeFilterButton
+import app.pokihelp.core.designsystem.components.TypePickerSheet
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.core.domain.TEAM_LIST_SOURCE_NOTE
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.parseQuery
+import app.pokihelp.core.domain.removeToken
+import app.pokihelp.core.domain.teamListStats
+import app.pokihelp.feature.dex.MAX_POKEMON_TYPES
+import app.pokihelp.feature.dex.NameFilterSheet
+import app.pokihelp.feature.dex.SearchFilterChips
+import app.pokihelp.feature.dex.addFilter
+import app.pokihelp.feature.dex.asButton
+import app.pokihelp.feature.meta.regulationNote
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.feature.teams.PickerField
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.feature.teams.brainui.Load
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.brainui.SampleTag
+import app.pokihelp.feature.teams.brainui.UNAVAILABLE
+import app.pokihelp.feature.teams.choiceAction
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** The picker for one slot: every Pokémon by name with the "My Pokémon" filter. [owned]: My Pokémon species ids, badged. */
+/** What other players bring: the ladder's [usage] and the tournaments' [teams]. Either may be missing. */
+data class PickerSources(val doubles: Boolean = true, val usage: UsageFile? = null, val teams: TeamListFile? = null)
+
+private enum class PickerSheet { ORDER, TYPE, MOVE, ABILITY }
+
+/** [work]'s answer, worked out off the main thread; a newer key cancels it. Null [work]: still waiting for what it needs. */
 @Composable
-internal fun PokemonPicker(roster: List<Species>, owned: Set<String>, onPick: (String) -> Unit, onDismiss: () -> Unit) = SpeciesSheet(roster, onPick, onDismiss, owned)
+private fun <T> worked(vararg keys: Any?, work: (CoroutineScope.() -> T)?): Load<T> = produceState<Load<T>>(Load.Loading, *keys) {
+    value = Load.Loading
+    if (work == null) return@produceState
+    value = try { Load.Ready(withContext(Dispatchers.Default) { work() }) } catch (e: CancellationException) { throw e } catch (e: Exception) { Load.Failed }
+}.value
+
+/**
+ * The picker for slot [index] (team page spec 5): the whole list at once, sorted by what fits the team as soon as that is worked
+ * out. [owned]: My Pokémon species ids, badged. [brain]: null until it is ready. Pokémon on the team are left out (Species Clause).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun PokemonPicker(
+    roster: List<Species>, owned: Set<String>, data: GameData, slots: List<TeamSlot>, index: Int, brain: TeamBrain?, sources: PickerSources,
+    onPick: (String) -> Unit, onDismiss: () -> Unit,
+) {
+    var order by rememberSaveable { mutableStateOf(PickSort.FITS) }
+    var query by rememberSaveable { mutableStateOf("") } // filters are part of it, as in the Dex ("move:fakeout")
+    var typeNames by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var mine by rememberSaveable { mutableStateOf(false) }
+    var unrated by rememberSaveable { mutableStateOf(false) } // Win rate: also show the ones with too few teams
+    var sheet by rememberSaveable { mutableStateOf<PickerSheet?>(null) }
+    val types = typeNames.toSet()
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    LaunchedEffect(sheet) { if (sheet != null) focus.clearFocus() }
+
+    val pool = remember(roster, slots) { pickable(roster, slots) }
+    val fits = worked(brain, slots, index, work = brain?.let { b -> { fitNumbers(b, slots, index) { ensureActive() } } })
+    // The order changes under the finger only while the list is still at its top; further down it waits for a tap.
+    var fitsShown by remember { mutableStateOf<Map<String, PickNumber>?>(null) }
+    val fitsReady = (fits as? Load.Ready)?.value
+    LaunchedEffect(fitsReady) { if (fitsReady != null && (fitsShown != null || !list.canScrollBackward)) fitsShown = fitsReady }
+
+    val used = remember(sources) { usedNumbers(sources.usageFormat) }
+    val teams = sources.teams?.takeIf { sources.doubles && it.regulation == data.regulation }
+    val beside = remember(slots, index) { slots.filterIndexed { i, _ -> i != index }.mapNotNull { it.speciesId } }
+    val withThese = worked(teams, beside, work = teams?.let { t -> { withTheseOrder(t, data.regulation, beside) } })
+    val rates = worked(teams, work = teams?.let { t -> { winRateOrder(teamListStats(t, data.regulation)) } })
+
+    val tournament = when (order) { PickSort.WITH_THESE -> withThese; PickSort.WIN_RATE -> rates; else -> null }
+    val counted = (tournament as? Load.Ready)?.value
+    val numbers = when (order) { PickSort.FITS -> fitsShown.orEmpty(); PickSort.USED -> used; else -> counted?.numbers.orEmpty() }
+    val parsed = remember(query, data) { parseQuery(query, data) }
+    val found = remember(pool, numbers, parsed, typeNames, mine, owned) { pickRows(pool, numbers, parsed, types, if (mine) owned else null) }
+    val hidden = if (order == PickSort.WIN_RATE && counted != null && !unrated) found.count { it.id !in numbers } else 0
+    val rows = if (hidden > 0) found.filter { it.id in numbers } else found
+
+    PixelBottomSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
+            Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", onClear = { query = "" })
+            if (order == PickSort.FITS && fitsReady != null && fitsShown == null) {
+                PixelButton("Sort by best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl)) {
+            item(key = "controls") {
+                Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                    PickerField("Order", order.label, { sheet = PickerSheet.ORDER })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        PixelFilterChip("My Pokémon", mine, { mine = !mine })
+                        TypeFilterButton(types, { sheet = PickerSheet.TYPE })
+                        AddFilterChip("Move", parsed.filters.any { it is QueryFilter.Learns }) { sheet = PickerSheet.MOVE }
+                        AddFilterChip("Ability", parsed.filters.any { it is QueryFilter.HasAbility }) { sheet = PickerSheet.ABILITY }
+                    }
+                    SearchFilterChips(parsed.filters, { query = removeToken(query, it) })
+                    if (found.size < pool.size) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${found.size} of ${pool.size} Pokémon", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+                        PixelButton("Show all", { query = ""; typeNames = emptyList(); mine = false }, style = PixelButtonStyle.Secondary, spokenText = "Show all Pokémon, clear the filters")
+                    }
+                    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        when (order) {
+                            PickSort.FITS -> FitsInfo(fits)
+                            PickSort.USED -> UsedInfo(sources, data.regulation)
+                            else -> TournamentInfo(order, tournament!!, sources.doubles, teams, data.regulation)
+                        }
+                    }
+                }
+            }
+            items(rows, key = { it.id }) { s ->
+                val n = numbers[s.id]
+                PokemonListRow(
+                    s.num, s.name, s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
+                    note = n?.note?.let { { ReasonLine(it) } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
+                )
+                DashedDivider()
+            }
+            if (found.isEmpty()) item(key = "empty") {
+                val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }
+                EmptyState(
+                    BittoPose.NoResults, "No Pokémon here",
+                    when {
+                        onTeam != null -> "${onTeam.name} is already on your team, or shares its number with one that is (Species Clause)."
+                        mine && owned.isEmpty() -> "You haven't marked any Pokémon in My Pokémon yet."
+                        else -> "Check the spelling, or show all to clear the filters."
+                    },
+                )
+            }
+            if (hidden > 0) item(key = "unrated") {
+                Column(Modifier.padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                    Text("$hidden more ${if (hidden == 1) "has" else "have"} too few teams or matches for a win rate.", style = MaterialTheme.pokiType.body)
+                    PixelButton("Show all", { unrated = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, spokenText = "Show all, also without a win rate")
+                }
+            }
+        }
+    }
+
+    val add: (String) -> Unit = { query = addFilter(query, it, data); sheet = null }
+    when (sheet) {
+        PickerSheet.ORDER -> ActionSheet("Order", PickSort.entries.map { o ->
+            choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detail) { order = o; scope.launch { list.scrollToItem(0) } }
+        }) { if (sheet == PickerSheet.ORDER) sheet = null }
+        PickerSheet.TYPE -> TypePickerSheet(types, MAX_POKEMON_TYPES) { typeNames = it.toList(); sheet = null }
+        PickerSheet.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add) { sheet = null }
+        PickerSheet.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", add) { sheet = null }
+        null -> {}
+    }
+}
+
+private val PickerSources.usageFormat get() = if (doubles) usage?.doubles else usage?.singles
+
+private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too few teams for a win rate" else "On none of these teams"
+
+@Composable
+private fun AddFilterChip(label: String, on: Boolean, onClick: () -> Unit) =
+    PixelFilterChip(label, on, onClick, Modifier.asButton("Add a ${label.lowercase()} filter", onClick), leading = { PixelIcon(PixelIcons.plus, null) })
+
+@Composable
+private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun FitsInfo(fits: Load<*>) = InfoText(
+    when (fits) {
+        is Load.Ready -> "The number is how many points your team's grade gains, with a typical set or your own from My Pokémon."
+        Load.Failed -> "$UNAVAILABLE Sorted by number."
+        else -> "Working out who fits your team. Sorted by number until then."
+    },
+)
+
+@Composable
+private fun UsedInfo(sources: PickerSources, regulation: String) {
+    val file = sources.usage
+    val format = sources.usageFormat
+    if (file == null || format == null) { InfoText("There are no usage numbers for ${if (sources.doubles) "Doubles" else "Singles"} yet."); return }
+    if (file.label == SAMPLE_LABEL) { SampleTag(label = SAMPLE_LABEL); return }
+    InfoText("Share of ${if (sources.doubles) "Doubles" else "Singles"} ladder teams. ${file.label}, ${monthText(format.month)}.")
+    regulationNote(format, regulation)?.let { InfoText(it) }
+}
+
+@Composable
+private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, doubles: Boolean, teams: TeamListFile?, regulation: String) {
+    when {
+        !doubles -> InfoText("There are no tournament team lists for Singles, so there is nothing to count. Sorted by number.")
+        teams == null -> InfoText("There are no tournament teams for $regulation yet. Sorted by number.")
+        load is Load.Ready -> {
+            val o = load.value
+            if (o == null) { InfoText("Add a Pokémon to your team first. Then this shows who plays beside it."); return }
+            InfoText(o.basis)
+            if (o.few) StatusTag("Few teams", PixelIcons.warn, StatusTone.WARN)
+            InfoText("${tournamentSource(teams)}. $TEAM_LIST_SOURCE_NOTE")
+        }
+        load == Load.Failed -> InfoText("${order.label} can't be worked out right now. Sorted by number.")
+        else -> InfoText("Counting tournament teams.")
+    }
+}

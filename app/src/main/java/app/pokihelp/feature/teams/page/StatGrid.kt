@@ -35,9 +35,9 @@ internal fun statGridFit(cellPx: List<Int>, availablePx: Int, gapPx: Int): StatG
     return StatGridFit(3, cellPx.lastIndex.coerceAtLeast(0))
 }
 
-/** The six final stats, label over value; "+" and "−" mark what [nature] raises and lowers. */
+/** The six final stats, label over value; "+" and "−" mark what [nature] raises and lowers. [sp] adds each stat's Stat Points under it. */
 @Composable
-internal fun StatGrid(stats: Stats, nature: Nature) {
+internal fun StatGrid(stats: Stats, nature: Nature, sp: Stats? = null) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -46,8 +46,9 @@ internal fun StatGrid(stats: Stats, nature: Nature) {
         val availablePx = with(density) { maxWidth.roundToPx() }
         val gapPx = with(density) { Spacing.xs.roundToPx() }
         // Widest cell (label over value) per style, measured with the styles they render in.
-        val fit = remember(stats, numberStyles, availablePx, gapPx, density, measurer) {
-            val labelPx = Stat.entries.maxOf { measurer.measure(it.short + "+", t.table14, softWrap = false, maxLines = 1).size.width }
+        val fit = remember(stats, sp, numberStyles, availablePx, gapPx, density, measurer) {
+            val small = Stat.entries.map { it.short + "+" } + Stat.entries.mapNotNull { st -> sp?.let { "${it[st]} SP" } }
+            val labelPx = small.maxOf { measurer.measure(it, t.table14, softWrap = false, maxLines = 1).size.width }
             statGridFit(
                 numberStyles.map { st -> maxOf(labelPx, Stat.entries.maxOf { measurer.measure(stats[it].toString(), st, softWrap = false, maxLines = 1).size.width }) },
                 availablePx, gapPx,
@@ -63,12 +64,14 @@ internal fun StatGrid(stats: Stats, nature: Nature) {
                         val mark = when (stat) { nature.plus -> "+"; nature.minus -> "−"; else -> "" }
                         Column(
                             Modifier.weight(1f).semantics(mergeDescendants = true) {
-                                contentDescription = "${stat.short} ${stats[stat]}" + when (mark) { "+" -> ", raised by nature"; "−" -> ", lowered by nature"; else -> "" }
+                                contentDescription = "${stat.short} ${stats[stat]}" + when (mark) { "+" -> ", raised by nature"; "−" -> ", lowered by nature"; else -> "" } +
+                                    sp?.let { ", ${it[stat]} Stat Points" }.orEmpty()
                             },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(stat.short + mark, style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                             Text(stats[stat].toString(), style = numberStyles[fit.styleIndex], maxLines = 1, softWrap = false)
+                            if (sp != null) Text("${sp[stat]} SP", style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                         }
                     }
                 }

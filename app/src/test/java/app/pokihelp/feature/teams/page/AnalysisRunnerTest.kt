@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.feature.teams.weavileSlot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,7 +21,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisRunnerTest {
     private fun input(vararg species: String) = AnalysisInput(RealData.data, emptySet(), species.map { TeamSlot(it) }, true, null, Foes.Top(emptyList()))
-    private fun part(input: AnalysisInput) = SpeedPart(input.slots.mapIndexed { i, s -> SpeedMember(i, s, RealData.data.speciesById.getValue(s.speciesId!!), app.pokihelp.core.data.Stats.ZERO) })
+    private fun part(input: AnalysisInput) = SpeedPart(input.slots.mapIndexed { i, s -> SpeedMember(i, s, RealData.data.speciesById.getValue(s.speciesId!!), Stats.ZERO, Stats.ZERO) }, emptyList())
     private fun SpeedPart?.names() = this?.members?.map { it.species.id }
 
     private fun TestScope.runner(compute: suspend (TeamTab, AnalysisInput) -> Any) =
