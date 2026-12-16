@@ -24,8 +24,8 @@ const val BACKUP_MAX_TEAMS = 10_000
 const val NOTE_MAX_CHARS = 1000
 const val TEAM_NAME_MAX_CHARS = 100
 
-const val TOO_MUCH = "This file has more in it than a PokiHelp backup can, so nothing was restored."
-const val NOT_A_BACKUP = "This file isn't a PokiHelp teams backup."
+const val TOO_MUCH = "This file has more in it than a 14bit Arena backup can, so nothing was restored."
+const val NOT_A_BACKUP = "This file isn't a 14bit Arena teams backup."
 
 private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -49,11 +49,11 @@ sealed interface BackupRead {
 
 /** Reads a backup file. Never throws: anything that isn't a backup we can read comes back as [BackupRead.Bad] with a plain message. */
 fun decodeBackup(text: String): BackupRead {
-    if (text.length > BACKUP_MAX_BYTES) return BackupRead.Bad("This file is too big to be a PokiHelp backup.")
+    if (text.length > BACKUP_MAX_BYTES) return BackupRead.Bad("This file is too big to be a 14bit Arena backup.")
     val root = runCatching { backupJson.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return BackupRead.Bad(NOT_A_BACKUP)
     if ((root["format"] as? JsonPrimitive)?.takeIf { it.isString }?.content != BACKUP_FORMAT) return BackupRead.Bad(NOT_A_BACKUP)
     val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: return BackupRead.Bad(NOT_A_BACKUP)
-    if (version > BACKUP_VERSION) return BackupRead.Bad("This backup was made by a newer PokiHelp. Update the app, then try again.")
+    if (version > BACKUP_VERSION) return BackupRead.Bad("This backup was made by a newer 14bit Arena. Update the app, then try again.")
     if (version < 1) return BackupRead.Bad(NOT_A_BACKUP)
     if (hasTooMuch(root)) return BackupRead.Bad(TOO_MUCH)
     val list = root["teams"] as? JsonArray ?: return BackupRead.Bad(NOT_A_BACKUP)

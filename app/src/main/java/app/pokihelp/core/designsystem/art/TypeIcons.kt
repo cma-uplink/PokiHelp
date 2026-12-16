@@ -27,7 +27,7 @@ import kotlin.math.sin
 private typealias Shape = (Double, Double) -> Boolean
 
 /**
- * PokiHelp's own symbols for the 18 types, in the [StatusArt] style: lit from the top left, extruded down and right, ringed in
+ * 14bit Arena's own symbols for the 18 types, in the [StatusArt] style: lit from the top left, extruded down and right, ringed in
  * ink. Each stands for what its type means (a paw for Normal, an anvil for Steel) and has its own silhouette, so it reads
  * without colour. Shapes are geometry, painted afresh on the 16, 24 and 32 grids. Never tint them, and always show or speak
  * the type's name too.

@@ -40,7 +40,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.ui.LocalAppContainer
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-/** App-wide: shows the import preview for a team shared into PokiHelp or opened from a pokepast.es link. */
+/** App-wide: shows the import preview for a team shared into 14bit Arena or opened from a pokepast.es link. */
 @Composable
 fun IncomingTeamHost(data: GameData, onOpenTeam: (String) -> Unit) {
     val container = LocalAppContainer.current

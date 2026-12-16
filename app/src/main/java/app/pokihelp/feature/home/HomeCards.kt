@@ -126,8 +126,8 @@ fun UpdateCard(
     val title = when (update) {
         is UpdateState.AwaitingConfirmation -> "Ready to install"
         is UpdateState.Installing -> "Installing…"
-        is UpdateState.Downloading -> "Downloading PokiHelp ${release.versionName}"
-        else -> "PokiHelp ${release.versionName} is available"
+        is UpdateState.Downloading -> "Downloading 14bit Arena ${release.versionName}"
+        else -> "14bit Arena ${release.versionName} is available"
     }
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
         Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
@@ -411,7 +411,7 @@ fun TeamsRow(teams: HomeTeams, onOpenTeam: (String) -> Unit, onOpenTeams: () -> 
     val h = Modifier.padding(horizontal = pad)
     when (teams) {
         HomeTeams.Loading -> SkeletonBlock(h.fillMaxWidth().height(96.dp))
-        HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart PokiHelp to try again.", h)
+        HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart 14bit Arena to try again.", h)
         is HomeTeams.Loaded -> if (teams.teams.isEmpty()) {
             EmptyState(BittoPose.NoTeams, "No teams yet", "Build a team to see it here.", h) {
                 PixelButton("Create a team", onOpenTeams, icon = PixelIcons.plus)

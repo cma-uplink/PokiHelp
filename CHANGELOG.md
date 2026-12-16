@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.
 - Type symbols: each of the 18 types has its own pixel symbol (a paw for Normal, an anvil for Steel), so you can tell types apart without relying on colour. They sit next to the type names in chips, the type picker and the type chart; where space is tight, only the name shows.
 - Small phones look calmer: every tab shows its name at the top, the battle format and regulation fold into one button that opens both choices, Dex lists line their numbers up in one column, four tabs fit without scrolling, Home shows one team card at a time with the next one peeking, and gaps between blocks and sections are the same on every screen.
