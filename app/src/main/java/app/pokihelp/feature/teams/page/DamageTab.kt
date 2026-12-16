@@ -25,8 +25,11 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.CounterRowCard
+import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.SPEED_NOTE
+import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.calcInputsFor
 import app.pokihelp.feature.teams.choiceAction
 
@@ -43,10 +46,12 @@ internal fun DamageTab(part: DamagePart, updating: Boolean, onFoe: (foe: String)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             PixelText("Against", Modifier.weight(1f))
             UpdatingText(updating)
+            StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
         }
         if (foe == null) Text("There is no list of top Pokémon to check against yet.", style = MaterialTheme.pokiType.body)
         else PickerField("Foe", foe.name, { picking = true }, leading = { SpriteSlot(foe.spriteId, foe.types.first(), Dense.listSprite, contentDescription = null) })
         part.setNote?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        part.assumed.forEach { NoteRow(it) }
         PixelButton(
             if (foe == null) "Pick any Pokémon" else "Change its set", { onOpenCounters(foe?.id) }, Modifier.fillMaxWidth(),
             style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = if (foe == null) "Pick any Pokémon" else "Change ${foe.name}'s set",

@@ -6,8 +6,8 @@ import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import kotlinx.coroutines.CancellationException
 
-/** [score]: the grade, null when the brain is unavailable. The three headlines come from the other tabs' parts ([headlines]), so they always agree. */
-data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>)
+/** [score]: the grade, null when the brain is unavailable or still on its way ([brainPending]). The three headlines come from the other tabs' parts ([headlines]), so they always agree. */
+data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false)
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     val jobs = teamJobs(input.data, input.slots, input.doubles)
@@ -20,7 +20,7 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     } catch (e: Exception) {
         null // the grade is unavailable; what the team brings and what is left still show
     }
-    return SummaryPart(score, jobs, todo)
+    return SummaryPart(score, jobs, todo, input.brainPending)
 }
 
 /** One tab in a word and a sentence. */

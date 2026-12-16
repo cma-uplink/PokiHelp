@@ -18,7 +18,7 @@ Only `pair` changed: only Damage runs again. Anything else changed: all parts ru
 - A tab is one composable in `XxxTab.kt`. It gets its part and callbacks, and reads nothing else that another tab also shows. If it needs a new number, add a field to the part.
 - Judge foes only through `cache.foes(input)` (that is `foeThreats`, built once per list): a top foe has its most used real set, as in the counter finder. `bestHit` ranks a move that charges or fails when hit (`Hit.catch`) below every hit that lands now; show the catch words when it is all there is.
 - Work per member and foe goes through `cache.pair(member, foe.slot, doubles) { ... }`, so an edit only redoes the Pokémon that changed. All callers must store the same kind of result. Today that is one `CounterRow`. The cache is the runner's: no globals.
-- An ability nobody chose counts as none (`battleAbility` is null), unless the Pokémon has only one.
+- An ability nobody chose counts as none (`battleAbility` is null), unless the Pokémon has only one. The calc still has to count one: `assumedAbilities(data, slots)` gives the sentence to show wherever damage is shown.
 - Call `checkCancel()` between units of work (per foe, per member).
 - A tab emits blocks into the page's column: 12dp gaps and side padding are already there. Do not scroll vertically inside a tab.
 - New view model tests give stores `io = Dispatchers.Unconfined`, and wait for a state instead of a time.
@@ -45,16 +45,16 @@ sealed interface Foes {
 data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean, val slot: TeamSlot, val key: String)
 // key: the species id in the top list, the slot ("0" to "5") in a team
 data class DamagePair(val mine: Int = 0, val foe: String? = null)  // slot index, Foe.key (null = the first foe)
-data class AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair)
+data class AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, brainPending) // brainPending: the first brain is on its way
 data class TeamAnalysis(input, summary, defense, offense, threats, speed, damage, pending, failed)
 
-data class SummaryPart(val overview: BrainOverview?, val warnings: List<TeamWarning>)
-data class DefensePart(val types: List<TypeCoverage>)
-data class OffensePart(val types: List<OffenseCoverage>)
+data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean) // pending: show the skeleton, not "unavailable"
+data class DefensePart(val types: List<DefenseTile>, val noAbility: List<String>) // open types first; a tile holds every member's multiplier
+data class OffensePart(val types: List<OffenseTile>, val guessed: List<String>)   // gaps first; a tile holds every member's best move
 data class ThreatRow(val foe: String, val summary: ThreatSummary)       // foe = Foe.key
 data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>)
 data class SpeedPart(val foes: Foes, val members: List<SpeedMember>)
-data class DamagePart(val foes: Foes, val pair: DamagePair, val doubles: Boolean, val list: List<Foe>, val foe: Foe?, val rows: List<CounterRow>, val setNote: String?)
+data class DamagePart(val foes: Foes, val pair: DamagePair, val doubles: Boolean, val list: List<Foe>, val foe: Foe?, val rows: List<CounterRow>, val setNote: String?, val assumed: List<String>)
 data class TeamWarning(val slot: Int?, val text: String, val field: SheetField?, val jump: Int?)
 enum class SheetField { ABILITY, ITEM, NATURE, MOVES, STAT_POINTS }
 
@@ -68,19 +68,19 @@ UpdatingText(updating)                          // beside a tab's title; shows a
 ```
 
 ## Hooks that wait for T1
-- **T1a:** `SummaryTab` gets the whole `TeamAnalysis`. Write the headlines from its `defense`, `offense` and `threats` parts (null until ready) and open them with `onTab`. Do not work threats out again in `summaryPart`. The brain's own threat line uses tournament teams and says so (`brainThreatsLabel`). `onEdit(slot, field)` opens a slot: ITEM, NATURE and MOVES open their picker, ABILITY and STAT_POINTS scroll into view. A `TeamWarning` has the `jump` slot and the `field`. `validateTeam` does not list a missing item, nature or Stat Points yet.
+- **T1a:** `SummaryTab` gets the whole `TeamAnalysis`. Write the headlines from its `defense`, `offense` and `threats` parts (null until ready) and open them with `onTab`. Do not work threats out again in `summaryPart`. Done: `headlines(analysis)` reads `ThreatsPart.foes`, `hasTeam`, `rows` and each row's `level`. `teamJobs` and `leftToDo` are pure functions T2a can compare before and after; the brain's fixes are worked out only when a Fix button is tapped (`Fixes`). The brain's own threat line uses tournament teams and says so (`brainThreatsLabel`). `onEdit(slot, field)` opens a slot: ITEM, NATURE and MOVES open their picker, ABILITY and STAT_POINTS scroll into view. A `TeamWarning` has the `jump` slot and the `field`. `validateTeam` does not list a missing item, nature or Stat Points yet.
 - **T1c:** the view model owns the pair: `onFoe(key)`, `onMine(slot)`, read as `pair`. Choices add up, `mine` follows its Pokémon through swaps, Undo and Redo, and the foe survives a list in another order or one that drops it. Add conditions as a field of `DamagePair` with its own setter. `onFoes(Foes.Team?)` switches the foes (null = top list) and picks the first foe; no control calls it yet. A part must return the pair it was asked for, not a corrected one: the page shows a skeleton until `damage.pair` equals the view model's. `DamagePair.mine` is not read by T0's part. The top list is 12 long in `MetaRepository.threatIds` and Threats shows `MAX_META_THREATS` (6); the spec wants 20.
 - **T1c, speed:** six foes took about 200 ms on a busy PC without the cache. With it an edit redoes one member, so about a sixth.
 - **T1d:** `speedPart` gets the cache: take the foes from `cache.foes(input)`. The switches (Tailwind, Trick Room, weather, Scarf) can be the tab's own state if the part gives raw Speeds.
 - **T1e:** `TeamPage` opens the picker for an empty card and for "Change", then goes on to the Pokémon sheet.
-- **T2a (Fix it, Before and after):** edits all pass `TeamEditorViewModel.edit`, and `onReplaceTeam` applies a whole team as one undo step.
+- **T2a (Fix it, Before and after):** edits all pass `TeamEditorViewModel.edit`, and `onReplaceTeam` applies a whole team as one undo step. `onSwap` and `onPutBack` work on the team as it is then; use them, not a copy the page holds.
 
 ## Where today's content went (spec section 7)
 | Today | Now |
 |---|---|
 | Slot editor, item and nature pickers, SP sliders, tips, stats | `PokemonSheet` (tap a card) |
 | My builds, Optimize SP, Vs the meta, Remove | `PokemonSheet`, its More button |
-| Grade, checklist, fixes, rule breaks, Suggest a Pokémon | Summary |
+| Grade, checklist, fixes, rule breaks, Suggest a Pokémon | Summary; the fixes for coverage gaps are on Offense, for weak types behind a Defense tile |
 | Weakness list; who walls it and the whole-Dex filter | Defense; a row opens the weakness screen as before |
 | Coverage gaps | Offense |
 | Meta threats | Threats; a row opens Damage |

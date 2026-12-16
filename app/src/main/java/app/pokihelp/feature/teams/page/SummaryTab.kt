@@ -25,6 +25,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Rhythm
@@ -49,10 +50,12 @@ import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.feature.teams.brainui.BrainMessage
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
+import app.pokihelp.feature.teams.brainui.rememberEditorBrain
 
 /**
  * What the other tabs found, the grade, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -71,7 +74,7 @@ internal fun SummaryTab(
             HeadlineRow(h) { onTab(h.tab) }
         }
     }
-    if (EDITOR_BRAIN_READY) GradeCard(part.score, part.todo.size)
+    if (EDITOR_BRAIN_READY) GradeCard(part.score, part.todo.size, part.brainPending)
     if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
     TodoCard(part.todo, data, state, actions, nav, onEdit)
 }
@@ -151,6 +154,11 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Left to do", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
         if (todo.isEmpty()) StatusTag("Ready", PixelIcons.check, StatusTone.GOOD) else Text("${todo.size}", style = MaterialTheme.pokiType.table14)
+    }
+    if (EDITOR_BRAIN_READY && data != null) { // what "Suggest a Pokémon" below just did; it stays when that button goes
+        val vm = rememberEditorBrain(data, state)
+        val message by vm.message.collectAsStateWithLifecycle()
+        BrainMessage(vm, message)
     }
     if (todo.isEmpty()) Text("Six legal Pokémon, every choice made.", style = MaterialTheme.pokiType.body)
     todo.filter { it.broken }.forEach { t ->

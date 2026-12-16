@@ -1,8 +1,18 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.brain.BrainFactory
+import app.pokihelp.core.domain.brain.CheckKind
+import app.pokihelp.core.domain.brain.CheckStatus
+import app.pokihelp.core.domain.brain.battleAbility
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.MAX_META_THREATS
 import app.pokihelp.feature.teams.ThreatLevel
@@ -63,6 +73,50 @@ class TeamPartsTest {
         assertEquals("snorlax", damagePart(input(foes = rival, pair = DamagePair(foe = "1"))) {}.foe?.species?.id)
     }
 
+    /**
+     * Earthquake by hand. Jolly Garchomp, 32 SP Attack: 182 Attack. Snorlax, Hardy, no SP: 235 HP, 85 Defense.
+     * 22 x 100 x 182 / 85 = 4710, / 50 = 94, + 2 = 96. Lowest roll 96 x 0.85 = 81, same-type x 1.5 = 121; highest 96 x 1.5 = 144.
+     * Two lowest rolls make 242, over 235 HP: always a KO in 2. Snorlax only has Protect, so Garchomp wins.
+     */
+    @Test fun damageAndThreatsMatchTheNumbersByHand() {
+        val chomp = TeamSlot("garchomp", "roughskin", nature = Nature.JOLLY, sp = Stats(2, 32, 0, 0, 0, 32), moves = listOf("earthquake", null, null, null))
+        val lax = TeamSlot("snorlax", "immunity", moves = listOf("protect", null, null, null))
+        val input = input(slots = teamOf(chomp).slots, foes = Foes.Team("Rival", teamOf(lax).slots))
+        val row = damagePart(input) {}.rows.single()
+        val hit = row.dealt!!
+        assertEquals("earthquake", hit.move.id)
+        assertEquals(121.0 / 235 * 100, hit.damage.minPercent, 0.05)
+        assertEquals(144.0 / 235 * 100, hit.damage.maxPercent, 0.05)
+        assertEquals(2, hit.uses)
+        assertNull(row.taken)
+        assertEquals(169 to 50, row.speed to row.threatSpeed)
+        assertEquals(Matchup.WINS, row.matchup)
+        assertEquals("One answer", threatLabel(threatsPart(input) {}.rows.single().summary))
+    }
+
+    /** Review I7: an open ability choice is no ability, for Defense and for the jobs; with one ability there is no choice. */
+    @Test fun anAbilityNobodyChoseCountsAsNone() {
+        val politoed = TeamSlot("politoed")
+        fun water(slot: TeamSlot) = defensePart(input(slots = teamOf(slot).slots)).types.first { it.type == "Water" }
+        assertEquals(0, water(politoed).counts.immune)
+        assertEquals(1, water(politoed.copy(ability = "waterabsorb")).counts.immune)
+        val gyarados = TeamSlot("gyarados")
+        assertNull(battleAbility(gyarados, data.speciesById.getValue("gyarados")))
+        val brain = BrainFactory.create(BrainContext(data, true, emptyList(), emptyList()))
+        fun intimidate(slot: TeamSlot) = brain.checklist(teamOf(slot).slots).first { it.kind == CheckKind.INTIMIDATE }.status
+        assertEquals(CheckStatus.PARTIAL, intimidate(gyarados)) // "Gyarados can have Intimidate"
+        assertEquals(CheckStatus.DONE, intimidate(gyarados.copy(ability = "intimidate")))
+        val only = data.species.first { it.status == "legal" && !it.isMega && abilityIds(it).size == 1 }
+        assertEquals(only.abilities.slot0, battleAbility(TeamSlot(only.id), only))
+    }
+
+    /** The calc can't leave an ability out, so the page names the one it counts. */
+    @Test fun damageNamesTheAbilityItHasToAssume() {
+        val slots = teamOf(TeamSlot("dragonite"), weavileSlot.copy(ability = "pressure")).slots
+        assertEquals(listOf("Dragonite has no ability yet. Damage counts Multiscale."), damagePart(input(slots = slots)) {}.assumed)
+        assertEquals(emptyList<String>(), assumedAbilities(data, teamOf(TeamSlot("gyarados")).slots)) // the finder doesn't assume its Intimidate
+    }
+
     @Test fun damageRowsAreForThePairAndFormatTheyName() {
         val pair = DamagePair(foe = "garchomp")
         val part = damagePart(input(pair = pair)) {}
@@ -80,7 +134,8 @@ class TeamPartsTest {
         assertEquals(threatOf(data, prefillBuild(data, "sneasler", usage)!!.first), foe.threat)
         assertFalse("focuspunch" in foe.threat.moves) // it can learn it, but nobody runs it
         val damage = damagePart(input(foes = foes).copy(doubles = true)) {}
-        assertEquals("Most used set", damage.setNote)
+        assertEquals("Most used set: Smogon, ${monthText(usage.month)}", damage.setNote)
+        assertEquals("Most used set: Sample", damagePart(input(foes = foes.copy(label = null)).copy(doubles = true)) {}.setNote)
         assertTrue(damage.rows.all { it.taken == null || it.taken!!.move.id in foe.threat.moves })
         assertEquals(DEFAULT_BUILD_NOTE, damagePart(input()) {}.setNote)
         assertNull(damagePart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}.setNote)

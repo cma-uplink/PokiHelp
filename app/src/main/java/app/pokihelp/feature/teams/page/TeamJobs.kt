@@ -97,17 +97,20 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         val ok = { m: Move -> m.id in SPEED_CONTROL || m.id in MORE_SPEED_DROPS }
         val moves = lines { m -> m.moves.filter(ok).map { it.name } }
         val scarf = team.filter { it.scarf }.map { it.name }
-        val who = moves + if (scarf.isEmpty()) emptyList() else listOf(JobLine(data.itemsById["choicescarf"]?.name ?: "Choice Scarf", scarf))
+        val set = team.flatMap { it.sets.keys }.toSet()
+        val weather = lines { m -> listOfNotNull(m.ability?.let { id -> FASTER_IN[id]?.takeIf { it in set }?.let { "${ability(id)} in ${it.label}" } }) }
+        val who = moves + weather + if (scarf.isEmpty()) emptyList() else listOf(JobLine(data.itemsById["choicescarf"]?.name ?: "Choice Scarf", scarf))
         val slow = team.count { it.slow }
         val onlyTrickRoom = team.flatMap { it.moves }.filter(ok).let { l -> l.isNotEmpty() && l.all { it.id == "trickroom" } }
         val open = open(moves = ok)
         when {
             onlyTrickRoom && slow < 2 -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "Trick Room helps slow Pokémon, and " + if (slow == 0) "none of yours is slow." else "only one of yours is slow.")
             moves.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.DONE, who)
+            weather.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "It speeds up only its user.")
             scarf.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "A Choice Scarf speeds up only its holder.")
             else -> {
                 val fast = team.count { it.stats.spe >= FAST }
-                nobody(JobKind.SPEED, open, if (fast >= 3) null else "Nothing on this team changes who moves first.")
+                nobody(JobKind.SPEED, open, if (fast >= 3) null else "Faster foes stay faster.")
             }
         }
     }
@@ -172,7 +175,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         return when {
             attacks.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.DONE, attacks + prankster)
             prankster.isNotEmpty() -> Job(JobKind.PRIORITY, JobStatus.PARTLY, prankster, "Status moves only. No attack goes first.")
-            else -> nobody(JobKind.PRIORITY, open(moves = attack), if (speed.status == JobStatus.MISSING) "There is no speed control either, so faster foes always act first." else null)
+            else -> nobody(JobKind.PRIORITY, open(moves = attack), if (speed.status == JobStatus.MISSING && fakeOut.who.isEmpty()) "There is no speed control either, so faster foes always act first." else null)
         }
     }
 
@@ -187,7 +190,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         return when {
             clash != null -> Job(JobKind.FIELD, JobStatus.PARTLY, who, "Only one can be up at a time: ${nameList(clash.map { it.label })}.")
             set.isNotEmpty() -> set.filter { helped(it).isEmpty() }.let { unused ->
-                if (unused.isEmpty()) Job(JobKind.FIELD, JobStatus.DONE, who, set.joinToString(" ") { f -> "${f.label.replaceFirstChar { it.uppercase() }} helps ${nameList(helped(f))}." })
+                if (unused.isEmpty()) Job(JobKind.FIELD, JobStatus.DONE, who, set.joinToString(" ") { f -> "${f.label.replaceFirstChar { it.uppercase() }} helps ${nameList(helped(f))}." } + quaking(set))
                 else Job(JobKind.FIELD, JobStatus.PARTLY, who, "Nobody on your team gains from ${nameList(unused.map { it.label })}.")
             }
             else -> {
@@ -198,6 +201,12 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
                 )
             }
         }
+    }
+
+    /** Grassy Terrain works against the team's own ground-shaking moves. */
+    private fun quaking(set: List<FieldKind>): String {
+        val moves = team.flatMap { it.moves }.filter { it.id == "earthquake" || it.id == "bulldoze" }.map { it.name }.distinct()
+        return if (FieldKind.GRASSY in set && moves.isNotEmpty()) " It halves your own ${nameList(moves)}." else ""
     }
 
     private fun support(): Job {
@@ -223,6 +232,9 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         m.ability?.takeIf { it == INTIMIDATE || it in FIELD_SETTER_ABILITIES || doubles && it == "hospitality" }?.let { "${m.name}'s ${ability(it)} works each time it comes in." }
     }
 }
+
+/** Abilities that double Speed in a field. */
+private val FASTER_IN = mapOf("chlorophyll" to FieldKind.SUN, "swiftswim" to FieldKind.RAIN, "sandrush" to FieldKind.SAND, "slushrush" to FieldKind.SNOW, "surgesurfer" to FieldKind.ELECTRIC)
 
 /** Final Speed that keeps up without help (the grade's own line). */
 private const val FAST = 150

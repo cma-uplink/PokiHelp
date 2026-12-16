@@ -34,6 +34,7 @@ class SummaryPartTest {
         assertEquals(JobStatus.PARTLY, j.getValue(JobKind.SPREAD).status)
         assertEquals(listOf("Sucker Punch: Kingambit", "Grassy Glide in Grassy Terrain: Rillaboom", "Prankster: Whimsicott"), j.getValue(JobKind.PRIORITY).text())
         assertEquals(listOf("Grassy Surge (Grassy Terrain): Rillaboom"), j.getValue(JobKind.FIELD).text())
+        assertEquals("Grassy Terrain helps Rillaboom. It halves your own Earthquake.", j.getValue(JobKind.FIELD).note)
         assertEquals(listOf("Encore: Whimsicott"), j.getValue(JobKind.SUPPORT).text())
         assertEquals(listOf("Physical: Garchomp, Incineroar, Kingambit, Rillaboom", "Special: Whimsicott, Rotom-Wash"), j.getValue(JobKind.BALANCE).text())
         assertEquals(Job(JobKind.REDIRECTION, JobStatus.MISSING), teamJobs(data, handTeam, true).last()) // every move is chosen, so it is really missing
@@ -61,6 +62,8 @@ class SummaryPartTest {
 
     @Test fun partlyDoneJobsSayWhatIsWrong() {
         assertEquals(JobStatus.PARTLY, jobs(listOf(mon("garchomp", "earthquake", "protect", "dragonclaw", "rockslide", item = "choicescarf"))).getValue(JobKind.SPEED).status)
+        val sun = jobs(listOf(mon("ninetales", ability = "drought"), mon("venusaur", "gigadrain", ability = "chlorophyll"))).getValue(JobKind.SPEED)
+        assertEquals(listOf("Chlorophyll in sun: Venusaur") to JobStatus.PARTLY, sun.text() to sun.status)
         val two = jobs(listOf(mon("torkoal", ability = "drought"), mon("pelipper", ability = "drizzle"))).getValue(JobKind.FIELD)
         assertEquals("Only one can be up at a time: sun and rain.", two.note)
         val gyarados = mon("gyarados", "waterfall", "protect", "crunch", "dragondance", ability = "intimidate", item = "gyaradosite")

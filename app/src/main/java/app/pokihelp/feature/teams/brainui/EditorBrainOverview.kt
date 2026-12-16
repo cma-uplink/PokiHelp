@@ -54,15 +54,16 @@ import kotlinx.coroutines.withContext
 /** Gates the brain in the editor and Best 6 (H6-H10). SP4 sets it to true in its last commit. */
 const val EDITOR_BRAIN_READY = true
 
-/** The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. */
+/** The Summary tab's grade with its strongest and weakest part. [left]: choices still open, so the grade isn't final. [pending]: the brain is still loading. */
 @Composable
-fun GradeCard(score: TeamScore?, left: Int) = PixelCard {
+fun GradeCard(score: TeamScore?, left: Int, pending: Boolean) = PixelCard {
     val sample = score != null && usesSampleThreats(score)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
         if (sample) SampleTag()
     }
-    if (score == null) BrainUnavailable()
+    if (score == null && pending) BrainLoading()
+    else if (score == null) BrainUnavailable()
     else {
         GradeBlock(gradeView(score), partHighlights(score, partName()))
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
