@@ -38,7 +38,7 @@ private enum class Stand(val label: String, val icon: ImageVector, val tone: Sta
 
 /** The 18 attacking types against the six, the open ones first. A tile opens the six; from there the weakness screen has fixes and who walls it. */
 @Composable
-internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (type: String) -> Unit) {
+internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (type: String) -> Unit, onFix: ((Problem) -> Unit)? = null) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     if (part.filled == 0) {
         Muted("Add Pokémon to see which types your team is open to.")
@@ -63,7 +63,10 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
     }
     if (open.isEmpty()) TileSection("No shared weak spot", PixelIcons.check) { grid(part.types) }
     else {
-        TileSection("Open to", PixelIcons.warn) { grid(open) }
+        TileSection("Open to", PixelIcons.warn) {
+            grid(open)
+            if (onFix != null) FixButton(Problem.OpenType(open.first().type), onFix)
+        }
         TileSection("Other types", PixelIcons.shield) { grid(part.types - open.toSet()) }
     }
     Muted("Open: two or more are weak and fewer resist. Abilities and held items count.")
@@ -80,7 +83,8 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
                 }
                 MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(h.form.name, "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "))
             }
-            PixelButton("Fixes for ${tile.type}", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"))
+            if (tile.open && onFix != null) FixButton(Problem.OpenType(tile.type)) { opened = null; onFix(it) }
+            PixelButton("More on ${tile.type}", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search)
         }
     }
 }

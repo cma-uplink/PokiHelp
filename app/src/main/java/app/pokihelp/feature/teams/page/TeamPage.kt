@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.page
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -40,7 +41,6 @@ import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
-import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.MoveToFolderSheet
@@ -51,7 +51,6 @@ import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.TeamFolderState
 import app.pokihelp.feature.teams.TeamNoteCard
-import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.history.UndoButton
 import app.pokihelp.feature.teams.previewEditorState
 import app.pokihelp.feature.teams.previewTeam
@@ -113,6 +112,14 @@ fun TeamPage(
     LaunchedEffect(tab) { if (scroll.value > cardsEnd.intValue) scroll.scrollTo(cardsEnd.intValue) }
     var field by rememberSaveable { mutableStateOf<SheetField?>(null) }
     val edit: (Int, SheetField?) -> Unit = { i, part -> slot = i; field = part; sheet = if (state.slots[i].species == null) PageSheet.PICK else PageSheet.POKEMON }
+    var fixing by remember { mutableStateOf<Problem?>(null) }
+    val onFix: ((Problem) -> Unit)? = if (data != null && analysis?.input?.brain != null) { p -> fixing = p } else null
+    // Before and after: the difference between the last two complete analyses for different slots, until the next edit or 8 s.
+    val beforeAfter = remember { BeforeAfter() }
+    var changes by remember { mutableStateOf<List<Change>>(emptyList()) }
+    LaunchedEffect(analysis) { analysis?.let(beforeAfter::next)?.let { changes = it } }
+    LaunchedEffect(state.team.slots) { changes = emptyList() }
+    LaunchedEffect(changes) { if (changes.isNotEmpty()) { delay(STRIP_MS); changes = emptyList() } }
 
     Column(modifier.fillMaxSize()) {
         TeamBar(state.team.name, nav.onBack) {
@@ -129,11 +136,15 @@ fun TeamPage(
                 )
                 TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed, onFix)
                 }
             }
             if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
+            if (changes.isNotEmpty()) ChangeStrip(changes, { changes = emptyList(); actions.onUndo() }, Modifier.align(Alignment.BottomCenter).padding(screenPadding()))
         }
+    }
+    fixing?.let { p ->
+        if (data != null && analysis != null) FixItSheet(p, analysis.input, data, state, actions) { fixing = null }
     }
 
     val close = { sheet = null }
@@ -200,6 +211,7 @@ internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowS
 private fun OpenTab(
     tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
     onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
+    onFix: ((Problem) -> Unit)?,
 ) {
     var speedSwitches by rememberSaveable { mutableStateOf(SpeedSwitches()) } // here, so another tab's visit keeps them
     val updating = analysis != null && tab in analysis.pending
@@ -214,16 +226,10 @@ private fun OpenTab(
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
             repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
-            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
-            TeamTab.OFFENSE -> {
-                val brain = analysis.input.brain
-                OffenseTab(
-                    analysis.offense!!, updating,
-                    if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
-                )
-            }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab, onFix)
+            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness, onFix)
+            TeamTab.OFFENSE -> OffenseTab(analysis.offense!!, updating, onFix)
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating, onFix) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
         }
@@ -257,3 +263,6 @@ private fun PagePreview(dark: Boolean, tab: TeamTab) = PokiHelpTheme(darkTheme =
         }
     }
 }
+
+/** How long Before and after stays when nothing else happens. */
+private const val STRIP_MS = 8_000L

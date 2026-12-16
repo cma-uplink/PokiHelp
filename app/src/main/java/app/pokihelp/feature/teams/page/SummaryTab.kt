@@ -44,7 +44,6 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
@@ -52,7 +51,6 @@ import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.BrainMessage
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
-import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.brainui.rememberEditorBrain
@@ -64,7 +62,7 @@ import app.pokihelp.feature.teams.brainui.rememberEditorBrain
 @Composable
 internal fun SummaryTab(
     analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav,
-    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, onFix: ((Problem) -> Unit)? = null,
 ) {
     val part = analysis.summary ?: return
     UpdatingText(analysis.pending.any { it != TeamTab.SPEED && it != TeamTab.DAMAGE }) // the headlines repeat three other tabs
@@ -72,10 +70,11 @@ internal fun SummaryTab(
         headlines(analysis).forEachIndexed { i, h ->
             if (i > 0) DashedDivider()
             HeadlineRow(h) { onTab(h.tab) }
+            if (onFix != null) headlineProblem(analysis, h.tab)?.let { p -> FixButton(p, onFix) }
         }
     }
     if (EDITOR_BRAIN_READY) GradeCard(part.score, part.todo.size, part.brainPending)
-    if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
+    if (part.jobs.isNotEmpty()) JobsCard(part.jobs, onFix)
     TodoCard(part.todo, data, state, actions, nav, onEdit)
 }
 
@@ -102,18 +101,18 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
 }
 
 @Composable
-private fun JobsCard(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?, state: TeamEditorUiState, actions: TeamEditorActions, nav: TeamPageNav) {
-    var fixing by rememberSaveable { mutableStateOf<CheckKind?>(null) }
-    val brain = analysis.input.brain
-    PixelCard {
-        PixelText("What your team brings", Modifier.semantics { heading() }, maxLines = Int.MAX_VALUE)
-        if (brain != null && data != null) Fixes(fixing, brain, data, state, actions, nav) { fixing = null }
-        jobs.forEach { job ->
-            DashedDivider()
-            JobRow(job, job.kind.check?.takeIf { brain != null && data != null && job.status != JobStatus.DONE }?.let { { fixing = it } })
-        }
+private fun JobsCard(jobs: List<Job>, onFix: ((Problem) -> Unit)?) = PixelCard {
+    PixelText("What your team brings", Modifier.semantics { heading() }, maxLines = Int.MAX_VALUE)
+    jobs.forEach { job ->
+        DashedDivider()
+        JobRow(job, onFix?.takeIf { job.status != JobStatus.DONE }?.let { f -> { f(Problem.Job(job.kind)) } })
     }
 }
+
+/** A problem row's one button: it says what the list finds. */
+@Composable
+internal fun FixButton(p: Problem, onFix: (Problem) -> Unit) =
+    PixelButton(p.button, { onFix(p) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
 
 /** A missing job that doesn't matter for this team stays grey: the word says it, without an alarm. */
 private fun jobTone(job: Job): StatusTone = when (job.status) {
@@ -146,7 +145,7 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
             (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() })?.let { Muted(it) }
         }
     }
-    if (onFix != null) PixelButton(fixWords(job.kind), onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+    if (onFix != null) PixelButton(fixWords(job.kind), onFix, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
 }
 
 @Composable

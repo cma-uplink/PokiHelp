@@ -38,11 +38,10 @@ import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.weakness.timesText
 
-/** The 18 defending types and how many of the six hit each super effectively, the gaps first. [fixes]: the sheet with moves that would close the gaps, while its argument is true; null without the brain. */
+/** The 18 defending types and how many of the six hit each super effectively, the gaps first. [onFix]: opens Fix it for a gap; null without the brain. */
 @Composable
-internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composable (open: Boolean, onClose: () -> Unit) -> Unit)? = null) {
+internal fun OffenseTab(part: OffensePart, updating: Boolean, onFix: ((Problem) -> Unit)? = null) {
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
-    var fixing by rememberSaveable { mutableStateOf(false) }
     if (!part.attacks) {
         Muted(if (part.filled == 0) "Add Pokémon to see what your team hits hard." else "Pick attacking moves to see what your team hits hard.")
         return
@@ -53,7 +52,6 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
         PixelIcon(PixelIcons.info, null)
         Text("Guess: ${nameList(part.guessed)} ${if (part.guessed.size == 1) "has" else "have"} no moves yet and ${if (part.guessed.size == 1) "counts" else "count"} by type.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }
-    fixes?.invoke(fixing) { fixing = false }
     val gaps = part.gaps
     val grid: @Composable (List<OffenseTile>) -> Unit = { tiles ->
         TileGrid(tiles, { it.type }, ::offenseWords, { opened = it.type }) { HitPips(it) }
@@ -62,10 +60,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
     else {
         TileSection("Nothing super effective", PixelIcons.warn) {
             grid(gaps)
-            if (fixes != null) PixelButton(
-                if (gaps.size == 1) "Moves that hit ${gaps[0].type} hard" else "Moves that hit these hard", { fixing = true }, Modifier.fillMaxWidth(),
-                style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Find moves"),
-            )
+            if (onFix != null) FixButton(Problem.Gap(gaps.first().type), onFix)
         }
         if (gaps.size < part.types.size) TileSection("Hit hard", PixelIcons.check) { grid(part.types - gaps.toSet()) }
     }
@@ -78,6 +73,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
                 val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
                 MemberRow(r.form, move, value, icon, tone, "${r.form.name}, $move, $value")
             }
+            if (tile.gap && onFix != null) FixButton(Problem.Gap(tile.type)) { opened = null; onFix(it) }
         }
     }
 }
