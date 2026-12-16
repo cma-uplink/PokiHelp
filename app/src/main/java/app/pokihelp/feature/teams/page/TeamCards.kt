@@ -100,6 +100,9 @@ internal fun dropTarget(index: Int, dx: Float, dy: Float, cellW: Float, cellH: F
     return row * COLUMNS + col
 }
 
+/** The strip waits until the tabs have scrolled away too, so it never covers them. */
+internal fun stripShown(scroll: Int, cardsEnd: Int, tabsHeight: Int): Boolean = scroll >= cardsEnd + tabsHeight
+
 fun Team.withSlotsSwapped(a: Int, b: Int): Team =
     copy(slots = slots.mapIndexed { i, s -> when (i) { a -> slots[b]; b -> slots[a]; else -> s } })
 
@@ -202,6 +205,8 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
                     val sp = v.species
                     if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)
                     else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center))
+                    // No room for the word here: the cards have it, and TalkBack says "unfinished".
+                    if (isUnfinished(v, rules)) PixelIcon(PixelIcons.warn, null, Modifier.align(Alignment.TopEnd), tint = MaterialTheme.pokiColors.warning)
                 }
             }
         }

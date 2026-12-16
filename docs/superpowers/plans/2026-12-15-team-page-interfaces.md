@@ -18,7 +18,7 @@ Only `pair` changed: only Damage runs again. Anything else changed: all parts ru
 - A tab is one composable in `XxxTab.kt`. It gets its part and callbacks, and reads nothing else that another tab also shows. If it needs a new number, add a field to the part.
 - Judge foes only through `cache.foes(input)` (that is `foeThreats`, built once per list): a top foe has its most used real set, as in the counter finder. `bestHit` ranks a move that charges or fails when hit (`Hit.catch`) below every hit that lands now; show the catch words when it is all there is.
 - Work per member and foe goes through `cache.pair(member, foe.slot, doubles) { ... }`, so an edit only redoes the Pokémon that changed. All callers must store the same kind of result. Today that is one `CounterRow`. The cache is the runner's: no globals.
-- An ability nobody chose counts as none (`battleAbility` is null), unless the Pokémon has only one.
+- An ability nobody chose counts as none (`battleAbility` is null), unless the Pokémon has only one. The calc still has to count one: `assumedAbilities(data, slots)` gives the sentence to show wherever damage is shown.
 - Call `checkCancel()` between units of work (per foe, per member).
 - A tab emits blocks into the page's column: 12dp gaps and side padding are already there. Do not scroll vertically inside a tab.
 - New view model tests give stores `io = Dispatchers.Unconfined`, and wait for a state instead of a time.
@@ -45,16 +45,16 @@ sealed interface Foes {
 data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean, val slot: TeamSlot, val key: String)
 // key: the species id in the top list, the slot ("0" to "5") in a team
 data class DamagePair(val mine: Int = 0, val foe: String? = null)  // slot index, Foe.key (null = the first foe)
-data class AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair)
+data class AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, brainPending) // brainPending: the first brain is on its way
 data class TeamAnalysis(input, summary, defense, offense, threats, speed, damage, pending, failed)
 
-data class SummaryPart(val overview: BrainOverview?, val warnings: List<TeamWarning>)
+data class SummaryPart(val overview: BrainOverview?, val warnings: List<TeamWarning>, val brainPending: Boolean) // pending: show the skeleton, not "unavailable"
 data class DefensePart(val types: List<TypeCoverage>)
 data class OffensePart(val types: List<OffenseCoverage>)
 data class ThreatRow(val foe: String, val summary: ThreatSummary)       // foe = Foe.key
 data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>)
 data class SpeedPart(val foes: Foes, val members: List<SpeedMember>)
-data class DamagePart(val foes: Foes, val pair: DamagePair, val doubles: Boolean, val list: List<Foe>, val foe: Foe?, val rows: List<CounterRow>, val setNote: String?)
+data class DamagePart(val foes: Foes, val pair: DamagePair, val doubles: Boolean, val list: List<Foe>, val foe: Foe?, val rows: List<CounterRow>, val setNote: String?, val assumed: List<String>)
 data class TeamWarning(val slot: Int?, val text: String, val field: SheetField?, val jump: Int?)
 enum class SheetField { ABILITY, ITEM, NATURE, MOVES, STAT_POINTS }
 
@@ -73,7 +73,7 @@ UpdatingText(updating)                          // beside a tab's title; shows a
 - **T1c, speed:** six foes took about 200 ms on a busy PC without the cache. With it an edit redoes one member, so about a sixth.
 - **T1d:** `speedPart` gets the cache: take the foes from `cache.foes(input)`. The switches (Tailwind, Trick Room, weather, Scarf) can be the tab's own state if the part gives raw Speeds.
 - **T1e:** `TeamPage` opens the picker for an empty card and for "Change", then goes on to the Pokémon sheet.
-- **T2a (Fix it, Before and after):** edits all pass `TeamEditorViewModel.edit`, and `onReplaceTeam` applies a whole team as one undo step.
+- **T2a (Fix it, Before and after):** edits all pass `TeamEditorViewModel.edit`, and `onReplaceTeam` applies a whole team as one undo step. `onSwap` and `onPutBack` work on the team as it is then; use them, not a copy the page holds.
 
 ## Where today's content went (spec section 7)
 | Today | Now |

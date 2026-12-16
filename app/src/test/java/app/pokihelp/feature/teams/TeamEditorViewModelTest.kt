@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.pokihelp.FlakyStore
@@ -14,15 +15,21 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.brain.BrainContext
+import app.pokihelp.core.domain.brain.StubTeamBrain
+import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.SheetField
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.isUnfinished
+import androidx.lifecycle.ViewModelStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapNotNull
@@ -212,11 +219,108 @@ class TeamEditorViewModelTest {
         assertEquals(TeamFolderState("Sun", listOf("Rain", "Sun")), withTimeout(5_000) { vm.folders.first { it.current == "Sun" } })
         vm.onRename("Newer")
         var removed: RemovedTeam? = null
-        vm.onDelete({ removed = it }) { error("not deleted") }
+        vm.onDelete({ removed = it; true }) { error("not deleted") }
         withTimeout(5_000) { store.teams.first { s -> s.teams.map { it.id } == listOf("x") } }
         assertEquals(RemovedTeam(Team("a", "Newer", folder = "Sun"), 1), removed)
         store.update { restoredTo(it, removed!!) }
         assertEquals(listOf("X", "Newer"), store.teams.first().teams.map { it.name })
+    }
+
+    private suspend fun editor(vararg slots: TeamSlot): Pair<TeamsStore, TeamEditorViewModel> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(*slots).copy(id = "a")) }
+        return store to vm(store).also { ready(it) }
+    }
+
+    private suspend fun ids(vm: TeamEditorViewModel) = ready(vm).team.slots.map { it.speciesId }
+
+    /** Review I5: Remove, then move or pick another Pokémon into that slot, then Undo: nobody is lost. */
+    @Test fun undoAfterRemoveNeverWipesAnotherPokemon() = runBlocking {
+        val (store, vm) = editor(weavileSlot, snorlaxSlot)
+        vm.onClearSlot(1)
+        vm.onSwap(0, 1) // Weavile now sits where Snorlax was
+        assertTrue(vm.onPutBack(1, snorlaxSlot))
+        assertEquals(listOf("snorlax", "weavile", null, null, null, null), ids(vm))
+        vm.onClearSlot(0)
+        vm.onSpecies(0, "garchomp")
+        assertTrue(vm.onPutBack(0, snorlaxSlot))
+        assertEquals(listOf("garchomp", "weavile", "snorlax", null, null, null), ids(vm))
+        vm.onClearSlot(2)
+        assertTrue(vm.onPutBack(2, snorlaxSlot)) // its own slot is free: back where it was
+        assertEquals("snorlax", ids(vm)[2])
+        assertTrue(vm.onPutBack(2, snorlaxSlot)) // already back, through the bar's Undo: not a second one
+        assertEquals(1, ids(vm).count { it == "snorlax" })
+        saved(store, vm)
+    }
+
+    @Test fun aFullTeamKeepsWhatItHasAndSaysSo() = runBlocking {
+        val (store, vm) = editor(weavileSlot, TeamSlot("garchomp"), TeamSlot("incineroar"), TeamSlot("kingambit"), TeamSlot("whimsicott"), TeamSlot("venusaur"))
+        val before = ids(vm)
+        assertFalse(vm.onPutBack(0, snorlaxSlot))
+        assertEquals(before, ids(vm))
+        saved(store, vm)
+    }
+
+    @Test fun undoOfASwapPutsBothCardsBack() = runBlocking {
+        val (store, vm) = editor(weavileSlot, snorlaxSlot)
+        vm.onSwap(0, 4)
+        assertEquals(listOf(null, "snorlax", null, null, "weavile", null), ids(vm))
+        vm.onUndo()
+        assertEquals(teamOf(weavileSlot, snorlaxSlot).slots, ready(vm).team.slots)
+        saved(store, vm)
+    }
+
+    /** Review I8: the page may be gone before the write ends; the delete still reports, so Undo is still offered. */
+    @Test fun leavingDuringADeleteStillOffersUndo() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val ds = object : DataStore<androidx.datastore.preferences.core.Preferences> {
+            val real = MemoryPrefsStore()
+            var slow = false
+            override val data = real.data
+            override suspend fun updateData(transform: suspend (t: androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences) =
+                real.updateData { p -> transform(p).also { if (slow) gate.await() } }
+        }
+        val store = TeamsStore(ds, io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val page = ViewModelStore()
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", appScope = CoroutineScope(Dispatchers.Unconfined))
+        page.put("a", vm)
+        ready(vm)
+        ds.slow = true
+        var removed: RemovedTeam? = null
+        vm.onDelete({ removed = it; false }) { error("not deleted") }
+        assertNull(removed)
+        page.clear() // Back
+        gate.complete(Unit)
+        assertEquals("a", removed?.team?.id)
+        assertTrue(store.teams.first().teams.isEmpty())
+    }
+
+    @Test fun aPageLeftOpenAfterItsDeleteSaysTheTeamIsGoneAndTakesNoEdits() = runBlocking {
+        val (store, vm) = editor(weavileSlot)
+        vm.onDelete({ false }) { error("not deleted") } // false: the page could not be closed
+        assertEquals(TeamEditorScreenState.Missing, vm.state.value)
+        val (_, closing) = editor(weavileSlot)
+        closing.onDelete({ true }) { error("not deleted") }
+        assertTrue(closing.state.value is TeamEditorScreenState.Ready) // fading out: no "Team not found" in between
+        closing.onRename("Late")
+        assertEquals("Test", ready(closing).team.name)
+        assertTrue(store.teams.first().teams.isEmpty())
+    }
+
+    /** Review M5: a brain that is slow to come holds up no other tab, and the grade waits instead of calling itself unavailable. */
+    @Test fun theTabsDontWaitForTheBrain() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val brains = MutableSharedFlow<TeamBrain?>(replay = 1)
+        val vm = TeamEditorViewModel(data, store, TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }, "a", brains = brains)
+        val early = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertEquals(18, early.defense!!.types.size)
+        assertTrue(early.summary!!.brainPending)
+        brains.emit(StubTeamBrain(BrainContext(data, true, emptyList(), emptyList())))
+        assertFalse(part(vm) { a -> a.summary?.takeIf { it.overview != null } }.brainPending)
+        brains.emit(null) // it can't be made
+        assertFalse(part(vm) { a -> a.summary?.takeIf { it.overview == null } }.brainPending)
     }
 
     @Test fun aFailedDeleteOrMoveSaysSo() = runBlocking {

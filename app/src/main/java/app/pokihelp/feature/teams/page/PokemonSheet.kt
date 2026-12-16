@@ -76,6 +76,7 @@ import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.SlotTipsCard
 import app.pokihelp.feature.teams.brainui.SuggestedItems
+import app.pokihelp.feature.teams.history.UndoButton
 import app.pokihelp.feature.teams.share.ShareIcons
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -94,19 +95,19 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
 @Composable
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
 ) = PixelBottomSheet(onDismiss) {
     Column(
         Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field) }
+    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -134,6 +135,7 @@ internal fun PokemonSheetContent(
                 Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                 TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             }
+            UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet
             PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

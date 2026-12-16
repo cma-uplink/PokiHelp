@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.domain.Nature
@@ -67,21 +68,21 @@ class ShowdownTextTest {
         assertEquals(1, r.slots.size)
         val s = r.slots[0]
         assertNull(s.item)
-        assertEquals("sandveil", s.ability) // first ability kept
+        assertNull(s.ability) // unknown: the player picks, nothing is chosen for them
         assertEquals(Nature.HARDY, s.nature)
         assertEquals(listOf("earthquake", null, null, null), s.moves)
         assertEquals(5, r.notes.size) // Missingno, item, ability, nature, move
     }
 
     @Test fun classicEvSpreadIsConvertedToSp() {
-        val r = parseShowdownTeam("Garchomp\nEVs: 252 Atk / 4 SpD / 252 Spe\n- Earthquake", data)
+        val r = parseShowdownTeam("Garchomp\nAbility: Rough Skin\nEVs: 252 Atk / 4 SpD / 252 Spe\n- Earthquake", data)
         val sp = r.slots[0].sp
         assertEquals(Stats(0, 32, 0, 0, 1, 32), sp) // (EV + 4) / 8
         assertEquals(1, r.notes.size)
     }
 
     @Test fun megaImportsAsBaseFormHoldingItsStone() {
-        val r = parseShowdownTeam("Garchomp-Mega\n- Earthquake", data)
+        val r = parseShowdownTeam("Garchomp-Mega\nAbility: Rough Skin\n- Earthquake", data)
         assertEquals("garchomp", r.slots[0].speciesId)
         assertEquals("garchompite", r.slots[0].item)
         assertEquals(1, r.notes.size)
@@ -124,24 +125,24 @@ class ShowdownTextTest {
     }
 
     @Test fun spSpreadOverOnlyTheTotalStaysSp() {
-        val r = parseShowdownTeam("Garchomp\nEVs: 32 HP / 32 Atk / 32 Spe\n- Earthquake", data)
+        val r = parseShowdownTeam("Garchomp\nAbility: Rough Skin\nEVs: 32 HP / 32 Atk / 32 Spe\n- Earthquake", data)
         assertEquals(Stats(32, 32, 0, 0, 0, 2), r.slots[0].sp)
         assertEquals(1, r.notes.size)
     }
 
     @Test fun megaWithAnotherItemSaysToGiveTheStone() {
-        val r = parseShowdownTeam("Garchomp-Mega @ Life Orb\n- Earthquake", data)
+        val r = parseShowdownTeam("Garchomp-Mega @ Life Orb\nAbility: Rough Skin\n- Earthquake", data)
         assertEquals("lifeorb", r.slots[0].item)
         assertTrue(r.notes.single(), "give it Garchompite" in r.notes.single())
     }
 
     @Test fun droppedSetsAddNoNotes() {
-        val text = (1..6).joinToString("\n\n") { "Garchomp\n- Earthquake" } + "\n\nGarchomp @ Mystery Rock"
+        val text = (1..6).joinToString("\n\n") { "Garchomp\nAbility: Rough Skin\n- Earthquake" } + "\n\nGarchomp @ Mystery Rock"
         assertEquals(listOf("Only the first 6 Pokémon were imported (1 more skipped)."), parseShowdownTeam(text, data).notes)
     }
 
     @Test fun crlfNicknameWithoutGenderAndBlankSeparators() {
-        val r = parseShowdownTeam("Chompy (Garchomp)\r\nAbility: Rough Skin\r\n- Earthquake\r\n   \r\nIncineroar\r\n- Fake Out", data)
+        val r = parseShowdownTeam("Chompy (Garchomp)\r\nAbility: Rough Skin\r\n- Earthquake\r\n   \r\nIncineroar\r\nAbility: Intimidate\r\n- Fake Out", data)
         assertEquals(listOf("garchomp", "incineroar"), r.slots.map { it.speciesId })
         assertNull(r.slots[0].item)
         assertEquals("roughskin", r.slots[0].ability)
@@ -182,5 +183,17 @@ class ShowdownTextTest {
         assertTrue(text, text.startsWith("Garchomp @ Life Orb\nAbility: Rough Skin\n"))
         assertEquals(slot, parseShowdownSet(text, data).slot)
         assertEquals("", formatShowdownSet(app.pokihelp.core.data.TeamSlot(), data))
+    }
+
+    /** Review I6: copy, text share and QR all go through this text. No ability must arrive as no ability, with a word about it. */
+    @Test fun aPokemonWithNoAbilitySurvivesTheRoundTrip() {
+        val team = teamOf(TeamSlot("venusaur", moves = listOf("gigadrain", null, null, null)), TeamSlot("garchomp", "roughskin"))
+        val back = parseShowdownTeam(formatShowdownTeam(team, data), data)
+        assertEquals(team.slots.take(2), back.slots)
+        assertEquals(listOf("Venusaur: no ability in the text, so pick one."), back.notes)
+        val only = teamRoster(data).first { abilityIds(it).size == 1 }
+        val one = parseShowdownTeam(only.name, data) // nothing to choose
+        assertEquals(only.abilities.slot0, one.slots.single().ability)
+        assertEquals(emptyList<String>(), one.notes)
     }
 }
