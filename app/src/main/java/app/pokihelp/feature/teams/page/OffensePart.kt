@@ -16,7 +16,6 @@ import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcDamage
-import app.pokihelp.core.domain.damage.calcMoveDamage
 import app.pokihelp.core.domain.damage.resolveMove
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.pro.live.charges
@@ -64,7 +63,7 @@ private class Attacker(private val data: GameData, private val slot: Int, val m:
     private val options = m.coverage.map { move ->
         val weather = if (m.ability == "megasol") Weather.SUN else field.weather
         val wait = if (charges(move, weather, m.slot.item)) "charges first" else if (move.id == "focuspunch") "fails if hit first" else null
-        Attack(move, calcMoveDamage(me, target(), move, field, data.typeChart).max, listOfNotNull(newType(move), wait).joinToString(", ").ifEmpty { null }, wait != null)
+        Attack(move, calcDamage(me, target(), move, field, data.typeChart).max, listOfNotNull(newType(move), wait).joinToString(", ").ifEmpty { null }, wait != null)
     }
 
     /** "Fairy with Pixilate", "Fire in its sun": why the move isn't the type it says. */
@@ -80,8 +79,12 @@ private class Attacker(private val data: GameData, private val slot: Int, val m:
         }
     }
 
+    private val byType = HashMap<String, Reach>()
+
     /** The best multiplier, then a move that lands this turn, then the hardest hit. */
-    fun reach(type: String): Reach {
+    fun reach(type: String): Reach = byType.getOrPut(type) { reachOf(type) }
+
+    private fun reachOf(type: String): Reach {
         if (noMoves) return Reach(slot, m.form, null, m.form.types.maxOf { multiplier(data.typeChart, it, listOf(type)) }, guess = true)
         val (best, times) = options.map { it to calcDamage(me, target(type), it.move, field, data.typeChart).effectiveness }.maxWithOrNull(compareBy({ it.second }, { !it.first.waits }, { it.first.power }))
             ?: return Reach(slot, m.form, null, null)
