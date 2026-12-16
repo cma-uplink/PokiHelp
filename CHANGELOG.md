@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.13.1
+- Home starts with your team: swipe between the teams you edited last and see each one's grade and the two things most worth fixing, such as "Weak to Rock: 3 of 6" or "No answer to Garchomp". A tap opens the screen that fixes it. Below it: one row to pick up your battle, calc or Pokémon where you left off, six tools, this month's biggest movers with the newest tournament winner to copy, and your season once you log a match.
+- The daily quiz moved to Train, with the drills. It now remembers today's answer and counts the days in a row you played. Find Train in All tools, or search for "quiz" or "drill".
+- Favourites are a filter in the Dex, and the Pokémon you opened last show when you tap Home's search.
+- All tools lists every tool in one place.
 - 14bit Arena is now called Bitto (say BIT-oh), after the robot in the app. It is the same app: your teams, settings and backups stay as they are, updates install as before, and old backups and shared team codes still open.
 - Bitto has a new look: a sleek tournament robot with a gold scarf and a crystal 14 on his chest that glows blue, gold, red or grey with his mood. He has a new pose for every message, a new app icon (with a one-colour version for themed icons) and a new start screen.
-
 - New data behind the scenes for the coming team page: the teams from the biggest recent online tournaments, as six Pokémon and a win-loss record each (no player names, and not which tournament), refreshed every week with the tournament results.
 - New data behind the scenes for the next release: how often every item, ability and move is used across the whole ladder, more move kinds (wind, powder, dance, healing), the history of each regulation, and a guide to every status, weather, terrain and field effect with the numbers Champions uses. No new screens yet.
+
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.
 - Teams, Meta and the team tools fit small phones: New team and Best 6 lead the Teams tab with everything else in one More menu, usage rows keep their percent and trend in one right-hand column, the Meta source is one line that opens its details, copied tournament teams always show their placing, long team lists fold into one Team field, and slot and season extras sit in a menu instead of rows of buttons.

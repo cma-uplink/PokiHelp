@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -26,6 +27,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.Mover
@@ -81,6 +85,9 @@ fun usageSourceText(label: String, f: UsageFormat): String =
 fun shortSource(source: String): String =
     source.split(" · ").filterNot { it.endsWith(" battles") || RATING.matches(it) }.joinToString(" · ").ifBlank { source }
 
+/** "Smogon · Nov 2026": [shortSource] for a narrow line. */
+fun withoutRegulation(source: String): String = source.split(" · ").filterNot { it.startsWith("Reg ") }.joinToString(" · ")
+
 private val RATING = Regex("""\d+\+""")
 
 /** Who Smogon is and what "1630+" means, for players who have never heard of either. */
@@ -122,7 +129,13 @@ fun SourceLine(label: String, source: String, url: String?, modifier: Modifier =
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
-                Text(short, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+                val body = MaterialTheme.pokiType.body
+                // One line: what doesn't fit is in the details a tap opens. A source without details wraps instead.
+                if (expandable) BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                    val measurer = rememberTextMeasurer()
+                    val fits = remember(short, body, constraints.maxWidth, measurer) { measurer.measure(short, body, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth }
+                    Text(if (fits) short else withoutRegulation(short), style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else Text(short, Modifier.weight(1f, fill = false), style = body, color = c.onSurfaceVariant)
                 if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
             }
             if (link != null) {

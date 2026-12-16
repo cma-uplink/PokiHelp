@@ -125,10 +125,10 @@ fun usageRowPlan(contentDp: Float, fontScale: Float) =
 /**
  * One usage row (spec 8.2) in columns: rank, sprite, the name over its share bar, and the percent over the trend at the
  * right edge. [plan] is the list's, so every row has the same columns and height. The whole row is one 48dp button that
- * reads as one sentence.
+ * reads as one sentence. [showRank] false leaves the usage rank out, for a list in another order.
  */
 @Composable
-fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -> Unit, modifier: Modifier = Modifier, showRank: Boolean = true) {
     val dense = LocalDenseTokens.current
     val t = MaterialTheme.pokiType
     val stacked = plan.style == UsageRowStyle.STACKED
@@ -142,10 +142,10 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     }
     Row(
         modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = row.spoken }.padding(vertical = ROW_AIR),
+            .clearAndSetSemantics { contentDescription = if (showRank) row.spoken else row.spoken.substringAfter(", ") }.padding(vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Text(
+        if (showRank) Text(
             "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.table14,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
         )

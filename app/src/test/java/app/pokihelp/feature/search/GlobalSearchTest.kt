@@ -26,4 +26,8 @@ class GlobalSearchTest {
         assertEquals(listOf("b"), matchTeams("trick", teams).map { it.id })
         assertTrue(matchTeams(" ", teams).isEmpty())
     }
+
+    @Test fun `train is found by what it holds`() {
+        for (q in listOf("quiz", "drill", "practice", "train")) assertEquals(q, Routes.drills(), matchTools(q, tools).first().route)
+    }
 }
