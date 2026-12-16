@@ -129,7 +129,7 @@ class TeamCodeTest {
         assertNull(decodeTeamCode(TEAM_CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(out.toByteArray())))
     }
 
-    /** Scan QR feeds the shared-team preview: the classifier unpacks a 14bit Arena code once, then reads it like any team. */
+    /** Scan QR feeds the shared-team preview: the classifier unpacks a Bitto code once, then reads it like any team. */
     @Test fun theIncomingClassifierReadsPokiHelpCodes() {
         val classify = { t: String -> classifyIncoming(t) { readShowdownTeam(it, data) } }
         val found = classify(encodeTeamCode(team(), data)) as Incoming.TeamFound

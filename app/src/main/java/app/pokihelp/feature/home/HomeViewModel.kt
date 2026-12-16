@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -111,6 +112,8 @@ class HomeSources(
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
 private const val GLANCE_DEBOUNCE_MS = 150L
 
+private const val BELOW_FOLD_MS = 400L
+
 /** [work] runs everything but state updates. The page's flows run only while Home is on screen. */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class HomeViewModel(
@@ -168,9 +171,12 @@ class HomeViewModel(
 
     private val season: Flow<SeasonNow?> = combine(from.seasons, from.matches, clock) { s, m, (day, zone) -> seasonNow(s.seasons, m.matches, day, zone) }.catch { emit(null) }
 
+    /** What [cards] showed last, then, once the team card and the tools have had time to draw, its news. Building every card in one go held up the first picture by half a second. */
+    private fun <T> belowTheFold(cards: Flow<T>, last: () -> T): Flow<T> = flow { emit(last()); delay(BELOW_FOLD_MS); emitAll(cards) }
+
     /** Null until the teams and the pick-up row are known; coming back to Home starts from what it showed last, so nothing jumps. */
     val page: StateFlow<HomePage?> = combine(
-        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) }, meta.onStart { emit(page.value?.meta) }, season.onStart { emit(page.value?.season) }, ::HomePage,
+        teams, pickUps, glances.onStart { emit(glanceCache.done.toMap()) }, belowTheFold(meta) { page.value?.meta }, belowTheFold(season) { page.value?.season }, ::HomePage,
     ).flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _messages = MutableSharedFlow<MetaMessage>(extraBufferCapacity = 4)

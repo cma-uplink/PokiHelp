@@ -63,7 +63,7 @@
           "accuracy": { "type": ["integer", "null"] },
           "pp": { "type": "integer", "minimum": 1 },
           "priority": { "type": "integer" },
-          "flags": { "type": "array", "items": { "enum": ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet", "charge", "noparentalbond"] } },
+          "flags": { "type": "array", "items": { "enum": ["contact", "punch", "bite", "sound", "pulse", "slicing", "bullet", "charge", "noparentalbond", "wind", "powder", "dance", "heal"] } },
           "recoil": { "type": "boolean" },
           "secondary": { "type": "boolean" },
           "willCrit": { "type": "boolean" }

@@ -10,12 +10,12 @@ export const MAX_BYTES = 600 * 1024;
 export const repoPath = (p: string): string => fileURLToPath(new URL(p, new URL("../../../", import.meta.url)));
 
 const inUnit = (x: unknown) => typeof x === "number" && x >= 0 && x <= 1;
-const sizeProblem = (f: unknown) => {
+export const sizeProblem = (f: unknown) => {
   const bytes = Buffer.byteLength(JSON.stringify(f));
   return bytes > MAX_BYTES ? [`file is ${bytes} bytes, over ${MAX_BYTES}`] : [];
 };
 
-function ids(d: GameData) {
+export function ids(d: GameData) {
   return {
     species: new Set(d.species.map((s) => s.id)),
     items: new Set(d.items.map((i) => i.id)),
@@ -43,6 +43,10 @@ export function usageProblems(f: UsageFile, d: GameData): string[] {
         if (known && !known.has(s.id)) out.push(`${mon}: unknown ${what} ${s.id}`);
       }
     };
+    for (const [what, list, known] of [["item", fmt.itemUsage, k.items], ["ability", fmt.abilityUsage, k.abilities], ["move", fmt.moveUsage, k.moves]] as const) {
+      if (!list.length) out.push(`${at}: no overall ${what} usage`);
+      for (const s of list) if (!inUnit(s.pct) || !known.has(s.id)) out.push(`${at}: overall ${what} ${s.id} ${s.pct}`);
+    }
     fmt.pokemon.forEach((m, i) => {
       if (m.rank !== i + 1) out.push(`${at}: ${m.id} rank ${m.rank}, expected ${i + 1}`);
       if (!k.species.has(m.id)) out.push(`${at}: unknown species ${m.id}`);
@@ -116,16 +120,17 @@ export function decideWrites<T extends MetaFile>(old: T | null, asset: T | null,
   return (asset?.version ?? -Infinity) < old.version ? { asset: old } : { data: file, asset: file };
 }
 
-const readJson = <T>(f: string): T | null => {
+export const readJson = <T>(f: string): T | null => {
   try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; }
 };
 
 /**
  * Builds data/<name>, validates it, and writes data/<name> and app/src/main/assets/meta/<name> (only when that folder
  * exists: PT0 owns it) as decideWrites says. Versions are nextDataVersion(max(data, asset version), today), so they
- * always exceed the asset's. A failed build or validation exits non-zero with nothing written.
+ * always exceed the asset's. A failed build throws and a failed validation
+ * sets the exit code: both end the job red with nothing written for this file.
  */
-export async function publishMeta<T extends MetaFile>(name: string, build: (oldVersion: number | null) => Promise<T>, problems: (f: T) => string[]) {
+export async function publishMeta<T extends MetaFile>(name: string, build: (oldVersion: number | null) => Promise<T>, problems: (f: T, old: T | null) => string[]) {
   const out = repoPath(`data/${name}`);
   const assetPath = repoPath(`app/src/main/assets/meta/${name}`);
   const hasAssetDir = existsSync(dirname(assetPath));
@@ -133,10 +138,11 @@ export async function publishMeta<T extends MetaFile>(name: string, build: (oldV
   const asset = hasAssetDir && existsSync(assetPath) ? readJson<T>(assetPath) : null;
   const versions = [old?.version, asset?.version].filter((v): v is number => Number.isInteger(v));
   const file = await build(versions.length ? Math.max(...versions) : null);
-  const p = problems(file);
+  const p = problems(file, old);
   if (p.length) {
     console.error(`${name}: validation failed (${p.length}):\n` + p.slice(0, 50).join("\n"));
-    process.exit(1);
+    process.exitCode = 1; // not exit(): the same job may still publish another file
+    return;
   }
   const w = decideWrites(old, asset, hasAssetDir, file);
   if (!hasAssetDir) console.log(`app/src/main/assets/meta missing: data/${name} only.`);

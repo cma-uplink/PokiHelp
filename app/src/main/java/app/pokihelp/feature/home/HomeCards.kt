@@ -77,6 +77,9 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
@@ -137,8 +140,8 @@ fun UpdateCard(
     val title = when (update) {
         is UpdateState.AwaitingConfirmation -> "Ready to install"
         is UpdateState.Installing -> "Installing…"
-        is UpdateState.Downloading -> "Downloading 14bit Arena ${release.versionName}"
-        else -> "14bit Arena ${release.versionName} is available"
+        is UpdateState.Downloading -> "Downloading Bitto ${release.versionName}"
+        else -> "Bitto ${release.versionName} is available"
     }
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
         Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
@@ -335,7 +338,7 @@ private fun GradeTile(view: GradeView) {
 fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) = PixelCard(modifier) {
     val t = MaterialTheme.pokiType
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        VoxelIcon(VoxelIcons.teams, null)
+        if (!LocalProMode.current) BittoImage(BittoPose.NoTeams, 48.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Start with a team", Modifier.semantics { heading() }, style = t.cardTitle)
             Text("See its grade, weak spots and what to fix.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

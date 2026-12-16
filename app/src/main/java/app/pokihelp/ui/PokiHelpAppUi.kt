@@ -128,9 +128,9 @@ import app.pokihelp.core.designsystem.rememberChipSounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.Bitto
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.PokiNavAccents
 import androidx.compose.ui.graphics.Color
@@ -862,7 +862,7 @@ private fun MainTopBar(
                 PixelSurface(
                     Modifier.semantics { contentDescription = "Settings" }, shape = PixelShapes.c4, color = c.tertiaryContainer,
                     shadow = 2.dp, onClick = onSettings, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
-                ) { PixelImage(Bitto.idle, 24.dp, null, Modifier.align(Alignment.Center)) }
+                ) { BittoImage(BittoPose.Idle, 24.dp, Modifier.align(Alignment.Center)) }
                 // The tile's edge lines up with the content below (M3 adds 4dp of its own).
                 Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
             },

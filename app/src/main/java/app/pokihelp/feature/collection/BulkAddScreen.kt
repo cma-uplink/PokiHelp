@@ -81,7 +81,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val ticked by vm.ticked.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     if (state?.error == true) {
-        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen 14bit Arena, then try again.")
+        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.")
         return
     }
     val t = ticked ?: run { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp)); return }

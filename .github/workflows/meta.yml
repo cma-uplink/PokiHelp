@@ -40,7 +40,8 @@ jobs:
       - name: Build usage
         if: ${{ !cancelled() && steps.test.outcome == 'success' && env.USAGE == 'true' }}
         run: npm run build-usage
-      - name: Build tournaments
+      # Also writes team-lists.json from the same downloads, after tournaments.json: either file can fail without the other.
+      - name: Build tournaments and team lists
         if: ${{ !cancelled() && steps.test.outcome == 'success' && env.TOURNAMENTS == 'true' }}
         run: npm run build-tournaments
       - name: Commit if changed

@@ -5,7 +5,7 @@ import java.net.URLEncoder
 private const val ISSUES_URL = "https://github.com/cma-uplink/PokiHelp/issues/new"
 
 /**
- * A new GitHub issue for 14bit Arena, prefilled with the app version, Android version and device model only (no personal data).
+ * A new GitHub issue for Bitto, prefilled with the app version, Android version and device model only (no personal data).
  * The user reads and sends it in the browser.
  */
 fun reportProblemUrl(appVersion: String, androidVersion: String, sdk: Int, device: String): String {

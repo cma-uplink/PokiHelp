@@ -105,7 +105,7 @@ private val SeasonHelp = HelpTopic(
     "Wins 18 of 30: 12 wins to go.",
 )
 
-const val NOTIFICATIONS_OFF = "Notifications are off for 14bit Arena."
+const val NOTIFICATIONS_OFF = "Notifications are off for Bitto."
 
 /** P8, route SEASONS. Flag: [RANKED_READY]. */
 @Composable

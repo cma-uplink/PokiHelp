@@ -34,7 +34,8 @@ class GameDataTest {
         assertEquals(95.0, d.speciesById.getValue("garchomp").weightkg, 0.0)
         assertTrue(d.species.all { it.weightkg > 0 })
         val m = d.movesById
-        assertEquals(listOf("contact", "punch"), m.getValue("drainpunch").flags)
+        assertEquals(listOf("contact", "punch", "heal"), m.getValue("drainpunch").flags)
+        assertTrue(m.getValue("tailwind").has("wind") && m.getValue("spore").has("powder") && m.getValue("dragondance").has("dance"))
         assertTrue(m.getValue("flareblitz").recoil && m.getValue("flareblitz").secondary)
         assertTrue(m.getValue("frostbreath").willCrit)
         assertFalse(m.getValue("earthquake").has("contact"))

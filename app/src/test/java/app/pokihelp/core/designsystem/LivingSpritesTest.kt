@@ -1,10 +1,7 @@
 package app.pokihelp.core.designsystem
 
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.art
-import app.pokihelp.core.designsystem.art.blinkArt
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -22,8 +19,7 @@ class LivingSpritesTest {
         assertEquals(43f to 115f, groundShadowSpan(200f, 5f, up = true))
     }
 
-    @Test fun onlyOpenEyedPosesBlinkAndEachBlinkIsItsOwnFrame() {
-        assertEquals(setOf(BittoPose.Idle, BittoPose.Thinking, BittoPose.Searching), BittoPose.entries.filter { it.blinkArt != null }.toSet())
-        BittoPose.entries.forEach { p -> p.blinkArt?.let { assertNotEquals(p.name, p.art, it) } }
+    @Test fun onlyOpenEyedPosesBlink() {
+        assertEquals(setOf(BittoPose.Idle, BittoPose.Thinking, BittoPose.Searching), BittoPose.entries.filter { it.blinks }.toSet())
     }
 }
