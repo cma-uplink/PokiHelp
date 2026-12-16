@@ -178,6 +178,13 @@ class LiveMatchupsTest {
         assertEquals("solarbeam" to true, only.moveId to only.charges)
     }
 
+    @Test fun megaSolAndASunOnTheWaySkipTheCharge() {
+        val me = my(kingambit)
+        fun charges(form: String, ability: String) = one(me, belief(data.speciesById.getValue(form).baseSpecies!!, "solarbeam", sets = listOf(Weighted(set(form, ability, nature = Nature.MODEST, sp = Stats(2, 0, 0, 32, 0, 32)), 1.0)))).theirBest!!.charges
+        assertFalse(charges("meganiummega", "megasol"))
+        assertFalse(charges("charizardmegay", "drought")) // it evolves, and the sun comes up, before it moves
+    }
+
     @Test fun rainSkipsElectroShotsChargeButNotSolarBeams() {
         val rain = singles.copy(weather = Weather.RAIN)
         val shot = listOf(Weighted(set("archaludon", "stamina", nature = Nature.MODEST, sp = Stats(32, 0, 0, 32, 2, 0)), 1.0))

@@ -48,7 +48,7 @@ internal fun DamageTab(part: DamagePart, doubles: Boolean, onFoe: (Int) -> Unit,
     if (side != null) {
         if (part.rows.isEmpty()) PixelCard { Text("Add Pokémon to see how they do.", style = MaterialTheme.pokiType.body) }
         part.rows.forEach { r ->
-            val inputs = calcInputsFor(r, side, doubles)
+            val inputs = calcInputsFor(r, side)
             CounterRowCard(r, null, false, "", "", inputs?.let { { onOpenCalc(it) } })
         }
         if (part.rows.isNotEmpty()) Text(SPEED_NOTE, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -109,7 +109,7 @@ class CounterScreenTest {
     @Test fun aRowOpensTheCalcWithBothSides() {
         val s = state(CounterChoice("garchomp", "b")) // Snorlax: Protect only, so the threat attacks
         val row = s.rows.single()
-        val inputs = calcInputsFor(row, s.threatSide!!, doubles = true)!!
+        val inputs = calcInputsFor(row, s.threatSide!!)!!
         assertEquals("garchomp", inputs.attacker.speciesId)
         assertEquals("choicescarf", inputs.attacker.item)
         assertEquals(row.taken!!.move.id, inputs.attacker.moveId)

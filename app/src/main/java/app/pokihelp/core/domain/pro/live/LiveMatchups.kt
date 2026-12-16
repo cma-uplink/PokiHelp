@@ -2,6 +2,8 @@ package app.pokihelp.core.domain.pro.live
 
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.damage.MoveDamage
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.damage.calcSupports
 import app.pokihelp.core.domain.pro.LiveHit
 import app.pokihelp.core.domain.pro.LiveMatchup
@@ -47,11 +49,15 @@ private fun Scored.coversAll() = Scored(move, hit.copy(share = 1.0), mean)
 
 fun scoreMine(ctx: BattleContext, m: Me, move: Move, foe: Foe): Scored? =
     scored(move, foe.sets.map { f -> Row(f.p, ctx.mine(m, move, f), f.hp, f.sitrus) }, foe.share,
-        charges(move, ctx.field.weather, m.mon.slot.item.takeUnless { m.mon.itemGone }))
+        charges(move, ctx.field.weather, m.mon.slot.item.takeUnless { m.mon.itemGone }, m.ability))
 
 fun scoreTheirs(ctx: BattleContext, foe: Foe, move: Move, m: Me): Scored? =
     scored(move, foe.sets.map { f -> Row(f.p, ctx.theirs(f, move, m.side), m.hp, m.sitrus) }, foe.share,
-        charges(move, ctx.field.weather, foe.sets.first().set.item.takeUnless { foe.mon.state.itemGone }))
+        foe.sets.first().let { top -> charges(move, weatherWhenIn(ctx, foe, top), top.set.item.takeUnless { foe.mon.state.itemGone }, top.ability) })
+
+/** The weather [foe] attacks in: a Mega that has yet to evolve does so before it moves and sets its own (Mega Charizard Y's sun). */
+private fun weatherWhenIn(ctx: BattleContext, foe: Foe, top: FoeSet): Weather =
+    WEATHER_SETTERS[top.ability]?.takeIf { top.form.isMega && !foe.mon.state.mega } ?: ctx.field.weather
 
 /** One set's damage: [p] over the top sets, against [hp] current HP. */
 private class Row(val p: Double, val d: MoveDamage, val hp: Int, val sitrus: Boolean)

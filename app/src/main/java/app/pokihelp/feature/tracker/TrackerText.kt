@@ -115,10 +115,13 @@ fun koWords(h: LiveHit): String = cappedChance(h.koChance, h.share) ?: pct(h.koC
 fun koText(h: LiveHit): String? = if (h.koChance >= KO_SHOWN) "KO ${koWords(h)}" else null
 
 /** How many of this hit KO the likeliest set from its HP now: "1 hit", "2 hits", "2-3 hits", "5+ hits". */
-fun hitsText(h: LiveHit): String = when {
-    h.mostHits >= MANY_HITS -> "${h.fewestHits}+ hits"
-    h.fewestHits == h.mostHits -> if (h.mostHits == 1) "1 hit" else "${h.mostHits} hits"
-    else -> "${h.fewestHits}-${h.mostHits} hits"
+fun hitsText(h: LiveHit): String = hitsText(h.fewestHits, h.mostHits)
+
+/** [hitsText] for an answer of [app.pokihelp.core.domain.pro.live.hitsToKo]. */
+fun hitsText(fewest: Int, most: Int): String = when {
+    most >= MANY_HITS -> "$fewest+ hits"
+    fewest == most -> if (most == 1) "1 hit" else "$most hits"
+    else -> "$fewest-$most hits"
 }
 
 /** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */

@@ -12,6 +12,9 @@ val TARGET_ATTACK = setOf("foulplay")
 /** Special moves that hit the target's Defense (Showdown overrideDefensiveStat: 'def'). */
 val HITS_DEFENSE = setOf("psyshock", "psystrike", "secretsword")
 
+/** Attacks that lower their user's own attacking stat (by this many stages, Champions data) when they land: the next use hits softer. */
+val SELF_LOWERING = mapOf("dracometeor" to 2, "leafstorm" to 2, "overheat" to 2, "makeitrain" to 2, "superpower" to 1)
+
 /** The stat the attack side uses for [move]. For Foul Play it is the target's Attack (see calcDamage). */
 fun offenseStat(move: Move): Stat = when {
     move.id in DEF_AS_ATTACK -> Stat.DEF

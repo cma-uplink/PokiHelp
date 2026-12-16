@@ -131,6 +131,8 @@ val COUNTERS_HELP = HelpTopic(
     listOf(
         "Pick a threat. Its build starts as its most used real set: item, ability, nature, SP and moves. Change any part.",
         "Each of your Pokémon gets a verdict: the threat's best hit on it, its best hit back, and who moves first.",
+        "The best hit is the one that gets the KO in the fewest turns. A move that charges first takes two turns each time, unless the weather or an ability like Mega Sol skips that. Focus Punch only counts when the other side can't hit.",
+        "Weather and terrain that either one's ability sets are counted.",
         "Compare 2 items runs every verdict again with a second item, side by side. Tap a Pokémon for the full calc.",
     ),
     "Garchomp with Choice Scarf: Weavile survives Earthquake 45.2–53.6% · 2HKO, OHKOs back with Triple Axel, and is slower.",
@@ -429,8 +431,8 @@ fun CounterContent(
             val itemB = state.itemB?.let { data.itemsById[it]?.name ?: it } ?: "No item"
             state.rows.forEachIndexed { i, r ->
                 val b = state.rowsB.getOrNull(i)
-                val inputs = state.threatSide?.let { calcInputsFor(r, it, state.doubles) }
-                val inputsB = if (b != null) state.threatSideB?.let { calcInputsFor(b, it, state.doubles) } else null
+                val inputs = state.threatSide?.let { calcInputsFor(r, it) }
+                val inputsB = if (b != null) state.threatSideB?.let { calcInputsFor(b, it) } else null
                 val open: (() -> Unit)? = when {
                     state.compare && (inputs != null || inputsB != null) -> { { openChoice = inputs to inputsB } }
                     inputs != null -> { { onOpenCalc(inputs) } }
