@@ -1,8 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.LocalWidthClass
-import app.pokihelp.core.designsystem.WidthClass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -33,6 +31,7 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.blinkGapMs
 import app.pokihelp.core.designsystem.isLifecycleStarted
+import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.snapPx
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -54,8 +53,8 @@ private fun BittoArt(pose: BittoPose) {
     val up = rememberBobUp(!reduced)
     var blink by remember { mutableStateOf(false) }
     val run = !reduced && isLifecycleStarted()
-    // On a narrow phone the keyboard leaves too little room for the full size and the text.
-    @OptIn(ExperimentalLayoutApi::class) val tight = LocalWidthClass.current == WidthClass.Compact && WindowInsets.isImeVisible
+    // On a narrow phone or with large text, the keyboard leaves too little room for the full size and the text.
+    @OptIn(ExperimentalLayoutApi::class) val tight = !isRoomyWindow() && WindowInsets.isImeVisible
     if (run && pose.blinks) LaunchedEffect(pose) {
         blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
         while (true) {
