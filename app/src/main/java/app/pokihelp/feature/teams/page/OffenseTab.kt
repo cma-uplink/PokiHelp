@@ -26,8 +26,11 @@ import kotlinx.coroutines.flow.filter
 
 /** The types the team can't hit hard. */
 @Composable
-internal fun OffenseTab(part: OffensePart) = PixelCard {
-    PixelText("Coverage gaps")
+internal fun OffenseTab(part: OffensePart, updating: Boolean) = PixelCard {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PixelText("Coverage gaps", Modifier.weight(1f))
+        UpdatingText(updating)
+    }
     Text("The best hit your team's damaging moves land on each single type. Move types only.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val gaps = part.types.filter { it.gap }
     when {

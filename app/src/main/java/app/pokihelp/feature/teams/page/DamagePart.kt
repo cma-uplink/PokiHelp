@@ -1,24 +1,189 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.pro.MANY_HITS
+import app.pokihelp.core.domain.pro.live.hitsToKo
+import app.pokihelp.core.domain.pro.priorityOf
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.teams.CounterRow
+import app.pokihelp.feature.calc.abilityById
+import app.pokihelp.feature.calc.abilityOf
+import app.pokihelp.feature.calc.blockedReason
+import app.pokihelp.feature.calc.setterNote
+import app.pokihelp.feature.calc.sideSpeed
+import app.pokihelp.feature.calc.speciesAbilities
+import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
-import app.pokihelp.feature.teams.countersAgainst
+import app.pokihelp.feature.teams.Hit
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.STRONGEST
+import app.pokihelp.feature.teams.Threat
+import app.pokihelp.feature.teams.battleSpecies
+import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.moveHit
+import app.pokihelp.feature.teams.threatOf
+import java.util.Locale
 
-/** The chosen one of [foes] against each of the six: both best hits, Speed and who wins. [foeSide] opens the calc; null without a foe. [setNote]: which set the foe uses. */
-data class DamagePart(val foes: List<Species>, val foeIndex: Int, val foeSide: Side?, val rows: List<CounterRow>, val setNote: String? = null) {
-    val foe: Species? get() = foes.getOrNull(foeIndex)
-}
+/**
+ * One attack from full HP. [fewest]..[most]: hits to the KO ([hitsToKo]); [blocked]: what makes it do nothing, when that isn't the
+ * type. [hurt]: the same attack at [hurtHp] percent, the HP its user has left when it moves second; null when that changes nothing.
+ */
+data class DamageLine(val hit: Hit, val fewest: Int, val most: Int, val priority: Int, val blocked: String?, val hurt: Hit? = null, val hurtHp: Int = 100)
 
-fun damagePart(input: AnalysisInput, checkCancel: () -> Unit): DamagePart {
-    val foes = foeThreats(input.data, input.foes)
-    val at = input.pair.foe.takeIf { it in foes.indices } ?: 0
-    val foe = foes.getOrNull(at) ?: return DamagePart(emptyList(), 0, null, emptyList())
+/** One of the six that can be picked: its slot and what it battles as. */
+data class DamageMember(val slot: Int, val species: Species)
+
+/**
+ * One of yours ([mine]) against one foe of [list], or the one that was picked before it left the list. [foes] and [pair] are what this
+ * was worked out for; the pair may name an empty slot or no foe, [mine] and [foe] never do. [setNote]: where the foe's set comes from.
+ * [duel] is null without both.
+ */
+data class DamagePart(
+    val foes: Foes, val pair: DamagePair, val doubles: Boolean, val members: List<DamageMember> = emptyList(), val list: List<Foe> = emptyList(),
+    val mine: DamageMember? = null, val foe: Foe? = null, val setNote: String? = null, val duel: DamageDuel? = null,
+)
+
+/**
+ * Both directions, strongest attack first. [field]: the conditions in force; [setters]: "Drought sets Sun". [noAbility]: what yours counts as while its ability is not picked. [mineTurns], [theirsTurns]:
+ * turns to a likely KO, what [verdict] counts. [calc]: both sides, their best attacks and the field; null when neither can attack.
+ */
+data class DamageDuel(
+    val verdict: Duelist, val foe: Species, val mineTurns: Int?, val theirsTurns: Int?, val deals: List<DamageLine>, val takes: List<DamageLine>,
+    val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val noAbility: String?, val calc: CalcInputs?,
+)
+
+fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): DamagePart {
+    val data = input.data
+    val members = input.slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { DamageMember(i, it) } }
+    val list = cache.foes(input)
+    val picked = input.pair.foe
+    val member = members.firstOrNull { it.slot == input.pair.mine } ?: members.firstOrNull()
+    val foe = list.firstOrNull { it.key == picked }
+        ?: (input.foes as? Foes.Top)?.let { top -> picked?.let { topFoe(data, top, it) } }
+        ?: list.firstOrNull()
     val note = when {
-        input.foes is Foes.Team -> null // its own set
-        foe.fromUsage -> "Most used set"
+        foe == null -> null
+        foe.edited -> "Your changes to its set"
+        input.foes is Foes.Team -> "Its set on this team"
+        foe.fromUsage -> "Its most used set"
         else -> DEFAULT_BUILD_NOTE
     }
-    return DamagePart(foes.map { it.species }, at, foe.threat.side, countersAgainst(input.data, input.slots, foe.threat, input.doubles, checkCancel), note)
+    val duel = if (member == null || foe == null) null
+        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, checkCancel)
+    return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel)
+}
+
+private fun damageDuel(
+    data: GameData, member: DamageMember, me: Threat, foe: Foe, doubles: Boolean, conditions: Conditions, checkCancel: () -> Unit,
+): DamageDuel {
+    val them = foe.threat
+    val field = broughtField(data, me.side, them.side, doubles).let {
+        it.copy(
+            weather = conditions.weather ?: it.weather, terrain = conditions.terrain ?: it.terrain, crit = conditions.crit,
+            helpingHand = conditions.helpingHand && doubles, reflect = conditions.screens, lightScreen = conditions.screens,
+        )
+    }
+    val j = judge(data, me, them, field)
+    val inputs = CalcInputs(me.side, them.side, field)
+    /** [hp]: what the user has left when it moves second, else 100. */
+    fun lines(from: Threat, to: Side, hp: Int): List<DamageLine> = from.moves.map { id ->
+        checkCancel()
+        val hit = moveHit(data, from.side, id, to, field)
+        val (fewest, most) = hitsToKo(hit.damage, hit.damage.startHp, to.item == "sitrusberry")
+        val hurt = if (hp in 1..99) moveHit(data, from.side.copy(hpPercent = hp), id, to, field).takeIf { it.damage.max != hit.damage.max } else null
+        val priority = priorityOf(hit.move, abilityOf(from.side, data.speciesById.getValue(from.side.speciesId)), 100.0, field.terrain)
+        DamageLine(hit, fewest, most, priority, blockedReason(data, hit.damage), hurt, hp)
+    }.sortedWith(compareBy<DamageLine> { it.hit.damage.effectiveness == 0.0 }.then { a, b -> STRONGEST.compare(a.hit, b.hit) })
+    val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId
+    return DamageDuel(
+        duelist(member.slot, member.species, j), foe.species, j.bout.mine?.turns, j.bout.theirs?.turns,
+        lines(me, them.side, if (j.bout.order == Order.LAST) j.bout.mine?.hp ?: 100 else 100),
+        lines(them, me.side, if (j.bout.order == Order.FIRST) j.bout.theirs?.hp ?: 100 else 100),
+        sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, setterNote(data, inputs),
+        abilityNote(data, member.species, me.side),
+        when { // the calc's attacker always has a move; its Swap needs one on the other side too
+            mineId != null -> CalcInputs(me.side.copy(moveId = mineId), them.side.copy(moveId = theirsId), field)
+            theirsId != null -> CalcInputs(them.side.copy(moveId = theirsId), me.side, field)
+            else -> null
+        },
+    )
+}
+
+/** "Politoed has no ability yet: Water Absorb is counted." The calc always has one, except that Intimidate waits to be picked. */
+private fun abilityNote(data: GameData, species: Species, side: Side): String? {
+    if (side.ability != null || speciesAbilities(species).size < 2) return null
+    val counted = abilityOf(side, species)
+    return "${species.name} has no ability yet: ${if (counted == "intimidate") "none" else abilityById(data, counted).name} is counted."
+}
+
+private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
+private fun turns(n: Int) = if (n == 1) "1 turn" else "$n turns"
+
+/** Who wins and why, in a sentence that names both: "Garchomp wins: likely KO in 1 turn, Sneasler needs 2." */
+fun duelSentence(d: DamageDuel): String {
+    val me = d.verdict.species.name
+    val foe = d.foe.name
+    val (m, t) = d.mineTurns to d.theirsTurns
+    if (m == null && t == null) return "Neither gets a likely KO in $MAX_HITS turns."
+    if (d.verdict.matchup == Matchup.SPEED_TIE) return "Speed tie: whoever moves first wins, with a likely KO in ${turns(m ?: t!!)}."
+    val won = d.verdict.matchup == Matchup.WINS
+    val (winner, loser) = if (won) me to foe else foe to me
+    val (w, l) = if (won) m to t else t to m
+    return when {
+        l == null -> "$winner wins: likely KO in ${turns(w!!)}, $loser has none in $MAX_HITS."
+        l == w -> "$winner wins: both need ${turns(w)} and it moves first."
+        else -> "$winner wins: likely KO in ${turns(w!!)}, $loser needs $l."
+    }
+}
+
+/** "Sneasler is faster: 172 to 169 Speed." and, when priority turns that round, the move that does. */
+fun speedSentence(d: DamageDuel): String {
+    val me = d.verdict.species.name
+    val foe = d.foe.name
+    val speed = when {
+        d.mySpeed == d.foeSpeed -> "Speed tie at ${d.mySpeed}."
+        d.mySpeed > d.foeSpeed -> "$me is faster: ${d.mySpeed} to ${d.foeSpeed} Speed."
+        else -> "$foe is faster: ${d.foeSpeed} to ${d.mySpeed} Speed."
+    }
+    val bySpeed = if (d.mySpeed == d.foeSpeed) Order.TIE else if (d.mySpeed > d.foeSpeed) Order.FIRST else Order.LAST
+    val order = d.verdict.order
+    if (order == bySpeed) return speed
+    return "$speed ${if (order == Order.FIRST) "$me's ${d.verdict.mine?.move?.name}" else "$foe's ${d.verdict.theirs?.move?.name}"} still goes first."
+}
+
+/** "×2 super effective", "Neutral", "×0.5 resisted", "No effect". */
+fun effectWords(effectiveness: Double): String {
+    val x = "×" + if (effectiveness % 1.0 == 0.0) effectiveness.toInt().toString() else effectiveness.toString()
+    return when {
+        effectiveness == 0.0 -> "No effect"
+        effectiveness > 1.0 -> "$x super effective"
+        effectiveness < 1.0 -> "$x resisted"
+        else -> "Neutral"
+    }
+}
+
+/** What to know about an attack beside its numbers: effectiveness, a KO that only may happen, priority, accuracy, charging. */
+fun lineNotes(l: DamageLine): List<String> {
+    val d = l.hit.damage
+    if (d.effectiveness == 0.0) return listOf(l.blocked?.let { if (it == "fails") "Fails here" else "No effect: $it" } ?: "No effect")
+    val ko = l.hit.ko
+    return listOfNotNull(
+        effectWords(d.effectiveness),
+        ko?.takeIf { it.chance < 1.0 && it.hits < MANY_HITS }?.let { String.format(Locale.ROOT, "%.1f%% to KO in %s", (it.chance * 100).coerceIn(0.1, 99.9), hits(it.hits)) },
+        l.priority.takeIf { it != 0 }?.let { "priority ${if (it > 0) "+$it" else "−${-it}"}" },
+        d.accuracy?.takeIf { it < 100 }?.let { "$it% accurate" },
+        l.hit.catch,
+    )
+}
+
+/** The foe's set in one line: item, ability, nature and Stat Points. */
+fun setLine(data: GameData, foe: Foe): String {
+    val side = foe.threat.side
+    return listOfNotNull(
+        side.item?.let { data.itemsById[it]?.name } ?: foe.slot.item?.let { data.itemsById[it]?.name } ?: "No item",
+        data.abilitiesById[abilityOf(side, foe.species)]?.name, side.nature.displayName,
+    ).joinToString(" · ")
 }

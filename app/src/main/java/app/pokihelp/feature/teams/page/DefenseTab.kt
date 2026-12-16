@@ -56,8 +56,11 @@ import app.pokihelp.feature.teams.weakness.WEAKNESS_READY
 
 /** The team's weak, even and resisted types; a row opens the weakness screen (who walls it, fixes, the whole-Dex type filter). */
 @Composable
-internal fun DefenseTab(part: DefensePart, onOpenWeakness: (type: String) -> Unit) = PixelCard {
-    PixelText("Team weaknesses")
+internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (type: String) -> Unit) = PixelCard {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        PixelText("Team weaknesses", Modifier.weight(1f))
+        UpdatingText(updating)
+    }
     Text(defenseSummary(part.types), style = MaterialTheme.pokiType.body)
     if (part.types.any { it.weakSpot }) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.colorScheme.error)

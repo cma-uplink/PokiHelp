@@ -8,17 +8,13 @@ import app.pokihelp.core.domain.brain.BrainFactory
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
-import app.pokihelp.feature.teams.MAX_META_THREATS
 import app.pokihelp.feature.teams.ThreatLevel
-import app.pokihelp.feature.teams.countersAgainst
-import app.pokihelp.feature.teams.defaultBuild
 import app.pokihelp.feature.teams.prefillBuild
 import app.pokihelp.feature.teams.snorlaxSlot
 import app.pokihelp.feature.teams.teamDefenders
 import app.pokihelp.feature.teams.teamDefense
 import app.pokihelp.feature.teams.teamOf
 import app.pokihelp.feature.teams.teamRoster
-import app.pokihelp.feature.teams.threatLabel
 import app.pokihelp.feature.teams.threatOf
 import app.pokihelp.feature.teams.weavileSlot
 import kotlinx.coroutines.CancellationException
@@ -63,21 +59,37 @@ class TeamPartsTest {
 
     @Test fun threatsSkipUnknownIdsAndTakeATeamInstead() {
         val top = threatsPart(input()) {}
-        assertEquals(listOf("garchomp"), top.rows.map { it.species.id })
+        assertEquals(listOf("garchomp"), top.rows.map { it.foe })
         assertEquals(ThreatLevel.WATCH, top.rows.single().level) // only Weavile beats it
         val team = threatsPart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}
         assertEquals(listOf("weavile"), team.rows.map { it.species.id })
-        assertTrue(threatsPart(input(slots = teamOf().slots)) {}.rows.isEmpty())
+        assertEquals("0", team.rows.single().foe) // a team's foe is known by its slot
+        assertEquals("Rival", (team.foes as Foes.Team).name)
+        val empty = threatsPart(input(slots = teamOf().slots)) {}
+        assertTrue(empty.rows.isEmpty())
+        assertFalse(empty.hasTeam) // "add Pokémon", not "there is no list"
     }
 
-    @Test fun damageIsTheCounterFindersAnswerForTheChosenFoe() {
-        val garchomp = data.speciesById.getValue("garchomp")
-        val foes = Foes.Top(listOf("incineroar", "garchomp"))
-        val part = damagePart(input(foes = foes, pair = DamagePair(foe = 1))) {}
-        assertEquals("garchomp", part.foe?.id)
-        assertEquals(countersAgainst(data, slots, threatOf(data, defaultBuild(data, garchomp))!!, false), part.rows)
-        assertEquals("incineroar", damagePart(input(foes = foes, pair = DamagePair(foe = 9))) {}.foe?.id) // a shorter list falls back to its first
-        assertNull(damagePart(input(foes = Foes.Top(emptyList()))) {}.foe)
+    /** Review I1: the pair names its foe, so a list in another order, or one without it, still shows that foe. */
+    @Test fun thePairKeepsItsFoeWhenTheListChanges() {
+        fun foe(ids: List<String>, key: String?) = damagePart(input(foes = Foes.Top(ids), pair = DamagePair(foe = key))) {}.foe?.species?.id
+        assertEquals("garchomp", foe(listOf("incineroar", "garchomp"), "garchomp"))
+        assertEquals("garchomp", foe(listOf("garchomp", "incineroar"), "garchomp"))
+        assertEquals("garchomp", foe(listOf("incineroar"), "garchomp")) // it left the list: still the one that was picked
+        assertEquals("incineroar", foe(listOf("incineroar", "garchomp"), null)) // nothing picked: the first
+        assertEquals("incineroar", foe(listOf("incineroar"), "nosuchmon"))
+        assertNull(foe(emptyList(), null))
+        val rival = Foes.Team("Rival", teamOf(weavileSlot, snorlaxSlot).slots)
+        assertEquals("snorlax", damagePart(input(foes = rival, pair = DamagePair(foe = "1"))) {}.foe?.species?.id)
+    }
+
+    @Test fun damageRowsAreForThePairAndFormatTheyName() {
+        val pair = DamagePair(foe = "garchomp")
+        val part = damagePart(input(pair = pair)) {}
+        assertEquals(pair, part.pair) // the page shows a skeleton while this isn't the pair that was asked for
+        assertFalse(part.doubles)
+        assertEquals(listOf(0, 1), part.members.map { it.slot })
+        assertEquals(0, part.mine!!.slot)
     }
 
     /** The shipped usage file: Threats and Damage judge a top foe by its real set, as the counter finder does. */
@@ -89,10 +101,28 @@ class TeamPartsTest {
         assertEquals(threatOf(data, prefillBuild(data, "sneasler", usage)!!.first), foe.threat)
         assertFalse("focuspunch" in foe.threat.moves) // it can learn it, but nobody runs it
         val damage = damagePart(input(foes = foes).copy(doubles = true)) {}
-        assertEquals("Most used set", damage.setNote)
-        assertTrue(damage.rows.all { it.taken == null || it.taken!!.move.id in foe.threat.moves })
+        assertEquals("Its most used set", damage.setNote)
+        assertEquals(foe.threat.moves.toSet(), damage.duel!!.takes.map { it.hit.move.id }.toSet())
         assertEquals(DEFAULT_BUILD_NOTE, damagePart(input()) {}.setNote)
-        assertNull(damagePart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}.setNote)
+        assertEquals("Its set on this team", damagePart(input(foes = Foes.Team("Rival", teamOf(weavileSlot).slots))) {}.setNote)
+    }
+
+    /** A set changed on Damage counts on Threats too, also in a team and for a foe that left the list. */
+    @Test fun aChangedSetIsTheFoeEverywhere() {
+        val harmless = TeamSlot("garchomp", ability = "roughskin", moves = listOf("protect", null, null, null))
+        val foes = Foes.Top(listOf("incineroar", "garchomp"))
+        val edited = foes.withEdits(mapOf("garchomp" to harmless))
+        assertEquals(foes, edited.withEdits(emptyMap()))
+        val foe = foeThreats(data, edited).last()
+        assertTrue(foe.edited)
+        assertEquals(harmless, foe.slot)
+        assertFalse(foeThreats(data, edited).first().edited)
+        assertNull(threatsPart(input(foes = edited)) {}.rows.first { it.foe == "garchomp" }.best.theirs)
+        assertEquals("Your changes to its set", damagePart(input(foes = edited, pair = DamagePair(foe = "garchomp"))) {}.setNote)
+        assertTrue(damagePart(input(foes = Foes.Top(listOf("incineroar"), edits = mapOf("garchomp" to harmless)), pair = DamagePair(foe = "garchomp"))) {}.foe!!.edited)
+        val team = Foes.Team("Rival", teamOf(weavileSlot).slots, mapOf("0" to harmless))
+        assertEquals("garchomp", foeThreats(data, team).single().species.id)
+        assertEquals("garchompmega", foeThreats(data, foes.withEdits(mapOf("garchomp" to harmless.copy(item = "garchompite")))).last().species.id) // the stone makes it the Mega
     }
 
     @Test fun summaryIsTheBrainsGradeAndChecklistWithTheRuleBreaks() {
@@ -113,7 +143,7 @@ class TeamPartsTest {
         assertEquals("One answer", threatLabel(rows(weavileSlot).single()))
         assertEquals(ThreatLevel.DANGER, rows(snorlaxSlot).single().level)
         assertEquals("Handled, 2 answers", threatLabel(rows(weavileSlot, weavileSlot).single()))
-        assertEquals(MAX_META_THREATS, rows(weavileSlot, ids = data.species.take(10).map { it.id }).size)
+        assertEquals(10, rows(weavileSlot, ids = data.species.take(10).map { it.id }).size) // the whole list, however long
     }
 
     @Test fun threatsStopWhenCancelled() {

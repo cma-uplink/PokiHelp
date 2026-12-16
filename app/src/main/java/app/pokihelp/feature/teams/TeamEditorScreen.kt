@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,6 +35,10 @@ import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelSnackbar
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
+import app.pokihelp.feature.battle.savedTeams
+import app.pokihelp.feature.teams.page.DamageActions
+import app.pokihelp.feature.teams.page.FoeChoices
+import app.pokihelp.feature.teams.page.FoeImport
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.TeamBar
@@ -44,6 +49,7 @@ import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
+import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -76,6 +82,7 @@ fun TeamEditorScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val analysis by vm.analysis.collectAsStateWithLifecycle() // WhileSubscribed: nothing is worked out unless collected here
     val tab by vm.tab.collectAsStateWithLifecycle()
+    val pair by vm.pair.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
@@ -83,6 +90,9 @@ fun TeamEditorScreen(
     val usage by container.meta.usage.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val mostUsed = remember(usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, usage, format == BattleFormat.DOUBLES, data) } }
+    val saved by remember(container) { savedTeams(container.teams.teams, container.teamSaver.pending) }.collectAsStateWithLifecycle(emptyList())
+    val importer: IncomingTeamViewModel = viewModel(key = "foes", factory = viewModelFactory { initializer { IncomingTeamViewModel(container.teams) { fetchPaste(container.http, it) } } })
+    val activity = LocalActivity.current
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,7 +129,12 @@ fun TeamEditorScreen(
                         onMoveToFolder = { vm.onMoveToFolder(it) { onMessage(SAVE_FAILED_MESSAGE) } },
                         onDelete = { vm.onDelete(onDeleted) { onMessage(SAVE_FAILED_MESSAGE) } },
                     ),
-                    onPair = vm::onPair,
+                    pair = pair, damage = remember(vm) { DamageActions(vm::onMine, vm::onFoe, vm::onConditions, vm::onFoeSet) },
+                    choices = FoeChoices(
+                        saved = saved.filter { it.id != teamId && it.slots.any { s -> s.speciesId != null } }, onFoes = vm::onFoes,
+                        onPaste = { scope.launch { importer.handle(clipboardText(clipboard, context), data) } },
+                        onScan = { activity?.let { startTeamScan(it, importer.scanned, onMessage) } },
+                    ),
                     onRemoved = { message, undo ->
                         scope.launch {
                             undoBar.currentSnackbarData?.dismiss()
@@ -129,6 +144,7 @@ fun TeamEditorScreen(
                 )
             }
         }
+        FoeImport(importer, data, vm::onFoes)
         SnackbarHost(undoBar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
     }
 }

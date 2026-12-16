@@ -14,8 +14,10 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.feature.teams.page.Conditions
 import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.SheetField
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
 import app.pokihelp.feature.teams.page.isUnfinished
@@ -79,8 +81,8 @@ class TeamEditorViewModelTest {
         vm.onSpecies(0, "venusaur")
         val slot = ready(vm).team.slots[0]
         assertNull(slot.ability)
-        assertTrue(isUnfinished(slot, data.rules))
-        assertTrue("Venusaur has no ability yet." in validateTeam(ready(vm).team, data).map { it.text })
+        assertTrue(isUnfinished(ready(vm).slots[0], data.rules))
+        assertTrue(TeamWarning(0, "Venusaur has no ability yet.", SheetField.ABILITY) in validateTeam(ready(vm).team, data))
         val only = teamRoster(data).first { abilityIds(it).size == 1 }
         vm.onSpecies(1, only.id)
         assertEquals(only.abilities.slot0, ready(vm).team.slots[1].ability)
@@ -155,13 +157,42 @@ class TeamEditorViewModelTest {
         assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().level)
         assertEquals(listOf("weavile"), first.speed!!.members.map { it.species.id })
         vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot, weavileSlot).slots))
-        assertEquals(listOf("snorlax", "weavile"), part(vm) { a -> a.threats?.rows?.map { it.species.id }?.takeIf { it.size == 2 } })
-        vm.onPair(DamagePair(foe = 1))
-        assertEquals("weavile", part(vm) { a -> a.damage?.foe?.id?.takeIf { it == "weavile" } })
-        vm.onFoes(null) // back to the top list, from its first
-        assertEquals("garchomp", part(vm) { a -> a.damage?.foe?.id?.takeIf { it == "garchomp" } })
+        assertEquals(listOf("weavile", "snorlax"), part(vm) { a -> a.threats?.rows?.map { it.species.id }?.takeIf { it.size == 2 } })
+        vm.onFoe("1")
+        assertEquals("weavile", part(vm) { a -> a.damage?.foe?.species?.id?.takeIf { it == "weavile" } })
+        vm.onConditions(Conditions(crit = true))
+        vm.onFoeSet("1", snorlaxSlot) // the set changes; the pair and the conditions stay
+        val changed = part(vm) { a -> a.damage?.takeIf { it.foe?.species?.id == "snorlax" && it.pair.conditions.crit } }
+        assertTrue(changed.foe!!.edited)
+        assertTrue(changed.duel!!.field.crit)
+        vm.onFoeSet("1", null)
+        assertFalse(part(vm) { a -> a.damage?.foe?.takeIf { it.species.id == "weavile" } }.edited)
+        vm.onFoeSet("garchomp", snorlaxSlot)
+        vm.onFoes(null) // back to the top list, from its first, and without the old foes' changes
+        assertEquals("garchomp", part(vm) { a -> a.damage?.foe?.species?.id?.takeIf { it == "garchomp" } })
         vm.onClearSlot(0)
         part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.speed!!.members.isEmpty() && it.threats!!.rows.isEmpty() } }
+        saved(store, vm)
+    }
+
+    /** Review I1: two quick choices both count, and the chosen member moves with its card, also on Undo and Redo. */
+    @Test fun theViewModelKeepsThePairItself() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot, snorlaxSlot).copy(id = "a")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onMine(1)
+        vm.onFoe("garchomp")
+        assertEquals(DamagePair(1, "garchomp"), vm.pair.value)
+        vm.onSwap(0, 1)
+        assertEquals(listOf("snorlax", "weavile"), ready(vm).team.slots.take(2).map { it.speciesId })
+        assertEquals(DamagePair(0, "garchomp"), vm.pair.value)
+        vm.onUndo()
+        assertEquals(1, vm.pair.value.mine)
+        vm.onRedo()
+        assertEquals(0, vm.pair.value.mine)
+        vm.onFoes(Foes.Team("Rival", teamOf(weavileSlot).slots))
+        assertEquals(DamagePair(0, null), vm.pair.value) // other foes: their first
         saved(store, vm)
     }
 

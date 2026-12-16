@@ -20,11 +20,11 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalysisRunnerTest {
     private fun input(vararg species: String) = AnalysisInput(RealData.data, emptySet(), species.map { TeamSlot(it) }, true, null, Foes.Top(emptyList()))
-    private fun part(input: AnalysisInput) = SpeedPart(input.slots.mapIndexed { i, s -> SpeedMember(i, s, RealData.data.speciesById.getValue(s.speciesId!!), app.pokihelp.core.data.Stats.ZERO) })
+    private fun part(input: AnalysisInput) = SpeedPart(input.foes, input.slots.mapIndexed { i, s -> SpeedMember(i, s, RealData.data.speciesById.getValue(s.speciesId!!), app.pokihelp.core.data.Stats.ZERO) })
     private fun SpeedPart?.names() = this?.members?.map { it.species.id }
 
     private fun TestScope.runner(compute: suspend (TeamTab, AnalysisInput) -> Any) =
-        AnalysisRunner(StandardTestDispatcher(testScheduler), debounceMs = 100) { tab, i, _ -> compute(tab, i) }
+        AnalysisRunner(StandardTestDispatcher(testScheduler), debounceMs = 100) { tab, i, _, _ -> compute(tab, i) }
 
     /** Background work doesn't hold up advanceUntilIdle, so time is moved well past the debounce instead. */
     private fun TestScope.settle() { testScheduler.advanceTimeBy(1_000); runCurrent() }
@@ -33,9 +33,9 @@ class AnalysisRunnerTest {
         TeamTab.SUMMARY -> SummaryPart(null, emptyList())
         TeamTab.DEFENSE -> DefensePart(emptyList())
         TeamTab.OFFENSE -> OffensePart(emptyList())
-        TeamTab.THREATS -> ThreatsPart(emptyList())
+        TeamTab.THREATS -> ThreatsPart(i.foes, true, emptyList())
         TeamTab.SPEED -> part(i)
-        TeamTab.DAMAGE -> DamagePart(emptyList(), 0, null, emptyList())
+        TeamTab.DAMAGE -> DamagePart(i.foes, i.pair, i.doubles)
     }
 
     @Test fun theOpenTabIsWorkedOutFirstAndATabOpenedMeanwhileIsNext() = runTest {
@@ -91,7 +91,7 @@ class AnalysisRunnerTest {
         backgroundScope.launch { r.run(inputs, MutableStateFlow(TeamTab.DAMAGE)).collect {} }
         settle()
         order.clear()
-        inputs.value = inputs.value.copy(pair = DamagePair(foe = 2))
+        inputs.value = inputs.value.copy(pair = DamagePair(foe = "weavile"))
         settle()
         assertEquals(listOf(TeamTab.DAMAGE), order)
     }
@@ -104,6 +104,45 @@ class AnalysisRunnerTest {
         assertEquals(setOf(TeamTab.DEFENSE), last!!.failed)
         assertNull(last!!.defense)
         assertEquals(listOf("garchomp"), last!!.speed.names())
+    }
+
+    /** Review I2: while the new foes are being worked out, the old rows keep the old foes' name. */
+    @Test fun aPartStillWaitingKeepsItsOwnFoes() = runTest {
+        val rival = Foes.Team("Rival", listOf(TeamSlot("weavile")))
+        val r = runner { tab, i -> if (i.foes == rival && tab == TeamTab.THREATS) awaitCancellation(); part(tab, i) }
+        val inputs = MutableStateFlow(input("garchomp"))
+        var last: TeamAnalysis? = null
+        backgroundScope.launch { r.run(inputs, MutableStateFlow(TeamTab.DEFENSE)).collect { last = it } }
+        settle()
+        inputs.value = inputs.value.copy(foes = rival)
+        settle()
+        assertEquals(rival, last!!.input.foes)
+        assertTrue(TeamTab.THREATS in last!!.pending)
+        assertEquals(Foes.Top(emptyList()), last!!.threats!!.foes)
+    }
+
+    @Test fun onlyThePokemonThatChangedIsWorkedOutAgain() = runTest {
+        val worked = mutableListOf<Pair<String?, String?>>()
+        val foes = listOf("weavile", "snorlax").map { TeamSlot(it) }
+        val r = AnalysisRunner(StandardTestDispatcher(testScheduler), debounceMs = 100) { tab, i, cache, _ ->
+            if (tab == TeamTab.THREATS) i.slots.forEach { m -> foes.forEach { f -> cache.pair(m, f, i.doubles) { worked += m.speciesId to f.speciesId; 1 } } }
+            part(tab, i)
+        }
+        val inputs = MutableStateFlow(input("garchomp", "incineroar"))
+        backgroundScope.launch { r.run(inputs, MutableStateFlow(TeamTab.THREATS)).collect {} }
+        settle()
+        assertEquals(4, worked.size)
+        worked.clear()
+        inputs.value = input("garchomp", "whimsicott")
+        settle()
+        assertEquals(listOf("whimsicott" to "weavile", "whimsicott" to "snorlax"), worked)
+        worked.clear()
+        inputs.value = input("whimsicott", "garchomp") // a swap changes no pair
+        settle()
+        assertEquals(emptyList<Any>(), worked)
+        inputs.value = inputs.value.copy(doubles = false)
+        settle()
+        assertEquals(4, worked.size)
     }
 
     @Test fun comingBackToTheScreenShowsTheSameAnswerWithoutARun() = runTest {

@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +39,7 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.teams.ActionSheet
@@ -53,6 +57,7 @@ import app.pokihelp.feature.teams.previewTeam
 import app.pokihelp.feature.teams.previewTeamData
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.ui.Routes
+import kotlinx.coroutines.delay
 
 /** Where the page leads. Every default does nothing, for previews. */
 class TeamPageNav(
@@ -92,7 +97,8 @@ fun TeamPage(
     owned: Set<String> = emptySet(), // My Pokémon species ids, badged in the picker
     mostUsed: (TeamSlot) -> Pair<MostUsed, String>? = { null },
     nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
-    onPair: (DamagePair) -> Unit = {},
+    pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
+    damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
     onRemoved: (message: String, undo: () -> Unit) -> Unit = { _, _ -> },
 ) {
     val team by rememberUpdatedState(state.team) // Undo puts the slot back into the team as it is then
@@ -114,12 +120,12 @@ fun TeamPage(
         Box(Modifier.weight(1f)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl)) {
                 TeamCards(
-                    state.slots, state.rules, state.megaTypes, { edit(it, null) }, { a, b -> actions.onReplaceTeam(team.withSlotsSwapped(a, b)) },
+                    state.slots, state.rules, state.megaTypes, { edit(it, null) }, actions::onSwap,
                     Modifier.onSizeChanged { cardsEnd.intValue = it.height }.padding(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = Rhythm.block),
                 )
                 TeamTabs(tab, onTab)
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, state, actions, data, nav, edit, onTab, onPair)
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
                 }
             }
             if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })
@@ -179,33 +185,49 @@ internal fun TeamBar(name: String, onBack: () -> Unit, actions: @Composable RowS
     teamTitle(name), navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) }, actions = actions,
 )
 
-/** The open tab's part, its skeleton while the first answer is on its way, or a sentence when it failed. */
+/**
+ * The open tab's part, its skeleton while the first answer is on its way, or a sentence when it failed. A part that waits for a newer
+ * answer stays, with "updating"; only Damage for another [pair] than it was worked out for gives way to the skeleton.
+ */
 @Composable
 private fun OpenTab(
-    tab: TeamTab, analysis: TeamAnalysis?, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
-    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, onPair: (DamagePair) -> Unit,
+    tab: TeamTab, analysis: TeamAnalysis?, pair: DamagePair, state: TeamEditorUiState, actions: TeamEditorActions, data: GameData?, nav: TeamPageNav,
+    onEdit: (slot: Int, SheetField?) -> Unit, onTab: (TeamTab) -> Unit, damage: DamageActions, choices: FoeChoices, mostUsed: (TeamSlot) -> Pair<MostUsed, String>?,
 ) {
+    val updating = analysis != null && tab in analysis.pending
+    if (analysis != null && data != null) when (tab) {
+        TeamTab.THREATS -> analysis.threats?.foes
+        TeamTab.SPEED -> analysis.speed?.foes
+        TeamTab.DAMAGE -> analysis.damage?.foes
+        else -> null
+    }?.let { FoesControl(data, it, analysis.input.brain?.context?.metaTeams.orEmpty(), choices) } // the foes the rows below are about
     when {
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
-        analysis == null || !analysis.has(tab) -> repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
+        analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
+            repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
         else -> when (tab) {
-            TeamTab.SUMMARY -> SummaryTab(analysis.summary!!, data, state, actions, nav, onEdit)
-            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, nav.onOpenWeakness)
-            TeamTab.OFFENSE -> OffenseTab(analysis.offense!!)
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, analysis.input.foes, hasTeam = state.slots.any { it.species != null }) { foe ->
-                onPair(analysis.input.pair.copy(foe = foe))
-                onTab(TeamTab.DAMAGE)
-            }
-            TeamTab.SPEED -> SpeedTab(analysis.speed!!, state.rules.level) { onEdit(it, null) }
-            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, analysis.input.doubles, { onPair(analysis.input.pair.copy(foe = it)) }, nav.onOpenMatchup, nav.onOpenCounters)
+            TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
+            TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
+            TeamTab.OFFENSE -> OffenseTab(analysis.offense!!, updating)
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) }
+            TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level) { onEdit(it, null) }
+            TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
         }
     }
+}
+
+/** "Updating…" beside a tab's title, only when the newer answer takes longer than a blink, so quick edits don't make it flicker. */
+@Composable
+internal fun UpdatingText(updating: Boolean) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(updating) { slow = false; if (updating) { delay(300); slow = true } }
+    if (updating && slow) Text("Updating…", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun PagePreview(dark: Boolean, tab: TeamTab) = PokiHelpTheme(darkTheme = dark) {
     val input = AnalysisInput(previewTeamData, setOf("garchomp", "incineroar"), previewTeam.slots, true, null, Foes.Top(listOf("garchomp", "incineroar")))
-    val analysis = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input) {}) }
+    val analysis = TeamTab.entries.fold(TeamAnalysis(input)) { a, t -> a.with(t, analysisPart(t, input, AnalysisCache()) {}) }
     Surface { TeamPage(previewEditorState, object : TeamEditorActions {}, analysis, tab, {}, canUndo = true, saveFailed = dark) }
 }
 

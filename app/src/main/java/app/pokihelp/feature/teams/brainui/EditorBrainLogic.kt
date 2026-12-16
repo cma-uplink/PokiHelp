@@ -74,6 +74,9 @@ fun partHighlights(score: TeamScore): List<Reason> {
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
 
+/** The brain judges threats by tournament teams, the Threats tab by the most used Pokémon: the name keeps the two apart. */
+fun brainThreatsLabel(sample: Boolean): String = if (sample) "Threats, sample teams" else "Threats, tournament teams"
+
 fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"
 
 /** Checklist status as icon tone + word (the word is [CheckStatus.label]). */

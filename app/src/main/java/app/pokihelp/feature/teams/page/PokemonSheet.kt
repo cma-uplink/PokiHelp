@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -63,8 +66,8 @@ import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.MoveSheet
 import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
-import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.NotInChampionsNote
+import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -85,25 +88,26 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
 /**
  * The full-height editor of one filled slot: ability, item, nature, moves, Stat Points, with "Most used" beside each. Every edit
  * goes to [actions] at once. [used]: what players run on it and where that comes from, or null when there are no numbers.
- * [field] opens that part's picker straight away; [onChange] asks the page for the Pokémon picker.
+ * [field] opens that part's picker straight away, or scrolls to it when it has none; [onChange] asks the page for the Pokémon picker.
+ * [own] is false for a foe's set: no "Change", and no menu with My builds and Remove.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, own: Boolean = true,
 ) = PixelBottomSheet(onDismiss) {
     Column(
         Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field) }
+    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, own) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, own: Boolean = true,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
@@ -112,10 +116,16 @@ internal fun PokemonSheetContent(
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
     var moveIndex by rememberSaveable { mutableIntStateOf(slot.moves.indexOf(null).coerceAtLeast(0)) }
     var picker by rememberSaveable {
-        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; null -> null })
+        mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
     }
     var replacement by rememberSaveable { mutableStateOf<String?>(null) } // a most used move waiting for a place
     var message by remember { mutableStateOf<String?>(null) } // the app's own snackbar would be under this sheet
+    val abilityCard = remember { BringIntoViewRequester() }
+    val pointsCard = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos {} // the cards need a place first
+        when (field) { SheetField.ABILITY -> abilityCard.bringIntoView(); SheetField.STAT_POINTS -> pointsCard.bringIntoView(); else -> {} }
+    }
     LaunchedEffect(message) { if (message != null) { delay(5_000); message = null } }
 
     PixelCard {
@@ -125,10 +135,10 @@ internal fun PokemonSheetContent(
                 Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                 TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             }
-            PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
+            if (own) PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
             PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
@@ -142,7 +152,7 @@ internal fun PokemonSheetContent(
             Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    PixelCard {
+    PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
         PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
@@ -176,7 +186,7 @@ internal fun PokemonSheetContent(
             }
         }, Role.Checkbox)
     }
-    PixelCard {
+    PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             PixelText("Stat Points")
             Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.table14)

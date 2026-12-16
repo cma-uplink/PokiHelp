@@ -5,6 +5,8 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.prefillBuild
@@ -26,29 +28,60 @@ enum class TeamTab(val label: String) {
 
 /** Who the team is checked against; Threats, Speed and Damage share it. */
 sealed interface Foes {
-    /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
-    data class Top(val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null) : Foes
-    /** One team: a tournament, saved, pasted or scanned one. Its own sets are used. */
-    data class Team(val name: String, val slots: List<TeamSlot>) : Foes
-}
+    /** Sets the player changed on the Damage tab, by [Foe.key]. */
+    val edits: Map<String, TeamSlot>
+    fun withEdits(edits: Map<String, TeamSlot>): Foes
 
-/** One foe with the set it is judged by. [fromUsage]: that is its most used real set, not a typical hard-hitting build. */
-data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean)
+    /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
+    data class Top(
+        val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null, override val edits: Map<String, TeamSlot> = emptyMap(),
+    ) : Foes {
+        override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
+    }
+    /** One team: a tournament, saved, pasted or scanned one. Its own sets are used. */
+    data class Team(val name: String, val slots: List<TeamSlot>, override val edits: Map<String, TeamSlot> = emptyMap()) : Foes {
+        override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
+    }
+}
 
 /**
- * The foes the data knows, with the same sets as the counter finder, so the two never disagree. A pair's `foe` is a position in
- * this list.
+ * One foe with the set it is judged by, [slot]. [fromUsage]: that is its most used real set, not a typical hard-hitting build.
+ * [key] names it in a [DamagePair]: its species id in the top list, its slot in a team. [edited]: the player changed the set.
  */
+data class Foe(val species: Species, val threat: Threat, val fromUsage: Boolean, val slot: TeamSlot, val key: String, val edited: Boolean = false)
+
+/** The foes the data knows, with the same sets as the counter finder, so the two never disagree. Parts ask [AnalysisCache.foes]. */
 fun foeThreats(data: GameData, foes: Foes): List<Foe> = when (foes) {
-    is Foes.Top -> foes.ids.mapNotNull { id ->
-        val (slot, real) = prefillBuild(data, id, foes.usage) ?: return@mapNotNull null
-        threatOf(data, slot)?.let { Foe(data.speciesById.getValue(id), it, real) }
-    }
-    is Foes.Team -> foes.slots.mapNotNull { s -> battleSpecies(data, s)?.let { sp -> threatOf(data, s)?.let { Foe(sp, it, false) } } }
+    is Foes.Top -> foes.ids.mapNotNull { topFoe(data, foes, it) }
+    is Foes.Team -> foes.slots.mapIndexedNotNull { i, s -> foeOf(data, foes, "$i", s, real = false) }
 }
 
-/** Damage's choice: [mine] is a slot index, [foe] a position in [foeThreats]. */
-data class DamagePair(val mine: Int = 0, val foe: Int = 0)
+/** [id] as a foe of [top], also when the list has no such Pokémon (any more); null when the data doesn't know it. */
+fun topFoe(data: GameData, top: Foes.Top, id: String): Foe? {
+    val (slot, real) = prefillBuild(data, id, top.usage) ?: return null
+    return foeOf(data, top, id, slot, real)
+}
+
+/** The foe named [key] with the player's set, else [slot]. */
+private fun foeOf(data: GameData, foes: Foes, key: String, slot: TeamSlot, real: Boolean): Foe? {
+    val set = foes.edits[key] ?: slot
+    val species = battleSpecies(data, set) ?: return null
+    return threatOf(data, set)?.let { Foe(species, it, real && set == slot, set, key, edited = set != slot) }
+}
+
+/** Damage's choice: [mine] is a slot, which follows its Pokémon through swaps; [foe] is a [Foe.key], null for the first of the list. */
+data class DamagePair(val mine: Int = 0, val foe: String? = null, val conditions: Conditions = Conditions())
+
+/** What Damage adds to the field, for both sides alike. Null [weather] or [terrain]: what the two Pokémon's own abilities set. */
+data class Conditions(
+    val weather: Weather? = null, val terrain: Terrain? = null, val crit: Boolean = false, val helpingHand: Boolean = false, val screens: Boolean = false,
+)
+
+/** Where the Pokémon in slot [mine] of [before] is in [after]: the same slot unless that very build now sits in another one. */
+fun followed(mine: Int, before: List<TeamSlot>, after: List<TeamSlot>): Int {
+    val member = before.getOrNull(mine)?.takeIf { it.speciesId != null } ?: return mine
+    return if (after.getOrNull(mine) == member) mine else after.indexOf(member).takeIf { it >= 0 } ?: mine
+}
 
 /** Everything a part may read. [brain] is null only when it can't be made. */
 data class AnalysisInput(
@@ -58,7 +91,8 @@ data class AnalysisInput(
 
 /**
  * One result for a team, a format and a foe list, with a part per tab. A null part is not worked out yet, or is in [failed].
- * [pending] parts are still the previous team's answer, or missing: a newer one is on its way.
+ * [pending] parts are still the previous answer, or missing: a newer one is on its way. So [input] is ahead of them: a tab reads
+ * the foes, the pair and the format from its own part, never from [input].
  */
 data class TeamAnalysis(
     val input: AnalysisInput,
@@ -92,13 +126,39 @@ data class TeamAnalysis(
 }
 
 /** The one list of which function works out which tab. Each lives in its part's own file. */
-fun analysisPart(tab: TeamTab, input: AnalysisInput, checkCancel: () -> Unit): Any = when (tab) {
+fun analysisPart(tab: TeamTab, input: AnalysisInput, cache: AnalysisCache, checkCancel: () -> Unit): Any = when (tab) {
     TeamTab.SUMMARY -> summaryPart(input, checkCancel)
     TeamTab.DEFENSE -> defensePart(input)
     TeamTab.OFFENSE -> offensePart(input)
-    TeamTab.THREATS -> threatsPart(input, checkCancel)
-    TeamTab.SPEED -> speedPart(input)
-    TeamTab.DAMAGE -> damagePart(input, checkCancel)
+    TeamTab.THREATS -> threatsPart(input, cache, checkCancel)
+    TeamTab.SPEED -> speedPart(input, cache)
+    TeamTab.DAMAGE -> damagePart(input, cache, checkCancel)
+}
+
+/**
+ * What outlives one run, so an edit only redoes the Pokémon that changed. The [AnalysisRunner] owns one, and one part at a time uses
+ * it, so it needs no lock.
+ */
+class AnalysisCache {
+    private data class PairKey(val member: TeamSlot, val foe: TeamSlot, val doubles: Boolean)
+
+    private var known: Pair<Foes, List<Foe>>? = null
+    private val pairs = object : LinkedHashMap<PairKey, Any>(256, 0.75f, true) { // the least recently used go first
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PairKey, Any>) = size > MAX_PAIRS
+    }
+
+    /** [foeThreats] for the input, built once per foe list. */
+    fun foes(input: AnalysisInput): List<Foe> =
+        known?.takeIf { it.first == input.foes }?.second ?: foeThreats(input.data, input.foes).also { known = input.foes to it }
+
+    /** One member against one foe, worked out once. All callers must store the same kind of result. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> pair(member: TeamSlot, foe: TeamSlot, doubles: Boolean, work: () -> T): T {
+        val key = PairKey(member, foe, doubles)
+        return pairs[key] as T? ?: work().also { pairs[key] = it }
+    }
+
+    private companion object { const val MAX_PAIRS = 600 } // five versions of a team against twenty foes
 }
 
 /**
@@ -109,9 +169,10 @@ fun analysisPart(tab: TeamTab, input: AnalysisInput, checkCancel: () -> Unit): A
 class AnalysisRunner(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val debounceMs: Long = 100,
-    private val compute: suspend (TeamTab, AnalysisInput, checkCancel: () -> Unit) -> Any = ::analysisPart,
+    private val compute: suspend (TeamTab, AnalysisInput, AnalysisCache, checkCancel: () -> Unit) -> Any = ::analysisPart,
 ) {
     private var last: TeamAnalysis? = null
+    private val cache = AnalysisCache()
 
     fun run(inputs: Flow<AnalysisInput>, openTab: StateFlow<TeamTab>): Flow<TeamAnalysis> = channelFlow {
         last?.let { send(it) }
@@ -127,7 +188,7 @@ class AnalysisRunner(
             while (now.pending.isNotEmpty()) {
                 val tab = openTab.value.takeIf { it in now.pending } ?: now.pending.min()
                 val part = try {
-                    withContext(dispatcher) { compute(tab, input) { ensureActive() } }
+                    withContext(dispatcher) { compute(tab, input, cache) { ensureActive() } }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

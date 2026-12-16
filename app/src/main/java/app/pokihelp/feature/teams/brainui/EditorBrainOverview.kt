@@ -1,8 +1,5 @@
 package app.pokihelp.feature.teams.brainui
 
-import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.data.meta.metaThreatsLine
-import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,6 +23,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.LocalMetaSource
+import app.pokihelp.core.data.meta.metaThreatsLine
+import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -37,7 +37,9 @@ import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.CheckItem
+import app.pokihelp.core.domain.brain.CheckKind
 import app.pokihelp.core.domain.brain.Fix
+import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
@@ -89,16 +91,17 @@ fun EditorBrainOverview(load: Load<BrainOverview>, data: GameData, state: TeamEd
 /** The kind with its status tag, then the text (wrapping) with a compact Fix button when there is something to apply. */
 @Composable
 private fun CheckRow(item: CheckItem, canFix: Boolean, onFix: () -> Unit) {
+    val label = if (item.kind == CheckKind.THREATS) brainThreatsLabel(LocalMetaSource.current.isSample) else item.kind.label
     DashedDivider()
     // Two columns on every row: what it is at the left, its status and Fix at the right.
     Column {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(item.kind.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
             CheckStatusTag(item.status)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(item.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (canFix) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${item.kind.label}")
+            if (canFix) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix $label")
         }
     }
 }
@@ -112,7 +115,7 @@ private fun ScoreDetails(score: TeamScore) {
     if (open) score.parts.forEach { p ->
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(p.part.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
+                Text(if (p.part == Part.THREATS) brainThreatsLabel(LocalMetaSource.current.isSample) else p.part.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.table14)
             }
             if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar

@@ -21,7 +21,8 @@ import app.pokihelp.feature.teams.spSummary
 
 /** Each member's final stats, what its nature changes and its Stat Points. A card opens that Pokémon. */
 @Composable
-internal fun SpeedTab(part: SpeedPart, level: Int, onEdit: (slot: Int) -> Unit) {
+internal fun SpeedTab(part: SpeedPart, updating: Boolean, level: Int, onEdit: (slot: Int) -> Unit) {
+    UpdatingText(updating)
     if (part.members.isEmpty()) PixelCard { Text("Add Pokémon to see their stats.", style = MaterialTheme.pokiType.body) }
     part.members.sortedByDescending { it.stats.spe }.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }) {
