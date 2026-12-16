@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -118,61 +119,35 @@ import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
 import kotlin.math.floor
 
-/** Cream track for the update bar: the card is gold in both themes, so a theme surface track would vanish at night. */
-internal val UpdateBarTrack = Color(0xFFFFF9EC)
+internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
-internal fun UpdateState.shownRelease(): AppRelease? = when (this) {
-    is UpdateState.Available -> release
-    is UpdateState.Downloading -> release
-    is UpdateState.Installing -> release
-    is UpdateState.AwaitingConfirmation -> release
-    is UpdateState.Failed -> release
-    else -> null
-}
-
+/** A newer Bitto: opens its GitHub release page in the browser, where the APK is downloaded and installed by hand. */
 @Composable
-fun UpdateCard(
-    update: UpdateState, onUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val release = update.shownRelease() ?: return
+    val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
-    val title = when (update) {
-        is UpdateState.AwaitingConfirmation -> "Ready to install"
-        is UpdateState.Installing -> "Installing…"
-        is UpdateState.Downloading -> "Downloading Bitto ${release.versionName}"
-        else -> "Bitto ${release.versionName} is available"
-    }
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
         Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VoxelIcon(VoxelIcons.app, null)
-                Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
+                Text("Bitto ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
                 IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (release.notes.isNotBlank() && (update is UpdateState.Available || update is UpdateState.Failed)) {
+                if (release.notes.isNotBlank()) {
                     Text(release.notes, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
                     TextButton({ expanded = !expanded }, shape = PixelShapes.c4) { Text(if (expanded) "Show less" else "What's new") }
                 }
-                when (update) {
-                    is UpdateState.Available -> Button(onUpdate, shape = PixelShapes.c4) { Text("Update") }
-                    is UpdateState.Downloading -> {
-                        PixelProgressBar(update.progress, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = UpdateBarTrack)
-                        Text("${(update.progress * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
-                    }
-                    is UpdateState.Installing -> PixelProgressBar(null, color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = UpdateBarTrack)
-                    is UpdateState.AwaitingConfirmation -> Button(onConfirmInstall, shape = PixelShapes.c4) { Text("Finish installing") }
-                    is UpdateState.Failed -> {
-                        Text(update.message, style = MaterialTheme.typography.bodyMedium)
-                        Button(onUpdate, shape = PixelShapes.c4) { Text("Retry") }
-                    }
-                    else -> {}
-                }
+                Button({ runCatching { uri.openUri(release.pageUrl) } }, shape = PixelShapes.c4) { Text("Open download page") }
+                Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
 }
+
+/** Under the update button, on Home and in Settings. */
+const val UPDATE_HOW_TO = "Download the APK there and open it to update. Your teams stay."
 
 private val GRADE_TILE = 40.dp
 private val LINE = 48.dp

@@ -13,11 +13,11 @@ private fun releaseJson(
     tag: String = "v0.3.0",
     assetName: String = "Bitto-0.3.0.apk",
     url: String = "${PREFIX}v0.3.0/Bitto-0.3.0.apk",
-    digest: String? = "sha256:ABCDEF",
+    page: String = "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0",
     draft: Boolean = false,
     prerelease: Boolean = false,
-) = """{"tag_name":"$tag","body":"- New calc\n","draft":$draft,"prerelease":$prerelease,
-  "assets":[{"name":"$assetName","browser_download_url":"$url","size":1234${digest?.let { ",\"digest\":\"$it\"" } ?: ""}}]}"""
+) = """{"tag_name":"$tag","html_url":"$page","body":"- New calc\n","draft":$draft,"prerelease":$prerelease,
+  "assets":[{"name":"$assetName","browser_download_url":"$url","size":1234,"digest":"sha256:ABCDEF"}]}"""
 
 class AppUpdateCheckerTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -35,17 +35,29 @@ class AppUpdateCheckerTest {
         assertEquals("0.3.0", r.versionName)
         assertEquals(300, r.versionCode)
         assertEquals("- New calc", r.notes)
-        assertEquals(1234L, r.apkSize)
-        assertEquals("abcdef", r.sha256)
+        assertEquals("https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0", r.pageUrl)
     }
 
     @Test fun rejectsUnsafeOrUnusableReleases() {
         assertNull(parseRelease(releaseJson(draft = true)))
         assertNull(parseRelease(releaseJson(prerelease = true)))
         assertNull(parseRelease(releaseJson(assetName = "notes.txt")))
-        assertNull(parseRelease(releaseJson(url = "https://evil.example/Bitto.apk")))
         assertNull(parseRelease("not json"))
-        assertNull(parseRelease(releaseJson(digest = "md5:123"))?.sha256)
+    }
+
+    @Test fun refusesADownloadPageOutsideTheRepo() {
+        for (page in listOf(
+            "https://evil.example/cma-uplink/PokiHelp/releases/tag/v0.3.0",
+            "http://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0",
+            "https://github.com/someone/PokiHelp/releases/tag/v0.3.0",
+            "https://github.com/cma-uplink/PokiHelp/issues/1",
+            "https://github.com/cma-uplink/PokiHelp/releases/../../other/repo",
+            "https://github.com/cma-uplink/PokiHelp/releases/%2e%2e/%2e%2e/x",
+            "https://github.com:8443/cma-uplink/PokiHelp/releases/tag/v0.3.0",
+            "https://github.com/cma-uplink/PokiHelp/releases",
+            "",
+        )) assertNull(page, parseRelease(releaseJson(page = page)))
+        assertNull(parseRelease(releaseJson().replace(Regex(""""html_url":"[^"]*","""), ""))) // no page at all
     }
 
     private fun checker(body: String?, current: Int = 200, now: Long = 1_000_000L, calls: IntArray = IntArray(1)) =

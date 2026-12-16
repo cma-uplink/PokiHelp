@@ -8,11 +8,10 @@ A free Android app for Pokémon Champions players. Pokédex, damage calc, team b
 
 1. Open the [Releases page](https://github.com/cma-uplink/PokiHelp/releases) and download the latest `Bitto-x.y.z.apk`.
 2. Open the file on your phone and install it. Android will ask you to allow installs from your browser or file manager for this one time.
-3. That is the only manual install. After that, Bitto updates itself.
 
 If you installed an earlier test build, uninstall it first, because it was signed with a different key.
 
-When an update is ready, Bitto may ask permission to "install unknown apps" for Bitto itself. Allow it once and later updates install with no extra steps.
+When a new version is out, Bitto tells you and opens its download page. Download the APK there and open it to update the same way. Your teams stay. Bitto never installs anything by itself.
 
 ## Disclaimer
 

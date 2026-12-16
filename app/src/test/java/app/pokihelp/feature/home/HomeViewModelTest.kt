@@ -61,7 +61,7 @@ class HomeViewModelTest {
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
         threats: (Boolean) -> List<String> = { listOf("garchomp") }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
-        val updates = UpdateController(false, { error("unused") }, { _, _ -> error("unused") }, {}, TestScope(dispatcher), dispatcher)
+        val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
             store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, usage = usage, tournaments = tournaments,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),

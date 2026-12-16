@@ -44,7 +44,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +58,7 @@ import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
+import app.pokihelp.feature.home.UPDATE_HOW_TO
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.narrowPad
@@ -93,7 +93,6 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         versionName = BuildConfig.VERSION_NAME,
         onTheme = vm::setTheme, onFormat = vm::setFormat,
         onCheckData = vm::checkData, onCheckApp = { vm.updates.check(force = true) },
-        onStartUpdate = vm.updates::startUpdate, onConfirmInstall = vm.updates::confirmInstall, onDismissUpdate = vm.updates::dismiss,
         modifier = modifier, reducedMotion = reducedMotion, onReducedMotion = vm::setReducedMotion,
         haptics = haptics, onHaptics = vm::setHaptics, sounds = sounds, onSounds = vm::setSounds,
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
@@ -107,7 +106,7 @@ fun SettingsContent(
     theme: ThemeMode, format: BattleFormat, dataText: String, checkingData: Boolean,
     update: UpdateState, updaterEnabled: Boolean, versionName: String,
     onTheme: (ThemeMode) -> Unit, onFormat: (BattleFormat) -> Unit,
-    onCheckData: () -> Unit, onCheckApp: () -> Unit, onStartUpdate: () -> Unit, onConfirmInstall: () -> Unit, onDismissUpdate: () -> Unit,
+    onCheckData: () -> Unit, onCheckApp: () -> Unit,
     reducedMotion: Boolean, onReducedMotion: (Boolean) -> Unit,
     haptics: Boolean, onHaptics: (Boolean) -> Unit, sounds: Boolean, onSounds: (Boolean) -> Unit,
     pictures: OfflineStatus, onDownloadPictures: () -> Unit,
@@ -164,7 +163,7 @@ fun SettingsContent(
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("About", VoxelIcons.app)
-        item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp, onStartUpdate, onConfirmInstall, onDismissUpdate) }
+        item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp) }
         item { ReportProblemRow(versionName, onMessage) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
@@ -277,8 +276,7 @@ private fun DisabledRow(title: String, subtitle: String) {
 
 @Composable
 private fun AppUpdateRow(
-    versionName: String, updaterEnabled: Boolean, state: UpdateState,
-    onCheck: () -> Unit, onUpdate: () -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Bitto by 14bit", style = MaterialTheme.typography.bodyLarge)
@@ -287,23 +285,21 @@ private fun AppUpdateRow(
             Text("Updates are only available in release builds", style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        val busy = state is UpdateState.Checking || state is UpdateState.Downloading || state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation
         PixelButton(
-            "Check for app update", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = !busy,
+            "Check for app update", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = state !is UpdateState.Checking,
             shorter = listOf("Check app", "Check"),
         )
         when (state) {
             UpdateState.Idle -> Unit
             UpdateState.Checking -> Text("Checking…")
             UpdateState.UpToDate -> StatusLine(PixelIcons.check, "Up to date")
-            is UpdateState.Available -> ActionLine("Version ${state.release.versionName} available", "Update", onUpdate)
-            is UpdateState.Downloading -> Text("Downloading ${(state.progress * 100).toInt()}%")
-            is UpdateState.Installing -> Text("Installing…")
-            is UpdateState.AwaitingConfirmation -> ActionLine("Ready to install", "Finish installing", onConfirm)
-            is UpdateState.Failed -> ActionLine(state.message, "Retry", onUpdate)
-        }
-        if (state is UpdateState.Installing || state is UpdateState.AwaitingConfirmation) {
-            TextButton(onDismiss, shape = PixelShapes.c4) { Text("Cancel") }
+            is UpdateState.Available -> {
+                val uri = LocalUriHandler.current
+                Text("Bitto ${state.release.versionName} is available")
+                Button({ runCatching { uri.openUri(state.release.pageUrl) } }, shape = PixelShapes.c4) { Text("Open download page") }
+                Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            is UpdateState.Failed -> ActionLine(state.message, "Retry", onCheck)
         }
     }
 }
@@ -346,14 +342,14 @@ private fun ActionLine(text: String, action: String, onClick: () -> Unit) = Row(
     Button(onClick, shape = PixelShapes.c4) { Text(action) }
 }
 
-private val previewRelease = AppRelease("0.3.0", 300, "", "", 0, null)
+private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")
 
 @Composable
 private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(darkTheme = dark) {
     Surface {
         SettingsContent(
             ThemeMode.SYSTEM, BattleFormat.DOUBLES, "202612132 · Reg M-D", false, update, true, "0.2.0",
-            {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {},
             reducedMotion = false, onReducedMotion = {},
             haptics = true, onHaptics = {}, sounds = false, onSounds = {},
             pictures = offlineStatus(SpriteProgress(800, 800, 1_334_603, running = false, extraBytes = 16_446_591)), onDownloadPictures = {},
@@ -363,10 +359,10 @@ private fun SettingsPreview(update: UpdateState, dark: Boolean) = PokiHelpTheme(
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f, heightDp = 1600) @Composable private fun SettingsNarrowLargeText() = SettingsPreview(UpdateState.Idle, false)
 @Preview(showBackground = true, widthDp = 360, heightDp = 1400) @Composable private fun SettingsCompact() = SettingsPreview(UpdateState.Idle, false)
-@Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsDownloadingLight() =
-    SettingsPreview(UpdateState.Downloading(previewRelease, 0.42f), false)
-@Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAwaitingDark() =
-    SettingsPreview(UpdateState.AwaitingConfirmation(previewRelease), true)
+@Preview(showBackground = true, widthDp = 411, heightDp = 1100) @Composable private fun SettingsAvailableLight() =
+    SettingsPreview(UpdateState.Available(previewRelease), false)
+@Preview(showBackground = true, heightDp = 1100, backgroundColor = 0xFF1B1B1F) @Composable private fun SettingsAvailableDark() =
+    SettingsPreview(UpdateState.Available(previewRelease), true)
 
 /** What Start fresh removes for [d], in words; null when nothing is damaged. */
 fun settingsFreshRemoves(d: SettingsDamage): String? = when (d) {
