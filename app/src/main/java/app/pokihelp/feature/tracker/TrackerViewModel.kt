@@ -35,6 +35,7 @@ import app.pokihelp.feature.ranked.FULL_TOO_OLD
 import app.pokihelp.feature.ranked.capOutcome
 import app.pokihelp.feature.teams.slotWithSpecies
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -129,6 +130,8 @@ class TrackerViewModel(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Where the engine and brain work runs; tests pass an inline dispatcher so no real thread outlives them. */
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     val load = MutableStateFlow<TrackerLoad?>(null)
     val current = MutableStateFlow<Current?>(null)
@@ -208,7 +211,7 @@ class TrackerViewModel(
         .mapLatest { (c, e) ->
             lastEngine = e
             val read = c?.read ?: return@mapLatest null
-            withContext(Dispatchers.Default) {
+            withContext(compute) {
                 try {
                     BeliefState(c.session, beliefs(c.session, read, e), e)
                 } catch (x: CancellationException) {
@@ -268,7 +271,7 @@ class TrackerViewModel(
         emit(
             try {
                 val live = liveView(s, read, opp)
-                live.copy(matchups = engine?.let { e -> withContext(Dispatchers.Default) { e.matchups(live.view) } }, error = engine == null)
+                live.copy(matchups = engine?.let { e -> withContext(compute) { e.matchups(live.view) } }, error = engine == null)
             } catch (x: CancellationException) {
                 throw x
             } catch (x: Exception) {
@@ -287,7 +290,7 @@ class TrackerViewModel(
         emit(
             try {
                 val live = liveView(s, read, opp)
-                IdeasState.Ready(live, withContext(Dispatchers.Default) { engine.turnIdeas(live.view, 3) { ensureActive() } })
+                IdeasState.Ready(live, withContext(compute) { engine.turnIdeas(live.view, 3) { ensureActive() } })
             } catch (x: CancellationException) {
                 throw x
             } catch (x: Exception) {
@@ -304,7 +307,7 @@ class TrackerViewModel(
             if (brain.context.doubles != doubles) return@mapLatest PlanState(null, "Suggested picks follow the app's format. Switch it to ${if (doubles) "Doubles" else "Singles"} to see them.")
             val opp = preview.filterNotNull().mapNotNull { data.speciesById[it] }.map { slotWithSpecies(TeamSlot(), it) }
             try {
-                val p = withContext(Dispatchers.Default) { brain.bringFour(sixSlots(slots), opp) { ensureActive() } }
+                val p = withContext(compute) { brain.bringFour(sixSlots(slots), opp) { ensureActive() } }
                 // The plan fills the picks while none are made yet (spec 8.4: defaults from the plan).
                 edit { s -> if (s.stage == TrackerStage.PREVIEW && s.game.myBrought.isEmpty()) s.withGame { it.copy(myBrought = p.bring, myLeads = p.lead) } else s }
                 PlanState(p, null)
@@ -447,7 +450,7 @@ class TrackerViewModel(
             withContext(NonCancellable) {
               try {
                 val speeds = lastEngine?.let { e ->
-                    try { withContext(Dispatchers.Default) { beliefs(s, read, e) }.mapValues { it.value.speedBase } } catch (x: Exception) { null }
+                    try { withContext(compute) { beliefs(s, read, e) }.mapValues { it.value.speedBase } } catch (x: Exception) { null }
                 }.orEmpty()
                 val record = matchRecordOf(s, read, speeds, result, note, id, now())
                 val log = matches.state.first()
