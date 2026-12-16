@@ -24,6 +24,7 @@ import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.history.TeamUndo
 import app.pokihelp.feature.teams.page.AnalysisInput
 import app.pokihelp.feature.teams.page.AnalysisRunner
+import app.pokihelp.feature.teams.page.Conditions
 import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.TeamAnalysis
@@ -174,6 +175,7 @@ class TeamEditorViewModel(
     /** The open tab, remembered per team. */
     val tab: StateFlow<TeamTab> = _tab.asStateFlow()
     private val foeTeam = MutableStateFlow<Foes.Team?>(null)
+    private val foeEdits = MutableStateFlow<Map<String, TeamSlot>>(emptyMap())
     private val _pair = MutableStateFlow(DamagePair())
     /** What Damage was asked to show. It is kept here, so quick choices add up and the member follows its card. */
     val pair: StateFlow<DamagePair> = _pair.asStateFlow()
@@ -182,8 +184,8 @@ class TeamEditorViewModel(
     val analysis: StateFlow<TeamAnalysis?> = runner.run(
         combine(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
-            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam) { f, _, team ->
-                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)) }
+            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
+                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)).withEdits(edits) }
             }.flowOn(Dispatchers.Default), // the sample list may be read from a file
             // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
             brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(Dispatchers.Default),
@@ -200,6 +202,7 @@ class TeamEditorViewModel(
 
     /** The foes Threats, Speed and Damage share: one team, or null for the format's top list. */
     fun onFoes(team: Foes.Team?) {
+        foeEdits.value = emptyMap()
         foeTeam.value = team
         _pair.update { it.copy(foe = null) }
     }
@@ -208,6 +211,11 @@ class TeamEditorViewModel(
     fun onFoe(key: String) = _pair.update { it.copy(foe = key) }
 
     fun onMine(slot: Int) = _pair.update { it.copy(mine = slot) }
+
+    fun onConditions(value: Conditions) = _pair.update { it.copy(conditions = value) }
+
+    /** The foe named [key] is judged by [set] everywhere; null puts back the set it came with. Kept until the foes change. */
+    fun onFoeSet(key: String, set: TeamSlot?) = foeEdits.update { if (set == null) it - key else it + (key to set) }
 
     private var tabPicked = false
 

@@ -161,6 +161,7 @@ fun calcDamage(
         acc * when {
             t == "Ghost" && type in setOf("Normal", "Fighting") && atkAbility in setOf("scrappy", "mindseye") -> 1.0
             move.id == "freezedry" && t == "Water" -> 2.0
+            move.id == "flyingpress" -> (chart[type]?.get(t) ?: 1.0) * (chart["Flying"]?.get(t) ?: 1.0)
             else -> chart[type]?.get(t) ?: 1.0
         }
     }
@@ -382,7 +383,7 @@ internal fun isGrounded(b: Battler, ability: String?, item: String?): Boolean =
 /** One use of a move: one [DamageResult] per hit (a single hit for ordinary moves). */
 data class MoveDamage(
     val hits: List<DamageResult>,
-    /** Every hit of a later use: HP is no longer full and a used-up item is gone. */
+    /** Every hit of a later use: HP is no longer full, a used-up item is gone and a [SELF_LOWERING] move has lowered its user. */
     val later: List<DamageResult> = hits,
     /** How many of [hits] land, by chance (one entry for a set count; 2–5 hit moves left on "random" have four). */
     val counts: Map<Int, Double> = mapOf(hits.size to 1.0),
@@ -419,6 +420,20 @@ data class MoveDamage(
 }
 
 /**
+ * [b] after its own move lowered [stat] by [stages]. White Herb undoes the first drop.
+ * shortcut: a third use in a row counts the drop once, so it reads a little high; carry stages per use if anyone needs it.
+ */
+private fun lowered(b: Battler, stat: Stat, stages: Int): Battler {
+    val change = when {
+        b.ability == "contrary" -> stages
+        b.item == "whiteherb" -> 0
+        b.ability == "simple" -> -2 * stages
+        else -> -stages
+    }
+    return b.copy(boosts = b.boosts + (stat to ((b.boosts[stat] ?: 0) + change).coerceIn(-6, 6)))
+}
+
+/**
  * [move] as used: every hit through [calcDamage], and every hit of a later use. [hits] null = the move's default count (a 2–5 hit
  * move then follows Showdown's odds). Skill Link always hits five times; Parental Bond adds a quarter-power second strike.
  */
@@ -452,7 +467,8 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     // A later use: HP is no longer full, a resist berry that worked is eaten, and a Gem is used up.
     val berryUsed = left.item in RESIST_BERRIES && first.any { r -> r.effects.any { it.id == left.item } }
     val laterDef = if (landed) left.copy(hitBefore = true, item = left.item.takeUnless { berryUsed }) else defender.copy(hitBefore = true)
-    val laterAtk = if (attacker.item?.endsWith("gem") == true && first.any { r -> r.effects.any { it.id == attacker.item } }) attacker.copy(item = null) else attacker
+    val noGem = if (attacker.item?.endsWith("gem") == true && first.any { r -> r.effects.any { it.id == attacker.item } }) attacker.copy(item = null) else attacker
+    val laterAtk = SELF_LOWERING[move.id]?.takeIf { landed }?.let { lowered(noGem, offenseStat(move), it) } ?: noGem
     val (later, _) = use(laterAtk, laterDef)
     return MoveDamage(
         first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),

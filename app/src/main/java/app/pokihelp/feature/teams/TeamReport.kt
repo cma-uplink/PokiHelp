@@ -39,17 +39,3 @@ fun teamOffense(data: GameData, slots: List<TeamSlot>): List<OffenseCoverage> {
 }
 
 enum class ThreatLevel(val label: String) { DANGER("No answer"), WATCH("One answer"), HANDLED("Handled") }
-
-/** A meta threat and how many members beat it in the counter finder. */
-data class ThreatSummary(val species: Species, val answers: Int, val level: ThreatLevel)
-
-const val MAX_META_THREATS = 6
-
-/** How many of [rows] beat [threat], and what that means. */
-fun threatSummary(threat: Species, rows: List<CounterRow>): ThreatSummary {
-    val n = rows.count { it.matchup == Matchup.WINS }
-    return ThreatSummary(threat, n, when (n) { 0 -> ThreatLevel.DANGER; 1 -> ThreatLevel.WATCH; else -> ThreatLevel.HANDLED })
-}
-
-/** "No answer", "One answer" or "Handled, 3 answers". */
-fun threatLabel(s: ThreatSummary): String = if (s.level == ThreatLevel.HANDLED) "Handled, ${s.answers} answers" else s.level.label

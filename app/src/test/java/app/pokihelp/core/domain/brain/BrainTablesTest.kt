@@ -18,6 +18,7 @@ class BrainTablesTest {
         val all = moves(
             PROTECT_MOVES, REDIRECT_MOVES, SPEED_CONTROL.keys, SPEED_DROP_MOVES, PARALYSIS_MOVES, PRANKSTER_SPEED_MOVES, FIELD_SETTER_MOVES.keys,
             FIELD_USER_MOVES.keys, SETUP_MOVES, PIVOT_MOVES, RECHARGE_MOVES, SCREEN_MOVES, VARIABLE_POWER, STATUS_SPREADERS, TAUNT_MOVES, listOf(FAKE_OUT),
+            SWITCH_MOVES, MORE_SPEED_DROPS, HEAL_MOVES, ALLY_MOVES, DISRUPT_MOVES,
         )
         assertEquals(emptySet<String>(), all - data.movesById.keys)
         (PROTECT_MOVES + REDIRECT_MOVES + SETUP_MOVES + SCREEN_MOVES + FIELD_SETTER_MOVES.keys).forEach { assertEquals(it, "Status", data.movesById.getValue(it).category) }
@@ -30,7 +31,7 @@ class BrainTablesTest {
 
     @Test fun everyAbilityAndItemIdIsInTheData() {
         val abilities = FIELD_SETTER_ABILITIES.keys + FIELD_USER_ABILITIES.keys + REDIRECT_ABILITIES + INTIMIDATE_PROOF + INTIMIDATE_PUNISHERS +
-            POWER_BONUS.keys + INTIMIDATE
+            POWER_BONUS.keys + ALLY_ABILITIES + INTIMIDATE
         assertEquals(emptySet<String>(), abilities - data.abilitiesById.keys)
         assertEquals(emptySet<String>(), ADVISED_ITEMS - data.itemsById.keys)
         assertEquals(18, RESIST_BERRY.size)

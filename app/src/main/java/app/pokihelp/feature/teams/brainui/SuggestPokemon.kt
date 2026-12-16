@@ -42,7 +42,7 @@ import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 
-/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). The grade card shows the outcome. */
+/** H8, an empty slot's action under "Choose Pokémon": opens "Suggested for slot n" (spec 8.2). "Left to do" shows the outcome. */
 @Composable
 fun SuggestPokemonButton(data: GameData, state: TeamEditorUiState, index: Int, actions: TeamEditorActions, onOpenCollection: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }

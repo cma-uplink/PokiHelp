@@ -25,6 +25,7 @@ import app.pokihelp.feature.teams.bestHit
 import app.pokihelp.feature.teams.matchupOf
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
+import app.pokihelp.feature.teams.turnsAgainst
 import app.pokihelp.feature.teams.weakness.mostExposed
 
 /** Spec 6.11: the top 12 by usage are always candidates. */
@@ -39,8 +40,10 @@ data class WatchCandidate(val threat: ThreatSet, val kind: Mover?, val delta: Do
     val id: String get() = threat.mon.id
 }
 
-/** One of my members that beats the threat (WINS) or ties it (SPEED_TIE). */
-data class WatchAnswer(val slot: Int, val name: String, val matchup: Matchup)
+/** One of my members that beats the threat (WINS) or ties it (SPEED_TIE). [catch]: "Solar Beam charges first", when its hit does. */
+data class WatchAnswer(val slot: Int, val name: String, val matchup: Matchup, val catch: String? = null) {
+    val words: String get() = name + catch?.let { " ($it)" }.orEmpty()
+}
 
 data class WatchRow(val candidate: WatchCandidate, val answers: List<WatchAnswer>) {
     val score: Double get() = answers.sumOf { if (it.matchup == Matchup.WINS) 1.0 else 0.5 }
@@ -81,8 +84,8 @@ fun answersTo(
         val dealt = bestHit(data, me, slot.moves.filterNotNull().filter { it in mine }.distinct(), tSide, doubles)
         val taken = bestHit(data, tSide, tMoves, me, doubles)
         val order = orderOf(effectiveSpeed(stats.spe, SpeedMods(scarf = slot.item == "choicescarf")), tSpeed, reversed = false)
-        val m = matchupOf(dealt?.uses, taken?.uses, order)
-        if (m == Matchup.LOSES) null else WatchAnswer(i, displayName(species), m)
+        val m = matchupOf(dealt?.turnsAgainst(taken), taken?.turnsAgainst(dealt), order)
+        if (m == Matchup.LOSES) null else WatchAnswer(i, displayName(species), m, dealt?.catch?.let { "${dealt.move.name} $it" })
     }
 }
 
@@ -108,10 +111,10 @@ fun answerText(answers: List<WatchAnswer>): Pair<String, StatusTone> {
     val ties = answers.filter { it.matchup == Matchup.SPEED_TIE }
     return when {
         answers.isEmpty() -> "No answer" to StatusTone.BAD
-        wins.isNotEmpty() && ties.isEmpty() && wins.size == 1 -> "1 answer: ${wins[0].name}" to StatusTone.WARN
-        wins.isEmpty() && ties.size == 1 -> "Speed tie: ${ties[0].name}" to StatusTone.WARN
-        wins.isEmpty() -> "Speed ties: ${ties.joinToString(", ") { it.name }}" to StatusTone.WARN
-        else -> "${answers.size} answers: ${answers.joinToString(", ") { it.name }}" to StatusTone.WARN
+        wins.isNotEmpty() && ties.isEmpty() && wins.size == 1 -> "1 answer: ${wins[0].words}" to StatusTone.WARN
+        wins.isEmpty() && ties.size == 1 -> "Speed tie: ${ties[0].words}" to StatusTone.WARN
+        wins.isEmpty() -> "Speed ties: ${ties.joinToString(", ") { it.words }}" to StatusTone.WARN
+        else -> "${answers.size} answers: ${answers.joinToString(", ") { it.words }}" to StatusTone.WARN
     }
 }
 

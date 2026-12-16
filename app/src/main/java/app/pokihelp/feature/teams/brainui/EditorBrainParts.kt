@@ -45,8 +45,11 @@ private const val MESSAGE_MS = 5_000L
 
 /** The outcome of the last fix ("Added Fake Out to Incineroar"), read out politely, cleared after a few seconds. */
 @Composable
-internal fun BrainMessage(vm: EditorBrainViewModel, message: String?) {
-    LaunchedEffect(message) { if (message != null) { delay(MESSAGE_MS); vm.say(null) } }
+internal fun BrainMessage(vm: EditorBrainViewModel, message: String?) = OutcomeLine(message) { vm.say(null) }
+
+@Composable
+internal fun OutcomeLine(message: String?, onDone: () -> Unit) {
+    LaunchedEffect(message) { if (message != null) { delay(MESSAGE_MS); onDone() } }
     if (message == null) return
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         ReasonLine(Reason("message", message, tone = if (message == STALE_FIX) Tone.WARN else Tone.GOOD))

@@ -31,12 +31,12 @@ class AnalysisRunnerTest {
     private fun TestScope.settle() { testScheduler.advanceTimeBy(1_000); runCurrent() }
 
     private fun part(tab: TeamTab, i: AnalysisInput): Any = when (tab) {
-        TeamTab.SUMMARY -> SummaryPart(null, emptyList())
+        TeamTab.SUMMARY -> SummaryPart(null, emptyList(), emptyList())
         TeamTab.DEFENSE -> DefensePart(emptyList())
         TeamTab.OFFENSE -> OffensePart(emptyList())
         TeamTab.THREATS -> ThreatsPart(i.foes, true, emptyList())
         TeamTab.SPEED -> part(i)
-        TeamTab.DAMAGE -> DamagePart(i.foes, i.pair, i.doubles, emptyList(), null, emptyList())
+        TeamTab.DAMAGE -> DamagePart(i.foes, i.pair, i.doubles)
     }
 
     @Test fun theOpenTabIsWorkedOutFirstAndATabOpenedMeanwhileIsNext() = runTest {

@@ -60,16 +60,27 @@ fun gradeView(score: TeamScore): GradeView {
 }
 
 /** The strongest and the weakest part by share of their maximum; none for an empty team. */
-fun partHighlights(score: TeamScore): List<Reason> {
+fun partHighlights(score: TeamScore, label: (Part) -> String = { it.label }): List<Reason> {
     val parts = score.parts.filter { it.max > 0 }
     if (score.filled == 0 || parts.isEmpty()) return emptyList()
     val best = parts.maxBy { it.points / it.max }
     val worst = parts.minBy { it.points / it.max }
-    fun line(p: PartScore) = "${p.part.label}, ${pointsText(p.points)} of ${pointsText(p.max)}"
+    fun line(p: PartScore) = "${label(p.part)}, ${pointsText(p.points)} of ${pointsText(p.max)}"
     val strong = Reason("best:${best.part}", "Strongest: ${line(best)}", tone = Tone.GOOD)
     if (best == worst) return listOf(strong)
     return listOf(strong, Reason("worst:${worst.part}", "Weakest: ${line(worst)}", tone = Tone.WARN))
 }
+
+/** What costs the weakest part most, in the part's own words ("Ice: 3 weak, 3 resist"); null when nothing costs it. */
+fun weakestWhy(score: TeamScore): Reason? {
+    val worst = score.parts.filter { it.max > 0 }.minByOrNull { it.points / it.max }?.takeIf { score.filled > 0 && it.points < it.max } ?: return null
+    val lines = worst.reasons.filter { it.points < 0 }.sortedBy { it.points }.take(2)
+    if (lines.isEmpty()) return null
+    return Reason("why:${worst.part}", lines.joinToString("; ") { it.text }, tone = Tone.WARN)
+}
+
+/** "Graded against 12 tournament teams": what the grade's threats part is judged by. */
+fun gradedAgainst(sample: Boolean, teams: Int): String = if (sample) "Graded against sample teams." else "Graded against $teams tournament teams."
 
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }

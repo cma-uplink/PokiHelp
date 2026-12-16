@@ -189,10 +189,10 @@ fun hitsToKo(d: MoveDamage, startHp: Int, sitrus: Boolean): Pair<Int, Int> {
     return first(1e-9) to first(1 - 1e-9)
 }
 
-/** True when [move] spends this turn charging: two-turn moves, unless the weather or a Power Herb skips it. */
-fun charges(move: Move, weather: Weather, item: String?): Boolean = move.has("charge") && item != "powerherb" &&
+/** True when [move] spends this turn charging: two-turn moves, unless the weather, the user's Mega Sol or a Power Herb skips it. */
+fun charges(move: Move, weather: Weather, item: String?, ability: String?): Boolean = move.has("charge") && item != "powerherb" &&
     // shortcut: Cloud Nine and Air Lock still let the weather skip the charge here; add them if they ever matter.
-    !(weather == Weather.SUN && move.id in SUN_SKIPS || weather == Weather.RAIN && move.id == "electroshot")
+    !((weather == Weather.SUN || ability == "megasol") && move.id in SUN_SKIPS || weather == Weather.RAIN && move.id == "electroshot")
 
 private val SUN_SKIPS = setOf("solarbeam", "solarblade")
 

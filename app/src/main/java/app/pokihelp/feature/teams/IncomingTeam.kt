@@ -174,6 +174,8 @@ class IncomingTeamViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<IncomingState>(IncomingState.Idle)
     val state: StateFlow<IncomingState> = _state.asStateFlow()
+    /** What a scan started for this preview read; kept here so it survives a rotation. The app-wide preview uses its own flow. */
+    val scanned = MutableStateFlow<String?>(null)
     private var job: Job? = null
     private var importing = false
     private var last: Pair<String, GameData>? = null // for Try again

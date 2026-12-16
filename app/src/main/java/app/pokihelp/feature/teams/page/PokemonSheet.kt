@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -90,31 +92,32 @@ private enum class Picker { ITEM, NATURE, MOVE, REPLACE, MORE }
  * The full-height editor of one filled slot: ability, item, nature, moves, Stat Points, with "Most used" beside each. Every edit
  * goes to [actions] at once. [used]: what players run on it and where that comes from, or null when there are no numbers.
  * [field] opens that part's picker straight away, or scrolls to it when it has none; [onChange] asks the page for the Pokémon picker.
+ * [own] is false for a foe's set: no "Change", and no menu with My builds and Remove.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PokemonSheet(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
 ) = PixelBottomSheet(onDismiss) {
     Column(
         Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = screenPadding(), end = screenPadding(), bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
-    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo) }
+    ) { PokemonSheetContent(state, index, actions, data, used, nav, onChange, onRemove, onDismiss, field, canUndo, own) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PokemonSheetContent(
     state: TeamEditorUiState, index: Int, actions: TeamEditorActions, data: GameData?, used: Pair<MostUsed, String>?, nav: TeamPageNav,
-    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false,
+    onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit, field: SheetField? = null, canUndo: Boolean = false, own: Boolean = true,
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
-    var moveIndex by rememberSaveable { mutableIntStateOf(slot.moves.indexOf(null).coerceAtLeast(0)) }
+    var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
     var picker by rememberSaveable {
         mutableStateOf(when (field) { SheetField.ITEM -> Picker.ITEM; SheetField.NATURE -> Picker.NATURE; SheetField.MOVES -> Picker.MOVE; SheetField.ABILITY, SheetField.STAT_POINTS, null -> null })
     }
@@ -135,12 +138,12 @@ internal fun PokemonSheetContent(
                 Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
                 TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
             }
-            PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
+            if (own) PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
             PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
-            UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
+            if (own) UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
         if (used != null) {
@@ -221,6 +224,12 @@ internal fun PokemonSheetContent(
         Picker.MORE -> ActionSheet(species.name, builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
         null -> {}
     }
+}
+
+/** Where "Moves" opens: the first move the Pokémon can't have or has twice, else the first free place, else the first. */
+internal fun moveToFix(slot: TeamSlot, species: Species): Int {
+    val wrong = slot.moves.withIndex().firstOrNull { (i, m) -> m != null && (m !in species.learnset || slot.moves.indexOf(m) < i) }
+    return wrong?.index ?: slot.moves.indexOf(null).coerceAtLeast(0)
 }
 
 private class Option(val name: String, val share: Double, val on: Boolean, val onPick: () -> Unit)
