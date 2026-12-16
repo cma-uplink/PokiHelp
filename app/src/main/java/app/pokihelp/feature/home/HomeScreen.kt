@@ -152,7 +152,7 @@ fun HomeScreen(
     }
     HomeContent(
         data, state, page, focus, vm::onQuery, onOpen, modifier,
-        writing = writing, onUpdate = vm::onUpdate, onConfirmInstall = vm::onConfirmInstall, onDismissUpdate = vm::onDismissUpdate,
+        writing = writing, onDismissUpdate = vm::onDismissUpdate,
         onNewTeam = { vm.onNewTeam { onOpen(Routes.team(it)) } },
         // The app-wide preview for a shared team takes it from here.
         onPaste = {
@@ -170,7 +170,7 @@ fun HomeScreen(
 fun HomeContent(
     data: GameData, state: HomeUiState, page: HomePage?, focus: FocusRequester, onQuery: (String) -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier,
     writing: Boolean = false,
-    onUpdate: () -> Unit = {}, onConfirmInstall: () -> Unit = {}, onDismissUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     recentSearches: List<String> = emptyList(), onSearchUsed: (String) -> Unit = {}, onClearRecentSearches: () -> Unit = {}, onOpenDexSearch: (String) -> Unit = {},
 ) {
@@ -193,7 +193,7 @@ fun HomeContent(
         ) {
             if (searching) search(state, data, h, pad, onQuery, onOpen, recentSearches, onSearchUsed, onClearRecentSearches, onOpenDexSearch)
             else {
-                if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onUpdate, onConfirmInstall, onDismissUpdate, h) }
+                if (state.update.shownRelease() != null) item(key = "update") { UpdateCard(state.update, onDismissUpdate, h) }
                 if (page == null) item(key = "loading") { SkeletonBlock(h.fillMaxWidth().height(264.dp)) } else home(page, data, h, pad, onOpen, writing, onNewTeam, onPaste, onCopy)
             }
         }
@@ -385,7 +385,7 @@ private val previewPage = HomePage(
     previewTeams.associateWith { TeamGlance(GradeView("B", "Grade B · 68 of 100", "Grade B, 68 of 100", StatusTone.WARN), listOf(Attention("Weak to Rock: 3 of 6", ""), Attention("No answer to Garchomp", ""))) },
     season = SeasonNow("Season Dec 2026", WinLoss(12, 8), GoalProgress("Wins 12 of 30", 0.4f, false, "18 wins to go")),
 )
-private val previewRelease = AppRelease("0.2.0", 200, "Home screen, in-app updates and many fixes.\nSecond line.\nThird line.\nFourth line.", "", 0, null)
+private val previewRelease = AppRelease("0.2.0", 200, "Home screen and many fixes.\nSecond line.\nThird line.\nFourth line.", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.2.0")
 
 @Composable
 private fun PreviewHome(dark: Boolean, page: HomePage?, narrow: Boolean = false, update: UpdateState = UpdateState.Idle) = PokiHelpTheme(darkTheme = dark) {

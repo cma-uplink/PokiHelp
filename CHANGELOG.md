@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Updates now open the download page instead of installing by themselves, so Bitto no longer asks for permission to install apps. Google Play Protect warned about that permission.
+
 ## 0.14.0
 - A new team page: your six sit at the top as cards with their item and a "To do" mark, and shrink to one row as you scroll. Below are six tabs: Summary, Defense, Offense, Threats, Speed and Damage, worked out in the background so typing and sliders stay smooth, and each team remembers its tab. Tap a card to edit that Pokémon in a full-height sheet with the most used moves, items, abilities and natures one tap away ("Fill from most used" fills only what is empty), a new Pokémon starts with no ability picked when it has a choice, hold and drag a card to reorder, and find share, notes, history, tools, folders, print and delete in one menu.
 - Home, Counters and the team page now judge every matchup the same way, on the same sets, so they no longer disagree about who answers a top Pokémon. An answer counts only with the weather and terrain the two Pokémon bring themselves; when a teammate's turn 1 Sun or Terrain would change a result, the Threats row says so ("Venusaur wins in your Torkoal's Sun"). An ability you have not picked never brings weather, terrain or extra Speed, and opening Damage from a Threats row starts from that row's own conditions. The job buttons in Summary say what they open ("Ways to add speed control").

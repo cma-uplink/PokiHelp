@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.feature.teams.incomingText
 import app.pokihelp.ui.PokiHelpAppUi
 import app.pokihelp.ui.Shortcut
@@ -15,13 +14,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 class MainActivity : ComponentActivity() {
     // Launcher shortcuts; conflated so one that arrives before the UI collects still runs once.
     private val shortcuts = Channel<Shortcut>(Channel.CONFLATED)
-
-    override fun onResume() {
-        super.onResume()
-        // A confirm prompt that arrived while backgrounded could not open; open it now.
-        val updates = (application as PokiHelpApp).container.updates
-        if (updates.state.value is UpdateState.AwaitingConfirmation) updates.confirmInstall()
-    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

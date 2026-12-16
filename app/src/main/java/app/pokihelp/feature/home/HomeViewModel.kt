@@ -216,7 +216,5 @@ class HomeViewModel(
 
     fun onNewTeam(onCreated: (String) -> Unit) = writer.newTeam(onCreated)
     fun onCopy(t: Tournament, team: TourTeam) = writer.copy(t, team)
-    fun onUpdate() = updates.startUpdate()
-    fun onConfirmInstall() = updates.confirmInstall()
     fun onDismissUpdate() = updates.dismiss()
 }

@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Bump this to publish an in-app update; the release tag must be "v" + this value.
+// Bump this to publish an update; the release tag must be "v" + this value.
 val appVersionName = "0.14.0"
 val appVersionCode = appVersionName.split(".").map(String::toInt).let { (a, b, c) ->
     require(b in 0..99 && c in 0..99) { "minor and patch must be 0..99" }

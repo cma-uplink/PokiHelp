@@ -16,9 +16,7 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
-    private var resumedCount = 0
     private var startedCount = 0
-    val isInForeground: Boolean get() = resumedCount > 0
 
     override fun onCreate() {
         super.onCreate()
@@ -26,8 +24,8 @@ class PokiHelpApp : Application(), SingletonImageLoader.Factory {
         // Painted before the first list needs them, so scrolling never paints one.
         container.appScope.launch(Dispatchers.Default) { TypeIcons.warm(resources.displayMetrics.density, ChipSize.entries.map { it.symbol.value }) }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityResumed(activity: Activity) { resumedCount++ }
-            override fun onActivityPaused(activity: Activity) { resumedCount-- }
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) { container.appOpen.value = ++startedCount > 0 }
             override fun onActivityStopped(activity: Activity) { container.appOpen.value = --startedCount > 0 }

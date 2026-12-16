@@ -25,8 +25,6 @@ import app.pokihelp.core.data.sprites.OkHttpSpriteFetcher
 import app.pokihelp.core.data.sprites.SpriteDownloader
 import app.pokihelp.core.data.sprites.SpriteStore
 import app.pokihelp.core.data.teamsDataStore
-import app.pokihelp.core.data.update.ApkDownloader
-import app.pokihelp.core.data.update.ApkInstaller
 import app.pokihelp.core.data.update.AppUpdateChecker
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.feature.drills.DrillScoreStore
@@ -107,13 +105,9 @@ class AppContainer(context: Context) {
         fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
     )
-    private val downloader = ApkDownloader(http, File(context.cacheDir, "updates"))
-    private val installer = ApkInstaller(context)
-    val updates = UpdateController(
-        enabled = BuildConfig.UPDATER_ENABLED,
-        checkForUpdate = updateChecker::check,
-        download = downloader::download,
-        install = installer::install,
-        scope = appScope,
-    )
+    val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
+    init {
+        // Up to 0.14.0 the in-app updater downloaded APKs here; updates now open the release page, so clear any it left.
+        appScope.launch(Dispatchers.IO) { runCatching { File(context.cacheDir, "updates").deleteRecursively() } }
+    }
 }
