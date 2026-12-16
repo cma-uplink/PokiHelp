@@ -30,7 +30,7 @@ Only `pair` changed: only Damage runs again. Anything else changed: all parts ru
 | T1b Defense, Offense | `DefensePart.kt`, `DefenseTab.kt`, `OffensePart.kt`, `OffenseTab.kt` | `defensePart(input): DefensePart`, `offensePart(input): OffensePart` |
 | T1c Threats, Damage, any team | `ThreatsPart.kt`, `ThreatsTab.kt`, `DamagePart.kt`, `DamageTab.kt`, a new `FoesControl.kt` | `threatsPart(input, cache, checkCancel)`, `damagePart(input, cache, checkCancel)`, `foeThreats(data, foes)`, `topFoe(data, top, id)` |
 | T1d Speed, stats | `SpeedPart.kt`, `SpeedTab.kt`, `StatGrid.kt` | `speedPart(input, cache): SpeedPart` |
-| T1e Picker, team lists | `PokemonPicker.kt`, new picker logic, the pipeline and its data file | `PokemonPicker(roster, owned, onPick, onDismiss)`; new parameters get defaults |
+| T1e Picker, team lists | `PokemonPicker.kt`, new picker logic, the pipeline and its data file | `PokemonPicker(roster, owned, data, slots, index, brain, sources, onPick, onDismiss)`; orders in `PickerSorts.kt`, tournament teams only through `PickerTournaments.kt` |
 
 Shared files: `TeamAnalysis.kt`, `TeamPage.kt`, `TeamEditorScreen.kt`, `TeamEditorViewModel.kt`, `TeamMenu.kt`. Change only the line your tab needs (in `TeamPage.kt` that is your branch of `OpenTab`), and list it in your report.
 
@@ -53,7 +53,7 @@ data class DefensePart(val types: List<TypeCoverage>)
 data class OffensePart(val types: List<OffenseCoverage>)
 data class ThreatRow(val foe: String, val summary: ThreatSummary)       // foe = Foe.key
 data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>)
-data class SpeedPart(val foes: Foes, val members: List<SpeedMember>)
+data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: List<SpeedLine>) // speedOrder(lines, switches) sorts them
 data class DamagePart(val foes: Foes, val pair: DamagePair, val doubles: Boolean, val list: List<Foe>, val foe: Foe?, val rows: List<CounterRow>, val setNote: String?, val assumed: List<String>)
 data class TeamWarning(val slot: Int?, val text: String, val field: SheetField?, val jump: Int?)
 enum class SheetField { ABILITY, ITEM, NATURE, MOVES, STAT_POINTS }
@@ -62,7 +62,7 @@ class AnalysisCache { fun foes(input): List<Foe>; fun <T : Any> pair(member, foe
 
 SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
 DefenseTab(part, updating, onOpenWeakness)      OffenseTab(part, updating)
-ThreatsTab(part, updating, onOpenFoe)           SpeedTab(part, updating, level, onEdit)
+ThreatsTab(part, updating, onOpenFoe)           SpeedTab(part, updating, level, maxSp, switches, onSwitches, onEdit)
 DamageTab(part, updating, onFoe, onOpenCalc, onOpenCounters)
 UpdatingText(updating)                          // beside a tab's title; shows after 300 ms
 ```
