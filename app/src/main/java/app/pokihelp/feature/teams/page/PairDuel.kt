@@ -4,7 +4,9 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.brain.RECHARGE_MOVES
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.PINCH
+import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
+import app.pokihelp.core.domain.damage.WEATHER_SETTERS
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.domain.pro.FIRST_TURN_MOVES
 import app.pokihelp.core.domain.pro.live.meanDamage
@@ -127,7 +129,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
 /**
  * [bout] with both moves' numbers, each at the HP its user has when it acts (at full HP when it falls first). [mineHp], [theirsHp]:
  * that HP when it changes the attack, 0 when its user falls first, else 100. [needs]: the weather or terrain a win depends on
- * ("Sun"), which one of these two brings itself; a teammate's never counts. Worked out when asked: a list shows one pair of six.
+ * ("Torkoal's Sun"); only these two bring any, a teammate's never counts. Worked out when asked: a list shows one pair of six.
  */
 class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field) {
     private val me get() = mineAs.side
@@ -140,8 +142,14 @@ class Judged(val bout: Bout, private val data: GameData, private val mineAs: Thr
     val needs: String? by lazy {
         val plain = field.copy(weather = Weather.NONE, terrain = Terrain.NONE)
         if (bout.matchup != Matchup.WINS || plain == field || duelJudge.judge(data, mineAs, foeAs, plain).matchup == Matchup.WINS) null
-        else listOfNotNull(field.weather.takeIf { it != Weather.NONE }?.let(::enumLabel), field.terrain.takeIf { it != Terrain.NONE }?.let { "${enumLabel(it)} Terrain" }).joinToString(" and ")
+        else listOfNotNull(
+            field.weather.takeIf { it != Weather.NONE }?.let { w -> "${bringer { WEATHER_SETTERS[it] == w }}'s ${enumLabel(w)}" },
+            field.terrain.takeIf { it != Terrain.NONE }?.let { t -> "${bringer { TERRAIN_SETTERS[it] == t }}'s ${enumLabel(t)} Terrain" },
+        ).joinToString(" and ")
     }
+
+    private fun bringer(sets: (ability: String) -> Boolean): String =
+        listOf(me, foe).map { data.speciesById.getValue(it.speciesId) to it }.let { both -> both.firstOrNull { (sp, side) -> sets(abilityOf(side, sp)) } ?: both.first() }.first.name
 
     private fun hit(b: Blow?, from: Side, to: Side) = b?.let { moveHit(data, from.copy(hpPercent = if (it.hp == 0) 100 else it.hp), it.moveId, to, field) }
     private fun shownHp(b: Blow?, h: Hit?, from: Side, to: Side): Int =

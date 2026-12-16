@@ -86,14 +86,13 @@ class PairDuelTest {
         fun row(team: List<TeamSlot>) = damagePart(AnalysisInput(data, emptySet(), team, true, null, foes)) {}.duel!!
         assertEquals(Weather.NONE, row(listOf(venusaur, torkoal)).field.weather)
         assertEquals(CHARGES_FIRST, row(listOf(venusaur, torkoal)).deals.first { it.hit.move.id == "solarbeam" }.hit.catch)
-        // [needs] says what two fresh duels say: won in the sun, not won without it.
-        val all = listOf("kingambit", "rillaboom", "sinistcha", "milotic", "gholdengo", "archaludon", "farigiraf").map { slot(it, data.speciesById.getValue(it).abilities.slot0, Nature.HARDY, Stats(32, 0, 0, 0, 0, 0), "tackle") }
-        all.forEach { foe ->
-            val (x, y) = threatOf(data, torkoal)!! to threatOf(data, foe)!!
-            val j = judge(torkoal, foe)
-            val dry = duelJudge.judge(data, x, y, broughtField(data, x.side, y.side, true).copy(weather = Weather.NONE, terrain = app.pokihelp.core.domain.damage.Terrain.NONE)).matchup
-            assertEquals(j.bout.matchup == Matchup.WINS && dry != Matchup.WINS, j.needs != null)
-        }
+        // Heat Wave does 50 to 60% of Mega Staraptor in the sun, two thirds of that without it: then Close Combat is quicker.
+        val quiet = torkoal.copy(item = "charcoal", moves = listOf("heatwave", null, null, null))
+        val staraptor = slot("staraptor", "intimidate", Nature.JOLLY, Stats(29, 1, 0, 0, 4, 32), "closecombat", "bravebird", item = "staraptite")
+        val j = judge(quiet, staraptor)
+        assertEquals(Matchup.WINS to "Torkoal's Sun", j.bout.matchup to j.needs)
+        assertNull(judge(garchomp, sneasler).needs) // no weather at all
+        assertNull(judge(staraptor, quiet).needs) // only a win needs something
     }
 
     @Test fun theHeadlineCountsThinAnswersAndNamesWhoTheyHangOn() {
@@ -109,6 +108,14 @@ class PairDuelTest {
         assertEquals("All 2 answered", threatHeadline(part(row(2, 0), row(2, 0))))
         assertEquals("1 of 3 has no answer, 1 only one", threatHeadline(part(row(0, 0), row(1, 0), row(2, 0))))
         assertEquals("2 of 2 have no answer", threatHeadline(part(row(0, 0), row(0, 0))))
+    }
+
+    @Test fun aHitThatMayNeverComeSaysHowSureThatIs() {
+        val j = judge(garchomp, sneasler)
+        assertEquals("falls first", hitNote(j.theirs!!, 0, j.mine)) // Earthquake does 135% at least
+        assertEquals("may fall first", hitNote(j.mine!!, 0, j.theirs)) // Close Combat 63.8% at least
+        assertEquals("at 47% HP", hitNote(j.mine!!, 47, j.theirs))
+        assertNull(hitNote(j.mine!!, 100, j.theirs))
     }
 
     /** Gengar is faster and Focus Blast (x4) ends Kingambit. Kowtow Cleave hits harder, but only Sucker Punch gets there first. */

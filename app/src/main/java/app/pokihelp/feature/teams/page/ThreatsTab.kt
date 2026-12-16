@@ -63,19 +63,21 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow
 /** "63–75%": whole percents rounded down, so a hit that falls just short never reads as 100. */
 internal fun wholeRange(h: Hit): String = "${h.damage.minPercent.toInt()}–${h.damage.maxPercent.toInt()}%"
 
-/** What limits a best hit: "charges first", "at 42% HP" when that changes it, "falls first" when its user never gets to act. */
-internal fun hitNote(h: Hit, hp: Int): String? = h.catch ?: when (hp) { 100 -> null; 0 -> "falls first"; else -> "at $hp% HP" }
+/**
+ * What limits a best hit: "charges first", "at 42% HP" when that changes it, "falls first" or
+ * "may fall first" when [other], the hit that comes before it, is likely to end its user. */
+internal fun hitNote(h: Hit, hp: Int, other: Hit?): String? = h.catch ?: when (hp) { 100 -> null; 0 -> if (other != null && other.damage.minPercent < 100) "may fall first" else "falls first"; else -> "at $hp% HP" }
 
 /** What TalkBack says for a row. */
 internal fun threatSpoken(r: ThreatRow): String {
     val b = r.best
-    fun words(h: Hit?, hp: Int, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp)?.let { n -> ", $n" }.orEmpty() } ?: none
-    return "${r.species.name}. ${threatLabel(r)}. Your best, ${b.species.name}: ${words(b.mine, b.mineHp, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, "no attack")}." +
+    fun words(h: Hit?, hp: Int, other: Hit?, none: String) = h?.let { "${it.move.name}, ${wholeRange(it).replace("–", " to ")}" + hitNote(it, hp, other)?.let { n -> ", $n" }.orEmpty() } ?: none
+    return "${r.species.name}. ${threatLabel(r)}. Your best, ${b.species.name}: ${words(b.mine, b.mineHp, b.theirs, "no attack it can use")}. Its best: ${words(b.theirs, b.theirsHp, b.mine, "no attack")}." +
         b.needs?.let { " ${needsWords(it)}" }.orEmpty()
 }
 
-/** Under a row whose win depends on it; one of the two brings it, never a teammate. */
-private fun needsWords(needs: String) = "Only in $needs, which one of the two brings."
+/** Under a row whose win depends on it: "Only in Torkoal's Sun." */
+private fun needsWords(needs: String) = "Only in $needs."
 
 @Composable
 private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
@@ -98,8 +100,8 @@ private fun Threat(r: ThreatRow, onOpen: () -> Unit) {
             PixelIcon(PixelIcons.chevronRight, null)
         }
         val b = r.best
-        HitLine("You", b.species.name, b.mine, b.mineHp, "no attack it can use")
-        HitLine("Foe", null, b.theirs, b.theirsHp, "no attack")
+        HitLine("You", b.species.name, b.mine, b.mineHp, b.theirs, "no attack it can use")
+        HitLine("Foe", null, b.theirs, b.theirsHp, b.mine, "no attack")
         b.needs?.let { Text(needsWords(it), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -108,11 +110,11 @@ private val WHO = listOf("You", "Foe")
 
 /** "You  Garchomp, Earthquake    159–188%": who hits, with what, and the range in the value column. */
 @Composable
-private fun HitLine(who: String, user: String?, h: Hit?, hp: Int, none: String) {
+private fun HitLine(who: String, user: String?, h: Hit?, hp: Int, other: Hit?, none: String) {
     val t = MaterialTheme.pokiType
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(who, Modifier.width(widestDp(WHO, t.body).dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
-        Text(listOfNotNull(user, h?.move?.name ?: none, h?.let { hitNote(it, hp) }).joinToString(", "), Modifier.weight(1f), style = t.body)
+        Text(listOfNotNull(user, h?.move?.name ?: none, h?.let { hitNote(it, hp, other) }).joinToString(", "), Modifier.weight(1f), style = t.body)
         if (h != null) Text(wholeRange(h), style = t.table14, softWrap = false)
     }
 }
