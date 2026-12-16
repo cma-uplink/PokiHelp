@@ -154,7 +154,7 @@ class TeamEditorViewModelTest {
         val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertFalse(first.input.doubles)
         assertEquals(18, first.offense!!.types.size)
-        assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().level)
+        assertEquals(ThreatLevel.WATCH, first.threats!!.rows.single().summary.level)
         assertEquals(listOf("weavile"), first.speed!!.members.map { it.species.id })
         vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot, weavileSlot).slots))
         assertEquals(listOf("weavile", "snorlax"), part(vm) { a -> a.threats?.rows?.map { it.species.id }?.takeIf { it.size == 2 } })
