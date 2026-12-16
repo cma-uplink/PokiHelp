@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.Member
 import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.REDIRECT_MOVES
 import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.TYPE_POINTS
 import app.pokihelp.core.domain.brain.TeamScorer
 import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.core.domain.brain.memberFacts
@@ -82,7 +83,7 @@ fun fitNumbers(
         checkCancel()
         val m = memberFacts(data, s.candidate.slot) ?: return@mapNotNull null
         val after = brain.score(open.mapIndexed { i, o -> if (i == index) s.candidate.slot else o })
-        val typeCost = (scorer.typePenalty(others + m) - scorer.typePenalty(others)) * typeMax / 6
+        val typeCost = (scorer.typePenalty(others + m) - scorer.typePenalty(others)) * typeMax / TYPE_POINTS
         val trickRoomOnly = scorer.speedCredit(m, slowOthers + if (m.slow) 1 else 0)?.first?.trickRoom == true && slowOthers < 2
         val speed = part(after, Part.SPEED_CONTROL) - part(before, Part.SPEED_CONTROL)
         val gain = s.gain - (part(after, Part.TYPE_BALANCE) - part(before, Part.TYPE_BALANCE)) - typeCost - if (trickRoomOnly) speed else 0.0

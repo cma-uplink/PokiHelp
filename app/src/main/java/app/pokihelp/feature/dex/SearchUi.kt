@@ -139,7 +139,7 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
 val DEX_HELP = HelpTopic(
     "Dex filters",
     listOf(
-        "Type, Stat, Move and Ability each open a small picker. Owned keeps only the Pokémon you marked.",
+        "Type, Stat, Move and Ability each open a small picker. Owned keeps only the Pokémon you marked, Favourites the ones you starred.",
         "Every filter you add shows as a chip under the search box. Tap a chip to remove it.",
         "You can also type filters straight into the search box.",
     ),

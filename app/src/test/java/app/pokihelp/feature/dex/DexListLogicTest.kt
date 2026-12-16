@@ -95,4 +95,18 @@ class DexListLogicTest {
         vm.clearFilters()
         assertEquals(false, vm.filters.value.ownedOnly)
     }
+
+    @Test fun `favourites only keeps starred species and their Megas`() {
+        val f = DexFilters(favouritesOnly = true)
+        assertEquals(true, f.active)
+        assertEquals(emptyList<String>(), legalSpecies(data, f).map { it.id })
+        val real = app.pokihelp.RealData.data
+        assertEquals(setOf("garchomp", "garchompmega", "garchompmegaz"), legalSpecies(real, f, favourites = setOf("garchomp")).map { it.id }.toSet())
+        assertEquals(1, dexFilterCount(emptyList(), f))
+        val vm = DexViewModel()
+        vm.onFavouritesOnly()
+        assertEquals(true, vm.filters.value.favouritesOnly)
+        vm.clearFilters()
+        assertEquals(DexFilters(), vm.filters.value)
+    }
 }

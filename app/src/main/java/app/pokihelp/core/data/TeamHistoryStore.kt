@@ -9,14 +9,20 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import java.io.IOException
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -81,6 +87,18 @@ class TeamHistoryStore(
         if (runCatching { lost(store.data.first()) }.getOrNull()?.isEmpty() == true) return true // nothing to write
         return write { p -> lost(p).forEach { p.remove(it) } }
     }
+
+    /** When each team's newest version was saved, by team id: Home shows the team edited last first. Empty when it can't be read. */
+    val editedAt: Flow<Map<String, Long>> = store.data
+        .map { p ->
+            p.asMap().entries.mapNotNull { (k, raw) ->
+                if (!k.name.startsWith("h_")) return@mapNotNull null
+                val at = runCatching { (json.parseToJsonElement(raw as String) as JsonArray).last().jsonObject.getValue("at").jsonPrimitive.long }.getOrNull()
+                at?.let { k.name.removePrefix("h_") to it }
+            }.toMap()
+        }
+        .catch { if (it is IOException) emit(emptyMap()) else throw it }
+        .distinctUntilChanged().flowOn(Dispatchers.Default)
 
     fun versions(teamId: String): Flow<HistoryState> = store.data
         .map { p -> decode(p[key(teamId)])?.let { HistoryState(it) } ?: HistoryState(emptyList(), error = true) }

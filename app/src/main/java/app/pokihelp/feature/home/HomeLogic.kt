@@ -1,0 +1,134 @@
+package app.pokihelp.feature.home
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.Species
+import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.TourTeam
+import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.TournamentFile
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.pro.MatchRecord
+import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.meta.buildMetaState
+import app.pokihelp.feature.meta.shownTeams
+import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.ranked.GoalProgress
+import app.pokihelp.feature.ranked.Season
+import app.pokihelp.feature.ranked.WinLoss
+import app.pokihelp.feature.ranked.currentSeason
+import app.pokihelp.feature.ranked.goalProgress
+import app.pokihelp.feature.ranked.seasonMatches
+import app.pokihelp.feature.ranked.winLoss
+import app.pokihelp.feature.teams.MAX_META_THREATS
+import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.TypeCoverage
+import app.pokihelp.feature.teams.brainui.GradeView
+import app.pokihelp.feature.teams.brainui.gradeView
+import app.pokihelp.feature.teams.findCounters
+import app.pokihelp.feature.teams.teamDefenders
+import app.pokihelp.feature.teams.teamDefense
+import app.pokihelp.feature.tracker.TrackerSession
+import app.pokihelp.feature.tracker.TrackerStage
+import app.pokihelp.ui.Routes
+import kotlin.coroutines.cancellation.CancellationException
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.abs
+
+/** Teams Home pages through; with more than this, the last page leads to all of them. */
+const val MAX_HOME_TEAMS = 5
+const val MAX_ATTENTION = 2
+const val MAX_HOME_MOVERS = 3
+
+/** Edited last first; teams with no saved version keep the list's order after those. */
+fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
+
+/** Something on a team to look at, and the [route] of the screen that fixes it. */
+data class Attention(val text: String, val route: String)
+
+/** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
+data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE)
+
+const val FINE = "No open weakness, answers all top threats"
+const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
+
+/**
+ * At most [MAX_ATTENTION] lines, worst first: a type half the team or more is weak to, the most used Pokémon nobody beats,
+ * empty slots, a smaller weak spot, then further ones of each. [defense] and [unanswered] come worst first.
+ */
+fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, unanswered: List<Species>): List<Attention> {
+    val empty = TEAM_SIZE - filled
+    val slots = Attention(if (empty == 1) "1 slot empty" else "$empty slots empty", Routes.team(teamId)).takeIf { empty > 0 }
+    if (filled == 0) return listOfNotNull(slots)
+    val weak = defense.filter { it.weakSpot }
+    fun line(w: TypeCoverage) = Attention("Weak to ${w.type}: ${w.weak} of $filled", Routes.weakness(teamId, w.type))
+    val threats = unanswered.map { Attention("No answer to ${it.name}", Routes.counters(it.id, teamId)) }
+    val (big, small) = weak.partition { it.weak * 2 >= TEAM_SIZE }
+    return (listOfNotNull(big.firstOrNull()?.let(::line), threats.firstOrNull(), slots) + small.map(::line) + big.drop(1).map(::line) + threats.drop(1))
+        .take(MAX_ATTENTION)
+}
+
+/** The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. CPU work: not for the main thread. */
+fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}): TeamGlance {
+    val filled = team.slots.count { it.speciesId in data.speciesById }
+    val threats = threatIds.mapNotNull(data.speciesById::get).take(MAX_META_THREATS)
+    val unanswered = if (filled == 0) emptyList() else threats.filter { t -> checkCancel(); findCounters(data, team.slots, t, doubles, checkCancel).none { it.matchup == Matchup.WINS } }
+    val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE)
+}
+
+enum class PickUpKind { BATTLE, CALC, POKEMON }
+
+/** "Pick up where you left off". [wordings]: longest first, the card shows the first that fits one line; [species]: the Pokémon's sprite. */
+data class PickUp(val kind: PickUpKind, val wordings: List<String>, val route: String, val species: Species? = null)
+
+/** Two wins for a side, or three games played. */
+private fun setOver(s: TrackerSession): Boolean =
+    s.gameNumber >= 3 || listOf(MatchResult.WIN, MatchResult.LOSS).any { r -> s.games.count { it.result == r } >= 2 }
+
+/** A battle being tracked, else the last calc, else the last Pokémon opened; null when there is none of them. */
+fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, data: GameData): PickUp? {
+    if (battle != null && battle.game.result != null) { // a Best of 3 between games, or over and not closed yet
+        if (!setOver(battle)) return PickUp(PickUpKind.BATTLE, listOf("Continue set, game ${battle.gameNumber + 1}"), Routes.tracker())
+    } else if (battle != null && battle.stage != TrackerStage.SETUP) {
+        val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
+        return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
+    }
+    val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.name }
+    val defender = calc?.let { data.speciesById[it.defender.speciesId]?.name }
+    if (attacker != null && defender != null) {
+        val move = calc.attacker.moveId?.let { data.movesById[it]?.name }
+        return PickUp(PickUpKind.CALC, listOfNotNull(move?.let { "$attacker, $it vs $defender" }, "$attacker vs $defender"), Routes.CALC)
+    }
+    return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${it.name}", it.name), Routes.pokemon(it.id), it) }
+}
+
+/** The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any. */
+data class MetaNow(val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String)
+
+/** Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. */
+fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaNow? {
+    val s = buildMetaState(data, usage, null, doubles)
+    val moved = (s.movers.rising + s.movers.falling).sortedByDescending { abs(it.mover!!.delta) }
+    val movers = (moved + s.movers.new).take(MAX_HOME_MOVERS)
+    // The newest tournament whose winning team this app's data can show and copy whole.
+    val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
+    if (movers.isEmpty() && winner == null) return null
+    val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
+    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty())
+    else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label)
+}
+
+/** [goal]: the one closest to done, null when every goal is done or there is none. */
+data class SeasonNow(val name: String, val record: WinLoss, val goal: GoalProgress?)
+
+/** The season running [today], once it has a match; else null. */
+fun seasonNow(seasons: List<Season>, matches: List<MatchRecord>, today: LocalDate, zone: ZoneId): SeasonNow? {
+    val season = currentSeason(seasons, today) ?: return null
+    val played = seasonMatches(season, matches, zone).ifEmpty { return null }
+    return SeasonNow(season.name, winLoss(played), season.goals.map { goalProgress(it, season, played) }.filter { !it.done }.maxByOrNull { it.fraction })
+}

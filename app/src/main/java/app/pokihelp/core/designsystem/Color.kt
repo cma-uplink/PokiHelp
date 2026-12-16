@@ -159,8 +159,4 @@ object PokiNavAccents {
     val meta = Color(0xFFB07CFF)
 }
 
-/** Home quick-tool accents for the two tools that have no tab (Calc and Teams use PokiNavAccents). Same in both themes. */
-object PokiToolAccents {
-    val tiers = Color(0xFF2EC4B6)
-    val types = Color(0xFFFF8A3D)
-}
+

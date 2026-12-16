@@ -3,7 +3,10 @@ package app.pokihelp.core.designsystem.components
 import app.pokihelp.core.designsystem.LocalProMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,18 +31,17 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.blinkGapMs
 import app.pokihelp.core.designsystem.isLifecycleStarted
+import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.rememberBobUp
 import app.pokihelp.core.designsystem.snapPx
-import app.pokihelp.core.designsystem.art.blinkArt
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.art
-import app.pokihelp.core.designsystem.art.PixelImage
+import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** Handoff EmptyState: Bitto pose at 3x + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion; pro mode hides Bitto. */
+/** Handoff EmptyState: Bitto pose + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion; pro mode hides Bitto. */
 @Composable
 fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
@@ -49,10 +51,11 @@ fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier 
 private fun BittoArt(pose: BittoPose) {
     val reduced = rememberReducedMotion()
     val up = rememberBobUp(!reduced)
-    val blinkArt = pose.blinkArt
     var blink by remember { mutableStateOf(false) }
     val run = !reduced && isLifecycleStarted()
-    if (run && blinkArt != null) LaunchedEffect(pose) {
+    // On a narrow phone or with large text, the keyboard leaves too little room for the full size and the text.
+    @OptIn(ExperimentalLayoutApi::class) val tight = !isRoomyWindow() && WindowInsets.isImeVisible
+    if (run && pose.blinks) LaunchedEffect(pose) {
         blink = false // a blink cut off by a pose change or a stop must not leave the eyes shut
         while (true) {
             delay(blinkGapMs(Random.Default))
@@ -61,9 +64,9 @@ private fun BittoArt(pose: BittoPose) {
             blink = false
         }
     }
-    PixelImage(
-        if (blink && run && blinkArt != null) blinkArt else pose.art, targetDp = Dense.emptyArt, contentDescription = null,
-        modifier = Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+    BittoImage(
+        pose, if (tight) Dense.emptyArtTight else Dense.emptyArt, Modifier.graphicsLayer { translationY = if (up.value) -PokiMotion.bobDp.dp.snapPx(density) else 0f },
+        shut = blink && run,
     )
 }
 

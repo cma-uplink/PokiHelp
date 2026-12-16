@@ -111,7 +111,7 @@ fun TeamEditorScreen(
             }
             TeamEditorScreenState.Unreadable -> Column {
                 TeamBar("Team", nav.onBack)
-                EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen 14bit Arena, or update it, then try again.")
+                EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, or update it, then try again.")
             }
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(

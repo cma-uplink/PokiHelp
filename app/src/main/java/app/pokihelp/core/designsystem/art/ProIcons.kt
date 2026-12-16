@@ -41,7 +41,7 @@ object ProIcons {
         hd("match-log", shape(26, 24) { x, y -> (y % 9) <= 5 && (x <= 5 || x >= 8) }, VoxelIcons.INDIGO)
     }
 
-    /** Pro drills: a dumbbell, outer and inner plates on a bar. */
+    /** Train: a dumbbell, outer and inner plates on a bar. */
     val drill: ImageVector by lazy {
         hd("drill", shape(28, 20) { x, y ->
             (x <= 5 || x >= 22) || ((x in 6..9 || x in 18..21) && y in 3..16) || (y in 7..12)

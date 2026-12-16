@@ -265,7 +265,7 @@ class BackupExtrasTest {
             file("teams", 10_001) { """{"id":"$it","name":""}""" }, file("matches", MAX_MATCHES + 1) { "{}" }, file("seasons", 2_001) { "{}" },
             file("savedCalcs", 201) { "{}" }, file("owned", 5_001) { "{}" }, file("favorites", 5_001) { "\"a$it\"" },
             """{"format":"pokihelp-teams-backup","version":1,"teams":[],"history":{"a":[${(1..61).joinToString(",") { "{}" }}]}}""",
-        ).forEach { assertEquals("This file has more in it than a 14bit Arena backup can, so nothing was restored.", phone.restore(it)) }
+        ).forEach { assertEquals("This file has more in it than a Bitto backup can, so nothing was restored.", phone.restore(it)) }
         assertTrue(phone.teams.teams.first().teams.isEmpty())
     }
 
