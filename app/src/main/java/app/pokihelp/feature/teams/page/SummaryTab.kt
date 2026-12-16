@@ -145,8 +145,8 @@ private fun JobRow(job: Job, onFix: (() -> Unit)?) = Column(verticalArrangement 
             }
             (job.note ?: "Nobody on your team does this.".takeIf { job.who.isEmpty() })?.let { Muted(it) }
         }
-        if (onFix != null) PixelButton("Fix", onFix, style = PixelButtonStyle.Secondary, spokenText = "Fix ${job.kind.label}")
     }
+    if (onFix != null) PixelButton(fixWords(job.kind), onFix, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
 }
 
 @Composable
@@ -194,4 +194,10 @@ private fun TodoRow(t: Todo, name: String?, onOpen: () -> Unit) = Row(
     Text(t.label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     Text(t.value.orEmpty(), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     PixelIcon(PixelIcons.chevronRight, null)
+}
+
+/** What a job's button opens: "Ways to add speed control". */
+internal fun fixWords(kind: JobKind): String = "Ways to add " + when (kind) {
+    JobKind.FAKE_OUT, JobKind.INTIMIDATE, JobKind.PROTECT -> kind.label
+    else -> kind.label.replaceFirstChar(Char::lowercase)
 }

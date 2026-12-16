@@ -131,7 +131,7 @@ private class MoveDuel(private val data: GameData, mine: Threat, theirs: Threat,
  * that HP when it changes the attack, 0 when its user falls first, else 100. [needs]: the weather or terrain a win depends on
  * ("Torkoal's Sun"); only these two bring any, a teammate's never counts. Worked out when asked: a list shows one pair of six.
  */
-class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field) {
+class Judged(val bout: Bout, private val data: GameData, private val mineAs: Threat, private val foeAs: Threat, private val field: Field, private val turn: TurnOne = TurnOne.NONE) {
     private val me get() = mineAs.side
     private val foe get() = foeAs.side
     val mine: Hit? by lazy { hit(bout.mine, me, foe) }
@@ -143,10 +143,13 @@ class Judged(val bout: Bout, private val data: GameData, private val mineAs: Thr
         val plain = field.copy(weather = Weather.NONE, terrain = Terrain.NONE)
         if (bout.matchup != Matchup.WINS || plain == field || duelJudge.judge(data, mineAs, foeAs, plain).matchup == Matchup.WINS) null
         else listOfNotNull(
-            field.weather.takeIf { it != Weather.NONE }?.let { w -> "${bringer { WEATHER_SETTERS[it] == w }}'s ${enumLabel(w)}" },
-            field.terrain.takeIf { it != Terrain.NONE }?.let { t -> "${bringer { TERRAIN_SETTERS[it] == t }}'s ${enumLabel(t)} Terrain" },
+            field.weather.takeIf { it != Weather.NONE }?.let { w -> "${setBy(weatherWord(w)) ?: bringer { WEATHER_SETTERS[it] == w }}'s ${enumLabel(w)}" },
+            field.terrain.takeIf { it != Terrain.NONE }?.let { t -> "${setBy(terrainWord(t)) ?: bringer { TERRAIN_SETTERS[it] == t }}'s ${enumLabel(t)} Terrain" },
         ).joinToString(" and ")
     }
+
+    /** Who set [what] on turn 1, a teammate too. */
+    private fun setBy(what: String): String? = turn.setters.firstOrNull { it.second == what }?.first?.name
 
     private fun bringer(sets: (ability: String) -> Boolean): String =
         listOf(me, foe).map { data.speciesById.getValue(it.speciesId) to it }.let { both -> both.firstOrNull { (sp, side) -> sets(abilityOf(side, sp)) } ?: both.first() }.first.name
@@ -157,5 +160,5 @@ class Judged(val bout: Bout, private val data: GameData, private val mineAs: Thr
         else if (moveHit(data, from, b.moveId, to, field).damage.max == h.damage.max) 100 else b.hp
 }
 
-fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field): Judged =
-    Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field)
+fun judge(data: GameData, mine: Threat, theirs: Threat, field: Field, turn: TurnOne = TurnOne.NONE): Judged =
+    Judged(duelJudge.judge(data, mine, theirs, field), data, mine, theirs, field, turn)

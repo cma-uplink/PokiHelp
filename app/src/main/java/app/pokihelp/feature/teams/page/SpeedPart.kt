@@ -93,11 +93,17 @@ fun speedPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache()): Spe
     return SpeedPart(input.foes, members, mine + foes, turnOne(if (input.foes is Foes.Team) mine + foes else mine))
 }
 
-/** [turnOne] for the six in [slots] and [foes]: Damage's default field, so Speed and Damage agree. */
-fun turnOneFor(data: GameData, slots: List<TeamSlot>, foes: List<Foe>): TurnOne = turnOne(
+/** [turnOne] for the six in [slots] and the foe builds [foes]: the default field of Threats, Damage and the counter finder, so all agree with Speed. */
+fun turnOneFor(data: GameData, slots: List<TeamSlot>, foes: List<TeamSlot>): TurnOne = turnOne(
     slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { speedLine(data, i, s, it, guess = false) } } +
-        foes.map { speedLine(data, null, it.slot, data.speciesById.getValue(it.threat.side.speciesId), guess = false) },
+        foes.mapNotNull { s -> battleSpecies(data, s)?.let { speedLine(data, null, s, it, guess = false) } },
 )
+
+/** Whose abilities count on turn 1 against [foe]: a chosen team's six, or the one top foe in play. */
+fun turnOneFoes(input: AnalysisInput, list: List<Foe>, foe: Foe): List<TeamSlot> = (if (input.foes is Foes.Team) list else listOf(foe)).map { it.slot }
+
+/** The calc field of [turn]. */
+fun turnField(turn: TurnOne, doubles: Boolean) = Field(doubles = doubles, weather = turn.weather, terrain = turn.terrain)
 
 private fun speedLine(data: GameData, slot: Int?, build: TeamSlot, species: Species, guess: Boolean): SpeedLine {
     val ability = battleAbility(build, species) // null while there is a choice nobody made: it changes no Speed

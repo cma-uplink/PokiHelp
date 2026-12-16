@@ -126,7 +126,8 @@ interface TeamEditorActions {
     /** Two slots change places. */
     fun onSwap(a: Int, b: Int) {}
     /** Undo of a removal: [removed] goes back to [slot], or to the first empty one when somebody sits there now. False when the team is full. */
-    fun onPutBack(slot: Int, removed: TeamSlot): Boolean = true
+    /** Null when it is back; else what to tell the player. */
+    fun onPutBack(slot: Int, removed: TeamSlot): String? = null
     fun onUndo() {}
     fun onRedo() {}
 }
@@ -309,13 +310,15 @@ class TeamEditorViewModel(
 
     override fun onSwap(a: Int, b: Int) = edit { it.withSlotsSwapped(a, b) }
 
-    override fun onPutBack(slot: Int, removed: TeamSlot): Boolean {
-        val slots = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team?.slots ?: return false
-        if (removed in slots) return true // the bar's Undo was quicker
+    override fun onPutBack(slot: Int, removed: TeamSlot): String? {
+        val slots = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team?.slots ?: return TEAM_FULL
+        if (removed in slots) return null // the bar's Undo was quicker
+        val num = removed.speciesId?.let(data.speciesById::get)?.num
+        data.speciesById[removed.speciesId]?.takeIf { num != null && slots.any { s -> s.speciesId?.let(data.speciesById::get)?.num == num } }?.let { return "${it.name} is already on the team." }
         val at = slot.takeIf { slots.getOrNull(it)?.speciesId == null } ?: slots.indexOfFirst { it.speciesId == null }
-        if (at < 0) return false
+        if (at < 0) return TEAM_FULL
         editSlot(at) { removed }
-        return true
+        return null
     }
 
     override fun onUndo() { undo.undo()?.let { t -> edit(record = false) { t } } }

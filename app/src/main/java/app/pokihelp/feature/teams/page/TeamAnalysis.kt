@@ -140,7 +140,7 @@ fun analysisPart(tab: TeamTab, input: AnalysisInput, cache: AnalysisCache, check
  * it, so it needs no lock.
  */
 class AnalysisCache {
-    private data class PairKey(val member: TeamSlot, val foe: TeamSlot, val doubles: Boolean)
+    private data class PairKey(val member: TeamSlot, val foe: TeamSlot, val doubles: Boolean, val field: Any?)
 
     private var known: Pair<Foes, List<Foe>>? = null
     private val pairs = object : LinkedHashMap<PairKey, Any>(256, 0.75f, true) { // the least recently used go first
@@ -153,8 +153,8 @@ class AnalysisCache {
 
     /** One member against one foe, worked out once. All callers must store the same kind of result. */
     @Suppress("UNCHECKED_CAST")
-    fun <T : Any> pair(member: TeamSlot, foe: TeamSlot, doubles: Boolean, work: () -> T): T {
-        val key = PairKey(member, foe, doubles)
+    fun <T : Any> pair(member: TeamSlot, foe: TeamSlot, doubles: Boolean, field: Any? = null, work: () -> T): T {
+        val key = PairKey(member, foe, doubles, field) // [field]: what else the answer rests on, such as turn 1's weather
         return pairs[key] as T? ?: work().also { pairs[key] = it }
     }
 
@@ -183,6 +183,7 @@ class AnalysisRunner(
                 old == null -> TeamAnalysis(input)
                 old.input == input -> old
                 old.input.copy(pair = input.pair) == input -> old.copy(input = input, pending = old.pending + TeamTab.DAMAGE)
+                old.input.copy(brain = input.brain) == input -> old.copy(input = input, pending = old.pending + TeamTab.SUMMARY) // only Summary reads the brain
                 else -> old.copy(input = input, pending = TeamTab.entries.toSet())
             }
             while (now.pending.isNotEmpty()) {

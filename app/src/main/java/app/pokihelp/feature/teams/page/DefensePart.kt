@@ -50,7 +50,7 @@ private val SOFTENS = setOf("filter", "solidrock", "prismarmor")
 private fun exposure(data: GameData, index: Int, slot: TeamSlot, form: Species, type: String): Exposure {
     val item = slot.item.takeUnless { form.isMega }
     val grounded = type == "Ground" && item == "ironball"
-    val byType = multiplier(data.typeChart, type, form.types).let { if (grounded && it == 0.0) 1.0 else it }
+    val byType = multiplier(data.typeChart, type, form.types).let { if (grounded && it == 0.0) multiplier(data.typeChart, type, form.types - "Flying") else it }
     fun mod(ability: String?) = if (grounded && ability in FLOATS) null else abilityTypeModifier(ability, type, byType)
     if (byType == 0.0) return Exposure(index, form, 0.0, null)
     val ability = battleAbility(slot, form)

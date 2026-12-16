@@ -109,6 +109,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         when {
             onlyTrickRoom && slow < 2 -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "Trick Room helps slow Pokémon, and " + if (slow == 0) "none of yours is slow." else "only one of yours is slow.")
             moves.size == 1 && moves[0].names.size == 1 && " and " !in moves[0].how && who.size == 1 -> Job(JobKind.SPEED, JobStatus.DONE, who, "Only one way: Taunt, Fake Out or a knockout stops it.")
+            moves.isNotEmpty() && team.flatMap { it.moves }.none { it.id in SPEED_CONTROL } && scarf.isEmpty() && weather.isEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "Slows one foe at a time.")
             moves.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.DONE, who)
             weather.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "It speeds up only its user.")
             scarf.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "A Choice Scarf speeds up only its holder.")

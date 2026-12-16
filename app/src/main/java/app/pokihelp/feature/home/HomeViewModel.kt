@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.data.meta.UsageFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
@@ -143,22 +144,22 @@ class HomeViewModel(
     private val usage: Flow<UsageFile?> = combine(from.usage, flow { emit(false); delay(LOAD_GRACE_MS); emit(true) }) { u, late -> u to (u != null || late) }
         .filter { it.second }.map { it.first }.distinctUntilChanged()
 
-    private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>)
+    private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?)
     /** Glances for one set of inputs ([key]: brain, format, threats). Other inputs get a cache of their own, so a cancelled run's last write never reaches them. */
     private class GlanceCache(val key: List<Any>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
     @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
-    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, _ ->
-        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d))
+    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, u ->
+        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d), if (d) u?.doubles else u?.singles)
     }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
-        val key = listOf(i.brain, i.doubles, i.threats)
+        val key = listOfNotNull(i.brain, i.doubles, i.threats, i.usage)
         val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }
         cache.done.keys.retainAll(i.teams.toSet())
         emit(cache.done.toMap())
         val context = currentCoroutineContext()
         i.teams.filterNot(cache.done::containsKey).forEach { t ->
-            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats) { context.ensureActive() }
+            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage)
             emit(cache.done.toMap())
         }
     }.catch { }

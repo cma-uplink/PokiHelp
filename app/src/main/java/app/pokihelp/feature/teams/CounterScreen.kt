@@ -1,5 +1,8 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.teams.page.judge
+import app.pokihelp.feature.teams.page.turnField
+import app.pokihelp.feature.teams.page.turnOneFor
 import app.pokihelp.core.designsystem.Rhythm
 import android.content.ClipData
 import android.os.Build
@@ -195,10 +198,10 @@ fun buildCounterState(
     val quick = choice.quick.mapNotNull { prefillBuild(data, it, format)?.first }
     val all = teams + listOfNotNull(Team(QUICK_TEAM_ID, "Quick team", quick).takeIf { quick.isNotEmpty() })
     val team = all.firstOrNull { it.id == choice.team } ?: all.firstOrNull()
-    val rows = if (threat != null && team != null) countersAgainst(data, team.slots, threat, doubles, checkCancel) else emptyList()
+    val rows = if (threat != null && team != null) judged(data, team.slots, threat, build, doubles, countersAgainst(data, team.slots, threat, doubles, checkCancel)) else emptyList()
     val threatB = if (choice.compare && build != null && team != null) threatOf(data, build.copy(item = itemB)) else null
     val rowsB = if (threatB != null && team != null) {
-        val byIndex = countersAgainst(data, team.slots, threatB, doubles, checkCancel).associateBy { it.index }
+        val byIndex = judged(data, team.slots, threatB, build?.copy(item = itemB), doubles, countersAgainst(data, team.slots, threatB, doubles, checkCancel)).associateBy { it.index }
         rows.map { byIndex[it.index] }
     } else emptyList()
     return CounterUiState(
@@ -662,4 +665,11 @@ private fun MatchupTag(r: CounterRow) = when {
     r.matchup == Matchup.WINS -> StatusTag(r.matchup.label, PixelIcons.check, StatusTone.GOOD)
     r.matchup == Matchup.SPEED_TIE -> StatusTag(r.matchup.label, PixelIcons.compare, StatusTone.WARN)
     else -> StatusTag(r.matchup.label, PixelIcons.cross, StatusTone.BAD)
+}
+
+/** [rows] with the Threats tab's verdict: the same judge on turn 1's field, so the finder, Home and the team page agree. Wins first. */
+private fun judged(data: GameData, slots: List<TeamSlot>, threat: Threat, build: TeamSlot?, doubles: Boolean, rows: List<CounterRow>): List<CounterRow> {
+    val turn = turnOneFor(data, slots, listOfNotNull(build))
+    val field = turnField(turn, doubles)
+    return rows.map { r -> threatOf(data, slots[r.index])?.let { me -> r.copy(matchup = judge(data, me, threat, field, turn).bout.matchup) } ?: r }.sortedBy { it.matchup.ordinal }
 }

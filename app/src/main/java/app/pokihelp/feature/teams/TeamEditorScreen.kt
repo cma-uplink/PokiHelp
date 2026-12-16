@@ -140,7 +140,7 @@ fun TeamEditorScreen(
                     onRemoved = { message, undo ->
                         scope.launch {
                             undoBar.currentSnackbarData?.dismiss()
-                            if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed && !undo()) undoBar.showSnackbar(TEAM_FULL)
+                            if (undoBar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) undo()?.let { undoBar.showSnackbar(it) }
                         }
                     },
                 )
@@ -151,7 +151,7 @@ fun TeamEditorScreen(
     }
 }
 
-private const val TEAM_FULL = "Your team is full now, so it was not put back. Remove a Pokémon first, or use Undo at the top."
+internal const val TEAM_FULL = "Your team is full now, so it was not put back. Remove a Pokémon first, or use Undo at the top."
 
 /** The usage file's name when it has real numbers for the format; null for the sample file, which the threat list then doesn't use. */
 internal fun realUsageLabel(usage: UsageFile?, doubles: Boolean): String? =

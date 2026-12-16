@@ -248,16 +248,26 @@ class TeamEditorViewModelTest {
         val (store, vm) = editor(weavileSlot, snorlaxSlot)
         vm.onClearSlot(1)
         vm.onSwap(0, 1) // Weavile now sits where Snorlax was
-        assertTrue(vm.onPutBack(1, snorlaxSlot))
+        assertNull(vm.onPutBack(1, snorlaxSlot))
         assertEquals(listOf("snorlax", "weavile", null, null, null, null), ids(vm))
         vm.onClearSlot(0)
         vm.onSpecies(0, "garchomp")
-        assertTrue(vm.onPutBack(0, snorlaxSlot))
+        assertNull(vm.onPutBack(0, snorlaxSlot))
         assertEquals(listOf("garchomp", "weavile", "snorlax", null, null, null), ids(vm))
         vm.onClearSlot(2)
-        assertTrue(vm.onPutBack(2, snorlaxSlot)) // its own slot is free: back where it was
+        assertNull(vm.onPutBack(2, snorlaxSlot)) // its own slot is free: back where it was
         assertEquals("snorlax", ids(vm)[2])
-        assertTrue(vm.onPutBack(2, snorlaxSlot)) // already back, through the bar's Undo: not a second one
+        assertNull(vm.onPutBack(2, snorlaxSlot)) // already back, through the bar's Undo: not a second one
+        assertEquals(1, ids(vm).count { it == "snorlax" })
+        saved(store, vm)
+    }
+
+    /** Review M4: a Snorlax put in after Remove is not joined by the removed one: Species Clause, said in words. */
+    @Test fun undoNeverPutsBackASecondOfTheSamePokemon() = runBlocking {
+        val (store, vm) = editor(weavileSlot, snorlaxSlot)
+        vm.onClearSlot(1)
+        vm.onSpecies(2, "snorlax")
+        assertEquals("Snorlax is already on the team.", vm.onPutBack(1, snorlaxSlot))
         assertEquals(1, ids(vm).count { it == "snorlax" })
         saved(store, vm)
     }
@@ -265,7 +275,7 @@ class TeamEditorViewModelTest {
     @Test fun aFullTeamKeepsWhatItHasAndSaysSo() = runBlocking {
         val (store, vm) = editor(weavileSlot, TeamSlot("garchomp"), TeamSlot("incineroar"), TeamSlot("kingambit"), TeamSlot("whimsicott"), TeamSlot("venusaur"))
         val before = ids(vm)
-        assertFalse(vm.onPutBack(0, snorlaxSlot))
+        assertEquals(TEAM_FULL, vm.onPutBack(0, snorlaxSlot))
         assertEquals(before, ids(vm))
         saved(store, vm)
     }

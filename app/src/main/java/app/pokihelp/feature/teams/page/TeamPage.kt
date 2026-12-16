@@ -101,7 +101,7 @@ fun TeamPage(
     nav: TeamPageNav = TeamPageNav(), menu: TeamPageMenu = TeamPageMenu(),
     pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
     damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
-    onRemoved: (message: String, undo: () -> Boolean) -> Unit = { _, _ -> }, // undo is false when the team has no room left
+    onRemoved: (message: String, undo: () -> String?) -> Unit = { _, _ -> }, // undo gives what to say when it can't put it back
 ) {
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
     var slot by rememberSaveable { mutableIntStateOf(0) }
@@ -223,7 +223,7 @@ private fun OpenTab(
                     if (brain == null || data == null) null else { open, onClose -> Fixes(CheckKind.COVERAGE.takeIf { open }, brain, data, state, actions, nav, onClose) },
                 )
             }
-            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) }
+            TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
         }

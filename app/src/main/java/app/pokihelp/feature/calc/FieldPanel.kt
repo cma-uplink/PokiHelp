@@ -64,8 +64,8 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             }
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
-        // Presets stay visible while the card is collapsed (spec 3).
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        // Presets show while the card is collapsed (spec 3); open, the grouped rows below hold the same choices, so they'd repeat.
+        if (!open) LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             items(FieldPreset.entries) { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }, leading = { FieldIcon(p.icon) }) }
             item { PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary) }
         }
@@ -99,6 +99,7 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                 SwitchRow("Critical hit", null, field.crit, FieldIcons.crit) { actions.onField(field.copy(crit = it)) }
                 SwitchRow("Tailwind", "Attacker's side doubles its Speed", inputs.tailwind, FieldIcons.tailwind, onChange = actions::onTailwind)
                 SwitchRow("Trick Room", "Slower Pokémon move first", inputs.trickRoom, FieldIcons.trickRoom, onChange = actions::onTrickRoom)
+                PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary)
             }
         }
     }

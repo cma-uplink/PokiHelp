@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.feature.calc.defaultAbility
+import app.pokihelp.feature.calc.speciesAbilities
 import app.pokihelp.core.domain.damage.TERRAIN_SETTERS
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.WEATHER_SETTERS
@@ -77,12 +79,24 @@ fun threatSide(data: GameData, species: Species): Side {
     return Side(speciesId = species.id, nature = if (physical) Nature.ADAMANT else Nature.MODEST, sp = legalSp(data, sp), item = species.megaItem.takeIf { species.isMega }, moveId = null)
 }
 
-/** A team member as the calc sees it, as [species] (its Mega when it holds the stone). A Mega battles holding its stone. */
+/**
+ * A team member as the calc sees it, as [species] (its Mega when it holds the stone). A Mega battles holding its stone. An ability
+ * nobody chose is [assumedAbility]: never one that sets weather or terrain or changes Speed, as on the Speed tab.
+ */
 fun memberSide(data: GameData, slot: TeamSlot, species: Species): Side = Side(
     speciesId = species.id, nature = slot.nature, sp = legalSp(data, slot.sp),
     item = if (species.isMega) species.megaItem else slot.item?.takeIf { isCalcItem(data, it) },
-    moveId = null, intimidate = slot.ability == "intimidate", ability = slot.ability.takeUnless { species.isMega },
+    moveId = null, intimidate = slot.ability == "intimidate", ability = if (species.isMega) null else slot.ability ?: assumedAbility(species),
 )
+
+/** Abilities that set the field or change Speed: they count only when chosen, or when the Pokémon has no other. */
+private val FIELD_OR_SPEED: Set<String> = WEATHER_SETTERS.keys + TERRAIN_SETTERS.keys +
+    setOf("chlorophyll", "swiftswim", "sandrush", "slushrush", "surgesurfer", "unburden", "quickfeet", "protosynthesis", "quarkdrive", "slowstart")
+
+/** The ability the calc counts while nobody chose one: its only one, else the likeliest ([defaultAbility]) that doesn't set the field or change Speed. */
+fun assumedAbility(species: Species): String = speciesAbilities(species).let { own ->
+    own.singleOrNull() ?: (listOf(defaultAbility(species)) + own).first { it !in FIELD_OR_SPEED }.let { a -> if (a in FIELD_OR_SPEED) own.first() else a }
+}
 
 /** Why [moveId] may not land this turn when [user] uses it, or null. */
 fun moveCatch(data: GameData, user: Side, moveId: String, field: Field): String? =

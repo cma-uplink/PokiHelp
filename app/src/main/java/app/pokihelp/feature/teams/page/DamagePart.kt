@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
@@ -74,7 +75,7 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
     }
     val duel = if (member == null || foe == null) null
         // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe.
-        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, if (input.foes is Foes.Team) list else listOf(foe)), checkCancel)
+        else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, turnOneFoes(input, list, foe)), checkCancel)
     return DamagePart(input.foes, input.pair, input.doubles, members, list, member, foe, note, duel, assumedAbilities(data, listOfNotNull(member?.let { input.slots[it.slot] }, foe?.slot)))
 }
 
@@ -88,7 +89,7 @@ private fun damageDuel(
             helpingHand = conditions.helpingHand && doubles, reflect = conditions.screens, lightScreen = conditions.screens,
         )
     }
-    val j = judge(data, me, them, field)
+    val j = judge(data, me, them, field, turn)
     val inputs = CalcInputs(me.side, them.side, field)
     /** [hp]: what the user has left when it moves second, else 100. */
     fun lines(from: Threat, to: Side, hp: Int): List<DamageLine> = from.moves.map { id ->
@@ -119,7 +120,7 @@ private fun damageDuel(
  */
 fun assumedAbilities(data: GameData, slots: List<TeamSlot>): List<String> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot)?.takeIf { slot.ability == null && !it.isMega } ?: return@mapNotNull null
-    val ability = defaultAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
+    val ability = assumedAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
     "${form.name} has no ability yet. Damage counts ${data.abilitiesById[ability]?.name ?: ability}."
 }
 

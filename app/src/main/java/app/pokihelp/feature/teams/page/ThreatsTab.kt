@@ -51,6 +51,7 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow
                 UpdatingText(updating)
             }
             onlyAnswer(part)?.let { Text(it, style = t.body) }
+            part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(ANSWER_RULE, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             part.rows.forEach { row ->
                 DashedDivider()

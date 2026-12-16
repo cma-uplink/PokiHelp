@@ -23,11 +23,14 @@ import app.pokihelp.feature.ranked.currentSeason
 import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.feature.ranked.seasonMatches
 import app.pokihelp.feature.ranked.winLoss
-import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.ThreatLevel
+import app.pokihelp.feature.teams.page.AnalysisInput
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.threatsPart
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.TypeCoverage
 import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.gradeView
-import app.pokihelp.feature.teams.findCounters
 import app.pokihelp.feature.teams.teamDefenders
 import app.pokihelp.feature.teams.teamDefense
 import app.pokihelp.feature.tracker.TrackerSession
@@ -75,10 +78,12 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 private const val HOME_THREATS = 6
 
 /** The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. CPU work: not for the main thread. */
-fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}): TeamGlance {
+fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null): TeamGlance {
     val filled = team.slots.count { it.speciesId in data.speciesById }
-    val threats = threatIds.mapNotNull(data.speciesById::get).take(HOME_THREATS)
-    val unanswered = if (filled == 0) emptyList() else threats.filter { t -> checkCancel(); findCounters(data, team.slots, t, doubles, checkCancel).none { it.matchup == Matchup.WINS } }
+    val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
+    // The Threats tab's own judge, foes and sets ([usage]'s most used), so Home never disagrees with the team page.
+    val unanswered = if (filled == 0 || threats.isEmpty()) emptyList()
+        else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
     val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE)
 }

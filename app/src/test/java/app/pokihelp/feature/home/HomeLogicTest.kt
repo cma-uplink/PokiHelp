@@ -1,5 +1,10 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.feature.teams.page.threatsPart
+import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.AnalysisInput
+import app.pokihelp.feature.teams.ThreatLevel
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
@@ -88,6 +93,17 @@ class HomeLogicTest {
     @Test fun aTeamWithNoMovesHasNoAnswers() {
         val g = teamGlance(Team("t", "", List(6) { TeamSlot(if (it == 0) "magikarp".takeIf { id -> id in data.speciesById } ?: "pikachu" else null) }), data, true, brain, listOf("garchomp"))
         assertEquals(listOf("No answer to Garchomp", "5 slots empty"), g.attention.map { it.text })
+    }
+
+    /** Review I1: Home names the same unanswered foes as the Threats tab, with the same sets and judge. */
+    @Test fun homeAndThreatsAgree() {
+        val usage = parseUsageFile(java.io.File("src/main/assets/meta/usage.json").readText()).doubles!!
+        val ids = usage.pokemon.sortedBy { it.rank }.map { it.id }.filter { it in data.speciesById }.take(6)
+        val t = team("garchomp", "incineroar", "whimsicott", "kingambit")
+        val home = teamGlance(t, data, true, brain, ids, usage = usage).attention.map { it.text }.filter { it.startsWith("No answer to ") }.map { it.removePrefix("No answer to ") }
+        val threats = threatsPart(AnalysisInput(data, emptySet(), t.slots, true, brain, Foes.Top(ids, null, usage))) {}.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species.name }
+        assertTrue(home.isNotEmpty() || threats.isEmpty())
+        assertEquals(threats.take(home.size), home) // Home shows the first ones only
     }
 
     @Test fun theCardReadsAsOneSummary() {

@@ -8,7 +8,6 @@ import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.Threat
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.battleSpecies
-import app.pokihelp.feature.teams.broughtField
 import app.pokihelp.feature.teams.threatOf
 
 /** A member's duel with one foe. [slot] is its place in the team. [mineHp], [theirsHp]: and [needs]: see [Judged]. */
@@ -23,7 +22,7 @@ data class ThreatRow(val foe: String, val species: Species, val answers: Int, va
 }
 
 /** The [foes] with no answer first, then those with one, each group in the foes' own order. Empty without a team ([hasTeam] false) or a known foe. */
-data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>) {
+data class ThreatsPart(val foes: Foes, val hasTeam: Boolean, val rows: List<ThreatRow>, val assumed: List<String> = emptyList()) {
     val unanswered: Int get() = rows.count { it.level == ThreatLevel.DANGER }
     /** Foes with a single answer. */
     val thin: Int get() = rows.count { it.level == ThreatLevel.WATCH }
@@ -40,14 +39,17 @@ fun threatsPart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), ch
     val data = input.data
     val team = input.slots.mapIndexedNotNull { i, slot -> threatOf(data, slot)?.let { Member(i, battleSpecies(data, slot)!!, slot, it) } }
     if (team.isEmpty()) return ThreatsPart(input.foes, false, emptyList())
-    return ThreatsPart(input.foes, true, cache.foes(input).map { foe ->
+    val list = cache.foes(input)
+    return ThreatsPart(input.foes, true, list.map { foe ->
+        // Turn 1's field, as Damage opens with: every setter of your six and of the foe team (or this top foe).
+        val turn = turnOneFor(data, input.slots, turnOneFoes(input, list, foe))
         val duels = team.map { m ->
             checkCancel()
-            m to cache.pair(m.build, foe.slot, input.doubles) { judge(data, m.threat, foe.threat, broughtField(data, m.threat.side, foe.threat.side, input.doubles)) }
+            m to cache.pair(m.build, foe.slot, input.doubles, turn) { judge(data, m.threat, foe.threat, turnField(turn, input.doubles), turn) }
         }
         val (m, best) = duels.minWith { x, y -> BEST_DUEL.compare(x.second, y.second) }
         ThreatRow(foe.key, foe.species, duels.count { it.second.bout.matchup == Matchup.WINS }, duelist(m.slot, m.species, best))
-    }.sortedBy { it.level })
+    }.sortedBy { it.level }, assumedAbilities(data, input.slots))
 }
 
 private class Member(val slot: Int, val species: Species, val build: TeamSlot, val threat: Threat)
