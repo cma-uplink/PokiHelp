@@ -142,6 +142,20 @@ class MetaRepositoryTest {
         assertEquals(2L, repo().apply { load() }.teamLists.value!!.version)
     }
 
+    @Test fun missingTeamListsOnTheServerAreNotAFailedCheck() = runTest {
+        val r = repo().apply { load() }
+        served["usage.json"] = bundledUsage
+        served["tournaments.json"] = bundledTours
+        served["team-lists.json"] = null
+        assertEquals(UpdateResult.UP_TO_DATE, r.checkForUpdate(force = true))
+        assertEquals(1L, r.teamLists.value!!.version)
+        served["team-lists.json"] = "{broken"
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate(force = true)) // there but unreadable: that is a failure
+        served["team-lists.json"] = null
+        served["usage.json"] = null
+        assertEquals(UpdateResult.FAILED, r.checkForUpdate(force = true)) // another file missing still fails
+    }
+
     @Test fun unsafeLinksInADownloadAreDropped() = runTest {
         val r = repo().apply { load() }
         served["usage.json"] = usageText(usageFile(version = 2)).replace("https://www.smogon.com/stats/2026-11/", "intent://evil")

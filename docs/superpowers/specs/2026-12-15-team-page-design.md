@@ -49,12 +49,12 @@ After an edit, a fix or a swap, a small strip shows up to three changes, better 
 The picker for a slot sorts by:
 - **Fits my team** (default): what the team still needs, with the top reason on each row.
 - **Most used**, and **Most used with these**: how often it appears on tournament teams that share Pokémon with yours. It says how many teams that is, and says "few teams" under 10.
-- **Win rate**: from the same tournament results, hidden under 20 teams, with the number of teams shown.
+- **Win rate**: from the same tournament results, hidden under 20 teams or 100 matches, with both numbers shown, and compared with the average of all teams (which is not 50%).
 Owned Pokémon carry a mark and a "My Pokémon" filter; type, move and ability filters are there too. Nothing is hidden without a "Show all".
 
 Usage and win rate never drive advice. Fits my team, Fix it and Best 6 use what the team needs.
 
-**Data:** the pipeline already downloads the full standings of each tournament and keeps only the top 8. Add one compact file with every public team list: six species ids, wins, losses, ties. No player names, ids or links. Show the source and date.
+**Data:** the pipeline already downloads the full standings of each tournament and keeps only the top 8. Add one compact file with the team lists of those same tournaments: six species ids, wins, losses, ties. No player names, ids or links, and all teams in one pool, so none can be traced to its tournament page by date or size. Show the source and dates.
 
 ## 6. Best 6
 - **Build all six:** the plan picker (Best overall, Trick Room, Tailwind, Sun, Rain, Sand, Snow, All-out attack, Bulky, Around a Pokémon), then **three teams** that differ by at least two Pokémon, side by side with grade, jobs and weak spots. Choosing one opens it on the team page as a new team.

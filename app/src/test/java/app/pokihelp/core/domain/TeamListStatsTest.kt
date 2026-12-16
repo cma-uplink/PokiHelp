@@ -58,14 +58,32 @@ class TeamListStatsTest {
         assertEquals(12, asked.teams)
     }
 
-    @Test fun winRateCountsTiesAsHalfAndHidesTheRateUnderTwentyTeams() {
-        val f = teamListFile(List(19) { Row(six("a"), 3, 1) } + Row(six("b"), 2, 1, 1))
+    @Test fun winRateCountsTiesAsHalfAndComesWithThePoolsOwnAverage() {
+        val f = teamListFile(List(20) { Row(six("a"), 4, 1) } + Row(six("a"), 0, 1, 2) + List(20) { Row(six("b"), 1, 4) })
         val a = winRate(f, "Reg M-D", "a")
-        assertEquals(WinRate(57, 19, 0, 19), a)
-        assertNull(a.rate)
-        val g = teamListFile(List(20) { Row(six("a"), 3, 1) } + Row(six("a"), 0, 1, 2))
-        assertEquals((60 + 1.0) / (60 + 21 + 2), winRate(g, "Reg M-D", "a").rate!!, 1e-9)
-        assertEquals(WinRate(0, 0, 0, 0), winRate(g, "Reg M-D", "zzz"))
+        assertEquals(listOf(80, 21, 2, 21, 103), listOf(a.wins, a.losses, a.ties, a.teams, a.matches))
+        assertEquals(81.0 / 103, a.rate!!, 1e-9)
+        assertEquals(101.0 / 203, a.baseline!!, 1e-9) // 100 wins and 2 ties in 203 matches, all teams together
+        assertEquals(a.baseline, winRate(f, "Reg M-D", "b").baseline)
+        assertEquals(WinRate(0, 0, 0, 0), winRate(f, "Reg M-D", "zzz"))
+    }
+
+    @Test fun aWinRateNeedsTwentyTeamsAndAHundredMatches() {
+        fun rate(teams: Int, wins: Int, losses: Int) = winRate(teamListFile(List(teams) { Row(six("a"), wins, losses) }), "Reg M-D", "a")
+        assertEquals(0.6, rate(20, 3, 2).rate!!, 1e-9)
+        assertNull(rate(19, 6, 4).rate) // 190 matches, too few teams
+        assertNull(rate(24, 3, 1).rate) // 96 matches
+        assertEquals(24 to 96, rate(24, 3, 1).let { it.teams to it.matches }) // the counts are still there to show
+        assertNull(rate(20, 0, 0).rate)
+    }
+
+    @Test fun onePassGivesTheSameNumbersForEveryPokemon() {
+        val f = teamListFile(List(20) { Row(six("a", "b"), 4, 1) } + List(5) { Row(six("b", "c"), 1, 3) })
+        val all = teamListStats(f, "Reg M-D")
+        assertEquals(teamUsage(f, "Reg M-D"), all.usage)
+        assertEquals(f.species.toSet(), all.winRates.keys)
+        f.species.forEach { assertEquals(winRate(f, "Reg M-D", it), all.winRates[it]) }
+        assertEquals(TeamListStats(TeamUsage(0, 0, emptyList()), emptyMap()), teamListStats(f, "Reg M-C"))
     }
 
     @Test fun theSourceNoteSaysWhereTheTeamsComeFrom() {
