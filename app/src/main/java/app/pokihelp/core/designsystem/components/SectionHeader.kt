@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -31,7 +32,7 @@ import app.pokihelp.core.designsystem.art.VoxelIcons
 fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, trailing: (@Composable () -> Unit)? = null) =
     Row(
         // A 48dp action target already carries 6dp of air under its 36dp tile.
-        modifier.then(if (trailing != null) Modifier.fillMaxWidth() else Modifier).padding(bottom = (if (LocalProMode.current) Dense.headerGap else Rhythm.header) - if (trailing == null) 0.dp else 6.dp),
+        modifier.then(if (trailing != null) Modifier.fillMaxWidth() else Modifier).padding(bottom = headerBottomGap(LocalProMode.current, trailing != null)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Row(
@@ -48,3 +49,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, icon: ImageVector
     PokiHelpTheme(darkTheme = false) { Surface { SectionHeader("Recent and favourites", icon = VoxelIcons.dex) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun SectionHeaderDark() =
     PokiHelpTheme(darkTheme = true) { Surface { SectionHeader("My teams", icon = VoxelIcons.teams) } }
+
+/** Air under a header. A trailing 48dp action already carries 6dp under its tile; never below zero (Pro mode's gap is only 4dp). */
+internal fun headerBottomGap(pro: Boolean, hasTrailing: Boolean): Dp =
+    ((if (pro) Dense.headerGap else Rhythm.header) - if (hasTrailing) 6.dp else 0.dp).coerceAtLeast(0.dp)
