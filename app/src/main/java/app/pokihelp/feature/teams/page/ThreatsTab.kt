@@ -36,18 +36,18 @@ import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.ThreatSummary
 import app.pokihelp.feature.teams.threatLabel
 
-/** Each foe with how many of the team beat it. A row opens Damage for that foe ([onOpenFoe] gets its position in the list). */
+/** Each foe with how many of the team beat it. A row opens Damage for that foe ([onOpenFoe] gets its key). [updating]: newer rows are on their way. */
 @Composable
-internal fun ThreatsTab(part: ThreatsPart, foes: Foes, hasTeam: Boolean, onOpenFoe: (Int) -> Unit) = PixelCard {
-    val label = (foes as? Foes.Top)?.label
+internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpenFoe: (foe: String) -> Unit) = PixelCard {
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Meta threats", Modifier.weight(1f), maxLines = Int.MAX_VALUE)
-        StatusTag(foesLabel(foes), PixelIcons.info, StatusTone.NEUTRAL)
+        UpdatingText(updating)
+        StatusTag(foesLabel(part.foes), PixelIcons.info, StatusTone.NEUTRAL)
     }
-    if (foes is Foes.Top) Text(threatCardLine(realUsage = label != null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (!hasTeam) Text("Add Pokémon to see how your team handles them.", style = MaterialTheme.pokiType.body)
+    if (part.foes is Foes.Top) Text(threatCardLine(realUsage = part.foes.label != null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!part.hasTeam) Text("Add Pokémon to see how your team handles them.", style = MaterialTheme.pokiType.body)
     else if (part.rows.isEmpty()) Text("There is no list of top Pokémon to check against yet.", style = MaterialTheme.pokiType.body)
-    part.rows.forEachIndexed { i, row -> ThreatRow(row) { onOpenFoe(i) } }
+    part.rows.forEach { row -> ThreatRow(row.summary) { onOpenFoe(row.foe) } }
 }
 
 /** Where the foes come from: the usage source, "Sample", or the team's name. */

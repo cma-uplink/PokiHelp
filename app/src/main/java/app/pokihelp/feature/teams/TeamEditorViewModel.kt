@@ -7,15 +7,15 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.MOVES_PER_SLOT
-import app.pokihelp.core.data.NoTeamHistory
-import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.Move
+import app.pokihelp.core.data.NoTeamHistory
 import app.pokihelp.core.data.Rules
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.TeamSaver
+import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
@@ -28,13 +28,15 @@ import app.pokihelp.feature.teams.page.DamagePair
 import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.followed
+import app.pokihelp.feature.teams.page.withSlotsSwapped
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,8 +44,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -118,6 +120,8 @@ interface TeamEditorActions {
     fun onApplySlot(slot: Int, value: TeamSlot) {}
     /** Replaces the whole team (a fix or a restored version); the editor's own team id is kept. */
     fun onReplaceTeam(team: Team) {}
+    /** Two slots change places. */
+    fun onSwap(a: Int, b: Int) {}
     fun onUndo() {}
     fun onRedo() {}
 }
@@ -165,7 +169,9 @@ class TeamEditorViewModel(
     /** The open tab, remembered per team. */
     val tab: StateFlow<TeamTab> = _tab.asStateFlow()
     private val foeTeam = MutableStateFlow<Foes.Team?>(null)
-    private val pair = MutableStateFlow(DamagePair())
+    private val _pair = MutableStateFlow(DamagePair())
+    /** What Damage was asked to show. It is kept here, so quick choices add up and the member follows its card. */
+    val pair: StateFlow<DamagePair> = _pair.asStateFlow()
 
     /** What the tabs show, worked out off the main thread while a tab is on screen; null until the first part is ready. */
     val analysis: StateFlow<TeamAnalysis?> = runner.run(
@@ -175,7 +181,7 @@ class TeamEditorViewModel(
                 (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)) }
             }.flowOn(Dispatchers.Default), // the sample list may be read from a file
             brains.catch { emit(null) },
-            pair,
+            _pair,
         ) { slots, (doubles, foes), brain, pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair) }.distinctUntilChanged(),
         _tab,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -189,10 +195,13 @@ class TeamEditorViewModel(
     /** The foes Threats, Speed and Damage share: one team, or null for the format's top list. */
     fun onFoes(team: Foes.Team?) {
         foeTeam.value = team
-        pair.update { it.copy(foe = 0) }
+        _pair.update { it.copy(foe = null) }
     }
 
-    fun onPair(value: DamagePair) { pair.value = value }
+    /** [key]: a [app.pokihelp.feature.teams.page.Foe.key]. */
+    fun onFoe(key: String) = _pair.update { it.copy(foe = key) }
+
+    fun onMine(slot: Int) = _pair.update { it.copy(mine = slot) }
 
     private var tabPicked = false
 
@@ -253,6 +262,7 @@ class TeamEditorViewModel(
         val next = change(now)
         if (next == now) return
         _state.value = TeamEditorScreenState.Ready(build(next))
+        _pair.update { it.copy(mine = followed(it.mine, now.slots, next.slots)) }
         if (record) undo.record(now, next, key)
         val saved = next.copy(name = next.name.trim()) // trimmed only in storage, so typing a space still works
         saver.save(saved)
@@ -274,6 +284,8 @@ class TeamEditorViewModel(
     }
 
     override fun onReplaceTeam(team: Team) = edit { team.copy(id = teamId) }
+
+    override fun onSwap(a: Int, b: Int) = edit { it.withSlotsSwapped(a, b) }
 
     override fun onUndo() { undo.undo()?.let { t -> edit(record = false) { t } } }
 
