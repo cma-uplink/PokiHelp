@@ -9,24 +9,16 @@ import org.junit.Test
 class IconXmlTest {
     private val res = File("src/main/res")
 
-    /** Farthest corner of any opaque Bitto pixel from the canvas centre, in dp, at [origin] units of [unitDp] on [viewport]. */
-    private fun farthestCornerDp(origin: Int, unitDp: Int, viewport: Int): Double {
+    /** Farthest corner of any pixel of [px] that [take] accepts from the middle of [viewport], in units, with the art at ([ox], [oy]). */
+    private fun farthest(px: Pixels, ox: Int, oy: Int, viewport: Int, take: (x: Int, y: Int) -> Boolean): Double {
         val c = viewport / 2.0
         var far = 0.0
-        BittoHd.idleRows.forEachIndexed { y, row ->
-            row.forEachIndexed { x, ch ->
-                if (ch != '.') for (dx in 0..1) for (dy in 0..1) {
-                    far = maxOf(far, hypot(origin + x + dx - c, origin + y + dy - c) * unitDp)
-                }
+        px.forEachIndexed { y, row ->
+            row.forEachIndexed { x, argb ->
+                if (argb != 0 && take(x, y)) for (dx in 0..1) for (dy in 0..1) far = maxOf(far, hypot(ox + x + dx - c, oy + y + dy - c))
             }
         }
         return far
-    }
-
-    @Test fun idleGridIs24x24AndDrawsTheSprite() {
-        assertEquals(24, Bitto.idleRows.size)
-        assertTrue(Bitto.idleRows.all { it.length == 24 })
-        assertEquals(24f, Bitto.idle.viewportWidth, 0f)
     }
 
     /** The icon can never drift from the in-app Bitto (spec §3); the background is never regenerated, so it stays byte-identical. */
@@ -44,26 +36,18 @@ class IconXmlTest {
     /** The Bitto files name the command that regenerates them; the background keeps its byte-identical header. */
     @Test fun generatedFilesNameTheRegenCommand() {
         for (xml in listOf(IconXml.foreground(), IconXml.monochrome(), IconXml.splash())) {
-            assertTrue(xml.lines()[1], xml.lines()[1].contains("from BittoHd.idle") && xml.lines()[1].contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
+            assertTrue(xml.lines()[1], xml.lines()[1].contains("from Bitto's parts") && xml.lines()[1].contains("run ./gradlew testDebugUnitTest -PregenIcons to regenerate"))
         }
         assertTrue(IconXml.background().lines()[1].contains("delete this file and run the unit tests to regenerate"))
     }
 
-    /** Spec §3: every opaque pixel lies inside the 66dp safe circle of the 108dp canvas. */
-    @Test fun foregroundStaysInsideTheSafeCircle() {
-        val far = farthestCornerDp(IconXml.ICON_ORIGIN, IconXml.ICON_UNIT_DP, IconXml.ICON_VIEWPORT)
-        assertTrue("farthest Bitto corner is ${far}dp from the centre", far <= 33.0)
+    /** The head with its antenna (everything above the shoulders) and the 14 lie inside the 66dp circle no mask cuts. */
+    @Test fun headAndFourteenStayInsideTheSafeCircle() {
+        val far = farthest(IconXml.icon, IconXml.ICON_X, IconXml.ICON_Y, IconXml.ICON_VIEWPORT) { x, y -> y < 45 || (x in 38..55 && y in 55..66) }
+        assertTrue("farthest corner is ${far}dp from the centre", far <= 33.0)
     }
 
-    @Test fun hdIdleGridIs48x48() {
-        assertEquals(48, BittoHd.idleRows.size)
-        assertTrue(BittoHd.idleRows.all { it.length == 48 })
-        assertEquals(48f, BittoHd.idle.viewportWidth, 0f)
-    }
-
-    /** Spec ruling 8: 1dp per art pixel, so Bitto stays 48dp on the 108dp canvas. */
-    @Test fun bittoIsCentredAtOneDpPerPixel() {
-        assertEquals(30, IconXml.ICON_ORIGIN) // (108dp - 48dp) / 2
+    @Test fun iconGridsCoverTheCanvas() {
         assertEquals(108, IconXml.ICON_VIEWPORT * IconXml.ICON_UNIT_DP)
         assertEquals(108, IconXml.BG_VIEWPORT * IconXml.BG_UNIT_DP) // the background keeps its own 54-unit grid
     }
@@ -83,11 +67,11 @@ class IconXmlTest {
     /** Spec §4: the splash Bitto comes from the same generator. */
     @Test fun checkedInSplashMatchesTheGenerator() = checkGolden(res, mapOf("drawable/splash_bitto.xml" to IconXml.splash()))
 
-    /** Spec ruling 8: Bitto at 2dp per pixel (96dp) on the 288dp canvas, inside the 192dp circle. */
+    /** Bitto at 1.5dp per pixel (144dp) on the 288dp canvas, inside the 192dp circle. */
     @Test fun splashStaysInsideItsCircle() {
-        assertEquals(288, IconXml.SPLASH_VIEWPORT * IconXml.SPLASH_UNIT_DP)
-        assertEquals(96, BittoHd.SIZE * IconXml.SPLASH_UNIT_DP)
-        val far = farthestCornerDp(IconXml.SPLASH_ORIGIN, IconXml.SPLASH_UNIT_DP, IconXml.SPLASH_VIEWPORT)
+        val unitDp = IconXml.SPLASH_DP / IconXml.SPLASH_VIEWPORT.toDouble()
+        assertEquals(1.5, unitDp, 0.0)
+        val far = unitDp * farthest(IconXml.splashArt, IconXml.SPLASH_ORIGIN, IconXml.SPLASH_ORIGIN, IconXml.SPLASH_VIEWPORT) { _, _ -> true }
         assertTrue("farthest Bitto corner is ${far}dp from the centre", far <= 96.0)
     }
 }

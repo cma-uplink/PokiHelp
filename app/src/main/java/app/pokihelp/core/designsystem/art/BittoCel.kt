@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Materials of Champion Bitto, each a ramp of seven tones: 0 line, 1 deep shade, 2 shade, 3 base, 4 light, 5 highlight, 6 glint.
+ * Bitto's materials, each a ramp of seven tones: 0 line, 1 deep shade, 2 shade, 3 base, 4 light, 5 highlight, 6 glint.
  * Every pixel is one of these colours, so the art stays pixel art however it is posed.
  */
 internal enum class Mat(vararg val ramp: Int) {
@@ -22,6 +22,10 @@ internal enum class Mat(vararg val ramp: Int) {
     Steel(0x14102A, 0x262142, 0x39335C, 0x524C7C, 0x7A74A6, 0xADA8D2, 0xE4E1F6),
     Glass(0x090719, 0x0D0B28, 0x13123A, 0x1A1D53, 0x243073, 0x35499E, 0x6C8EE0),
     Glow(0x0A4468, 0x127FA6, 0x22B1DB, 0x58DCFF, 0x9DF1FF, 0xDDFCFF, 0xFFFFFF),
+    Gem(0x082A56, 0x0C4F8E, 0x1685C8, 0x38C0F2, 0x86E6FF, 0xD6FAFF, 0xFFFFFF),
+    GemGold(0x5A2A06, 0x94500A, 0xD08A10, 0xFFC02E, 0xFFDF70, 0xFFF6C8, 0xFFFFFF),
+    GemRed(0x4A0618, 0x860C28, 0xC41C3A, 0xFF4A58, 0xFF8C8C, 0xFFD8D2, 0xFFFFFF),
+    GemGrey(0x201D33, 0x3A3654, 0x57527A, 0x7C77A0, 0xA5A1C4, 0xD2CFE4, 0xF2F0FA),
     Blush(0x7A2350, 0xA83468, 0xD9507F, 0xFF7FA6, 0xFFA3BF, 0xFFC9D9, 0xFFFFFF),
 }
 
@@ -128,10 +132,9 @@ internal class CelShape(val cx: Float, val cy: Float, val w: Float, val h: Float
 
 /**
  * A square pixel canvas that paints [CelShape]s as lit, outlined parts, back to front. Coordinates are always in [UNITS] art
- * units, so the same parts draw the full-size and the small Bitto. One light, from the top left, for everything. [bust] leaves out
- * the raised arm, for the launcher icon.
+ * units, so the same parts draw the full-size and the small Bitto. One light, from the top left, for everything.
  */
-internal class Cel(val size: Int, val bust: Boolean = false) {
+internal class Cel(val size: Int) {
     private val unit = size / UNITS
     private val mat = arrayOfNulls<Mat>(size * size)
     private val tone = IntArray(size * size)
@@ -198,6 +201,27 @@ internal class Cel(val size: Int, val bust: Boolean = false) {
     /** Flat pixels of one tone on top of what is there, without an outline: eyes, stripes, glints. */
     fun decal(s: CelShape, m: Mat, t: Int) = each(s) { i, x, y ->
         if (s.d(x, y) < 0f) { mat[i] = m; tone[i] = t; line[i] = t == 0; fixed[i] = true }
+    }
+
+    /**
+     * A hand-placed stamp with its top left pixel at ([x], [y]): '0'..'6' are tones of [m], '.' is clear. Around it goes a one-pixel
+     * ring of [ring] (lit from the top left) and then a dark line, like a stone in its setting; [glow] lights the parts behind by that many pixels.
+     */
+    fun stamp(x: Float, y: Float, rows: List<String>, m: Mat, ring: Mat? = null, dark: Boolean = true, glow: Int = 0) {
+        val ox = (x * unit).roundToInt(); val oy = (y * unit).roundToInt()
+        fun on(px: Int, py: Int) = rows.getOrNull(py)?.getOrNull(px)?.let { it != '.' } ?: false
+        fun near(px: Int, py: Int, r: Int): Boolean { for (j in -r..r) for (i in -r..r) if (i * i + j * j <= r * r + 1 && on(px + i, py + j)) return true; return false }
+        val w = rows.maxOf { it.length }; val edge = (if (ring != null) 1 else 0) + if (dark) 1 else 0
+        for (py in -edge - glow until rows.size + edge + glow) for (px in -edge - glow until w + edge + glow) {
+            val i = (oy + py) * size + ox + px
+            if (ox + px !in 0 until size || oy + py !in 0 until size) continue
+            when {
+                on(px, py) -> { mat[i] = m; tone[i] = rows[py][px] - '0'; line[i] = false; fixed[i] = true }
+                ring != null && near(px, py, 1) -> { mat[i] = ring; tone[i] = if (near(px + 1, py + 1, 0) || near(px, py + 1, 0) || near(px + 1, py, 0)) 5 else 2; line[i] = false; fixed[i] = true }
+                dark && near(px, py, edge) -> { mat[i] = Mat.Plum; tone[i] = 0; line[i] = true; fixed[i] = true }
+                glow > 0 && mat[i] != null && !line[i] && near(px, py, edge + glow) -> tone[i] = min(5, tone[i] + 1)
+            }
+        }
     }
 
     /** Changes the tone of what is already drawn inside [s] by [by]: shines, seams, glows, soft shadows. [only] limits it to one material. */

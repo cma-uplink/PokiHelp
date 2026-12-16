@@ -2,6 +2,7 @@
 
 ## Unreleased
 - 14bit Arena is now called Bitto (say BIT-oh), after the robot in the app. It is the same app: your teams, settings and backups stay as they are, updates install as before, and old backups and shared team codes still open.
+- Bitto has a new look: a sleek tournament robot with a gold scarf and a crystal 14 on his chest that glows blue, gold, red or grey with his mood. He has a new pose for every message, a new app icon (with a one-colour version for themed icons) and a new start screen.
 
 ## 0.13.0
 - PokiHelp is now called 14bit Arena. Your teams, settings and backups stay as they are, and old backups and shared team codes still open.

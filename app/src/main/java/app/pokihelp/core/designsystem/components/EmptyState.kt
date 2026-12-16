@@ -39,7 +39,7 @@ import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/** Handoff EmptyState: Bitto pose at 3x + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion; pro mode hides Bitto. */
+/** Handoff EmptyState: Bitto pose + label title + body + one button. Bitto bobs 2dp and blinks unless reduced motion; pro mode hides Bitto. */
 @Composable
 fun EmptyState(pose: BittoPose, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) =
     EmptyStateLayout(modifier, { if (!LocalProMode.current) BittoArt(pose) }, title, body, action)
