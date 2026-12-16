@@ -133,7 +133,8 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = 6.dp).align(Alignment.Center),
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = 6.dp)
+                .align(if (species == null) Alignment.Center else Alignment.TopCenter), // a finished card's sprite lines up with its neighbours'
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             if (species == null) {

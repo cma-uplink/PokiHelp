@@ -141,7 +141,7 @@ internal fun PokemonSheetContent(
     }
     PixelCard {
         PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
                 val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second
                 PixelFilterChip(optionLabel(a.name, share), slot.ability == a.id, { actions.onAbility(index, a.id) }, role = Role.RadioButton)
@@ -152,7 +152,7 @@ internal fun PokemonSheetContent(
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
         MostUsedChips("items", used?.first?.items?.take(OPTIONS)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
-        MostUsedChips("natures", used?.first?.natures?.take(OPTIONS)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } })
+        MostUsedChips("natures", used?.first?.natures?.take(OPTIONS)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
     }
     PixelCard {
         PixelText("Moves")
@@ -216,13 +216,13 @@ private class Option(val name: String, val share: Double, val on: Boolean, val o
 /** "Fake Out 99%"; the name alone when there are no numbers. */
 private fun optionLabel(name: String, share: Double?): String = if (share == null) name else "$name ${(share * 100).roundToInt()}%"
 
-/** One-tap choices under their field; nothing when there are no numbers. */
+/** One-tap choices under their field; nothing when there are no numbers. [atLeast]: the real share is higher, shown as "12%+". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MostUsedChips(what: String, options: List<Option>?, role: Role = Role.RadioButton) {
+private fun MostUsedChips(what: String, options: List<Option>?, role: Role = Role.RadioButton, atLeast: Boolean = false) {
     if (options.isNullOrEmpty()) return
     PixelText("Most used", color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "Most used $what")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share), o.on, o.onPick, role = role) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        options.forEach { o -> PixelFilterChip(optionLabel(o.name, o.share) + if (atLeast) "+" else "", o.on, o.onPick, role = role) }
     }
 }

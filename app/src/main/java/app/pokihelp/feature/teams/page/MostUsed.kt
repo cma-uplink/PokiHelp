@@ -16,7 +16,7 @@ import app.pokihelp.feature.teams.usageItems
 /** What players run on one Pokémon, most used first, each with its share (0..1). Only what this Pokémon can legally have. */
 data class MostUsed(
     val moves: List<Pair<Move, Double>>, val items: List<Pair<Item, Double>>, val abilities: List<Pair<Ability, Double>>,
-    val natures: List<Pair<Nature, Double>>, // a nature's spreads added up: only the listed spreads, so a little low
+    val natures: List<Pair<Nature, Double>>, // the file lists only the top spreads, so a nature's share is a lower bound
     val spreads: List<Pair<Nature, Stats>>,
 )
 
