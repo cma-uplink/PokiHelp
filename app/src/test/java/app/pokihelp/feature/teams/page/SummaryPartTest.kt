@@ -31,7 +31,7 @@ class SummaryPartTest {
         assertEquals(listOf("Parting Shot: Incineroar", "Volt Switch: Rotom-Wash"), j.getValue(JobKind.PIVOT).text())
         assertEquals(listOf("Intimidate: Incineroar"), j.getValue(JobKind.INTIMIDATE).text())
         assertEquals(listOf("Protect: Garchomp, Whimsicott, Kingambit, Rotom-Wash, Rillaboom"), j.getValue(JobKind.PROTECT).text())
-        assertEquals(listOf("Earthquake: Garchomp", "Rock Slide: Garchomp"), j.getValue(JobKind.SPREAD).text())
+        assertEquals(listOf("Earthquake and Rock Slide: Garchomp"), j.getValue(JobKind.SPREAD).text())
         assertEquals(JobStatus.PARTLY, j.getValue(JobKind.SPREAD).status)
         assertEquals(listOf("Sucker Punch: Kingambit", "Grassy Glide in Grassy Terrain: Rillaboom", "Prankster: Whimsicott"), j.getValue(JobKind.PRIORITY).text())
         assertEquals(listOf("Grassy Surge (Grassy Terrain): Rillaboom"), j.getValue(JobKind.FIELD).text())

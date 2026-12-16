@@ -75,6 +75,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
     /** Lines by move or ability, in team order: "Protect: Garchomp, Incineroar". */
     private fun lines(how: (Member) -> List<String>): List<JobLine> =
         team.flatMap { m -> how(m).distinct().map { it to m.name } }.groupBy({ it.first }, { it.second }).map { (h, n) -> JobLine(h, n) }
+            .groupBy { it.names }.map { (names, ls) -> JobLine(nameList(ls.map { it.how }), names) } // "Earthquake and Rock Slide: Garchomp"
 
     /** The choice still open that could bring a job: an ability nobody picked, or a free move. Null when every choice is made. */
     private fun open(abilities: Set<String> = emptySet(), moves: (Move) -> Boolean = { false }): String? {
@@ -105,7 +106,7 @@ private class Jobs(private val data: GameData, private val team: List<Member>, p
         val open = open(moves = ok)
         when {
             onlyTrickRoom && slow < 2 -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "Trick Room helps slow Pokémon, and " + if (slow == 0) "none of yours is slow." else "only one of yours is slow.")
-            moves.size == 1 && moves[0].names.size == 1 && who.size == 1 -> Job(JobKind.SPEED, JobStatus.DONE, who, "Only one way: Taunt, Fake Out or a knockout stops it.")
+            moves.size == 1 && moves[0].names.size == 1 && " and " !in moves[0].how && who.size == 1 -> Job(JobKind.SPEED, JobStatus.DONE, who, "Only one way: Taunt, Fake Out or a knockout stops it.")
             moves.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.DONE, who)
             weather.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "It speeds up only its user.")
             scarf.isNotEmpty() -> Job(JobKind.SPEED, JobStatus.PARTLY, who, "A Choice Scarf speeds up only its holder.")

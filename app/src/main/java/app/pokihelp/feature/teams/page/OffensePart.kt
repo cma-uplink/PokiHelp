@@ -61,8 +61,7 @@ private class Attacker(private val data: GameData, private val slot: Int, val m:
     private val field = Field(doubles = doubles, weather = WEATHER_SETTERS[m.ability] ?: Weather.NONE, terrain = TERRAIN_SETTERS[m.ability] ?: Terrain.NONE)
     val noMoves = m.moves.isEmpty()
     private val options = m.coverage.map { move ->
-        val weather = if (m.ability == "megasol") Weather.SUN else field.weather
-        val wait = if (charges(move, weather, m.slot.item)) "charges first" else if (move.id == "focuspunch") "fails if hit first" else null
+        val wait = if (charges(move, field.weather, m.slot.item, m.ability)) "charges first" else if (move.id == "focuspunch") "fails if hit first" else null
         Attack(move, calcDamage(me, target(), move, field, data.typeChart).max, listOfNotNull(newType(move), wait).joinToString(", ").ifEmpty { null }, wait != null)
     }
 
