@@ -16,8 +16,11 @@ import app.pokihelp.feature.teams.matchupOf
 /** One side's opening move in a duel: turns to KO (null above [MAX_HITS]) and the mean damage it really does on turn 1, at the HP it has left when it acts. */
 data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int)
 
-/** a against b (spec 5.3). [order]: who acts first on turn 1. [value]: 1 wins, 0.5 speed tie, 0 loses. */
-data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup) {
+/**
+ * a against b (spec 5.3). [order]: who acts first on turn 1. [decided]: who acts first on the turn that decides it, when both
+ * need as many turns (a priority move can finish what a stronger one started); else [order]. [value]: 1 wins, 0.5 speed tie, 0 loses.
+ */
+data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order = order) {
     val value: Double get() = cellValue(matchup)
 }
 
@@ -106,15 +109,15 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
         }
     }
 
-    private class Run(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup)
+    private class Run(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order)
 
     /** [speedA], [speedB]: final Speeds; [reversed]: Trick Room; [priority]: a move's priority for side a (true) or b at an HP share. */
     fun result(speedA: Int, speedB: Int, reversed: Boolean = false, priority: (Move, Boolean, Double) -> Int = { m, _, _ -> m.priority }): DuelResult {
         val speed = orderOf(speedA, speedB, reversed)
-        if (speed != Order.TIE) return run(speed == Order.FIRST, priority).let { DuelResult(it.mine, it.theirs, it.order, it.matchup) }
+        if (speed != Order.TIE) return run(speed == Order.FIRST, priority).let { DuelResult(it.mine, it.theirs, it.order, it.matchup, it.decided) }
         // A Speed tie is a coin flip: it only counts as one when the flip decides the duel.
         val (won, lost) = run(true, priority) to run(false, priority)
-        if (won.order == lost.order) return DuelResult(won.mine, won.theirs, won.order, won.matchup) // priority decides turn 1 either way
+        if (won.order == lost.order) return DuelResult(won.mine, won.theirs, won.order, won.matchup, won.decided) // priority decides turn 1 either way
         return DuelResult(lost.mine, lost.theirs, Order.TIE, if (won.matchup == lost.matchup) won.matchup else Matchup.SPEED_TIE)
     }
 
@@ -154,7 +157,9 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
             last = if (aFirst) Order.FIRST else Order.LAST
             if (turn == 1) {
                 openOrder = last
-                opening = hitA?.let { DuelHit(it.first.move.id, null, it.second, prio(it, true)) } to hitB?.let { DuelHit(it.first.move.id, null, it.second, prio(it, false)) }
+                // One that falls before it acts still names the move it wanted, with no KO: the page shows it as "falls first".
+                val (shownA, shownB) = (hitA ?: wantA.takeIf { falls && !aFirst }) to (hitB ?: wantB.takeIf { falls && aFirst })
+                opening = shownA?.let { DuelHit(it.first.move.id, null, it.second, prio(it, true)) } to shownB?.let { DuelHit(it.first.move.id, null, it.second, prio(it, false)) }
             }
             if (hitA != null && bodies.second.take(hitA.second, hitA.first.heldOn) && usesA == null) usesA = turn
             if (hitB != null && bodies.first.take(hitB.second, hitB.first.heldOn) && usesB == null) usesB = turn
@@ -163,7 +168,7 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
         }
         // Equal turns: the order on the turn both fall decides.
         val end = matchupOf(usesA, usesB, last)
-        return Run(opening.first?.copy(uses = usesA), opening.second?.copy(uses = usesB), openOrder, end)
+        return Run(opening.first?.copy(uses = usesA), opening.second?.copy(uses = usesB), openOrder, end, if (usesA != null && usesA == usesB) last else openOrder)
     }
 
     private fun percent(share: Double) = (share * 100).toInt().coerceIn(1, 100)

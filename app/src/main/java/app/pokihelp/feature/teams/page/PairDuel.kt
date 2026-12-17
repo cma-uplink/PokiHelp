@@ -21,7 +21,7 @@ import app.pokihelp.feature.teams.moveHit
  */
 data class Blow(val moveId: String, val hp: Int, val turns: Int?)
 
-/** A team member against a foe, one on one, in the member's eyes. [order]: who acts first with these two moves. */
+/** A team member against a foe, one on one, in the member's eyes. [order]: who acts first on the turn that decides the duel. */
 data class Bout(val mine: Blow?, val theirs: Blow?, val order: Order, val matchup: Matchup)
 
 /** Who wins a duel: the one question Threats and Damage ask. Anything that answers it can take [duelJudge]'s place. */

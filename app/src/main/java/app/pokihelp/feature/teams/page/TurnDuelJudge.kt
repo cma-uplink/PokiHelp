@@ -37,7 +37,7 @@ fun turnDuel(data: GameData, mine: Threat, theirs: Threat, field: Field, trickRo
     return Bout(
         d.mine?.let { Blow(it.moveId, if (d.order == Order.LAST) left(d.theirs, mine.side) else mine.side.hpPercent, it.uses) },
         d.theirs?.let { Blow(it.moveId, if (d.order == Order.FIRST) left(d.mine, theirs.side) else theirs.side.hpPercent, it.uses) },
-        d.order, d.matchup,
+        d.decided, d.matchup, // the HP above is turn 1's; the order is the one that decides the duel
     )
 }
 
