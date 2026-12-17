@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.meta.DEFAULT_THREATS
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -58,17 +59,21 @@ class BrainPropertyTest {
     }
 
     /** Spec 5.13 JVM limits, measured after a warm-up call; the first-use precompute is measured cold. */
-    @Test fun performanceTargets() {
+    @Test fun performanceTargets() = performance(DEFAULT_THREATS)
+    @Test fun performanceTargetsAtThirtyThreats() = performance(30)
+
+    private fun performance(threats: Int) {
         // CPU time of this thread, not wall clock: parallel builds and slow CI runners must not fail the limits.
         val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
         fun ms(f: () -> Unit): Long { val s = cpu.currentThreadCpuTime; f(); return (cpu.currentThreadCpuTime - s) / 1_000_000 }
         val owned = teamRoster(data).map { OwnedEntry(it.id) }
-        val b = DefaultTeamBrain(BrainContext(data, true, owned, meta, threatCount = 12)) // the 12-threat budget this target was set for
+        val b = DefaultTeamBrain(BrainContext(data, true, owned, meta, threatCount = threats))
         val pre = ms { b.strongPicks(10); b.ownedPool.forEach { b.member(it.candidate.slot) } }
+        println("precompute at $threats threats: $pre ms")
         // Cold (JIT not warm): generous; the warm limits below hold the spec.
-        assertTrue("precompute $pre ms", pre <= 4000)
+        assertTrue("precompute at $threats threats $pre ms", pre <= 4000)
         val half = sun.take(4) + List(2) { TeamSlot() }
-        fun warm(limit: Long, label: String, f: () -> Unit) { f(); val t = (1..3).minOf { ms(f) }; assertTrue("$label $t ms", t <= limit) } // best of 3: GC pauses
+        fun warm(limit: Long, label: String, f: () -> Unit) { f(); val t = (1..3).minOf { ms(f) }; assertTrue("$label at $threats threats $t ms", t <= limit) } // best of 3: GC pauses
         warm(6, "score") { b.score(sun) }
         warm(60, "checklist") { b.checklist(half) }
         warm(60, "itemsFor") { b.itemsFor(sun, 2) }
