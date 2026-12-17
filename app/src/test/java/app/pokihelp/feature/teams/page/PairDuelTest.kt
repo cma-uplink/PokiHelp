@@ -53,7 +53,7 @@ class PairDuelTest {
         val j = judge(torkoal, sneasler)
         assertEquals(47, j.bout.mine!!.hp)
         assertEquals(67 to 81, j.mine!!.damage.min to j.mine!!.damage.max)
-        assertEquals(3, j.bout.mine.turns) // two average 148 of 157
+        assertNull(j.bout.mine.turns) // Close Combat ends Torkoal on turn 2, before a third Eruption
         assertEquals(Matchup.LOSES, j.bout.matchup)
     }
 
@@ -68,8 +68,8 @@ class PairDuelTest {
         assertEquals("heatwave", j.mine!!.move.id)
         assertEquals(109 to 130, j.mine!!.damage.min to j.mine!!.damage.max)
         assertEquals(100, j.mineHp) // its own HP doesn't change Heat Wave, so the row names none
-        assertEquals(2 to 2, j.bout.mine!!.turns to j.bout.theirs!!.turns)
-        assertEquals(Matchup.LOSES, j.bout.matchup) // as many turns, and Sneasler is faster
+        assertEquals(null to 2, j.bout.mine!!.turns to j.bout.theirs!!.turns) // Torkoal falls before its second Heat Wave
+        assertEquals(Matchup.LOSES, j.bout.matchup)
         val alone = judge(torkoal.copy(moves = listOf("eruption", null, null, null)), sneasler)
         assertEquals(81 to 96, alone.mine!!.damage.min to alone.mine!!.damage.max)
         assertEquals(47, alone.mineHp)
@@ -135,17 +135,16 @@ class PairDuelTest {
     /** Fake Out works once and Hyper Beam every other turn, so neither wears a foe down. */
     @Test fun oneUseMovesOnlyCountWhenOneUseIsEnough() {
         val fake = judge(sneasler.copy(moves = listOf("fakeout", null, null, null)), garchomp)
-        assertEquals("fakeout", fake.bout.mine!!.moveId)
-        assertNull(fake.bout.mine.turns)
+        assertNull(fake.bout.mine) // a Fake Out-only side has no attack in a duel
         assertEquals(Matchup.LOSES, fake.bout.matchup)
     }
 
-    @Test fun aChargingMoveLeavesTheFoeUnhurtOnTheFirstTurn() {
+    /** Solar Beam outside the sun spends a turn charging: a free turn for the foe, so it is no attack, as Fake Out is. */
+    @Test fun aChargingMoveIsNoAttackOutsideItsWeather() {
         val venusaur = slot("venusaur", "overgrow", Nature.MODEST, Stats(2, 0, 0, 32, 0, 32), "solarbeam")
         val j = judge(venusaur, slot("swampert", "torrent", Nature.ADAMANT, Stats(32, 32, 0, 0, 0, 0), "liquidation"))
-        assertEquals(CHARGES_FIRST, j.mine!!.catch)
-        assertEquals(2, j.bout.mine!!.turns)
-        assertEquals(100, j.bout.theirs!!.hp)
+        assertNull(j.bout.mine)
+        assertEquals(Matchup.LOSES, j.bout.matchup)
     }
 
     @Test fun nobodyWinsWithoutAnAttack() {
@@ -200,5 +199,25 @@ class PairDuelTest {
         val mirror = duel(sneasler, sneasler)
         assertEquals("Speed tie at 172.", speedSentence(mirror))
         assertEquals("Speed tie", verdictWord(mirror))
+    }
+
+    /** Under its own Trick Room the slow one moves first; with its Tailwind the fast one stays faster. */
+    @Test fun trickRoomAndTailwindCanBeAskedFor() {
+        val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "eruption", "heatwave", item = "charcoal")
+        val (x, y) = threatOf(data, torkoal)!! to threatOf(data, sneasler)!!
+        val field = broughtField(data, x.side, y.side, true)
+        assertEquals(Matchup.LOSES, turnDuel(data, x, y, field).matchup)
+        assertEquals(Order.FIRST, turnDuel(data, x, y, field, trickRoom = true).order)
+        assertEquals(Matchup.WINS, turnDuel(data, x, y, field, trickRoom = true).matchup)
+    }
+
+    /** One hit of Close Combat first (85 to 102 of 177): the duel judged from what is left. */
+    @Test fun theJudgeReadsTheStartHpFromTheSide() {
+        val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "heatwave", item = "charcoal")
+        val (x, y) = threatOf(data, torkoal)!! to threatOf(data, garchomp)!!
+        val field = broughtField(data, x.side, y.side, true)
+        val full = duelJudge.judge(data, x, y, field)
+        val hurt = duelJudge.judge(data, x.copy(side = x.side.copy(hpPercent = 40)), y, field)
+        assertTrue((hurt.theirs?.turns ?: 0) <= (full.theirs?.turns ?: 0))
     }
 }

@@ -76,6 +76,12 @@ val SPECIAL_SETUP = setOf("nastyplot", "calmmind", "quiverdance")
 val SETUP_MOVES = PHYSICAL_SETUP + SPECIAL_SETUP + "shellsmash"
 val PIVOT_MOVES = setOf("uturn", "voltswitch", "flipturn", "partingshot")
 val RECHARGE_MOVES = setOf("hyperbeam", "gigaimpact", "blastburn", "frenzyplant", "hydrocannon")
+/** Attacks that can't be used two turns in a row: they never wear a foe down in a duel. */
+val ONE_USE_MOVES: Set<String> = app.pokihelp.core.domain.pro.FIRST_TURN_MOVES + RECHARGE_MOVES
+/** Attacks that take their user out. */
+val SELF_KO_MOVES: Set<String> = setOf("explosion", "selfdestruct", "mistyexplosion", "finalgambit")
+/** Moves a duel leaves out: they work once, take the user out, or fail when it is hit first. */
+val DUEL_SKIPS: Set<String> = ONE_USE_MOVES + SELF_KO_MOVES + "focuspunch"
 val SCREEN_MOVES = setOf("reflect", "lightscreen", "auroraveil")
 
 /**
