@@ -13,14 +13,20 @@ import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.matchupOf
 
-/** One side's opening move in a duel: turns to KO (null above [MAX_HITS]) and the mean damage it really does on turn 1, at the HP it has left when it acts. */
-data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int)
+/**
+ * One side's opening move in a duel: turns to KO (null above [MAX_HITS]) and the mean damage it really does on turn 1, at the HP it
+ * has left when it acts. [foeHp]: the target's HP percent after turn 1, 0 when it fell, at least 1 while it stands (Focus Sash).
+ */
+data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int, val foeHp: Int = 100)
 
 /**
  * a against b (spec 5.3). [order]: who acts first on turn 1. [decided]: who acts first on the turn that decides it, when both
- * need as many turns (a priority move can finish what a stronger one started); else [order]. [value]: 1 wins, 0.5 speed tie, 0 loses.
+ * need as many turns (a priority move can finish what a stronger one started); else [order]. [finish]: the move that one used then,
+ * only when [decided] differs from [order]. [value]: 1 wins, 0.5 speed tie, 0 loses.
  */
-data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order = order) {
+data class DuelResult(
+    val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order = order, val finish: DuelHit? = null,
+) {
     val value: Double get() = cellValue(matchup)
 }
 
@@ -86,38 +92,48 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
     private val mine = Side(a, b)
     private val theirs = Side(b, a)
 
-    /** What each side has been through: HP left (may pass 0, so the hits needed can still be counted) and the damage taken. */
+    /**
+     * What each side has been through: HP left (may pass 0, so the hits needed can still be counted) and the damage taken.
+     * One that starts hurt was hit already: Focus Sash, Sturdy and Multiscale are spent, but a berry it still holds is not.
+     */
     private class Body(val fighter: Fighter) {
         val full = fighter.battler.stats.hp.toDouble()
         var left = full * fighter.battler.hpPercent.coerceIn(1, 100) / 100.0
         var taken = 0.0
-        // A Pokémon that starts hurt has been hit already: Focus Sash, Sturdy and Multiscale are spent.
-        var hits = if (fighter.battler.hpPercent < 100) 1 else 0
+        /** Hits taken in this duel: the first one meets a resist berry. */
+        var hits = 0
+        private val whole = fighter.battler.hpPercent >= 100
+        /** Sitrus heals a quarter once HP falls to half; at half or less from the start it was eaten already. */
+        private var sitrus = fighter.sitrus && left > full / 2
         val hp get() = left / full
+        /** Focus Sash or Sturdy can still hold it on at 1 HP. */
+        val canHoldOn get() = whole && hits == 0
+        /** HP left in percent: 0 when out, at least 1 while it stands. */
+        val percentLeft get() = if (left <= 0) 0 else (left * 100 / full).toInt().coerceIn(1, 100)
         fun after(damage: Double) = (left - damage) / full
         fun falling(partner: Double, extra: Double = 0.0) = (left - extra - partner * (taken + extra)) / full
         /** True when this hit takes it out. */
         fun take(damage: Double, heldOn: Boolean): Boolean {
-            val fresh = hits == 0
+            val holds = heldOn && canHoldOn
             val alive = left > 0
             left -= damage
             taken += damage
             hits++
-            if (fresh && heldOn && left <= 0) left = 1.0
-            if (fresh && fighter.sitrus && left > 0) left += full / 4
+            if (holds && left <= 0) left = 1.0
+            if (sitrus && left > 0 && left <= full / 2) { left += full / 4; sitrus = false }
             return alive && left <= 0
         }
     }
 
-    private class Run(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order)
+    private class Run(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val decided: Order, val finish: DuelHit?)
 
     /** [speedA], [speedB]: final Speeds; [reversed]: Trick Room; [priority]: a move's priority for side a (true) or b at an HP share. */
     fun result(speedA: Int, speedB: Int, reversed: Boolean = false, priority: (Move, Boolean, Double) -> Int = { m, _, _ -> m.priority }): DuelResult {
         val speed = orderOf(speedA, speedB, reversed)
-        if (speed != Order.TIE) return run(speed == Order.FIRST, priority).let { DuelResult(it.mine, it.theirs, it.order, it.matchup, it.decided) }
+        if (speed != Order.TIE) return run(speed == Order.FIRST, priority).let { DuelResult(it.mine, it.theirs, it.order, it.matchup, it.decided, it.finish) }
         // A Speed tie is a coin flip: it only counts as one when the flip decides the duel.
         val (won, lost) = run(true, priority) to run(false, priority)
-        if (won.order == lost.order) return DuelResult(won.mine, won.theirs, won.order, won.matchup, won.decided) // priority decides turn 1 either way
+        if (won.order == lost.order) return DuelResult(won.mine, won.theirs, won.order, won.matchup, won.decided, won.finish) // priority decides turn 1 either way
         return DuelResult(lost.mine, lost.theirs, Order.TIE, if (won.matchup == lost.matchup) won.matchup else Matchup.SPEED_TIE)
     }
 
@@ -129,6 +145,7 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
         var usesA: Int? = null
         var usesB: Int? = null
         var last = Order.FIRST
+        var finish: DuelHit? = null
         for (turn in 1..MAX_HITS) {
             fun body(isA: Boolean) = if (isA) bodies.first else bodies.second
             fun side(isA: Boolean) = if (isA) mine else theirs
@@ -143,7 +160,7 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
             val hit = lead?.second ?: 0.0
             val leadPriority = prio(lead, aFirst)
             // Knocked out before it acts (no Sash or Sturdy to hold on): only a move that gets in first is left.
-            val falls = body(!aFirst).after(hit) <= 0.0 && !(lead?.first?.heldOn == true && body(!aFirst).hits == 0)
+            val falls = body(!aFirst).after(hit) <= 0.0 && !(lead?.first?.heldOn == true && body(!aFirst).canHoldOn)
             val slow = if (falls) null else pick(!aFirst, hit) { priority(it, !aFirst, body(!aFirst).hp) <= leadPriority }
             val quick = pick(!aFirst) { priority(it, !aFirst, body(!aFirst).hp) > leadPriority }
             var reply = if (quick != null && quick.second > (slow?.second ?: 0.0)) quick else slow
@@ -163,12 +180,17 @@ class Duel(private val data: GameData, private val a: Fighter, private val b: Fi
             }
             if (hitA != null && bodies.second.take(hitA.second, hitA.first.heldOn) && usesA == null) usesA = turn
             if (hitB != null && bodies.first.take(hitB.second, hitB.first.heldOn) && usesB == null) usesB = turn
-            if (usesA != null && usesB != null) break
+            if (turn == 1) opening = opening.first?.copy(foeHp = bodies.second.percentLeft) to opening.second?.copy(foeHp = bodies.first.percentLeft)
+            if (usesA != null && usesB != null) {
+                if (usesA == usesB && last != openOrder) finish = lead?.let { DuelHit(it.first.move.id, turn, it.second, prio(it, aFirst)) }
+                break
+            }
             if (hitA == null && hitB == null) break
         }
         // Equal turns: the order on the turn both fall decides.
         val end = matchupOf(usesA, usesB, last)
-        return Run(opening.first?.copy(uses = usesA), opening.second?.copy(uses = usesB), openOrder, end, if (usesA != null && usesA == usesB) last else openOrder)
+        val decided = if (usesA != null && usesA == usesB) last else openOrder
+        return Run(opening.first?.copy(uses = usesA), opening.second?.copy(uses = usesB), openOrder, end, decided, finish)
     }
 
     private fun percent(share: Double) = (share * 100).toInt().coerceIn(1, 100)

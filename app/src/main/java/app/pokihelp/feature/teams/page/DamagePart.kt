@@ -104,7 +104,7 @@ private fun damageDuel(
     val (mineId, theirsId) = j.bout.mine?.moveId to j.bout.theirs?.moveId
     return DamageDuel(
         duelist(member.slot, member.species, j), foe.species, j.bout.mine?.turns, j.bout.theirs?.turns,
-        lines(me, them.side, j.bout.mine?.hp ?: 100), // a blow's HP is already turn 1's: lower only for the one hit first
+        lines(me, them.side, j.bout.mine?.hp ?: 100), // a blow's HP is the HP its user acts with on turn 1
         lines(them, me.side, j.bout.theirs?.hp ?: 100),
         sideSpeed(data, inputs, me.side, false), sideSpeed(data, inputs, them.side, false), field, turn.line,
         when { // the calc's attacker always has a move; its Swap needs one on the other side too

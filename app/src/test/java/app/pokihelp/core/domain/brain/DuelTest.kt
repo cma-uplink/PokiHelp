@@ -84,4 +84,23 @@ class DuelTest {
         val fake = member("incineroar", "fakeout", "hyperbeam", "explosion", "focuspunch")
         assertEquals(emptyList<String>(), Fighter(fake.attacker, fake.moves, false).moves.map { it.id })
     }
+
+    /** From 80%, a hit of 42 to 50% leaves half or less: a Sitrus Berry still held heals a quarter and buys a turn. At 40% it was eaten already. */
+    @Test fun aSitrusBerryStillHeldWorksFromPartHp() {
+        val hitter = brain().roster.asSequence().map { brain().member(brain().proposed(it))!! }
+            .first { f -> f.speed > torkoal.speed && f.ability != INTIMIDATE && f.damaging.none { it.priority != 0 } && f.damaging.maxOf { full(f, torkoal, it.id) } / torkoal.stats.hp in 0.42..0.50 }
+        fun uses(hp: Int, sitrus: Boolean) = Duel(data, Fighter(torkoal.defender.copy(hpPercent = hp), torkoal.moves, sitrus), Fighter(hitter.attacker, hitter.moves, false), Field(doubles = true))
+            .result(torkoal.speed, hitter.speed).theirs!!.uses!!
+        assertTrue("${hitter.name}: ${uses(80, true)} vs ${uses(80, false)}", uses(80, true) > uses(80, false))
+        assertEquals(uses(40, false), uses(40, true))
+    }
+
+    /** A Haban Berry still held halves the first Dragon hit, from part HP too. */
+    @Test fun aResistBerryStillHeldWorksFromPartHp() {
+        val hitter = member("baxcalibur", "glaiverush", nature = Nature.ADAMANT, sp = Stats(0, 32, 0, 0, 0, 32))
+        val target = member("dragonite", "roost", ability = "innerfocus")
+        fun first(item: String?, hp: Int) = Duel(data, Fighter(hitter.attacker, hitter.moves, false), Fighter(target.defender.copy(item = item, hpPercent = hp), target.moves, false), Field(doubles = true))
+            .result(hitter.speed, target.speed).mine!!.mean
+        assertEquals(first(null, 60) / 2, first("habanberry", 60), 1.5)
+    }
 }

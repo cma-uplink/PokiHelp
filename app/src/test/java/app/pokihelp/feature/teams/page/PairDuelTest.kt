@@ -9,6 +9,7 @@ import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.CHARGES_FIRST
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.moveHit
 import app.pokihelp.feature.teams.threatOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -201,7 +202,7 @@ class PairDuelTest {
         assertEquals("Speed tie", verdictWord(mirror))
     }
 
-    /** Under its own Trick Room the slow one moves first; with its Tailwind the fast one stays faster. */
+    /** Under its own Trick Room the slow one moves first; with its own Tailwind a slower one moves first. */
     @Test fun trickRoomAndTailwindCanBeAskedFor() {
         val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "eruption", "heatwave", item = "charcoal")
         val (x, y) = threatOf(data, torkoal)!! to threatOf(data, sneasler)!!
@@ -209,15 +210,54 @@ class PairDuelTest {
         assertEquals(Matchup.LOSES, turnDuel(data, x, y, field).matchup)
         assertEquals(Order.FIRST, turnDuel(data, x, y, field, trickRoom = true).order)
         assertEquals(Matchup.WINS, turnDuel(data, x, y, field, trickRoom = true).matchup)
+        // Garchomp 154 against Sneasler 172; Tailwind doubles it to 308.
+        val (g, n) = threatOf(data, garchomp)!! to threatOf(data, sneasler)!!
+        val plain = broughtField(data, g.side, n.side, true)
+        assertEquals(Order.LAST, turnDuel(data, g, n, plain).order)
+        assertEquals(Order.FIRST, turnDuel(data, g, n, plain, tailwind = true).order)
     }
 
-    /** One hit of Close Combat first (85 to 102 of 177): the duel judged from what is left. */
+    /**
+     * Garchomp (HP 185) wins from full HP: Close Combat does 118 to 139, Earthquake knocks Sneasler out. At 40% (74 HP) it falls to
+     * the first Close Combat before it moves. Sneasler at 50% moves first and acts at 50%.
+     */
     @Test fun theJudgeReadsTheStartHpFromTheSide() {
-        val torkoal = slot("torkoal", "drought", Nature.QUIET, Stats(32, 0, 0, 32, 2, 0), "heatwave", item = "charcoal")
-        val (x, y) = threatOf(data, torkoal)!! to threatOf(data, garchomp)!!
+        val (x, y) = threatOf(data, garchomp)!! to threatOf(data, sneasler)!!
         val field = broughtField(data, x.side, y.side, true)
         val full = duelJudge.judge(data, x, y, field)
+        assertEquals(Matchup.WINS to 2, full.matchup to full.theirs!!.turns)
         val hurt = duelJudge.judge(data, x.copy(side = x.side.copy(hpPercent = 40)), y, field)
-        assertTrue((hurt.theirs?.turns ?: 0) <= (full.theirs?.turns ?: 0))
+        assertEquals(Matchup.LOSES to 1, hurt.matchup to hurt.theirs!!.turns)
+        assertEquals(0, hurt.mine!!.hp) // falls first
+        assertEquals(50, duelJudge.judge(data, y.copy(side = y.side.copy(hpPercent = 50)), x, field).mine!!.hp)
+    }
+
+    /**
+     * Garchomp (Atk 200, 154 Speed) outspeeds Camerupt (HP 145, Def 90, 60 Speed). Earthquake: 22 x 100 x 200 / 90 / 50 + 2 = 99,
+     * spread 74, STAB 111, x2 222: 189 to 222, a knockout. Focus Sash holds Camerupt at 1 HP, and its Eruption goes off at 1 HP.
+     */
+    @Test fun aFocusSashSurvivorActsAtOneHp() {
+        val camerupt = slot("camerupt", "magmaarmor", Nature.MODEST, Stats(0, 0, 0, 32, 0, 0), "eruption", item = "focussash")
+        val j = judge(camerupt, garchomp)
+        assertEquals(1, j.bout.mine!!.hp)
+        assertEquals(1, j.mineHp)
+        val (x, y) = threatOf(data, camerupt)!! to threatOf(data, garchomp)!!
+        val atOne = moveHit(data, x.side.copy(hpPercent = 1), "eruption", y.side, broughtField(data, x.side, y.side, true))
+        assertEquals(atOne.damage.max, j.mine!!.damage.max)
+        assertTrue(atOne.damage.max < moveHit(data, x.side, "eruption", y.side, broughtField(data, x.side, y.side, true)).damage.max)
+    }
+
+    /**
+     * Rillaboom (113 Speed) takes Dire Claw, answers with Wood Hammer, then finishes with Grassy Glide (+1 in its Grassy Terrain)
+     * before Sneasler's second Dire Claw. The card names Grassy Glide beside "goes first", never Wood Hammer.
+     */
+    @Test fun aPriorityFinishIsTheMoveNamedAsGoingFirst() {
+        val rillaboom = slot("rillaboom", "grassysurge", Nature.ADAMANT, Stats(24, 32, 0, 0, 2, 8), "grassyglide", "woodhammer", "fakeout", "protect")
+        val j = judge(rillaboom, sneasler)
+        assertEquals(Matchup.WINS, j.bout.matchup)
+        assertEquals(Order.FIRST, j.bout.order)
+        assertEquals("grassyglide", j.bout.mine!!.moveId)
+        val d = damagePart(AnalysisInput(data, emptySet(), listOf(rillaboom), true, null, Foes.Team("Rival", listOf(sneasler)))) {}.duel!!
+        assertTrue(speedSentence(d), speedSentence(d).endsWith("Rillaboom's Grassy Glide still goes first."))
     }
 }
