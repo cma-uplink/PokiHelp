@@ -157,7 +157,7 @@ class TeamEditorViewModelTest {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
-        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
+        val vm = TeamEditorViewModel(data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { _, _ -> Foes.Top(listOf("garchomp"), "Smogon") }, work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined))
         assertNull(vm.analysis.value) // loading
         val first = part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertFalse(first.input.doubles)

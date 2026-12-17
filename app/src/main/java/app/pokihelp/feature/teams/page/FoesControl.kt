@@ -22,6 +22,8 @@ import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.IncomingSheet
 import app.pokihelp.feature.teams.IncomingState
 import app.pokihelp.feature.teams.IncomingTeamViewModel
+import app.pokihelp.core.data.meta.ThreatSettings
+import app.pokihelp.core.data.meta.ThreatSource
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.teams.battleSpecies
@@ -36,11 +38,14 @@ class FoeChoices(
     val onFoes: (Foes.Team?) -> Unit = {}, // null: the top list
     val onPaste: () -> Unit = {},
     val onScan: () -> Unit = {},
+    val threats: ThreatSettings = ThreatSettings(), // the threat-list setting, changed from the Threats tab
+    val onThreatCount: (Int) -> Unit = {},
+    val onThreatSource: (ThreatSource) -> Unit = {},
 )
 
-/** "Top 20 · Smogon, Nov 2026", "Top 20 · Sample", or the team's name. */
+/** "Top 20 · Smogon, Nov 2026", "Top 20 · Tournament teams", "Top 20 · Sample", or the team's name. */
 internal fun foesLabel(foes: Foes): String = when (foes) {
-    is Foes.Top -> "Top ${foes.ids.size} · " + (foes.label?.let { l -> l + foes.usage?.let { ", ${monthText(it.month)}" }.orEmpty() } ?: SAMPLE_LABEL)
+    is Foes.Top -> "Top ${foes.ids.size} · " + if (foes.sets.isNotEmpty()) "Tournament teams" else (foes.label?.let { l -> l + foes.usage?.let { ", ${monthText(it.month)}" }.orEmpty() } ?: SAMPLE_LABEL)
     is Foes.Team -> foes.name
 }
 

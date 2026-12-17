@@ -63,7 +63,7 @@ class HomeViewModelTest {
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
-            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, usage = usage, tournaments = tournaments,
+            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = { d, _ -> threats(d) }, usage = usage, tournaments = tournaments,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )

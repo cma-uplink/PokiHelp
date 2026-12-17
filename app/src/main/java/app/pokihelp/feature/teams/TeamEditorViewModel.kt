@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.ThreatSettings
+import app.pokihelp.core.data.meta.ThreatSource
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
@@ -132,6 +134,17 @@ interface TeamEditorActions {
     fun onRedo() {}
 }
 
+/** Where the threat-list setting is kept. */
+interface ThreatSettingsStore {
+    suspend fun setCount(n: Int)
+    suspend fun setSource(s: ThreatSource)
+}
+
+private object NoThreatSettings : ThreatSettingsStore {
+    override suspend fun setCount(n: Int) {}
+    override suspend fun setSource(s: ThreatSource) {}
+}
+
 /** Where the open tab is remembered, per team id. */
 interface TeamTabMemory {
     suspend fun load(teamId: String): TeamTab?
@@ -157,8 +170,10 @@ class TeamEditorViewModel(
     format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     private val history: TeamHistoryRecorder = NoTeamHistory,
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
-    private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
-    foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads topFoes
+    private val topFoes: (doubles: Boolean, settings: ThreatSettings) -> Foes.Top = { _, _ -> Foes.Top(emptyList()) }, // the threat list for the format and setting
+    foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage, team list or tournament file) re-reads topFoes
+    threatSettings: Flow<ThreatSettings> = flowOf(ThreatSettings()),
+    private val threatStore: ThreatSettingsStore = NoThreatSettings,
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
@@ -187,8 +202,11 @@ class TeamEditorViewModel(
     val analysis: StateFlow<TeamAnalysis?> = runner.run(
         combine(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
-            combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
-                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)).withEdits(edits) }
+            combine(
+                combine(format.catch { emit(BattleFormat.DOUBLES) }, threatSettings.catch { emit(ThreatSettings()) }) { f, s -> f to s },
+                foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits,
+            ) { (f, settings), _, team, edits ->
+                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles, settings)).withEdits(edits) }
             }.flowOn(work), // the sample list may be read from a file
             // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
             brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(work),
@@ -209,6 +227,10 @@ class TeamEditorViewModel(
         foeTeam.value = team
         _pair.update { it.copy(foe = null) }
     }
+
+    /** The threat list's size and source, kept for the whole app (spec 7). */
+    fun onThreatCount(n: Int) { viewModelScope.launch { threatStore.setCount(n) } }
+    fun onThreatSource(s: ThreatSource) { viewModelScope.launch { threatStore.setSource(s) } }
 
     /** [key]: a [app.pokihelp.feature.teams.page.Foe.key]. */
     fun onFoe(key: String) = _pair.update { it.copy(foe = key) }

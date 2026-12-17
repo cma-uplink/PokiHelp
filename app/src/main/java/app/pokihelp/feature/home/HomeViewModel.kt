@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.data.meta.ThreatSettings
 import app.pokihelp.core.data.meta.UsageFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -102,7 +103,8 @@ class HomeSources(
     val battle: Flow<TrackerLoad> = flowOf(TrackerLoad(null)),
     val format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES),
     val brains: Flow<TeamBrain>,
-    val threatIds: (doubles: Boolean) -> List<String>,
+    val threatIds: (doubles: Boolean, settings: ThreatSettings) -> List<String>,
+    val threatSettings: Flow<ThreatSettings> = flowOf(ThreatSettings()),
     val usage: Flow<UsageFile?> = flowOf(null),
     val tournaments: Flow<TournamentFile?> = flowOf(null),
     val matches: Flow<MatchLogState> = flowOf(MatchLogState(emptyList())),
@@ -150,8 +152,8 @@ class HomeViewModel(
     @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
-    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, u ->
-        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d), if (d) u?.doubles else u?.singles)
+    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage, from.threatSettings.catch { emit(ThreatSettings()) }.distinctUntilChanged()) { t, brain, d, u, s ->
+        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d, s), if (d) u?.doubles else u?.singles)
     }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
         val key = listOfNotNull(i.brain, i.doubles, i.threats, i.usage)
         val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }

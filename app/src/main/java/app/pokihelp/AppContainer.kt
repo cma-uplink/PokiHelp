@@ -35,6 +35,7 @@ import app.pokihelp.feature.teams.BackupStores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -98,7 +99,7 @@ class AppContainer(context: Context) {
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
     }
     // Live: tournament teams once real files load, else the sample teams (BrainHub turns a failing flow into no meta teams).
-    val brainHub = BrainHub(collection.state, preferences.format, meta.brainMetaTeams(samples))
+    val brainHub = BrainHub(collection.state, preferences.format, meta.brainMetaTeams(samples), preferences.threatSettings.map { it.count })
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(

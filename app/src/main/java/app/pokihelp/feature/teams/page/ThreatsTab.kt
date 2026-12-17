@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -23,12 +27,15 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.data.meta.ThreatSettings
 import app.pokihelp.feature.teams.Hit
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
@@ -39,8 +46,18 @@ private const val ANSWER_RULE = "An answer beats it one on one. Tap a row for al
 
 /** Each foe with how many of the team beat it and the duel of the one that does best. A row opens Damage for that pair. [updating]: newer rows are on their way. */
 @Composable
-internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow) -> Unit) = PixelCard {
+internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, choices: FoeChoices = FoeChoices(), onOpen: (ThreatRow) -> Unit) = PixelCard {
     val t = MaterialTheme.pokiType
+    var sheet by rememberSaveable { mutableStateOf(false) }
+    // Where the list comes from, and a way to change it; a chosen team has no such list.
+    (part.foes as? Foes.Top)?.header?.let { header ->
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(header, Modifier.weight(1f), style = t.body)
+            PixelButton("Change", { sheet = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.settings, spokenText = "Change the threat list")
+        }
+        DashedDivider()
+    }
+    if (sheet) ThreatListSheet(choices.threats, choices.onThreatCount, choices.onThreatSource) { sheet = false }
     when {
         !part.hasTeam -> Text("Add Pokémon to see how your team handles them.", style = t.body)
         part.rows.isEmpty() -> Text("There is nobody to check against yet. Pick a team above.", style = t.body)

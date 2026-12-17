@@ -14,13 +14,14 @@ object BrainFixtures {
     val data = RealData.data
     val meta: List<MetaTeam> by lazy { SampleRepository { File("src/main/assets/sample/$it").readText() }.metaTeams() }
     val sun get() = meta[0].slots
+    // the hand-worked brain tests were written against 12 scored threats
     private val brains = HashMap<Triple<Boolean, List<OwnedEntry>, Boolean>, DefaultTeamBrain>()
 
     /** A brain; the default ones are shared across tests so the lazy caches warm once. */
     fun brain(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList(), withMeta: Boolean = true): DefaultTeamBrain =
-        synchronized(brains) { brains.getOrPut(Triple(doubles, owned, withMeta)) { DefaultTeamBrain(BrainContext(data, doubles, owned, if (withMeta) meta else emptyList())) } }
+        synchronized(brains) { brains.getOrPut(Triple(doubles, owned, withMeta)) { DefaultTeamBrain(BrainContext(data, doubles, owned, if (withMeta) meta else emptyList(), threatCount = 12)) } }
 
-    fun fresh(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList()) = DefaultTeamBrain(BrainContext(data, doubles, owned, meta))
+    fun fresh(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList()) = DefaultTeamBrain(BrainContext(data, doubles, owned, meta, threatCount = 12))
 
     /** A slot with slot-0 ability, Hardy, no SP unless given. */
     fun mon(id: String, vararg moves: String, item: String? = null, nature: Nature = Nature.HARDY, sp: Stats = Stats.ZERO, ability: String? = null) =

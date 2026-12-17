@@ -35,6 +35,8 @@ sealed interface Foes {
     /** The format's top Pokémon, most used first, each with its most used set from [usage]. [label]: the real usage file's name ("Smogon"), or null for the sample teams. */
     data class Top(
         val ids: List<String>, val label: String? = null, val usage: UsageFormat? = null, override val edits: Map<String, TeamSlot> = emptyMap(),
+        /** Tournament sets by species id; the rest use [usage]. [guessed]: ids whose set had guessed Stat Points. [header]: the Threats tab's words for where the list comes from. */
+        val sets: Map<String, TeamSlot> = emptyMap(), val guessed: Set<String> = emptySet(), val header: String? = null,
     ) : Foes {
         override fun withEdits(edits: Map<String, TeamSlot>) = copy(edits = edits)
     }
@@ -58,7 +60,7 @@ fun foeThreats(data: GameData, foes: Foes): List<Foe> = when (foes) {
 
 /** [id] as a foe of [top], also when the list has no such Pokémon (any more); null when the data doesn't know it. */
 fun topFoe(data: GameData, top: Foes.Top, id: String): Foe? {
-    val (slot, real) = prefillBuild(data, id, top.usage) ?: return null
+    val (slot, real) = top.sets[id]?.let { it to true } ?: prefillBuild(data, id, top.usage) ?: return null
     return foeOf(data, top, id, slot, real)
 }
 

@@ -26,8 +26,5 @@ fun answerLevel(answers: Double): Double = when {
     else -> 1.0
 }
 
-/** How many sample threats are scored (spec 4.3). */
-const val SCORED_THREATS = 12
-
 /** Grade for a full team; null below six members. */
 fun gradeOf(total: Double, filled: Int): Grade? = if (filled < 6) null else Grade.entries.first { total >= it.min }

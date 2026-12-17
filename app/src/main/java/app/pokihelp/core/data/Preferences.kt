@@ -9,6 +9,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.pokihelp.core.data.meta.DEFAULT_THREATS
+import app.pokihelp.core.data.meta.THREAT_COUNTS
+import app.pokihelp.core.data.meta.ThreatSettings
+import app.pokihelp.core.data.meta.ThreatSource
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -56,6 +60,8 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val proModeKey = booleanPreferencesKey("pro_mode")
     private val showdownNameKey = stringPreferencesKey("showdown_name")
     private val teamTabsKey = stringPreferencesKey("team_tabs")
+    private val threatCountKey = stringPreferencesKey("threat_count")
+    private val threatSourceKey = stringPreferencesKey("threat_source")
 
     val format: Flow<BattleFormat> = data.map { p -> enumOr(p[formatKey], BattleFormat.DOUBLES) }
     val themeMode: Flow<ThemeMode> = data.map { p -> enumOr(p[themeKey], ThemeMode.SYSTEM) }
@@ -109,6 +115,13 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
         p[teamTabsKey] = (listOf("$teamId=$tab") + others).take(MAX_TEAM_TABS).joinToString("\n")
     }
 
+    /** Spec 7: Top 10, 20 or 30 from the ladder or tournament teams. */
+    val threatSettings: Flow<ThreatSettings> = data.map { p ->
+        ThreatSettings(p[threatCountKey]?.toIntOrNull()?.takeIf { it in THREAT_COUNTS } ?: DEFAULT_THREATS, enumOr(p[threatSourceKey], ThreatSource.LADDER))
+    }.distinctUntilChanged()
+    suspend fun setThreatCount(n: Int) { if (n in THREAT_COUNTS) edit { it[threatCountKey] = n.toString() } }
+    suspend fun setThreatSource(s: ThreatSource) = edit { it[threatSourceKey] = s.name }
+
     suspend fun clearRecentSearches() = edit { it.remove(recentSearchesKey) }
 
     suspend fun setFormat(v: BattleFormat) = edit { it[formatKey] = v.name }
@@ -147,7 +160,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
 
     /** The settings a backup carries, with the values each may have. */
-    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name })
+    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name },
+        threatCountKey to THREAT_COUNTS.map { it.toString() }, threatSourceKey to ThreatSource.entries.map { it.name },
+    )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
     /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */

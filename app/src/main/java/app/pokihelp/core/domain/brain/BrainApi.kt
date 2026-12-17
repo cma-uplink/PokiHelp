@@ -2,6 +2,7 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
+import app.pokihelp.core.data.meta.DEFAULT_THREATS
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaTeam
@@ -22,6 +23,8 @@ data class BrainContext(
     val doubles: Boolean,
     val owned: List<OwnedEntry>,
     val metaTeams: List<MetaTeam>,
+    /** How many of the sample threats are scored: the player's threat-list setting. */
+    val threatCount: Int = DEFAULT_THREATS,
 )
 
 enum class Tone { GOOD, WARN, BAD, INFO }

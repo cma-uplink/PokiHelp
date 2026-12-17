@@ -38,6 +38,14 @@ class BrainHubTest {
         assertEquals(2, b.context.owned.size)
     }
 
+    @Test fun threatCountReachesTheBrainsContext() = runBlocking {
+        val count = MutableStateFlow(10)
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta), count)
+        assertEquals(10, hub.brains(data).first().context.threatCount)
+        count.value = 30
+        assertEquals(30, hub.brains(data).first().context.threatCount)
+    }
+
     @Test fun ownedChangeGivesANewBrainToACollector() = runBlocking {
         val owned = MutableStateFlow(CollectionState(emptyList()))
         val hub = BrainHub(owned, flowOf(BattleFormat.DOUBLES), flowOf(meta))

@@ -122,7 +122,7 @@ fun HomeScreen(
                     HomeSources(
                         container.teams.teams, container.teamSaver.pending, container.teamHistory.editedAt, container.preferences.recentSpecies,
                         container.preferences.lastCalc, TrackerStore(appContext.trackerDataStore).session, container.preferences.format,
-                        container.brainHub.brains(data), { doubles -> container.meta.threatIds(doubles, data, container.samples) },
+                        container.brainHub.brains(data), { doubles, s -> container.meta.threatList(s, doubles, data, container.samples).ids }, container.preferences.threatSettings,
                         container.meta.usage, container.meta.tournaments, container.matches.state, container.seasons.state, container.teams::update,
                     ),
                 )

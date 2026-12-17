@@ -29,8 +29,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
 
     /** Distinct sample species, first build seen, count then first appearance (spec 4.3). */
     internal val allThreats: List<TeamSlot> by lazy { metaThreats(context.metaTeams).filter { it.speciesId in data.speciesById } }
-    /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
-    internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
+    /** The first [BrainContext.threatCount], as members; their duels decide the Meta threats part. */
+    internal val threats: List<Member> by lazy { allThreats.take(context.threatCount).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
     internal val builds by lazy { BuildAdvisor(data, doubles, threats) }
     internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member) }

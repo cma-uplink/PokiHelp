@@ -37,6 +37,8 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.teams.page.DamageActions
+import app.pokihelp.core.data.meta.ThreatSettings
+import app.pokihelp.core.data.meta.ThreatSource
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
 import app.pokihelp.feature.teams.page.Foes
@@ -53,6 +55,7 @@ import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /** The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here. */
@@ -69,12 +72,17 @@ fun TeamEditorScreen(
                 val meta = container.meta
                 TeamEditorViewModel(
                     data, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
-                    // Real usage ranks once loaded, else the sample order; a broken sample file only leaves the list empty.
-                    topFoes = { doubles ->
+                    // The chosen list (ladder, tournament teams or the sample order); a broken sample file only leaves it empty.
+                    topFoes = { doubles, settings ->
+                        val t = meta.threatList(settings, doubles, data, container.samples)
                         val usage = meta.usage.value
-                        Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
+                        Foes.Top(t.ids, realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles, sets = t.sets, guessed = t.guessed, header = t.header)
                     },
-                    foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    foesRefresh = merge(meta.usage, meta.teamLists, meta.tournaments), threatSettings = container.preferences.threatSettings,
+                    threatStore = object : ThreatSettingsStore {
+                        override suspend fun setCount(n: Int) { container.preferences.setThreatCount(n) }
+                        override suspend fun setSource(s: ThreatSource) { container.preferences.setThreatSource(s) }
+                    }, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
@@ -89,6 +97,7 @@ fun TeamEditorScreen(
     val canRedo by vm.canRedo.collectAsStateWithLifecycle()
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val usage by container.meta.usage.collectAsStateWithLifecycle()
+    val threats by container.preferences.threatSettings.collectAsStateWithLifecycle(ThreatSettings())
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val mostUsed = remember(usage, format, data) { { slot: TeamSlot -> mostUsedFor(slot, usage, format == BattleFormat.DOUBLES, data) } }
     val teamLists by container.meta.teamLists.collectAsStateWithLifecycle()
@@ -136,6 +145,7 @@ fun TeamEditorScreen(
                         saved = saved.filter { it.id != teamId && it.slots.any { s -> s.speciesId != null } }, onFoes = vm::onFoes,
                         onPaste = { scope.launch { importer.handle(clipboardText(clipboard, context), data) } },
                         onScan = { activity?.let { startTeamScan(it, importer.scanned, onMessage) } },
+                        threats = threats, onThreatCount = vm::onThreatCount, onThreatSource = vm::onThreatSource,
                     ),
                     onRemoved = { message, undo ->
                         scope.launch {

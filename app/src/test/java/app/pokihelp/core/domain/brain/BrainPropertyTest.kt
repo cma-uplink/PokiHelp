@@ -63,7 +63,7 @@ class BrainPropertyTest {
         val cpu = java.lang.management.ManagementFactory.getThreadMXBean()
         fun ms(f: () -> Unit): Long { val s = cpu.currentThreadCpuTime; f(); return (cpu.currentThreadCpuTime - s) / 1_000_000 }
         val owned = teamRoster(data).map { OwnedEntry(it.id) }
-        val b = DefaultTeamBrain(BrainContext(data, true, owned, meta))
+        val b = DefaultTeamBrain(BrainContext(data, true, owned, meta, threatCount = 12)) // the 12-threat budget this target was set for
         val pre = ms { b.strongPicks(10); b.ownedPool.forEach { b.member(it.candidate.slot) } }
         // Cold (JIT not warm): generous; the warm limits below hold the spec.
         assertTrue("precompute $pre ms", pre <= 4000)
