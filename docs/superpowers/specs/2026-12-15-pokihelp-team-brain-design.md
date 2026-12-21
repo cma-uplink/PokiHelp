@@ -601,6 +601,8 @@ Clamp to 0..max.
 **Power.** p = clamp((effective BST - 400) / 200, 0, 1) per member. With 2 or more Mega Stone holders only the one with
 the biggest BST gain counts as Mega; the rest count as their base form. Points = max * mean(p). INFO "Average base
 stats 541"; WARN per member with p < 0.25 "Pikachu has low base stats (BST 320)".
+Unspent Stat Points count as missing stats (1 SP is 1 stat point at level 50): the points use p from effective BST minus
+the SP left, with WARN "Garchomp has 66 Stat Points left" for the difference.
 
 **Mega Evolution.** -4 per Mega Stone holder beyond the first: BAD "Only one Pokémon can Mega Evolve per battle:
 Garchompite on Garchomp is wasted".

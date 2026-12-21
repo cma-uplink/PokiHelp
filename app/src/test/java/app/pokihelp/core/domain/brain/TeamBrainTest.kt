@@ -4,7 +4,6 @@ import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.BrainFixtures.brain
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.core.domain.brain.BrainFixtures.fresh
@@ -219,15 +218,7 @@ class TeamBrainTest {
      * card (2 lines) never said so. A verdict below Good now leads with what holds it back.
      */
     @Test fun aMetaCheckBelowGoodLeadsWithWhatHoldsItBack() {
-        val team = listOf(
-            mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", item = "sitrusberry", nature = Nature.ADAMANT, ability = "intimidate"),
-            mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect", item = "choicescarf", nature = Nature.JOLLY, ability = "roughskin"),
-            mon("kingambit", "kowtowcleave", "suckerpunch", "ironhead", "protect", item = "blackglasses", nature = Nature.ADAMANT, ability = "defiant"),
-            mon("talonflame", "bravebird", "tailwind", "willowisp", "protect", nature = Nature.JOLLY, ability = "galewings"),
-            mon("pelipper", "hurricane", "weatherball", "tailwind", "protect", item = "focussash", nature = Nature.BOLD, ability = "drizzle"),
-            mon("archaludon", "electroshot", "flashcannon", "dracometeor", "bodypress", item = "assaultvest", nature = Nature.MODEST, ability = "stamina"),
-        )
-        val m = b.metaCheck(team)
+        val m = b.metaCheck(BrainFixtures.reviewTeam1)
         val held = m.filter { it.verdict != MatchVerdict.GOOD }
         assertTrue(held.isNotEmpty())
         held.forEach { assertTrue(it.reasons.map { r -> r.text }.toString(), it.reasons.first().tone != Tone.GOOD) }
