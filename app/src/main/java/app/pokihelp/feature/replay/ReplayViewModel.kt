@@ -10,6 +10,7 @@ import app.pokihelp.core.domain.pro.BattleEngines
 import app.pokihelp.core.domain.replay.ReplayReview
 import app.pokihelp.core.domain.replay.TheirSet
 import app.pokihelp.core.domain.replay.parseReplay
+import app.pokihelp.core.domain.replay.replayBareId
 import app.pokihelp.core.domain.replay.replayIdOf
 import app.pokihelp.core.domain.replay.replayMatchRecord
 import app.pokihelp.core.domain.replay.theirSets
@@ -95,7 +96,7 @@ class ReplayViewModel(
                 PasteFetch.Failed -> ReplayState.Problem(NO_NETWORK, retry = true)
                 is PasteFetch.Text -> {
                     val name = showdownName()
-                    val side = withContext(work) { parseReplay(f.text, data) }?.takeIf { it.id == id }?.players?.let { sideOf(name, it) }
+                    val side = withContext(work) { parseReplay(f.text, data) }?.takeIf { it.id == replayBareId(id) }?.players?.let { sideOf(name, it) }
                     json = f.text
                     ready(side, null) ?: ReplayState.Problem(NOT_FOUND)
                 }
@@ -116,7 +117,7 @@ class ReplayViewModel(
 
     private suspend fun ready(side: Int?, team: Team?): ReplayState.Ready? {
         val text = json ?: return null
-        val id = lastId
+        val id = lastId?.let(::replayBareId) // the JSON never carries a private replay's password
         val u = withContext(work) { parseReplay(text, data)?.doubles }?.let { usage(it) }
         return withContext(work) {
             val review = parseReplay(text, data, side)?.takeIf { it.id == id } ?: return@withContext null

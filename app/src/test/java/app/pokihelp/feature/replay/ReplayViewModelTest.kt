@@ -62,6 +62,16 @@ class ReplayViewModelTest {
         assertEquals(ReplayState.Problem(NOT_FOUND), junk.state.value)
     }
 
+    @Test fun aPrivateReplayLinkReadsTheJsonThatCarriesTheBareId() {
+        // Showdown keeps the password apart from the id: the JSON for "<id>-<password>pw" says "id": "<id>".
+        val v = vm()
+        v.read("$link-abc123pw")
+        assertEquals("gen9championsvgc2026regmd-1000000001-abc123pw", fetched.last()) // the password goes into the fetch
+        assertEquals("gen9championsvgc2026regmd-1000000001", (v.state.value as ReplayState.Ready).review.id)
+        val other = vm(); other.read("replay.pokemonshowdown.com/gen9ou-5-abc123pw") // a JSON for another id
+        assertEquals(ReplayState.Problem(NOT_FOUND), other.state.value)
+    }
+
     @Test fun theShowdownNamePicksTheSideAndSetsFollowIt() {
         val v = vm(name = " ALICE ")
         v.read(link)

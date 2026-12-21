@@ -14,4 +14,7 @@ fun replayIdOf(text: String): String? = text.split(Regex("\\s+")).firstNotNullOf
     id.takeIf { ID.matches(it) }
 }
 
+/** [id] without a private replay's -{password}pw suffix: the id Showdown's JSON carries, which keeps the password apart. */
+fun replayBareId(id: String): String = id.replace(Regex("-[a-z0-9]+pw$"), "")
+
 fun replayJsonUrl(id: String): String = "https://replay.pokemonshowdown.com/$id.json"
