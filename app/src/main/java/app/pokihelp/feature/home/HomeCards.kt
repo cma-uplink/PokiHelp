@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -117,7 +121,9 @@ import app.pokihelp.feature.teams.brainui.GradeView
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
@@ -166,6 +172,17 @@ fun teamSubline(team: HomeTeam, glance: TeamGlance?): String {
 }
 
 /**
+ * How tall the team pager is: the page shown ([heights] by page, in px), and mid swipe a blend of it and the page it moves
+ * toward ([offset] as PagerState.currentPageOffsetFraction). A page not measured yet, or taller than the pager, uses [measured].
+ */
+internal fun teamPagerHeight(heights: Map<Int, Int>, page: Int, offset: Float, measured: Int): Int {
+    fun of(i: Int) = heights[i]?.coerceAtMost(measured) ?: measured
+    if (offset == 0f) return of(page)
+    val other = if (offset > 0f) page + 1 else page - 1
+    return (of(page) + (of(other) - of(page)) * abs(offset)).roundToInt()
+}
+
+/**
  * Your team: one card per page, edited last first, at most [MAX_HOME_TEAMS], then a page with the rest. A page is as
  * tall as its lines; going from one to two eases the height (at once under reduced motion).
  */
@@ -179,10 +196,19 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
     val reduced = rememberReducedMotion()
     fun go(page: Int) = scope.launch { if (reduced) pager.scrollToPage(page) else pager.animateScrollToPage(page) }
     val fling = if (reduced) PagerDefaults.flingBehavior(pager, snapAnimationSpec = snap()) else PagerDefaults.flingBehavior(pager)
+    // The pager alone is as tall as the tallest page it lays out, which left a gap under shorter cards. Each page reports its
+    // own height (with the slab room below it) and the pager is cut to the one shown, blending the two mid swipe.
+    val heights = remember { mutableStateMapOf<Int, Int>() }
+    val slabRoom = 6.dp
     HorizontalPager(
-        pager, if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2)),
+        pager,
+        (if (reduced) Modifier else Modifier.animateContentSize(tween(PokiMotion.reducedCrossfadeMs * 2))).clipToBounds().layout { m, c ->
+            val p = m.measure(c)
+            val h = teamPagerHeight(heights, pager.currentPage, pager.currentPageOffsetFraction, p.height).coerceAtLeast(c.minHeight)
+            layout(p.width, h) { p.placeRelative(0, 0) }
+        },
         // The bottom room is for the card's slab, which the easing would clip.
-        contentPadding = PaddingValues(start = pad, end = pad, bottom = 6.dp), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
+        contentPadding = PaddingValues(start = pad, end = pad, bottom = slabRoom), verticalAlignment = Alignment.Top, pageSpacing = pad + 6.dp, flingBehavior = fling, // clear of the next card's slab
         key = { i -> shown.getOrNull(i)?.id ?: "all" },
     ) { i ->
         val pips: @Composable () -> Unit = { if (count > 1) Pips(i, count) { go((i + 1) % count) } }
@@ -191,8 +217,11 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
             CustomAccessibilityAction("Previous team") { go(i - 1); true }.takeIf { i > 0 },
         )
         val team = shown.getOrNull(i)
-        if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
-        else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
+        val slabPx = with(LocalDensity.current) { slabRoom.roundToPx() }
+        Box(Modifier.onSizeChanged { heights[i] = it.height + slabPx }) {
+            if (team == null) AllTeamsCard(rest, teams.size, paging, onOpen, count, pips)
+            else YourTeamCard(team, glances[team], teamCardSpoken(team, i, count, glances[team]), paging, onOpen, count, pips)
+        }
     }
 }
 
