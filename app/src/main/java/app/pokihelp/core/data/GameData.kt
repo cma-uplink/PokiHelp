@@ -8,7 +8,18 @@ import kotlinx.serialization.json.Json
 
 val GameJson = Json { ignoreUnknownKeys = true }
 
-fun parseGameData(text: String): GameData = GameJson.decodeFromString(GameData.serializer(), text)
+fun parseGameData(text: String): GameData = GameJson.decodeFromString(GameData.serializer(), text).let { d ->
+    d.copy(
+        moves = d.moves.map { it.copy(desc = withPokemonAccent(it.desc)) },
+        abilities = d.abilities.map { it.copy(desc = withPokemonAccent(it.desc)) },
+        items = d.items.map { it.copy(desc = withPokemonAccent(it.desc)) },
+    )
+}
+
+private val POKEMON_WORD = Regex("\\bPokemon\\b")
+
+/** Showdown's descriptions write "Pokemon"; the app says "Pokémon". Text only: ids and names stay as the data has them. */
+internal fun withPokemonAccent(text: String): String = if ("Pokemon" in text) POKEMON_WORD.replace(text, "Pokémon") else text
 
 @Serializable
 data class GameData(
