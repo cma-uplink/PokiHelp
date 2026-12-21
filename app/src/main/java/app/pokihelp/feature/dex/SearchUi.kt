@@ -50,6 +50,8 @@ import app.pokihelp.core.domain.SearchStat
 import app.pokihelp.core.domain.label
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.ui.LocalAppContainer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -235,14 +237,40 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
     )
 }
 
+/** How many names the move and ability sheets list before anything is typed. */
+private const val START_COUNT = 8
+
+/** Ability (or move) ids most used across [f], most first; empty without real usage. */
+fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> = f?.let { if (abilities) it.abilityUsage else it.moveUsage }.orEmpty().map { it.id }
+
+/**
+ * What a name sheet lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
+ * Ids in [skip] (filters on already) are left out.
+ */
+internal fun nameFilterStart(options: List<Pair<String, String>>, popular: List<String>, skip: Set<String>, n: Int = START_COUNT): List<Pair<String, String>> {
+    val byId = options.toMap()
+    val used = popular.mapNotNull { id -> byId[id]?.let { id to it } }
+    return (used.ifEmpty { options.sortedBy { it.second } }).filter { it.first !in skip }.take(n)
+}
+
+/** The current format's most used abilities or moves (see [popularIds]); empty until read and without real usage. */
+@Composable
+fun rememberPopularIds(abilities: Boolean): List<String> {
+    val container = LocalAppContainer.current
+    val file by container.meta.usage.collectAsStateWithLifecycle()
+    val format by container.preferences.format.collectAsStateWithLifecycle(null)
+    return remember(file, format, abilities) { format?.let { popularIds(realUsage(file, it == BattleFormat.DOUBLES), abilities) }.orEmpty() }
+}
+
 /**
  * A move or ability filter: a search box (focused on open) and the best 6 matches; a tap adds "[key]:id". [options] are id to name.
+ * Before anything is typed it lists the [popular] ones (most used first), or the first few A to Z without usage.
  * [on]: the filters of this kind set now, listed first with Remove ([onRemove], [onClear] for all).
  */
 @Composable
 fun NameFilterSheet(
     title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit,
-    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {},
+    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {}, popular: List<String> = emptyList(),
 ) =
     FilterSheet(title, onDismiss) {
         OnNow(on, onRemove, onClear)
@@ -251,7 +279,11 @@ fun NameFilterSheet(
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         PixelSearchBar(query, { query = it }, placeholder, onClear = { query = "" }, focusRequester = focus)
         val q = normalizeForSearch(query)
-        val matches = remember(q, options) { if (q.isEmpty()) emptyList() else rankByName(options, q, 6) { it.second } }
+        val skip = remember(on) { on.mapNotNullTo(HashSet()) { (it as? QueryFilter.Learns)?.move?.id ?: (it as? QueryFilter.HasAbility)?.ability?.id } }
+        val matches = remember(q, options, popular, skip) { if (q.isEmpty()) nameFilterStart(options, popular, skip) else rankByName(options, q, 6) { it.second } }
+        if (q.isEmpty() && matches.isNotEmpty()) {
+            Text(if (popular.any { id -> options.any { it.first == id } }) "Most used" else "A to Z", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (q.isNotEmpty() && matches.isEmpty()) Text("No match. Check the spelling.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         matches.forEach { (id, name) ->
             Row(

@@ -4,6 +4,7 @@ import app.pokihelp.TestData
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
+import app.pokihelp.core.data.meta.OverallShare
 import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.domain.SearchStat
 import org.junit.Assert.assertEquals
@@ -69,5 +70,19 @@ class DexPagesTest {
         assertEquals(SearchStat.SPE, emptyStatRange(f("spe>100 spe<101")))
         assertNull(emptyStatRange(f("spe>=80 spe<=120 atk>=100")))
         assertNull(emptyStatRange(f("spe=100")))
+    }
+
+    @Test fun `name filter sheet starts with the most used, then A to Z without usage`() {
+        val options = listOf("protect" to "Protect", "absorb" to "Absorb", "fakeout" to "Fake Out", "acid" to "Acid", "tailwind" to "Tailwind")
+        // Unknown ids in the usage list are skipped; what is on already is not offered again.
+        assertEquals(listOf("fakeout", "tailwind"), nameFilterStart(options, listOf("fakeout", "missingmove", "protect", "tailwind"), skip = setOf("protect"), n = 2).map { it.first })
+        assertEquals(listOf("absorb", "acid", "fakeout"), nameFilterStart(options, emptyList(), skip = emptySet(), n = 3).map { it.first })
+    }
+
+    @Test fun `name filter sheet ranks abilities and moves by the format's overall usage`() {
+        val f = format().copy(abilityUsage = listOf(OverallShare("intimidate", 0.3)), moveUsage = listOf(OverallShare("protect", 2.0), OverallShare("fakeout", 0.5)))
+        assertEquals(listOf("intimidate"), popularIds(f, abilities = true))
+        assertEquals(listOf("protect", "fakeout"), popularIds(f, abilities = false))
+        assertEquals(emptyList<String>(), popularIds(null, abilities = true))
     }
 }

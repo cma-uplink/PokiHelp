@@ -341,11 +341,11 @@ fun DexContent(
         FilterKind.STAT -> StatFilterSheet(onAddFilter, { sheet = null }, filters.filter(FilterGroup.STAT::has), onRemoveFilter, clearGroup(FilterGroup.STAT))
         FilterKind.MOVE -> NameFilterSheet(
             "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter, { sheet = null },
-            filters.filter(FilterGroup.MOVE::has), onRemoveFilter, clearGroup(FilterGroup.MOVE),
+            filters.filter(FilterGroup.MOVE::has), onRemoveFilter, clearGroup(FilterGroup.MOVE), rememberPopularIds(abilities = false),
         )
         FilterKind.ABILITY -> NameFilterSheet(
             "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter, { sheet = null },
-            filters.filter(FilterGroup.ABILITY::has), onRemoveFilter, clearGroup(FilterGroup.ABILITY),
+            filters.filter(FilterGroup.ABILITY::has), onRemoveFilter, clearGroup(FilterGroup.ABILITY), rememberPopularIds(abilities = true),
         )
         null -> Unit
     }
