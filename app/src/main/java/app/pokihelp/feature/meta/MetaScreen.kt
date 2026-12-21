@@ -213,17 +213,18 @@ private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, 
         item(key = "compare") { Body(listOfNotNull(compareMonth(f)?.let { "$it." }, compareNote(f)).joinToString(" ").ifEmpty { "Only one month of numbers so far." }, Capped) }
         if (m.isEmpty) item(key = "flat") { Body("No big changes since last month.", Capped) }
         else {
-            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen)
-            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen)
-            moverCard("new", "New this month", m.new, top, rowPlan, onOpen)
+            // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
+            moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen, showRank = false)
+            moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen, showRank = false)
+            moverCard("new", "New this month", m.new, top, rowPlan, onOpen, showRank = true)
         }
     }
 }
 
-private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit) = item(key = key) {
+private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit, showRank: Boolean) = item(key = key) {
     SectionCard(title, Capped) {
         if (rows.isEmpty()) Body("None this month.")
-        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }) }
+        rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }, showRank = showRank) }
     }
 }
 
