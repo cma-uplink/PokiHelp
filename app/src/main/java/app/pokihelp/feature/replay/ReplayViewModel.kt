@@ -21,11 +21,12 @@ import app.pokihelp.feature.teams.PasteFetch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -77,8 +78,9 @@ class ReplayViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReplayState>(ReplayState.Idle)
     val state: StateFlow<ReplayState> = _state.asStateFlow()
-    private val _messages = MutableSharedFlow<ReplayMessage>(extraBufferCapacity = 4)
-    val messages: SharedFlow<ReplayMessage> = _messages
+    // A Channel, not a SharedFlow: "Saved" sent while the screen is rebuilt (rotation) waits for it instead of being lost.
+    private val _messages = Channel<ReplayMessage>(Channel.BUFFERED)
+    val messages: Flow<ReplayMessage> = _messages.receiveAsFlow()
     private var job: Job? = null
     private var lastId: String? = null
     private var json: String? = null
@@ -86,9 +88,10 @@ class ReplayViewModel(
 
     /** Reads the replay in [text] (a link); a text without one is refused without any network call. */
     fun read(text: String) {
+        // Stop the read still loading first, even for a text without a link, so its replay never shows up over the newer state.
+        job?.cancel()
         val id = replayIdOf(text) ?: run { _state.value = ReplayState.Problem(NOT_A_LINK); return }
         lastId = id
-        job?.cancel()
         job = viewModelScope.launch {
             _state.value = ReplayState.Loading
             _state.value = when (val f = fetch(id)) {
@@ -135,7 +138,7 @@ class ReplayViewModel(
             try {
                 val record = replayMatchRecord(ready.review, newId(), ready.team)
                     ?: run {
-                        _messages.tryEmit(ReplayMessage(if (ready.review.mySide == null) "Pick your side first." else "This replay has no result to log."))
+                        _messages.trySend(ReplayMessage(if (ready.review.mySide == null) "Pick your side first." else "This replay has no result to log."))
                         return@launch
                     }
                 var logged: String? = null
@@ -147,7 +150,7 @@ class ReplayViewModel(
                     full = logged == null && capOutcome(list, kept, record) != CapOutcome.FITS // adding would silently drop a match
                     if (logged != null || full) list else listOf(record) + list
                 }
-                _messages.tryEmit(when {
+                _messages.trySend(when {
                     !ok -> ReplayMessage("Couldn't save to the match log.")
                     full -> ReplayMessage("Your match log is full. Delete a match first, then save this one.")
                     logged != null -> ReplayMessage("Already in your match log.", logged)

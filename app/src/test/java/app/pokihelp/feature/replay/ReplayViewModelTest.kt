@@ -8,6 +8,7 @@ import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
 import app.pokihelp.core.domain.pro.ProFixtures
 import app.pokihelp.feature.teams.PasteFetch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -18,7 +19,9 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -103,6 +106,32 @@ class ReplayViewModelTest {
         failing.saveToLog()
         assertEquals("Couldn't save to the match log.", failed.last().text)
         job.cancel(); job2.cancel()
+    }
+
+    @Test fun theSavedMessageWaitsForTheScreenThatComesBackAfterARotation() = runBlocking {
+        val v = vm()
+        v.read(link)
+        v.saveToLog() // nobody collects: the screen is being rebuilt
+        assertEquals(ReplayMessage("Saved to your match log.", "new-id", openNow = true), withTimeout(5_000) { v.messages.first() })
+    }
+
+    @Test fun anOlderReadStillLoadingNeverOverwritesANewerOne() {
+        val replies = ArrayDeque(listOf(CompletableDeferred<PasteFetch>(), CompletableDeferred()))
+        val gates = replies.toList()
+        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { ProFixtures.usage }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        v.read("replay.pokemonshowdown.com/gen9ou-5")
+        v.read(link)
+        gates[1].complete(PasteFetch.Text(json))
+        gates[0].complete(PasteFetch.NotFound)
+        assertTrue(v.state.value is ReplayState.Ready)
+        // A text without a link stops the read still loading, so its replay doesn't show up over the message.
+        val gate = CompletableDeferred<PasteFetch>()
+        val w = ReplayViewModel(RealData.data, { gate.await() }, { ProFixtures.usage }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        w.read(link)
+        assertEquals(ReplayState.Loading, w.state.value)
+        w.read("no link here")
+        gate.complete(PasteFetch.Text(json))
+        assertEquals(ReplayState.Problem(NOT_A_LINK), w.state.value)
     }
 
     @Test fun aFullLogRefusesTheReplayInsteadOfDroppingTheOldestMatch() = runBlocking {
