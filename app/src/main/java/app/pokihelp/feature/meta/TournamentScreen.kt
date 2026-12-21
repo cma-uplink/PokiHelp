@@ -117,7 +117,7 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
             if (r == SnackbarResult.ActionPerformed) m.openTeamId?.let(onOpenTeam)
         }
     }
-    var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // placing of the team whose Showdown text is open
+    var sheet by rememberSaveable { mutableStateOf<Int?>(null) } // index in teams of the team whose Showdown text is open (placings can tie)
     val f = file
     val t = f?.tournaments?.firstOrNull { it.id == id }
     if (f == null || t == null) {
@@ -132,18 +132,18 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
             // The Stat Points note is said once at the top when it holds for every team, else on the teams it is about.
             val allGuessed = teams.all { it.spGuessed }
             item(key = "header") { TournamentTop(t, f.label, f.source, allGuessed, hiddenTeamsNote(t.teams.size - teams.size), Capped) }
-            items(teams.chunked(perRow), key = { row -> "t-" + row.first().placing }) { row ->
+            items(teamRows(teams, perRow), key = { row -> row.key }) { row ->
                 Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    row.forEach { team ->
-                        TeamCard(t, team, data, megaTypes, team.spGuessed && !allGuessed, !writing, { vm.onCopy(t, team) }, { sheet = team.placing }, onOpenPokemon, Modifier.weight(1f))
+                    row.teams.forEach { (i, team) ->
+                        TeamCard(t, team, data, megaTypes, team.spGuessed && !allGuessed, !writing, { vm.onCopy(t, team) }, { sheet = i }, onOpenPokemon, Modifier.weight(1f))
                     }
-                    if (row.size < perRow) Spacer(Modifier.weight(1f))
+                    if (row.teams.size < perRow) Spacer(Modifier.weight(1f))
                 }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
     }
-    sheet?.let { placing -> teams.firstOrNull { it.placing == placing }?.let { ShowdownSheet(t, it, data) { sheet = null } } }
+    sheet?.let { i -> teams.getOrNull(i)?.let { ShowdownSheet(t, it, data) { sheet = null } } }
 }
 
 @Composable

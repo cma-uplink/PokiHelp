@@ -151,6 +151,13 @@ fun usableTourTeam(team: TourTeam, data: GameData): Boolean =
 /** The teams of [t] that [usableTourTeam] accepts, by placing; the card says how many were left out. */
 fun shownTeams(t: Tournament, data: GameData): List<TourTeam> = t.teams.filter { usableTourTeam(it, data) }.sortedBy { it.placing }
 
+/** One row of team cards on the tournament page, with its list key; each team keeps its place in the shown list. */
+class TeamRow(val key: String, val teams: List<IndexedValue<TourTeam>>)
+
+/** Keyed by position, not placing: placings can tie (two teams out in the same round), and a repeated key crashes the list. */
+fun teamRows(teams: List<TourTeam>, perRow: Int): List<TeamRow> =
+    teams.withIndex().chunked(perRow).map { row -> TeamRow("t-${row.first().index}", row) }
+
 /** "1 team isn't shown: it uses Pokémon, items or moves this app's data doesn't have yet." */
 fun hiddenTeamsNote(hidden: Int): String? = when (hidden) {
     0 -> null

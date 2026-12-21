@@ -125,6 +125,17 @@ class MetaLogicTest {
         assertEquals("Copy 1st place team from Cup t to My teams", copySpoken(tour, tour.teams[1]))
     }
 
+    @Test fun tiedPlacingsStillGetUniqueRowKeys() {
+        // Placings can tie (two teams out in the same round); a duplicate LazyColumn key would crash the page.
+        val teams = listOf(TourTeam(1, 7, 0, 0, emptyList()), TourTeam(2, 6, 1, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(3, 5, 2, 0, emptyList()), TourTeam(5, 4, 3, 0, emptyList()))
+        for (perRow in 1..2) {
+            val rows = teamRows(teams, perRow)
+            assertEquals(rows.size, rows.map { it.key }.toSet().size)
+            assertEquals(teams, rows.flatMap { r -> r.teams.map { it.value } }) // every team once, in order
+        }
+        assertEquals(listOf(0, 1, 2, 3, 4), teamRows(teams, 1).flatMap { r -> r.teams.map { it.index } })
+    }
+
     @Test fun trendWordsAreNotCappedButTheMoversCardsAre() {
         val risers = (1..12).map { mon("r$it", it, 0.30, prevUsage = 0.30 - 0.006 - it * 0.001) }
         val ids = data.species.take(12).map { it.id }
