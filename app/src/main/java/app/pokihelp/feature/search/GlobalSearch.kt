@@ -1,9 +1,12 @@
 package app.pokihelp.feature.search
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.data.Ability
+import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
+import app.pokihelp.core.domain.search
 import app.pokihelp.feature.pro.icon
 import app.pokihelp.feature.pro.proHubSections
 import app.pokihelp.feature.teams.TeamListItem
@@ -28,3 +31,17 @@ fun matchTools(query: String, tools: List<SearchTool>, limit: Int = 5): List<Sea
 /** Saved teams whose name matches [query], best first. */
 fun matchTeams(query: String, teams: List<TeamListItem>, limit: Int = 5): List<TeamListItem> =
     normalizeForSearch(query).let { q -> if (q.isEmpty()) emptyList() else rankByName(teams, q, limit) { it.name } }
+
+/** The search that lists the Pokémon that can have [ability] (the Dex's "Has an ability" filter). */
+fun abilityQuery(ability: Ability): String = "ability:${ability.id}"
+
+/**
+ * An ability typed in full ("intimidate") among [abilities] (the search's ability results) and how many Dex Pokémon can have it,
+ * so search can offer those Pokémon. Null for half a name or an ability no Pokémon has.
+ */
+fun abilityShortcut(query: String, abilities: List<Ability>, data: GameData): Pair<Ability, Int>? {
+    val q = normalizeForSearch(query)
+    if (q.isEmpty()) return null
+    val ability = abilities.firstOrNull { normalizeForSearch(it.name) == q } ?: return null
+    return search(abilityQuery(ability), data).speciesTotal.takeIf { it > 0 }?.let { ability to it }
+}

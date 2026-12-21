@@ -94,6 +94,8 @@ import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.rememberRecentSearches
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
+import app.pokihelp.feature.search.abilityQuery
+import app.pokihelp.feature.search.abilityShortcut
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.TeamListItem
@@ -277,6 +279,7 @@ private fun LazyListScope.search(
     if (r != null) searchGroups(
         r, h, { id -> used { onOpen(Routes.pokemon(id)) } },
         onOpenDex = { used { onOpenDexSearch(state.query) } },
+        query = state.query, data = data, onQuery = onQuery,
     ) { route -> used { onOpen(route) } }
 }
 
@@ -304,7 +307,8 @@ internal fun speciesCountLabel(r: SearchResults): String =
 
 @OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
-    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit, onOpen: (String) -> Unit,
+    r: SearchResults, h: Modifier, onOpenPokemon: (String) -> Unit, onOpenDex: () -> Unit,
+    query: String, data: GameData, onQuery: (String) -> Unit, onOpen: (String) -> Unit,
 ) {
     if (r.species.isNotEmpty()) item {
         SectionCard(speciesCountLabel(r), h) {
@@ -344,6 +348,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
     if (r.abilities.isNotEmpty()) item {
         SectionCard("Abilities · ${r.abilities.size}", h) {
             r.abilities.forEach { a -> NamedDescRow(a.name, a.desc) { onOpen(Routes.ability(a.id)) } }
+            // An ability typed in full also offers its Pokémon, listed here with the filter chip and "Open in Dex".
+            remember(r, query, data) { abilityShortcut(query, r.abilities, data) }?.let { (a, n) ->
+                ResultRow({ onQuery(abilityQuery(a)) }) {
+                    PixelIcon(PixelIcons.chevronRight, null)
+                    Text("Pokémon with ${a.name} · $n", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         }
     }
     if (r.items.isNotEmpty()) item {
