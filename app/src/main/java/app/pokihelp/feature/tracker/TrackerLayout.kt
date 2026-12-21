@@ -83,8 +83,8 @@ private val TILES_FROM = 360.dp
 /** Small phones, and large text on any phone: two tiles side by side would wrap every line there. */
 internal fun battleAsList(content: Dp, fontScale: Float): Boolean = content < TILES_FROM * fontScale
 
-/** More than two tiles or matchups share a row only when each gets this much (tablets). */
-private val WIDE_CELL = 150.dp
+/** More than two tiles or matchups share a row only when each gets this much (tablets). 154 = the old 150 plus the 4dp the card padding grew by, so a tile keeps its width. */
+private val WIDE_CELL = 154.dp
 
 /** Tiles or matchups per row, of [count]: all of them on a tablet, else two. */
 internal fun tileColumns(content: Dp, count: Int, gap: Dp, fontScale: Float): Int =
