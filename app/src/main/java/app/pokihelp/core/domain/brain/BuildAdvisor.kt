@@ -92,12 +92,30 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         return Proposal(built, picks, abilityReasons, natureReasons, spReasons, target)
     }
 
-    /** Greedy: four picks, each re-scored against the picks so far; at least 2 attacks (1 for a support). */
-    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean): List<Pick> {
+    /**
+     * [slot] with the move places in [places] filled around the moves it keeps, by the same greedy picks as [propose]: an owned
+     * build that lost a move it can't learn gets a fourth move again. Its other choices stay as they are.
+     */
+    fun fillMoves(slot: TeamSlot, places: List<Int>, others: List<Member> = emptyList()): TeamSlot {
+        if (places.isEmpty()) return slot
+        val species = data.speciesById.getValue(slot.speciesId!!)
+        val form = battleSpecies(data, slot)!!
+        val kept = slot.moves.mapNotNull { it?.let(data.movesById::get) }
+        val needs = needs(others)
+        val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
+        val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept).drop(kept.size).map { it.move.id }
+        val moves = slot.moves.toMutableList()
+        places.zip(added).forEach { (i, id) -> moves[i] = id }
+        return slot.copy(moves = moves)
+    }
+
+    /** Greedy: four picks, each re-scored against the picks so far; at least 2 attacks (1 for a support). [start]: moves already chosen. */
+    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList()): List<Pick> {
         val picks = ArrayList<Pick>(4)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
-        repeat(4) {
+        start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower) }
+        repeat(4 - picks.size) {
             val support = (form.baseStats.atk < 90 && form.baseStats.spa < 90) || picks.any { it.move.id in REDIRECT_MOVES || it.move.id == "trickroom" }
             val mustAttack = (if (support) 1 else 2) - picks.count { it.move.isAttack() } >= 4 - picks.size
             val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) }

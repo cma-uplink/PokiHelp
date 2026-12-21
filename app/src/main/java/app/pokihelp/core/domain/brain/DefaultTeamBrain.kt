@@ -4,6 +4,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.sample.metaThreats
 import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.teams.inWords
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
 
@@ -66,14 +67,21 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         return slot
     }
 
-    /** Owned variants (each cleaned owned build, or a proposed build when it has none), collection order by species id. */
+    /**
+     * Owned variants (each cleaned owned build, or a proposed build when it has none), collection order by species id. A move
+     * cleaning dropped is replaced, so a suggestion never comes with fewer moves than the build had.
+     */
     internal val ownedPool: List<PoolEntry> by lazy {
         context.owned.sortedBy { it.speciesId }.flatMap { e ->
             val species = data.speciesById[e.speciesId]?.takeIf { it.id in rosterIds } ?: return@flatMap emptyList()
             if (e.builds.isEmpty()) listOf(PoolEntry(Candidate(proposed(species), true, BuildSource.PROPOSED), emptyList()))
             else e.builds.map { b ->
-                val (slot, notes) = cleanBuild(data, b.slot.copy(speciesId = species.id))
-                PoolEntry(Candidate(slot, true, BuildSource.OWNED_BUILD, b.label.ifBlank { null }), notes)
+                val raw = b.slot.copy(speciesId = species.id)
+                val (clean, notes) = cleanBuild(data, raw)
+                val slot = builds.fillMoves(clean, clean.moves.indices.filter { clean.moves[it] == null && raw.moves[it] != null })
+                val added = slot.moves.filterIndexed { i, m -> m != clean.moves[i] }.mapNotNull { it?.let(data.movesById::get)?.name }
+                val filled = if (added.isEmpty()) emptyList() else listOf(Reason("fill:moves", "Added ${inWords(added)} in ${if (added.size == 1) "its place" else "their places"}"))
+                PoolEntry(Candidate(slot, true, BuildSource.OWNED_BUILD, b.label.ifBlank { null }), notes + filled)
             }
         }
     }

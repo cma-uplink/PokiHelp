@@ -242,6 +242,18 @@ class TeamBrainTest {
         assertTrue(keep.slots.any { it.speciesId == "sinistcha" } && keep.slots.none { it.speciesId == "garchomp" })
     }
 
+    /** Review: Best 6 gave an owned Incineroar only Fake Out, Flare Blitz and Parting Shot: Knock Off was dropped as not learnable, and nothing took its place. */
+    @Test fun bestSixFillsTheMoveAnOwnedBuildLostToCleaning() {
+        val build = mon("incineroar", "fakeout", "flareblitz", "knockoff", "partingshot", item = "sitrusberry", ability = "intimidate")
+        val best = fresh(owned = listOf(OwnedEntry("incineroar", listOf(OwnedBuild("b", "", build))))).bestSix(BestSixOptions(mustInclude = setOf("incineroar")))
+        val pick = best.members.single { it.candidate.speciesId == "incineroar" }
+        val moves = pick.candidate.slot.moves
+        assertEquals(listOf("fakeout", "flareblitz", "partingshot"), moves.filterIndexed { i, _ -> i != 2 })
+        val added = moves[2]
+        assertTrue("$moves", added != null && added != "knockoff" && added in data.speciesById.getValue("incineroar").learnset)
+        assertTrue(pick.candidate.slot == best.slots[pick.slotIndex])
+    }
+
     @Test fun bestSixFillsFromAllPokemonWhenFewAreOwned() {
         val best = BrainFixtures.fresh(owned = listOf(OwnedEntry("incineroar"), OwnedEntry("garchomp"))).bestSix()
         assertEquals(4, best.notOwnedCount)

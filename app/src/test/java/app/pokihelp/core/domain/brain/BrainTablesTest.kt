@@ -81,11 +81,11 @@ class BrainTablesTest {
         assertTrue(notes.any { it.text == "Skipped Ice Beam: not learnable in this data" })
         assertTrue(notes.all { it.tone == Tone.INFO })
         assertEquals(5, notes.size)
-        // The brain's owned pool uses the cleaned build and keeps the notes.
+        // The brain's owned pool uses the cleaned build and keeps the notes; the two moves cleaning dropped get a replacement.
         val b = BrainFixtures.fresh(owned = listOf(OwnedEntry("garchomp", listOf(OwnedBuild("b", "Odd", dirty)))))
         val e = b.ownedPool.single()
-        assertEquals(slot, e.candidate.slot)
-        assertEquals(notes, e.notes)
+        assertEquals(slot.copy(moves = listOf("earthquake", "outrage", "rockslide", null)), e.candidate.slot)
+        assertEquals(notes + Reason("fill:moves", "Added Outrage and Rock Slide in their places"), e.notes)
         assertEquals("Odd", e.candidate.buildLabel)
     }
 }
