@@ -97,7 +97,7 @@ class CollectionViewModelsTest {
     @Test fun bulkAddSavesTheTicks() = runBlocking<Unit> {
         val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
-        val vm = BulkAddViewModel(data, store) { 9L }.tracked()
+        val vm = BulkAddViewModel(data, store, SavedStateHandle()) { 9L }.tracked()
         withTimeout(5_000) { vm.ticked.first { it != null } }
         assertTrue(vm.roster.none { it.isUpcoming || it.isMega })
         vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar"))
@@ -106,6 +106,20 @@ class CollectionViewModelsTest {
         withTimeout(5_000) { done.await() } // the callback comes after the write, not with it
         withTimeout(5_000) { store.state.first { "pelipper" in it.ids } }
         assertEquals(listOf(OwnedEntry("incineroar", addedAt = 9), OwnedEntry("pelipper", addedAt = 9)), store.state.first().entries)
+    }
+
+    @Test fun bulkAddTicksSurviveProcessDeath() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(OwnedEntry("garchomp", addedAt = 1)) }
+        val handle = SavedStateHandle()
+        val vm = BulkAddViewModel(data, store, handle).tracked()
+        withTimeout(5_000) { vm.ticked.first { it != null } }
+        vm.toggle("garchomp"); vm.tickAll(listOf("pelipper", "incineroar")); vm.clearAll(listOf("incineroar"))
+        // Android kills the app in the background: a new view model gets only what the handle saved.
+        val restored = BulkAddViewModel(data, store, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).tracked()
+        assertEquals(setOf("pelipper"), withTimeout(5_000) { restored.ticked.first { it != null } })
+        // Nothing ticked yet: the collection as it is now.
+        assertEquals(setOf("garchomp"), withTimeout(5_000) { BulkAddViewModel(data, store, SavedStateHandle()).tracked().ticked.first { it != null } })
     }
 
     @Test fun newBuildIsWrittenOnItsFirstChangeOnly() = runBlocking<Unit> {

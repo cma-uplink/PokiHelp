@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -75,7 +76,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val container = LocalAppContainer.current
     val vm: BulkAddViewModel = viewModel(
         key = "bulkadd-${data.dataVersion}",
-        factory = viewModelFactory { initializer { BulkAddViewModel(data, container.collection) } },
+        factory = viewModelFactory { initializer { BulkAddViewModel(data, container.collection, createSavedStateHandle()) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val ticked by vm.ticked.collectAsStateWithLifecycle()
