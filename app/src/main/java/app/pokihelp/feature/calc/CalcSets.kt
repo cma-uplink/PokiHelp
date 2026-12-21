@@ -2,6 +2,7 @@ package app.pokihelp.feature.calc
 
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
+import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
@@ -19,6 +20,7 @@ import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTeamForm
 import app.pokihelp.feature.teams.legalSp
+import app.pokihelp.feature.teams.threatSide
 import java.util.Locale
 
 /**
@@ -43,6 +45,16 @@ fun calcSideFromSlot(data: GameData, slot: TeamSlot, base: Side? = null): Side? 
 /** B1: the most used real set for [side]'s Pokémon in [format], on top of [side]; null when the format has no entry for it. */
 fun metaSet(data: GameData, format: UsageFormat, side: Side): Side? =
     TopSetMemo.get(data, format, side.speciesId)?.let { calcSideFromSlot(data, it, side) }
+
+/**
+ * [side] as a newly picked [species]: its meta set in [format] when there is one, else the counter finder's plain build (spec
+ * ruling 16: +nature, 32 SP in the better attack and Speed, no item; a Mega holds its stone). The old Pokémon's item, nature
+ * and SP never carry over: they were chosen for it. Status and HP stay, as on any species change.
+ */
+fun newSpeciesSide(data: GameData, side: Side, species: Species, format: UsageFormat?): Side {
+    val blank = withSpecies(side, species, data)
+    return format?.let { metaSet(data, it, blank) } ?: threatSide(data, species).let { blank.copy(nature = it.nature, sp = it.sp, item = it.item) }
+}
 
 /** buildState asks for both sides' top sets on every slider tick; each species' set is worked out once per format and data. */
 private object TopSetMemo {

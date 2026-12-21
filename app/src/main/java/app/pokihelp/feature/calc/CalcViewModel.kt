@@ -163,7 +163,12 @@ class CalcViewModel(
     override fun onSpecies(side: CalcSide, id: String) {
         val species = data.speciesById[id] ?: return
         if (side == CalcSide.ATTACKER && species !in attackers) return
-        editSide(side) { withSpecies(it, species, data) }
+        // Its meta set, as the Meta set button fills it: the old build (Life Orb, its SP) would make the result meaningless.
+        edit { i ->
+            val format = if (i.field.doubles) usage?.doubles else usage?.singles
+            if (side == CalcSide.ATTACKER) i.copy(attacker = newSpeciesSide(data, i.attacker, species, format))
+            else i.copy(defender = newSpeciesSide(data, i.defender, species, format))
+        }
         edit { withSetter(it, data, side) }
     }
 

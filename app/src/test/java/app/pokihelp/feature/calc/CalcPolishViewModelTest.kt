@@ -14,7 +14,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import app.pokihelp.core.data.Stats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -67,6 +69,40 @@ class CalcPolishViewModelTest {
         runCurrent()
         assertTrue(messages.last(), messages.last().startsWith("Ditto has no attack"))
         job.cancel()
+    }
+
+    /** Review: Kingambit took Garchomp's Life Orb with 0 SP and Hardy. A new Pokémon brings its meta set, on both sides. */
+    @Test fun aNewPokemonBringsItsMetaSetNotTheOldItem() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        assertEquals("lifeorb", vm.state.value!!.inputs.attacker.item)
+        vm.onSpecies(CalcSide.ATTACKER, "kingambit")
+        val s = vm.state.value!!
+        assertEquals("kingambit", s.inputs.attacker.speciesId)
+        assertEquals(s.meta!!.attacker, s.inputs.attacker) // the meta set as the Meta set button would fill it
+        assertEquals("chopleberry", s.inputs.attacker.item) // its most used item, not Garchomp's Life Orb
+        assertNotEquals(Stats.ZERO, s.inputs.attacker.sp)
+        vm.onSpecies(CalcSide.DEFENDER, "kingambit")
+        assertEquals(vm.state.value!!.meta!!.defender, vm.state.value!!.inputs.defender)
+    }
+
+    /** With no meta set the old build is still dropped: no carried item, and the counter finder's plain build (spec ruling 16). */
+    @Test fun aNewPokemonWithoutAMetaSetGetsAPlainBuild() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val inUsage = usage.doubles!!.pokemon.mapTo(HashSet()) { it.id }
+        val rare = attackerRoster(data, calcRoster(data)).first { !it.isMega && it.id !in inUsage }
+        vm.onSpecies(CalcSide.ATTACKER, rare.id)
+        val a = vm.state.value!!.inputs.attacker
+        assertEquals(rare.id, a.speciesId)
+        assertNull(a.item)
+        val plain = app.pokihelp.feature.teams.threatSide(data, rare)
+        assertEquals(plain.nature, a.nature)
+        assertEquals(plain.sp, a.sp)
+        vm.onSpecies(CalcSide.DEFENDER, rare.id) // Incineroar's Sitrus Berry stays behind too
+        assertNull(vm.state.value!!.inputs.defender.item)
+        vm.onSpecies(CalcSide.ATTACKER, "garchompmega") // a Mega still holds its stone
+        assertEquals("garchompite", vm.state.value!!.inputs.attacker.item)
     }
 
     @Test fun partnersCanBeAddedAndRemoved() = runTest(dispatcher) {
