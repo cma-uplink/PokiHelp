@@ -393,7 +393,8 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private fun switchValue(c: Cand, land: (FoeAction) -> Double, v: Value) {
         val m = c.me
         val k: MyMon = ctx.view.bench[c.bench]
-        val side = mySide(data, k) ?: return
+        // Coming in, its Intimidate goes off before their attacks land on it (the calc checks that Intimidate is its ability).
+        val side = mySide(data, k)?.copy(intimidate = true) ?: return
         val entry = koChance(attacksOn(m.pos, side, land) { _, _ -> 1.0 }, k.hp, k.maxHp, k.slot.item == "sitrusberry" && !k.itemGone)
         // Takes half or less from each foe's best move.
         val worst = foes.map { f -> f.moves.maxOfOrNull { mv -> f.sets.sumOf { s -> val d = ctx.theirs(s, mv, side); s.p * expected(dist(d)) * 100.0 / d.defenderHp } } ?: 0.0 }

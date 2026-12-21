@@ -11,9 +11,12 @@ import app.pokihelp.core.domain.damage.Weather
 data class SetGuess(val formId: String, val item: String?, val ability: String, val nature: Nature, val sp: Stats, val synthetic: Boolean)
 data class Weighted<T>(val value: T, val p: Double)
 
-/** Speed conditions on the opposing Pokémon at the moment of an observation. */
+/**
+ * Speed conditions on the opposing Pokémon at the moment of an observation. [intimidated]: Intimidate drops it took since it came
+ * in (each one is Atk -1 unless its ability blocks or turns it, see intimidateBoosts).
+ */
 data class TheirSpeedState(val stage: Int = 0, val tailwind: Boolean = false, val paralyzed: Boolean = false,
-                           val itemGone: Boolean = false, val hpPercent: Double = 100.0, val mega: Boolean = false)
+                           val itemGone: Boolean = false, val hpPercent: Double = 100.0, val mega: Boolean = false, val intimidated: Int = 0)
 data class FieldState(
     val doubles: Boolean, val weather: Weather = Weather.NONE, val terrain: Terrain = Terrain.NONE,
     val trickRoom: Boolean = false, val myTailwind: Boolean = false, val theirTailwind: Boolean = false,
@@ -22,10 +25,11 @@ data class FieldState(
 )
 
 /** My Pokémon exactly as built; [stage] is its Speed stage, [hp] its current HP (we see our own numbers).
- *  [itemGone]: its held item was used up or taken (Sitrus eaten, Sash broken, Knocked Off). */
+ *  [itemGone]: its held item was used up or taken (Sitrus eaten, Sash broken, Knocked Off).
+ *  [intimidated]: their Intimidate drops it took since it came in (as [TheirSpeedState.intimidated]). */
 data class MyMon(val slot: TeamSlot, val mega: Boolean, val hp: Int, val maxHp: Int, val speedStage: Int = 0,
                  val paralyzed: Boolean = false, val atkStage: Int = 0, val firstTurnOut: Boolean = false, val protectedLastTurn: Boolean = false,
-                 val itemGone: Boolean = false)
+                 val itemGone: Boolean = false, val intimidated: Int = 0)
 
 sealed interface Observation {
     data class MoveSeen(val moveId: String) : Observation

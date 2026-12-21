@@ -83,7 +83,7 @@ class BattleContext(val data: GameData, val view: BattleView) {
         val form = formOf(data, w.value, mega = true) ?: return null
         val maxHp = statsAt50(form.baseStats, w.value.sp, w.value.nature, data.rules.maxSpPerStat).hp
         return FoeSet(
-            w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone), maxHp,
+            w.value, w.p / sum, w.p, form, theirSide(data, w.value, form, t.hpPercent, t.state.itemGone, t.state.intimidated), maxHp,
             ceil(t.hpPercent * maxHp / 100.0).toInt().coerceIn(1, maxHp), w.value.item == "sitrusberry" && !t.state.itemGone,
             theirSpeed(data, w.value, t.state, field, mega = true),
         )

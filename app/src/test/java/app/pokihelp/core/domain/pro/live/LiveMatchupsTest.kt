@@ -73,6 +73,21 @@ class LiveMatchupsTest {
         assertEquals(1 to 1, h.fewestHits to h.mostHits)
     }
 
+    @Test fun intimidateCountsOnlyAsTheDropsTheTrackerLogged() {
+        val chomp = belief("garchomp", "earthquake", sets = listOf(Weighted(set("garchomp", "roughskin"), 1.0)))
+        fun vs(me: MyMon, intimidated: Int) =
+            engine.matchups(BattleView(listOf(me), listOf(TheirMon("garchomp", chomp, 100.0, TheirSpeedState(intimidated = intimidated))), emptyList(), singles, 2)).single()
+        val roar = my(slot("incineroar", "intimidate", null, Nature.CAREFUL, Stats(32, 0, 0, 0, 32, 0), "flareblitz"))
+        val blaze = my(roar.slot.copy(ability = "blaze"))
+        // Intimidate is a drop on the foes out when it came in, not a shield on its user: a foe that missed it hits at full Attack.
+        assertEquals(one(blaze, chomp).theirBest!!.likelyMax, vs(roar, 0).theirBest!!.likelyMax, 1e-9)
+        // A dropped foe hits every one of mine for less, not just the Intimidate user.
+        assertTrue(vs(blaze, 1).theirBest!!.likelyMax < vs(blaze, 0).theirBest!!.likelyMax)
+        assertTrue(vs(blaze, 2).theirBest!!.likelyMax < vs(blaze, 1).theirBest!!.likelyMax)
+        // Mine took their Intimidate: its own attack is lower.
+        assertTrue(vs(blaze.copy(intimidated = 1), 0).myBest!!.likelyMax < vs(blaze, 0).myBest!!.likelyMax)
+    }
+
     // ---- I3: which sets a number stands for ----
 
     /** Nine slow sets and one fast: the fast one is outside the top 8. */

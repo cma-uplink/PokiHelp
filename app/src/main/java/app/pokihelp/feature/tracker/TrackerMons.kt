@@ -134,8 +134,12 @@ private fun itemOf(data: GameData, st: TrackerState, r: Ref): ItemRead? {
 
 private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
 
+// Intimidate drops are counted for it (the calcs apply them through its ability), so the Attack stepper needn't repeat them.
 private fun stagesText(m: MonNow): String? =
-    listOfNotNull("Speed ${signed(m.spe)}".takeIf { m.spe != 0 }, "Attack ${signed(m.atk)}".takeIf { m.atk != 0 }).joinToString(" · ").ifEmpty { null }
+    listOfNotNull(
+        "Speed ${signed(m.spe)}".takeIf { m.spe != 0 }, "Attack ${signed(m.atk)}".takeIf { m.atk != 0 },
+        (if (m.intimidated > 1) "Intimidated ×${m.intimidated}" else "Intimidated").takeIf { m.intimidated > 0 },
+    ).joinToString(" · ").ifEmpty { null }
 
 /** The widest of [texts] on one line, in dp. */
 @Composable

@@ -13,17 +13,20 @@ import app.pokihelp.core.domain.pro.Observation
 import app.pokihelp.core.domain.pro.PROTECT_MOVES
 import app.pokihelp.core.domain.pro.SPEED_DROP_MOVES
 import app.pokihelp.core.domain.pro.TheirSpeedState
+import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.teams.slotStats
 
 /**
  * A Pokémon right now in the current game. [hp]: mine in HP, theirs in percent ([maxHp] 100). [stint]: moves since it came in.
  * [firstActTurn]: the first turn it can act after coming in (Fake Out works only then). [manualFrom]: its HP before an HP edit made
- * this turn, so a hit logged after the edit still reads the damage.
+ * this turn, so a hit logged after the edit still reads the damage. [intimidated]: Intimidate drops it took since it came in;
+ * [intimidateUsed]: its own Intimidate already went off this time in.
  */
 data class MonNow(
     val hp: Int, val maxHp: Int, val status: Status = Status.NONE, val spe: Int = 0, val atk: Int = 0, val megaForm: String? = null,
     val itemGone: Boolean = false, val position: Int? = null, val moved: Boolean = false, val stint: Set<String> = emptySet(),
     val lastMove: String? = null, val lastMoveTurn: Int = 0, val firstActTurn: Int = 0, val manualFrom: Int? = null,
+    val intimidated: Int = 0, val intimidateUsed: Boolean = false,
 ) {
     val fainted: Boolean get() = hp <= 0
     val active: Boolean get() = position != null && !fainted
@@ -70,11 +73,12 @@ fun firstTurnOut(m: MonNow, turn: Int) = turn <= m.firstActTurn
 fun myMonOf(slot: TeamSlot, m: MonNow, turn: Int) = MyMon(
     slot, mega = m.megaForm != null, hp = m.hp, maxHp = m.maxHp, speedStage = m.spe, paralyzed = m.status == Status.PARALYSIS,
     atkStage = m.atk, firstTurnOut = firstTurnOut(m, turn), protectedLastTurn = m.lastMove in PROTECT_MOVES && m.lastMoveTurn == turn - 1, itemGone = m.itemGone,
+    intimidated = m.intimidated,
 )
 
 fun theirStateOf(m: MonNow, field: FieldState) = TheirSpeedState(
     stage = m.spe, tailwind = field.theirTailwind, paralyzed = m.status == Status.PARALYSIS, itemGone = m.itemGone,
-    hpPercent = m.hp.toDouble(), mega = m.megaForm != null,
+    hpPercent = m.hp.toDouble(), mega = m.megaForm != null, intimidated = m.intimidated,
 )
 
 /** Field effects a move sets for its user's side (the tracker turns them on so the user doesn't have to). */
@@ -166,13 +170,40 @@ private class Replay(val s: TrackerSession, val data: GameData) {
         fun set(r: Ref, f: (MonNow) -> MonNow) { mon(r)?.let { side(r.mine)[r.index] = f(it) } }
         fun leads() = g.oppLeads.ifEmpty { appeared.take(positions(s.doubles)) }
 
-        fun enter(r: Ref, position: Int) {
+        /** [intimidate] false: the leads, who all come in before any Intimidate goes off (see [play]). */
+        fun enter(r: Ref, position: Int, intimidate: Boolean = true) {
             val list = side(r.mine)
             for (i in list.indices) if (list[i].position == position || i == r.index) list[i] = list[i].copy(position = null)
             // Switching in is the turn, and a replacement for a faint comes in at the end of it: either way it first acts next turn.
             val acts = if (openSlots.remove(r.mine to position)) turn else turn + 1
-            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, firstActTurn = acts, manualFrom = null) }
+            // Stages, Intimidate drops included, go when it leaves: it starts fresh each time in.
+            set(r) { it.copy(position = position, moved = false, stint = emptySet(), spe = 0, atk = 0, firstActTurn = acts, manualFrom = null, intimidated = 0, intimidateUsed = false) }
             if (!r.mine) appeared += r.index
+            if (intimidate) intimidate(r)
+        }
+
+        /** Its ability as far as we know: mine as built (a Mega's own), theirs once revealed or from its Mega. */
+        fun knownAbility(r: Ref): String? {
+            val m = mon(r) ?: return null
+            m.megaForm?.let { return data.speciesById[it]?.abilities?.slot0 }
+            if (!r.mine) return facts[r.index].ability
+            val slot = s.slots[r.index]
+            return slot.ability ?: slot.speciesId?.let(data.speciesById::get)?.let(::defaultAbility)
+        }
+
+        /**
+         * [r] came in with Intimidate: every foe out takes a drop (what it does is up to the foe's ability, in the calc), once per
+         * entry. A known Mirror Armor sends it back to [r].
+         */
+        fun intimidate(r: Ref) {
+            val m = mon(r) ?: return
+            if (!m.active || m.intimidateUsed || knownAbility(r) != "intimidate") return
+            set(r) { it.copy(intimidateUsed = true) }
+            val foes = side(!r.mine)
+            for (i in foes.indices) if (foes[i].active) {
+                val hit = Ref(!r.mine, i).let { t -> if (knownAbility(t) == "mirrorarmor") r else t }
+                set(hit) { it.copy(intimidated = (it.intimidated + 1).coerceAtMost(6)) }
+            }
         }
 
         fun activeField(t: Int) = field.filter { (k, e) -> k.turns - (t - e.setTurn) > 0 }
@@ -195,8 +226,11 @@ private class Replay(val s: TrackerSession, val data: GameData) {
 
         fun play() {
             openSlotsNow() // the leads act on turn 1
-            g.myLeads.forEachIndexed { p, i -> if (i in mine.indices) enter(Ref(true, i), p) }
-            g.oppLeads.forEachIndexed { p, j -> if (j in theirs.indices) enter(Ref(false, j), p) }
+            g.myLeads.forEachIndexed { p, i -> if (i in mine.indices) enter(Ref(true, i), p, intimidate = false) }
+            g.oppLeads.forEachIndexed { p, j -> if (j in theirs.indices) enter(Ref(false, j), p, intimidate = false) }
+            // All leads are out before their abilities go off.
+            g.myLeads.forEach { i -> if (i in mine.indices) intimidate(Ref(true, i)) }
+            g.oppLeads.forEach { j -> if (j in theirs.indices) intimidate(Ref(false, j)) }
             g.turns.forEachIndexed { ti, events ->
                 turn = ti + 1
                 openSlotsNow()
@@ -217,7 +251,11 @@ private class Replay(val s: TrackerSession, val data: GameData) {
                     if (!e.ref.mine && e.seen && mon(e.ref) != null) seeItem(e.ref.index, e.itemId)
                     if (e.gone) set(e.ref) { it.copy(itemGone = true) }
                 }
-                is LoggedEvent.Ability -> if (!e.ref.mine && mon(e.ref) != null) seeAbility(e.ref.index, e.abilityId)
+                is LoggedEvent.Ability -> if (!e.ref.mine && mon(e.ref) != null) {
+                    seeAbility(e.ref.index, e.abilityId)
+                    // Their Intimidate is shown as it comes in: logged before it moved, it went off on this entry.
+                    if (mon(e.ref)?.stint?.isEmpty() == true) intimidate(e.ref)
+                }
                 is LoggedEvent.Mega -> if (mon(e.ref) != null) {
                     set(e.ref) { it.copy(megaForm = e.formId) }
                     if (!e.ref.mine) {

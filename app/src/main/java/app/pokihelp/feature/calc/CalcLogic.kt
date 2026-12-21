@@ -82,6 +82,7 @@ data class Side(
     // The battle tracker's stage is Attack only (Intimidate): [boost] then changes only moves that attack with Atk, never
     // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
     val atkOnly: Boolean = false,
+    val intimidated: Int = 0,        // battle tracker: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -313,7 +314,8 @@ fun attackerBattler(
     val boosts = HashMap<Stat, Int>()
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
     if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
-    if (opponentIntimidate) {
+    // The tracker's drops already taken count like the defender's Intimidate, each through the attacker's ability.
+    repeat((if (opponentIntimidate) 1 else 0) + side.intimidated.coerceAtLeast(0)) {
         intimidateBoosts(abilityOf(side, data.speciesById.getValue(side.speciesId))).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
     }
     return battlerOf(data, side, speed).copy(

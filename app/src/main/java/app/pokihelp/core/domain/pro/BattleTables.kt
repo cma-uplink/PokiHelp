@@ -101,20 +101,26 @@ private fun percentOf(hpPercent: Double): Int = ceil(hpPercent).toInt().coerceIn
 
 /**
  * Their set as a calc side: the item only when the calc can hold it (a Mega holds its stone), its ability, no Intimidate of its
- * own (my [MyMon.atkStage] already counts any drop it caused). [itemGone]: its item was used up or knocked off.
+ * own (my [MyMon.intimidated] already counts any drop it caused). [itemGone]: its item was used up or knocked off.
+ * [intimidated]: my Intimidate drops it took since it came in; the set's own ability decides what each one does.
  */
-fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double, itemGone: Boolean = false): Side = Side(
+fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double, itemGone: Boolean = false, intimidated: Int = 0): Side = Side(
     speciesId = form.id, nature = set.nature, sp = set.sp,
     // A Mega's stone can't be lost; any other item is gone once used up or knocked off.
     item = if (form.isMega) form.megaItem else set.item?.takeIf { !itemGone && it in data.itemsById && it !in stonesOf(data) }, moveId = null,
-    ability = abilityAs(set, form)?.takeIf { it in data.abilitiesById }, hpPercent = percentOf(hpPercent),
+    ability = abilityAs(set, form)?.takeIf { it in data.abilitiesById }, hpPercent = percentOf(hpPercent), intimidated = intimidated,
 )
 
-/** My Pokémon as a calc side, exactly as built; its Intimidate (if any) lowers their attacks, as the calc does. */
+/**
+ * My Pokémon as a calc side, exactly as built. Its Intimidate is not a standing flag here: it went off when it came in, and the
+ * foes it hit carry the drop ([TheirSpeedState.intimidated]). The drops it took itself are [MyMon.intimidated].
+ */
 fun mySide(data: GameData, mine: MyMon): Side? {
     val form = myForm(data, mine) ?: return null
     val hp = if (mine.maxHp > 0) mine.hp * 100.0 / mine.maxHp else 100.0
-    val side = memberSide(data, mine.slot, form).copy(boost = mine.atkStage.coerceIn(-6, 6), atkOnly = true, hpPercent = percentOf(hp))
+    val side = memberSide(data, mine.slot, form).copy(
+        boost = mine.atkStage.coerceIn(-6, 6), atkOnly = true, hpPercent = percentOf(hp), intimidate = false, intimidated = mine.intimidated,
+    )
     return if (mine.itemGone && !form.isMega) side.copy(item = null) else side
 }
 

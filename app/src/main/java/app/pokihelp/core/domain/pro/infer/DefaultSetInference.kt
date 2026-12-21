@@ -214,7 +214,7 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
         val move = mine.move ?: return 1.0
         val form = formOf(data, s, o.state.mega) ?: return 1.0
         val def = mine.side ?: return 1.0
-        val atk = theirSide(data, s, form, o.state.hpPercent, o.state.itemGone)
+        val atk = theirSide(data, s, form, o.state.hpPercent, o.state.itemGone, o.state.intimidated)
         val field = mine.field!!
         val r = rolls(atk, attackKey(atk, form, move.id), move, def, def, field) ?: return 1.0
         // defender.hp is the HP before the hit (BattleApi). A loss of all of it (or more, if a caller passed the HP after the
