@@ -63,10 +63,12 @@ class DataRepository(
         val last = lastCheckFile.takeIf { it.exists() }?.readText()?.toLongOrNull() ?: 0L
         if (!force && now() - last in 0 until CHECK_INTERVAL_MS) return UpdateResult.SKIPPED_RECENT
         dir.mkdirs()
-        lastCheckFile.writeText(now().toString())
 
+        // The interval only starts once the server gave a usable answer: an offline start (or a broken file) must not
+        // hold the next check back 6 hours, so the next launch tries again.
         val text = fetcher.fetch(url) ?: return UpdateResult.FAILED
         val fresh = parseValid(text) ?: return UpdateResult.FAILED
+        lastCheckFile.writeText(now().toString())
         val current = _data.value ?: load()
         if (fresh.dataVersion <= current.dataVersion) return UpdateResult.UP_TO_DATE
 
