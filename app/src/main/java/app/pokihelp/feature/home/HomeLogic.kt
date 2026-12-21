@@ -114,8 +114,16 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
     return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${it.name}", it.name), Routes.pokemon(it.id), it) }
 }
 
-/** The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any. */
-data class MetaNow(val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String)
+/**
+ * The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any.
+ * [moversTitle] says what the movers are (they are not the most used); [regulationNote] when their usage is from another regulation than the app's.
+ */
+data class MetaNow(
+    val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String,
+    val moversTitle: String? = null, val regulationNote: String? = null,
+)
+
+const val MOVERS_TITLE = "Biggest movers since last month"
 
 /** Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. */
 fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaNow? {
@@ -126,7 +134,7 @@ fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, dou
     val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
     if (movers.isEmpty() && winner == null) return null
     val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
-    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty())
+    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote)
     else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label)
 }
 

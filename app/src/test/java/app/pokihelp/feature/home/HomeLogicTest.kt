@@ -170,6 +170,17 @@ class HomeLogicTest {
 
     @Test fun noMetaDataNoCard() = assertNull(metaNow(data, null, null, true))
 
+    @Test fun theMoversSayWhatTheyAreAndWhenTheUsageIsAnotherRegulation() {
+        val now = metaNow(data, usage, null, true)!!
+        assertEquals("Biggest movers since last month", now.moversTitle)
+        assertNull(now.regulationNote) // the usage is the app's regulation
+        val older = MetaFixtures.usageFile(doubles = usage.doubles!!.copy(regulation = "Reg M-C"))
+        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", metaNow(data, older, null, true)!!.regulationNote)
+        // Only the winner shown: no movers, so nothing to label or warn about.
+        val tours = MetaFixtures.tournamentFile(tournaments = listOf(MetaFixtures.tournament("t", 64, teams = listOf(MetaFixtures.team(1, "garchomp")))))
+        assertNull(metaNow(data, null, tours, true)!!.regulationNote)
+    }
+
     // --- My season
 
     private val today = LocalDate.parse("2026-12-15")

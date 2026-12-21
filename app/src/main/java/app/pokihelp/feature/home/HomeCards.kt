@@ -114,6 +114,7 @@ import app.pokihelp.feature.meta.TourTeamRow
 import app.pokihelp.feature.meta.UsageRowItem
 import app.pokihelp.feature.meta.UsageRowPlan
 import app.pokihelp.feature.meta.usageRowStyle
+import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.feature.teams.StatusTone
@@ -451,6 +452,9 @@ fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () ->
 /** The month's three biggest movers, then the newest tournament's winning team with a copy button. */
 @Composable
 fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier) {
+    // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
+    meta.moversTitle?.takeIf { meta.movers.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
+    meta.regulationNote?.takeIf { meta.movers.isNotEmpty() }?.let { HonestyNote(it) }
     if (meta.movers.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
         val style = usageRowStyle(maxWidth.value, LocalDensity.current.fontScale)
         val top = meta.movers.maxOf { it.mon.usage }
