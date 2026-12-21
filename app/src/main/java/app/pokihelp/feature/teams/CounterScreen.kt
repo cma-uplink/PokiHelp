@@ -529,7 +529,10 @@ private fun ColumnScope.BuildSource(state: CounterUiState) {
     }
 }
 
-/** The species' own abilities as chips with their usage share; a Mega's ability is fixed, so it is shown as text. */
+/** [ids] most used first, so a 0.1% pick never leads; abilities with no share follow in slot order (sortedBy is stable). */
+internal fun abilitiesByUse(ids: List<String>, shares: Map<String, Double>): List<String> = ids.sortedByDescending { shares[it] ?: -1.0 }
+
+/** The species' own abilities as chips with their usage share, most used first; a Mega's ability is fixed, so it is shown as text. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot, onPick: (String) -> Unit) {
@@ -545,7 +548,7 @@ private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot
     }
     val species = build.speciesId?.let(data.speciesById::get) ?: return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        abilityIds(species).forEach { id ->
+        abilitiesByUse(abilityIds(species), state.abilityShares).forEach { id ->
             val name = data.abilitiesById[id]?.name ?: id
             PixelFilterChip(state.abilityShares[id]?.let { "$name ${shareText(it)}" } ?: name, build.ability == id, { onPick(id) })
         }

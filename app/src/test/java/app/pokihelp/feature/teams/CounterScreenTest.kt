@@ -189,6 +189,12 @@ class CounterScreenTest {
         assertEquals("Survives Earthquake 60.0–60.0% · 2HKO", takenVerdict(hurt))
     }
 
+    /** Review: the ability chips came in slot order, so a 0.1% ability led; most used first, unused ones after in slot order. */
+    @Test fun abilityChipsGoMostUsedFirst() {
+        assertEquals(listOf("b", "c", "a", "d"), abilitiesByUse(listOf("a", "b", "c", "d"), mapOf("a" to 0.001, "b" to 0.7, "c" to 0.3)))
+        assertEquals(listOf("a", "b"), abilitiesByUse(listOf("a", "b"), emptyMap()))
+    }
+
     @Test fun aNearlyCertainKoReadsAsCertain() {
         val eq = data.movesById.getValue("earthquake")
         val h = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 240 }, 200, 1.0))), KoResult(1, 1.0 - 1e-12), 1)
