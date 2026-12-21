@@ -178,6 +178,10 @@ internal fun PokemonSheetContent(
             if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; picker = Picker.MOVE })
             else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
         }
+        // The Summary's own check, so a move it can't learn is flagged here too, where it gets changed.
+        val rosterIds = remember(state.roster) { state.roster.mapTo(HashSet()) { it.id } }
+        val moveBreaks = remember(data, rosterIds, state.team.slots, index) { data?.let { breaksIn(it, rosterIds, state.team.slots, index, SheetField.MOVES) }.orEmpty() }
+        moveBreaks.forEach { NoteRow(it) }
         MostUsedChips("moves", used?.first?.moves?.take(most * 2)?.map { (m, p) ->
             val at = slot.moves.indexOf(m.id)
             Option(m.name, p, at >= 0) {

@@ -96,6 +96,18 @@ class SummaryPartTest {
         }
     }
 
+    /** Review: the Summary said "Incineroar can't learn Knock Off." while the Pokémon sheet, where the move is changed, said nothing. */
+    @Test fun theSheetGetsTheSummarysMoveBreaksForItsSlot() {
+        val ids = pageInput().rosterIds
+        val knockOff = handTeamWith(1) { it.copy(moves = listOf("fakeout", "flareblitz", "knockoff", "partingshot")) }
+        assertTrue("Incineroar can't learn Knock Off." in leftToDo(data, ids, knockOff).filter { it.broken }.map { it.label })
+        assertEquals(listOf("Incineroar can't learn Knock Off."), breaksIn(data, ids, knockOff, 1, SheetField.MOVES))
+        assertEquals(emptyList<String>(), breaksIn(data, ids, knockOff, 0, SheetField.MOVES))
+        assertEquals(emptyList<String>(), breaksIn(data, ids, knockOff, 1, SheetField.ITEM))
+        // No moves yet is an open choice, not a break, as in the Summary.
+        assertEquals(emptyList<String>(), breaksIn(data, ids, handTeamWith(1) { it.copy(moves = List(4) { null }) }, 1, SheetField.MOVES))
+    }
+
     @Test fun leftToDoListsEveryOpenChoiceWithItsField() {
         assertEquals(emptyList<Todo>(), leftToDo(data, pageInput().rosterIds, handTeam))
         val open = summaryPart(pageInput(listOf(TeamSlot("venusaur")))) {}.todo
