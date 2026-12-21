@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 
 /** chip/onChip/rim are shared across themes; tint/onTint/accent are per theme. */
 data class TypeColor(val chip: Color, val onChip: Color, val rim: Color, val tint: Color, val onTint: Color, val accent: Color)
@@ -62,5 +63,9 @@ private val DarkTypes = PokiTypeColors(mapOf(
 ))
 
 fun pokiTypeColors(dark: Boolean): PokiTypeColors = if (dark) DarkTypes else LightTypes
+
+/** Sprite frame fill: the light tint, or in night the type colour at 25% over the raised surface so the frame stays lighter than its card. */
+fun spriteFrameFill(type: String, dark: Boolean): Color =
+    if (dark) LightTypes[type].chip.copy(alpha = 0.25f).compositeOver(PokiDarkColors.surfaceContainerHigh) else LightTypes[type].tint
 
 val LocalPokiTypeColors = staticCompositionLocalOf { LightTypes }
