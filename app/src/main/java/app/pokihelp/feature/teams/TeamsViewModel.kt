@@ -69,6 +69,7 @@ class TeamsViewModel(
     fun dismissImported() { _imported.value = null }
 
     private var creating = false
+    private var importing = false
 
     private fun newId() = UUID.randomUUID().toString()
 
@@ -122,8 +123,11 @@ class TeamsViewModel(
     /** Saves a pasted Showdown team as a new team. Null when the text holds no Pokémon we know. On a failed save the clipboard still has the paste. */
     fun import(text: String, onOpen: (String) -> Unit): ImportResult? {
         val result = parseShowdownTeam(text, data).takeIf { it.slots.isNotEmpty() } ?: return null
+        // A quick second tap while the first paste is saving would save the team twice; it still gets the result, so no "copy a team" message.
+        if (importing) return result
+        importing = true
         val id = newId()
-        write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }) { list ->
+        write(onSaved = { if (result.notes.isEmpty()) onOpen(id) else _imported.value = ImportedTeam(id, result.notes) }, always = { importing = false }) { list ->
             listOf(teamFromImport(result, id, list.map(Team::name))) + list
         }
         return result
