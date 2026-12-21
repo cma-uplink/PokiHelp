@@ -165,10 +165,15 @@ class BackupStores(
     suspend fun dropLostVersions(teamIds: Set<String>) = history.dropLost(teamIds)
 
     /**
-     * Adds what [e] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
-     * Null when the teams couldn't be saved: no versions are added then.
+     * Adds what [backup] has and the phone doesn't. [teamIds]: the teams there are now; versions of any other team are left out.
+     * Null when the teams couldn't be saved: no versions are added then. [moved]: backup team id -> its id on the phone
+     * (see [MergeResult.ids]); versions and matches follow their team there, so a team restored as a copy keeps its own.
      */
-    suspend fun restore(e: BackupExtras, teamIds: Set<String>?): ExtrasRestored {
+    suspend fun restore(backup: BackupExtras, teamIds: Set<String>?, moved: Map<String, String> = emptyMap()): ExtrasRestored {
+        val e = backup.copy(
+            matches = backup.matches.map { m -> m.teamId?.let(moved::get)?.let { m.copy(teamId = it) } ?: m },
+            history = backup.history.entries.groupBy({ moved[it.key] ?: it.key }, { it.value }).mapValues { it.value.flatten() },
+        )
         val added = mutableListOf<String>()
         val failed = mutableListOf<String>()
         var noRoom = 0

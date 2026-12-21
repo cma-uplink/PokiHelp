@@ -92,7 +92,8 @@ internal fun normalizeOwned(e: OwnedEntry): OwnedEntry = e.copy(
 )
 
 /** What a restore did: the new list and the counts for the message. */
-data class MergeResult(val teams: List<Team>, val added: Int, val copies: Int, val alreadyHere: Int)
+/** [ids]: each restored team's id in the backup -> the id of the team it is on the phone (a new one for a copy). */
+data class MergeResult(val teams: List<Team>, val added: Int, val copies: Int, val alreadyHere: Int, val ids: Map<String, String> = emptyMap())
 
 /**
  * Adds [restored] after [existing]; never removes or changes an existing team. New id: added (duplicates the user kept
@@ -103,19 +104,23 @@ data class MergeResult(val teams: List<Team>, val added: Int, val copies: Int, v
 fun mergeRestored(existing: List<Team>, restored: List<Team>, newId: () -> String): MergeResult {
     val out = existing.toMutableList()
     var added = 0; var copies = 0; var already = 0
+    val ids = HashMap<String, String>()
     for (r in restored) {
         val clash = out.firstOrNull { it.id == r.id }
+        val same = if (clash == r) clash else out.firstOrNull { it.copy(id = r.id, name = r.name) == r }
         when {
-            clash == null -> { out += r; added++ }
-            clash == r || out.any { it.copy(id = r.id, name = r.name) == r } -> already++
+            clash == null -> { out += r; added++; ids[r.id] = r.id }
+            same != null -> { already++; ids[r.id] = same.id }
             else -> {
                 val names = out.map(Team::name)
-                out += r.copy(id = newId(), name = if (r.name in names) copyName(r.name, names) else r.name)
+                val id = newId()
+                out += r.copy(id = id, name = if (r.name in names) copyName(r.name, names) else r.name)
                 copies++
+                ids[r.id] = id
             }
         }
     }
-    return MergeResult(out, added, copies, already)
+    return MergeResult(out, added, copies, already, ids)
 }
 
 /** [m]: null when the teams couldn't be saved. [owned]: what the restore added to My Pokémon, or null when the file had none or they couldn't be saved. */

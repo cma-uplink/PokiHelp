@@ -320,6 +320,19 @@ class BackupExtrasTest {
         assertEquals(NOTHING_READ, Phone(teamsDs = textStore("teams_json", "not json")).vm.backupJson().problem)
     }
 
+    @Test fun aTeamRestoredAsACopyKeepsItsOwnVersionsAndMatches() = runBlocking<Unit> {
+        // The phone's "a" is another team: the backup's "a" comes back as a copy under a new id, and what was its stays its.
+        val phone = Phone()
+        phone.teams.update { listOf(Team("a", "Sun", note = "sun")) }
+        phone.history.merge(mapOf("a" to listOf(TeamVersion("mine", 1, Team("a", "Sun v1")))))
+        val json = encodeBackup(listOf(Team("a", "Rain")), extras = BackupExtras(matches = listOf(match("m1", 1)), history = mapOf("a" to listOf(version))))
+        assertEquals("Restored 1 team. 1 was added as a copy. Added 1 match and 1 team version.", phone.restore(json))
+        val copy = phone.teams.teams.first().teams.single { it.name == "Rain" }.id
+        assertEquals(listOf("mine"), phone.history.versions("a").first().versions.map { it.id })
+        assertEquals(listOf("v"), phone.history.versions(copy).first().versions.map { it.id })
+        assertEquals(copy, phone.matches.state.first().matches.single().teamId)
+    }
+
     @Test fun versionsOfATeamThatIsNotHereAreSaid() = runBlocking<Unit> {
         val json = encodeBackup(listOf(Team("b", "B")), extras = BackupExtras(history = mapOf("a" to listOf(version))))
         assertEquals("Restored 1 team. 1 team version was left out: the team isn't here.", Phone().restore(json))

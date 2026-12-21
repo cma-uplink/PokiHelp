@@ -227,7 +227,7 @@ class TeamsViewModel(
         var merged: MergeResult? = null
         val ok = try { store.update { list -> mergeRestored(list, r.teams, ::newId).also { merged = it }.teams } } catch (e: Exception) { false }
         val teams = merged?.takeIf { ok }
-        val more = extras?.restore(r.extras, teams?.teams?.mapTo(HashSet()) { it.id }) ?: ExtrasRestored()
+        val more = extras?.restore(r.extras, teams?.teams?.mapTo(HashSet()) { it.id }, teams?.ids.orEmpty()) ?: ExtrasRestored()
         // Versions kept for teams lost to a Start fresh go once a restore brings no team back for them.
         if (teams != null) store.teams.first().takeIf { !it.error && it.unreadable == 0 }?.let { now -> extras?.dropLostVersions(now.teams.mapTo(HashSet()) { it.id }) }
         // A backup without teams has none to fail.
