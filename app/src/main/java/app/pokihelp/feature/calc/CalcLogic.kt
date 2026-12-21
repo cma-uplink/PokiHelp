@@ -149,6 +149,7 @@ data class CalcUiState(
     val setterNote: String? = null,       // "Drought sets Sun"
     val spread: List<SpreadLine>? = null, // doubles spread move: foe 2 (and the ally) rows; null otherwise
     val hitsAlly: Boolean = false,        // the spread move hits the user's ally too (Earthquake, Surf, Discharge)
+    val oneTarget: Boolean? = null,       // doubles spread move: the "hits one target" switch; null hides it (Singles, one-target moves)
     val attackerSpeed: Int = 0,           // final Speed, Tailwind and Scarf counted
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
@@ -339,6 +340,14 @@ fun calcField(inputs: CalcInputs): Field =
     if (inputs.field.doubles) inputs.field else inputs.field.copy(helpingHand = false, friendGuard = false, fieldAbilities = emptySet())
 
 /**
+ * "Hits one target": the other target fainted, protects or is immune, so a Doubles spread move does full damage (no ×0.75).
+ * It is [Field.spreadHitsMultiple] turned around, so saves from before the switch (no key) still read as "hits both".
+ */
+fun withOneTarget(field: Field, on: Boolean): Field = field.copy(spreadHitsMultiple = !on)
+
+fun withOneTarget(inputs: CalcInputs, on: Boolean): CalcInputs = inputs.copy(field = withOneTarget(inputs.field, on))
+
+/**
  * [attacker]'s move into the live defender, exactly as the result card shows it (one path for the card, the item strip, compare,
  * reverse calc and counters). [attacker] defaults to the live one. Foul Play's stepper is the target's Attack stage.
  */
@@ -514,6 +523,7 @@ fun buildState(
     val doubles = inputs.field.doubles
     val spreadMove = doubles && raw.target in SPREAD_TARGETS
     val hitsAlly = spreadMove && raw.target == "allAdjacent"
+    val oneTarget = spreadMove && !inputs.field.spreadHitsMultiple
     fun spreadLine(role: String, side: Side, against: CalcInputs): SpreadLine? {
         val species = data.speciesById[side.speciesId] ?: return null // a partner a data update removed: no row, no crash
         val r = damageOf(data, against, intimidated = intimidates(data, d))
@@ -522,7 +532,8 @@ fun buildState(
     }
     // The main defender's Intimidate lowers the attacker's Atk for every target (a partner's own flag is off: one Intimidate
     // is modelled). The ally sits on the user's side, so the foes' screens and Friend Guard don't cover it.
-    val spread = if (!spreadMove) null else listOfNotNull(
+    // Hits one target: only the defender is hit, so there are no partner rows (the partners stay saved for when it goes off).
+    val spread = if (!spreadMove) null else if (oneTarget) emptyList() else listOfNotNull(
         inputs.foe2?.let { spreadLine("Foe 2", it, inputs.copy(defender = it.copy(intimidate = false))) },
         inputs.ally?.takeIf { hitsAlly }?.let {
             spreadLine("Ally", it, inputs.copy(defender = it.copy(intimidate = false), field = inputs.field.copy(reflect = false, lightScreen = false, auroraVeil = false, friendGuard = false)))
@@ -570,6 +581,7 @@ fun buildState(
         setterNote = setterNote(data, inputs),
         spread = spread,
         hitsAlly = hitsAlly,
+        oneTarget = oneTarget.takeIf { spreadMove },
         attackerSpeed = aSpeed,
         metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
         meta = format?.let { f ->

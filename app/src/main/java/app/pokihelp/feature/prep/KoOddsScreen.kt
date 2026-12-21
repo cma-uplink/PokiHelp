@@ -74,6 +74,7 @@ import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.intimidates
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.calc.withOneTarget
 import app.pokihelp.feature.calc.withSpecies
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.threatSide
@@ -195,6 +196,12 @@ fun KoOddsScreen(data: GameData) {
         SectionCard("Conditions") {
             SwitchRow("Count crits", null, st.crits) { st.crits = it }
             SwitchRow("Count accuracy", null, st.accuracy) { st.accuracy = it }
+            // One switch for every spread hit: whether the other target is there (fainted, Protect, immune) is a board state.
+            if (hasSpreadHit(data, st.field, hits1 + hits2)) {
+                SwitchRow("Spread moves hit one target", "Full damage: the other target fainted, protects or is immune", !st.field.spreadHitsMultiple) {
+                    st.field = withOneTarget(st.field, it)
+                }
+            }
             Stepper("Intimidate", st.intimidate, { st.intimidate = (st.intimidate + it).coerceIn(-2, 0) }, range = -2..0)
             Stepper("Start HP %", st.hp, { st.hp = (st.hp + it * 5).coerceIn(1, 100) }, range = 1..100, signed = false)
             Text("End of each turn", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

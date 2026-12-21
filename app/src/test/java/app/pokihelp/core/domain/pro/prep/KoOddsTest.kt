@@ -139,4 +139,12 @@ class KoOddsTest {
         assertEquals(0.0, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), shell, Field())!!.critRate, 0.0)
         assertEquals(1.0 / 8, oddsHit(data, base.attacker.copy(moveId = "stoneedge"), base.defender, Field())!!.critRate, 0.0)
     }
+    @Test fun aSpreadHitOnOneTargetDoesFullDamage() {
+        // Doubles Earthquake: x0.75 on two targets, full damage when it hits one (the switch sets spreadHitsMultiple = false).
+        fun odds(field: Field) = koOdds(data, twoTurns(base.defender, oddsHit(data, base.attacker, base.defender, field)!!, hp = 60.0)).byTurn
+        val both = odds(Field(doubles = true))
+        val one = odds(Field(doubles = true, spreadHitsMultiple = false))
+        assertEquals(odds(Field(doubles = false)), one) // the same as Singles: no spread cut
+        assertTrue("$one vs $both", one.zip(both).all { (a, b) -> a >= b } && one != both)
+    }
 }

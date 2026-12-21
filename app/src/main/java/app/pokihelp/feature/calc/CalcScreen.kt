@@ -227,7 +227,10 @@ fun CalcContent(
                     ProResultCard(state, card)
                     ProStatsTable(state, card)
                 } else ResultCard(state, card)
-                SpreadCard(state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) }, card)
+                SpreadCard(
+                    state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) },
+                    { actions.onField(withOneTarget(state.inputs.field, it)) }, card,
+                )
                 if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 else ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
                 Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

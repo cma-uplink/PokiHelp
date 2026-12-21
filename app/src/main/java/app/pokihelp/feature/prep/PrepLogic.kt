@@ -9,6 +9,7 @@ import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
+import app.pokihelp.core.domain.damage.SPREAD_TARGETS
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.core.domain.damage.Weather
@@ -149,6 +150,10 @@ fun massCalcInputs(data: GameData, mine: TeamSlot, row: MassRow, mineAttacks: Bo
     val field = broughtField(data, me, them, doubles)
     return if (mineAttacks) CalcInputs(me.copy(moveId = cell.moveId), them, field) else CalcInputs(them.copy(moveId = cell.moveId), me, field)
 }
+
+/** A Doubles spread move among [hits]: only then does KO odds offer "hits one target" (Singles never cuts spread damage). */
+fun hasSpreadHit(data: GameData, field: Field, hits: List<OddsHit>): Boolean =
+    field.doubles && hits.any { h -> h.attacker.moveId?.let(data.movesById::get)?.target in SPREAD_TARGETS }
 
 /** "KO by end of turn 1: 12.5%". */
 fun turnLine(turn: Int, p: Double): String = "KO by end of turn ${turn + 1}: ${chanceText(p)}"

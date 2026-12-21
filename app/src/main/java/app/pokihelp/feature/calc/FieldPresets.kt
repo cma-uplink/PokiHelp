@@ -64,5 +64,10 @@ fun togglePreset(inputs: CalcInputs, p: FieldPreset): CalcInputs {
     }
 }
 
-/** "Clear all": a fresh field in the same format, no Tailwind, no Trick Room. */
-fun clearField(inputs: CalcInputs): CalcInputs = inputs.copy(field = Field(doubles = inputs.field.doubles), tailwind = false, trickRoom = false)
+/**
+ * "Clear all": a fresh field in the same format, no Tailwind, no Trick Room. The spread card's "hits one target" switch stays:
+ * it is not on the field card, so clearing the field must not flip it out of sight.
+ */
+fun clearField(inputs: CalcInputs): CalcInputs = inputs.copy(
+    field = Field(doubles = inputs.field.doubles, spreadHitsMultiple = inputs.field.spreadHitsMultiple), tailwind = false, trickRoom = false,
+)

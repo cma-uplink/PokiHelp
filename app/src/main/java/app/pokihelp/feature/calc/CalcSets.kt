@@ -106,7 +106,7 @@ fun calcShareText(state: CalcUiState, data: GameData): String {
         if (f.friendGuard) add("with Friend Guard")
         (ALLY_ABILITIES + FIELD_WIDE_ABILITIES).forEach { (id, name) -> if (id in f.fieldAbilities) add("with $name") }
         if (f.crit) add("on a critical hit")
-        if (f.doubles && state.move.target in SPREAD_TARGETS) add("(spread)")
+        if (f.doubles && f.spreadHitsMultiple && state.move.target in SPREAD_TARGETS) add("(spread)") // one target: full damage, not a spread hit
     }.joinToString("") { " $it" }
     fun p(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0")
     return "$boost$aStat${ability(state.attacker).trim().let { if (it.isEmpty()) "" else "$it " }}${aItem.trim().let { if (it.isEmpty()) "" else "$it " }}" +

@@ -17,9 +17,12 @@ import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.OddsHit
 import app.pokihelp.feature.calc.Side
 import app.pokihelp.feature.calc.defaultInputs
+import app.pokihelp.feature.calc.withOneTarget
 import app.pokihelp.feature.speed.SpeedMods
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrepLogicTest {
@@ -152,5 +155,15 @@ class PrepLogicTest {
         st.setTarget(data, "garchomp")
         assertEquals(0, st.intimidate)
         assertEquals("garchomp", st.defender!!.speciesId)
+    }
+
+    @Test fun theOneTargetSwitchShowsForASpreadHitInDoubles() {
+        val eq = OddsHit(calc.attacker, Field(), 1.0, 0.0, false)
+        val claw = OddsHit(calc.attacker.copy(moveId = "dragonclaw"), Field(), 1.0, 0.0, false)
+        assertTrue(hasSpreadHit(data, Field(), listOf(claw, eq)))
+        assertFalse(hasSpreadHit(data, Field(), listOf(claw)))
+        assertFalse(hasSpreadHit(data, Field(doubles = false), listOf(eq))) // Singles: never a spread cut
+        assertEquals(false, withOneTarget(Field(), true).spreadHitsMultiple)
+        assertEquals(Field(), withOneTarget(withOneTarget(Field(), true), false))
     }
 }

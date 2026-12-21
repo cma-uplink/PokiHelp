@@ -258,14 +258,21 @@ private fun AbilityRow(a: Ability, selected: Boolean, legal: Boolean, onClick: (
 
 // ---- Doubles spread (spec 4) ----
 
-/** A spread move in Doubles: its hit on the other foe and, when the move hits allies, on the user's ally. Tap a row to change it. */
+/**
+ * A spread move in Doubles: its hit on the other foe and, when the move hits allies, on the user's ally. Tap a row to change it.
+ * "Hits one target" drops the 75% cut (the other target fainted, protects or is immune) and the partner rows with it.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SpreadCard(state: CalcUiState, onPick: (Partner) -> Unit, onRemove: (Partner) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpreadCard(
+    state: CalcUiState, onPick: (Partner) -> Unit, onRemove: (Partner) -> Unit, onOneTarget: (Boolean) -> Unit, modifier: Modifier = Modifier,
+) {
     val lines = state.spread ?: return
+    val oneTarget = state.oneTarget == true
     SectionCard("Spread hit", modifier, icon = VoxelIcons.calc) {
         Text("Spread moves do 75% to each target.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val roles = listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
+        SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
+        val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
         // The Pokémon not picked yet share one wrapping row of buttons.
