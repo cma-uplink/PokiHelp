@@ -126,7 +126,8 @@ export function teamSlots(deck: DeckMon[], d: GameData, usage: UsageFormat | nul
     if (![s.abilities["0"], s.abilities["1"], s.abilities.H].includes(ability) || notInChampions.has(ability)) return `ability ${m.ability} on ${s.id}`;
     const item = m.item ? toID(m.item) : null;
     if (item !== null && (!items.has(item) || upcomingStones.has(item))) return `item ${m.item}`;
-    const megas = d.species.filter((x) => x.megaItem === item);
+    // No item means no Mega Stone to check: matching null would hit every non-Mega species and refuse any form.
+    const megas = item === null ? [] : d.species.filter((x) => x.megaItem === item);
     if (megas.length && !megas.some((x) => toID(x.battleOnly ?? x.baseSpecies) === s.id)) return `item ${m.item} on ${s.id}`;
     const ms = m.attacks.map(toID).filter((x) => x !== "");
     if (ms.length === 0 || ms.length > 4 || new Set(ms).size !== ms.length) return `moves on ${s.id}`;

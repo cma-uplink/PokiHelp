@@ -75,6 +75,11 @@ test("team rules: Species Clause, Item Clause, unknown species, unlearnable move
   assert.equal(teamSlots(swap(0, { nature: null }), champions, null), "nature null");
   assert.equal(teamSlots(swap(0, { nature: "__proto__" }), champions, null), "nature __proto__");
   assert.equal(teamSlots(swap(0, { item: "Charizardite Y" }), champions, null), "item Charizardite Y on salamence");
+  // A form whose id differs from its base species (Indeedee-F, Rotom-Wash, regional forms) may hold no item.
+  const itemless = teamSlots(swap(0, { id: "indeedee-f", name: "Indeedee-F", item: null, ability: "Psychic Surge", attacks: ["Fake Out", "Helping Hand"] }), champions, null);
+  assert.ok(typeof itemless !== "string", String(itemless));
+  assert.equal(itemless[0].speciesId, "indeedeef");
+  assert.equal(itemless[0].item, null);
   const two = teamSlots(swap(0, { attacks: [deck[0].attacks[0], "", deck[0].attacks[1]] }), champions, null);
   assert.ok(typeof two !== "string", String(two));
   assert.equal(two[0].moves.length, 4);
