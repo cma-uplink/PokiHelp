@@ -21,10 +21,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,19 +43,26 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import kotlinx.coroutines.launch
 
-/** M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle. */
+/**
+ * M3 ModalBottomSheet restyled: c8 top corners, 1dp outline border, no shadow, 55% scrim, 3-dash handle.
+ * Under reduced motion it neither slides up nor down (see [rememberStillSheetState]).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PixelBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    val dismissOnce = rememberDismissOnce(onDismissRequest)
+    val sheetState = if (reduced) rememberStillSheetState(dismissOnce) else rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = if (reduced) dismissOnce else onDismissRequest,
         modifier = modifier,
         sheetState = sheetState,
         shape = PixelShapes.c8Top,
@@ -70,6 +84,40 @@ fun PixelBottomSheet(
             Box(Modifier.align(Alignment.CenterHorizontally)) { SheetHandle() }
             content()
         }
+    }
+}
+
+/**
+ * Reduced motion's sheet state. M3's slide specs are internal, so the slides are skipped another way: the sheet starts
+ * Expanded (ModalBottomSheet only slides up from Hidden), and when a scrim tap, back or a drag asks to hide it, the
+ * answer is to dismiss at once and refuse the slide down.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun rememberStillSheetState(dismiss: () -> Unit): SheetState {
+    // Remembered: M3 keys the state on this lambda, so a new one each recomposition would reset the sheet.
+    val confirm = remember(dismiss) { { value: SheetValue -> if (value == SheetValue.Hidden) { dismiss(); false } else true } }
+    return rememberBottomSheetState(SheetValue.Expanded, setOf(SheetValue.Hidden, SheetValue.Expanded), confirm)
+}
+
+/**
+ * [onDismissRequest] at most once per close. On back M3 asks the state about Hidden (which dismisses) and then calls
+ * onDismissRequest itself, in the same frame; the guard re-arms a frame later in case the caller keeps the sheet open.
+ */
+@Composable
+private fun rememberDismissOnce(onDismissRequest: () -> Unit): () -> Unit {
+    val latest by rememberUpdatedState(onDismissRequest)
+    val scope = rememberCoroutineScope()
+    return remember {
+        var armed = true
+        val once: () -> Unit = {
+            if (armed) {
+                armed = false
+                latest()
+                scope.launch { withFrameNanos { }; armed = true }
+            }
+        }
+        once
     }
 }
 

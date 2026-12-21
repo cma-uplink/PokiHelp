@@ -88,7 +88,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -143,7 +142,7 @@ import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
-import app.pokihelp.core.designsystem.components.PixelSnackbar
+import app.pokihelp.core.designsystem.components.PixelSnackbarHost
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.PixelTopAppBar
@@ -479,7 +478,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                     if (tab != null && !rail) PixelNavigationBar(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 },
                 snackbarHost = {
-                    SnackbarHost(snackbar, if (detail) Modifier.navigationBarsPadding() else Modifier) { PixelSnackbar(it) }
+                    PixelSnackbarHost(snackbar, if (detail) Modifier.navigationBarsPadding() else Modifier)
                 },
                 // The detail hero runs under the status bar and pads itself (top and sides). No IME here: screens add imePadding.
                 contentWindowInsets = if (detail) WindowInsets(0, 0, 0, 0) else SafeBarsInsets,
@@ -593,10 +592,12 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             composable(
                                 Routes.POKEMON,
                                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
-                                enterTransition = { fadeIn(tween(Motion.standardMs, easing = Motion.standard)) },
+                                // Reduced motion: the same 100ms cross-fade as every other screen, no scale (sharedPokemon drops the flight).
+                                enterTransition = { if (reduced) fadeIn(tween(PokiMotion.reducedCrossfadeMs)) else fadeIn(tween(Motion.standardMs, easing = Motion.standard)) },
                                 // Navigation seeks this with the back gesture, so it is also the predictive-back preview.
                                 popExitTransition = {
-                                    fadeOut(tween(Motion.standardMs, easing = Motion.standard)) +
+                                    if (reduced) fadeOut(tween(PokiMotion.reducedCrossfadeMs))
+                                    else fadeOut(tween(Motion.standardMs, easing = Motion.standard)) +
                                         scaleOut(tween(Motion.standardMs, easing = Motion.standard), targetScale = 0.9f)
                                 },
                             ) { entry ->

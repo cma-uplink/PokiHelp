@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -214,7 +213,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
         all.filter { it.id !in ownIds && (q.isEmpty() || q in normalizeForSearch(it.name)) }.sortedBy { it.name }
     }
         // Full height from the start: a state that changed with "Show all" would rebuild the sheet and animate it again.
-    PixelBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Choose ability", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", onClear = { query = "" })
