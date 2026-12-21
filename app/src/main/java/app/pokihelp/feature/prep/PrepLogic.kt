@@ -6,6 +6,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.ThreatSet
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
@@ -28,6 +29,7 @@ import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.defaultMoveId
 import app.pokihelp.feature.calc.enumLabel
 import app.pokihelp.feature.calc.moveOptions
+import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
@@ -44,6 +46,12 @@ fun slotMoves(data: GameData, slot: TeamSlot): List<String> {
     val ok = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
     return slot.moves.filterNotNull().filter { it in ok }.distinct()
 }
+
+/**
+ * Vs the meta's note when its usage is another regulation's than the app's: the file holds one month per format, so a new
+ * regulation runs on the last one's numbers until its own come out. Worded as on the Meta tab and the Pokédex.
+ */
+fun vsMetaUsageNote(data: GameData, format: UsageFormat): String? = regulationNote(format, data.regulation)
 
 /** [slot] as the calc sees it (its Mega when it holds the stone), attacking with its first supported move; null when it can't. */
 fun slotSide(data: GameData, slot: TeamSlot): Side? {

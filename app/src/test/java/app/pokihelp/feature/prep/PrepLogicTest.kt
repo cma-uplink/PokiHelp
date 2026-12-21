@@ -166,4 +166,10 @@ class PrepLogicTest {
         assertEquals(false, withOneTarget(Field(), true).spreadHitsMultiple)
         assertEquals(Field(), withOneTarget(withOneTarget(Field(), true), false))
     }
+
+    @Test fun vsTheMetaSaysWhenItsUsageIsAnotherRegulations() {
+        val md = MetaFixtures.format() // the app's regulation (Reg M-D)
+        assertNull(vsMetaUsageNote(data, md))
+        assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", vsMetaUsageNote(data, md.copy(regulation = "Reg M-C")))
+    }
 }
