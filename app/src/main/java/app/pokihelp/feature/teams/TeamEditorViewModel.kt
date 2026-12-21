@@ -150,7 +150,8 @@ data class TeamFolderState(val current: String?, val all: List<String>)
  * which writes the newest copy, retries failures and keeps unsaved edits for the next editor that opens this team.
  */
 class TeamEditorViewModel(
-    private val data: GameData,
+    /** The game data the page opened with; the page draws with it too, so a data update can't split them. */
+    val data: GameData,
     private val store: TeamsStore,
     private val saver: TeamSaver,
     private val teamId: String,

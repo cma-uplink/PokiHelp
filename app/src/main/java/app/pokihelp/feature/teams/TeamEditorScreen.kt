@@ -54,30 +54,36 @@ import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here. */
+/**
+ * The team page with its view model, sharing and undo snackbars. The page draws its own bar, so the shell shows none here.
+ * [newestData] only starts the view model: the page then keeps that data (see the key below).
+ */
 @Composable
 fun TeamEditorScreen(
-    data: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
+    newestData: GameData, teamId: String, onMessage: (String) -> Unit, nav: TeamPageNav, modifier: Modifier = Modifier,
     onDeleted: (RemovedTeam) -> Boolean = { false }, // after the delete is saved: offer Undo, and true when the page closes
 ) {
     val container = LocalAppContainer.current
     val vm: TeamEditorViewModel = viewModel(
-        key = "team-$teamId-${data.dataVersion}",
+        // Not keyed by the data version: new game data arriving while the page is open would make a new view model and drop its
+        // undo history. The page keeps the data it opened with until it is left.
+        key = "team-$teamId",
         factory = viewModelFactory {
             initializer {
                 val meta = container.meta
                 TeamEditorViewModel(
-                    data, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
+                    newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
                     // Real usage ranks once loaded, else the sample order; a broken sample file only leaves the list empty.
                     topFoes = { doubles ->
                         val usage = meta.usage.value
-                        Foes.Top(meta.threatIds(doubles, data, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
+                        Foes.Top(meta.threatIds(doubles, newestData, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
                     },
-                    foesRefresh = meta.usage, brains = container.brainHub.brains(data), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    foesRefresh = meta.usage, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
     )
+    val data = vm.data
     val screen by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val analysis by vm.analysis.collectAsStateWithLifecycle() // WhileSubscribed: nothing is worked out unless collected here

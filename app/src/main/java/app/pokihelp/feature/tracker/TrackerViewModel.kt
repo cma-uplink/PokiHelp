@@ -117,7 +117,8 @@ const val TAP_GAP_MS = 400L
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackerViewModel(
-    private val data: GameData,
+    /** The game data the screen opened with; the screen draws with it too, so a data update can't split them. */
+    val data: GameData,
     val teams: Flow<List<Team>>,
     private val brains: Flow<TeamBrain>,
     val usage: Flow<UsageFile?>,

@@ -126,22 +126,28 @@ private val BATTLE_HELP = HelpTopic(
     "Garchomp moved before your 150-Speed Kingambit: Choice Scarf goes up.",
 )
 
-/** P6, route TRACKER (spec 8.4, 8.5): set up, team preview, then the battle log with live numbers and turn ideas. */
+/**
+ * P6, route TRACKER (spec 8.4, 8.5): set up, team preview, then the battle log with live numbers and turn ideas. [newestData] only
+ * starts the view model: the screen then keeps that data (see the key below).
+ */
 @Composable
-fun TrackerScreen(data: GameData, teamId: String?, onOpenPokemon: (String) -> Unit, onOpenMatch: (String) -> Unit, onSwitchTool: (String) -> Unit) {
+fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String) -> Unit, onOpenMatch: (String) -> Unit, onSwitchTool: (String) -> Unit) {
     val container = LocalAppContainer.current
     val appContext = LocalContext.current.applicationContext
     val vm: TrackerViewModel = viewModel(
-        key = "tracker-${data.dataVersion}",
+        // Not keyed by the data version: new game data arriving mid-battle would make a new view model and drop an HP being typed.
+        // The battle keeps the data it opened with until the screen is left.
+        key = "tracker",
         factory = viewModelFactory {
             initializer {
                 TrackerViewModel(
-                    data, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(data), container.meta.usage,
+                    newestData, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(newestData), container.meta.usage,
                     container.preferences.format, TrackerStore(appContext.trackerDataStore), container.matches, container.appScope, teamId,
                 )
             }
         },
     )
+    val data = vm.data
     val load by vm.load.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
     val beliefs by vm.beliefs.collectAsStateWithLifecycle()
