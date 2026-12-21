@@ -223,7 +223,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
                     val spoken = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "$member: ${hit.text}, $range" }
                     @Composable fun Name(m: Modifier) = Text(breakAfterHyphen(member), m.realName(member), style = MaterialTheme.pokiType.body)
                     @Composable fun Verdict() {
-                        KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true)
+                        KoVerdictBadge(badgeText(hit.ko), hit.kind, compact = true, hits = hit.ko?.hits)
                         Text(range, Modifier.widthIn(min = 96.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
                     }
                     if (table) Row(spoken, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

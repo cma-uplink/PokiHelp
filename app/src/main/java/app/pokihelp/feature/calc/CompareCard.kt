@@ -215,7 +215,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
                 Spacer(Modifier.height(0.dp)) // 8dp to the numbers, which belong together
                 MiniHpBar(side.damage)
                 WholeWords(side.range, MaterialTheme.pokiType.table14.copy(fontWeight = FontWeight.Medium))
-                KoVerdictBadge(side.badge, side.kind, compact = true)
+                KoVerdictBadge(side.badge, side.kind, compact = true, hits = side.ko?.hits)
             }
         }
     }

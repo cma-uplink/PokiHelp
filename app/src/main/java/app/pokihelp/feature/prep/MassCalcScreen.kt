@@ -180,7 +180,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                 if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
             }
             BoxWithConstraints { Row(verticalAlignment = Alignment.CenterVertically) {
-                if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true)
+                if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true, hits = cell.ko?.hits)
                 Spacer(Modifier.weight(1f))
                 val (icon, tone) = when (row.speed.order) {
                     Order.FIRST -> PixelIcons.check to StatusTone.GOOD

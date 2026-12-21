@@ -179,7 +179,6 @@ fun DetailContent(
     var moveSheet by rememberSaveable { mutableStateOf<String?>(null) }
     var abilitySheet by rememberSaveable { mutableStateOf<String?>(null) }
     var viewer by rememberSaveable { mutableStateOf(false) }
-    val accent = LocalPokiTypeColors.current[state.species.types.first()].accent
     // Opaque, so Home doesn't show through during the push and the predictive-back preview.
     // The shell gives this route zero insets, so each item pads the sides itself (backgrounds still bleed) and the end spacer pads the bottom.
     // Measured once here (not per row): the width a row gets is the screen less side insets, capped at MaxContentWidth.
@@ -193,7 +192,7 @@ fun DetailContent(
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) { viewer = true } }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
         when (state.inputs.tab) {
-            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions, accent) } }
+            DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
             DetailTab.COUNTERS -> item { SideInsets { CountersTab(state.name, onOpenCounters) { actions.onTab(DetailTab.MATCHUPS) } } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name) } }

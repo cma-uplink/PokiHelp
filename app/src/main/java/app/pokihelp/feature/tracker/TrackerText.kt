@@ -1,6 +1,7 @@
 package app.pokihelp.feature.tracker
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.confidenceOf
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.data.pro.MatchSource
@@ -35,15 +36,7 @@ fun pct(p: Double): String = when {
  * How sure a guess is, in one word that goes with its percent, judged on the percent shown (so "90%" never reads "likely").
  * Usage-based guesses are never called sure.
  */
-fun sureWord(p: Double): String {
-    val shown = (p * 100).roundToInt()
-    return when {
-        shown >= 90 -> "very likely"
-        shown >= 60 -> "likely"
-        shown >= 30 -> "maybe"
-        else -> "unlikely"
-    }
-}
+fun sureWord(p: Double): String = confidenceOf(p).word
 
 /** "46% (maybe)". */
 fun guess(p: Double): String = "${pct(p)} (${sureWord(p)})"

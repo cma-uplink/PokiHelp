@@ -114,7 +114,7 @@ data class ItemOption(val id: String?, val name: String, val minPercent: Double,
 data class Verdict(val text: String, val kind: VerdictKind)
 
 /** A doubles spread move's hit on the other foe or on the ally. */
-data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind)
+data class SpreadLine(val role: String, val species: Species, val range: String, val badge: String, val kind: VerdictKind, val hits: Int? = null)
 
 /** The top real-usage sets for both sides; [source] reads "Showdown ladder, Nov 2026" or "Sample". */
 data class MetaSets(val source: String, val attacker: Side?, val defender: Side?)
@@ -530,7 +530,7 @@ fun buildState(
         val species = data.speciesById[side.speciesId] ?: return null // a partner a data update removed: no row, no crash
         val r = damageOf(data, against, intimidated = intimidates(data, d))
         val k = koOf(r, side.item == "sitrusberry")
-        return SpreadLine(role, species, formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind)
+        return SpreadLine(role, species, formatRange(r.minPercent, r.maxPercent), badgeText(k), verdictOf(k, r.effectiveness == 0.0).kind, k?.hits)
     }
     // The main defender's Intimidate lowers the attacker's Atk for every target (a partner's own flag is off: one Intimidate
     // is modelled). The ally sits on the user's side, so the foes' screens and Friend Guard don't cover it.

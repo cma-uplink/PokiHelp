@@ -134,7 +134,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             MetaSpeedRow(state)
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Row(
                     Modifier.heightIn(min = 48.dp)
                         .clickable(role = Role.Button, onClickLabel = if (showRolls) "Hide the rolls" else "Show the rolls") { showRolls = !showRolls }

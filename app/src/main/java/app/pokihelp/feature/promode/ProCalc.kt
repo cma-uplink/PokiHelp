@@ -115,7 +115,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true)
+                KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Row(
                     Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" },
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,

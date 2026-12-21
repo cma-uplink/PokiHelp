@@ -74,6 +74,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
@@ -89,7 +90,7 @@ import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
 @Composable
-internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Color) {
+internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
     var info by rememberSaveable { mutableStateOf(false) }
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -99,7 +100,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, accent: Colo
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // A tight table: one 24dp-ish line per stat, then the total under a rule.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { state.stats.forEach { StatLine(it, accent) } }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { state.stats.forEach { StatLine(it) } }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Base stat total", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -142,7 +143,7 @@ private fun statName(s: Stat) = when (s) {
 }
 
 @Composable
-private fun StatLine(row: StatRow, accent: Color) {
+private fun StatLine(row: StatRow) {
     val raised = row.value > row.zeroSp
     Row(
         Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${statName(row.stat)} ${row.value}, base ${row.base}" + (if (raised) ", raised from ${row.zeroSp}" else if (row.value < row.zeroSp) ", lowered from ${row.zeroSp}" else "") },
@@ -153,7 +154,7 @@ private fun StatLine(row: StatRow, accent: Color) {
             "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
-        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = accent)
+        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = MaterialTheme.scales.statBand(row.base))
         Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }

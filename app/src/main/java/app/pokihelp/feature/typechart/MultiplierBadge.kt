@@ -16,23 +16,16 @@ import app.pokihelp.core.designsystem.SlabDepth
 import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.multiplierKey
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.feature.teams.weakness.timesText
 
-/** Fill and ink for a damage multiplier, the same everywhere: hot for ×2 and up, cool for resists, inverse for ×0. */
+/** Fill and ink for a damage multiplier, the same everywhere: hot for ×2 and up, cool for resists, inverse for ×0. From the multiplier scale. */
 @Composable
 fun multiplierColors(m: Double): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    val ext = MaterialTheme.pokiColors
-    return when {
-        m == 0.0 -> c.inverseSurface to c.inverseOnSurface
-        m < 0.5 -> ext.success to ext.onSuccess
-        m < 1.0 -> ext.successContainer to ext.onSuccessContainer
-        m == 1.0 -> c.surfaceContainerLowest to c.onSurfaceVariant
-        m <= 2.0 -> c.errorContainer to c.onErrorContainer
-        else -> c.error to c.onError
-    }
+    val step = MaterialTheme.scales.multiplier.getValue(multiplierKey(m))
+    return step.fill to step.ink
 }
 
 /** A raised badge with the multiplier in the hand-drawn pixel numerals ("×4", "×½"); TalkBack reads "4 times", "half". */

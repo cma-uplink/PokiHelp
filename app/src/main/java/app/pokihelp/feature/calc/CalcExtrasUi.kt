@@ -302,7 +302,7 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(line.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
-                KoVerdictBadge(line.badge, line.kind, compact = true)
+                KoVerdictBadge(line.badge, line.kind, compact = true, hits = line.hits)
             }
         }
         PixelIconButton(PixelIcons.cross, "Remove ${line.role}", onRemove)

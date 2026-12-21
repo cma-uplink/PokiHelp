@@ -236,7 +236,10 @@ class TrackerLogicTest {
         assertEquals("100%", pct(1.0))
         assertEquals("very likely", sureWord(0.95))
         assertEquals("90% (very likely)", guess(0.8996)) // the word follows the percent shown
-        assertEquals("30% (maybe)", guess(0.2999))
+        assertEquals("85% (very likely)", guess(0.849))
+        assertEquals("84% (likely)", guess(0.844))
+        assertEquals("35% (maybe)", guess(0.35))
+        assertEquals("30% (unlikely)", guess(0.2999))
         assertEquals("unlikely", sureWord(0.1))
     }
 

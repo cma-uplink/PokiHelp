@@ -73,6 +73,7 @@ import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
@@ -112,12 +113,9 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
     val aName = displayName(a)
     val bName = displayName(b)
     val wide = LocalWidthClass.current != WidthClass.Compact
-    val colors = LocalPokiTypeColors.current
-    val aColor = colors[a.types.first()].accent
-    val bColor = colors[b.types.first()].accent
     val speed = remember(a, b) { speedCompare(a, b) }
     val table = remember(data, a, b) { matchupTable(data, a, b) }
-    val stats: @Composable () -> Unit = { StatsCard(a, aName, b, bName, aColor, bColor) }
+    val stats: @Composable () -> Unit = { StatsCard(a, aName, b, bName) }
     val speedCard: @Composable () -> Unit = { SpeedCard(speed, a, aName, b, bName) }
     val damage: @Composable () -> Unit = { DamageCard(table, a, aName, b, bName) }
     val abilities: @Composable () -> Unit = {
@@ -239,7 +237,7 @@ private fun Note(text: String) =
 // ---- Base stats: a mirrored (butterfly) table ----
 
 @Composable
-private fun StatsCard(a: Species, aName: String, b: Species, bName: String, aColor: Color, bColor: Color) {
+private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     val diffs = remember(a, b) { statDiffs(a, b) }
     val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
     val labelW = widest(diffs.map { it.stat?.short ?: "Total" }, MaterialTheme.pokiType.label) + Spacing.sm * 2
@@ -261,12 +259,12 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String, aCol
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
                     Spacer(Modifier.width(6.dp))
-                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = aColor) // grows left
+                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = MaterialTheme.scales.statBand(d.a / (if (d.stat == null) 6 else 1))) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
-                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = bColor)
+                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = MaterialTheme.scales.statBand(d.b / (if (d.stat == null) 6 else 1)))
                     Spacer(Modifier.width(6.dp))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)

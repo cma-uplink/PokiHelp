@@ -25,7 +25,9 @@ import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.slabRampFor
 import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
 import app.pokihelp.core.domain.damage.badgeText
@@ -44,9 +46,10 @@ internal fun koBecameSure(previous: VerdictKind?, now: VerdictKind): Boolean =
 /**
  * Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label,
  * slim padding (summary cards). [announceKo]: fire Success when the verdict becomes a guaranteed KO (the live Calc card only).
+ * [hits]: how many uses the KO takes, to tell a 2HKO from a 3HKO+ in colour; null counts as two. Colours come from the KO scale.
  */
 @Composable
-fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false, announceKo: Boolean = false) {
+fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifier, compact: Boolean = false, announceKo: Boolean = false, hits: Int? = null) {
     if (announceKo) {
         val fire = rememberFeedback()
         val last = remember { mutableStateOf<VerdictKind?>(null) }
@@ -58,10 +61,13 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
     }
     val c = MaterialTheme.colorScheme
     val ext = MaterialTheme.pokiColors
-    val (bg, fg, icon) = when (kind) {
-        VerdictKind.OHKO -> Triple(c.error, c.onError, PixelIcons.warn)
-        VerdictKind.GUARANTEED, VerdictKind.CHANCE -> Triple(ext.warningContainer, ext.onWarningContainer, PixelIcons.clock)
-        VerdictKind.SURVIVES -> Triple(ext.successContainer, ext.onSuccessContainer, PixelIcons.shield)
+    val step = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits))
+    val bg = step.fill
+    val fg = step.ink
+    val icon = when (kind) {
+        VerdictKind.OHKO -> PixelIcons.warn
+        VerdictKind.GUARANTEED, VerdictKind.CHANCE -> PixelIcons.clock
+        VerdictKind.SURVIVES -> PixelIcons.shield
     }
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = text }.pixelSurface(
@@ -80,6 +86,7 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
 internal fun BadgeSamples() = FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     KoVerdictBadge(badgeText(KoResult(1, 1.0)), VerdictKind.OHKO)
     KoVerdictBadge(badgeText(KoResult(2, 1.0)), VerdictKind.GUARANTEED)
+    KoVerdictBadge(badgeText(KoResult(3, 1.0)), VerdictKind.GUARANTEED, hits = 3)
     KoVerdictBadge(badgeText(KoResult(2, 0.078125)), VerdictKind.CHANCE)
     KoVerdictBadge(badgeText(null), VerdictKind.SURVIVES)
 }
