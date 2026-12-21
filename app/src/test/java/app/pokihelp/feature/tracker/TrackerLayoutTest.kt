@@ -93,9 +93,23 @@ class TrackerLayoutTest {
         }
     }
 
+    @Test fun everyLogLabelHasAirInsideTheTileBorder() {
+        // The 1dp border and 2dp of air each side: a label that touches the border reads as cut off ("Switch" at 411dp and 1.3 did).
+        for (w in 320..1280 step 8) for (s in listOf(1f, 1.15f, 1.3f, 2f)) {
+            val screen = Screen(w.toFloat(), s)
+            val fit = screen.logFit()
+            val tile = cellPx(screen.logBar, fit.tiles, LOG_GAP.value)
+            fit.order.forEach { a ->
+                val label = a?.let(fit::label) ?: MORE
+                assertTrue("$w/$s: \"$label\" in $tile", screen.pixel(label, LOG_LABEL_SP[fit.style]) + 6f <= tile)
+            }
+        }
+    }
+
     @Test fun logBarPerWidth() {
-        assertEquals(listOf("Move", "Switch", "More", "Next", "Undo"), small.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
-        for (s in listOf(mid, phone)) assertEquals(listOf("Move", "Switch", "Item", "More", "Next", "Undo"), s.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
+        // 320dp at 1.3: "Switch" has no room with air around it, so it says "Swap", which leaves room for Item as well.
+        assertEquals(listOf("Move", "Swap", "Item", "More", "Next", "Undo"), small.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
+        for (s in listOf(mid, phone, Screen(411f, 1.3f))) assertEquals(listOf("Move", "Switch", "Item", "More", "Next", "Undo"), s.logFit().let { f -> f.order.map { it?.let(f::label) ?: MORE } })
         val tablet = Screen(800f, 1f).logFit()
         assertEquals(LogAction.entries.map { it.label }, tablet.order.map { tablet.label(it!!) })
     }

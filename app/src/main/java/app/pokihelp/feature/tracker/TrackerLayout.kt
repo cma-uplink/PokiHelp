@@ -29,13 +29,13 @@ internal val LOG_GAP = 4.dp
 internal val LOG_PAD = 8.dp
 internal val LOG_PAD_NARROW = 4.dp
 internal val LOG_PAD_V = 6.dp
-/** The tile's border and 1dp of air, both sides. */
-internal val LOG_TILE_INSET = 4.dp
+/** The tile's border and 2dp of air, both sides: with less, a label that just fits ("Switch" at large text) looks cut off. */
+internal val LOG_TILE_INSET = 6.dp
 internal val LOG_LABEL_SP = listOf(13f, 12f)
 
 /** One log tile, in the order shown. [short] is drawn when [label] doesn't fit; TalkBack always hears [label]. */
 enum class LogAction(val label: String, val short: String = label) {
-    MOVE("Move"), SWITCH("Switch"), ITEM("Item"), ABILITY("Ability"), FAINTED("Fainted"), NEXT("Next turn", "Next"), UNDO("Undo")
+    MOVE("Move"), SWITCH("Switch", "Swap"), ITEM("Item"), ABILITY("Ability"), FAINTED("Fainted"), NEXT("Next turn", "Next"), UNDO("Undo")
 }
 
 internal const val MORE = "More"
@@ -43,31 +43,35 @@ internal const val MORE = "More"
 /** Who keeps a tile when not all fit, most needed first; Ability goes behind "More" first. */
 private val KEEP = listOf(LogAction.MOVE, LogAction.SWITCH, LogAction.NEXT, LogAction.UNDO, LogAction.ITEM, LogAction.FAINTED, LogAction.ABILITY)
 
-/** [shown] tiles plus a "More" tile when [more] isn't empty. [style]: index of the label size. */
-data class LogBarFit(val shown: List<LogAction>, val short: Boolean, val style: Int) {
+/** [shown] tiles plus a "More" tile when [more] isn't empty. [shortened]: tiles that draw their short label. [style]: index of the label size. */
+data class LogBarFit(val shown: List<LogAction>, val shortened: Set<LogAction>, val style: Int) {
     val more: List<LogAction> get() = LogAction.entries - shown.toSet()
     val tiles: Int get() = shown.size + if (more.isEmpty()) 0 else 1
     /** Tiles left to right, null = "More": before Next and Undo, which stay at the end. */
     val order: List<LogAction?> get() = shown.filter { it < LogAction.NEXT } + (if (more.isEmpty()) emptyList() else listOf(null)) + shown.filter { it >= LogAction.NEXT }
-    fun label(a: LogAction) = if (short) a.short else a.label
+    fun label(a: LogAction) = if (a in shortened) a.short else a.label
 }
 
 /**
  * The most equal tiles that fit one row of [barPx] with every label whole on one line, each at least [minTilePx] wide: all seven,
- * else fewer plus "More". [labelPx]: a label's width at a label size. Any unit, as long as it is the same one.
+ * else fewer plus "More". Only the labels that don't fit take their short word, so "Next" never turns "Switch" into "Swap"; of
+ * the sizes that fit, the one with the fewest short words wins, then the bigger one. [labelPx]: a label's width at a label
+ * size. Any unit, as long as it is the same one.
  */
 internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Float, styles: Int, labelPx: (String, Int) -> Float): LogBarFit {
     for (tiles in LogAction.entries.size downTo 3) {
         val shown = if (tiles == LogAction.entries.size) LogAction.entries.toList() else KEEP.take(tiles - 1).sorted()
         val tilePx = (barPx - gapPx * (tiles - 1)) / tiles
         if (tilePx < minTilePx) continue
-        for (short in listOf(false, true)) for (style in 0 until styles) {
-            val fit = LogBarFit(shown, short, style)
+        fun fits(text: String, style: Int) = labelPx(text, style) + insetPx <= tilePx
+        val best = (0 until styles).mapNotNull { style ->
+            val fit = LogBarFit(shown, shown.filterTo(HashSet()) { !fits(it.label, style) }, style)
             val labels = shown.map(fit::label) + if (fit.more.isEmpty()) emptyList() else listOf(MORE)
-            if (labels.all { labelPx(it, style) + insetPx <= tilePx }) return fit
-        }
+            fit.takeIf { labels.all { fits(it, style) } }
+        }.minByOrNull { it.shortened.size } // the first of equals: the bigger size
+        if (best != null) return best
     }
-    return LogBarFit(KEEP.take(2).sorted(), true, styles - 1)
+    return LogBarFit(KEEP.take(2).sorted(), LogAction.entries.toSet(), styles - 1)
 }
 
 /** Width of one of [columns] equal cells in [contentPx]. */
