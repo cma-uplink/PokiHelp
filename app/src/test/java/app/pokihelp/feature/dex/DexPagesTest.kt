@@ -50,6 +50,19 @@ class DexPagesTest {
         assertEquals("move:earthquake move:garchompslash", addFilter("move:earthquake", "move:garchompslash", data))
     }
 
+    @Test fun `each filter chip says what is set and its kind can be cleared back to nothing`() {
+        val f = { q: String -> app.pokihelp.core.domain.parseQuery(q, data).filters }
+        val q = "gar ability:pressure move:earthquake spe>=100 move:garslash"
+        assertEquals("Ability", filterChipLabel(FilterGroup.ABILITY, f("gar")))
+        assertEquals("Ability: Pressure", filterChipLabel(FilterGroup.ABILITY, f(q)))
+        assertEquals("Moves: 2", filterChipLabel(FilterGroup.MOVE, f(q)))
+        assertEquals("Speed ≥ 100", filterChipLabel(FilterGroup.STAT, f(q)))
+        assertEquals("gar move:earthquake spe>=100 move:garslash", clearFilterGroup(q, FilterGroup.ABILITY, data))
+        assertEquals("gar ability:pressure spe>=100", clearFilterGroup(q, FilterGroup.MOVE, data))
+        assertEquals("gar ability:pressure move:earthquake move:garslash", clearFilterGroup(q, FilterGroup.STAT, data))
+        assertEquals(2, f(q).filter(FilterGroup.MOVE::has).size)
+    }
+
     @Test fun `empty stat ranges are found`() {
         val f = { q: String -> app.pokihelp.core.domain.parseQuery(q, data).filters }
         assertEquals(SearchStat.SPE, emptyStatRange(f("spe>=100 spe<=80")))

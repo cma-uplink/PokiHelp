@@ -163,9 +163,34 @@ private fun FilterSheet(title: String, onDismiss: () -> Unit, content: @Composab
 
 private val STATS = SearchStat.entries
 
-/** Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100"). */
+/**
+ * What this sheet's kind has on now, each with Remove, and Remove all for more than one: the way back to nothing set.
+ * Removing keeps the sheet open, so another can still be added.
+ */
 @Composable
-fun StatFilterSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) = FilterSheet("Stat filter", onDismiss) {
+private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClear: () -> Unit) {
+    if (on.isEmpty()) return
+    Text("On now", style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    on.forEach { f ->
+        Row(Modifier.fillMaxWidth().heightIn(min = Dense.rowMin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
+            PixelIconButton(PixelIcons.cross, "Remove filter: ${f.label}", { onRemove(f) })
+        }
+        DashedDivider()
+    }
+    if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
+}
+
+/**
+ * Stat filter: a slim stat row, at least / at most, and a number box with − and +. [onAdd] gets the token ("spe>=100").
+ * [on]: the stat filters set now, listed first with Remove ([onRemove], [onClear] for all).
+ */
+@Composable
+fun StatFilterSheet(
+    onAdd: (String) -> Unit, onDismiss: () -> Unit,
+    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {},
+) = FilterSheet("Stat filter", onDismiss) {
+    OnNow(on, onRemove, onClear)
     var stat by rememberSaveable { mutableStateOf(SearchStat.SPE) }
     var atLeast by rememberSaveable { mutableStateOf(true) }
     var text by rememberSaveable { mutableStateOf("100") }
@@ -212,10 +237,15 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
 
 /**
  * A move or ability filter: a search box (focused on open) and the best 6 matches; a tap adds "[key]:id". [options] are id to name.
+ * [on]: the filters of this kind set now, listed first with Remove ([onRemove], [onClear] for all).
  */
 @Composable
-fun NameFilterSheet(title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit) =
+fun NameFilterSheet(
+    title: String, placeholder: String, options: List<Pair<String, String>>, key: String, onAdd: (String) -> Unit, onDismiss: () -> Unit,
+    on: List<QueryFilter> = emptyList(), onRemove: (QueryFilter) -> Unit = {}, onClear: () -> Unit = {},
+) =
     FilterSheet(title, onDismiss) {
+        OnNow(on, onRemove, onClear)
         var query by rememberSaveable { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

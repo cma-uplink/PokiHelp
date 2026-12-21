@@ -66,7 +66,10 @@ import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.MAX_POKEMON_TYPES
 import app.pokihelp.feature.dex.NameFilterSheet
 import app.pokihelp.feature.dex.SearchFilterChips
+import app.pokihelp.feature.dex.FilterGroup
 import app.pokihelp.feature.dex.addFilter
+import app.pokihelp.feature.dex.clearFilterGroup
+import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.pro.monthText
@@ -170,8 +173,8 @@ internal fun PokemonPicker(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelFilterChip("My Pokémon", mine, { mine = !mine })
                         AddFilterChip("Type", typeNames.isNotEmpty(), typeNames.joinToString(", ")) { sheet = PickerSheet.TYPE }
-                        AddFilterChip("Move", parsed.filters.any { it is QueryFilter.Learns }) { sheet = PickerSheet.MOVE }
-                        AddFilterChip("Ability", parsed.filters.any { it is QueryFilter.HasAbility }) { sheet = PickerSheet.ABILITY }
+                        AddFilterChip("Move", parsed.filters.any(FilterGroup.MOVE::has), parsed.filters.takeIf { it.any(FilterGroup.MOVE::has) }?.let { filterChipLabel(FilterGroup.MOVE, it) }.orEmpty()) { sheet = PickerSheet.MOVE }
+                        AddFilterChip("Ability", parsed.filters.any(FilterGroup.ABILITY::has), parsed.filters.takeIf { it.any(FilterGroup.ABILITY::has) }?.let { filterChipLabel(FilterGroup.ABILITY, it) }.orEmpty()) { sheet = PickerSheet.ABILITY }
                     }
                     SearchFilterChips(parsed.filters, { query = removeToken(query, it) })
                     if (found.size < pool.size) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -222,8 +225,14 @@ internal fun PokemonPicker(
             choiceAction(o.label, o == order, if (o == PickSort.FITS) PixelIcons.sparkle else PixelIcons.meta, o.detail) { order = o; scope.launch { list.scrollToItem(0) } }
         }) { if (sheet == PickerSheet.ORDER) sheet = null }
         PickerSheet.TYPE -> TypePickerSheet(types, MAX_POKEMON_TYPES) { typeNames = it.toList(); sheet = null }
-        PickerSheet.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add) { sheet = null }
-        PickerSheet.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", add) { sheet = null }
+        PickerSheet.MOVE -> NameFilterSheet(
+            "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add, { sheet = null },
+            parsed.filters.filter(FilterGroup.MOVE::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.MOVE, data) },
+        )
+        PickerSheet.ABILITY -> NameFilterSheet(
+            "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", add, { sheet = null },
+            parsed.filters.filter(FilterGroup.ABILITY::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.ABILITY, data) },
+        )
         null -> {}
     }
 }
@@ -234,7 +243,10 @@ private fun missingNote(order: PickSort) = if (order == PickSort.WIN_RATE) "Too 
 
 @Composable
 private fun AddFilterChip(label: String, on: Boolean, picked: String = "", onClick: () -> Unit) =
-    PixelFilterChip(picked.ifEmpty { label }, on, onClick, Modifier.asButton(if (picked.isEmpty()) "Add a ${label.lowercase()} filter" else "$label: $picked. Change", onClick))
+    PixelFilterChip(
+        picked.ifEmpty { label }, on, onClick,
+        Modifier.asButton(if (picked.isEmpty()) "Add a ${label.lowercase()} filter" else "${if (picked.startsWith(label)) picked else "$label: $picked"}. Change or remove", onClick),
+    )
 
 @Composable
 private fun InfoText(text: String) = Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

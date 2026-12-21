@@ -20,6 +20,7 @@ import app.pokihelp.core.domain.parseQuery
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.core.domain.SearchStat
 import app.pokihelp.core.domain.addToken
+import app.pokihelp.core.domain.label
 import app.pokihelp.core.domain.removeToken
 
 enum class DexTab(val label: String) { POKEMON("Pokémon"), MOVES("Moves"), ABILITIES("Abilities"), ITEMS("Items") }
@@ -128,6 +129,34 @@ fun addFilter(query: String, token: String, data: GameData): String {
     // Last first, so each cut leaves the earlier filters' places unchanged.
     return addToken(replaced.sortedByDescending { it.range.first }.fold(query) { q, f -> removeToken(q, f) }, token)
 }
+
+/** The filter kinds a chip adds through its own sheet; each chip can also take its kind back to nothing set. */
+enum class FilterGroup(val label: String, val many: String) {
+    STAT("Stat", "Stats"), MOVE("Move", "Moves"), ABILITY("Ability", "Abilities");
+
+    fun has(f: QueryFilter): Boolean = when (this) {
+        STAT -> f is QueryFilter.StatCompare
+        MOVE -> f is QueryFilter.Learns
+        ABILITY -> f is QueryFilter.HasAbility
+    }
+}
+
+/** The chip's words: its name when nothing is set, what is set when one is ("Ability: Pressure", "Speed ≥ 100"), else the count. */
+fun filterChipLabel(group: FilterGroup, filters: List<QueryFilter>): String {
+    val on = filters.filter(group::has)
+    val one = on.singleOrNull()
+    return when (one) {
+        null -> if (on.isEmpty()) group.label else "${group.many}: ${on.size}"
+        is QueryFilter.Learns -> "${group.label}: ${one.move.name}"
+        is QueryFilter.HasAbility -> "${group.label}: ${one.ability.name}"
+        else -> one.label
+    }
+}
+
+/** [query] without any filter of [group], so its chip goes back to nothing set. */
+fun clearFilterGroup(query: String, group: FilterGroup, data: GameData): String =
+    // Last first, so each cut leaves the earlier filters' places unchanged.
+    parseQuery(query, data).filters.filter(group::has).sortedByDescending { it.range.first }.fold(query) { q, f -> removeToken(q, f) }
 
 /** The first stat whose bounds can't both hold ("speed at least 100" and "at most 80"), or null. */
 fun emptyStatRange(filters: List<QueryFilter>): SearchStat? =

@@ -250,9 +250,9 @@ fun DexContent(
         // One compact chip bar: each chip opens a small picker; what it adds shows as a removable chip above.
         if (!tight && pokemonTab) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             item(key = "type") { TypeFilterButton(f.pokemonTypes.toSet(), { sheet = FilterKind.TYPE }) }
-            item(key = "stat") { AddChip("Stat", filters.any { it is QueryFilter.StatCompare }) { sheet = FilterKind.STAT } }
-            item(key = "move") { AddChip("Move", filters.any { it is QueryFilter.Learns }) { sheet = FilterKind.MOVE } }
-            item(key = "ability") { AddChip("Ability", filters.any { it is QueryFilter.HasAbility }) { sheet = FilterKind.ABILITY } }
+            item(key = "stat") { AddChip(FilterGroup.STAT, filters) { sheet = FilterKind.STAT } }
+            item(key = "move") { AddChip(FilterGroup.MOVE, filters) { sheet = FilterKind.MOVE } }
+            item(key = "ability") { AddChip(FilterGroup.ABILITY, filters) { sheet = FilterKind.ABILITY } }
             if (COLLECTION_READY) item(key = "owned") { PixelFilterChip("Owned", f.ownedOnly, onOwnedOnly, Modifier.semantics { contentDescription = "Only My Pokémon" }) }
             item(key = "favourites") { PixelFilterChip("Favourites", f.favouritesOnly, onFavouritesOnly, Modifier.semantics { contentDescription = "Only favourites" }) }
             if (WEAKNESS_READY) item(key = "matchup") { PixelFilterChip("By matchup", false, onOpenMatchFinder, Modifier.asButton("Find by matchup") { onOpenMatchFinder() }, leading = { PixelIcon(PixelIcons.shield, null) }) }
@@ -322,6 +322,8 @@ fun DexContent(
     }
 
     val onAddFilter: (String) -> Unit = { token -> onQuery(addFilter(f.query, token, data)); sheet = null }
+    val onRemoveFilter: (QueryFilter) -> Unit = { onQuery(removeToken(f.query, it)) }
+    fun clearGroup(g: FilterGroup): () -> Unit = { onQuery(clearFilterGroup(f.query, g, data)) }
     when (sheet) {
         FilterKind.SORT -> PickSheet("Sort by", SORTS.mapIndexed { i, s -> s.first to SORT_SPOKEN[i] }, { it == f.sort }, { sheet = null }, single = true) { onSort(it); sheet = null }
         FilterKind.CATEGORY -> PickSheet("Move category", CATEGORIES.map { it to it }, { it in f.categories }, { sheet = null }, onPick = onCategory)
@@ -335,9 +337,15 @@ fun DexContent(
             if (WEAKNESS_READY) SheetAction("By matchup", PixelIcons.shield, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
-        FilterKind.STAT -> StatFilterSheet(onAddFilter) { sheet = null }
-        FilterKind.MOVE -> NameFilterSheet("Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter) { sheet = null }
-        FilterKind.ABILITY -> NameFilterSheet("Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter) { sheet = null }
+        FilterKind.STAT -> StatFilterSheet(onAddFilter, { sheet = null }, filters.filter(FilterGroup.STAT::has), onRemoveFilter, clearGroup(FilterGroup.STAT))
+        FilterKind.MOVE -> NameFilterSheet(
+            "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", onAddFilter, { sheet = null },
+            filters.filter(FilterGroup.MOVE::has), onRemoveFilter, clearGroup(FilterGroup.MOVE),
+        )
+        FilterKind.ABILITY -> NameFilterSheet(
+            "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", onAddFilter, { sheet = null },
+            filters.filter(FilterGroup.ABILITY::has), onRemoveFilter, clearGroup(FilterGroup.ABILITY),
+        )
         null -> Unit
     }
     data.movesById[moveId]?.let { m ->
@@ -381,8 +389,15 @@ internal fun <T> PickSheet(title: String, options: List<Pair<T, String>>, on: (T
 
 /** "+ Stat": opens its picker; highlighted while a filter of that kind is set. Reads as a button. */
 @Composable
-private fun AddChip(label: String, on: Boolean, onClick: () -> Unit) =
-    PixelFilterChip(label, on, onClick, Modifier.asButton("Add a ${label.lowercase()} filter", onClick), leading = { PixelIcon(PixelIcons.plus, null) })
+private fun AddChip(group: FilterGroup, filters: List<QueryFilter>, onClick: () -> Unit) {
+    // Set, the chip names what is set and its sheet can remove it; the + only shows while there is nothing to remove.
+    val on = filters.any(group::has)
+    val text = filterChipLabel(group, filters)
+    PixelFilterChip(
+        text, on, onClick, Modifier.asButton(if (on) "$text. Change or remove" else "Add a ${group.label.lowercase()} filter", onClick),
+        leading = if (on) null else ({ PixelIcon(PixelIcons.plus, null) }),
+    )
+}
 
 @Composable
 private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInChampions: Boolean = false, leading: (@Composable () -> Unit)? = null) {
