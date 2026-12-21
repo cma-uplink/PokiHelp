@@ -96,7 +96,7 @@ internal fun AttackerCard(
         MetaSetNote(state, CalcSide.ATTACKER)
         val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
         SpeciesRow(state.attacker, side, statLine, onPickSpecies)
-        MoveRow(state.move, onPickMove)
+        MoveRow(state.move, state.inputs.field.doubles, onPickMove)
         Stepper(boostLabel(state.move), side.boost, actions::onBoost)
         state.hitRange?.takeIf { it.min < it.max }?.let { r ->
             // 2–5 hit moves: Showdown's odds or a fixed count, as chips; longer ranges (Population Bomb) keep the stepper.
@@ -208,7 +208,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoveRow(move: Move, onClick: () -> Unit) {
+private fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -221,7 +221,7 @@ private fun MoveRow(move: Move, onClick: () -> Unit) {
             TypeChipFlow(Modifier.weight(1f).padding(vertical = Spacing.xs), gap = Spacing.sm, lineGap = 2.dp) {
                 Text(move.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 TypeChip(move.type, size = ChipSize.Sm)
-                Text(moveLine(move), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(moveLine(move, doubles = doubles), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(PixelIcons.chevronDown, "Change move")
         }

@@ -20,10 +20,10 @@ fun filterRoster(roster: List<Species>, query: String): List<Species> {
     return if (q.isEmpty()) roster else rankByName(roster, q, roster.size) { it.name }
 }
 
-/** "100 BP · spread"; unsupported moves (basePower 0, special formulas) read "Not supported yet". */
-fun moveLine(move: Move, supported: Boolean = move.power > 0): String =
+/** "100 BP · spread" (Doubles only: Singles has no spread penalty); unsupported moves (basePower 0, special formulas) read "Not supported yet". */
+fun moveLine(move: Move, supported: Boolean = move.power > 0, doubles: Boolean = true): String =
     if (!supported) "Not supported yet"
-    else "${move.power} BP" + if (move.target in SPREAD_TARGETS) " · spread" else ""
+    else "${move.power} BP" + if (doubles && move.target in SPREAD_TARGETS) " · spread" else ""
 
 fun spSummary(sp: Stats): String = "${sp.hp}/${sp.atk}/${sp.def}/${sp.spa}/${sp.spd}/${sp.spe}"
 

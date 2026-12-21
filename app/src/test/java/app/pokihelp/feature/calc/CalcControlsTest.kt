@@ -58,6 +58,8 @@ class CalcControlsTest {
 
         assertEquals("Not supported yet", moveLine(data.movesById.getValue("lowkick")))
 
+        // Singles has no spread penalty, so the tag would mislead there.
+        assertEquals("100 BP", moveLine(data.movesById.getValue("earthquake"), doubles = false))
     }
 
 

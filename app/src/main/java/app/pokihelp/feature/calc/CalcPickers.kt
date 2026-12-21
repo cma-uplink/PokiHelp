@@ -68,7 +68,7 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true) {
     PixelBottomSheet(onDismiss) {
         Text("Choose move", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
@@ -84,7 +84,7 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "${o.move.category} · ${moveLine(o.move, o.supported)}",
+                            "${o.move.category} · ${moveLine(o.move, o.supported, doubles)}",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
