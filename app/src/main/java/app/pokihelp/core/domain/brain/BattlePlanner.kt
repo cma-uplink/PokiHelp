@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
 import app.pokihelp.feature.teams.Matchup
+import app.pokihelp.feature.teams.inWords
 
 /** Bring 4 (3 in Singles) and the meta check (spec 5.12). */
 class BattlePlanner(private val brain: DefaultTeamBrain) {
@@ -119,13 +120,25 @@ class BattlePlanner(private val brain: DefaultTeamBrain) {
         val plan = bring(b)
         val set = plan.bring.map { s -> b.mine.indexOfFirst { it.first == s } }
         val meanS = if (b.opp.isEmpty() || set.isEmpty()) 0.0 else b.opp.indices.sumOf { b.s(set, it) } / b.opp.size
-        val losers = set.count { a -> b.opp.indices.count { b.cells[a][it].matchup == Matchup.LOSES } >= 3 }
-        val value = meanS - 0.3 * if (set.isEmpty()) 0.0 else losers.toDouble() / set.size
+        val losers = set.filter { a -> b.opp.indices.count { b.cells[a][it].matchup == Matchup.LOSES } >= 3 }.map { b.mine[it].second }
+        val value = meanS - 0.3 * if (set.isEmpty()) 0.0 else losers.size.toDouble() / set.size
         val verdict = when { value >= 0.70 -> MatchVerdict.GOOD; value >= 0.45 -> MatchVerdict.EVEN; else -> MatchVerdict.BAD }
         val unanswered = b.opp.indices.filter { set.isNotEmpty() && b.s(set, it) == 0.0 }.map {
             Reason("meta:none:${b.opp[it].second.id}", "Nothing in your best ${if (doubles) 4 else 3} beats ${b.opp[it].second.name}", 0.0, Tone.BAD)
         }
-        MetaMatchup(index, team, verdict, value, plan.reasons.filter { it.tone == Tone.GOOD }.take(2) + unanswered, plan)
+        // The other two things the value counts: foes with one sure answer (s 0.6) and members of the set that lose to 3 or more.
+        val thin = b.opp.indices.filter { set.isNotEmpty() && b.s(set, it).let { s -> s > 0.0 && s < 1.0 } }.map { b.opp[it].second }
+        val held = listOfNotNull(
+            losers.takeIf { it.isNotEmpty() }?.let { l ->
+                Reason("meta:loses:${l.joinToString("+") { it.id }}", "${inWords(l.map { it.name })} ${if (l.size == 1) "loses" else "lose"} to 3 or more of theirs", 0.0, Tone.WARN)
+            },
+            thin.takeIf { it.isNotEmpty() }?.let { t -> Reason("meta:thin:${t.joinToString("+") { it.id }}", "Only one sure answer to ${inWords(t.map { it.name })}", 0.0, Tone.WARN) },
+        )
+        val good = plan.reasons.filter { it.tone == Tone.GOOD }.take(2)
+        // The card shows two lines: below Good they say what holds the verdict back, not only what goes well (it read Even
+        // under two green lines while the Battle plan showed every foe beaten).
+        val reasons = if (verdict == MatchVerdict.GOOD) good + unanswered + held else unanswered + held + good
+        MetaMatchup(index, team, verdict, value, reasons, plan)
     }
 }
 
