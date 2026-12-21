@@ -7,6 +7,16 @@ import org.junit.Test
 
 class KoChanceTest {
     /** hitsToKo reads it this way: entry n is the chance of a KO within n + 1 uses, never less than the one before. */
+    @Test fun aMissedFirstUseStillLeavesFirstUseRollsForTheNextOne() {
+        // First-use hits do 10 (Multiscale, resist berry), later ones 20, 70% accuracy, 20 HP. Within two uses only hit-hit
+        // KOs (0.49): after a miss nothing has landed, so the next use still rolls first-use damage.
+        val first = listOf(List(16) { 10 })
+        val later = listOf(List(16) { 20 })
+        val byUse = koByUse(first, later, maxHp = 20, startHp = 20, maxUses = 2, sitrus = false, counts = mapOf(1 to 0.7, 0 to 0.3))
+        assertEquals(0.0, byUse[0], 1e-12)
+        assertEquals(0.49, byUse[1], 1e-12)
+    }
+
     @Test fun koByUseIsCumulative() {
         assertEquals(listOf(0.0, 0.0, 1.0, 1.0, 1.0), koByUse(listOf(List(16) { 40 }), 100, 5))
         val ko = koByUse(listOf(rolls), 100, 5)
