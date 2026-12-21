@@ -114,7 +114,7 @@ fun theirSide(data: GameData, set: SetGuess, form: Species, hpPercent: Double, i
 fun mySide(data: GameData, mine: MyMon): Side? {
     val form = myForm(data, mine) ?: return null
     val hp = if (mine.maxHp > 0) mine.hp * 100.0 / mine.maxHp else 100.0
-    val side = memberSide(data, mine.slot, form).copy(boost = mine.atkStage.coerceIn(-6, 6), hpPercent = percentOf(hp))
+    val side = memberSide(data, mine.slot, form).copy(boost = mine.atkStage.coerceIn(-6, 6), atkOnly = true, hpPercent = percentOf(hp))
     return if (mine.itemGone && !form.isMega) side.copy(item = null) else side
 }
 

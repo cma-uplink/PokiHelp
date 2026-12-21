@@ -125,7 +125,7 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
         val base = mine.slot.speciesId?.let(data.speciesById::get) ?: return null
         val species = if (mine.mega) battleSpecies(data, mine.slot) ?: base else base
         val stats = slotStats(data, mine.slot, species) ?: return null
-        return memberSide(data, mine.slot, species).copy(boost = mine.atkStage) to stats.spe
+        return memberSide(data, mine.slot, species).copy(boost = mine.atkStage, atkOnly = true) to stats.spe
     }
 
     private fun theirSide(g: SetGuess): Side = Side(

@@ -75,6 +75,19 @@ class BattleTablesTest {
         assertEquals(null, mySide(data, mine.copy(itemGone = true))!!.item)
     }
 
+    @Test fun myAttackStageOnlyChangesMovesThatUseAttack() {
+        // The tracker logs an Attack stage (Intimidate): special moves, Body Press and Foul Play don't use my Attack.
+        val slot = app.pokihelp.core.data.TeamSlot("garchomp", "roughskin", null, Nature.HARDY, Stats(2, 32, 0, 32, 0, 0), listOf("earthquake", "dracometeor", "bodypress", "foulplay"))
+        val mine = MyMon(slot, mega = false, hp = 183, maxHp = 183, atkStage = -1)
+        val lowered = mySide(data, mine)!!
+        val plain = mySide(data, mine.copy(atkStage = 0))!!
+        val foe = app.pokihelp.feature.calc.Side("snorlax", Nature.HARDY, Stats.ZERO, null, null)
+        fun rolls(s: app.pokihelp.feature.calc.Side, move: String) =
+            app.pokihelp.feature.calc.damageOf(data, app.pokihelp.feature.calc.CalcInputs(s.copy(moveId = move), foe, app.pokihelp.core.domain.damage.Field(doubles = true))).rolls
+        assertTrue(rolls(lowered, "earthquake").max() < rolls(plain, "earthquake").max())
+        for (move in listOf("dracometeor", "bodypress", "foulplay")) assertEquals(move, rolls(plain, move), rolls(lowered, move))
+    }
+
     @Test fun aMegaSetUsesItsMegaOnlyOnceEvolved() {
         val y = SetGuess("charizardmegay", "charizarditey", "drought", Nature.TIMID, Stats(0, 0, 0, 32, 0, 32), false)
         assertEquals("charizard", formOf(data, y, mega = false)?.id)

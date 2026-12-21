@@ -79,6 +79,9 @@ data class Side(
     val fainted: Int = 0,            // allies fainted: Supreme Overlord, Last Respects
     val timesHit: Int = 0,           // Rage Fist
     val otherRaises: Int = 0,        // Stored Power, Power Trip: raised stages besides the boost stepper
+    // The battle tracker's stage is Attack only (Intimidate): [boost] then changes only moves that attack with Atk, never
+    // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
+    val atkOnly: Boolean = false,
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -308,7 +311,7 @@ fun attackerBattler(
 ): Battler {
     val boosts = HashMap<Stat, Int>()
     // The stepper is the stage of the stat the move attacks with (Def for Body Press); Foul Play's is the target's (see damageOf).
-    if (side.boost != 0 && move.id !in TARGET_ATTACK) boosts[offenseStat(move)] = side.boost
+    if (side.boost != 0 && move.id !in TARGET_ATTACK && (!side.atkOnly || offenseStat(move) == Stat.ATK)) boosts[offenseStat(move)] = side.boost
     if (opponentIntimidate) {
         intimidateBoosts(abilityOf(side, data.speciesById.getValue(side.speciesId))).forEach { (stat, n) -> boosts.merge(stat, n, Int::plus) }
     }
@@ -346,7 +349,7 @@ fun damageOf(
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
-    if (move.id in TARGET_ATTACK && attacker.boost != 0) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
     val atk = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
