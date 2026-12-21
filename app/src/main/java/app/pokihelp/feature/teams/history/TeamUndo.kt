@@ -40,6 +40,25 @@ class TeamUndo(private val clock: () -> Long = System::currentTimeMillis, privat
         publish()
     }
 
+    /**
+     * A rename made outside the editor (the Teams list) is newer than every step, so every step keeps it. A step it leaves
+     * the same as its neighbour toward the present goes, so undo never spends a press on nothing.
+     */
+    fun rename(name: String) {
+        val now = current?.copy(name = name) ?: return // nothing recorded: no steps to change
+        current = now
+        fun keepName(steps: ArrayDeque<Team>) { // nearest to the present is last in both stacks
+            val renamed = steps.map { it.copy(name = name) }
+            steps.clear()
+            var next = now
+            for (t in renamed.asReversed()) if (t != next) { steps.addFirst(t); next = t }
+        }
+        keepName(past)
+        keepName(future)
+        lastKey = null
+        publish()
+    }
+
     fun undo(): Team? = step(past, future)
 
     fun redo(): Team? = step(future, past)

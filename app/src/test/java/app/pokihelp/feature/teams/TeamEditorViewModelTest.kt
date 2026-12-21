@@ -407,6 +407,27 @@ class TeamEditorViewModelTest {
         saved(store, vm)
     }
 
+    @Test fun undoKeepsARenameMadeInTheTeamsList() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Unconfined)) { 10L }
+        val vm = vm(store, saver = saver)
+        ready(vm)
+        vm.onSpecies(0, "garchomp")
+        saved(store, vm)
+        // Renamed from the Teams list while this editor stays open on another tab (as TeamsViewModel.rename does it).
+        saver.rename("a", "Rain")
+        store.update { list -> list.map { it.copy(name = "Rain") } }
+        withTimeout(5_000) { vm.state.first { (it as? TeamEditorScreenState.Ready)?.ui?.team?.name == "Rain" } }
+        vm.onUndo()
+        assertNull(ready(vm).team.slots[0].speciesId)
+        assertEquals("Rain", ready(vm).team.name)
+        vm.onRedo()
+        assertEquals("garchomp", ready(vm).team.slots[0].speciesId)
+        assertEquals("Rain", ready(vm).team.name)
+        saved(store, vm)
+    }
+
     @Test fun undoAndRedoGoThroughTheEditPath() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }

@@ -275,7 +275,9 @@ class TeamEditorViewModel(
     private fun adoptListName(stored: Team) {
         val now = (_state.value as? TeamEditorScreenState.Ready)?.ui?.team ?: return
         val name = saver.pending.value[teamId]?.name ?: stored.name
-        if (name != now.name.trim()) _state.value = TeamEditorScreenState.Ready(build(now.copy(name = name)))
+        if (name == now.name.trim()) return
+        _state.value = TeamEditorScreenState.Ready(build(now.copy(name = name)))
+        undo.rename(name) // or an undo would put the old name back and save it over the rename
     }
 
     private fun build(team: Team) = buildEditorState(team, data, roster, items)
