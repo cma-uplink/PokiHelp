@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 
 /** Manual dependency wiring for the whole app. */
 class AppContainer(context: Context) {
@@ -51,7 +52,8 @@ class AppContainer(context: Context) {
     val repository = DataRepository(
         bundled = { context.assets.open("champions.json").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "data"),
-        fetcher = OkHttpFetcher(http),
+        // About 600 KB: 90 s for the whole download still allows a slow connection, and a stalled server ends as FAILED.
+        fetcher = OkHttpFetcher(http, callTimeout = 90.seconds),
         url = BuildConfig.DATA_URL,
     )
 
@@ -85,7 +87,7 @@ class AppContainer(context: Context) {
         bundled = { n -> context.assets.open("meta/$n").bufferedReader().use { it.readText() } },
         dir = File(context.filesDir, "meta"),
         // A whole-call limit and a 2 MB cap (spec: usage <= 600 KB): a slow or huge body can't hang or fill memory.
-        fetcher = OkHttpFetcher(http.newBuilder().callTimeout(60, TimeUnit.SECONDS).build(), maxBytes = 2_000_000),
+        fetcher = OkHttpFetcher(http, maxBytes = 2_000_000, callTimeout = 60.seconds),
         baseUrl = BuildConfig.DATA_URL.substringBeforeLast('/'),
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
@@ -102,7 +104,7 @@ class AppContainer(context: Context) {
     /** Text shared into the app or a pokepast.es link, set by MainActivity; the import preview takes it and sets it back to null. */
     val incoming = MutableStateFlow<String?>(null)
     private val updateChecker = AppUpdateChecker(
-        fetcher = OkHttpFetcher(http), url = BuildConfig.RELEASES_URL,
+        fetcher = OkHttpFetcher(http, callTimeout = 60.seconds), url = BuildConfig.RELEASES_URL, // a small JSON, not the APK
         currentVersionCode = BuildConfig.VERSION_CODE, dir = File(context.filesDir, "app-update"),
     )
     val updates = UpdateController(enabled = BuildConfig.UPDATER_ENABLED, checkForUpdate = updateChecker::check, scope = appScope)
