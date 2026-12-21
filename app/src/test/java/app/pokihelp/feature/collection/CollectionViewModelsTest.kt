@@ -14,6 +14,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -121,6 +122,25 @@ class CollectionViewModelsTest {
         assertEquals("new", b.id)
         assertEquals(32, b.slot.sp.spe)
         assertFalse(vm.saveFailed.value)
+    }
+
+    @Test fun aNewBuildComesBackAsItselfAfterTheProcessIsKilled() = runBlocking<Unit> {
+        val store = CollectionStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        val scope = CoroutineScope(Dispatchers.Default)
+        val handle = SavedStateHandle() // outlives the process, like the route's buildId (still null)
+        var n = 0
+        val first = OwnedBuildViewModel(data, store, "garchomp", null, scope, { 5L }, { "id${n++}" }, handle).tracked()
+        withTimeout(5_000) { first.state.first { it is OwnedBuildState.Ready } }
+        first.onSp(Stat.SPE, 32)
+        withTimeout(5_000) { store.state.first { s -> s.entries.firstOrNull()?.builds?.singleOrNull()?.slot?.sp?.spe == 32 } }
+        // A new screen after process death: the same build, not a blank one that would save as a second.
+        val again = OwnedBuildViewModel(data, store, "garchomp", null, scope, { 5L }, { "id${n++}" }, handle).tracked()
+        val ready = withTimeout(5_000) { again.state.first { it is OwnedBuildState.Ready } } as OwnedBuildState.Ready
+        assertEquals(32, ready.build.slot.sp.spe)
+        assertEquals(0, ready.index)
+        again.onSp(Stat.ATK, 32)
+        val builds = withTimeout(5_000) { store.state.first { s -> s.entries.single().builds.any { it.slot.sp.atk == 32 } } }.entries.single().builds
+        assertEquals(listOf("id0"), builds.map { it.id })
     }
 
     @Test fun missingBuildAndUnreadableStore() = runBlocking<Unit> {
