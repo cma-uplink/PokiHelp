@@ -33,6 +33,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -132,6 +133,9 @@ fun withTeam(draft: MatchRecord, original: MatchRecord?, team: Team?): MatchReco
     team != null -> draft.copy(teamName = team.name, teamHash = teamHash(team.slots))
     else -> draft
 }
+
+/** Leaving would lose something: the draft is no longer what the page opened with ([start]). */
+fun unsavedMatchEdit(draft: MatchRecord?, start: MatchRecord?): Boolean = draft != null && start != null && draft != start
 
 /** Brought chip: unticking one also takes it out of the leads (a lead is always brought). */
 fun pickBrought(brought: List<String>, leads: List<String>, id: String, cap: Int): Pair<List<String>, List<String>> {
@@ -330,6 +334,8 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) }
+    var start by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<MatchRecord?>(null) } // what the draft opened as
+    var askDiscard by rememberSaveable { mutableStateOf(false) }
     var fullWarning by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -339,8 +345,11 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
     LaunchedEffect(s != null, f) {
         if (draft == null && s != null && f != null && (id == "new" || original != null)) {
             draft = original ?: MatchRecord(UUID.randomUUID().toString(), System.currentTimeMillis(), f, MatchResult.WIN)
+            start = draft
         }
     }
+    // Back (the gesture or the bar's arrow, which goes through the same dispatcher) asks before an edit is thrown away.
+    BackHandler(enabled = unsavedMatchEdit(draft, start)) { askDiscard = true }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val d = draft
         when {
@@ -374,6 +383,10 @@ fun MatchEditScreen(data: GameData, id: String, onDone: () -> Unit) {
                 if (fullWarning) ActionSheet("The log is full", listOf(
                     SheetAction("Save and remove the oldest", PixelIcons.check, FULL_DROPS_OLDEST) { save() },
                 )) { fullWarning = false }
+                if (askDiscard) ActionSheet("Discard your changes to this match?", listOf(
+                    SheetAction("Discard", PixelIcons.cross, null, onDone),
+                    SheetAction("Keep editing", PixelIcons.back) {},
+                )) { askDiscard = false }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)) { PixelSnackbar(it) }
