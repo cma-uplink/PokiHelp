@@ -1,5 +1,9 @@
 package app.pokihelp.core.designsystem
 
+import android.content.ContentResolver
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -11,24 +15,38 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 
 /** Set once at the app root by [ProvideReducedMotion]; null means "not provided" (previews, tests): system setting only. */
 val LocalReducedMotion = compositionLocalOf<Boolean?> { null }
 
+private fun animatorScale(resolver: ContentResolver): Float =
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+
+/** Follows the system setting while the app runs: "Remove animations" turned on or off with the app open counts at once. */
 @Composable
 private fun systemReducedMotion(): Boolean {
     if (LocalInspectionMode.current) return false
-    val context = LocalContext.current
-    return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val resolver = LocalContext.current.contentResolver
+    val scale by produceState(animatorScale(resolver), resolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { value = animatorScale(resolver) }
+        }
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
+        value = animatorScale(resolver) // a change between the first read and the registration
+        awaitDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return scale == 0f
 }
 
 /** Provides reduced motion = in-app [pref] OR system animator scale 0 to everything below. */
 @Composable
 fun ProvideReducedMotion(pref: Boolean, content: @Composable () -> Unit) {
-    val reduced = pref || systemReducedMotion()
+    val system = systemReducedMotion() // always read, so the observer stays registered whatever the in-app switch says
+    val reduced = pref || system
     CompositionLocalProvider(LocalReducedMotion provides reduced, content = content)
 }
 
