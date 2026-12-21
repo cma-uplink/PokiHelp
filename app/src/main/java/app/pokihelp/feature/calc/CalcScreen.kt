@@ -150,7 +150,8 @@ private fun CalcProTools(onOpenTool: (String) -> Unit) {
 }
 
 /** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
-enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse calc"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
+// "Reverse", not "Reverse calc": Damage, Reverse and Saved must fit beside "?" on a phone (it was clipped to "Sa…").
+enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
 
 /** Each tool's voxel identity, in the nav icon family. */
 private val TOOL_ICONS = mapOf(
@@ -163,7 +164,7 @@ private val TOOL_VOXEL = 20.dp
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
     // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
-    // here (Damage, Reverse calc, Saved) come first, so the selected chip is always in view.
+    // here (Damage, Reverse, Saved) come first, so the selected chip is always in view.
     // The help button stays put at the end while the chips scroll.
     Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -171,7 +172,9 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             CalcTool.entries.forEach { t ->
-                PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = { VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
+                // The selected tab shows the check in place of its icon, so it is no wider than the others and the three tabs fit.
+                val icon: (@Composable () -> Unit)? = if (t == selected) null else ({ VoxelIcon(TOOL_ICONS.getValue(t), null, size = TOOL_VOXEL) })
+                PixelFilterChip(t.label, t == selected, { onSelect(t) }, leading = icon)
             }
         }
         HelpButton(helpFor(selected))

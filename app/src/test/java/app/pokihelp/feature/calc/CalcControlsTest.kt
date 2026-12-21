@@ -129,7 +129,8 @@ class CalcControlsTest {
     }
 
     @Test fun toolsAndReverseChoicesReadPlainly() {
-        assertEquals(listOf("Damage", "Reverse calc", "Saved", "Stat tiers", "Counters"), CalcTool.entries.map { it.label })
+        // "Reverse", not "Reverse calc": the three tabs that stay on this screen must fit beside "?" on a phone (review: "Sa…").
+        assertEquals(listOf("Damage", "Reverse", "Saved", "Stat tiers", "Counters"), CalcTool.entries.map { it.label })
         assertEquals(listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 2, ReverseGoal.KO to 1, ReverseGoal.KO to 2), REVERSE_QUESTIONS)
     }
 }
