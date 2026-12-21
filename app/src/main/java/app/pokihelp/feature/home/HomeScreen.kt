@@ -88,6 +88,7 @@ import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
+import app.pokihelp.feature.dex.displayName
 import app.pokihelp.feature.dex.RecentSearches
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.previewDetailData
@@ -317,7 +318,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                     SpriteDisc(s.spriteId, s.types.first(), 40.dp, Modifier.sharedPokemon("sprite-${s.id}"), contentDescription = null)
                     // J6: upcoming forms carry the mark items and abilities use ("Not in Champions yet").
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(breakAfterHyphen(s.name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(s.name), style = MaterialTheme.typography.bodyLarge)
+                        // The name the rest of the app shows ("Mega Charizard X"), not the data's "Charizard-Mega-X".
+                        val name = displayName(s)
+                        Text(breakAfterHyphen(name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(name), style = MaterialTheme.typography.bodyLarge)
                         TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = isRoomyWindow()) } }
                         if (s.isUpcoming) NotInChampionsNote()
                     }
