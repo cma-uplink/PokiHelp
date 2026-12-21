@@ -39,8 +39,7 @@ sealed interface OwnedBuildState {
  */
 class OwnedBuildViewModel(
     data: GameData, private val store: CollectionStore, speciesId: String, buildId: String?, private val saveScope: CoroutineScope,
-    clock: () -> Long = System::currentTimeMillis, newId: () -> String = { UUID.randomUUID().toString() },
-    handle: SavedStateHandle = SavedStateHandle(),
+    handle: SavedStateHandle, clock: () -> Long = System::currentTimeMillis, newId: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     private val writer = CollectionWriter(store, clock)
     private val edits = BuildEdits(data)

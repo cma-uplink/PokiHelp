@@ -71,7 +71,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     val container = LocalAppContainer.current
     val vm: OwnedBuildViewModel = viewModel(
         key = "build-$speciesId-$buildId-${data.dataVersion}",
-        factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope, handle = createSavedStateHandle()) } },
+        factory = viewModelFactory { initializer { OwnedBuildViewModel(data, container.collection, speciesId, buildId, container.appScope, createSavedStateHandle()) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
