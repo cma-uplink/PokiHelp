@@ -53,13 +53,20 @@ sealed interface Observation {
 data class SpeedRange(val min: Int, val max: Int, val likely: Int, val likelyP: Double)
 data class MoveGuess(val moveId: String, val p: Double, val revealed: Boolean)
 
-/** Posterior over [sets] (sum 1) plus move guesses. [noUsage]: the species has no usage entry; only revealed facts and wide spreads. */
+/**
+ * Posterior over [sets] (sum 1) plus move guesses. [noUsage]: the species has no usage entry; only revealed facts and wide spreads.
+ * [fits]: per set, whether it explains every log since the last misfit without floors; empty when all do. [misfitAt]: indexes into
+ * [observations] of the logs that no such set explained (spec 10: "These logs don't fit any usual set"); the guesses after one
+ * came only from floors. Engines without floors leave both empty.
+ */
 data class Belief(
     val speciesId: String,
     val sets: List<Weighted<SetGuess>>,
     val moves: List<MoveGuess>,
     val observations: List<Observation>,
     val noUsage: Boolean,
+    val fits: List<Boolean> = emptyList(),
+    val misfitAt: List<Int> = emptyList(),
 )
 /** Marginals, biggest first, and the most likely set (PT0 implements these three; pure). */
 fun Belief.itemShares(): List<Weighted<String?>> = marginal { it.item }
@@ -76,7 +83,10 @@ interface SetInference {
     /** Team-preview prior for [speciesId] (a team species; its Mega entries are folded in). */
     fun prior(speciesId: String): Belief
     fun update(belief: Belief, obs: Observation): Belief
-    /** How well [obs] fits [belief] before floors (0..1); below 1e-6 the logs fit no usual set (spec 10). Engines without it always fit. */
+    /**
+     * How well [obs] fits [belief] before floors (0..1), counting only the sets that fit the earlier logs; below 1e-6 the logs fit
+     * no usual set (spec 10). Engines without it always fit.
+     */
     fun evidence(belief: Belief, obs: Observation): Double = 1.0
     fun speed(belief: Belief, state: TheirSpeedState, field: FieldState): SpeedRange
 }

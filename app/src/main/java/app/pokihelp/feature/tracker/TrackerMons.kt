@@ -409,7 +409,7 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     fun share(i: Int, p: Double) = if (i == 0) topGuessText(p) else pct(p)
     if (opp.misfit) StatusTag(MISFIT_TEXT, PixelIcons.warn, StatusTone.WARN)
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
-    if (b.sets.maxOf { it.p } < HARD_TO_READ) HonestyNote(HARD_TO_READ_TEXT)
+    if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     SubHeading("Item")
     if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, i.note, i.id?.let { { ItemIcon(data, it) } }) }
     else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), share(i, w.p)) { ItemIcon(data, w.value) } }

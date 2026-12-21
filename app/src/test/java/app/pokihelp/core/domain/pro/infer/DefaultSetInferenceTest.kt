@@ -201,6 +201,20 @@ class DefaultSetInferenceTest {
         assertEquals(0.5, prio.sets[0].p, 1e-9)
     }
 
+    /**
+     * Spec 10: two logs that each fit some set but no set fits both. The second log only fits the set the first one left on its floor,
+     * so its evidence looked fine and the card said nothing while every guess on the sheet came from floors.
+     */
+    @Test fun logsThatNoSetFitsTogetherAreAMisfit() {
+        val first = inf.update(two, Observation.Order(slowMe, "flareblitz", "earthquake", true, field, TheirSpeedState())) // only Jolly is faster
+        val second = Observation.Order(slowMe, "flareblitz", "earthquake", false, field, TheirSpeedState()) // only Impish is slower
+        assertTrue(inf.evidence(first, second) < MISFIT)
+        val both = inf.update(first, second)
+        assertEquals(listOf(1), both.misfitAt)
+        assertEquals(emptyList<Int>(), first.misfitAt)
+        assertEquals(2, both.sets.size) // floors keep the guesses alive
+    }
+
     @Test fun anExactSpeedTieWeighsHalf() {
         val twin = MyMon(TeamSlot("garchomp", "roughskin", null, Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null)), false, 183, 183)
         val post = inf.update(two, Observation.Order(twin, "earthquake", "earthquake", true, field, TheirSpeedState()))

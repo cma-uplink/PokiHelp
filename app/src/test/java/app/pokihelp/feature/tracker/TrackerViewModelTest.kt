@@ -13,7 +13,13 @@ import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
+import app.pokihelp.core.data.Stats
+import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.pro.Belief
 import app.pokihelp.core.domain.pro.ProFixtures
+import app.pokihelp.core.domain.pro.SetGuess
+import app.pokihelp.core.domain.pro.SpeedRange
+import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.core.domain.pro.live.DefaultBattleEngine
 import app.pokihelp.feature.battle.sixSlots
@@ -31,6 +37,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -298,6 +305,15 @@ class TrackerViewModelTest {
         vm.endState.first { it == EndState.Idle }
         vm.onNextGame()
         assertTrue(!vm.until { !it.stale && it.opp != null && it.session.gameNumber == 2 }.opp!![0]!!.misfit)
+    }
+
+    /** The sheet under a misfit: no "many sets are still possible" beside "These logs don't fit any usual set". */
+    @Test fun aMisfitIsNotAlsoHardToRead() {
+        val sets = (1..10).map { Weighted(SetGuess("garchomp", null, "roughskin", Nature.JOLLY, Stats(it, 0, 0, 0, 0, 0), false), 0.1) }
+        val speed = SpeedRange(100, 120, 110, 0.5)
+        val belief = Belief("garchomp", sets, emptyList(), emptyList(), noUsage = false)
+        assertTrue(OppRead(belief, misfit = false, speed, speed).hardToRead)
+        assertFalse(OppRead(belief.copy(misfitAt = listOf(0)), misfit = true, speed, speed).hardToRead)
     }
 
     @Test fun aBattleThatCannotBeReplayedIsSaidNotACrash() = runTest {

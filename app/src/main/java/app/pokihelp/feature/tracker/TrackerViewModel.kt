@@ -25,7 +25,6 @@ import app.pokihelp.core.domain.pro.TheirMon
 import app.pokihelp.core.domain.pro.TheirSpeedState
 import app.pokihelp.core.domain.pro.TurnIdea
 import app.pokihelp.core.domain.pro.infer.DefaultSetInference
-import app.pokihelp.core.domain.pro.infer.MISFIT
 import app.pokihelp.feature.battle.filledCount
 import app.pokihelp.feature.battle.leadCount
 import app.pokihelp.feature.battle.pickCount
@@ -62,11 +61,16 @@ import app.pokihelp.core.domain.pro.Weighted
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.core.domain.pro.abilityShares
 
-/** One of theirs: the belief, whether the current game's logs stopped fitting, and its Speed now and with no boosts. */
+/**
+ * One of theirs: the belief, whether the current game's logs stopped fitting ([Belief.misfitAt], so the card's note and the
+ * sheet's guesses come from the same belief), and its Speed now and with no boosts.
+ */
 data class OppRead(val belief: Belief, val misfit: Boolean, val speedNow: SpeedRange, val speedBase: SpeedRange) {
     // Grouping up to 1,000 sets is too slow for every redraw: once per belief.
     val itemShares: List<Weighted<String?>> by lazy { belief.itemShares() }
     val abilityShares: List<Weighted<String>> by lazy { belief.abilityShares() }
+    /** The sheet's "many sets are still possible" note. Not under a misfit: there no usual set fits, and the misfit note says so. */
+    val hardToRead: Boolean get() = !misfit && belief.sets.maxOf { it.p } < HARD_TO_READ
 }
 
 /** The session and its replay, worked out at once on every change (cheap and pure); [read] is null when the log can't be replayed. */
@@ -206,7 +210,7 @@ class TrackerViewModel(
     }.distinctUntilChanged().map { engineFor(it) }
 
     private val cache = HashMap<String, Cached>()
-    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief, val misfitAt: List<Int>)
+    private class Cached(val engine: BattleEngine, val obs: List<Observation>, val belief: Belief)
 
     val beliefs: StateFlow<BeliefState?> = combine(current, engines) { c, e -> c to e }
         .mapLatest { (c, e) ->
@@ -232,27 +236,24 @@ class TrackerViewModel(
         val base = field.copy(theirTailwind = false, trickRoom = false)
         return s.oppPreview.withIndex().mapNotNull { (j, sp) ->
             sp ?: return@mapNotNull null
-            val (belief, misfitAt) = fold(engine, inf, sp, read.observations[j], cancel)
+            val belief = fold(engine, inf, sp, read.observations[j], cancel)
             val m = read.theirs[j]
             val now = if (m.active) inf.speed(belief, theirStateOf(m, field), field) else inf.speed(belief, TheirSpeedState(), base)
             // Only this game's logs can be undone, so only they raise the misfit note.
-            j to OppRead(belief, misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
+            j to OppRead(belief, belief.misfitAt.any { it >= read.gameStart[j] }, now, inf.speed(belief, TheirSpeedState(), base))
         }.toMap()
     }
 
-    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Pair<Belief, List<Int>> {
+    private fun fold(engine: BattleEngine, inf: SetInference, species: String, obs: List<Observation>, cancel: () -> Unit): Belief {
         val c = synchronized(cache) { cache[species] }?.takeIf { it.engine === engine && obs.size >= it.obs.size && obs.subList(0, it.obs.size) == it.obs }
         val fast = inf as? DefaultSetInference
         var b = c?.belief ?: fast?.prior(species, cancel) ?: inf.prior(species)
-        val misfitAt = c?.misfitAt?.toMutableList() ?: mutableListOf()
         for (k in (c?.obs?.size ?: 0) until obs.size) {
             cancel()
-            val o = obs[k]
-            if (inf.evidence(b, o) < MISFIT) misfitAt += k
-            b = fast?.update(b, o, cancel) ?: inf.update(b, o)
+            b = fast?.update(b, obs[k], cancel) ?: inf.update(b, obs[k])
         }
-        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b, misfitAt) }
-        return b to misfitAt
+        synchronized(cache) { cache[species] = Cached(engine, obs.toList(), b) }
+        return b
     }
 
     /** The screen's state: always the current session and replay, with the latest beliefs (stale ones flagged). */

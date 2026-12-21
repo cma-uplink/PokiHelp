@@ -109,26 +109,48 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
     fun update(belief: Belief, obs: Observation, checkCancel: () -> Unit): Belief {
         checkCancel()
         val seen = belief.observations + obs
-        val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
+        val (sets, fitted) = setsFor(belief, obs)
         val forms = forms(belief.speciesId)
         val floor = floorOf(obs)
         val mine = Mine(obs)
-        val weights = sets.mapIndexed { i, w ->
+        val raw = sets.mapIndexed { i, w ->
             if (i % CANCEL_EVERY == 0) checkCancel()
-            w.p * maxOf(floor, likelihood(w.value, obs, forms, mine))
+            likelihood(w.value, obs, forms, mine)
         }
+        val weights = sets.indices.map { sets[it].p * maxOf(floor, raw[it]) }
+        // Spec 10: no set that fit the earlier logs explains this one, so every guess from here on came from floors. The next
+        // logs are judged afresh against what the floors kept.
+        val misfit = fitEvidence(sets, fitted, raw) < MISFIT
         val total = weights.sum()
         // No set fits a hard fact (a wrong tap): keep the sets, so a belief is never emptied.
-        val next = if (total <= 0.0 || total.isNaN()) sets else sets.indices.filter { weights[it] > 0.0 }.map { sets[it].copy(p = weights[it] / total) }
-        return Belief(belief.speciesId, next, moveGuesses(belief.speciesId, next, seen), seen, belief.noUsage)
+        val kept = if (total <= 0.0 || total.isNaN()) sets.indices.toList() else sets.indices.filter { weights[it] > 0.0 }
+        val next = if (total <= 0.0 || total.isNaN()) sets else kept.map { sets[it].copy(p = weights[it] / total) }
+        val fits = if (misfit) emptyList() else kept.map { fitted[it] && raw[it] > 0.0 }.takeIf { false in it }.orEmpty()
+        val misfitAt = if (misfit) belief.misfitAt + belief.observations.size else belief.misfitAt
+        return Belief(belief.speciesId, next, moveGuesses(belief.speciesId, next, seen), seen, belief.noUsage, fits, misfitAt)
     }
 
-    /** The raw fit of [obs] (no floors): below [MISFIT] the logs fit no usual set and the screen says so (spec 10). */
+    /** The sets [obs] is weighed against (a Mega shift's, when it makes one) and which of them fit the earlier logs. */
+    private fun setsFor(belief: Belief, obs: Observation): Pair<List<Weighted<SetGuess>>, List<Boolean>> {
+        val shifted = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) }
+        // A shift makes new synthetic sets: they start out fitting.
+        if (shifted != null) return shifted to List(shifted.size) { true }
+        return belief.sets to belief.fits.ifEmpty { List(belief.sets.size) { true } }
+    }
+
+    /** The raw evidence of a log over the sets that fit the earlier ones: what [evidence] says and what raises a misfit. */
+    private fun fitEvidence(sets: List<Weighted<SetGuess>>, fitted: List<Boolean>, raw: List<Double>): Double =
+        sets.indices.sumOf { if (fitted[it]) sets[it].p * raw[it] else 0.0 }
+
+    /**
+     * The raw fit of [obs] (no floors) over the sets that fit the earlier logs: below [MISFIT] the logs fit no usual set, [update]
+     * adds it to [Belief.misfitAt] and the screen says so (spec 10).
+     */
     override fun evidence(belief: Belief, obs: Observation): Double {
-        val sets = (obs as? Observation.MegaEvolved)?.let { megaShift(belief, it.formId) } ?: belief.sets
+        val (sets, fitted) = setsFor(belief, obs)
         val forms = forms(belief.speciesId)
         val mine = Mine(obs)
-        return sets.sumOf { it.p * likelihood(it.value, obs, forms, mine) }
+        return fitEvidence(sets, fitted, sets.map { likelihood(it.value, obs, forms, mine) })
     }
 
     override fun speed(belief: Belief, state: TheirSpeedState, field: FieldState): SpeedRange {
