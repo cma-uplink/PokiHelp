@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
@@ -228,9 +228,8 @@ private val ITEM_GAP = 6.dp
 @Composable
 private fun MiniHpBar(r: MoveDamage) {
     val seg = hpSegments(r)
-    val types = LocalPokiTypeColors.current
-    val safe = types["grass"].accent
-    val hatch = types["electric"].chip
+    val safe = HpBarColors.HpLeft
+    val hatch = HpBarColors.RollA
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
     Canvas(Modifier.fillMaxWidth().height(8.dp)) {
         val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f

@@ -67,7 +67,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.NumberStyle
 import app.pokihelp.core.designsystem.pokiType
@@ -186,9 +186,8 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
 @Composable
 internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val seg = hpSegments(r)
-    val types = LocalPokiTypeColors.current
-    val safe = types["grass"].accent
-    val hatch = types["electric"].chip
+    val safe = HpBarColors.HpLeft
+    val hatch = HpBarColors.RollA
     val stripe = Color.Black.copy(alpha = 0.25f)
     val track = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f)
     val tick = MaterialTheme.colorScheme.onPrimaryContainer

@@ -65,7 +65,8 @@ import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.SpeedOutcome
+import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.art.PixelIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -182,11 +183,12 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
             BoxWithConstraints { Row(verticalAlignment = Alignment.CenterVertically) {
                 if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true, hits = cell.ko?.hits)
                 Spacer(Modifier.weight(1f))
-                val (icon, tone) = when (row.speed.order) {
-                    Order.FIRST -> PixelIcons.check to StatusTone.GOOD
-                    Order.TIE -> PixelIcons.minus to StatusTone.WARN
-                    Order.LAST -> PixelIcons.warn to StatusTone.BAD
+                val (icon, outcome) = when (row.speed.order) {
+                    Order.FIRST -> PixelIcons.check to SpeedOutcome.FASTER
+                    Order.TIE -> PixelIcons.minus to SpeedOutcome.TIE
+                    Order.LAST -> PixelIcons.warn to SpeedOutcome.SLOWER
                 }
+                val tone = MaterialTheme.scales.speed.getValue(outcome)
                 // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every card alike.
                 val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
                 val speed = speedWord(row.speed)

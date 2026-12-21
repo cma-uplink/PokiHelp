@@ -56,7 +56,7 @@ import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
-import app.pokihelp.core.designsystem.LocalPokiTypeColors
+import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
@@ -339,9 +339,8 @@ internal fun ItemLine(data: GameData, item: ItemRead) {
 /** HP left, to scale: green, yellow from half, red from a fifth. Always near the number, so colour is never the only sign. */
 @Composable
 private fun HpMeter(fraction: Float) {
-    val types = LocalPokiTypeColors.current
     val c = MaterialTheme.colorScheme
-    val fill = when { fraction > 0.5f -> types["grass"].accent; fraction > 0.2f -> types["electric"].chip; else -> c.error }
+    val fill = when { fraction > 0.5f -> HpBarColors.HpLeft; fraction > 0.2f -> HpBarColors.RollA; else -> c.error }
     Canvas(Modifier.fillMaxWidth().height(METER_HEIGHT)) {
         val b = PixelLines.outline.toPx().roundToInt().toFloat()
         val room = Size(size.width - 2 * b, size.height - 2 * b)

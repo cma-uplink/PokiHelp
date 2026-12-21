@@ -7,9 +7,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.ScaleStep
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.pixelSurface
@@ -28,6 +30,15 @@ fun StatusTag(text: String, icon: ImageVector, tone: StatusTone, modifier: Modif
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
+    StatusTagBody(text, icon, bg, fg, modifier)
+}
+
+/** The same tag in a scale step's colours (faster / tie / slower). */
+@Composable
+fun StatusTag(text: String, icon: ImageVector, step: ScaleStep, modifier: Modifier = Modifier) = StatusTagBody(text, icon, step.fill, step.ink, modifier)
+
+@Composable
+private fun StatusTagBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
     Row(
         modifier.pixelSurface(shape = PixelShapes.c2, fill = bg, shadowOffset = 2.dp).padding(horizontal = 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
