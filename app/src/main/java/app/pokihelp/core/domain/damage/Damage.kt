@@ -160,12 +160,13 @@ fun calcDamage(
     var effectiveness = defenderTypes.fold(1.0) { acc, t ->
         acc * when {
             t == "Ghost" && type in setOf("Normal", "Fighting") && atkAbility in setOf("scrappy", "mindseye") -> 1.0
+            // Showdown: a grounded Flying type (Iron Ball) loses only the Flying immunity; its other type still counts.
+            t == "Flying" && type == "Ground" && defItem == "ironball" -> 1.0
             move.id == "freezedry" && t == "Water" -> 2.0
             move.id == "flyingpress" -> (chart[type]?.get(t) ?: 1.0) * (chart["Flying"]?.get(t) ?: 1.0)
             else -> chart[type]?.get(t) ?: 1.0
         }
     }
-    if (effectiveness == 0.0 && type == "Ground" && defItem == "ironball") effectiveness = 1.0
     if (effectiveness == 0.0) return none(0.0)
     if (move.id == "poltergeist" && defItem == null) return none(0.0, "fails")
 
