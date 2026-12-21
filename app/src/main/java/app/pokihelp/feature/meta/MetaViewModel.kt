@@ -45,7 +45,10 @@ import kotlinx.coroutines.withContext
 data class MetaState(
     val doubles: Boolean, val file: UsageFile?, val format: UsageFormat?, val rows: List<UsageRow>, val movers: MoverSections,
     val tournaments: TournamentFile?, val regulationNote: String?,
-)
+) {
+    /** The Teams tab's tournaments: Limitless lists Doubles events only, so Singles has none rather than Doubles teams. */
+    val events: List<Tournament> get() = if (doubles) tournaments?.tournaments.orEmpty() else emptyList()
+}
 
 /** The Watchlist tab. */
 sealed interface WatchUi {

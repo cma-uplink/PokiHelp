@@ -7,6 +7,7 @@ import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.meta.MetaFixtures.format
 import app.pokihelp.core.data.meta.MetaFixtures.mon
 import app.pokihelp.core.data.meta.MetaFixtures.tournament
+import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.TourTeam
@@ -163,6 +164,12 @@ class MetaLogicTest {
         val s = buildMetaState(data, file, null, doubles = false)
         assertNull(s.format)
         assertTrue(s.rows.isEmpty())
+    }
+
+    @Test fun tournamentTeamsAreDoublesOnlySoSinglesShowsNone() {
+        val file = tournamentFile()
+        assertEquals(listOf("a"), buildMetaState(data, null, file, doubles = true).events.map { it.id })
+        assertTrue(buildMetaState(data, null, file, doubles = false).events.isEmpty()) // never Doubles teams under 1v1
     }
 
     @Test fun checkNowWords() {

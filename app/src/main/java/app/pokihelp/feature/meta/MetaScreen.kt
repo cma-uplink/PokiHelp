@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -73,6 +75,7 @@ import app.pokihelp.feature.pro.sourceNote
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
+import kotlinx.coroutines.launch
 
 /** Gates the Meta tab and the tournament screen (P1, P2). PT5 sets it to true in its last commit. */
 const val META_READY = true
@@ -80,6 +83,7 @@ const val META_READY = true
 val META_TABS = listOf("Usage", "Movers", "Teams", "Watchlist")
 const val LADDER_NOTE = "From Pokémon Showdown ladder battles, not in-game ranked."
 const val DOUBLES_ONLY = "Tournament teams are Doubles only."
+const val SINGLES_TEAMS_BODY = "The tournaments listed here are all Doubles, so there are no Singles teams to show."
 const val LOAD_TITLE = "Meta data couldn't load"
 const val LOAD_BODY = "Check your connection, then tap Check now."
 
@@ -120,6 +124,7 @@ fun MetaScreen(
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { DetailTabRequest.request(id, DetailTab.USAGE); onOpenPokemon(id) }
     }
     val writing by vm.writing.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(0) }
     val lists = List(META_TABS.size) { rememberLazyListState() }
     Box(Modifier.fillMaxSize()) {
@@ -134,7 +139,9 @@ fun MetaScreen(
                 val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
                 when {
                     s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-                    tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament)
+                    tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
+                        scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
+                    }
                     s.format == null -> LoadProblem(lists[tab], checking, vm::onCheck)
                     tab == 0 -> UsageTab(s, lists[0], listRows, checking, vm::onCheck, openUsage)
                     tab == 1 -> MoversTab(s, lists[1], cardRows, checking, vm::onCheck, openUsage)
@@ -223,18 +230,22 @@ private fun LazyListScope.moverCard(key: String, title: String, rows: List<Usage
 @Composable
 private fun TeamsTab(
     s: MetaState, data: GameData, list: LazyListState, checking: Boolean, onCheck: () -> Unit, writing: Boolean,
-    onCopy: (Tournament, app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: (String) -> Unit,
+    onCopy: (Tournament, app.pokihelp.core.data.meta.TourTeam) -> Unit, onOpen: (String) -> Unit, onDoubles: () -> Unit,
 ) {
     val file = s.tournaments
-    val events = file?.tournaments.orEmpty()
+    val events = s.events
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
     MetaList(list) {
+        // Tournaments are Doubles only: Singles says so and offers 2v2 instead of listing Doubles teams under 1v1.
+        if (!s.doubles) {
+            item(key = "doubles") { EmptyState(BittoPose.Sleeping, DOUBLES_ONLY, SINGLES_TEAMS_BODY, Capped) { PixelButton("Show Doubles", onDoubles) } }
+            return@MetaList
+        }
         if (file == null || events.isEmpty()) {
             item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) { PixelButton(if (checking) "Checking" else "Check now", onCheck, enabled = !checking) } }
             return@MetaList
         }
         item(key = "header") { TournamentHeader(file, events.size, checking, onCheck) }
-        if (!s.doubles) item(key = "doubles") { Body(DOUBLES_ONLY, Capped) }
         items(events.chunked(perRow), key = { row -> row.first().id }) { row ->
             Row(Capped, horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
                 row.forEach { t -> EventCard(t, data, writing, { team -> onCopy(t, team) }, { onOpen(t.id) }, Modifier.weight(1f)) }
