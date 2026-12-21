@@ -282,6 +282,9 @@ fun ResultTag(r: MatchResult) = when (r) {
     MatchResult.TIE -> StatusTag(r.label, PixelIcons.minus, StatusTone.NEUTRAL)
 }
 
+/** The row's team line says it is yours, so the six sprites under it (behind "vs") read as theirs. */
+internal fun matchTeamLine(m: MatchRecord): String = "Your team: " + if (m.teamName.isBlank() && m.teamId == null) "none" else teamLabel(m.teamName)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -> Unit) = PixelCard(onClick = onClick) {
@@ -295,11 +298,11 @@ private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -
             Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.table14, color = c.onSurfaceVariant)
         }
     }
-    Text(
-        breakAfterHyphen(if (m.teamName.isBlank() && m.teamId == null) "No team" else teamLabel(m.teamName)), style = t.body,
-        maxLines = 2, overflow = TextOverflow.Ellipsis,
-    )
-    if (m.oppPreview.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Text(breakAfterHyphen(matchTeamLine(m)), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (m.oppPreview.isNotEmpty()) FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("vs", Modifier.semantics { contentDescription = "Their team" }, style = t.body, color = c.onSurfaceVariant)
         m.oppPreview.forEach { id ->
             val sp = data.speciesById[id]
             SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = sp?.name ?: id)
