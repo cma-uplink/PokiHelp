@@ -36,8 +36,9 @@ class SeasonsTest {
         val today = LocalDate.parse("2026-12-15")
         assertEquals(dec, currentSeason(listOf(dec, dec.copy(id = "old", start = "2026-11-01", end = "2026-11-30")), today))
         assertNull(currentSeason(listOf(dec), LocalDate.parse("2027-01-01")))
-        assertEquals(Season("x", "Season Dec 2026", "2026-12-15", "2026-12-31"), defaultSeason(today, "x"))
-        assertEquals("2027-02-28", defaultSeason(LocalDate.parse("2027-02-03"), "x").end)
+        // The calendar month it is named for, from the 1st: not from the day the screen was first opened.
+        assertEquals(Season("x", "Season Dec 2026", "2026-12-01", "2026-12-31"), defaultSeason(today, "x"))
+        assertEquals(Season("x", "Season Feb 2027", "2027-02-01", "2027-02-28"), defaultSeason(LocalDate.parse("2027-02-03"), "x"))
     }
 
     @Test fun aSeasonWithGoalsOrRatingsIsCurrentOverALaterEmptyOne() {

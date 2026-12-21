@@ -208,7 +208,7 @@ class BackupExtrasTest {
 
     @Test fun aRestoreNeverReplacesASeason() = runBlocking<Unit> {
         val json = full().vm.backupJson().json
-        val auto = defaultSeason(LocalDate.parse("2026-12-15"), "auto") // or one the user started on Dec 15: they look the same
+        val auto = defaultSeason(LocalDate.parse("2026-12-15"), "auto") // or one the user started on Dec 1: they look the same
         val phone = Phone()
         phone.seasons.update { listOf(auto) }
         phone.restore(json)
