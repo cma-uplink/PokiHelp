@@ -12,6 +12,7 @@ import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -36,5 +37,26 @@ class SpeedViewModelTest {
         assertEquals("u", vm.state.value.team!!.id)
         vm.onMyTailwind(true)
         assertEquals(listOf(388), vm.state.value.teamRows.map { it.speed })
+    }
+
+    /** Review: My team hid the stat tabs, so the user was stuck on Speed. The tabs stay; another stat leaves My team (Speed only). */
+    @Test fun anotherStatLeavesMyTeam() {
+        val vm = SpeedViewModel(data, MutableStateFlow(TeamsState(listOf(teamOf(weavileSlot)))))
+        vm.onPin("garchomp")
+        vm.onTeamMode(true)
+        vm.onPinMods(SpeedMods(scarf = true))
+        vm.onKind(StatKind.SPE)
+        assertTrue(vm.state.value.inputs.teamMode) // Speed is My team's own stat
+        vm.onKind(StatKind.ATK)
+        val i = vm.state.value.inputs
+        assertEquals(StatKind.ATK, i.kind)
+        assertFalse(i.teamMode)
+        assertEquals(SpeedMods(), i.pin!!.mods) // as when My team is switched off: the pin is yours again
+    }
+
+    /** Review: in My team the pin is the opponent, so its row must not say "You". */
+    @Test fun thePinIsLabelledByItsRole() {
+        assertEquals("You", pinLabel(teamMode = false))
+        assertEquals("Foe", pinLabel(teamMode = true))
     }
 }

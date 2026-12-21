@@ -78,7 +78,8 @@ class SpeedViewModel(
         searchJob = viewModelScope.launch { delay(SEARCH_DEBOUNCE_MS); rebuild() }
     }
     override fun onTypes(types: Set<String>) = edit { it.copy(types = types) }
-    override fun onKind(k: StatKind) = edit { it.copy(kind = k) }
+    /** My team is Speed only, so another stat leaves it, as switching My team off does (the tabs stay, so nobody is stuck on Speed). */
+    override fun onKind(k: StatKind) = edit { leaveTeamMode(it, k != StatKind.SPE).copy(kind = k) }
     override fun onLowestFirst(on: Boolean) = edit { it.copy(lowestFirst = on) }
     override fun onTailwind(on: Boolean) = edit { it.copy(tailwind = on) }
     override fun onTrickRoom(on: Boolean) = edit { it.copy(trickRoom = on) }
@@ -93,6 +94,7 @@ class SpeedViewModel(
     override fun onTeamMode(on: Boolean) = edit {
         if (on == it.teamMode) it else it.copy(teamMode = on, kind = if (on) StatKind.SPE else it.kind, pin = it.pin?.copy(mods = SpeedMods()))
     }
+    private fun leaveTeamMode(i: SpeedInputs, leave: Boolean) = if (leave && i.teamMode) i.copy(teamMode = false, pin = i.pin?.copy(mods = SpeedMods())) else i
     override fun onTeam(id: String) = edit { it.copy(teamId = id) }
     override fun onMyTailwind(on: Boolean) = edit { it.copy(myTailwind = on) }
     override fun onWeather(w: Weather) = edit { it.copy(weather = w) }

@@ -202,18 +202,19 @@ fun SpeedContent(
             // Controls: three short lines at most, so the table starts in the top third.
             item {
                 Column(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (!i.teamMode) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // The stat tabs stay in My team too (review: stuck on Speed); another stat leaves My team, which is Speed only.
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         StatPicker(
                             StatKind.entries.map { it.label }, StatKind.entries.map { "Rank by ${it.spoken}" }, i.kind.ordinal,
                             { actions.onKind(StatKind.entries[it]) }, Modifier.weight(1f),
                         )
                         HelpButton(SPEED_HELP)
                     }
+                    // A team is at most six rows, so it needs no search.
                     if (!i.teamMode) SearchAndTypes(i.query, i.types, actions::onQuery) { typePicker = true }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         if (spe) ModifiersButton(modifierSummary(i), Modifier.weight(1f)) { modsOpen = true } else Spacer(Modifier.weight(1f))
                         PixelFilterChip("My team", i.teamMode, { actions.onTeamMode(!i.teamMode) })
-                        if (i.teamMode) HelpButton(SPEED_HELP)
                     }
                 }
             }
@@ -283,6 +284,7 @@ internal val SPEED_HELP = HelpTopic(
     lines = listOf(
         "Every Pokémon's stat at level 50: with 0 SP, with 32 SP, and Max (32 SP and a +10% nature). On narrow screens only Max shows; TalkBack reads all three.",
         "Tap a Pokémon to open its page. Hold it to compare it as You.",
+        "My team puts your team in Speed order against an opponent you pick (Foe). It is Speed only: pick another stat to leave it.",
         "The You column is yours minus that Pokémon (its Max). The arrow points up when yours is higher or faster and down when lower or slower.",
         "Green means yours moves first (or has more); red means it moves after (or has less). In Trick Room the slower Pokémon moves first, so a down arrow turns green and an up arrow red.",
         "A grey compare mark means a tie in one of the columns; the number beside it is the Max difference.",
@@ -292,6 +294,9 @@ internal val SPEED_HELP = HelpTopic(
     ),
     example = "Hold Garchomp, then open Modifiers and tap Choice Scarf: its Speed goes from 169 to 253, and the You column shows who it now outspeeds.",
 )
+
+/** The pinned row's tag: in My team the pin is the opponent, so it never reads "You". */
+internal fun pinLabel(teamMode: Boolean) = if (teamMode) "Foe" else "You"
 
 /** "Speed stage minus 1" / "plus 2": the chip shows only "-1" / "+2". */
 internal fun stageSpoken(st: Int) = "Speed stage " + (if (st > 0) "plus $st" else "minus ${-st}")
@@ -615,9 +620,11 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
         table,
         // Polite live region: a long-press pin (or any change to it) is read out without moving focus.
         Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).background(c.surfaceContainerHigh)
-            .semantics(mergeDescendants = true) { contentDescription = "Yours: $summary. ${state.metaLine ?: ""}"; liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) {
+                contentDescription = (if (state.inputs.teamMode) "Opponent" else "Yours") + ": $summary. ${state.metaLine ?: ""}"; liveRegion = LiveRegionMode.Polite
+            },
         edge = c.primary,
-        rank = { Text("You", style = MaterialTheme.pokiType.label, color = c.primary, maxLines = 1) },
+        rank = { Text(pinLabel(state.inputs.teamMode), style = MaterialTheme.pokiType.label, color = c.primary, maxLines = 1) },
         sprite = { SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
         name = {
             Column {
