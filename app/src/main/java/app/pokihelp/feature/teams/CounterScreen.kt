@@ -90,6 +90,7 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.KoResult
+import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.SURE_KO
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.feature.calc.CalcInputs
@@ -238,9 +239,12 @@ fun takenVerdict(h: Hit?): String {
     return when {
         ko?.hits == 1 && ko.chance >= SURE_KO -> "Falls to $hit · OHKO"
         ko?.hits == 1 -> "May fall to $hit · ${koWords(ko, h.uses)}"
-        else -> "Survives $hit · ${koWords(ko, h.uses)}"
+        else -> "Survives $hit${holdsOnWords(h.damage)} · ${koWords(ko, h.uses)}"
     } + catchWords(h)
 }
+
+/** " with Focus Sash": a hit of 100% or more is survived only because Sturdy or a Sash leaves 1 HP, so the line says which. */
+private fun holdsOnWords(d: MoveDamage) = if (!d.holdsOn) "" else if (d.sturdy) " with Sturdy" else " with Focus Sash"
 
 /** A member's best hit back: "OHKOs back with Rock Slide 104.0–123.0%", "2HKOs back with ...", "Hits back with ... · 87.5% OHKO". */
 fun dealtVerdict(h: Hit?): String {

@@ -171,6 +171,24 @@ class CounterScreenTest {
         assertEquals(listOf("choicescarf", "lifeorb"), s.items.map { it.first.id })
     }
 
+    /** Review: "Survives Weather Ball 170.1–200.6%" read as a bug; a Focus Sash is why, so the line says so. */
+    @Test fun aHitOverFullHpSaysWhatHoldsOn() {
+        val zard = TeamSlot("charizard", "blaze", "charizarditey", Nature.MODEST, Stats(32, 0, 13, 21, 0, 0), listOf("solarbeam", "dragonpulse", "weatherball", "roost"))
+        val leki = TeamSlot("regieleki", "transistor", "focussash", Nature.TIMID, Stats(2, 0, 0, 32, 0, 32), listOf("voltswitch", "electroweb", "thunderbolt", "protect"))
+        val row = countersAgainst(data, listOf(leki), threatOf(data, zard)!!, doubles = true).single()
+        val taken = row.taken!!
+        assertTrue(taken.damage.maxPercent > 100.0)
+        assertEquals(2, taken.ko!!.hits) // the Sash takes the first hit
+        assertTrue(takenVerdict(taken), takenVerdict(taken).startsWith("Survives ${taken.move.name} "))
+        assertTrue(takenVerdict(taken), takenVerdict(taken).contains("with Focus Sash · 2HKO"))
+        val eq = data.movesById.getValue("earthquake")
+        val sturdy = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 240 }, 200, 1.0)), sturdy = true), KoResult(2, 1.0), 2)
+        assertEquals("Survives Earthquake 120.0–120.0% with Sturdy · 2HKO", takenVerdict(sturdy))
+        // Not from full HP: nothing holds on, so nothing is named.
+        val hurt = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 120 }, 200, 1.0)), startHp = 150, sash = true), KoResult(2, 1.0), 2)
+        assertEquals("Survives Earthquake 60.0–60.0% · 2HKO", takenVerdict(hurt))
+    }
+
     @Test fun aNearlyCertainKoReadsAsCertain() {
         val eq = data.movesById.getValue("earthquake")
         val h = Hit(eq, MoveDamage(listOf(DamageResult(List(16) { 240 }, 200, 1.0))), KoResult(1, 1.0 - 1e-12), 1)
