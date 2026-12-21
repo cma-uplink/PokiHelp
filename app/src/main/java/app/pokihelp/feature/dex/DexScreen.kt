@@ -274,7 +274,8 @@ fun DexContent(
         val scrollHeader = dexHeaderScrolls(maxHeight.value) || compact
         val tight = dexHeaderIsTight(maxWidth.value, LocalDensity.current.fontScale)
         Column(Modifier.fillMaxSize().imePadding()) {
-            PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { onTab(DexTab.entries[it]) }, scrollable = true)
+            // A new tab starts unfocused: a field still focused from the last tab would raise the keyboard by itself.
+            PixelTabRow(DexTab.entries.map { it.label }, f.tab.ordinal, { focusManager.clearFocus(); onTab(DexTab.entries[it]) }, scrollable = true)
             if (!scrollHeader) header(tight)
 
             val empty: @Composable () -> Unit = {
