@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.calcMoveDamage
+import app.pokihelp.core.domain.pro.live.meanDamage
 import app.pokihelp.feature.calc.MAX_HITS
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.speed.orderOf
@@ -32,7 +33,8 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit
         // damageOf's own engine call, with both battlers built once per member instead of per move.
         val d = calcMoveDamage(attacker, b.defender, move, field, data.typeChart)
         if (d.effectiveness == 0.0) continue
-        val mean = d.hits.sumOf { it.rolls.average() }
+        // Weighted by how many hits land: a 2-5 hit move averages 3.1 hits, not its most.
+        val mean = meanDamage(d)
         if (mean <= 0.0) continue
         val hp = d.defenderHp
         var uses = ceil(hp / mean).toInt()
