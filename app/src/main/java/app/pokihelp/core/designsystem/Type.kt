@@ -26,6 +26,7 @@ object PokiFonts {
     val Inter = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.inter, it) })
 }
 
+// Aligned digits. The bundled Inter applies it to digits only: stock Inter also widens spaces, hyphens and punctuation (InterTnumTest).
 private const val Tnum = "tnum"
 
 private fun departure(size: Int, lineHeight: Int = size) = TextStyle(
