@@ -172,4 +172,15 @@ class PrepLogicTest {
         assertNull(vsMetaUsageNote(data, md))
         assertEquals("Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet.", vsMetaUsageNote(data, md.copy(regulation = "Reg M-C")))
     }
+
+    @Test fun vsTheMetaNamesTheMovesItSkipsAndWhy() {
+        // Incineroar can't learn Knock Off in Champions; Parting Shot is a status move, left out by design and not listed.
+        val inc = TeamSlot("incineroar", "intimidate", "sitrusberry", Nature.BOLD, Stats.ZERO, listOf("fakeout", "flareblitz", "knockoff", "partingshot"))
+        assertEquals(listOf("fakeout", "flareblitz"), slotMoves(data, inc))
+        assertEquals("Knock Off: can't learn, skipped.", skippedMovesLine(data, inc))
+        assertEquals("Knock Off, Moonblast: can't learn, skipped.", skippedMovesLine(data, inc.copy(moves = listOf("knockoff", "flareblitz", "moonblast", null))))
+        val gambit = TeamSlot("kingambit", "defiant", null, Nature.ADAMANT, Stats.ZERO, listOf("kowtowcleave", "metalburst", "nosuchmove", "protect"))
+        assertEquals("Metal Burst: the calc can't work it out, skipped. nosuchmove: not in the game data, skipped.", skippedMovesLine(data, gambit))
+        assertNull(skippedMovesLine(data, inc.copy(moves = listOf("fakeout", "flareblitz", "partingshot", null))))
+    }
 }

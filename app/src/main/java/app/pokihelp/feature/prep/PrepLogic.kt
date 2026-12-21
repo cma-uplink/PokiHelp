@@ -34,6 +34,7 @@ import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.broughtField
+import app.pokihelp.feature.teams.canLearn
 import app.pokihelp.feature.teams.memberSide
 import app.pokihelp.feature.teams.slotStats
 
@@ -45,6 +46,28 @@ fun slotMoves(data: GameData, slot: TeamSlot): List<String> {
     val species = battleSpecies(data, slot) ?: return emptyList()
     val ok = moveOptions(data, species).filter { it.supported }.mapTo(HashSet()) { it.move.id }
     return slot.moves.filterNotNull().filter { it in ok }.distinct()
+}
+
+/**
+ * "Knock Off: can't learn, skipped.": the moves of [slot] that [slotMoves] leaves out, grouped by why; null when it leaves none
+ * out. Status moves are left out by design, so they are not listed. "Can't learn" is the team check's ([canLearn]), so the team
+ * Summary and this line name the same moves.
+ */
+fun skippedMovesLine(data: GameData, slot: TeamSlot): String? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val battle = battleSpecies(data, slot) ?: species
+    val used = slotMoves(data, slot).toSet()
+    val skipped = slot.moves.filterNotNull().distinct().filter { it !in used }.mapNotNull { id ->
+        val move = data.movesById[id]
+        when {
+            move == null -> id to "not in the game data"
+            move.category == "Status" -> null
+            !canLearn(species, id) || !canLearn(battle, id) -> move.name to "can't learn" // the team check reads the slot's species; the calc its Mega
+            else -> move.name to "the calc can't work it out"
+        }
+    }
+    if (skipped.isEmpty()) return null
+    return skipped.groupBy({ it.second }, { it.first }).entries.joinToString(" ") { (why, names) -> "${names.joinToString(", ")}: $why, skipped." }
 }
 
 /**

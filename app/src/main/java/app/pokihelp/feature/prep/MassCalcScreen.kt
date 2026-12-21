@@ -104,6 +104,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                 else {
                     SetHeader(data, start.set.side, start.set.source, onChange = null)
                     Text(movesLine(data, start.set.slot, start.set.team == null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    skippedMovesLine(data, start.set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 usage?.let { (file, format) ->
                     SourceLine(file.label, usageSourceText(file.label, format), file.sourceUrl)
