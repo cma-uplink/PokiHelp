@@ -330,17 +330,24 @@ class TrackerViewModel(
     }
 
     // Set up
-    fun onTeam(team: Team) = edit { it.copy(teamId = team.id, teamName = team.name, slots = sixSlots(team.slots)) }
-    fun onFormat(doubles: Boolean) = edit { it.copy(format = if (doubles) BattleFormat.DOUBLES else BattleFormat.SINGLES) }
-    fun onOpponent(index: Int, speciesId: String?) = edit { s ->
+    fun onTeam(team: Team) = setUp { it.copy(teamId = team.id, teamName = team.name, slots = sixSlots(team.slots)) }
+    fun onFormat(doubles: Boolean) = setUp { it.copy(format = if (doubles) BattleFormat.DOUBLES else BattleFormat.SINGLES) }
+    fun onOpponent(index: Int, speciesId: String?) = setUp { s ->
         s.copy(oppPreview = s.oppPreview.toMutableList().also { it[index] = speciesId }, oppFacts = s.oppFacts.filterNot { refOf(it)?.index == index })
     }
-    fun onClearOpponents() = edit { it.copy(oppPreview = List(6) { null }, oppFacts = emptyList()) }
+    fun onClearOpponents() = setUp { it.copy(oppPreview = List(6) { null }, oppFacts = emptyList()) }
     fun onPaste(text: String) {
         val r = pasteTheirTeam(text, data)
         if (r.preview.all { it == null }) { message.value = "No Pokémon found in that text."; return }
-        edit { it.copy(oppPreview = r.preview, oppFacts = r.facts) }
+        setUp { it.copy(oppPreview = r.preview, oppFacts = r.facts) }
         message.value = (listOf("Their team is in.") + r.notes.take(3)).joinToString(" ")
+    }
+    /** A set-up change. Picks made in preview were for the old team, format or preview: they go when one of those changes,
+     *  so the plan can fill them again. */
+    private fun setUp(change: (TrackerSession) -> TrackerSession) = edit { s ->
+        val n = change(s)
+        if (n.games.isEmpty() || (n.slots == s.slots && n.format == s.format && n.oppPreview == s.oppPreview)) n
+        else n.withGame { it.copy(myBrought = emptyList(), myLeads = emptyList(), oppLeads = emptyList()) }
     }
     fun onBestOf3(on: Boolean) = edit { it.copy(bestOf3 = on) }
     fun onSetName(name: String) = edit { it.copy(setName = name.take(40)) }

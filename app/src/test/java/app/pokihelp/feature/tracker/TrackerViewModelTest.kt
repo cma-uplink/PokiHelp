@@ -94,6 +94,30 @@ class TrackerViewModelTest {
         assertTrue(vm.until { it.session.game.turns.last().isEmpty() && !it.stale }.read.observations[0].isEmpty())
     }
 
+    @Test fun changingTheSetUpClearsPicksMadeForTheOldOne() = runTest {
+        val vm = vm(TrackerStore(MemoryPrefsStore()))
+        vm.until { it.session.teamId == "t" }
+        vm.onOpponent(0, "garchomp"); vm.onOpponent(1, "kingambit")
+        vm.onStart()
+        vm.plan.first { it?.plan != null }
+        vm.until { it.session.game.myBrought.size == 4 }
+        vm.onTheirLead(0); vm.onTheirLead(1)
+        // Back with nothing changed: the picks stay.
+        vm.onBackToSetup()
+        vm.onOpponent(1, "kingambit")
+        assertEquals(4, vm.session!!.game.myBrought.size)
+        assertEquals(listOf(0, 1), vm.session!!.game.oppLeads)
+        // A different opponent: the picks were for the old preview, so they go and the plan fills them again.
+        vm.onOpponent(1, null)
+        assertTrue(vm.session!!.game.myBrought.isEmpty() && vm.session!!.game.myLeads.isEmpty() && vm.session!!.game.oppLeads.isEmpty())
+        vm.onStart()
+        vm.plan.first { it?.plan != null }
+        vm.until { it.session.game.myBrought.size == 4 }
+        vm.onBackToSetup()
+        vm.onFormat(false) // Singles brings 3 and leads 1: Doubles picks don't fit
+        assertTrue(vm.session!!.game.myBrought.isEmpty())
+    }
+
     @Test fun turnIdeasRunOnlyWhenOpened() = runTest {
         val vm = vm(TrackerStore(MemoryPrefsStore()))
         vm.toBattle()
