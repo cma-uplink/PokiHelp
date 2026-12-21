@@ -60,6 +60,10 @@ private class PreparedHit(
     val first: List<List<Int>>, val later: List<List<Int>>, val critFirst: List<List<Int>>, val critLater: List<List<Int>>,
     val counts: Map<Int, Double>, val accuracy: Double, val perHit: Boolean, val critRate: Double,
     val sturdy: Boolean, val sash: Boolean, val knockAt: Int?,
+    /** First-use rolls on a target someone else already hit (no Multiscale, attacker untouched), normal and crit. */
+    val struck: List<List<Int>> = first, val critStruck: List<List<Int>> = critFirst,
+    /** Which attacker this is (its bit in the DP state): only its own landed use brings in its [later] rolls. */
+    val who: Int = 0,
 ) {
     /** Landed-hit odds once accuracy [a] is rolled; a miss is 0 hits. Per-hit accuracy: the first miss ends the move. */
     fun landed(a: Double): Map<Int, Double> {
@@ -72,8 +76,23 @@ private class PreparedHit(
     }
 }
 
-// State key: HP, then Sitrus held, Focus Sash held, and "nothing has landed yet" (first-use rolls: Multiscale, resist berries).
-private fun key(hp: Int, berry: Boolean, sash: Boolean, fresh: Boolean) = (hp shl 3) or (if (berry) 4 else 0) or (if (sash) 2 else 0) or (if (fresh) 1 else 0)
+/** Attackers with their own "has landed" bit in the DP state; more share the last bit (no screen offers that many). */
+private const val MAX_ATTACKER_BITS = 16
+
+/**
+ * DP state key, from the low bits: "nothing has landed yet" (first-use rolls: Multiscale, resist berries), Focus Sash held,
+ * Sitrus held, one "this attacker has landed" bit per attacker (its later rolls: self drops, used Gem), then HP.
+ */
+private class StateKey(attackers: Int) {
+    private val bits = attackers.coerceIn(1, MAX_ATTACKER_BITS)
+    private val hpShift = 3 + bits
+    private val maskBits = ((1 shl bits) - 1) shl 3
+    fun of(hp: Int, berry: Boolean, sash: Boolean, fresh: Boolean, landed: Int) =
+        (hp shl hpShift) or landed or (if (berry) 4 else 0) or (if (sash) 2 else 0) or (if (fresh) 1 else 0)
+    fun hp(s: Int) = s shr hpShift
+    fun landed(s: Int) = s and maskBits
+    fun bit(who: Int) = 1 shl (3 + who.coerceAtMost(bits - 1))
+}
 
 /**
  * KO chance by the end of each turn (spec 6.5): a DP over remaining HP like [app.pokihelp.core.domain.damage.koByUse], with miss
@@ -85,6 +104,9 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
     val startHp = oddsStartHp(maxHp, input.startHpPercent)
     // The damage path sees the start HP (Multiscale, HP-based power); the DP then tracks the HP exactly.
     val defender = input.defender.copy(hpPercent = ceil(input.startHpPercent).toInt().coerceIn(1, 100))
+    // The same side (Pokémon, set and move) in several hits or turns is one attacker: its later rolls follow its own landed use.
+    val attackers = input.turns.flatMap { t -> t.hits.map { it.attacker } }.distinct()
+    val sk = StateKey(attackers.size)
     val turns = input.turns.map { t ->
         t.hits.map { h ->
             checkCancel()
@@ -97,6 +119,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                 normal.hits.map { it.rolls }, normal.later.map { it.rolls }, crit.hits.map { it.rolls }, crit.later.map { it.rolls },
                 if (blocked) mapOf(0 to 1.0) else normal.counts, h.accuracy, h.perHitAccuracy, h.critRate,
                 normal.sturdy, normal.sash, normal.knockAt,
+                normal.struck.map { it.rolls }, crit.struck.map { it.rolls }, attackers.indexOf(h.attacker),
             )
         }
     }
@@ -107,7 +130,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
     val grounded = isGrounded(defenderBattler, defenderBattler.ability, defenderBattler.item)
 
     fun run(crits: Boolean, accuracy: Boolean): List<Double> {
-        var states = hashMapOf(key(startHp, sitrus, sash, true) to 1.0)
+        var states = hashMapOf(sk.of(startHp, sitrus, sash, fresh = true, landed = 0) to 1.0)
         var ko = 0.0
         val out = ArrayList<Double>(turns.size)
         input.turns.forEachIndexed { t, turn ->
@@ -123,8 +146,9 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                     val stop = counts[k] ?: 0.0
                     if (stop > 0.0) {
                         val f = if (left <= 0.0) 1.0 else (stop / left).coerceAtMost(1.0)
-                        // A use that landed a hit ends the "nothing landed yet" state.
-                        going.forEach { (s, p) -> ended.merge(if (k > 0) s and 1.inv() else s, p * f, Double::plus) }
+                        // A use that landed a hit ends the "nothing landed yet" state and marks this attacker as having landed.
+                        val mine = sk.bit(hit.who)
+                        going.forEach { (s, p) -> ended.merge(if (k > 0) (s and 1.inv()) or mine else s, p * f, Double::plus) }
                         going = going.mapValues { it.value * (1 - f) }
                         left -= stop
                     }
@@ -132,9 +156,17 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                     val next = HashMap<Int, Double>()
                     for ((s, p) in going) {
                         if (p == 0.0) continue
-                        val hp = s shr 3
+                        val hp = sk.hp(s)
                         val fresh = s and 1 != 0
-                        for ((rolls, w) in listOf((if (fresh) hit.first else hit.later)[k] to 1 - cr, (if (fresh) hit.critFirst else hit.critLater)[k] to cr)) {
+                        val landed = sk.landed(s)
+                        // Nothing landed yet: first rolls. This attacker landed before: its later rolls (self drop, Gem used).
+                        // Only others landed: struck rolls (Multiscale gone, this attacker untouched).
+                        val (normalRolls, critRolls) = when {
+                            fresh -> hit.first to hit.critFirst
+                            landed and sk.bit(hit.who) != 0 -> hit.later to hit.critLater
+                            else -> hit.struck to hit.critStruck
+                        }
+                        for ((rolls, w) in listOf(normalRolls[k] to 1 - cr, critRolls[k] to cr)) {
                             if (w <= 0.0) continue
                             val q = p * w / rolls.size
                             for (roll in rolls) {
@@ -145,7 +177,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                                 if (hpLeft <= 0) { ko += q; continue }
                                 if (berry && hpLeft <= maxHp / 2) { hpLeft += maxHp / 4; berry = false }
                                 if (k == hit.knockAt) { berry = false; sashLeft = false }
-                                next.merge(key(hpLeft, berry, sashLeft, fresh), q, Double::plus)
+                                next.merge(sk.of(hpLeft, berry, sashLeft, fresh, landed), q, Double::plus)
                             }
                         }
                     }
@@ -158,7 +190,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
             if (end.sandChip && !sandImmune || end.grassyHeal && grounded || end.leftovers) {
                 val after = HashMap<Int, Double>()
                 for ((s, p) in states) {
-                    var hp = s shr 3
+                    var hp = sk.hp(s)
                     var berry = s and 4 != 0
                     if (end.sandChip && !sandImmune) {
                         hp -= chip
@@ -167,7 +199,7 @@ fun koOdds(data: GameData, input: OddsInput, checkCancel: () -> Unit = {}): KoOd
                     }
                     if (end.grassyHeal && grounded) hp = minOf(maxHp, hp + chip)
                     if (end.leftovers) hp = minOf(maxHp, hp + chip)
-                    after.merge(key(hp, berry, s and 2 != 0, s and 1 != 0), p, Double::plus)
+                    after.merge(sk.of(hp, berry, s and 2 != 0, s and 1 != 0, sk.landed(s)), p, Double::plus)
                 }
                 states = after
             }

@@ -398,6 +398,11 @@ data class MoveDamage(
     /** Sturdy (not ignored by Mold Breaker) or a Focus Sash: a hit from full HP leaves 1 HP. Multi-hit moves get through. */
     val sturdy: Boolean = false,
     val sash: Boolean = false,
+    /**
+     * Every hit of this attacker's first use on a target something else has already hit: HP is no longer full (no Multiscale),
+     * but the attacker is untouched (no self drop, Gem still held). A partner's Fake Out before a Draco Meteor, for example.
+     */
+    val struck: List<DamageResult> = hits,
 ) {
     val defenderHp: Int get() = hits.first().defenderHp
     val effectiveness: Double get() = hits.first().effectiveness
@@ -470,9 +475,13 @@ fun calcMoveDamage(attacker: Battler, defender: Battler, move: Move, field: Fiel
     val noGem = if (attacker.item?.endsWith("gem") == true && first.any { r -> r.effects.any { it.id == attacker.item } }) attacker.copy(item = null) else attacker
     val laterAtk = SELF_LOWERING[move.id]?.takeIf { landed }?.let { lowered(noGem, offenseStat(move), it) } ?: noGem
     val (later, _) = use(laterAtk, laterDef)
+    // The target already took another hit (its item as it was: only this move's own hit eats its resist berry).
+    val knockFromUses = knockAt
+    val (struck, _) = use(attacker, defender.copy(hitBefore = true))
+    knockAt = knockFromUses
     return MoveDamage(
         first, later, if (parental) mapOf(2 to 1.0) else counts, moveAccuracy(move, attacker, defender, weatherFor(field, attacker.ability, defender.ability)),
         multiAccuracy = move.id in MULTI_ACCURACY && attacker.ability != "skilllink" && attacker.item != "loadeddice",
-        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash,
+        startHp = defender.curHp, knockAt = knockAt, sturdy = sturdy, sash = sash, struck = struck,
     )
 }
