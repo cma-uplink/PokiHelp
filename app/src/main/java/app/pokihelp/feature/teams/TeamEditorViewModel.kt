@@ -199,9 +199,28 @@ class TeamEditorViewModel(
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun onTab(tab: TeamTab) {
+        _jumpedFrom.value = null // a tab picked by hand: Back leaves the page again
         tabPicked = true
         _tab.value = tab
         viewModelScope.launch { tabs.save(teamId, tab) }
+    }
+
+    private val _jumpedFrom = MutableStateFlow<TeamTab?>(null)
+    /** The tab a link on another tab came from (a Threats row opens Damage); Back goes back there instead of leaving the page. */
+    val jumpedFrom: StateFlow<TeamTab?> = _jumpedFrom.asStateFlow()
+
+    /** A link on the open tab opens [to]; Back then returns to the open tab. */
+    fun onJump(to: TeamTab) {
+        val from = _tab.value
+        onTab(to)
+        _jumpedFrom.value = from.takeIf { it != to }
+    }
+
+    /** Back after [onJump]: true when it went back to the tab the link came from, false when the page should close. */
+    fun onJumpBack(): Boolean {
+        val from = _jumpedFrom.value ?: return false
+        onTab(from)
+        return true
     }
 
     /** The foes Threats, Speed and Damage share: one team, or null for the format's top list. */

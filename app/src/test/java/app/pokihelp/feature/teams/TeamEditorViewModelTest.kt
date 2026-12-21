@@ -220,6 +220,25 @@ class TeamEditorViewModelTest {
         assertEquals(TeamTab.SUMMARY, open("b").tab.value)
     }
 
+    @Test fun backAfterALinkToAnotherTabGoesBackToTheTabItCameFrom() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onTab(TeamTab.THREATS)
+        vm.onJump(TeamTab.DAMAGE) // a Threats row opens its matchup on Damage
+        assertEquals(TeamTab.DAMAGE, vm.tab.value)
+        assertEquals(TeamTab.THREATS, vm.jumpedFrom.value)
+        assertTrue(vm.onJumpBack())
+        assertEquals(TeamTab.THREATS, vm.tab.value)
+        assertNull(vm.jumpedFrom.value)
+        assertFalse(vm.onJumpBack()) // the next Back leaves the page
+        vm.onJump(TeamTab.DAMAGE)
+        vm.onTab(TeamTab.SPEED) // a tab picked by hand ends the link
+        assertNull(vm.jumpedFrom.value)
+        saved(store, vm)
+    }
+
     @Test fun deleteHandsBackTheNewestCopyAndFoldersComeFromTheStore() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("x", "X", folder = "Rain"), Team("a", "A")) }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,7 +103,11 @@ fun TeamPage(
     pair: DamagePair = DamagePair(), // what Damage was asked to show; the view model owns it
     damage: DamageActions = DamageActions(), choices: FoeChoices = FoeChoices(),
     onRemoved: (message: String, undo: () -> String?) -> Unit = { _, _ -> }, // undo gives what to say when it can't put it back
+    onJump: (TeamTab) -> Unit = onTab, // a link on a tab (a Threats row, a Summary headline) opens another tab
+    jumpedFrom: TeamTab? = null, // the tab that link came from: system Back returns there before it leaves the page
+    onJumpBack: () -> Unit = {},
 ) {
+    BackHandler(enabled = jumpedFrom != null, onBack = onJumpBack)
     var sheet by rememberSaveable { mutableStateOf<PageSheet?>(null) }
     var slot by rememberSaveable { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
@@ -129,7 +134,7 @@ fun TeamPage(
                 )
                 TeamTabs(tab, onTab, Modifier.onSizeChanged { tabsHeight.intValue = it.height })
                 Column(Modifier.padding(horizontal = screenPadding()).padding(top = Rhythm.block), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onTab, damage, choices, mostUsed)
+                    OpenTab(tab, analysis, pair, state, actions, data, nav, edit, onJump, damage, choices, mostUsed)
                 }
             }
             if (shrunk) TeamStrip(state.slots, state.rules, { edit(it, null) })

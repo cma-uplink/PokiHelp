@@ -88,6 +88,7 @@ fun TeamEditorScreen(
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     val analysis by vm.analysis.collectAsStateWithLifecycle() // WhileSubscribed: nothing is worked out unless collected here
     val tab by vm.tab.collectAsStateWithLifecycle()
+    val jumpedFrom by vm.jumpedFrom.collectAsStateWithLifecycle()
     val pair by vm.pair.collectAsStateWithLifecycle()
     val folders by vm.folders.collectAsStateWithLifecycle()
     val canUndo by vm.canUndo.collectAsStateWithLifecycle()
@@ -120,7 +121,7 @@ fun TeamEditorScreen(
             }
             is TeamEditorScreenState.Ready -> TeamEditorWithShare(s.ui.team, data, onMessage) { onShareImage, onShowQr ->
                 TeamPage(
-                    s.ui, vm, analysis, tab, vm::onTab, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
+                    s.ui, vm, analysis, tab, vm::onTab, onJump = vm::onJump, jumpedFrom = jumpedFrom, onJumpBack = { vm.onJumpBack() }, data = data, canUndo = canUndo, canRedo = canRedo, saveFailed = saveFailed, owned = owned,
                     mostUsed = mostUsed, picker = PickerSources(format == BattleFormat.DOUBLES, usage, teamLists), nav = nav,
                     menu = TeamPageMenu(
                         shareActions = shareActions(
