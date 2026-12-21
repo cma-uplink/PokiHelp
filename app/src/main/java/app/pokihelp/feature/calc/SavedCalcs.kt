@@ -46,6 +46,9 @@ fun addSaved(list: SavedCalcList, entry: SavedCalc): Pair<SavedCalcList, SaveOut
     else -> list.copy(entries = listOf(entry) + list.entries) to SaveOutcome.SAVED
 }
 
+/** The calc on screen is in the saved list (same test as [addSaved]'s duplicate), so the Save button can read "Saved". */
+fun isSaved(saved: List<SavedCalcRow>, inputs: CalcInputs): Boolean = saved.any { it.inputs == inputs }
+
 /** Attacker, move and defender: what makes two history entries the same calc. */
 private fun matchup(i: CalcInputs) = Triple(i.attacker.speciesId, i.attacker.moveId, i.defender.speciesId)
 

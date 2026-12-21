@@ -251,7 +251,13 @@ fun CalcContent(
                         style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
                         icon = if (comparing) PixelIcons.check else PixelIcons.compare,
                     )
-                    PixelButton("Save", actions::onSave, icon = PixelIcons.starFilled)
+                    // A lasting sign that this calc is saved (the snackbar goes): "Saved" with a filled star until an input changes.
+                    val savedNow = isSaved(saved, state.inputs)
+                    PixelButton(
+                        if (savedNow) "Saved" else "Save", actions::onSave, Modifier.semantics { selected = savedNow },
+                        style = if (savedNow) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
+                        icon = if (savedNow) PixelIcons.starFilled else PixelIcons.star,
+                    )
                     ShareCalcButton(actions)
                 }
                 CalcFootnote(card)

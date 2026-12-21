@@ -373,6 +373,19 @@ class CalcViewModelTest {
         assertTrue(vm.state.value!!.inputs.field.doubles) // the app's format wins
     }
 
+    /** Review: after Save nothing on the calc changed. The button reads "Saved" while the calc on screen is in the list. */
+    @Test fun theSaveButtonKnowsWhenThisCalcIsSaved() = runTest(dispatcher) {
+        val vm = savingVm(FakeList())
+        runCurrent()
+        assertFalse(isSaved(vm.saved.value, vm.state.value!!.inputs))
+        vm.onSave(); runCurrent()
+        assertTrue(isSaved(vm.saved.value, vm.state.value!!.inputs))
+        vm.onMove("dragonclaw")
+        assertFalse(isSaved(vm.saved.value, vm.state.value!!.inputs)) // a changed calc is a new one
+        vm.onMove("earthquake")
+        assertTrue(isSaved(vm.saved.value, vm.state.value!!.inputs))
+    }
+
     @Test fun settledEditsGoToHistoryOncePerMatchup() = runTest(dispatcher) {
         val vm = savingVm(FakeList(), FakeList())
         runCurrent()
