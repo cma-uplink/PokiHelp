@@ -19,7 +19,9 @@ import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.CalcInputs
+import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.meta.buildMetaState
 import app.pokihelp.feature.meta.liveMoverSections
 import app.pokihelp.feature.meta.dateText
@@ -80,7 +82,25 @@ data class Attention(val text: String, val route: String)
 /** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
 /** [source]: where the threats it checked come from ("Top 6 · Smogon, Nov 2026"); null when there were none to check. */
 /** [sourceUrl]: set when the threats are live ladder data, so [source] carries their credit and links to their site. */
-data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null)
+/** [top]: how many threats were checked; [liveDate]: "22 Dec 2026" when they are live ladder data; [usageLabel]: the usage source's name (null: the sample order). */
+data class TeamGlance(
+    val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null,
+    val top: Int = 0, val liveDate: String? = null, val usageLabel: String? = null,
+)
+
+/** Where a glance's threats come from, so the card puts the right source line under the team (the live credit is only for live data). */
+enum class GlanceSourceKind { LIVE, SMOGON, SAMPLE }
+
+/** Null when there were no threats to check, so nothing to name. */
+fun glanceSourceKind(g: TeamGlance): GlanceSourceKind? = when {
+    g.source == null -> null
+    g.liveDate != null -> GlanceSourceKind.LIVE
+    g.usageLabel == null -> GlanceSourceKind.SAMPLE
+    else -> GlanceSourceKind.SMOGON
+}
+
+/** The first row of the live credit's second line: "Top 6 · Doubles" (no regulation, Q16). */
+fun glanceFormatPrefix(top: Int, format: String?): String = if (format == null) "Top $top" else "Top $top · $format"
 
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
@@ -123,6 +143,7 @@ fun teamGlance(
     return TeamGlance(
         score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source,
         sourceUrl = BATTLE_DATA_SITE.takeIf { updated != null && source != null },
+        top = threats.size, liveDate = updated?.let { dateText(it) }, usageLabel = label,
     )
 }
 
@@ -160,6 +181,8 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
 data class MetaNow(
     val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String,
     val moversTitle: String? = null, val regulationNote: String? = null, val top: List<UsageRow> = emptyList(),
+    /** The tournament file's own source, named under the winner; set whenever there is a winner, never the ladder's. */
+    val winnerSource: String? = null, val winnerUrl: String? = null,
 ) {
     /** The usage rows the card lists: the movers, or the live top ranks. */
     val rows: List<UsageRow> get() = movers.ifEmpty { top }
@@ -180,6 +203,8 @@ fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, dou
     // The newest tournament whose winning team this app's data can show and copy whole.
     val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
     val live = shown?.takeIf { it.live }
+    val winnerSource = tournaments?.source.takeIf { winner != null }
+    val winnerUrl = tournaments?.sourceUrl.takeIf { winner != null }
     val liveFormat = live?.format
     if (live != null && liveFormat != null) {
         val source = sourceLabel(live = true, updated = dateText(live.updated.orEmpty()))
@@ -187,21 +212,46 @@ fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, dou
         val liveMoved = m?.let { (it.rising + it.falling).sortedByDescending { r -> abs(r.mover!!.delta) } + it.new }.orEmpty().take(MAX_HOME_MOVERS)
         if (liveMoved.isNotEmpty()) return MetaNow(
             liveMoved, BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner, tournaments?.label.orEmpty(), liveMoversTitle(movers!!.since),
+            winnerSource = winnerSource, winnerUrl = winnerUrl,
         )
         val top = usageRows(liveFormat, data).take(MAX_HOME_MOVERS)
         if (top.isNotEmpty()) return MetaNow(
             emptyList(), BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner,
-            tournaments?.label.orEmpty(), LIVE_TOP_TITLE, top = top,
+            tournaments?.label.orEmpty(), LIVE_TOP_TITLE, top = top, winnerSource = winnerSource, winnerUrl = winnerUrl,
         )
-        return winner?.let { MetaNow(emptyList(), tournaments.label, tournaments.source, tournaments.sourceUrl, it, tournaments.label) }
+        return winner?.let { MetaNow(emptyList(), tournaments.label, tournaments.source, tournaments.sourceUrl, it, tournaments.label, winnerSource = winnerSource, winnerUrl = winnerUrl) }
     }
     val s = buildMetaState(data, usage, null, doubles)
     val moved = (s.movers.rising + s.movers.falling).sortedByDescending { abs(it.mover!!.delta) }
     val movers = (moved + s.movers.new).take(MAX_HOME_MOVERS)
     if (movers.isEmpty() && winner == null) return null
     val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
-    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote)
-    else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label)
+    return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote, winnerSource = winnerSource, winnerUrl = winnerUrl)
+    else MetaNow(movers, tournaments!!.label, tournaments.source, tournaments.sourceUrl, winner, tournaments.label, winnerSource = winnerSource, winnerUrl = winnerUrl)
+}
+
+/** What a ladder row shows at its right: a rank, places moved, or (Smogon) the percent with its trend and no bar (Q53). */
+sealed interface LadderValue {
+    data class Rank(val rank: Int) : LadderValue
+    data class Places(val mover: MoverRow) : LadderValue
+    data class Usage(val percent: String, val mover: MoverRow?) : LadderValue
+}
+
+fun ladderValue(row: UsageRow): LadderValue {
+    val places = row.mover?.takeIf { it.places }
+    return when {
+        row.rankOnly && places != null -> LadderValue.Places(places)
+        row.rankOnly -> LadderValue.Rank(row.mon.rank)
+        else -> LadderValue.Usage(percentText(row.mon.usage), row.mover)
+    }
+}
+
+private val SEASON_GOAL_LABELS = listOf("Win rate", "Matches", "Rating", "Wins", "Rank")
+
+/** A goal's text split into its label and value ("Wins" to "1 of 20"); no known label: the whole text, no value. The text itself stays for TalkBack. */
+fun seasonGoalParts(text: String): Pair<String, String> {
+    val label = SEASON_GOAL_LABELS.firstOrNull { text.startsWith("$it ") } ?: return text to ""
+    return label to text.substring(label.length + 1)
 }
 
 /** [goal]: the one closest to done, null when every goal is done or there is none. */
