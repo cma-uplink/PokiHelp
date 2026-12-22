@@ -28,6 +28,8 @@ import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotCueHold
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -62,6 +64,7 @@ const val EDITOR_BRAIN_READY = true
 fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true) = PixelCard {
     // The grade and the weak spots arrive apart: the mascot reacts to them together, never to a passing mood in between.
     val hold = remember { MascotCueHold() }
+    val mascot = rememberMascotState(MascotScreen.TEAM) // here, not in the grade row, so it outlives the wait for settled data
     val cue = hold.cue(gradeCardCue(score?.grade, bigWeakness), settled && score != null)
     val sample = score != null && usesSampleThreats(score)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -71,7 +74,7 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boole
     if (score == null && pending) BrainLoading()
     else if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue)
+        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue, mascot)
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
         if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ScoreDetails(score)

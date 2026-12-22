@@ -76,6 +76,7 @@ import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.core.designsystem.mascot.mascotSpotShown
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -187,7 +188,8 @@ fun HomeScreen(
 
 /**
  * Home's mascot: new meta data since the last visit, else a greeting by the hour once per app start, else Idle. Idle until the
- * usage file's stamp is read, so it doesn't greet and then switch to the surprise.
+ * usage file's stamp is read, so it doesn't greet and then switch to the surprise; and as a spot's first cue never speaks, that
+ * Idle opening is what lets the greeting speak.
  */
 @Composable
 private fun rememberHomeMascot(): MascotCue {
@@ -221,6 +223,7 @@ fun HomeContent(
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
     var focused by remember { mutableStateOf(false) }
+    val mascotState = rememberMascotState(MascotScreen.HOME)
     val focusManager = LocalFocusManager.current
     // Open from the first tap until it is closed: the rest of Home is hidden meanwhile.
     val searching = focused || state.query.isNotBlank()
@@ -234,7 +237,7 @@ fun HomeContent(
         }
         // The mascot keeps its place while searching, so closing the search never replays its reaction.
         if (mascot == null) Row(header, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
-        else MascotRow(mascot, MascotScreen.HOME, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
+        else MascotRow(mascot, mascotState, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
         LazyColumn(
             Modifier.weight(1f), state = key(searching) { rememberLazyListState() }, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),

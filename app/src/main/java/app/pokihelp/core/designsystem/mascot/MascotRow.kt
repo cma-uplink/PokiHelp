@@ -16,11 +16,11 @@ import app.pokihelp.core.designsystem.Spacing
 /**
  * [content] with the mascot spot at the row's end, [Spacing.sm] apart: the spot takes its own room and never covers the content.
  * It drops out, and [content] gets the whole row, under Off, in pro mode, or when the row is too narrow at this font scale
- * ([mascotSpotFits]). The column keeps the place under the row where the spot's bubble line goes.
+ * ([mascotSpotFits]). [state] is the host's ([rememberMascotState]); the spot's bubble line opens directly under the row.
  */
 @Composable
 fun MascotRow(
-    cue: MascotCue, screen: MascotScreen, modifier: Modifier = Modifier,
+    cue: MascotCue, state: MascotState, modifier: Modifier = Modifier,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -31,9 +31,9 @@ fun MascotRow(
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = verticalAlignment) {
                 Row(Modifier.weight(1f), horizontalArrangement = horizontalArrangement, verticalAlignment = verticalAlignment, content = content)
-                if (fits) MascotSpot(cue, screen, Modifier.padding(start = Spacing.sm))
+                if (fits) MascotSpot(cue, state, Modifier.padding(start = Spacing.sm))
             }
-            // The spot's bubble line goes here, under its row, once MascotSpot's new API lands.
+            MascotBubbleLine(state)
         }
     }
 }

@@ -1,6 +1,11 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.core.data.Preferences
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.mascot.MascotCue
+import app.pokihelp.core.designsystem.mascot.MascotLineGate
+import app.pokihelp.core.designsystem.mascot.MascotMoment
+import app.pokihelp.core.designsystem.mascot.homeCue
 import app.pokihelp.tempPrefsStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -23,6 +28,12 @@ class MascotHomeTest {
         assertFalse(hasNewMeta("2026-12-21", "2026-12-21"))
         assertFalse(hasNewMeta(null, "2026-12-21"))
         assertFalse(hasNewMeta(null, null))
+    }
+
+    @Test fun theGreetingSpeaksAfterHomesIdleOpening() {
+        val gate = MascotLineGate()
+        assertNull("the stamp isn't read yet: Idle", gate.onCue(MascotCue(BittoPose.Idle, null), lively = true))
+        assertEquals(MascotMoment.HELLO, gate.onCue(homeCue(9, newData = false, greeted = false), lively = true))
     }
 
     @Test fun lastSeenMetaStampPersists() = runBlocking {

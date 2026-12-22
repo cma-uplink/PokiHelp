@@ -83,6 +83,7 @@ import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.calcCue
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
@@ -106,6 +107,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val r = state.result
     var showRolls by rememberSaveable { mutableStateOf(false) }
+    val mascot = rememberMascotState(MascotScreen.CALC)
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
@@ -115,7 +117,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         // The toggle row's own 48dp touch height supplies the bottom space.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             // The mascot sits beside the headline, never beside the numbers, so the percentage keeps the card's full width.
-            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), MascotScreen.CALC) {
+            MascotRow(calcCue(koBandOf(state.verdict.kind, state.ko?.hits), state.ko?.chance, state.attackerMovesLast), mascot) {
                 Text(
                     headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
                     Modifier.weight(1f).semantics { heading() },

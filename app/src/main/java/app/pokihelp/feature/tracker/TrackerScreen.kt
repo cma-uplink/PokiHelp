@@ -64,6 +64,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
@@ -164,6 +165,8 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
     val message by vm.message.collectAsStateWithLifecycle()
     val lastSaved by vm.lastSaved.collectAsStateWithLifecycle()
     val lastResult by vm.lastResult.collectAsStateWithLifecycle()
+    // Held for the whole screen: the spot leaves during a live battle, and the result after it is still a fresh change.
+    val mascot = rememberMascotState(MascotScreen.TRACKER)
     val s = st?.session
     val battle = s?.stage == TrackerStage.BATTLE && !resume && s.game.result == null
     // Each stage and game starts at its top, not where the last one was scrolled to.
@@ -185,7 +188,7 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
                 // The header: the mascot at the end, beside a message when there is one. Not before the battle is read, nor in a live battle.
                 val spotted = s?.takeIf { load != null && !resume && trackerSpotRoom(it.stage, it.game.result != null) }
                 if (spotted == null) showMessage(Modifier)
-                else MascotRow(trackerSpotCue(spotted.stage, spotted.game.result, lastResult), MascotScreen.TRACKER) {
+                else MascotRow(trackerSpotCue(spotted.stage, spotted.game.result, lastResult), mascot) {
                     if (message != null) showMessage(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 }
                 when {
