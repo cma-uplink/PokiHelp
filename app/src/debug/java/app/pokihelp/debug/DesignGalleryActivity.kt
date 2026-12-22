@@ -56,7 +56,6 @@ import app.pokihelp.core.designsystem.art.PedestalSize
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.SpriteSlotArt
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -249,14 +248,6 @@ private fun Art() {
                 Label(n)
             }
         }
-    }
-    H("Voxel icons")
-    val voxel = listOf("home" to VoxelIcons.home, "dex" to VoxelIcons.dex, "calc" to VoxelIcons.calc, "teams" to VoxelIcons.teams, "meta" to VoxelIcons.meta)
-    listOf(Color(0xFF3A2414), Color(0xFF2E2560)).forEach { strip ->
-        Row(Modifier.fillMaxWidth().background(strip).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            voxel.forEach { (n, v) -> PixelImage(v, 48.dp, n) }
-        }
-        Spacer(Modifier.height(8.dp))
     }
     H("Wardeko")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
