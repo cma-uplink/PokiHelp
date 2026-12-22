@@ -185,7 +185,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
     var building by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     // Live sets once the top 40 (the drill pool) are held, else the Smogon file; opening Train asks for them.
-    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, DRILL_POOL)
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, DRILL_POOL, fetch = true)
     if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
     val doubles = format == BattleFormat.DOUBLES
     val modes = drillModes(doubles)

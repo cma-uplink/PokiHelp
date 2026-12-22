@@ -82,7 +82,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
     val start = rememberPrepStart(data, teamId, slot)
     val doubles = rememberDoubles()
     // Live sets when the ladder's top 30 (the largest choice) all have them, else the Smogon file.
-    val usage = rememberBestUsage(data, doubles, TOPS.last())?.takeIf { it.format != null }
+    val usage = rememberBestUsage(data, doubles, TOPS.last(), fetch = true)?.takeIf { it.format != null }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var theirs by rememberSaveable { mutableStateOf(false) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }

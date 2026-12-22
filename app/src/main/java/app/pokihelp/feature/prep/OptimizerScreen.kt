@@ -167,7 +167,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         return
     }
     // Live sets when the ladder's top 20 all have them, else the Smogon file; the source line under Goals names it.
-    val usage = rememberBestUsage(data, doubles, OPTIMIZER_THREATS)
+    val usage = rememberBestUsage(data, doubles, OPTIMIZER_THREATS, fetch = true)
     val threats = remember(usage, data) { usage?.format?.let { threatSets(it, data, OPTIMIZER_THREATS) }.orEmpty() }
     var changing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
