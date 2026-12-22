@@ -16,20 +16,38 @@
 
 **Paths:** `calc/` = `app/src/main/java/app/pokihelp/feature/calc/`; `speed/` = `…/feature/speed/`; `promode/` = `…/feature/promode/`; `test/` = `app/src/test/java/app/pokihelp/`; `ds/` = `…/core/designsystem/`.
 
+**Checked against the code (2026-12-22):** every path, symbol, signature and test name below was checked on `redesign` at `1214e278` (phase 1 merged, its layout fixes at `7d9e28f7`). Phase 1 as built, where it differs from its plan: `ActionSheet.kt`, `StatusBadge.kt` (was `StatusTag`) and the new `GuessTag.kt` live in `ds/components`; the solid divider is `PixelDivider` (no `DashedDivider` is left, `DividerTest` guards it); the tool and header types name their `IconMeaning` `icon` (`HomeTool.icon`, `SearchTool.icon`, `LinkHeader(…, icon, …)`, `SectionHeader(…, icon)`, `SectionCard(…, icon)`; `AppIcon(meaning, …)`, `appIconVector(meaning)`, `SheetAction.meaning`, `ProTool.meaning` keep theirs), so this plan's new `ProToolRow` uses `icon` (phase 4 adopts `icon` too); `SheetAction` keeps a `meaning` constructor (`SheetAction(label, meaning, detail, onClick)`, theme-aware icon, no `opensList`); `appIconVector(meaning)` gives the registry icon in the current theme's colouring; lint baseline is 0 errors, 17 warnings, 4 hints. Line numbers below are from that commit.
+
 ## Shared files
 
-**This phase edits no shared file.** Phases 3 and 4 can be built at the same time without merge order constraints from this plan.
+**This phase edits no design-system or shell file.** Phases 3 and 4 can be built at the same time without merge order constraints from this plan. The calc files are shared with the set builder track (below).
 
 Read-only dependencies (used, not changed):
-- `ui/PokiHelpAppUi.kt`: `CalcScreen(…)` keeps its signature (`onSpeedTiers`, `onCounters`, `onOpenTool`, `onProGo` keep their meaning), so lines 543–544 need no edit. `SpeedScreen(…)` keeps its signature.
+- `ui/PokiHelpAppUi.kt`: `CalcScreen(…)` keeps its signature (`onSpeedTiers`, `onCounters`, `onOpenTool`, `onProGo` keep their meaning), so the call at lines 532–543 (`onSpeedTiers` 536, `onCounters` 537) needs no edit. `SpeedScreen(…)` (line 591) keeps its signature.
 - `feature/teams/TeamSheets.kt`: `ItemField`, `NatureField`, `AbilityField`, `ItemSheet`, `NatureSheet` are used as they are; the calc only lays them out two per row through their `modifier`. Their "label above the value" look (design `.fld`, min 52 dp) is the team editor's (frame 40, phase 3). Until phase 3 merges, calc fields keep the phase-1 look of `PickerFrame`.
 - `feature/teams/TeamPicker.kt` (`TeamPickerRow`, Stat tiers My team): unchanged here; the dropdown is phase 7 (Q97).
 - `feature/meta/BestUsageUi.kt` (`BestSourceLine`), `feature/teams/page/FoesControl.kt` (`LIVE_GUESS_NOTE`), `feature/promode/ProSwitchBar.kt`, everything in `ds/`: unchanged.
 - No ds `BottomActionBar` is added: Stat tiers' bar is private to `speed/`. If a later phase adds a ds bar, swapping it in is a follow-up.
 
+### Parallel track: set builder plan 3, Task 4 ("Open calc" keeps the Mega, all 4 moves and shiny)
+
+`docs/superpowers/plans/2026-12-22-set-builder-3-mega-shiny.md` runs on `redesign` at the same time and changes the calc hand-off. Whichever of the two merges into `redesign` second rebases on the other. **Phase 2 keeps every addition of set builder 3 Task 4.** Overlap, file by file:
+
+| File | Set builder 3 Task 4 | Phase 2 | What the second to merge does |
+|---|---|---|---|
+| `calc/CalcLogic.kt` | `Side(…, shiny: Boolean = false, setMoves: List<String> = emptyList())` appended; `withSpecies` resets both | not edited | nothing |
+| `calc/CalcSets.kt` | new `calcAttackerFromSlot(data, slot)`; `calcSideFromSlot` clears `shiny` and `setMoves` | not edited | nothing |
+| `calc/CalcPickers.kt` | `MovePickerSheet(…, setMoves: List<String> = emptyList())` with a "This set" group; `movePickerGroups(…)` | not edited | nothing |
+| `calc/CalcScreen.kt` | line 271 (`Picker.MOVE -> MovePickerSheet(…)`) passes `setMoves = state.inputs.attacker.setMoves` | Task 1 (tools row, sheet), Task 5 (rewrites `CalcContent`, the picker block included) | Task 5 keeps the `setMoves` argument in the `Picker.MOVE` call |
+| `calc/CalcCards.kt` | line 192: `SpeciesRow` takes `shiny` and passes `shownShiny(side, s)` to `SpriteDisc`; `internal fun shownShiny(side: CalcSide, s: Side): Boolean` | Task 3 (helpers), Task 5 deletes `SpeciesRow` and the old cards | the shiny moves to the attacker tile of `SideSwitch` (Task 3): its `SpriteSlot(…, shiny = shownShiny(CalcSide.ATTACKER, state.inputs.attacker), …)`; the defender tile never passes shiny; `shownShiny` is kept (moved to `SideSwitch.kt` if it lived beside `SpeciesRow`) |
+| `ui/PokiHelpAppUi.kt` | lines 158 and 559: `slotToCalcSide` → `calcAttackerFromSlot` | not edited | nothing |
+| `test/feature/calc/CalcHandOffTest.kt` (new), `TeamToCalcTest`, `CalcViewModelTest` | added / changed there | not edited | stay green and unchanged |
+
+If phase 2 merges first, set builder 3 Task 4's `CalcCards.kt:192` site no longer exists: its implementer passes shiny in `SideSwitch.kt` (attacker tile) instead, and finds the `MovePickerSheet` call in the new `CalcContent`. Neither track drops the other's tests.
+
 ## Global Constraints
 
-- **Start point:** the `redesign` tip with all of phase 1 merged. If a phase-1 name below differs on that tip, use the merged name and say so in the commit body.
+- **Start point:** the `redesign` tip with all of phase 1 merged (names below already match `1214e278`). If a name below differs on the tip you start from (for example after a set builder merge), use the merged name and say so in the commit body.
 - **Branch:** phase branch `redesign-p2` off `redesign`; each task on its own branch and git worktree off `redesign-p2`, merged back in wave order (see "Waves"). No push, merge to `main`, tag, release or version change.
 - **Libraries:** none added.
 - **Behaviour:** look and layout only. Calculations, data, storage, routes and features stay. Never drop information a screen shows today: undrawn pieces are kept and placed as the rules below say.
@@ -37,14 +55,15 @@ Read-only dependencies (used, not changed):
 - **Guesses:** a live set with a typical nature and SP (`liveSetNote(…) == LIVE_GUESS_NOTE`) carries phase 1's `GuessTag()`.
 - **Colour meaning:** gold (`primaryContainer`) only for the current selection or the one main action. Teal (`pokiColors.value`) for a set value. Status has a glyph and a word.
 - **Touch and text:** targets ≥ 48 dp. Every height from the design is a minimum (`heightIn(min = …)`), never fixed: verdict 80, side tiles 60, rows 48/56/64, Stat tiers bar 72 (Q22). Everything works at 360 dp, 1.3× text, light, dark, RTL, reduced motion, Singles (Q24: same layouts, Doubles-only parts hidden as today) and Pro mode.
+- **Layout (phase 1 lesson):** never `fillMaxHeight()` inside a parent whose height is only `heightIn(min = …)` or that scrolls: there it either does nothing or takes the whole screen (phase 1's bottom bar blanked the page this way, and side-by-side segments shrank to a thin bar). To make siblings share the tallest height, give the Row `height(IntrinsicSize.Min)` and then `fillMaxHeight()` on the children, or give each child the same `heightIn(min = …)`. This applies to the side switch tiles (Task 3), the item swap rows (Task 4), the action row (Task 4), the pinned overlay (Task 5) and the Stat tiers bar (Task 7). JVM tests cannot see layout, so the emulator smoke check in Task 8 is part of the gate.
 - **Pro mode (Q4, Q30):** Pro keeps its own cards (`ProResultCard` with the 16 rolls always shown, `ProStatsTable`, `ProItemTable`) restyled, gets the side switch, and has no pinned verdict. Compact controls come from `LocalDenseTokens`.
 - **States (Q23):** loading, empty and error states keep today's wording and restyle through phase-1 tokens (skeletons stay, `EmptyState` has no card of its own).
-- **Tests:** a test that pins the old look is changed on purpose in the one task named for it. Never weaken or delete a test to make it pass. Guards that stay green and unchanged: `LiveEverywhereTest`, `LiveUsageScreensTest.featuresWithSetsReadBestUsage` (CalcScreen.kt and SpeedScreen.kt must keep reading `bestUsageFlow`), `BigSlotsTest` (no `SpriteStyle.Smooth` in calc files), `SourceNamesTest` (`usageTag` stays), `ProCalcTest`, `ProSwitchBarTest`, `ReverseCalcTest`, `CalcPolishTest`, `SpeedPolishTest`, `TierLayoutTest`, `StatPickerTest`, `PercentSizeTest`, `CompareHeaderFitTest`, `ToolSourcesTest`.
+- **Tests:** a test that pins the old look is changed on purpose in the one task named for it. Never weaken or delete a test to make it pass. Guards that stay green and unchanged: `LiveEverywhereTest`, `LiveUsageScreensTest.featuresWithSetsReadBestUsage` (CalcScreen.kt and SpeedScreen.kt must keep reading `bestUsageFlow`), `BigSlotsTest` (no `SpriteStyle.Smooth` in calc files), `SourceNamesTest` (`usageTag` stays), `ProCalcTest`, `ProSwitchBarTest`, `ReverseCalcTest`, `CalcPolishTest`, `SpeedPolishTest`, `TierLayoutTest`, `StatPickerTest`, `PercentSizeTest`, `CompareHeaderFitTest`, `ToolSourcesTest`; phase 1's guards `ControlSizesTest` (no static `Dense.chipTile`/`iconTile`/`buttonTile`/`segmentTrack` read outside `Tokens.kt` and `ProDensity.kt`: read `LocalDenseTokens.current`), `DividerTest` (no dashed divider), `BadgesAndMenusTest`, `NavColumnWidthsTest`; and, once set builder 3 Task 4 is merged, `CalcHandOffTest`, `TeamToCalcTest`, `CalcViewModelTest`.
 - **Line endings:** files are CRLF; keep each file's endings (scripted edits read with `newline=''` and write CRLF back).
 - **Comments:** keep existing comments unless the code they describe changes; new comments are short and say why.
 - **Gradle** (PowerShell, worktree root): `$env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User'); .\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.calc.CalcToolsTest" "-Dorg.gradle.daemon.registry.base=<scratchpad>\gradle-p2-<task>" --console=plain`. Never a plain `gradlew --stop`. At most 3 builders at once (RAM).
 - **Commits:** at least one per task, message style `Calc: three-way tools control and the Pro tools sheet`, a body naming every test changed on purpose, then a blank line and `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **End of every task:** its targeted tests pass, then `.\gradlew.bat testDebugUnitTest assembleDebug` on the task branch (lint only in Task 8).
+- **End of every task:** its targeted tests pass, then `.\gradlew.bat testDebugUnitTest assembleDebug` on the task branch (lint only in Task 8). Run integration tests in a separate detached worktree, never in the worktree being merged into (phase 1 ruling: a merge must not race a running Gradle).
 
 ## Review Focus
 
@@ -53,17 +72,19 @@ Read-only dependencies (used, not changed):
 - **Smogon fallback, Sample, or no usage file:** the credit spot under the hero shows the Smogon line, the Sample tag or nothing; the speed row never says "· Ladder". Owned by Task 2 (`heroSourceNamesTheUsageItShows`, `speedRowSaysEachNumberOnce`).
 - **A priority move or a speed tie:** the speed row's first line does not carry the attacker's Speed, so the second line adds it once. Owned by Task 2 (`speedRowSaysEachNumberOnce`).
 - **Stat tiers in My team with no team, or with a pinned foe:** the bottom bar shows the right actions (none with no team). Owned by Task 7 (`barActionsFollowModeAndPin`).
+- **A team's set opened in the calc (after set builder 3 Task 4):** the attacker tile shows the Mega and its shiny sprite, the defender tile never shows shiny, and the move picker still lists "This set" first. Owned by Task 3 (sprite) and Task 5 (picker call); checked on the emulator in Task 8.
+- **Pages that look fine in tests but not on a phone:** blank areas, a control squashed to a sliver, a bar that fills the screen. Owned by Task 8's smoke check.
 
 ## Waves (what can run in parallel)
 
 | Wave | Tasks (parallel, separate worktrees) | Files (disjoint inside a wave) |
 |---|---|---|
 | A | 1 Tools row and Pro tools · 6 Reverse and Saved · 7 Stat tiers | 1: `CalcTools.kt`, `CalcScreen.kt` · 6: `ReverseTab.kt`, `SavedTab.kt`, `SavedCalcs.kt`, `CalcExtrasUi.kt` (REVERSE_HELP only) · 7: `speed/*` |
-| B | 2 Hero and pinned verdict · 3 Side switch and panel · 4 Item swaps, Spread, Field, action row | 2: `CalcResultCard.kt`, `CalcHero.kt`, `PinnedVerdict.kt`, `CalcFormat.kt`, `CalcExtrasUi.kt` (line 340 only) · 3: `SideSwitch.kt`, `SidePanel.kt`, `CalcCards.kt` · 4: `ItemSwaps.kt`, `CalcActionRow.kt`, `FieldPanel.kt`, `FieldPresets.kt`, `CalcExtrasUi.kt` (SpreadCard, lines 260–312) |
+| B | 2 Hero and pinned verdict · 3 Side switch and panel · 4 Item swaps, Spread, Field, action row | 2: `calc/CalcResultCard.kt` (not the ds file of the same name), `CalcHero.kt`, `PinnedVerdict.kt`, `CalcFormat.kt`, `CalcExtrasUi.kt` (line 340 only) · 3: `SideSwitch.kt`, `SidePanel.kt`, `CalcCards.kt` · 4: `ItemSwaps.kt`, `CalcActionRow.kt`, `FieldPanel.kt`, `FieldPresets.kt`, `CalcExtrasUi.kt` (the Doubles spread section, lines 260–312) |
 | C | 5 Damage assembly, Pro calc, cleanup | `CalcScreen.kt`, `CalcCards.kt`, `CalcResultCard.kt`, `CalcExtrasUi.kt`, `promode/ProCalc.kt` |
 | D | 8 Full gate and pictures | none |
 
-Merge a wave's branches into `redesign-p2` one at a time (whole unit-test suite after each merge) before the next wave. In wave B, Tasks 2 and 4 both touch `CalcExtrasUi.kt` in hunks about 30 lines apart (Task 2: the `MetaSpeedSheet` visibility at line 340; Task 4: `SpreadCard` at 266–312); they merge without conflict. Wave-B pieces are added beside the old ones and wired in Task 5, so each wave-B task compiles and ships alone.
+Merge a wave's branches into `redesign-p2` one at a time (whole unit-test suite after each merge) before the next wave. In wave B, Tasks 2 and 4 both touch `CalcExtrasUi.kt` in hunks about 30 lines apart (Task 2: the `MetaSpeedSheet` visibility at line 340; Task 4: `SpreadCard` and `SpreadRow` at 268–312); they merge without conflict. Wave-B pieces are added beside the old ones and wired in Task 5, so each wave-B task compiles and ships alone. If set builder 3 Task 4 merges into `redesign` while phase 2 is under way, merge `redesign` into `redesign-p2` before the next wave starts and apply the "Parallel track" table above (the wave that owns the file does it: Task 3 for the shiny tile if it has not merged yet, else Task 5).
 
 ## Tests that pin the old look
 
@@ -76,15 +97,17 @@ Merge a wave's branches into `redesign-p2` one at a time (whole unit-test suite 
 
 **Files:**
 - Create: `calc/CalcTools.kt`
-- Modify: `calc/CalcScreen.kt` (move `CalcTool`, `ToolsRow`, `CalcProTools` out; wire the sheet)
+- Modify: `calc/CalcScreen.kt` (move `CalcTool` (line 164), `ToolsRow` (168) out and delete `CalcProTools` (147); wire the sheet)
 - Test: `test/feature/calc/CalcControlsTest.kt` (changed on purpose), create `test/feature/calc/CalcToolsTest.kt`
 
+Today (code): `ToolsRow` is a sideways-scrolling row of five `PixelFilterChip`s (Damage, Reverse, Saved, Stat tiers, Counters) and calls `HelpInTopBar(helpFor(selected))`; `CalcProTools` is a separate row under it, shown only when `PREP_READY`: `PixelButton("Pro tools", …, icon = appIconVector(IconMeaning.AllTools), spokenText = "Pro tools: optimize, vs the meta, KO odds")` opening an `ActionSheet` of three `SheetAction(label, meaning, detail)` rows. `CalcContent` takes it as `proTools: (@Composable () -> Unit)?`.
+
 **Interfaces:**
-- Consumes (phase 1): `SegmentedControl(…, allowStack = false)` 48 dp; `PixelButton(…, icon, …)`; `AppIcon(meaning, contentDescription, modifier, size)`, `AppIconSize.button = 20.dp`, `AppIconSize.tile = 24.dp`, `AppIcons.get(m, dark)`; `ActionSheet(title, actions, onDismiss)` and `SheetAction(label, icon, detail, selected, opensList, destructive, onClick)` in `ds/components`; `PixelSurface` raised secondary tile.
+- Consumes (phase 1): `SegmentedControl(options, selected, onSelect, modifier, …, allowStack = false)` (48 dp row; labels step 14 → 13 → 12 sp before they ellipsize); `PixelButton(text, onClick, modifier, style, icon: ImageVector?, …, spokenText, …, size)` (registry icons draw at 20 dp, glyphs at 16 dp); `appIconVector(meaning): ImageVector` (current theme's colouring); `AppIcon(meaning, contentDescription, modifier, size)`, `AppIconSize.button = 20.dp`, `AppIconSize.tile = 24.dp`; `ActionSheet(title, actions, onDismiss)` and `SheetAction(label, icon: ImageVector, detail, selected, opensList = false, destructive = false, onClick)` in `ds/components/ActionSheet.kt`; `PixelSurface` raised secondary tile.
 - Produces:
   - `enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved") }` (same package, so `helpFor` and callers compile).
   - `enum class ProToolTarget { STAT_TIERS, COUNTERS, OPTIMIZER, VS_META, KO_ODDS }`
-  - `internal data class ProToolRow(val label: String, val detail: String, val meaning: IconMeaning, val target: ProToolTarget)`
+  - `internal data class ProToolRow(val label: String, val detail: String, val icon: IconMeaning, val target: ProToolTarget)` (`icon`, the code's name for every `IconMeaning` parameter)
   - `internal fun proToolRows(prepReady: Boolean): List<ProToolRow>`
   - `internal fun toolsRowFits(availableDp: Float, segmentNeedDp: Float, proLabelDp: Float, gapDp: Float = 8f): Boolean` = `segmentNeedDp + gapDp + proLabelDp <= availableDp`
   - `@Composable internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit, onProTools: () -> Unit)`
@@ -92,16 +115,16 @@ Merge a wave's branches into `redesign-p2` one at a time (whole unit-test suite 
   - `CalcContent(…)` loses `proTools`; gains `onOpenTool: (String) -> Unit = {}` and `prepReady: Boolean = PREP_READY`; keeps `onSpeedTiers`, `onCounters`, `onOpenOptimizer`.
 
 Look (html 20-calc-top, 27-pro-tools-sheet):
-- One row, 8 dp gap, `screenPadding()` sides: the segmented control (Damage, Reverse, Saved; weight 1, `allowStack = false`) then the Pro tools button: secondary, padding 0 10, gap 6, `AppIcon(IconMeaning.AllTools, null, size = AppIconSize.button)` + label "Pro tools"; spoken "Pro tools: stat tiers, counters, optimize, vs the meta, KO odds" (prep words only when `prepReady`).
-- Q34: measure the three segment labels and "Pro tools" in the label style (phase-1 `forLabel` rules apply). `segmentNeedDp` = sum of label widths + 6 × 10 dp padding + 2 × 3 dp track padding; `proLabelDp` = label + 20 (icon) + 6 (gap) + 20 (padding). When `toolsRowFits` is false the button is a 48×48 raised secondary tile holding `AppIcon(IconMeaning.AllTools, "Pro tools", size = AppIconSize.tile)` with the same spoken text. The three choices keep full words.
+- One row, 8 dp gap, `screenPadding()` sides: the segmented control (Damage, Reverse, Saved; weight 1, `allowStack = false`) then the Pro tools button: `PixelButton("Pro tools", onProTools, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.AllTools), spokenText = …)` (Regular size, so it keeps the 48 dp target; the design's "padding 0 10, gap 6" is `PixelButtonSize.Compact`, which is 40 dp tall); spoken "Pro tools: stat tiers, counters, optimize, vs the meta, KO odds" (prep words only when `prepReady`).
+- Q34: measure the three segment labels and "Pro tools" in the label style at 14 sp (phase-1 `forLabel` rules apply). The segments are equal width, so `segmentNeedDp` = (widest label + 8 dp segment slack) × 3 + 8 dp track (1 dp border + 3 dp padding, each side), the same sum `segmentsFitSideBySide` uses; `proLabelDp` = label + 20 (icon) + 8 (gap) + 2 × 14 (padding; 2 × 10 on a narrow window, as `PixelButton` does). The test inputs below are the design's measured widths and stay as they are. When `toolsRowFits` is false the button is a 48×48 raised secondary tile holding `AppIcon(IconMeaning.AllTools, "Pro tools", size = AppIconSize.tile)` with the same spoken text. The three choices keep full words.
 - `HelpInTopBar(helpFor(selected))` stays.
-- Sheet (Q26, Q27): `ActionSheet("Pro tools", …)`, every row `opensList = true`, in this order, details verbatim: Stat tiers "Who outspeeds whom" (`IconMeaning.StatTiers`); Counters "Who beats a Pokémon" (`Counters`); Optimize SP "Stat Points that meet your goals" (`Optimizer`); Vs the meta "This attacker against the top threats" (`VsMeta`); KO odds "KO chances over two turns" (`KoOdds`). The last three only when `prepReady`. Row icon = `AppIcons.get(meaning, dark)` with `dark = LocalPokiExtendedColors.current == PokiDarkExtended` (as `AppIcon` decides).
+- Sheet (Q26, Q27): `ActionSheet("Pro tools", …)`, every row `opensList = true`, in this order, details verbatim: Stat tiers "Who outspeeds whom" (`IconMeaning.StatTiers`); Counters "Who beats a Pokémon" (`Counters`); Optimize SP "Stat Points that meet your goals" (`Optimizer`); Vs the meta "This attacker against the top threats" (`VsMeta`); KO odds "KO chances over two turns" (`KoOdds`). The last three only when `prepReady`. Each row is `SheetAction(row.label, appIconVector(row.icon), row.detail, selected = null, opensList = true) { onPick(row.target) }`: `appIconVector` picks the theme's colouring as `AppIcon` does. (The theme-aware `SheetAction(label, meaning, detail, onClick)` constructor that today's `CalcProTools` uses has no `opensList`, and `ds/` is not edited in this phase.)
 - Routing keeps today's paths exactly (Q26 a): STAT_TIERS → `onSpeedTiers()` (CalcScreen already turns it into `onProGo(Routes.SPEED)` in Pro mode); COUNTERS → `onCounters()`; OPTIMIZER → `onOpenTool(Routes.optimizer())`; VS_META → `onOpenTool(Routes.massCalc())`; KO_ODDS → `onOpenTool(Routes.KO_ODDS)`. The button always shows (Q27 a).
-- `CalcScreen` passes `onOpenTool` and stops building `proTools`.
+- `CalcScreen` passes `onOpenTool` and stops building `proTools`; `onOpenOptimizer` keeps today's `if (PREP_READY) …` form (line 131).
 
 - [ ] **Step 1: Change the pinned test and write `CalcToolsTest` (failing)**
 
-In `CalcControlsTest.toolsAndReverseChoicesReadPlainly` replace the first assertion (Stat tiers and Counters moved to Pro tools, C2):
+In `CalcControlsTest.toolsAndReverseChoicesReadPlainly` replace the first assertion (line 135, today `listOf("Damage", "Reverse", "Saved", "Stat tiers", "Counters")`; Stat tiers and Counters moved to Pro tools, C2):
 ```kotlin
 assertEquals(listOf("Damage", "Reverse", "Saved"), CalcTool.entries.map { it.label })
 ```
@@ -114,7 +137,7 @@ assertEquals(listOf("Damage", "Reverse", "Saved"), CalcTool.entries.map { it.lab
     assertEquals(listOf("Stat tiers", "Counters", "Optimize SP", "Vs the meta", "KO odds"), rows.map { it.label })
     assertEquals(listOf("Who outspeeds whom", "Who beats a Pokémon", "Stat Points that meet your goals", "This attacker against the top threats", "KO chances over two turns"), rows.map { it.detail })
     assertEquals(ProToolTarget.entries, rows.map { it.target })
-    assertEquals(listOf(IconMeaning.StatTiers, IconMeaning.Counters, IconMeaning.Optimizer, IconMeaning.VsMeta, IconMeaning.KoOdds), rows.map { it.meaning })
+    assertEquals(listOf(IconMeaning.StatTiers, IconMeaning.Counters, IconMeaning.Optimizer, IconMeaning.VsMeta, IconMeaning.KoOdds), rows.map { it.icon })
 }
 // Widths measured from html 20-calc-top: segment 225 dp, labelled button 127 dp; pixel labels grow to 1.15× at 1.3× text.
 @Test fun toolsRowFitsAt411() = assertTrue(toolsRowFits(379f, 225f, 127f))
@@ -139,11 +162,11 @@ Expected: compile errors (`proToolRows`, `toolsRowFits` unknown), then the label
 
 **Files:**
 - Create: `calc/CalcHero.kt` (`HeroSpeedRow`, `HeroSource`, pure helpers), `calc/PinnedVerdict.kt`
-- Modify: `calc/CalcResultCard.kt` (`ResultCard`, `BigPercent`, `RollsList`, `countUp`; leave `ItemStrip` for Task 5), `calc/CalcFormat.kt` (`PERCENT_COMPACT`), `calc/CalcExtrasUi.kt` (only `private fun MetaSpeedSheet` → `internal`)
+- Modify: `calc/CalcResultCard.kt` (`ResultCard` 106, `headlinePercentSp` 173 and its KDoc, `BigPercent` 177, `HpRollBar` 199, `RollsList` 236, `countUp` 95; leave `ItemStrip` 249 for Task 5), `calc/CalcFormat.kt` (`PERCENT_COMPACT`, line 39, today 26), `calc/CalcExtrasUi.kt` (only `private fun MetaSpeedSheet` at line 340 → `internal`)
 - Test: create `test/feature/calc/CalcHeroTest.kt`
 
 **Interfaces:**
-- Consumes (phase 1): `PixelCard(kind = CardKind.Hero, band = …)` (c8, 5 dp band, content 18 dp in, `surfaceContainer` fill, `outline` edge); `PokiTypography.numberHero` (28/32, 600, −0.03 em), `numberMid` (20/24); `KoVerdictBadge(…)` flat/outlined; `Motion.glideMs = 200`; `BestSourceLine(b, modifier)` two-line live form; `PixelDivider()`.
+- Consumes (phase 1): `PixelCard(modifier, color, selected, onClick, kind = CardKind.Hero, band = …, chevron, content)` (c8, 5 dp band, content 18 dp in, `surfaceContainer` fill, `outline` edge); `PokiTypography.numberHero` (28/32, 600, −0.03 em), `numberMid` (20/24), `numberDense` (14/20, 500), `caption` (12/16, 500: set `FontWeight.Normal` where this plan says "caption 400"); `KoVerdictBadge(text, kind, modifier, compact, announceKo, hits)` flat/outlined; `Motion.glideMs = 200`; `BestSourceLine(b, modifier, selectedRegulation)` (`feature/meta/BestUsageUi.kt`; two-line live form, Smogon line, Sample tag); `PixelDivider()`. Today `BigPercent` draws `NumberStyle` Medium and `HpRollBar(r: MoveDamage, sitrus: Boolean)` has a fixed 12 dp bar with `body` labels.
 - Produces:
   - `internal data class HeroSpeedLines(val first: String, val second: String?)`; `internal fun heroSpeedLines(state: CalcUiState): HeroSpeedLines`
   - `internal fun heroSourceUsage(state: CalcUiState): BestUsage?` = `state.usage?.takeIf { it.format != null }`
@@ -207,7 +230,7 @@ Pinned verdict (html 21-calc-mid): Hero card, padding 8 12 8 18, gap 6, `heightI
 
 - [ ] **Step 2: Run, expect failures** — `.\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.calc.CalcHeroTest" --console=plain`
 
-- [ ] **Step 3: Implement** (the old `MetaSpeedRow` stays in `CalcExtrasUi.kt` for now; Task 5 removes it).
+- [ ] **Step 3: Implement** (the old `MetaSpeedRow` stays in `CalcExtrasUi.kt` for now; Task 5 removes it). Today `ResultCard` draws the speed row and `MetaSpeedRow(state)` above the badge row; move them to the order above.
 
 - [ ] **Step 4: Run Step 2 plus `PercentSizeTest`, `CalcPolishTest`, `SourceNamesTest`, expect PASS; then the whole suite and `assembleDebug`**
 
@@ -219,11 +242,11 @@ Pinned verdict (html 21-calc-mid): Hero card, padding 8 12 8 18, gap 6, `heightI
 
 **Files:**
 - Create: `calc/SideSwitch.kt`, `calc/SidePanel.kt`
-- Modify: `calc/CalcCards.kt` (shared helpers only: `MoveRow` → move field look, a new `BoostStepper`, `AllSpSection` and `MoreConditions` take a `row: Boolean` header mode, `CalcSpSlider` drops the 40 dp height; keep `AttackerCard`, `DefenderCard`, `SwapButton`, `CardLabel`, `SpeciesRow` until Task 5)
+- Modify: `calc/CalcCards.kt` (shared helpers only: `MoveRow` (line 211) → move field look, a new `BoostStepper`, `AllSpSection` (278) and `MoreConditions` (342) take a `row: Boolean` header mode, `CalcSpSlider` (310) drops the 40 dp `COMPACT_SLIDER` height (the HP `PixelSlider` at 383 also reads it); keep `AttackerCard`, `DefenderCard`, `SwapButton`, `CardLabel`, `SpeciesRow` until Task 5). `MoveRow`, `AllSpSection`, `MoreConditions`, `CalcSpSlider` and `HitChips` are `private` today: make them `internal` so `SidePanel.kt` can call them (`Stepper`, `SwitchRow` are already `internal`; `SideTools` and `MetaSetNote` are `internal` in `CalcExtrasUi.kt`).
 - Test: create `test/feature/calc/SidePanelTest.kt`
 
 **Interfaces:**
-- Consumes (phase 1): `PixelSurface` (flat and raised, `disabledLook`), `PixelIconButton(…, boxed = false)`, `GuessTag()`, `PixelButton` secondary, `SpriteSlot`, `TypeChip(size = ChipSize.Full | ChipSize.Symbol)`, teal `SpSlider` (48 dp), `PixelSwitch` 44×26.
+- Consumes (phase 1): `PixelSurface(modifier, shape, color, contentColor, border, shadow, …, onClick, enabled, pressed, role, …)` (flat and raised; `internal fun disabledLook(c)` in `ds/Slab.kt` is the quiet disabled look), `PixelIconButton(icon, contentDescription, onClick, modifier, selected, enabled, pressed, container, boxed = false)`, `GuessTag(modifier)` (`ds/components/GuessTag.kt`), `PixelButton` secondary, `SpriteSlot(spriteId, primaryType, size, modifier, shiny = false, contentDescription, …)`, `TypeChip(type, modifier, size = ChipSize.Full | ChipSize.Symbol)`, teal `SpSlider(label, value, onValueChange, modifier, max, height = 48.dp)`, `PixelSwitch` 44×26. From set builder 3 Task 4 when merged: `shownShiny(side, s)`, `Side.shiny`.
 - Produces:
   - `internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: String, selected: Boolean): String`
   - `internal fun sideSpriteDp(tileWidthDp: Float): Float` = 40 when `tileWidthDp >= 150`, else 32
@@ -233,7 +256,7 @@ Pinned verdict (html 21-calc-mid): Hero card, padding 8 12 8 18, gap 6, `heightI
   - `@Composable internal fun SideSwitch(state: CalcUiState, selected: CalcSide, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit, onSwap: () -> Unit, modifier: Modifier = Modifier)`
   - `@Composable internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide, onPickMove: () -> Unit, modifier: Modifier = Modifier)`
 
-Side switch (html 21-calc-mid): a row, gap 2: tile, swap button, tile. Tile: weight 1, `heightIn(min = 60.dp)` (Pro: `min = LocalDenseTokens.current.rowMin`), c6, gap 8, padding 0 6 0 8; sprite in a 40 dp type-tinted `SpriteSlot` (`sideSpriteDp`, from the tile's measured width), then eyebrow "ATTACKER"/"DEFENDER" (`eyebrow`, `onSurfaceVariant`, never gold) over the name (`body` SemiBold, `realName`, wraps at 1.3×), chevron-down on the selected tile only. Selected: flat surface, `outline` 1 dp border, `raisedFill`, a 5 dp `primaryContainer` bar inside the bottom border (content padded 5 dp at the bottom). Unselected: `background` fill, `outlineVariant` border, no bar. Tap the unselected tile → `onSelect(side)`; tap the selected tile → `onChangePokemon(side)` (opens today's species picker). Semantics: `Role.Tab`, `selected`, `contentDescription = sideTileSpoken(…)`, click label "Change Pokémon" on the selected tile, "Show the <side> panel" on the other. Swap: `PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onSwap, enabled = state.canSwap, boxed = false)`: always drawn, disabled = phase-1 quiet look (C10).
+Side switch (html 21-calc-mid): a row, gap 2: tile, swap button, tile. The Row is `height(IntrinsicSize.Min)` so both tiles take the taller one's height with `fillMaxHeight()` (never `fillMaxHeight` in a Row that only has `heightIn`, see Global Constraints). Tile: weight 1, `heightIn(min = 60.dp)` (Pro: `min = LocalDenseTokens.current.rowMin`), c6, gap 8, padding 0 6 0 8; sprite in a 40 dp type-tinted `SpriteSlot` (`sideSpriteDp`, from the tile's measured width; it replaces today's `SpriteDisc` in `SpeciesRow`; the attacker tile passes `shiny = shownShiny(CalcSide.ATTACKER, state.inputs.attacker)` once set builder 3 Task 4 is merged, the defender tile never passes shiny), then eyebrow "ATTACKER"/"DEFENDER" (`eyebrow`, `onSurfaceVariant`, never gold) over the name (`body` SemiBold, `realName`, wraps at 1.3×), chevron-down on the selected tile only. Selected: flat surface, `outline` 1 dp border, `raisedFill`, a 5 dp `primaryContainer` bar inside the bottom border (content padded 5 dp at the bottom). Unselected: `background` fill, `outlineVariant` border, no bar. Tap the unselected tile → `onSelect(side)`; tap the selected tile → `onChangePokemon(side)` (opens today's species picker). Semantics: `Role.Tab`, `selected`, `contentDescription = sideTileSpoken(…)`, click label "Change Pokémon" on the selected tile, "Show the <side> panel" on the other. Swap: `PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onSwap, enabled = state.canSwap, boxed = false)`: always drawn, disabled = phase-1 quiet look (C10).
 
 `sideTileSpoken(ATTACKER, "Garchomp", "Life Orb", "Adamant", true)` = `"Attacker, Garchomp, Life Orb, Adamant, selected"` (the "item · nature" line under the name goes visually, C9, but stays spoken).
 
@@ -291,11 +314,11 @@ Panel (one `SectionCard(title = null)`, padding 12, gap 8; rows in this order, e
 
 **Files:**
 - Create: `calc/ItemSwaps.kt`, `calc/CalcActionRow.kt`
-- Modify: `calc/FieldPanel.kt`, `calc/FieldPresets.kt` (`COLLAPSED_PRESETS`), `calc/CalcExtrasUi.kt` (`SpreadCard` only, lines 260–312)
+- Modify: `calc/FieldPanel.kt` (`FieldPanel(inputs, actions, modifier, initiallyOpen)`, line 49), `calc/FieldPresets.kt` (`COLLAPSED_PRESETS`), `calc/CalcExtrasUi.kt` (`SpreadCard` only: the Doubles spread section, lines 260–312, `SpreadCard` at 268, `SpreadRow` at 291 unchanged)
 - Test: create `test/feature/calc/CalcLowerCardsTest.kt`; add one test to `test/feature/calc/FieldPresetsTest.kt`
 
 **Interfaces:**
-- Consumes (phase 1): `CardHeader(title, modifier, actions)` (eyebrow, min 40), `buttonColors(style, enabled, scheme, ext)` and `ButtonColors`, `PixelSurface`, `PixelIconButton`, `PokiExtendedColors.value` / `cardFill`.
+- Consumes (phase 1): `CardHeader(title, modifier, actions)` (`ds/components/SectionCard.kt`; eyebrow, min 40), `buttonColors(style, enabled, scheme, ext)` and `data class ButtonColors(fill, ink, border)` (`ds/components/PixelButton.kt`), `PixelSurface`, `PixelIconButton`, `PokiExtendedColors.value` / `cardFill`; existing `ShareCalcButton(actions)` (`CalcExtrasUi.kt:191`), `isSaved(saved, inputs)` (`SavedCalcs.kt:50`).
 - Produces:
   - `@Composable internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit)`: the design's `.pick` row: min 48, c4; selected = `surfaceContainerHigh` fill, `outline` border, a 6 dp `primaryContainer` bar then a 1 dp `outline` line on the start edge (mirrored in RTL); unselected = no frame. `Role.RadioButton`, `selected`. Task 5 reuses it for `ProItemTable`.
   - `internal fun itemSwapsCaption(side: CalcSide, attacker: String, move: String): String?` = null for ATTACKER, `"For $attacker's $move"` for DEFENDER
@@ -311,7 +334,7 @@ Spread card (html 22): unchanged content and order; "Add foe 2" and "Add ally" b
 
 Field (html 23, opened): header row as today ("Field" `titleMedium` + summary, chevron). Closed: `COLLAPSED_PRESETS` chips in a `FlowRow` (gap 8, wraps, no sideways scroll); terrains and Clear all are inside the open state, which keeps every group of today (Weather, Terrain, Screens, Attacker's ally, Defender's ally, On the field, Critical hit, Tailwind, Trick Room, Clear all). Chip icons stay (CHANGE-NOTES: "keep today's icons"). The summary still names an active terrain while closed, so nothing is hidden (C11).
 
-Action row (html 23): one row, gap 8: Compare (weight 1), Save (weight 1), Share (48 dp icon tile, `ShareCalcButton`). Save: Primary gold with star when not saved; "Saved" Secondary with filled star when saved (today's rule). Compare (Q33 b): off = Secondary with the compare glyph; on = a teal "set value" tile from `compareLook(true, …)` = `ButtonColors(ext.value, ext.cardFill, scheme.outline)` with the check glyph, `selected = true` semantics. Build the Compare tile with `PixelSurface` the way `PixelButton` builds its tile (same shape, height, padding, label rules). So at most one gold button ever.
+Action row (html 23): one row, gap 8: Compare (weight 1), Save (weight 1), Share (48 dp icon tile, `ShareCalcButton`). Save: Primary gold with star when not saved; "Saved" Secondary with filled star when saved (today's rule). Compare (Q33 b): off = Secondary with the compare glyph; on = a teal "set value" tile from `compareLook(true, …)` = `ButtonColors(ext.value, ext.cardFill, scheme.outline)` with the check glyph, `selected = true` semantics. Build the Compare tile with `PixelSurface` the way `PixelButton` builds its tile (same shape, `tileHeight = LocalDenseTokens.current.buttonTile`, padding, label rules). So at most one gold button ever. Today (`CalcScreen.kt` 246–263) Compare on is a Primary gold button with the check glyph; that is what changes. If the three should share one height, the Row takes `height(IntrinsicSize.Min)`; no `fillMaxHeight` in a `heightIn`-only row.
 
 - [ ] **Step 1: Write the tests (failing)**
 
@@ -356,16 +379,19 @@ assertEquals(listOf(FieldPreset.SUN, FieldPreset.RAIN, FieldPreset.SAND, FieldPr
 ### Task 5: Damage assembly: order, pinned verdict and switch, Compare, Pro calc, cleanup (frames 20–23, opened; C6, C13, Q28, Q30)
 
 **Files:**
-- Modify: `calc/CalcScreen.kt` (`CalcContent`), `promode/ProCalc.kt`, `calc/CalcExtrasUi.kt` (`DAMAGE_HELP`; delete `MetaSpeedRow` and the `usageTag` import), `calc/CalcCards.kt` (delete `AttackerCard`, `DefenderCard`, `SwapButton`, `CardLabel`, `SpeciesRow`), `calc/CalcResultCard.kt` (delete `ItemStrip`)
+- Modify: `calc/CalcScreen.kt` (`CalcContent`, line 188), `promode/ProCalc.kt` (`ProResultCard` 94, `ProStatsTable` 140, `ProItemTable` 189), `calc/CalcExtrasUi.kt` (`DAMAGE_HELP` line 78; delete `MetaSpeedRow` (323) with its `usageTag` comment and the `usageTag` import at line 67), `calc/CalcCards.kt` (delete `AttackerCard`, `DefenderCard`, `SwapButton`, `CardLabel`, `SpeciesRow`; keep `shownShiny` if set builder 3 Task 4 put it there), `calc/CalcResultCard.kt` (delete `ItemStrip`)
+- Keep (set builder 3 Task 4, when merged): the `Picker.MOVE -> MovePickerSheet(…, setMoves = state.inputs.attacker.setMoves)` argument and `shownShiny`; see "Parallel track".
 - Test: create `test/feature/calc/CalcLayoutTest.kt`
 
 **Interfaces:**
 - Consumes: Task 1 `ToolsRow`, `ProToolsSheet`; Task 2 `ResultCard`, `HeroSource`, `HeroSpeedRow`, `PinnedVerdict`; Task 3 `SideSwitch`, `SidePanel`; Task 4 `ItemSwapTable`, `itemSwapsCaption`, `PickedRowFrame`, `CalcActionRow`; existing `CompareCard`, `SpreadCard`, `FieldPanel`, `CalcFootnote`, pickers.
 - Produces: `internal data class PinState(val verdict: Boolean, val switch: Boolean)`; `internal fun pinState(scrollPx: Int, heroBottomPx: Int, switchTopPx: Int, pinnedVerdictPx: Int, pro: Boolean): PinState` = `(false, false)` in Pro; else `verdict = scrollPx >= heroBottomPx`, `switch = verdict && scrollPx + pinnedVerdictPx >= switchTopPx`.
 
+Today's order (`CalcContent`, lines 228–264): `CompareCard` → `ResultCard` (Pro: `ProResultCard` + `ProStatsTable`) → `SpreadCard` → `ItemStrip` (Pro: `ProItemTable`) → `AttackerCard`, `SwapButton`, `DefenderCard` → `FieldPanel` → Compare/Save/Share row → `CalcFootnote`, with `Spacing.md` gaps (Pro `Spacing.sm`).
+
 Damage order (C6, Q28 a, Q29 a): tools row → hero (`ResultCard`, Pro: `ProResultCard` + `ProStatsTable`) → `HeroSource` → `SideSwitch` → `CompareCard` (under the switch; the result, and so the pinned verdict, shows the live B) → `SidePanel(selectedSide)` → `ItemSwapTable` (Pro: `ProItemTable`) → `SpreadCard` → `FieldPanel` → `CalcActionRow` → `CalcFootnote`. Gaps 8 dp (`Spacing.sm`) as the html's `main` gap; Pro keeps `Spacing.sm`. `var side by rememberSaveable { mutableStateOf(CalcSide.ATTACKER) }`; `onChangePokemon` opens `Picker.ATTACKER` / `Picker.DEFENDER`; swapping keeps the selected side.
 
-Pinning (standard mode only): the scrolling `Column` sits in a `Box`. Record the hero's bottom and the switch's top in content coordinates (`onPlaced { positionInParent() }` on each, plus their heights) and the pinned verdict's measured height. `pinState(scroll.value, …)` drives an overlay at the top of the `Box`: `PinnedVerdict` (with `screenPadding()` sides, 4 dp top) when `verdict`, and a second `SideSwitch` under it when `switch`, both on an opaque `background` strip so content never shows through. The in-flow switch stays in place (the overlay covers it), so its focus order and the overlay's match. Tapping the pinned verdict scrolls to 0 (`animateScrollTo` with `Motion.glideMs`, plain `scrollTo` under reduced motion) so the full hero shows again. Pro (Q30 a): no overlay; the switch scrolls with the page.
+Pinning (standard mode only): the scrolling `Column` sits in a `Box`. Record the hero's bottom and the switch's top in content coordinates (`onPlaced { positionInParent() }` on each, plus their heights) and the pinned verdict's measured height. `pinState(scroll.value, …)` drives an overlay at the top of the `Box`: `PinnedVerdict` (with `screenPadding()` sides, 4 dp top) when `verdict`, and a second `SideSwitch` under it when `switch`, both on an opaque `background` strip so content never shows through. The overlay is a top-aligned `Column` that wraps its content (`fillMaxWidth()` only, never `fillMaxSize`/`fillMaxHeight`, or it hides the page). The in-flow switch stays in place (the overlay covers it), so its focus order and the overlay's match. Tapping the pinned verdict scrolls to 0 (`animateScrollTo` with `Motion.glideMs`, plain `scrollTo` under reduced motion) so the full hero shows again. Pro (Q30 a): no overlay; the switch scrolls with the page.
 
 Pro calc (`ProCalc.kt`, Q30 a): `ProResultCard` drops the speed item from its badge row and `MetaSpeedRow(state)`; it ends with `HeroSpeedRow(state)` (one speed row, no "· Ladder"); its other lines, the always-shown 16 rolls and order stay. `HeroSource` goes under it (from `CalcContent`). `ProItemTable` rows use `PickedRowFrame(selected = on, …)` and keep the check glyph and their name-over-verdict layout. `ProStatsTable` unchanged.
 
@@ -398,7 +424,7 @@ Pro calc (`ProCalc.kt`, Q30 a): `ProResultCard` drops the speed item from its ba
 
 - [ ] **Step 3: Implement the assembly, the Pro changes and the deletions** (the compiler lists every leftover use; previews in `CalcScreen.kt` keep compiling, and add one `CalcScrolledLight` preview with `initialSide = CalcSide.DEFENDER` if a parameter is needed for pictures).
 
-- [ ] **Step 4: Run Step 2 plus `app.pokihelp.feature.calc.*`, `app.pokihelp.feature.promode.*`, `BigSlotsTest`, `LiveUsageScreensTest`, `SourceNamesTest`, expect PASS; then the whole suite and `assembleDebug`**
+- [ ] **Step 4: Run Step 2 plus `app.pokihelp.feature.calc.*` (with set builder 3 merged this includes `CalcHandOffTest` and `CalcViewModelTest`, unchanged), `app.pokihelp.feature.promode.*`, `BigSlotsTest`, `LiveUsageScreensTest`, `SourceNamesTest`, `app.pokihelp.feature.teams.TeamToCalcTest`, expect PASS; then the whole suite and `assembleDebug`**
 
 - [ ] **Step 5: Commit** — `Calc: pinned verdict and side switch, new order, Compare under the switch, Pro restyled` (body names the deleted composables).
 
@@ -463,11 +489,11 @@ Saved (html 25): two cards, padding 4 4 4 12.
 
 **Files:**
 - Create: `speed/TierBar.kt` (bottom bar and the pure helpers below)
-- Modify: `speed/SpeedScreen.kt`, `speed/StatPicker.kt`
+- Modify: `speed/SpeedScreen.kt` (`SPEED_HELP` 287, `SearchAndTypes` 322, `ModifiersButton` 337, `TierRow` 504, `PinnedHeader` 610, `TeamSpeedRowView` 676, `AdjustSheet` 705), `speed/StatPicker.kt` (`StatPicker` 42; `statScrollTarget` 34, `hintFits` 38, `WithHint` 65 kept)
 - Test: create `test/feature/speed/TierControlsTest.kt`
 
 **Interfaces:**
-- Consumes (phase 1): `PixelSearchBar` (48 dp), `TypeFilterButton`, `PixelFilterChip` (40 dp), `PixelButton` (Secondary), `BestSourceLine`, `SelectedEdge`, `PixelDivider`.
+- Consumes (phase 1): `PixelSearchBar(query, onQueryChange, placeholder, modifier, onSearch, focusRequester, onClear, onFocusChange)` (48 dp minimum), `TypeFilterButton(selected, onClick, modifier)` (`ds/components/TypePickerSheet.kt`), `PixelFilterChip` (`LocalDenseTokens.current.chipTile`, 40 dp), `PixelButton` (Secondary), `BestSourceLine`, `SelectedEdge(shape)` (`internal fun BoxScope.SelectedEdge` in `ds/components/PixelButton.kt`, call it inside the slab's `Box`), `PixelDivider`.
 - Produces:
   - `internal enum class TierFilter { TYPES, MODIFIERS, MY_TEAM }`; `internal fun tierFilters(kind: StatKind, teamMode: Boolean): List<TierFilter>` (TYPES unless `teamMode`; MODIFIERS only for `StatKind.SPE`; MY_TEAM always)
   - `internal fun tierBarActions(teamMode: Boolean, pinned: Boolean, hasTeam: Boolean): List<String>`: `teamMode && !hasTeam` → empty; `pinned` → `["Change", "Adjust", "Unpin"]`; else `["Pick opponent"]` in team mode, `["Compare Pokémon"]` otherwise
@@ -481,7 +507,7 @@ Look (html 26-stat-tiers):
 - Column header: min 40 dp (the sort toggle keeps its 48 dp target), padding 0 16, a 1 dp `outline` line under it (was `outlineVariant`); "#", "▾ Rank", "0 SP", "32 SP", "Max", "You" while pinned (today's columns and `tableSpec`).
 - Rows (ST4): no zebra in `TierRow` and `TeamSpeedRowView`; a 1 dp `outlineVariant` line under each row; min 56 dp; Max value Bold (was SemiBold); 16 dp type symbols under the name (already).
 - Sticky header (Q36 a): All Pokémon: the column header, then the pinned "You" row under it while pinned (today's `PinnedHeader` row without its Adjust button: the You cell stays empty). My team: the pinned "Foe" row only while pinned; nothing sticky otherwise.
-- Bottom bar (`TiersBottomBar`): pinned to the bottom of the screen over the list; `surfaceContainerLow` fill, 1 dp `outline` line on top, padding 4 16 dp then 12 dp at the bottom, `heightIn(min = 72.dp)`, gap 12. Actions from `tierBarActions(…)`: one Secondary button with the plus glyph ("Compare Pokémon" / "Pick opponent", today's spoken words) followed, in All Pokémon only, by `WithHint` "or hold a row"; or, while pinned, three Secondary buttons of equal weight: Change (opens the picker, spoken "Change the compared Pokémon"), Adjust (opens `AdjustSheet`, spoken "Adjust <name>"), Unpin (spoken "Unpin <name>"). While pinned and `tierCreditShown(state.meta, state.usage)`, `BestSourceLine(state.usage)` sits under the buttons (Q35 a: the pinned row's "Outspeeds X% · Ladder" line comes from live or Smogon sets). The list gets bottom content padding equal to the bar's measured height plus `Spacing.lg`. No bar when `tierBarActions` is empty (My team with no team, where `EmptyState` keeps its New team button).
+- Bottom bar (`TiersBottomBar`): pinned to the bottom of the screen over the list; `surfaceContainerLow` fill, 1 dp `outline` line on top, padding 4 16 dp then 12 dp at the bottom, `heightIn(min = 72.dp)`, gap 12. Actions from `tierBarActions(…)`: one Secondary button with the plus glyph ("Compare Pokémon" / "Pick opponent", today's spoken words) followed, in All Pokémon only, by `WithHint` "or hold a row"; or, while pinned, three Secondary buttons of equal weight (`weight(1f)` each in a Row that wraps its height; the bar is `heightIn(min = 72.dp)` only, so nothing in it uses `fillMaxHeight`, the phase-1 bottom bar bug): Change (opens the picker, spoken "Change the compared Pokémon"), Adjust (opens `AdjustSheet`, spoken "Adjust <name>"), Unpin (spoken "Unpin <name>"). While pinned and `tierCreditShown(state.meta, state.usage)`, `BestSourceLine(state.usage)` sits under the buttons (Q35 a: the pinned row's "Outspeeds X% · Ladder" line comes from live or Smogon sets). The list gets bottom content padding equal to the bar's measured height plus `Spacing.lg`. No bar when `tierBarActions` is empty (My team with no team, where `EmptyState` keeps its New team button).
 - `AdjustSheet` keeps its Change and Unpin buttons and its source line. `SPEED_HELP` keeps every line (`SpeedPolishTest` reads one); add one line after the second: "Compare Pokémon at the bottom picks one to compare; once one is pinned, the bar has Change, Adjust and Unpin."
 
 - [ ] **Step 1: Write `TierControlsTest` (failing)**
@@ -525,11 +551,11 @@ Look (html 26-stat-tiers):
 - [ ] **Step 1: Run the full gate on `redesign-p2` after all merges**
 
 Run: `$env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User'); .\gradlew.bat testDebugUnitTest assembleDebug lintDebug --console=plain`
-Expected: every test passes (the count rises by the tests added above; list them); debug APK builds; lint 0 errors and no warning beyond the 18 of the baseline (compare `app/build/reports/lint-results-debug.txt` with the phase-1 report). A new warning is fixed, not suppressed.
+Expected: every test passes (the count rises by the tests added above; list them); debug APK builds; lint 0 errors and no warning or hint beyond the phase-1 baseline of 17 warnings and 4 hints (compare `app/build/reports/lint-results-debug.txt` with the phase-1 report; if set builder work merged into `redesign` meanwhile, its gate's counts are the baseline). A new warning is fixed, not suppressed.
 
 - [ ] **Step 2: Check the guards and the pinned list**
 
-`git diff redesign -- app/src/test` shows: `CalcControlsTest` (one assertion, Task 1), new test files and new tests only. The guards in Global Constraints are unchanged. `git diff redesign --stat` lists no file outside `feature/calc`, `feature/promode/ProCalc.kt`, `feature/speed` and their tests (the "no shared files" promise).
+`git diff redesign -- app/src/test` shows: `CalcControlsTest` (one assertion, Task 1), new test files and new tests only. The guards in Global Constraints are unchanged. `git diff redesign --stat` lists no file outside `feature/calc`, `feature/promode/ProCalc.kt`, `feature/speed` and their tests (the "no design-system or shell file" promise). If set builder 3 Task 4 is in `redesign`, check that `setMoves`, `Side.shiny`, `shownShiny` and `calcAttackerFromSlot` are still there and `CalcHandOffTest` is unchanged.
 
 - [ ] **Step 3: Take the pictures on the emulator** (the controller's helpers can do each step)
 
@@ -541,7 +567,11 @@ Expected: every test passes (the count rises by the tests added above; list them
    - `23-bottom`: scrolled to the end.
    - `opened`: rolls, All SP, More conditions, Field and "What the calc doesn't count" open (two or three shots down the page).
    - `24-reverse`, `25-saved`, `26-stat-tiers` (from Pro tools), `27-pro-tools-sheet`.
-3. Undrawn states, 411 dp light and dark only: Compare on (pinned verdict over the Compare card); Pro mode calc (Settings → Pro mode); Stat tiers with a pinned Pokémon (hold a row) showing the sticky You row, the three-button bar and the credit; Stat tiers My team; Reverse "Not possible" (KO, 1 hit, a weak attacker); Saved empty (after clearing); a Singles calc (format pill → Singles).
+3. Undrawn states, 411 dp light and dark only: Compare on (pinned verdict over the Compare card); Pro mode calc (Settings → Pro mode); Stat tiers with a pinned Pokémon (hold a row) showing the sticky You row, the three-button bar and the credit; Stat tiers My team; Reverse "Not possible" (KO, 1 hit, a weak attacker); Saved empty (after clearing); a Singles calc (format pill → Singles). With set builder 3 Task 4 merged: a shiny Mega team slot opened with "Open calc" (the attacker tile shows the shiny Mega; the move picker lists "This set" first).
 4. Reset every setting changed above.
 
-- [ ] **Step 4: Report** to the owner: what changed, what differs from the frames and why (field look until phase 3 merges; `TypeFilterButton` corners from phase 1; Compare-on teal, Q33; the HP bar colours kept), the one test changed on purpose, test and lint counts, and the pictures. Do not claim a setup was checked if its picture was not taken.
+- [ ] **Step 4: Emulator smoke check (gate; JVM tests cannot see layout)**
+
+Before `redesign-p2` merges into `redesign`, open every picture from Step 3 (light, dark, 360 dp, 1.3×) and look for: a blank area where content should be (a bar or overlay that took the whole screen); a control squashed to a thin bar or sliver (segments, side tiles, bar buttons); text cut off or overlapping; a 48 dp target that drew smaller. Scroll each screen to its end once at 360 dp × 1.3×. Any finding is fixed in the task that owns the file (new commit, then the gate and this check again). The source of every finding goes in the report.
+
+- [ ] **Step 5: Report** to the owner: what changed, what differs from the frames and why (field look until phase 3 merges; `TypeFilterButton` corners from phase 1; Compare-on teal, Q33; the HP bar colours kept), the one test changed on purpose, test and lint counts, the smoke check's findings and fixes, how the set builder overlap was resolved (which merged first), and the pictures. Do not claim a setup was checked if its picture was not taken.

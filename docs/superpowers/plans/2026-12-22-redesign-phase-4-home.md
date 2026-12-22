@@ -14,7 +14,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-22-redesign-decisions.md` (the owner took every "Recommend" option). This plan covers frames 03-home (01, 02, 03 with dark, 360 dp, 1.3×) and 100/100b/100c, conflicts H1–H8, S1–S4, DS31, questions Q50–Q60 and Q17, Q22, Q23, Q24. The mascot rules are `docs/superpowers/specs/2026-12-21-living-mascot-design.md` (Home: greeting and new-data surprise; Quiet: no automatic bubbles; Off and Pro mode: no spot). The design is outside the repo and read-only: `C:\Users\Administrator\Downloads\wardeko-redesign\` (`CHANGE-NOTES.md` "Home" and "Search and Dex (100–107)", `html/03-home/*.html`, `html/09-search-dex-100-107/100*.html`, `png/03-home/`, `png/09-search-dex-100-107/100*`). Never run anything in it and never copy its files into the repo. Every value an implementer needs is copied here.
 
-**Builds on phase 1** (`docs/superpowers/plans/2026-12-22-redesign-phase-1-foundations.md`), which must be merged into `redesign` first. This plan uses its names as that plan defines them: `AppIcon(meaning, contentDescription, modifier, size)`, `AppIconSize.header/menu/tile/button` (32/28/24/20 dp), `IconMeaning`, `PixelIconButton(…, boxed = false)`, `PixelDivider()`, `PixelCard(…, kind, band, chevron)` (Hero: 5 dp band, content 18 dp in), `PixelBottomSheet(onDismissRequest, modifier, title = null, content)`, `PixelButton(…, size = PixelButtonSize.Compact)`, `Dense.chipTile` (40 dp), `SourceLine(label, source, url, modifier, …, format = LocalFormatName.current)`, `liveSourceLines(source, format)`, `LocalFormatName`, the teal `PixelProgressBar`, the 48 dp `PokemonListRow` with the green owned check, and the top bar's `barActions(BarTab.Home) == ["search", "settings"]` whose search for now focuses Home's field. If a merged phase-1 name differs, use the merged one and say so in the commit body.
+**Builds on phase 1** (`docs/superpowers/plans/2026-12-22-redesign-phase-1-foundations.md`), merged into `redesign` (layout fixes at `7d9e28f7`). This plan uses its names as built, checked on `redesign` at `1214e278` (2026-12-22): `AppIcon(meaning, contentDescription, modifier, size)`, `AppIconSize.header/menu/tile/button` (32/28/24/20 dp, `ds/Tokens.kt`), `IconMeaning` (`ds/art/AppIcons.kt`), `PixelIconButton(…, boxed = false)`, `PixelDivider()` (the solid divider; no `DashedDivider` is left), `PixelCard(modifier, color, selected, onClick, kind, band, chevron, content)` (Hero: 5 dp band, content 18 dp in), `PixelBottomSheet(onDismissRequest, modifier, title = null, content)`, `PixelButton(…, size = PixelButtonSize.Compact)`, `LocalDenseTokens.current.chipTile` (40 dp; the static `Dense.chipTile` may not be read outside `Tokens.kt`/`ProDensity.kt`, `ControlSizesTest` guards it), `SourceLine(label, source, url, modifier, dataRegulation, selectedRegulation, format = LocalFormatName.current)` (in `main/feature/pro/ProUi.kt`; a `label` of `SAMPLE_LABEL` draws the Sample tag), `liveSourceLines(source, format)` (`main/core/data/meta/SourceAttribution.kt`), `LocalFormatName` (`ds/components/DataSourceLine.kt`), `pokiType.eyebrowNow(text)` (takes the caps text), the teal `PixelProgressBar`, the 48 dp `PokemonListRow(number, name, types, spriteId, modifier, trailingValue, trailingLabel, onClick, spriteModifier, owned, note, …)` with the green owned check, `ActionSheet`, `StatusBadge` and `GuessTag` in `ds/components`, and the top bar's `barActions(BarTab.Home) == ["search", "settings"]` whose search for now sends `searchRequests` and goes to Home. If a name differs on the tip you start from, use the merged one and say so in the commit body.
+
+**Icon parameter name (decided: `icon`):** every type this plan touches already names its `IconMeaning` `icon` (`HomeTool.icon`, `SearchTool.icon: IconMeaning`, `LinkHeader(text, icon, openLabel, onOpen)`, `SectionHeader(…, icon)`, `SectionCard(…, icon)`). This plan adopts `icon` and renames nothing (it was written with `meaning`). Types it does not touch keep their names: `AppIcon(meaning, …)`, `appIconVector(meaning)`, `SheetAction.meaning`, `PixelNavItem.meaning`, `ProTool.meaning`, the shell's `Tab.meaning`.
 
 **Paths:** `main/` = `app/src/main/java/app/pokihelp/`; `test/` = `app/src/test/java/app/pokihelp/`.
 
@@ -28,28 +30,30 @@
 - **Legal:** the fan-app disclaimer stays word for word (no screen here changes it).
 - **Colour:** gold only for the one main action (Home: "Open team"; no team: "New team") or a selection. Teal (`value`) for set values (season bar). Status always glyph + word.
 - **Touch and text:** every target ≥ 48 dp (Q52: the attention lines stay 48 dp, not the html's 44). Every height is a minimum (`heightIn(min = …)`), never fixed (Q22); the mascot line grows when its bubble wraps (Q51). Works at 320–411 dp, 1.3× and 2× text, light, dark, RTL, reduced motion, Pro mode.
+- **Layout (phase 1 lesson):** never `fillMaxHeight()` inside a parent whose height is only `heightIn(min = …)` or that scrolls (`LazyColumn` items, the search page's list, Home's page): there it does nothing or takes the whole screen (phase 1's bottom bar blanked the page this way). Siblings that must share the tallest height sit in a Row with `height(IntrinsicSize.Min)` and then take `fillMaxHeight()` (Task 3's tool tiles), or each take the same `heightIn(min = …)`. JVM tests cannot see layout, so the emulator smoke check in Task 8 is part of the gate.
 - **Pixel font:** only short labels; the tool tiles use the body face (Inter, `body` 14/20 weight 600, tracking −0.01 em) with full labels (Q54).
 - **Singles (Q24):** same layouts; the glance line reads "Top 6 · Singles · updated …"; the tournament card stays hidden in Singles as today.
 - **Loading, error, empty (Q23):** today's states are kept and restyled with the new cards and tokens; the skeleton stays.
-- **Tests:** a test that pins the old look is changed on purpose in the one task listed for it. Never weaken or delete a test to make it pass; a test whose code moves goes with it, unchanged except its package. These guards stay green and unchanged: `NoticesTest`, `LegalPagesTest`, `ToolSourcesTest`, `LiveEverywhereTest`, `LiveThreatsTest`, `TeamPartsTest`, `ProHubTest`, `HomeLogicTest.everyOldHomeDestinationIsStillReachable`, `HomeLogicTest.theMoversSayWhatTheyAreAndWhenTheUsageIsAnotherRegulation`, `MascotHomeTest`, `TeamPagerHeightTest`, `GlobalSearchTest`.
+- **Tests:** a test that pins the old look is changed on purpose in the one task listed for it. Never weaken or delete a test to make it pass; a test whose code moves goes with it, unchanged except its package. These guards stay green and unchanged: `NoticesTest`, `LegalPagesTest`, `ToolSourcesTest`, `LiveEverywhereTest`, `LiveThreatsTest`, `TeamPartsTest`, `ProHubTest`, `HomeLogicTest.everyOldHomeDestinationIsStillReachable`, `HomeLogicTest.theMoversSayWhatTheyAreAndWhenTheUsageIsAnotherRegulation`, `MascotHomeTest`, `TeamPagerHeightTest`, `GlobalSearchTest`; phase 1's guards `ControlSizesTest`, `DividerTest`, `BadgesAndMenusTest`, `NavColumnWidthsTest`, `TopBarFitTest`.
 - **Line endings:** files are CRLF; keep each file's endings (a scripted edit reads with `newline=''` and writes CRLF).
 - **Comments:** keep existing comments unless the code they describe changes or moves (a moved comment moves with its code).
 - **Gradle** (PowerShell, worktree root): one class `$env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User'); .\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.search.SearchViewModelTest" "-Dorg.gradle.daemon.registry.base=<scratchpad>\gradle-p4" --console=plain`. Never a plain `gradlew --stop`. At most 3 builders at once across all phases (RAM).
 - **Commits:** at least one per task, style `Home: ladder and tournament as two cards, each with its own source`, a body naming every test changed on purpose, then a blank line and `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **End of every task:** its targeted tests pass, plus `.\gradlew.bat testDebugUnitTest assembleDebug`.
+- **End of every task:** its targeted tests pass, plus `.\gradlew.bat testDebugUnitTest assembleDebug`. Run integration tests in a separate detached worktree, never in the worktree being merged into (phase 1 ruling).
 
 ## Shared files (Task 7 only; the coordinator sequences this merge after phases 2 and 3)
 
 Exact, minimal changes. Nothing else in these files changes in phase 4.
 
 1. `main/ui/PokiHelpAppUi.kt`
-   - `object Routes`: add `const val SEARCH = "search"` (after `MOVE`).
-   - Delete the `searchRequests` channel (`Channel<Unit>`, "Buffered so a tap made before Home is composed …") and the `dexSearchRequests` channel ("A launcher shortcut's Search focuses the Dex search field …").
-   - Shortcut collector becomes: `shortcuts.collect { s -> if (s == Shortcut.SEARCH) nav.navigate(Routes.SEARCH) { launchSingleTop = true } else goTop(s.route) }`.
-   - `MainTopBar(…, onSearch = …)`: `onSearch = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } }` for every tab, Home included (if phase 1 left a `showSearch` parameter, it is `true` for every tab).
-   - `topBar`: the sub-screen branch becomes `else if (route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) {` (the search page draws its own back and field; the bottom bar already shows only on tabs).
-   - `composable(Routes.HOME)`: `HomeScreen(it, snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) })` (no `searchRequests`, no `onOpenDexSearch`).
-   - `composable(Routes.DEX)`: drop the `focusRequests = remember(dexSearchRequests) { … }` argument (DexScreen keeps its default; Dex code is not touched).
+   (Line numbers from `1214e278`.)
+   - `object Routes`: add `const val SEARCH = "search"` (after `MOVE`, line 289).
+   - Delete the `searchRequests` channel (line 360, `Channel<Unit>(Channel.CONFLATED)`, "Buffered so a tap made before Home is composed …") and the `dexSearchRequests` channel (line 372, "A launcher shortcut's Search focuses the Dex search field …"). `dexSearches` (line 368) stays.
+   - Shortcut collector (line 398, today `if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route)`) becomes: `shortcuts.collect { s -> if (s == Shortcut.SEARCH) nav.navigate(Routes.SEARCH) { launchSingleTop = true } else goTop(s.route) }`.
+   - `MainTopBar(…, onSearch = …)` (line 438, today `{ searchRequests.trySend(Unit); goTop(Routes.HOME) }`, one lambda for every tab): `onSearch = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } }`. Phase 1 left no `showSearch` parameter.
+   - `topBar`: the sub-screen branch (line 444) becomes `else if (route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) {` (the search page draws its own back and field; the bottom bar already shows only on tabs).
+   - `composable(Routes.HOME)` (lines 506–516): `HomeScreen(it, snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) })` (no `searchRequests`, no `onOpenDexSearch`).
+   - `composable(Routes.DEX)` (lines 517–529): drop the `focusRequests = remember(dexSearchRequests) { … }` argument (line 523; DexScreen keeps its default; Dex code is not touched).
    - New destination after `composable(Routes.HOME)`:
      ```kotlin
      composable(Routes.SEARCH) { entry -> Dissolving {
@@ -65,11 +69,18 @@ Exact, minimal changes. Nothing else in these files changes in phase 4.
      } }
      ```
      and `import app.pokihelp.feature.search.SearchScreen`.
-2. `main/ui/Shortcuts.kt`: `SEARCH("app.pokihelp.action.SEARCH", Routes.SEARCH),` (Q56).
-3. `app/src/main/res/values/strings.xml`: `shortcut_search_long` "Search the Dex" → "Search Pokémon and tools" (the shortcut no longer opens the Dex; 24 characters, under the launcher's 25). `shortcut_search_short` stays "Search".
-4. `test/ui/ShortcutsTest.kt` (pins the old target, changed on purpose): in `actionsMapToTheirTabs` replace `assertEquals(Routes.DEX, Shortcut.SEARCH.route)` with `assertEquals(Routes.SEARCH, Shortcut.SEARCH.route)`.
+2. `main/ui/Shortcuts.kt` (line 7, today `Routes.DEX`): `SEARCH("app.pokihelp.action.SEARCH", Routes.SEARCH),` (Q56).
+3. `app/src/main/res/values/strings.xml` (line 4): `shortcut_search_long` "Search the Dex" → "Search Pokémon and tools" (the shortcut no longer opens the Dex; 24 characters, under the launcher's 25). `shortcut_search_short` (line 3) stays "Search".
+4. `test/ui/ShortcutsTest.kt` (pins the old target, changed on purpose): in `actionsMapToTheirTabs` replace `assertEquals(Routes.DEX, Shortcut.SEARCH.route)` (line 13) with `assertEquals(Routes.SEARCH, Shortcut.SEARCH.route)`.
 
-Merge notes for the coordinator: phases 2 and 3 may also edit `PokiHelpAppUi.kt` (routes, `NavHost` destinations). The hunks above are self-contained; apply them on top of the merged phases 2 and 3. `TopBarFitTest` is not changed here (phase 1 already gives Home its search icon).
+Merge notes for the coordinator: phase 3 may also edit `PokiHelpAppUi.kt` (routes, `NavHost` destinations); phase 2 does not. Set builder plan 3 Task 4 edits it too (line 158 import and line 559: `slotToCalcSide` → `calcAttackerFromSlot`), a different hunk. The hunks above are self-contained; apply them on top of whatever merged first. `TopBarFitTest` is not changed here (phase 1 already gives Home its search icon).
+
+### Parallel track: set builder plan 3 (Mega and shiny)
+
+`docs/superpowers/plans/2026-12-22-set-builder-3-mega-shiny.md` runs on `redesign` at the same time. Whichever merges second rebases on the other and keeps the other's additions. Overlap with this plan:
+- Task 6 there edits `main/feature/home/HomeCards.kt:278` (the team card's six `SpriteSlot`s pass `TeamMember.shiny`; `TeamMember` in `ds/components/TeamCard.kt` gains `shiny: Boolean = false`, filled by `teamListItems`). This plan's Task 5 redraws that sprite row (`teamSpriteDp`): it keeps `shiny = it.shiny` on each team sprite. The All teams page, winner, ladder, pick-up and Recent Pokémon sprites never pass shiny (set builder 3 inventory: "Everything else — never").
+- Task 7 there adds `PokemonListRow(…, shiny: Boolean = false)`. The search page's Pokémon rows (Task 4 here) leave it at its default: search results are not the user's own Pokémon (today's Home search sprite, `HomeScreen.kt:371`, is listed "never" there).
+- Task 4 there edits `PokiHelpAppUi.kt` (see merge notes above).
 
 ## Review Focus
 
@@ -78,6 +89,7 @@ Merge notes for the coordinator: phases 2 and 3 may also edit `PokiHelpAppUi.kt`
 - **Glance threats from Smogon or Sample:** the line under the team card names Smogon (or shows the Sample tag) in the live credit's place, never the live credit. Owned by Task 2 (`glanceNamesWhereItsThreatsComeFrom`).
 - **Long season goals:** "Win rate 55.0% of 60% (needs 10 matches, 4 played)" split into label and value loses no word, and TalkBack still hears the old sentence. Owned by Task 2 (`seasonGoalSplitLosesNoWords`).
 - **Tool tiles on the smallest phone at 1.3×:** two columns, each label whole on one line at 320 dp. Owned by Task 3 (`threeColumnsOnlyWhenEveryLabelFitsOneLine`).
+- **Pages that look fine in tests but not on a phone:** blank areas, a control squashed to a sliver, a row that fills the screen. Owned by Task 8's smoke check.
 
 ## Waves (what can run in parallel)
 
@@ -108,19 +120,19 @@ Overlaps: Tasks 3 and 5 both edit `HomeCards.kt` (3: `HomeTool`, `HOME_TOOLS`, `
 
 **Files:**
 - Create: `main/feature/search/SearchLogic.kt`, `main/feature/search/SearchViewModel.kt`
-- Modify (only if phase 1 left `SearchTool.icon: ImageVector`): `main/feature/search/GlobalSearch.kt` → `SearchTool(name, line, route, meaning: IconMeaning, words)`
-- Test: create `test/feature/search/SearchViewModelTest.kt`, `test/feature/search/SearchLogicTest.kt`; modify `test/feature/home/HomeViewModelTest.kt` (delete `filteredCountShowsHowManyWereCut` only)
+- Not modified: `main/feature/search/GlobalSearch.kt` (phase 1 already made it `SearchTool(name, line, route, icon: IconMeaning, words)`; this plan keeps the name `icon`)
+- Test: create `test/feature/search/SearchViewModelTest.kt`, `test/feature/search/SearchLogicTest.kt`; modify `test/feature/home/HomeViewModelTest.kt` (delete `filteredCountShowsHowManyWereCut` only, line 123)
 
 **Interfaces:**
-- Consumes: `search(q, data)`, `matchTools`, `matchTeams`, `searchTools()`, `teamListItems(teams, data)`, `TeamsState`, `Team`.
+- Consumes: `search(query, data, limitPerGroup = 20)` (`main/core/domain/Search.kt`), `matchTools(query, tools, limit)`, `matchTeams(query, teams, limit)`, `searchTools()` (`GlobalSearch.kt`), `teamListItems(teams, data)` (`main/feature/teams/TeamsScreen.kt:81`), `TeamsState(teams, unreadable, error)`, `Team`.
 - Produces:
   - `data class SearchUiState(val query: String = "", val results: SearchResults? = null, val foundTools: List<SearchTool> = emptyList(), val foundTeams: List<TeamListItem> = emptyList(), val recent: List<Species> = emptyList())`
   - `class SearchSources(val teams: Flow<TeamsState>, val pending: Flow<Map<String, Team>> = flowOf(emptyMap()), val recent: Flow<List<String>> = flowOf(emptyList()))`
   - `class SearchViewModel(data: GameData, from: SearchSources, work: CoroutineDispatcher = Dispatchers.Default) : ViewModel()` with `val state: StateFlow<SearchUiState>` and `fun onQuery(q: String)`.
   - `internal fun speciesCountText(r: SearchResults): String` ("20 of 64" when cut, else the size); `internal fun groupSpoken(label: String, count: String): String` ("Pokémon, 20 of 64"); `internal val SEARCH_HINTS = listOf("Search Pokémon, moves, abilities, items", "Search Pokémon, moves, items", "Search")`.
-  - `SearchTool.meaning: IconMeaning` (drawn with `AppIcon` in Task 4).
+  - `SearchTool.icon: IconMeaning` as it is (drawn with `AppIcon` in Task 4).
 
-The view model does what `HomeViewModel` does today (HomeViewModel.kt:230-257): 150 ms debounce, `mapLatest` on `work`, a half-typed filter (`incomplete`) keeps the last results, an empty query clears every group at once. Teams to match come from the store itself, not from Home's page: the latest `TeamsState` with unsaved editor copies laid over it as Home does (`pending[it.id]?.copy(folder = it.folder) ?: it`), mapped by `teamListItems`; an error state or a failing flow gives no teams. `recent` maps ids through `data.speciesById`, dropping unknown ones, in order.
+The view model does what `HomeViewModel` does today (HomeViewModel.kt:230-257: `queries`, `tools`, the recent collector at 235, the pipeline at 237, `onQuery` at 254): 150 ms debounce, `mapLatest` on `work`, a half-typed filter (`incomplete`) keeps the last results, an empty query clears every group at once. Teams to match come from the store itself, not from Home's page: the latest `TeamsState` with unsaved editor copies laid over it as Home does (`pending[it.id]?.copy(folder = it.folder) ?: it`), mapped by `teamListItems`; an error state or a failing flow gives no teams. `recent` maps ids through `data.speciesById`, dropping unknown ones, in order.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -165,7 +177,7 @@ Delete `HomeViewModelTest.filteredCountShowsHowManyWereCut` (its assertions now 
 
 Run: `.\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.search.*" --console=plain`
 
-- [ ] **Step 3: Implement `SearchLogic.kt` and `SearchViewModel.kt`** (and the `SearchTool.meaning` field if needed; `GlobalSearchTest` stays unchanged).
+- [ ] **Step 3: Implement `SearchLogic.kt` and `SearchViewModel.kt`** (`GlobalSearch.kt` and `GlobalSearchTest` stay unchanged).
 
 - [ ] **Step 4: Run the Step 2 command, expect PASS; then the whole suite and `assembleDebug`**
 
@@ -180,7 +192,7 @@ Run: `.\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.search.*" --
 - Test: `test/feature/home/HomeLogicTest.kt` (new tests only)
 
 **Interfaces:**
-- Consumes: `sourceLabel(live, updated)`, `dateText`, `liveSourceLines(source, format)` (phase 1), `UsageRow`, `MoverRow`, `percentText` (`feature/pro/ProUi.kt`), `TournamentFile.source/sourceUrl/label`.
+- Consumes: `sourceLabel(live, updated)`, `dateText(date: String)` (`feature/meta/MetaLogic.kt`; `feature/ranked/Seasons.kt` has a two-argument `dateText` too, so pass a lambda if `::dateText` is ambiguous), `liveSourceLines(source, format)` (phase 1), `UsageRow(mon, species, name, mover, rankOnly)`, `MoverRow(mon, kind, delta, places)`, `percentText` (`feature/pro/ProUi.kt`; `ds/Scales.kt` has another, use the ProUi one), `TournamentFile.source/sourceUrl/label`. Today `TeamGlance(grade, attention, fine, source, sourceUrl)` and `teamGlance(team, data, doubles, brain, threatIds, checkCancel, usage, label, updated)` (`HomeLogic.kt` 83, 111); `MetaNow(movers, label, source, sourceUrl, winner, winnerLabel, moversTitle, regulationNote, top)` (160).
 - Produces:
   - `TeamGlance(…, val top: Int = 0, val liveDate: String? = null, val usageLabel: String? = null)`: `teamGlance` sets `top = threats.size`, `liveDate = updated?.let(::dateText)` ("22 Dec 2026"), `usageLabel = label` (null for the sample order). `source` and `sourceUrl` keep today's values.
   - `enum class GlanceSourceKind { LIVE, SMOGON, SAMPLE }`; `fun glanceSourceKind(g: TeamGlance): GlanceSourceKind?` — null when `g.source == null`; `LIVE` when `liveDate != null`; `SAMPLE` when `usageLabel == null`; else `SMOGON`.
@@ -246,7 +258,7 @@ Run: `.\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.search.*" --
 
 - [ ] **Step 3: Implement the fields and functions in `HomeLogic.kt`**
 
-- [ ] **Step 4: Run Step 2, expect PASS (the 21 existing `HomeLogicTest` tests unchanged); then `HomeViewModelTest`, the whole suite and `assembleDebug`**
+- [ ] **Step 4: Run Step 2, expect PASS (the 20 existing `HomeLogicTest` tests unchanged); then `HomeViewModelTest`, the whole suite and `assembleDebug`**
 
 - [ ] **Step 5: Commit** — `Home: glance, ladder, winner and season data for the new cards`
 
@@ -255,20 +267,22 @@ Run: `.\gradlew.bat testDebugUnitTest --tests "app.pokihelp.feature.search.*" --
 ### Task 3: Tool tiles with full labels, three or two columns
 
 **Files:**
-- Modify: `main/feature/home/HomeCards.kt` (`HomeTool`, `HOME_TOOLS`, `HomeTools`, the `TOOLS_PER_ROW`/`TOOL_SIDE`/`TOOL_AIR` constants only)
+- Modify: `main/feature/home/HomeCards.kt` (`HomeTool` line 402, `HOME_TOOLS` 405, `HomeTools` 421, the `TOOLS_PER_ROW`/`TOOL_SIDE`/`TOOL_AIR` constants 413–417 only)
 - Test: `test/feature/home/HomeToolsTest.kt`
+
+Today (code): `class HomeTool(val label: String, val short: String, val spoken: String, val icon: IconMeaning, val route: String)`; labels "Calc", "Stat tiers", "Type chart", "Battle tracker", "Counters", "All tools" with shorts ("Tiers", "Types", "Tracker"); each tile is a raised `PixelSurface` with the 24 dp icon above a pixel-font label, full label or short, stepped 14 → 12 → 11 sp.
 
 **Interfaces:**
 - Consumes: `AppIcon`, `AppIconSize.tile` (24 dp), `IconMeaning`.
-- Produces: `class HomeTool(val label: String, val spoken: String, val meaning: IconMeaning, val route: String)` (no `short`); `internal fun homeToolColumns(rowDp: Float, widestLabelDp: Float): Int` = 3 when `widestLabelDp <= (rowDp - 2 * TOOL_GAP_DP) / 3 - TOOL_CHROME_DP`, else 2; `internal const val TOOL_GAP_DP = 8f`; `internal const val TOOL_CHROME_DP = 48f` (1 dp border + 8 dp padding on each side, 24 dp icon, 6 dp gap).
+- Produces: `class HomeTool(val label: String, val spoken: String, val icon: IconMeaning, val route: String)` (no `short`; `icon` keeps its name); `internal fun homeToolColumns(rowDp: Float, widestLabelDp: Float): Int` = 3 when `widestLabelDp <= (rowDp - 2 * TOOL_GAP_DP) / 3 - TOOL_CHROME_DP`, else 2; `internal const val TOOL_GAP_DP = 8f`; `internal const val TOOL_CHROME_DP = 48f` (1 dp border + 8 dp padding on each side, 24 dp icon, 6 dp gap).
 
-`HOME_TOOLS` (labels, spoken, meaning, route): Calc / "Damage calc" / `Calc` / `Routes.CALC`; Stat tiers / "Stat tiers" / `StatTiers` / `Routes.SPEED`; Type chart / "Type chart" / `TypeChart` / `Routes.TYPE_CHART`; Tracker / "Battle tracker" / `Tracker` / `Routes.tracker()`; Counters / "Counters" / `Counters` / `Routes.counters()`; All tools / "All tools" / `AllTools` / `Routes.PRO`.
+`HOME_TOOLS` (labels, spoken, icon, route): Calc / "Damage calc" / `Calc` / `Routes.CALC`; Stat tiers / "Stat tiers" / `StatTiers` / `Routes.SPEED`; Type chart / "Type chart" / `TypeChart` / `Routes.TYPE_CHART`; Tracker / "Battle tracker" / `Tracker` / `Routes.tracker()`; Counters / "Counters" / `Counters` / `Routes.counters()`; All tools / "All tools" / `AllTools` / `Routes.PRO`.
 
-Tile (html 01-home-top grid): raised slab, c4, min height 48 dp, padding 0 8 dp, a Row with `AppIcon(meaning, null, size = AppIconSize.tile)`, 6 dp gap, the label in `body` weight 600 with −0.01 em tracking, wrapping (no `maxLines`); 8 dp between tiles both ways; tiles in a row share the tallest height (`IntrinsicSize.Min` + `fillMaxHeight`). TalkBack hears `spoken`. `HomeTools` measures the widest label with `rememberTextMeasurer` at the current font scale and calls `homeToolColumns(maxWidth.value, widest)`; three columns at 411 dp, two at 360 dp and at 1.3× (CHANGE-NOTES 01-home-top).
+Tile (html 01-home-top grid): raised slab, c4, min height 48 dp, padding 0 8 dp, a Row with `AppIcon(tool.icon, null, size = AppIconSize.tile)`, 6 dp gap, the label in `body` weight 600 with −0.01 em tracking, wrapping (no `maxLines`); 8 dp between tiles both ways; tiles in a row share the tallest height: each tile row is `Row(Modifier.height(IntrinsicSize.Min))` and each tile `fillMaxHeight()` (the only `fillMaxHeight` this plan allows: its parent has a bounded height; never put it in a `heightIn`-only row). TalkBack hears `spoken`. `HomeTools` measures the widest label with `rememberTextMeasurer` at the current font scale and calls `homeToolColumns(maxWidth.value, widest)`; three columns at 411 dp, two at 360 dp and at 1.3× (CHANGE-NOTES 01-home-top).
 
 - [ ] **Step 1: Change the pinned tests**
 
-Replace `twoRowsOfThreeThatOpenDifferentScreens` and `aWholeWordFitsEveryTile` (`navLabelStepPicksFirstFitOrSmallest` stays unchanged):
+Replace `twoRowsOfThreeThatOpenDifferentScreens` (line 14) and `aWholeWordFitsEveryTile` (line 19, reads `HOME_TOOLS.map { it.short }`) (`navLabelStepPicksFirstFitOrSmallest` stays unchanged; the `room`/`widest` helpers go if nothing else uses them):
 ```kotlin
 @Test fun sixToolsWithShortLabelsAndFullSpokenNames() {
     assertEquals(listOf("Calc", "Stat tiers", "Type chart", "Tracker", "Counters", "All tools"), HOME_TOOLS.map { it.label })
@@ -303,11 +317,11 @@ Replace `twoRowsOfThreeThatOpenDifferentScreens` and `aWholeWordFitsEveryTile` (
 - Test: `test/feature/search/SearchLogicTest.kt` (add tip tests)
 
 **Interfaces:**
-- Consumes: Task 1 (`SearchViewModel`, `SearchSources`, `SearchUiState`, `speciesCountText`, `groupSpoken`, `SEARCH_HINTS`, `SearchTool.meaning`); `RecentPokemon(list, onOpenPokemon, pad)` from `app.pokihelp.feature.home` (Task 7 moves it into this package); `RecentSearches(…, showHint = false)`, `rememberRecentSearches()`, `SearchFilterChips` (`SearchUi.kt`); `abilityShortcut`, `abilityQuery`; `MoveSheet(m, learners, onOpen)` (internal, `feature/dex/DexScreen.kt`) and `legalLearners(data, moveId)` — used as they are, not edited; `PokemonListRow`; `MoveCategoryTile(category, size)`; `TypeChip(type, size = ChipSize.Symbol)`; `NotInChampionsNote`; `ownedKey`; `sharedPokemon`.
+- Consumes: Task 1 (`SearchViewModel`, `SearchSources`, `SearchUiState`, `speciesCountText`, `groupSpoken`, `SEARCH_HINTS`, `SearchTool.icon`); `RecentPokemon(list, onOpenPokemon, pad)` from `app.pokihelp.feature.home` (`HomeCards.kt:533`; Task 7 moves it into this package); `RecentSearches(recents, onPick, onClearAll, modifier, showHint = false)`, `rememberRecentSearches()`, `SearchFilterChips(filters, onRemove, modifier)` (`feature/dex/SearchUi.kt`); `abilityShortcut(query, abilities, data)`, `abilityQuery(ability)` (`GlobalSearch.kt`); `MoveSheet(m, learners, onOpen)` (internal, `feature/dex/DexScreen.kt:447`; not the `MoveSheet(move, data, species, onDismiss)` in `DetailMoves.kt`) and `legalLearners(data, moveId)` (`feature/dex/DexListLogic.kt:106`) — used as they are, not edited; `PokemonListRow`; `MoveCategoryTile(category, modifier, size = 32.dp)` (`ds/components/MoveRow.kt`); `TypeChip(type, size = ChipSize.Symbol)`; `NotInChampionsNote(colour, modifier, text)` (internal, `feature/teams/TeamSheets.kt:181`); `ownedKey(species)` (`core/data/Owned.kt`); `Modifier.sharedPokemon(key)` (`ui/SharedElements.kt`); `QueryFilter.Unknown` (`core/domain/SmartSearch.kt`).
 - Produces:
   - `@Composable fun SearchScreen(data: GameData, onOpen: (String) -> Unit, onOpenDexSearch: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier)`
   - `@Composable internal fun SearchContent(data: GameData, state: SearchUiState, onQuery: (String) -> Unit, onOpen: (String) -> Unit, onOpenDexSearch: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, recentSearches: List<String> = emptyList(), onSearchUsed: (String) -> Unit = {}, onClearRecentSearches: () -> Unit = {}, owned: Set<String> = emptySet(), focus: FocusRequester = remember { FocusRequester() })`
-  - In `SearchUi.kt`: `val SEARCH_TIPS = listOf("type:fire", "speed>100", "move:protect", "ability:intimidate")`; `SEARCH_HINT` becomes `val SEARCH_HINT = "Try: " + SEARCH_TIPS.joinToString(" ")` (same text as today); `@Composable fun SearchTipChips(onPick: (String) -> Unit, modifier: Modifier = Modifier)`.
+  - In `SearchUi.kt`: `val SEARCH_TIPS = listOf("type:fire", "speed>100", "move:protect", "ability:intimidate")`; `SEARCH_HINT` (today `const val`, line 96) becomes `val SEARCH_HINT = "Try: " + SEARCH_TIPS.joinToString(" ")` (same text as today; a non-const `val` because it is built); `@Composable fun SearchTipChips(onPick: (String) -> Unit, modifier: Modifier = Modifier)`.
   - In `SearchRows.kt`: `SearchGroupHeader(label: String, count: String, modifier)`, `LinkRow(title: String, line: String?, onClick: () -> Unit, modifier, leading: (@Composable () -> Unit)? = null)`, `SearchMoveRow(move: Move, onClick: () -> Unit, modifier)`.
 
 `SearchScreen` builds the view model (`key = "search-${data.dataVersion}"`, `SearchSources(container.teams.teams, container.teamSaver.pending, container.preferences.recentSpecies)`), reads `rememberRecentSearches()` and the owned ids (`container.collection.state.map { it.ids }`, as `DexScreen` does), and asks for focus and the keyboard once per visit (a `rememberSaveable` flag), so coming back from a result keeps the keyboard down. It holds the open move id (`rememberSaveable`) and shows `PixelBottomSheet({ moveId = null }) { MoveSheet(m, legalLearners(data, m.id)) { id -> moveId = null; onOpen(Routes.pokemon(id)) } }` (Q60: the Dex sheet over search; back stays in search; `Routes.MOVE` stays for its other callers).
@@ -317,17 +331,17 @@ Layout (html 100, 100b, 100c):
 - **List:** a `LazyColumn` under the header, `imePadding`, screen padding on the sides, 4 dp top, 24 dp bottom, 12 dp between groups.
 - **Empty query (100b):** `RecentPokemon` ("Recent Pokémon"); then `RecentSearches(recentSearches, onQuery, onClearRecentSearches, showHint = false)` when there are some (Q57: kept, under Recent Pokémon); then "Try" in `cardTitle` (heading) and `SearchTipChips(onPick = onQuery)`.
 - **Results:** the filter chips (`SearchFilterChips`), then the no-results state (`EmptyState(BittoPose.NoResults, "No results for “q”", "Check the spelling or try a shorter name.")`, unchanged text), else the groups in today's order: Tools, Teams, Pokémon, Moves, Abilities, Items. Each group: `SearchGroupHeader(label, count)` then its rows with a `PixelDivider()` between rows.
-  - Tools: `LinkRow(t.name, t.line, leading = { AppIcon(t.meaning, null, size = AppIconSize.header) })`.
+  - Tools: `LinkRow(t.name, t.line, leading = { AppIcon(t.icon, null, size = AppIconSize.header) })`.
   - Teams: `LinkRow(breakAfterHyphen(t.name), null, leading = { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) })`.
   - Pokémon (Q58, the Dex row): `PokemonListRow(s.num, displayName(s), s.types, s.spriteId, trailingValue = s.baseStats.total.toString(), trailingLabel = "BST", onClick, spriteModifier = Modifier.sharedPokemon("sprite-${s.id}"), owned = ownedKey(s) in owned, note = NotInChampionsNote for upcoming forms)`; count `speciesCountText(r)`; then, when a known filter is set, `LinkRow("Open in Dex", null, leading = { AppIcon(IconMeaning.Dex, null, size = AppIconSize.header) })` → `onOpenDexSearch(query)`.
   - Moves: `SearchMoveRow` → opens the move sheet.
   - Abilities: `LinkRow(a.name, a.desc)` → `Routes.ability(id)`; then the `abilityShortcut` row `LinkRow("Pokémon with ${a.name} · $n", null)` → `onQuery(abilityQuery(a))`.
   - Items: `LinkRow(i.name, i.desc)` → `Routes.item(id)`.
   - Opening any result first calls `onSearchUsed(query)` (today's `used`).
-- **`SearchGroupHeader`:** min height 36 dp, 8 dp gap, the label in the eyebrow style in caps (`PixelText` with `pokiType.eyebrowNow`, so it turns Inter above 1.15×), the count in `numberDense` weight 400 `onSurfaceVariant`, a 1 dp `outline` rule under the row; one TalkBack heading reading `groupSpoken(label, count)`.
+- **`SearchGroupHeader`:** min height 36 dp, 8 dp gap, the label in the eyebrow style in caps (`label.uppercase().let { caps -> PixelText(caps, style = MaterialTheme.pokiType.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = label) }`, as `SectionHeader` does, so it turns Inter above 1.15×), the count in `numberDense` weight 400 `onSurfaceVariant`, a 1 dp `outline` rule under the row; one TalkBack heading reading `groupSpoken(label, count)`.
 - **`LinkRow`:** min height 56 dp, 12 dp gap, a 32 dp leading column when `leading` is set, title `body` weight 600 (wraps), `line` in `body` `onSurfaceVariant` (at most 2 lines, as today), trailing `PixelIcons.chevronRight` in `onSurfaceVariant`; one merged button.
 - **`SearchMoveRow`:** min height 48 dp, 10 dp gap: `MoveCategoryTile(category, size = 28.dp)`, name `body` weight 600, the 16 dp type symbol, a spacer, the category word in `body` `onSurfaceVariant` ("Status"); spoken "Baby-Doll Eyes, Fairy, Status".
-- **`SearchTipChips`:** a `FlowRow` with 8 dp gaps; each tip a raised c4 slab, min height `Dense.chipTile` (40 dp), padding 0 10 dp, text in `numberDense` at 14 sp weight 500; Role.Button, spoken "Search for type:fire".
+- **`SearchTipChips`:** a `FlowRow` with 8 dp gaps; each tip a raised c4 slab, min height `LocalDenseTokens.current.chipTile` (40 dp; pass it as `PixelSurface(tileHeight = …)` the way `PixelFilterChip` does; a static `Dense.chipTile` read fails `ControlSizesTest`), padding 0 10 dp, text in `numberDense` at 14 sp weight 500; Role.Button, spoken "Search for type:fire".
 
 Previews: results for "char" at 411 light and dark, 360, and 320 at 1.3×; the empty page with recent Pokémon and two recent searches; "by" (one tool, one Pokémon, one move); "intimidate" (ability group with the shortcut row); "type:fire" (filter chip, "20 of N", Open in Dex).
 
@@ -359,13 +373,15 @@ Previews: results for "char" at 411 light and dark, 360, and 320 at 1.3×; the e
 
 **Interfaces:**
 - Consumes: Task 2 (`TeamGlance.top/liveDate/usageLabel`, `glanceSourceKind`, `glanceFormatPrefix`, `MetaNow.winnerSource/winnerUrl`, `ladderValue`, `LadderValue`, `seasonGoalParts`); phase 1 (`PixelCard(kind = CardKind.Hero, band)`, `SourceLine(…, format)`, `LocalFormatName`, `AppIcon`, `PixelDivider`, `PixelIconButton(boxed = false)`, `PixelButtonSize`); `MaterialTheme.scales.ko`; `TrendWord`, `HonestyNote`, `SampleTag`; `ordinal`, `recordText`, `copySpoken`, `teamSpecies`, `teamSpoken` (feature/meta, read only).
-- Produces: `internal fun gradeBandOf(tone: StatusTone): KoBand?` (GOOD → `SURVIVES`, WARN → `TWO_HKO`, BAD → `OHKO`, NEUTRAL → null); `internal fun teamSpriteDp(rowDp: Float): Float` = `min(46f, floor((rowDp - 5 * 6f) / 6))`; `internal fun winnerSpriteDp(rowDp: Float): Float` = `floor((rowDp - 5 * 6f) / 6).coerceIn(28f, 40f)`; `@Composable fun LinkHeader(text: String, meaning: IconMeaning, openLabel: String, onOpen: () -> Unit)`; `@Composable fun LadderCard(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier)`; `@Composable fun WinnerCard(t: Tournament, team: TourTeam, data: GameData, copying: Boolean, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier)`. `MetaNowCard` goes.
+- Produces: `internal fun gradeBandOf(tone: StatusTone): KoBand?` (GOOD → `SURVIVES`, WARN → `TWO_HKO`, BAD → `OHKO`, NEUTRAL → null; `GradeView.tone` is a `StatusTone`); `internal fun teamSpriteDp(rowDp: Float): Float` = `min(46f, floor((rowDp - 5 * 6f) / 6))`; `internal fun winnerSpriteDp(rowDp: Float): Float` = `floor((rowDp - 5 * 6f) / 6).coerceIn(28f, 40f)`; `@Composable fun LadderCard(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier)`; `@Composable fun WinnerCard(t: Tournament, team: TourTeam, data: GameData, copying: Boolean, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier)`. `MetaNowCard` (line 465) goes. `LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit)` already exists (line 459, built by phase 1 on `SectionHeader`) and keeps its signature.
+
+Today (code, `HomeCards.kt`): `TeamPage` (252) draws the card with the six sprites in a `Row(height(slot))` (278) and the glance source inside; `YourTeamCard` (300), `AllTeamsCard` (329), `GradeTile` (339), `FirstTeamCard` (355), `PickUpRow` (373, a 28 dp `AppIcon`), `UpdateCard` (137, a Material card), `SeasonCard` (493, the goal as one `body` line).
 
 Look (html 01-home-top, 02-home-mid, 03-home-bottom; values are minimums):
 - **Team page (pager page):** a Column of the hero card (`TeamPage`, card only) and then `GlanceSource(glance)` under it (H4: outside the card; the pager measures both). `@Composable private fun GlanceSource(g: TeamGlance)` draws the line below.
   - Hero card: `PixelCard(kind = CardKind.Hero, band = gradeBandOf(tone)?.let { MaterialTheme.scales.ko.getValue(it).band } ?: outlineVariant)`; no grade yet (skeleton) or All teams page: `outlineVariant`.
   - Top row, 12 dp gap: the 48 dp grade tile (flat c4, 1 dp `outline` border, tone container fill and ink as today; one character in `headline`, "4/6" in `label`); name `cardTitle` (2 lines max, as today) over the subline `body` `onSurfaceVariant`; the pips at the end: 8 dp squares, 5 dp apart, current filled `onSurface`, others a 1 dp `onSurfaceVariant` border (H7: not gold); their 48 dp target and paging actions as today.
-  - Sprites: six `SpriteSlot`s of `teamSpriteDp(rowWidth)` (46 dp at 411), spread edge to edge, 4 dp above.
+  - Sprites: six `SpriteSlot`s of `teamSpriteDp(rowWidth)` (46 dp at 411), spread edge to edge, 4 dp above. Once set builder 3 Task 6 is merged each passes `shiny = it.shiny` (`TeamMember.shiny`); keep that argument (see "Parallel track").
   - Attention lines: each min 48 dp (Q52), `PixelIcons.warn` tinted `pokiColors.warning`, 10 dp gap, `body` text, chevron; a `PixelDivider()` between the two lines, none after the last. The fine line (check glyph) and the skeleton lines stay.
   - Buttons: "Open team" primary (the only gold), "Best 6" secondary with its 20 dp icon, sharing the row.
   - Glance source (`glanceSourceKind`): `LIVE` → `SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = g.liveDate!!), BATTLE_DATA_SITE, format = glanceFormatPrefix(g.top, LocalFormatName.current))`; `SMOGON` → `SourceLine(g.usageLabel!!, g.source!!, null)`; `SAMPLE` → `SampleTag(label = SAMPLE_LABEL)`; null → nothing.
@@ -373,11 +389,11 @@ Look (html 01-home-top, 02-home-mid, 03-home-bottom; values are minimums):
 - **First team card (no teams):** flat `PixelCard`, today's mascot art (hidden in Pro), "New team" primary (gold), "Paste" and "Best 6" secondary; text unchanged.
 - **Update card:** flat `PixelCard` instead of the Material `Card`: `AppIcon(IconMeaning.App, null, size = AppIconSize.header)`, the title, a `PixelIconButton(PixelIcons.cross, "Dismiss", onDismiss, boxed = false)`; notes (3 lines until "What's new"); "What's new"/"Show less" as a compact secondary `PixelButton`; "Open download page" as a secondary `PixelButton` (gold stays with "Open team"); `UPDATE_HOW_TO` unchanged.
 - **Pick-up row:** raised c4 slab, min 52 dp, padding 0 12 dp, 12 dp gap: `AppIcon(IconMeaning.Tracker / Calc, null, size = AppIconSize.tile)` or the Pokémon's sprite, the fitted wording in `body` weight 600, chevron. Wordings and spoken text unchanged.
-- **Section headers ("Meta now", "My season"):** `LinkHeader`: min 48 dp, `AppIcon(meaning, null, size = AppIconSize.tile)`, the eyebrow, chevron at the end; one button that opens the screen.
+- **Section headers ("Meta now", "My season"):** `LinkHeader` as phase 1 left it: min 48 dp, `AppIcon(icon, null, size = AppIconSize.tile)`, the eyebrow, chevron at the end; one button that opens the screen. No change needed beyond its call sites.
 - **Ladder card:** flat card, padding 4 dp 12 dp; the title (`meta.moversTitle`: "Top of the ladder", "Biggest movers since 15 Dec 2026", "Biggest movers since last month") in `cardTitle` with a 32 dp line; `regulationNote` as `HonestyNote` under it when set; then up to three rows, a `PixelDivider()` between rows. Row: min 48 dp, 8 dp gap, 40 dp `SpriteSlot`, name `body` weight 600 (wraps), the 16 dp type symbols, a spacer, then by `ladderValue`: `Rank` → "#1" in `numberDense`; `Places` → `TrendWord(kind, delta, places = true)`; `Usage` → the percent in `numberDense` over `TrendWord(kind, delta)` when there is a mover, end-aligned. A row opens the Pokémon's Usage tab (as today); TalkBack hears `row.spoken`. Under the card: `SourceLine(meta.label, meta.source, meta.sourceUrl)`.
 - **Winner card:** flat card, padding 12 dp: the tournament name in `cardTitle` (wraps; tapping it opens the tournament, as today); a min 28 dp row with `ordinal(placing)` in `body` weight 600 and `recordText` in `numberDense` `onSurfaceVariant`; a row of six `SpriteSlot`s of `winnerSpriteDp(rowWidth - 48 - 8)`, 6 dp apart (one TalkBack node: `teamSpoken`), a spacer and `PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false)`. Under the card: `SourceLine(meta.winnerLabel, meta.winnerSource!!, meta.winnerUrl)` (Sample → the tag; it replaces today's separate `SampleTag` line).
-- **`home()` meta block:** `LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", …)`; when `meta.rows` is not empty, the ladder card and its source; when `meta.winner` is set, the winner card and its source. With no rows, `meta.source` is the tournament's own, so it is not drawn twice.
-- **Season card:** tappable `PixelCard(onClick)` without chevron: name `cardTitle`, `headerText(record)` `body` `onSurfaceVariant`, then for the goal a Row with `seasonGoalParts(g.text).first` in `body` and the value in `numberDense`, end-aligned, wrapping under the label when long; then `PixelProgressBar(g.fraction)` (teal, 12 dp). The goal block is one TalkBack node reading `g.text`.
+- **`home()` meta block:** `LinkHeader("Meta now", icon = IconMeaning.Meta, openLabel = "Open Meta", …)`; when `meta.rows` is not empty, the ladder card and its source; when `meta.winner` is set, the winner card and its source. With no rows, `meta.source` is the tournament's own, so it is not drawn twice.
+- **Season card:** tappable `PixelCard(onClick)` without chevron: name `cardTitle`, `headerText(record)` (`feature/ranked/MatchStats.kt`) `body` `onSurfaceVariant`, then for the goal a `FlowRow` (not a Row with `fillMaxHeight` children) with `seasonGoalParts(g.text).first` in `body` and the value in `numberDense`, end-aligned, wrapping under the label when long; then `PixelProgressBar(g.fraction)` (teal, 12 dp). The goal block is one TalkBack node reading `g.text`.
 - **Spacing:** 8 dp between Home's blocks (html `main` gap), section headers 4 dp more above them; the page ends after the season card.
 
 - [ ] **Step 1: Write `HomeCardsTest` (failing)**
@@ -488,7 +504,7 @@ Home after this task: no search field, no `searchRequests`, no `BackHandler`, no
 - [ ] **Step 1: Run the full gate on the phase-4 branch**
 
 Run: `$env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User'); .\gradlew.bat testDebugUnitTest assembleDebug lintDebug --console=plain`
-Expected: every test passes (report the count and the tests added, moved and deleted above); the debug APK builds; lint 0 errors and no new warning against the baseline of 18 warnings, 4 hints. A new warning is fixed, not suppressed.
+Expected: every test passes (report the count and the tests added, moved and deleted above); the debug APK builds; lint 0 errors and no new warning or hint against the phase-1 baseline of 17 warnings, 4 hints (if phase 2, phase 3 or set builder work merged into `redesign` first, their gate's counts are the baseline). A new warning is fixed, not suppressed.
 
 - [ ] **Step 2: Check the guards and the pinned list**
 
@@ -504,4 +520,8 @@ Expected: every test passes (report the count and the tests added, moved and del
 4. Undrawn states, 411 light only: Home with no team; Home with the update card (if no release is pending, use the preview `Home411Dark` render instead and say so); the 6+ teams page; mascot setting Quiet (mascot alone) and Off (no line); Pro mode; the search page with no results (`zzzz`), with `type:fire` (filter chip, "20 of N", Open in Dex), with `intimidate` (Abilities group and "Pokémon with Intimidate · n"), with Recent searches; a move opened from search (the sheet over the page). Smogon movers and the Smogon glance line: capture only if the build lets Settings switch the meta source; otherwise say they were checked in previews only.
 5. Reset every setting changed above.
 
-- [ ] **Step 4: Report** to the coordinator: what changed, what still looks old and why (Dex rows get their column heads in phase 5; the move sheet's 105 look is phase 5; search restyles further in phase 10), the tests changed on purpose (per task), test and lint counts, the shared-file hunks for merging, and the pictures. Do not claim a setup was checked if its picture was not taken.
+- [ ] **Step 4: Emulator smoke check (gate; JVM tests cannot see layout)**
+
+Before the phase-4 branch merges into `redesign`, open every picture from Step 3 (411 light, 411 dark, 360 dp, 1.3×) and look for: a blank area where content should be (a bar, header or overlay that took the whole screen); a control squashed to a thin bar or sliver (tool tiles, tip chips, the search header, the mascot line, pips); text cut off or overlapping; a 48 dp target that drew smaller. Scroll Home and the search results to their end once at 360 dp × 1.3×. With set builder 3 Task 6 merged, a shiny team slot shows shiny on Home's team card and nowhere else on Home. Any finding is fixed in the task that owns the file (new commit, then the gate and this check again).
+
+- [ ] **Step 5: Report** to the coordinator: what changed, what still looks old and why (Dex rows get their column heads in phase 5; the move sheet's 105 look is phase 5; search restyles further in phase 10), the tests changed on purpose (per task), test and lint counts, the smoke check's findings and fixes, the shared-file hunks for merging (and how they sat with phase 3 and set builder 3 if those merged first), and the pictures. Do not claim a setup was checked if its picture was not taken.
