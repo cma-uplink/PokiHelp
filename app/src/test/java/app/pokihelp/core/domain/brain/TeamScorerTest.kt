@@ -11,6 +11,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.sun
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -170,5 +171,17 @@ class TeamScorerTest {
         val d = diffReasons(before, after, 10)
         assertTrue(d.any { it.text == "No Fake Out → fixed" && it.points == 5.0 })
         assertTrue(d.any { it.text == "No Intimidate → fixed" })
+    }
+
+    @Test fun trickRoomTeamsReadReversedCellsForSlowMembers() {
+        val b = brain()
+        val setter = b.member(mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect"))!!
+        val torkoal = b.member(mon("torkoal", "eruption", "heatwave", ability = "drought"))!!
+        val chomp = b.member(mon("garchomp", "earthquake"))!!
+        assertSame(torkoal.cellsTr, torkoal.cellsIn(true)); assertSame(torkoal.cells, torkoal.cellsIn(false)); assertSame(chomp.cells, chomp.cellsIn(true))
+        val ms = listOf(setter, torkoal, chomp)
+        val part = b.scorer.score(ms).parts.first { it.part == Part.THREATS }
+        val expected = part.max * b.threats.indices.sumOf { k -> answerLevel(ms.sumOf { it.cellsIn(true)[k] }) } / b.threats.size
+        assertEquals(expected, part.points, 1e-9)
     }
 }

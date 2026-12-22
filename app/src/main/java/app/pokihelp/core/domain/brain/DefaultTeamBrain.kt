@@ -51,7 +51,9 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         if (slot.speciesId == null) return null
         synchronized(lock) { members[slot]?.let { return it } }
         val m = memberFacts(data, slot) ?: return null
-        m.cells = DoubleArray(threats.size) { duel(data, m, threats[it], doubles).value }
+        val duels = Array(threats.size) { duel(data, m, threats[it], doubles) }
+        m.cells = DoubleArray(threats.size) { duels[it].value }
+        m.cellsTr = DoubleArray(threats.size) { duels[it].trValue }
         synchronized(lock) { members.putIfAbsent(slot, m) }
         return m
     }
@@ -140,14 +142,14 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal fun soloValue(m: Member): Double {
         val power = ((m.effectiveBst - 400) / 200.0).coerceIn(0.0, 1.0)
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).count { it in m.roles } * 0.25
-        val wins = if (threats.isEmpty()) 0.0 else m.cells.sum() / threats.size
+        val wins = if (threats.isEmpty()) 0.0 else m.cellsIn(Role.TRICK_ROOM in m.roles).sum() / threats.size
         return power + roles + wins
     }
 
     /** Up to 3 plain reasons about a Pokémon on its own, for picks with no team to compare against. */
     internal fun highlights(m: Member): List<Reason> = buildList {
         if (threats.isNotEmpty()) {
-            val wins = m.cells.count { it >= 1.0 }
+            val wins = m.cellsIn(Role.TRICK_ROOM in m.roles).count { it >= 1.0 }
             if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} threats (${threatSource.short})", wins.toDouble(), Tone.GOOD))
         }
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).filter { it in m.roles }

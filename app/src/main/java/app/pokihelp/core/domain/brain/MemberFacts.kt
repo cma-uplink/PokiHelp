@@ -40,6 +40,9 @@ class Member(
     /** Set once by the brain that owns this member; read only after that. */
     var cells: DoubleArray = DoubleArray(0)
         internal set
+    /** [cells] with Speed order reversed (Trick Room); same hits, so it costs no extra damage maths. */
+    var cellsTr: DoubleArray = DoubleArray(0)
+        internal set
     val id: String get() = species.id
     val name: String get() = displayName(species)
     val types: List<String> get() = form.types
@@ -130,6 +133,9 @@ class Member(
 
     fun takesFrom(type: String): Double = takes[ALL_TYPES.indexOf(type)]
 }
+
+/** The cells to read: the reversed ones for a slow member when the team sets Trick Room, else the normal ones. */
+fun Member.cellsIn(trickRoom: Boolean): DoubleArray = if (trickRoom && slow) cellsTr else cells
 
 /** The ability a member battles with: the Mega's own, else the build's, else its only one. Null: there is a choice nobody made yet. */
 fun battleAbility(slot: TeamSlot, form: Species): String? =
