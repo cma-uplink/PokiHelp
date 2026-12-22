@@ -74,16 +74,16 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
 fun CalcResultCard(
     headline: String, badge: String, kind: VerdictKind, percent: String, percentDescription: String,
     rollsLine: String, hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, hpDescription: String,
-    modifier: Modifier = Modifier, footer: @Composable ColumnScope.() -> Unit = {},
+    modifier: Modifier = Modifier, hits: Int? = null, footer: @Composable ColumnScope.() -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     // Band colour is the KO scale step for the verdict, the same mapping the badge uses.
-    val band = MaterialTheme.scales.ko.getValue(koBandOf(kind)).fill
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits)).fill
     PixelCard(modifier, kind = CardKind.Hero, band = band) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onSurface)
-            KoVerdictBadge(badge, kind)
+            KoVerdictBadge(badge, kind, hits = hits)
         }
         Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.number44, color = c.onSurface)
         Text(rollsLine, style = t.table14, color = c.onSurface)

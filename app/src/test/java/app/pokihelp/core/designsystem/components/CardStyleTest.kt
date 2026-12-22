@@ -1,4 +1,4 @@
-﻿package app.pokihelp.core.designsystem.components
+package app.pokihelp.core.designsystem.components
 
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.SlabDepth
