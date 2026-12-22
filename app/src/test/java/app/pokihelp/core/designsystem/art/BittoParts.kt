@@ -10,7 +10,7 @@ import kotlin.math.hypot
  * The parts Wardeko, the hooded lantern scout, is built from (docs/brand/src/mascots.txt, `@mascot wick`). One concept pixel is
  * three art units, so the parts trace the 32 x 32 concept on the 96-unit canvas. Poses reuse them with other numbers.
  */
-internal enum class FacePose { Calm, Happy, Cheer, Look, Ponder, Worried, Asleep, Error, Dim }
+internal enum class FacePose { Calm, Happy, Cheer, Look, Ponder, Worried, Asleep, Error, Dim, Hello, Surprised, Proud, Confused, Yawn, Determined }
 
 /** How the lantern is held: by its ring at arm's length, lifted from below, or set down on the floor. */
 internal enum class Hold { Hang, Lift, Rest }
@@ -50,8 +50,8 @@ internal fun Cel.hood(bendX: Float, bendY: Float, tipX: Float, tipY: Float) {
     paint(oval(tipX, tipY, 3.8f), Mat.Gold, bevel = 3.4f, metal = true, cast = 1f)
 }
 
-/** The face in the hood; [shut] draws the open eyes as lids: the blink. */
-internal fun Cel.face(pose: FacePose, shut: Boolean = false) {
+/** The face in the hood; [shut] draws the open eyes as lids: the blink. [mouth] opens a surprised or yawning mouth wider. */
+internal fun Cel.face(pose: FacePose, shut: Boolean = false, mouth: Float = 1f) {
     paint(FACE, Mat.Cream, bevel = 5f, grad = .35f, lift = .6f, cast = 1.4f)
     val lw = if (fine) 1.4f else 1.7f
     val x = FACE_X; val y = FACE_Y; val gap = 9f
@@ -105,6 +105,46 @@ internal fun Cel.face(pose: FacePose, shut: Boolean = false) {
             }
             inkLine(lw, x - 3.5f, 50f, x + 3.5f, 50f)
         }
+        FacePose.Hello -> { open(x - gap); open(x + gap); cheeks(); smile() }
+        FacePose.Surprised -> {
+            for (k in intArrayOf(-1, 1)) {
+                val ex = x + k * gap
+                open(ex, y - .5f, h * 1.2f)
+                inkLine(lw * .8f, ex - 3.2f, y - 8f, ex, y - 10f, ex + 3.2f, y - 8f)
+            }
+            decal(oval(x, 49.5f, 2.2f * mouth, 2.4f * mouth), Mat.Navy, 0)
+        }
+        FacePose.Proud -> {
+            // Half-shut, pleased eyes: the lids of Dim with a smile under them.
+            for (k in intArrayOf(-1, 1)) {
+                val ex = x + k * gap
+                decal(box(ex - w / 2 - 1f, y - h / 2 - 1f, ex + w / 2 + 1f, y + .5f), Mat.Navy, 2)
+                decal(box(ex - w / 2, y + .5f, ex + w / 2, y + h / 2, round = w * .3f), Mat.Navy, 0)
+            }
+            cheeks(); smile()
+        }
+        FacePose.Confused -> {
+            // One eye wide under a raised brow, the other squinting, and the mouth pulled to one side.
+            open(x - gap)
+            inkLine(lw * .8f, x - gap - 3.5f, y - 8f, x - gap, y - 10.5f, x - gap + 3.5f, y - 9f)
+            open(x + gap, y + 1.5f, h * .5f)
+            inkLine(lw * .8f, x + gap - 3.5f, y - 4.5f, x + gap + 3.5f, y - 5f)
+            inkLine(lw, x - 1f, 49.6f, x + 2f, 48.8f, x + 4.5f, 47.4f)
+        }
+        FacePose.Yawn -> {
+            for (k in intArrayOf(-1, 1)) { val ex = x + k * gap; inkLine(lw, ex - 3.6f, y + 1f, ex, y + 2.2f, ex + 3.6f, y + 1f) }
+            val top = 52.5f - 8f * mouth
+            decal(box(x - 3.8f, top, x + 3.8f, 52.5f, round = 3f), Mat.Navy, 0)
+            if (fine) decal(box(x - 2.2f, 50.2f, x + 2.2f, 51.8f, round = .8f), Mat.Blush, 3)
+        }
+        FacePose.Determined -> {
+            for (k in intArrayOf(-1, 1)) {
+                val ex = x + k * gap
+                open(ex, y + 1f, h * .85f)
+                inkLine(lw, ex + k * 4f, y - 8.5f, ex - k * 3.5f, y - 5.5f)
+            }
+            inkLine(lw, x - 3.5f, 48.5f, x - 1f, 49.6f, x + 1.5f, 49.6f, x + 3.8f, 48f)
+        }
     }
 }
 
@@ -119,30 +159,32 @@ internal fun Cel.sleeve(sx: Float, sy: Float, hx: Float, hy: Float) {
  * The hand lantern: a ring to carry it by, a navy cap and base, and glass that glows in [glow] (gold ready, cream good or scanning,
  * pink a problem, grey unlit). The arm that holds it comes from the right shoulder.
  */
-internal fun Cel.lantern(lamp: Lamp, glow: Mat) {
-    val x = lamp.x; val y = lamp.y
+internal fun Cel.lantern(lamp: Lamp, glow: Mat, swing: Float = 0f, flame: Float = 1f) {
+    val hx = lamp.x; val y = lamp.y
     when (lamp.hold) {
-        Hold.Hang -> sleeve(SHOULDER[0], SHOULDER[1], x - 3.5f, y - 16.5f)
-        Hold.Lift -> sleeve(SHOULDER[0], SHOULDER[1], x - 3f, y + 14f)
+        Hold.Hang -> sleeve(SHOULDER[0], SHOULDER[1], hx - 3.5f, y - 16.5f)
+        Hold.Lift -> sleeve(SHOULDER[0], SHOULDER[1], hx - 3f, y + 14f)
         Hold.Rest -> sleeve(SHOULDER[0] - 1f, SHOULDER[1], 66f, 70f)
     }
+    // A loop swings the lantern [swing] units from the hand that holds it, and the flame leans back against the swing.
+    val x = hx + swing; val lean = -swing * .3f
     paint(oval(x, y - 17f, 4.2f) - oval(x, y - 17f, 1.9f), Mat.Navy, bevel = 2f, cast = 1f)
     paint(poly(x - 6f, y - 13.5f, x + 6f, y - 13.5f, x + 10.5f, y - 8f, x - 10.5f, y - 8f, round = .8f), Mat.Navy, bevel = 2.4f, lift = .4f)
     val glass = box(x - 9.5f, y - 9f, x + 9.5f, y + 8.5f, round = 1f)
     val lit = glow != Mat.GemGrey
     paint(glass, glow, bevel = 1.6f, grad = 0f, cast = 0f) { px, py, _ ->
         val r = hypot((px - x) / 9f, (py - y - .5f) / 9f)
-        if (lit) 4.6f - 2.4f * r * r else 2.8f - .8f * r
+        if (lit) 4.6f + (flame - 1f) * 1.5f - 2.4f * r * r else 2.8f - .8f * r
     }
     if (lit) {
-        decal(oval(x, y + .5f, 3.4f, 4.8f), glow, 5)
-        decal(oval(x, y + 1f, 1.7f, 2.6f), glow, 6)
+        decal(oval(x + lean, y + .5f, 3.4f * flame, 4.8f * flame), glow, 5)
+        decal(oval(x + lean, y + 1f, 1.7f * flame, 2.6f * flame), glow, 6)
     } else if (fine) {
         decal(limb(x - 6f, y - 4f, x - 3f, y - 7f, .7f), glow, 5)
     }
     if (fine) for (k in intArrayOf(-1, 1)) decal(box(x + k * 5f - 1f, y - 8.5f, x + k * 5f + 1f, y + 8f), Mat.Navy, 1)
     paint(box(x - 11f, y + 8f, x + 11f, y + 12.5f, round = 1.2f), Mat.Navy, bevel = 2f, lift = -.2f)
-    if (lamp.hold == Hold.Hang) paint(oval(x - 3.5f, y - 16.5f, 3.6f), Mat.Cream, bevel = 3f, lift = .3f, cast = 1f)
+    if (lamp.hold == Hold.Hang) paint(oval(hx - 3.5f, y - 16.5f, 3.6f), Mat.Cream, bevel = 3f, lift = .3f, cast = 1f)
 }
 
 /** A four-point twinkle of radius [r]. */

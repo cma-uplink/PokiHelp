@@ -8,15 +8,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The mascot spec: every pose and blink at both sizes, and the pixels that ship. */
+/** The mascot spec: every pose, loop frame and blink at both sizes, and the pixels that ship. */
 class BittoTest {
-    private class Frame(val pose: BittoPose, val size: Int, val shut: Boolean) {
-        val key = Bitto.key(pose, size, shut)
-        val drawn: Pixels by lazy { bittoPixels(stance(pose), size, shut) }
+    private class Frame(val pose: BittoPose, val size: Int, val shut: Boolean, val frame: Int = 0) {
+        val key = Bitto.key(pose, size, shut, frame)
+        val drawn: Pixels by lazy { bittoPixels(stance(pose, frame), size, shut) }
     }
 
+    /** Each loop frame at both sizes; a blink only closes the eyes of frame 0, the still pose. */
     private val frames = BittoPose.entries.filter { it !in UNDRAWN }.flatMap { p ->
-        listOf(Bitto.SMALL, Bitto.FULL).flatMap { size -> listOfNotNull(Frame(p, size, false), if (p.blinks) Frame(p, size, true) else null) }
+        listOf(Bitto.SMALL, Bitto.FULL).flatMap { size ->
+            (0 until p.frames).map { Frame(p, size, false, it) } + listOfNotNull(if (p.blinks) Frame(p, size, true) else null)
+        }
     }
 
     private fun source(): String {
@@ -43,7 +46,7 @@ class BittoTest {
         if (System.getProperty("regenIcons") == "true") return file.writeText(source()) // the next run compiles and checks it
         assertEquals(frames.map { it.key }.toSet(), BittoFrames.data.keys)
         for (f in frames) {
-            val shipped = Bitto.pixels(f.pose, f.size, f.shut)
+            val shipped = Bitto.pixels(f.pose, f.size, f.shut, frame = f.frame)
             assertTrue("${f.key} drifted: run ./gradlew testDebugUnitTest -PregenIcons", shipped.contentEquals(f.drawn.flatMap { it.toList() }.toIntArray()))
         }
     }
@@ -54,6 +57,46 @@ class BittoTest {
         assertEquals(Bitto.FULL, Bitto.sizeFor(74f, 2.625f))
         assertEquals(192, PixelArt.drawnPx(Bitto.FULL, 74f, 2.625f, nearest = false))
         assertEquals(Bitto.SMALL, Bitto.sizeFor(74f, 2f)) // 3 x 48 fills the box better than 1 x 96
+    }
+
+    @Test fun everyPoseHasItsFrames() {
+        for (pose in BittoPose.entries) for (size in listOf(Bitto.SMALL, Bitto.FULL)) {
+            for (frame in 0 until pose.frames) assertTrue(Bitto.key(pose, size, false, frame), Bitto.key(pose, size, false, frame) in BittoFrames.data)
+            if (pose.blinks) assertTrue(Bitto.key(pose, size, true), Bitto.key(pose, size, true) in BittoFrames.data)
+        }
+    }
+
+    /** Frame 0 keeps the key it had before loops, so callers that never pass a frame still find the still pose. */
+    @Test fun frameZeroKeepsTheOldKey() {
+        assertEquals("Idle96", Bitto.key(BittoPose.Idle, Bitto.FULL, false))
+        assertEquals("IdleShut48", Bitto.key(BittoPose.Idle, Bitto.SMALL, true, 0))
+        assertEquals("Wave96f2", Bitto.key(BittoPose.Wave, Bitto.FULL, false, 2))
+    }
+
+    @Test fun framesStayInRange() {
+        for (pose in BittoPose.entries) assertTrue("${pose.name}: ${pose.frames}", pose.frames in 2..4)
+    }
+
+    /** Every step of a loop moves something. */
+    @Test fun framesDiffer() {
+        for (pose in BittoPose.entries) for (k in 1 until pose.frames) {
+            val a = bittoPixels(stance(pose, k - 1), Bitto.FULL); val b = bittoPixels(stance(pose, k), Bitto.FULL)
+            assertTrue("${pose.name} frame $k repeats frame ${k - 1}", a.indices.any { y -> !a[y].contentEquals(b[y]) })
+        }
+    }
+
+    /**
+     * The concept's 8 colours, per frame. Each concept colour is shaded as one material ramp here, so a frame may use at most 8
+     * colour families: the ramps it is painted from plus the outer line (ink, or the light rim on a dark page). Clear is free.
+     */
+    @Test fun paletteStaysSmall() {
+        val ramps = Mat.entries.map { m -> m.ramp.toSet() }
+        for (f in frames) {
+            val colours = f.drawn.colours().filter { it ushr 24 == 255 }.map { it and 0xFFFFFF }.toSet() - Cel.INK
+            val fewest = (0 until (1 shl ramps.size)).filter { set -> colours.all { c -> ramps.indices.any { set shr it and 1 == 1 && c in ramps[it] } } }
+                .minOf { Integer.bitCount(it) }
+            assertTrue("${f.key} uses $fewest ramps and the line", fewest + 1 <= 8)
+        }
     }
 
     @Test fun framesAreAllDifferent() {
@@ -77,11 +120,13 @@ class BittoTest {
             BittoPose.Happy to Mat.Lamp, BittoPose.Celebrating to Mat.Lamp, BittoPose.Thinking to Mat.Lamp, BittoPose.Searching to Mat.Lamp,
             BittoPose.Error to Mat.Blush, BittoPose.NoResults to Mat.Blush,
             BittoPose.Sleeping to Mat.GemGrey, BittoPose.Offline to Mat.GemGrey,
+            BittoPose.Wave to Mat.GemGold, BittoPose.Proud to Mat.GemGold, BittoPose.Confused to Mat.GemGold, BittoPose.Determined to Mat.GemGold,
+            BittoPose.Surprised to Mat.Lamp, BittoPose.Cheering to Mat.Lamp, BittoPose.Worried to Mat.Blush, BittoPose.Yawn to Mat.GemGrey,
         )
         assertEquals(BittoPose.entries.toSet(), moods.keys)
         for (f in frames) {
             val glow = moods.getValue(f.pose)
-            assertEquals(f.key, glow, stance(f.pose).glow)
+            assertEquals(f.key, glow, stance(f.pose, f.frame).glow)
             val lit = f.drawn.sumOf { row -> row.count { (it and 0xFFFFFF) in glow.ramp.drop(2) && it ushr 24 == 255 } }
             assertTrue("${f.key}: $lit pixels of $glow", lit >= f.size * f.size / 60)
         }
@@ -91,7 +136,7 @@ class BittoTest {
     @Test fun darkPagesGetTheLightRim() {
         assertEquals(Bitto.INK, Cel.INK or (0xFF shl 24))
         for (f in frames) {
-            val light = Bitto.pixels(f.pose, f.size, f.shut); val dark = Bitto.pixels(f.pose, f.size, f.shut, dark = true)
+            val light = Bitto.pixels(f.pose, f.size, f.shut, frame = f.frame); val dark = Bitto.pixels(f.pose, f.size, f.shut, dark = true, frame = f.frame)
             assertTrue(f.key, light.count { it == Bitto.INK } > f.size)
             assertTrue(f.key, dark.none { it == Bitto.INK })
             assertTrue(f.key, light.indices.all { i -> dark[i] == if (light[i] == Bitto.INK) Bitto.RIM else light[i] })

@@ -140,10 +140,13 @@ internal class Cel(val size: Int) {
     /** True on the full-size canvas: draw rivets, seams and other detail that would be noise on the small one. */
     val fine = size >= 80
 
+    /** How many art units everything painted from now on sits above where its numbers put it: a hop. */
+    var rise = 0f
+
     private inline fun each(s: CelShape, pad: Float = 1f, f: (i: Int, x: Float, y: Float) -> Unit) {
         val x0 = ((s.cx - s.w / 2 - pad) * unit).toInt().coerceIn(0, size); val x1 = ((s.cx + s.w / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
-        val y0 = ((s.cy - s.h / 2 - pad) * unit).toInt().coerceIn(0, size); val y1 = ((s.cy + s.h / 2 + pad) * unit).toInt().plus(1).coerceIn(0, size)
-        for (y in y0 until y1) for (x in x0 until x1) f(y * size + x, (x + .5f) / unit, (y + .5f) / unit)
+        val y0 = ((s.cy - s.h / 2 - pad - rise) * unit).toInt().coerceIn(0, size); val y1 = ((s.cy + s.h / 2 + pad - rise) * unit).toInt().plus(1).coerceIn(0, size)
+        for (y in y0 until y1) for (x in x0 until x1) f(y * size + x, (x + .5f) / unit, (y + .5f) / unit + rise)
     }
 
     private fun mask(s: CelShape): BooleanArray = BooleanArray(size * size).also { m -> each(s, 2f) { i, x, y -> m[i] = s.d(x, y) < 0f } }

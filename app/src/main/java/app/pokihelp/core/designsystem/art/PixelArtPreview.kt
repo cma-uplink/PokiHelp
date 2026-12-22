@@ -29,7 +29,7 @@ private fun ArtSheet() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BittoPose.entries.filter { Bitto.key(it, Bitto.SMALL, false) in BittoFrames.data }.forEach { BittoImage(it, 74.dp) }
+            BittoPose.entries.forEach { BittoImage(it, 74.dp) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             PixelImage(SpriteSlotArt.silhouette, 48.dp, null, tint = ink.copy(alpha = 0.45f))
