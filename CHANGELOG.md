@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Bitto is now called Wardeko. Same app: your teams, settings and backups stay, and old backups and shared team codes still open.
+
 ## 0.14.1
 - Updates now open the download page instead of installing by themselves, so Bitto no longer asks for permission to install apps. Google Play Protect warned about that permission.
 - Fixed: turning on Pro mode closed the app, and it then closed again every time it opened.

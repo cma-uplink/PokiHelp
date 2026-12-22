@@ -37,9 +37,9 @@ UNDERLINE_THICK = 30
 MAX_Y = ASCENT // PX - 1   # highest pixel row allowed (10)
 MIN_Y = DESCENT // PX      # lowest pixel row allowed (-3)
 
-FAMILY = "Bitto Pixel"
+FAMILY = "Wardeko Pixel"
 STYLE = "Regular"
-PS_NAME = "BittoPixel-Regular"
+PS_NAME = "WardekoPixel-Regular"
 VERSION = "1.000"
 COPYRIGHT = "Copyright 2026 14bit Apps"
 MANUFACTURER = "14bit Apps"

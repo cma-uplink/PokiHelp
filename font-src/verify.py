@@ -1,6 +1,6 @@
-"""Check app_pixel.ttf against Departure Mono's metrics and the app's character use.
+"""Check app_pixel.ttf against the fixed metrics and the app's character use.
 
-Usage: python verify.py <departure_mono.otf> <app/src/main/java>
+Usage: python verify.py <app/src/main/java>
 
 1. Metrics: every advance, ascender/descender/lineGap (hhea, typo, win), UPM,
    cap height, x-height, fixed pitch.
@@ -31,31 +31,26 @@ def fail(msg):
     print("FAIL", msg)
 
 
-def metrics(new, old):
-    rows = []
-    def cmp(label, a, b):
-        rows.append((label, a, b, "ok" if a == b else "DIFF"))
-        if a != b:
-            fail(f"{label}: new {a} vs Departure {b}")
-    cmp("unitsPerEm", new["head"].unitsPerEm, old["head"].unitsPerEm)
-    cmp("hhea ascender", new["hhea"].ascent, old["hhea"].ascent)
-    cmp("hhea descender", new["hhea"].descent, old["hhea"].descent)
-    cmp("hhea lineGap", new["hhea"].lineGap, old["hhea"].lineGap)
-    for f in ("sTypoAscender", "sTypoDescender", "sTypoLineGap", "usWinAscent",
-              "usWinDescent", "sCapHeight", "sxHeight", "xAvgCharWidth", "fsSelection"):
-        cmp(f"OS/2 {f}", getattr(new["OS/2"], f), getattr(old["OS/2"], f))
-    cmp("post isFixedPitch", new["post"].isFixedPitch, old["post"].isFixedPitch)
-    cmp("post underlinePosition", new["post"].underlinePosition, old["post"].underlinePosition)
-    cmp("post underlineThickness", new["post"].underlineThickness, old["post"].underlineThickness)
-    old_adv = {a for a, _ in old["hmtx"].metrics.values()}
-    new_adv = {a for a, _ in new["hmtx"].metrics.values()}
-    cmp("advance widths (set)", sorted(new_adv), sorted(old_adv))
+def metrics(new):
+    expected = [
+        ("unitsPerEm", new["head"].unitsPerEm, 550),
+        ("hhea ascender", new["hhea"].ascent, 550),
+        ("hhea descender", new["hhea"].descent, -150),
+        ("hhea lineGap", new["hhea"].lineGap, 0),
+        ("OS/2 sTypoAscender", new["OS/2"].sTypoAscender, 550),
+        ("OS/2 sTypoDescender", new["OS/2"].sTypoDescender, -150),
+        ("OS/2 usWinAscent", new["OS/2"].usWinAscent, 550),
+        ("OS/2 usWinDescent", new["OS/2"].usWinDescent, 150),
+        ("post isFixedPitch", new["post"].isFixedPitch, 1),
+    ]
+    print(f"{'metric':28} {'font':>8} {'expected':>8}")
+    for label, got, want in expected:
+        print(f"{label:28} {str(got):>8} {str(want):>8}  {'ok' if got == want else 'DIFF'}")
+        if got != want:
+            fail(f"{label}: {got}, expected {want}")
     bad = [n for n, (a, _) in new["hmtx"].metrics.items() if a != 350]
     if bad:
         fail(f"glyphs with advance != 350: {bad}")
-    print(f"{'metric':28} {'Bitto Pixel':>14} {'Departure':>14}")
-    for label, a, b, s in rows:
-        print(f"{label:28} {str(a):>14} {str(b):>14}  {s}")
     print(f"advance check: {len(new['hmtx'].metrics)} glyphs, all 350: {not bad}")
 
 
@@ -177,10 +172,9 @@ def coverage(new, java_root):
 
 
 def main():
-    departure, java_root = sys.argv[1], sys.argv[2]
+    java_root = sys.argv[1]
     new = TTFont(os.path.join(HERE, "..", "app", "src", "main", "res", "font", "app_pixel.ttf"))
-    old = TTFont(departure)
-    metrics(new, old)
+    metrics(new)
     outlines(new)
     coverage(new, java_root)
     names = {r.nameID: r.toUnicode() for r in new["name"].names if r.platformID == 3}

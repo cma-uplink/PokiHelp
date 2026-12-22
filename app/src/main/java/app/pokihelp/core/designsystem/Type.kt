@@ -36,7 +36,7 @@ private fun mono(w: Int, size: Int, lh: Int) = TextStyle(
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
 
-private fun inter(w: Int, size: Int, lh: Int) = TextStyle(
+private fun bodyFace(w: Int, size: Int, lh: Int) = TextStyle(
     fontFamily = AppFont.Body, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
@@ -44,7 +44,7 @@ private fun inter(w: Int, size: Int, lh: Int) = TextStyle(
 /**
  * HD type roles (spec H1 §1): [label] for buttons, chips, tabs, segmented, nav and badges; [eyebrow] for section headers
  * (callers show it in caps); [title] for top bar, sheet and screen headings; [headline] and [display].
- * Density pass: headings are Inter 600 (not 700) and one size step smaller. Numbers are one face, JetBrains Mono tnum:
+ * Density pass: headings are the body face 600 (not 700) and one size step smaller. Numbers are one face, monospace tnum:
  * [numberDense] 14sp and [numberHero] 24sp. Body stays 14sp.
  */
 @Immutable
@@ -57,10 +57,10 @@ data class PokiTypography(
         val Default = PokiTypography(
             label = departure(LabelSp.toInt(), lineHeight = 16).copy(letterSpacing = 0.01.em),
             eyebrow = departure(12, lineHeight = 16).copy(letterSpacing = 0.06.em),
-            title = inter(600, TitleSp.toInt(), 24), headline = inter(600, 23, 28), display = inter(600, 30, 36),
+            title = bodyFace(600, TitleSp.toInt(), 24), headline = bodyFace(600, 23, 28), display = bodyFace(600, 30, 36),
             numberDense = mono(500, 14, 20), numberHero = mono(600, 24, 28),
-            cardTitle = inter(600, 15, 20), bodyLarge = inter(400, 15, 22), body = inter(400, 14, 20),
-            caption = inter(500, 12, 16),
+            cardTitle = bodyFace(600, 15, 20), bodyLarge = bodyFace(400, 15, 22), body = bodyFace(400, 14, 20),
+            caption = bodyFace(500, 12, 16),
         )
     }
 }
@@ -89,7 +89,7 @@ const val EyebrowMaxFontScale = 1.3f
 
 /**
  * [base] (the unscaled eyebrow) so it renders at min(fontScale, 1.3) times its size. Above the chrome cap (1.15) the pixel
- * face is too rough to read at that size, so it becomes Inter 600; callers already pass caps.
+ * face is too rough to read at that size, so it becomes the body face 600; callers already pass caps.
  */
 fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
     val scaled = base.scaledBy(chromeTextScale(fontScale, EyebrowMaxFontScale))
@@ -108,27 +108,27 @@ fun tabLabel(fontScale: Float, base: TextStyle, text: String): Pair<String, Text
 /** The eyebrow for the current font scale. */
 val PokiTypography.eyebrowNow: TextStyle @Composable get() = eyebrowStyle(LocalDensity.current.fontScale, eyebrow)
 
-/** [eyebrowStyle] for [text] (as drawn, caps): Inter when it is too long for the pixel face (see [fitsPixelLabel]), e.g. folder names. */
+/** [eyebrowStyle] for [text] (as drawn, caps): the body face when it is too long for the pixel face (see [fitsPixelLabel]), e.g. folder names. */
 fun eyebrowStyleFor(fontScale: Float, base: TextStyle, text: String): TextStyle = eyebrowStyle(fontScale, base.forLabel(text))
 
-/** The eyebrow for [text] at the current font scale; long or user-entered text falls back to Inter. */
+/** The eyebrow for [text] at the current font scale; long or user-entered text falls back to the body face. */
 @Composable
 fun PokiTypography.eyebrowNow(text: String): TextStyle = eyebrowStyleFor(LocalDensity.current.fontScale, eyebrow, text)
 
-/** Pixel labels are for short words only (F3): at most 14 characters and 2 words ("·" and bare numbers are not words). Names and sentences use Inter. */
+/** Pixel labels are for short words only (F3): at most 14 characters and 2 words ("·" and bare numbers are not words). Names and sentences use the body face. */
 fun fitsPixelLabel(text: String): Boolean {
     val t = text.trim()
     return t.length <= 14 && t.split(' ').count { it.isNotEmpty() && it != "·" && !it.all(Char::isDigit) } <= 2
 }
 
-/** This label style for [text]: unchanged when it fits the pixel font, else Inter 600 at the same size (Inter's own spacing, not the pixel tracking). */
+/** This label style for [text]: unchanged when it fits the pixel font, else the body face 600 at the same size (the body face's own spacing, not the pixel tracking). */
 fun TextStyle.forLabel(text: String): TextStyle =
     if (fitsPixelLabel(text)) this else copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
 const val TitleSp = 19f
 
-/** Top bar title fit (spec §1): the title, then Inter 600 16sp when it does not fit. */
+/** Top bar title fit (spec §1): the title, then the body face 600 16sp when it does not fit. */
 val PokiTypography.titleSteps: List<TextStyle> get() = listOf(title, title.scaledBy(16f / TitleSp))
 
 val LocalPokiTypography = staticCompositionLocalOf { PokiTypography.Default }
@@ -148,5 +148,5 @@ fun pokiM3Typography(p: PokiTypography): Typography =
         labelLarge = p.label, labelMedium = p.label, labelSmall = p.label,
     )
 
-/** JetBrains Mono, tabular, for every stat and number; merged into existing styles for the font only. */
+/** The phone's monospace face, tabular, for every stat and number; merged into existing styles for the font only. */
 val NumberStyle = TextStyle(fontFamily = AppFont.Numbers, fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None)

@@ -1,6 +1,6 @@
-# Bitto Pixel 1.000: build report
+# Wardeko Pixel 1.000: build report
 
-Original pixel font for Bitto, a drop-in replacement for Departure Mono
+Original pixel font for Wardeko, a drop-in replacement for Departure Mono
 (the former `departure_mono.otf`, now removed from the app).
 
 ## Files
@@ -13,7 +13,7 @@ Original pixel font for Bitto, a drop-in replacement for Departure Mono
 | `verify.py` | Metrics vs Departure, outline round-trip, coverage vs app scan |
 | `LICENSE.txt` | Original work of 14bit Apps, all rights reserved |
 
-Rebuild: `python font-src/build_font.py && python font-src/verify.py <departure_mono.otf> app/src/main/java (verify needs a Departure Mono copy for the metric comparison)`
+Rebuild: `python font-src/build_font.py && python font-src/verify.py app/src/main/java`
 (needs `fonttools`, a dev tool only).
 
 ## Grid
@@ -29,7 +29,7 @@ one screen pixel, at 11 sp on a 3x phone it is three. Cell 7 x 14 px:
 
 ## Metrics: new vs Departure
 
-| Metric | Bitto Pixel | Departure Mono |
+| Metric | Wardeko Pixel | Departure Mono |
 |---|---|---|
 | unitsPerEm | 550 | 550 |
 | advance width (every glyph) | 350 | 350 |

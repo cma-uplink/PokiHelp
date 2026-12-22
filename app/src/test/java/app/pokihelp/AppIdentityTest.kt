@@ -12,7 +12,7 @@ import org.junit.Test
 class AppIdentityTest {
     // Possessive, so a long line cannot overflow the stack.
     private val string = Regex(""""(?:[^"\\]++|\\.)*+"""")
-    private val name = Regex("(?<![A-Za-z])Bitto(?![A-Za-z])")
+    private val name = Regex("(?<![A-Za-z])Wardeko(?![A-Za-z])")
 
     @Test fun noHardcodedAppName() {
         val hits = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "AppIdentity.kt" }
@@ -21,6 +21,13 @@ class AppIdentityTest {
         assertTrue("hardcoded name:\n${hits.joinToString("\n")}", hits.isEmpty())
         val xml = File("src/main/res/values/strings.xml").readText()
         assertEquals(AppIdentity.APP_NAME, Regex("""<string name="app_name">([^<]*)</string>""").find(xml)!!.groupValues[1])
+    }
+
+    @Test fun appNameIsTheChosenOne() {
+        val decision = File("../docs/superpowers/specs/2026-12-21-naming-decision.md").readText()
+        fun value(key: String) = Regex("^$key=(.+)$", RegexOption.MULTILINE).find(decision)!!.groupValues[1].trim()
+        assertEquals(value("APP_NAME"), AppIdentity.APP_NAME)
+        assertEquals(value("MASCOT_NAME"), AppIdentity.MASCOT_NAME)
     }
 
     @Test fun oldFormatsStillOpen() {

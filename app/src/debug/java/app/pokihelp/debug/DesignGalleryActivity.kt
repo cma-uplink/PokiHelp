@@ -258,7 +258,7 @@ private fun Art() {
         }
         Spacer(Modifier.height(8.dp))
     }
-    H("Bitto")
+    H("Wardeko")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BittoPose.entries.forEach {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }
