@@ -16,7 +16,7 @@ enum class ChangeKind(val word: String) { ADDED("Added"), REMOVED("Removed"), CH
 data class Change(val kind: ChangeKind, val field: String, val text: String)
 
 /** A changed slot; [speciesId] is the newer species (the removed one when the slot was emptied). */
-data class SlotDiff(val index: Int, val speciesId: String, val name: String, val changes: List<Change>)
+data class SlotDiff(val index: Int, val speciesId: String, val name: String, val changes: List<Change>, val shiny: Boolean = false)
 
 /** What changed from one version to another (spec 10.5). [unchanged]: slots with the same Pokémon and build. */
 data class TeamDiff(val team: List<Change>, val slots: List<SlotDiff>, val unchanged: Int) {
@@ -37,7 +37,7 @@ fun diffTeams(a: Team, b: Team, data: GameData): TeamDiff {
         val changes = slotChanges(x, y, data)
         if (changes.isEmpty() && y.speciesId != null) unchanged++
         val id = y.speciesId ?: x.speciesId
-        if (changes.isEmpty() || id == null) null else SlotDiff(i, id, speciesName(id, data), changes)
+        if (changes.isEmpty() || id == null) null else SlotDiff(i, id, speciesName(id, data), changes, shiny = y.shiny)
     }
     return TeamDiff(team, slots, unchanged)
 }
@@ -61,6 +61,12 @@ private fun slotChanges(x: TeamSlot, y: TeamSlot, data: GameData): List<Change> 
             fun move(id: String) = data.movesById[id]?.name ?: id
             (after - before).forEach { add(Change(ChangeKind.ADDED, "move", move(it))) }
             (before - after).forEach { add(Change(ChangeKind.REMOVED, "move", move(it))) }
+            fun onOff(on: Boolean) = if (on) "on" else "off"
+            if (x.shiny != y.shiny) add(Change(ChangeKind.CHANGED, "shiny", "${onOff(x.shiny)} → ${onOff(y.shiny)}"))
+            if (x.keep != y.keep) {
+                fun kept(s: TeamSlot) = s.keep.sorted().mapNotNull { s.moves.getOrNull(it) }.joinToString(", ") { move(it) }.ifEmpty { "none" }
+                add(Change(ChangeKind.CHANGED, "kept moves", "${kept(x)} → ${kept(y)}"))
+            }
         }
     }
 }

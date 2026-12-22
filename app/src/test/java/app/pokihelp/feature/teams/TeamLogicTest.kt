@@ -121,4 +121,11 @@ class TeamLogicTest {
         assertEquals(slotStats(tighter, slot.copy(sp = Stats(2, 16, 0, 0, 0, 16))), slotStats(tighter, slot)) // no crash
         assertTrue(validateTeam(team(slot), tighter).any { "more Stat Points" in it.text })
     }
+
+    @Test fun changingSpeciesStartsPlainAndUnlocked() {
+        val s = slotWithSpecies(TeamSlot("garchomp", "roughskin", "lifeorb", shiny = true, keep = setOf(0)), data.speciesById.getValue("golurk"))
+        assertEquals("lifeorb", s.item)
+        assertFalse(s.shiny)
+        assertEquals(emptySet<Int>(), s.keep)
+    }
 }

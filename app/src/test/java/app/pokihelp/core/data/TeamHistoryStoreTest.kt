@@ -189,4 +189,11 @@ class TeamHistoryStoreTest {
         assertEquals(setOf("t"), h.editedAt.first().keys)
         assertEquals(emptyMap<String, Long>(), history(app.pokihelp.FlakyStore(failReads = true)).editedAt.first())
     }
+
+    @Test fun versionsKeepShinyAndKeep() = runTest {
+        val h = history()
+        val team = Team("t", "x", listOf(TeamSlot("garchomp", shiny = true, keep = setOf(3))))
+        h.onEdited(team); settle()
+        assertEquals(team, h.list().last().team)
+    }
 }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TeamsStoreCompatTest {
@@ -36,5 +37,23 @@ class TeamsStoreCompatTest {
         val team = store.teams.first().teams.single()
         assertEquals("Lead Pelipper", team.note)
         assertEquals("VGC", team.folder)
+    }
+
+    @Test fun teamsSavedBeforeShinyAndKeepStillLoad() = runBlocking<Unit> {
+        val ds = MemoryPrefsStore()
+        ds.edit {
+            it[key] = """[{"id":"a","name":"Rain","slots":[{"speciesId":"garchomp","ability":"roughskin","item":null,"nature":"JOLLY",""" +
+                """"sp":{"hp":0,"atk":32,"def":0,"spa":0,"spd":0,"spe":32},"moves":["earthquake",null,null,null]}]}]"""
+        }
+        val slot = TeamsStore(ds).teams.first().teams.single().slots[0]
+        assertFalse(slot.shiny)
+        assertEquals(emptySet<Int>(), slot.keep)
+    }
+
+    @Test fun shinyAndKeepRoundTrip() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore())
+        val t = Team("a", "Rain", listOf(TeamSlot("garchomp", shiny = true, keep = setOf(0, 2))))
+        assertTrue(store.update { listOf(t) })
+        assertEquals(t, store.teams.first().teams.single())
     }
 }

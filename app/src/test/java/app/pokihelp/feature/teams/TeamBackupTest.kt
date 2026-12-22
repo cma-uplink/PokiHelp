@@ -9,6 +9,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.collection.OwnedAdded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TeamBackupTest {
@@ -166,5 +167,21 @@ class TeamBackupTest {
         assertEquals(emptyList<Any>(), r.teams)
         assertEquals(listOf("garchomp"), r.owned.map { it.speciesId })
         assertEquals("This backup is empty.", bad("""{"format":"pokihelp-teams-backup","version":1,"teams":[],"owned":[]}"""))
+    }
+
+    @Test fun shinyAndKeepSurviveBackup() {
+        val t = rain.copy(slots = rain.slots.mapIndexed { i, s -> if (i == 0) s.copy(shiny = true, keep = setOf(1)) else s })
+        assertEquals(listOf(t), ok(encodeBackup(listOf(t))).teams)
+    }
+
+    @Test fun backupsMadeBeforeShinyStillLoad() {
+        val old = encodeBackup(listOf(rain)).replace(",\"shiny\":false,\"keep\":[]", "")
+        assertFalse("shiny" in old)
+        assertEquals(listOf(rain), ok(old).teams)
+    }
+
+    @Test fun handEditedKeepIsCleaned() {
+        val text = encodeBackup(listOf(rain.copy(slots = rain.slots.mapIndexed { i, s -> if (i == 0) s.copy(keep = setOf(0, 7, -1)) else s })))
+        assertEquals(setOf(0), ok(text).teams.single().slots[0].keep)
     }
 }

@@ -77,18 +77,21 @@ fun decodeBackup(text: String): BackupRead {
     }
 }
 
+/** Kept move places outside 0-3 in a hand-edited file are dropped. */
+private fun cleanKeep(keep: Set<Int>): Set<Int> = keep.filterTo(HashSet()) { it in 0 until MOVES_PER_SLOT }
+
 /** The editor expects exactly six slots of four moves; a hand-edited file may not have them. Long text is cut. */
 internal fun normalizeTeam(t: Team): Team = t.copy(
     name = t.name.take(TEAM_NAME_MAX_CHARS),
     note = t.note.take(NOTE_MAX_CHARS),
     folder = t.folder?.let(::cleanFolderName),
-    slots = List(TEAM_SIZE) { i -> t.slots.getOrNull(i)?.let { s -> s.copy(moves = List(MOVES_PER_SLOT) { s.moves.getOrNull(it) }) } ?: TeamSlot() },
+    slots = List(TEAM_SIZE) { i -> t.slots.getOrNull(i)?.let { s -> s.copy(moves = List(MOVES_PER_SLOT) { s.moves.getOrNull(it) }, keep = cleanKeep(s.keep)) } ?: TeamSlot() },
 )
 
 /** A hand-edited file may hold builds of another species, short move lists or long names: fix or drop them. */
 internal fun normalizeOwned(e: OwnedEntry): OwnedEntry = e.copy(
     builds = e.builds.filter { it.id.isNotBlank() && it.slot.speciesId == e.speciesId }.distinctBy { it.id }.map { b ->
-        b.copy(label = b.label.take(BUILD_LABEL_MAX), slot = b.slot.copy(moves = List(MOVES_PER_SLOT) { b.slot.moves.getOrNull(it) }))
+        b.copy(label = b.label.take(BUILD_LABEL_MAX), slot = b.slot.copy(moves = List(MOVES_PER_SLOT) { b.slot.moves.getOrNull(it) }, keep = cleanKeep(b.slot.keep)))
     },
 )
 
