@@ -47,7 +47,6 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -129,7 +128,7 @@ fun MatchStatsContent(
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            SectionCard("Overall", icon = ProIcons.trophy, trailing = { HelpButton(StatsHelp) }) {
+            SectionCard("Overall", trailing = { HelpButton(StatsHelp) }) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })

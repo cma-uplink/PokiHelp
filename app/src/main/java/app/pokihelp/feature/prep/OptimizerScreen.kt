@@ -40,7 +40,6 @@ import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -173,7 +172,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Your Pokémon", icon = VoxelIcons.tiers) {
+        SectionCard("Your Pokémon") {
             SetHeader(data, me, st.source, onChange = { changing = true })
         }
         SectionCard("Goals") {

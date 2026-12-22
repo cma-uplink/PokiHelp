@@ -39,7 +39,6 @@ import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -100,7 +99,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Your Pokémon", icon = VoxelIcons.meta) {
+            SectionCard("Your Pokémon") {
                 if (start == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
                     SetHeader(data, start.set.side, start.set.source, onChange = null)

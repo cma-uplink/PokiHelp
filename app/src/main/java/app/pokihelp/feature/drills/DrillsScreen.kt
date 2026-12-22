@@ -62,7 +62,6 @@ import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -301,7 +300,7 @@ private fun StartCard(
     mode: DrillMode, best: Int?, today: Int?, teams: List<Team>, leadTeam: Team?, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
-    SectionCard(mode.label, icon = ProIcons.drill) {
+    SectionCard(mode.label) {
         Text(intro(mode), style = MaterialTheme.pokiType.body)
         if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.numberDense) }
@@ -396,7 +395,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
 
 @Composable
 private fun EndCard(score: Int, size: Int, best: Int?, onAgain: () -> Unit) {
-    SectionCard("Done", icon = ProIcons.trophy) {
+    SectionCard("Done") {
         Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.numberDense) }
         PixelButton("Again", onAgain, Modifier.fillMaxWidth(), icon = PixelIcons.refresh)

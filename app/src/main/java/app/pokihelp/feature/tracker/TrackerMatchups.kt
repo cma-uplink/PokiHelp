@@ -43,14 +43,12 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
@@ -103,7 +101,7 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
     val table = asList && open && ms.isNotEmpty() &&
         maxOf(range, hits.maxOfOrNull { outcomeWidth(it, icon = false) } ?: 0f, widestDp(listOf(YOU_HIT, FOE_HITS) + CHARGES.split(' '), t.body)) <= column
     val toggle = { open = !open }
-    SectionCard(if (table) null else "Live calcs", icon = VoxelIcons.calc, trailing = if (table) null else ({
+    SectionCard(if (table) null else "Live calcs", trailing = if (table) null else ({
         PixelIconButton(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, if (open) "Hide live calcs" else "Show live calcs", toggle)
     })) {
         if (error) HonestyNote(ENGINE_ERROR)
@@ -247,7 +245,6 @@ private fun TableHeader(onHide: () -> Unit) = Box(Modifier.fillMaxWidth().height
         horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.width(PAIR_SPRITE * 2 + PAIR_GAP), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            VoxelIcon(VoxelIcons.calc, null)
             PixelIcon(PixelIcons.chevronUp, null)
         }
         listOf(YOU_HIT, FOE_HITS).forEach { Text(it, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }

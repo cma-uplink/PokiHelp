@@ -66,7 +66,6 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -213,10 +212,10 @@ fun SeasonsContent(
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        if (current == null) SectionCard("No season running", icon = ProIcons.trophy, trailing = { HelpButton(SeasonHelp) }) {
+        if (current == null) SectionCard("No season running", trailing = { HelpButton(SeasonHelp) }) {
             Text("Start a season to set goals for it.", style = t.body)
             PixelButton("New season", { newSeason() }, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
-        } else SectionCard(current.name, icon = ProIcons.trophy, trailing = {
+        } else SectionCard(current.name, trailing = {
             Row {
                 HelpButton(SeasonHelp)
                 PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true })

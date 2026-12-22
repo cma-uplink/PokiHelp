@@ -4,8 +4,6 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.runtime.saveable.rememberSaveable
-import app.pokihelp.core.designsystem.components.VoxelIcon
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.Dense
@@ -137,7 +135,6 @@ private fun MoveFilterChips(state: DetailUiState, actions: DetailActions) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        VoxelIcon(VoxelIcons.types, null) // section identity, as on the other tabs
         Box {
             FilterChip(
                 selected = state.inputs.moveType != null, onClick = { open = true },

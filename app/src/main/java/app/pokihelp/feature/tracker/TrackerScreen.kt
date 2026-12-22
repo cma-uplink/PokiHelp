@@ -60,7 +60,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -209,7 +208,7 @@ private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Un
 
 @Composable
 private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, onEnd: () -> Unit) {
-    SectionCard("Battle in progress", icon = VoxelIcons.teams) {
+    SectionCard("Battle in progress") {
         val vs = s.oppPreview.filterNotNull().joinToString(", ") { name(data, it) }
         Text(listOfNotNull(s.teamName.ifBlank { null }, vs.ifEmpty { null }?.let { "vs $it" }).joinToString(" "), style = MaterialTheme.pokiType.body)
         Text(
@@ -235,13 +234,13 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     var pasting by rememberSaveable { mutableStateOf(false) }
     val roster = remember(data) { teamRoster(data) }
     val eligible = teams.filter { filledCount(it.slots) >= pickCount(s.doubles) }
-    SectionCard("Your team", icon = VoxelIcons.teams, trailing = { HelpButton(SETUP_HELP) }) {
+    SectionCard("Your team", trailing = { HelpButton(SETUP_HELP) }) {
         SegmentedControl(listOf("Doubles", "Singles"), if (s.doubles) 0 else 1, { vm.onFormat(it == 0) })
         if (eligible.isEmpty()) Text("Make a team with at least ${pickCount(s.doubles)} Pokémon in Teams first.", style = MaterialTheme.pokiType.body)
         else TeamPickerRow(eligible, s.teamId, { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) })
     }
     SectionCard(
-        "Their team", icon = VoxelIcons.shield,
+        "Their team",
         trailing = if (s.oppPreview.any { it != null }) {
             { PixelButton("Clear", vm::onClearOpponents, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
         } else null,
@@ -302,7 +301,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
     val plan by vm.plan.collectAsStateWithLifecycle()
     var reading by rememberSaveable { mutableIntStateOf(-1) }
     if (s.gameNumber > 1) EarlierGamesCard(data, st)
-    SectionCard("Their team", icon = VoxelIcons.shield, trailing = { HelpButton(PREVIEW_HELP) }) {
+    SectionCard("Their team", trailing = { HelpButton(PREVIEW_HELP) }) {
         if (st.error) HonestyNote(ENGINE_ERROR)
         NoUsageNote(usage, s.doubles)
         PickHeader("Tap a name for every guess.", "Lead")
@@ -314,7 +313,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
     }
     val pick = pickCount(s.doubles)
     val lead = leadCount(s.doubles)
-    SectionCard("Suggested $pick", icon = VoxelIcons.teams) {
+    SectionCard("Suggested $pick") {
         val p = plan
         when {
             p == null -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
@@ -326,7 +325,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             }
         }
     }
-    SectionCard("Bring and lead", icon = VoxelIcons.teams) {
+    SectionCard("Bring and lead") {
         PickHeader("Bring $pick, lead with $lead.", "Bring", "Lead")
         s.slots.forEachIndexed { i, slot ->
             val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
@@ -443,7 +442,7 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
 @Composable
 private fun EarlierGamesCard(data: GameData, st: TrackerState) {
     val s = st.session
-    SectionCard(if (s.gameNumber == 2) "From game 1" else "From earlier games", icon = VoxelIcons.calendar) {
+    SectionCard(if (s.gameNumber == 2) "From game 1" else "From earlier games") {
         st.read.history.forEach { g ->
             val result = s.games.getOrNull(g.number - 1)?.result?.label
             SubHeading("Game ${g.number}" + (result?.let { " · $it" } ?: ""))
@@ -466,7 +465,7 @@ private fun EarlierGamesCard(data: GameData, st: TrackerState) {
 
 @Composable
 private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
-    SectionCard("Game ${s.gameNumber} saved", icon = VoxelIcons.teams) {
+    SectionCard("Game ${s.gameNumber} saved") {
         Text("Result: ${s.game.result?.label}. What you saw carries to the next game.", style = MaterialTheme.pokiType.body)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (s.gameNumber < 3) PixelButton("Next game", vm::onNextGame, Modifier.weight(1f))

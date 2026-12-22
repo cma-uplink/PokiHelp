@@ -34,7 +34,6 @@ import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -78,7 +77,7 @@ fun MetaCheckContent(data: GameData, state: MetaCheckUiState, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
-            SectionCard("Your team", icon = VoxelIcons.teams, trailing = { SampleTag() }) {
+            SectionCard("Your team", trailing = { SampleTag() }) {
                 state.team?.let { Text(teamLabel(it.name), style = MaterialTheme.pokiType.cardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(metaCheckIntro(LocalMetaSource.current), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.message != null) ReasonLine(Reason("meta:message", state.message))

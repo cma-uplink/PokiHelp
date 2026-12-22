@@ -43,7 +43,6 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
@@ -268,7 +267,7 @@ internal fun SpreadCard(
 ) {
     val lines = state.spread ?: return
     val oneTarget = state.oneTarget == true
-    SectionCard("Spread hit", modifier, icon = VoxelIcons.calc) {
+    SectionCard("Spread hit", modifier) {
         Text("Spread moves do 75% to each target.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Hits one target", "Full damage: the other target fainted, protects or is immune", oneTarget, onChange = onOneTarget)
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })

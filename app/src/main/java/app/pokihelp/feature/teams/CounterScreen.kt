@@ -62,7 +62,6 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -380,7 +379,7 @@ fun CounterContent(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Threat", icon = VoxelIcons.shield, trailing = { HelpButton(COUNTERS_HELP) }) {
+        SectionCard("Threat", trailing = { HelpButton(COUNTERS_HELP) }) {
             if (t == null || build == null) {
                 Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
                 PixelButton("Pick a threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth())

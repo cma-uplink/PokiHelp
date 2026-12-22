@@ -152,6 +152,48 @@ object VoxelIcons {
         pr(1.4f, 1.1f, 2.9f, 2.6f, 0.2f, 1.6f, RED),
     )
 
+    /** Orange clipboard, steel clip, cream sheet with three ruled lines: battle tracker. */
+    internal val trackerPrisms = listOf(
+        pr(0f, 0f, 0f, 3.2f, 0.4f, 4.2f, ORANGE), pr(0.3f, 0.4f, 0.3f, 2.6f, 0.1f, 3.4f, CREAM),
+        pr(1f, 0f, 4.0f, 1.2f, 0.6f, 0.6f, STEEL),
+        pr(0.6f, 0.5f, 2.8f, 2f, 0.1f, 0.25f, INDIGO), pr(0.6f, 0.5f, 2.0f, 2f, 0.1f, 0.25f, INDIGO), pr(0.6f, 0.5f, 1.2f, 2f, 0.1f, 0.25f, INDIGO),
+    )
+    /** Blue screen on a steel stand with a cream play triangle: replay review. */
+    internal val replayPrisms = listOf(
+        pr(0f, 0f, 0f, 4f, 0.8f, 3.2f, BLUE),
+        pr(1.2f, 0.8f, 0.8f, 0.5f, 0.12f, 1.6f, CREAM), pr(1.7f, 0.8f, 1.1f, 0.5f, 0.12f, 1.0f, CREAM), pr(2.2f, 0.8f, 1.4f, 0.5f, 0.12f, 0.4f, CREAM),
+        pr(1.2f, 0.2f, -0.6f, 1.6f, 0.4f, 0.6f, STEEL),
+    )
+    /** Three steel slider rods on a teal base, each knob at a different height: spread optimizer. */
+    internal val optimizerPrisms = listOf(
+        pr(0f, 0f, 0f, 4.4f, 1.6f, 0.4f, TEAL),
+        pr(0.6f, 0.65f, 0.4f, 0.3f, 0.3f, 3.4f, STEEL), pr(2.05f, 0.65f, 0.4f, 0.3f, 0.3f, 3.4f, STEEL), pr(3.5f, 0.65f, 0.4f, 0.3f, 0.3f, 3.4f, STEEL),
+        pr(0.3f, 0.35f, 0.8f, 0.9f, 0.9f, 0.7f, TEAL), pr(1.75f, 0.35f, 2.4f, 0.9f, 0.9f, 0.7f, TEAL), pr(3.2f, 0.35f, 1.5f, 0.9f, 0.9f, 0.7f, TEAL),
+    )
+    /** Red and cream target board on brown legs: vs the meta. */
+    internal val vsMetaPrisms = listOf(
+        pr(0f, 0f, 0.6f, 4f, 0.4f, 4f, RED), pr(0.6f, 0.4f, 1.2f, 2.8f, 0.1f, 2.8f, CREAM), pr(1.2f, 0.5f, 1.8f, 1.6f, 0.1f, 1.6f, RED),
+        pr(1.6f, 0.6f, 2.2f, 0.8f, 0.1f, 0.8f, CREAM),
+        pr(0.4f, 0f, 0f, 0.4f, 0.4f, 0.6f, BROWN), pr(3.2f, 0f, 0f, 0.4f, 0.4f, 0.6f, BROWN),
+    )
+    /** Steel printer with a ruled cream sheet coming out: team sheet. */
+    internal val teamSheetPrisms = listOf(
+        pr(0.6f, 0.5f, 1.4f, 2.8f, 0.15f, 2.4f, CREAM),
+        pr(0f, 0f, 0f, 4f, 2.6f, 1.6f, STEEL), pr(0.4f, 2.6f, 0.5f, 3.2f, 0.1f, 0.3f, INDIGO),
+        pr(0.8f, 0.65f, 3.0f, 2.2f, 0.05f, 0.2f, INDIGO), pr(0.8f, 0.65f, 2.4f, 2.2f, 0.05f, 0.2f, INDIGO),
+    )
+    /** Open indigo logbook, two cream pages with ruled lines: match log. */
+    internal val matchLogPrisms = listOf(
+        pr(0f, 0f, 0f, 4.6f, 3.2f, 0.3f, INDIGO), pr(0.2f, 0.1f, 0.3f, 2.0f, 3f, 0.3f, CREAM), pr(2.4f, 0.1f, 0.3f, 2.0f, 3f, 0.3f, CREAM),
+        pr(0.4f, 0.8f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO), pr(0.4f, 1.6f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO), pr(0.4f, 2.4f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO),
+        pr(2.6f, 0.8f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO), pr(2.6f, 1.6f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO), pr(2.6f, 2.4f, 0.6f, 1.6f, 0.3f, 0.06f, INDIGO),
+    )
+    /** Purple dumbbell on a steel bar: train. */
+    internal val trainPrisms = listOf(
+        pr(0f, 0.7f, 0.7f, 4.8f, 0.4f, 0.4f, STEEL),
+        pr(0.4f, 0f, 0f, 0.7f, 1.8f, 1.8f, PURPLE), pr(3.7f, 0f, 0f, 0.7f, 1.8f, 1.8f, PURPLE),
+    )
+
     val home: ImageVector by lazy { VoxelArt.icon("voxel-home", homePrisms, 24, INK) }
     val dex: ImageVector by lazy { VoxelArt.icon("voxel-dex", dexPrisms, 24, INK) }
     val calc: ImageVector by lazy { VoxelArt.icon("voxel-calc", calcPrisms, 24, INK) }
@@ -177,6 +219,13 @@ object VoxelIcons {
     val collection: ImageVector by lazy { VoxelArt.icon("voxel-collection", collectionPrisms, 24, INK) }
     val matchStats: ImageVector by lazy { VoxelArt.icon("voxel-match-stats", matchStatsPrisms, 24, INK) }
     val seasons: ImageVector by lazy { VoxelArt.icon("voxel-seasons", seasonsPrisms, 24, INK) }
+    val tracker: ImageVector by lazy { VoxelArt.icon("voxel-tracker", trackerPrisms, 24, INK) }
+    val replay: ImageVector by lazy { VoxelArt.icon("voxel-replay", replayPrisms, 24, INK) }
+    val optimizer: ImageVector by lazy { VoxelArt.icon("voxel-optimizer", optimizerPrisms, 24, INK) }
+    val vsMeta: ImageVector by lazy { VoxelArt.icon("voxel-vs-meta", vsMetaPrisms, 24, INK) }
+    val teamSheet: ImageVector by lazy { VoxelArt.icon("voxel-team-sheet", teamSheetPrisms, 24, INK) }
+    val matchLog: ImageVector by lazy { VoxelArt.icon("voxel-match-log", matchLogPrisms, 24, INK) }
+    val train: ImageVector by lazy { VoxelArt.icon("voxel-train", trainPrisms, 24, INK) }
 
     /** Prism lists by contract name (tests rasterise these). */
     internal val prisms: Map<String, List<Prism>> by lazy {
@@ -187,6 +236,8 @@ object VoxelIcons {
             "backup" to backupPrisms, "credits" to creditsPrisms, "bag" to bagPrisms, "calendar" to calendarPrisms,
             "tools" to toolsPrisms, "matchup" to matchupPrisms, "koOdds" to koOddsPrisms, "bestSix" to bestSixPrisms,
             "collection" to collectionPrisms, "matchStats" to matchStatsPrisms, "seasons" to seasonsPrisms,
+            "tracker" to trackerPrisms, "replay" to replayPrisms, "optimizer" to optimizerPrisms, "vsMeta" to vsMetaPrisms,
+            "teamSheet" to teamSheetPrisms, "matchLog" to matchLogPrisms, "train" to trainPrisms,
         )
     }
 
@@ -199,6 +250,8 @@ object VoxelIcons {
             "backup" to backup, "credits" to credits, "bag" to bag, "calendar" to calendar,
             "tools" to tools, "matchup" to matchup, "koOdds" to koOdds, "bestSix" to bestSix,
             "collection" to collection, "matchStats" to matchStats, "seasons" to seasons,
+            "tracker" to tracker, "replay" to replay, "optimizer" to optimizer, "vsMeta" to vsMeta,
+            "teamSheet" to teamSheet, "matchLog" to matchLog, "train" to train,
         )
     }
 }

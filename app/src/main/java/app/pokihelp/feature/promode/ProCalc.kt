@@ -40,7 +40,6 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
@@ -157,7 +156,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
         val cell = measurer.measure("888", t.numberDense, maxLines = 1).size.width.toFloat()
         name + with(density) { Spacing.sm.toPx() } to cell + with(density) { cellGap.toPx() }
     }
-    SectionCard("Level 50 stats", modifier, icon = VoxelIcons.tiers) {
+    SectionCard("Level 50 stats", modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val oneLine = statsRowFitsOneLine(namePx, cellPx, constraints.maxWidth.toFloat())
             val nameW = with(density) { namePx.toDp() }

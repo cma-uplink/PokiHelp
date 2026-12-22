@@ -35,7 +35,7 @@ fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modi
             VoxelIcon(VoxelIcons.regulation, null)
             Text(regulation, style = MaterialTheme.pokiType.title)
         }
-        SectionCard("Schedule", icon = VoxelIcons.calendar) {
+        SectionCard("Schedule") {
             EmptyState(BittoPose.Sleeping, "End date not announced yet", "We will show it here once it is published.")
         }
         SectionCard("Rules") {

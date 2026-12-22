@@ -16,7 +16,6 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -60,7 +59,7 @@ private const val USAGE_WAIT_MS = 3_000L
 /** Turn ideas (spec 6.4, 8.4): collapsed by default; the advisor's limits are always shown. */
 @Composable
 internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
-    SectionCard("Turn ideas", icon = VoxelIcons.tiers) {
+    SectionCard("Turn ideas") {
         HonestyNote(ADVISOR_NOTE)
         PixelButton(
             if (open) "Hide turn ideas" else "Show turn ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,

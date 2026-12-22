@@ -4,9 +4,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -92,7 +90,7 @@ internal fun AttackerCard(
     // Foul Play uses the target's Attack, so the user's own Attack and its SP are not the numbers in play.
     val targetAttack = state.move.id in TARGET_ATTACK
     SectionCard(title = null, modifier) {
-        CardLabel("ATTACKER", VoxelIcons.calc) { SideTools(state, CalcSide.ATTACKER, actions) }
+        CardLabel("ATTACKER") { SideTools(state, CalcSide.ATTACKER, actions) }
         MetaSetNote(state, CalcSide.ATTACKER)
         val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
         SpeciesRow(state.attacker, side, statLine, onPickSpecies)
@@ -121,7 +119,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     val stat = defenseStat(state.move) // Psyshock: Def
     val stats = state.defender.stats
     SectionCard(title = null, modifier) {
-        CardLabel("DEFENDER", VoxelIcons.shield) { SideTools(state, CalcSide.DEFENDER, actions) }
+        CardLabel("DEFENDER") { SideTools(state, CalcSide.DEFENDER, actions) }
         MetaSetNote(state, CalcSide.DEFENDER)
         SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
         NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
@@ -164,7 +162,7 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CardLabel(text: String, icon: ImageVector, action: (@Composable () -> Unit)? = null) {
+private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
     // FlowRow: the action drops below the title when there is no room, so the title never breaks mid-word.
     FlowRow(
         Modifier.fillMaxWidth().heightIn(min = if (action != null) 40.dp else 0.dp),
@@ -172,7 +170,6 @@ private fun CardLabel(text: String, icon: ImageVector, action: (@Composable () -
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            VoxelIcon(icon, null)
             Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, softWrap = false)
         }
         action?.invoke()

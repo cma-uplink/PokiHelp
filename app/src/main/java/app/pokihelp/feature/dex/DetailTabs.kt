@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.narrowPad
@@ -85,7 +84,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.scaledBy
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.firstFitting
 
 /** Stats tab: level-50 values with bars, base column, BST, and the SP preview card. */
@@ -95,7 +93,6 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
     val selected = state.stats.first { it.stat == state.inputs.spStat }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            VoxelIcon(VoxelIcons.meta, null)
             Text("Level 50 · Champions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("BASE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -107,7 +104,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
             Text("${state.bst}", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
         }
         SectionCard(
-            "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.tiers,
+            "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block),
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {

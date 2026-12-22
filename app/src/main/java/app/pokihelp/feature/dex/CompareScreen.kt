@@ -61,7 +61,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -119,7 +118,7 @@ fun CompareContent(data: GameData, a: Species, b: Species, onSwap: () -> Unit, o
     val speedCard: @Composable () -> Unit = { SpeedCard(speed, a, aName, b, bName) }
     val damage: @Composable () -> Unit = { DamageCard(table, a, aName, b, bName) }
     val abilities: @Composable () -> Unit = {
-        SectionCard("Abilities", icon = VoxelIcons.meta) {
+        SectionCard("Abilities") {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Abilities(data, a, aName, Modifier.weight(1f))
                 Abilities(data, b, bName, Modifier.weight(1f))
@@ -241,7 +240,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     val diffs = remember(a, b) { statDiffs(a, b) }
     val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
     val labelW = widest(diffs.map { it.stat?.short ?: "Total" }, MaterialTheme.pokiType.label) + Spacing.sm * 2
-    SectionCard("Base stats", icon = VoxelIcons.tiers) {
+    SectionCard("Base stats") {
         Column {
             diffs.forEach { d ->
                 if (d.stat == null) DashedDivider(Modifier.padding(vertical = Spacing.xs))
@@ -280,7 +279,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
 private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species, bName: String) {
     val labelStyle = MaterialTheme.pokiType.label
     val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
-    SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
+    SectionCard("Speed at level 50") {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
         // Gap between the two rows so the sprites don't touch.
@@ -366,7 +365,7 @@ private fun tone(m: Double): Tone {
 @Composable
 private fun DamageCard(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val footnote = abilityFootnote(table, aName, bName)
-    SectionCard("Damage taken", icon = VoxelIcons.types) {
+    SectionCard("Damage taken") {
         Note(matchupSummaryText(matchupSummary(table), aName, bName))
         Legend(footnote != null)
         Matrix(table, a, aName, b, bName)

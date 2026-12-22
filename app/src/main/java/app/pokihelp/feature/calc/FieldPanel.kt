@@ -4,10 +4,8 @@ import app.pokihelp.core.designsystem.Spacing
 
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import androidx.compose.ui.graphics.vector.ImageVector
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -56,7 +54,6 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
                 .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            VoxelIcon(VoxelIcons.types, null)
             // "Field  Doubles · Sun" on one line when it fits; the summary drops below as a whole when it does not.
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Field", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)

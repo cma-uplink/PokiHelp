@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -67,7 +66,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         value = actions.reverse(state.inputs, goal, hits)
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionCard("Reverse calc", icon = VoxelIcons.tiers) {
+        SectionCard("Reverse calc") {
             Column(Modifier.selectableGroup()) {
                 REVERSE_QUESTIONS.forEach { (g, h) ->
                     val q = reverseQuestion(g, h, state.attacker.species.name, state.move.name, state.defender.species.name)

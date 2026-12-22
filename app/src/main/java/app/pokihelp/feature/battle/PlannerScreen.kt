@@ -54,7 +54,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -109,9 +108,9 @@ fun PlannerContent(data: GameData, state: PlannerUiState, actions: PlannerAction
             EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.")
             return@Column
         }
-        SectionCard("Your team", icon = VoxelIcons.teams) { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
+        SectionCard("Your team") { TeamPickerRow(state.teams, state.team?.id, actions::onTeam) }
         SectionCard(
-            "Their team", icon = VoxelIcons.shield,
+            "Their team",
             trailing = if (state.opponents.any { it.speciesId != null }) {
                 { PixelButton("Clear", actions::onClearAll, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
             } else null,
@@ -206,7 +205,7 @@ private fun names(data: GameData, mine: List<TeamSlot>, slots: List<Int>) = slot
 
 @Composable
 private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
-    SectionCard("Bring these ${view.bring.size}", icon = VoxelIcons.teams) {
+    SectionCard("Bring these ${view.bring.size}") {
         view.bring.forEach { MemberRow(data, mine[it.slot], it.reasons) }
         ReasonList(view.otherReasons, max = 3)
         SubHeading("Lead with")
@@ -227,7 +226,7 @@ private fun BringCard(data: GameData, view: PlanView, mine: List<TeamSlot>) {
 @Composable
 private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, state: PlannerUiState) {
     if (plan.answers.isEmpty()) return
-    SectionCard("Against each of theirs", icon = VoxelIcons.shield) {
+    SectionCard("Against each of theirs") {
         plan.answers.forEach { a ->
             val opp = state.opponentIndex.getOrNull(a.opponent)?.let(state.opponents::getOrNull)
             val sp = opp?.speciesId?.let(data.speciesById::get) ?: return@forEach
@@ -254,7 +253,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
 @Composable
 private fun OtherOptions(data: GameData, alternatives: List<BringPlan>, mine: List<TeamSlot>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    SectionCard("Other options", icon = VoxelIcons.teams) {
+    SectionCard("Other options") {
         PixelButton(
             if (open) "Hide other options" else "Show other options", { open = !open }, Modifier.fillMaxWidth(),
             style = PixelButtonStyle.Secondary, icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown,

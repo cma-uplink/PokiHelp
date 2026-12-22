@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Spec F5: one icon per meaning, and every tool its own icon. */
@@ -31,6 +32,9 @@ class AppIconsTest {
         assertSame(VoxelIcons.calc, ProTool.CALC.icon)
         (ProTool.entries - ProTool.CALC).forEach { t -> assertFalse("${t.name} borrows a tab icon", tabs.any { it === t.icon }) }
     }
+
+    /** Spec F5: voxel at 28dp for destinations and tools. */
+    @Test fun everyToolIsAVoxel() = ProTool.entries.forEach { t -> assertTrue(t.name, VoxelIcons.all.values.any { it === t.icon }) }
 
     @Test fun lookupReadsTheRegistry() = IconMeaning.entries.forEach { assertSame(it.name, AppIcons.all.getValue(it), AppIcons[it]) }
 

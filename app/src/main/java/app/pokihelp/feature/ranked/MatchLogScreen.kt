@@ -236,7 +236,7 @@ fun MatchLogContent(
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             item(key = "head") {
-                SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
+                SectionCard("Matches", trailing = { HelpButton(LogHelp) }) {
                     Text(header, style = MaterialTheme.pokiType.numberDense)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
@@ -434,7 +434,7 @@ fun MatchEditContent(
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Result", icon = ProIcons.matchLog, trailing = { HelpButton(EditHelp) }) {
+        SectionCard("Result", trailing = { HelpButton(EditHelp) }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 MatchResult.entries.forEach { r -> PixelFilterChip(r.label, d.result == r, { onChange(d.copy(result = r)) }) }
             }

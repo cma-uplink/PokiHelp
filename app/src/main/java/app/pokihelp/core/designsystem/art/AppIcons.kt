@@ -94,16 +94,16 @@ object AppIcons {
         IconMeaning.BestSix -> VoxelIcons.bestSix
         IconMeaning.Collection -> VoxelIcons.collection
         IconMeaning.Matchup -> VoxelIcons.matchup
-        IconMeaning.Tracker -> ProIcons.tracker
-        IconMeaning.Replay -> ProIcons.replay
-        IconMeaning.Optimizer -> ProIcons.optimize
-        IconMeaning.VsMeta -> ProIcons.target
+        IconMeaning.Tracker -> VoxelIcons.tracker
+        IconMeaning.Replay -> VoxelIcons.replay
+        IconMeaning.Optimizer -> VoxelIcons.optimizer
+        IconMeaning.VsMeta -> VoxelIcons.vsMeta
         IconMeaning.KoOdds -> VoxelIcons.koOdds
-        IconMeaning.TeamSheet -> ProIcons.sheet
-        IconMeaning.MatchLog -> ProIcons.matchLog
+        IconMeaning.TeamSheet -> VoxelIcons.teamSheet
+        IconMeaning.MatchLog -> VoxelIcons.matchLog
         IconMeaning.MatchStats -> VoxelIcons.matchStats
         IconMeaning.Seasons -> VoxelIcons.seasons
-        IconMeaning.Train -> ProIcons.drill
+        IconMeaning.Train -> VoxelIcons.train
         IconMeaning.Appearance -> VoxelIcons.theme
         IconMeaning.GameData -> VoxelIcons.data
         IconMeaning.App -> VoxelIcons.app

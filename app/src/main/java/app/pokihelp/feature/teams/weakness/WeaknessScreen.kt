@@ -51,7 +51,6 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -129,17 +128,17 @@ internal fun WeaknessContent(
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         TypeChips(s.chips, type, onType)
-        SectionCard("Your team", icon = VoxelIcons.teams) {
+        SectionCard("Your team") {
             s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
         }
-        SectionCard("Threats that use $type", icon = VoxelIcons.shield, trailing = { SampleTag() }) {
+        SectionCard("Threats that use $type", trailing = { SampleTag() }) {
             when {
                 !s.hasMeta -> Body("No sample teams to check.")
                 s.detail.threats.isEmpty() -> Body("No sample threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
         }
-        SectionCard("How to fix", icon = VoxelIcons.types) { Fixes(data, s, onFix, onOpenPokemon) }
+        SectionCard("How to fix") { Fixes(data, s, onFix, onOpenPokemon) }
         PixelButton("Browse all Pokémon that resist $type", onBrowse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search)
     }
 }

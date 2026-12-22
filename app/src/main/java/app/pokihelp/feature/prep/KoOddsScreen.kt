@@ -36,7 +36,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -185,7 +184,7 @@ fun KoOddsScreen(data: GameData) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding(), vertical = Rhythm.block),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Target", icon = VoxelIcons.calc) {
+        SectionCard("Target") {
             SetHeader(data, defender, "From the calc", onChange = { picking = "defender" })
         }
         TurnCard(data, "Turn 1", hits1, onMove = { moveFor = "t1:$it" }, onRemove = { i -> st.turn1 = st.turn1.filterIndexed { j, _ -> j != i } }, onAdd = { picking = "t1" })
