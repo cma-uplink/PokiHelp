@@ -24,6 +24,7 @@ class SharedPiecesTest {
         assertFalse(sourceTextIsBody(warn = false, open = false))
         assertTrue(sourceTextIsBody(warn = true, open = false))
         assertTrue(sourceTextIsBody(warn = false, open = true))
+        assertFalse(sourceTextIsBody(warn = false, open = true, live = true))
     }
 
     @Test fun regulationCompareIgnoresCaseAndMissingValues() {

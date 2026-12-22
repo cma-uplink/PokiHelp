@@ -11,6 +11,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.data.meta.Share
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,8 +94,8 @@ class LiveUsageScreensTest {
     }
 
     @Test fun liveHeaderShowsTheVerbatimCredit() {
-        assertEquals(sourceLabel(true, dateText("2026-12-22")), liveHeaderText("2026-12-22"))
-        assertEquals("Battle data provided by Pokémon Champions Battle Data · updated 22 Dec 2026", liveHeaderText("2026-12-22"))
+        assertEquals(LiveSourceLines("Battle data provided by Pokémon Champions Battle Data", "Doubles · updated 22 Dec 2026"), liveHeaderLines("2026-12-22", doubles = true))
+        assertEquals("Singles · updated 22 Dec 2026", liveHeaderLines("2026-12-22", doubles = false).detail)
         // No short form: the Meta tab's closed header is the credit itself, wrapped.
         assertFalse("liveSourceShorts" in src("feature/meta/MetaLogic.kt") || "liveSourceShorts" in src("feature/meta/MetaScreen.kt"))
     }
@@ -116,11 +117,21 @@ class LiveUsageScreensTest {
         return count
     }
 
-    @Test fun liveCreditFitsTwoLinesOnASmallPhone() {
-        val credit = liveHeaderText("2026-12-22")
-        assertTrue(lines(credit, 328f, 1.3f) <= 2) // 360dp phone less the 16dp screen padding each side, text at 1.3x
-        assertTrue(lines(credit, 328f, 1f) <= 2)
-        assertTrue(lines(credit, 379f, 1.3f) <= 2) // 411dp phone
+    @Test fun formatNameComesFromLiveAndSmogonIds() {
+        assertEquals("Doubles", formatNameOfId("championsbattledata-doubles"))
+        assertEquals("Singles", formatNameOfId("championsbattledata-singles"))
+        assertEquals("Doubles", formatNameOfId("gen9championsvgc2026regmc"))
+        assertEquals("Singles", formatNameOfId("gen9championsbssregmc"))
+        assertNull(formatNameOfId("something-else"))
+    }
+
+    @Test fun liveCreditAndDateFitASmallPhone() {
+        val l = liveHeaderLines("2026-12-22", doubles = true)
+        // 360dp phone less the 16dp screen padding each side and the 24dp glyph and gap = 304dp; 411dp gives 355dp; text at 1.3x
+        assertTrue(lines(l.credit, 304f, 1.3f) <= 2)
+        assertTrue(lines(l.credit, 304f, 1f) <= 2)
+        assertEquals(1, lines(l.detail, 304f, 1.3f))
+        assertTrue(lines(l.credit, 355f, 1.3f) <= 2)
     }
 
     @Test fun movingTabsWithLiveRanksOnlySaysTheMonthlyNumbersAreMissing() {

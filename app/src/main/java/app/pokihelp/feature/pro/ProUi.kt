@@ -33,6 +33,7 @@ import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.designsystem.components.DeltaText
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.pokiColors
@@ -101,12 +102,13 @@ fun sourceNote(source: String): String? {
 @Composable
 fun SourceLine(
     label: String, source: String, url: String?, modifier: Modifier = Modifier, dataRegulation: String? = null, selectedRegulation: String? = null,
+    format: String? = LocalFormatName.current,
 ) {
     if (label == SAMPLE_LABEL) { // spec 8.0: the tag instead of the source
         SampleTag(modifier, label = SAMPLE_LABEL) // sample usage, even when the meta teams are real
         return
     }
-    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label)
+    DataSourceLine(source, dataRegulation, selectedRegulation, modifier, url, collapsed = shortSource(source), details = listOfNotNull(sourceNote(source)), label = label, format = format)
 }
 
 /** A turn idea's risk as icon + word: Low (check, good), Medium (minus, warn), High (warn, bad). */

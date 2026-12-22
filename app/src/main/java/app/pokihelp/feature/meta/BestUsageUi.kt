@@ -12,6 +12,8 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.MetaRepository
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.usageSourceText
@@ -45,7 +47,20 @@ fun bestShortSource(b: BestUsage): String? = when {
 @Composable
 fun BestSourceLine(b: BestUsage, modifier: Modifier = Modifier, selectedRegulation: String? = null) {
     val text = bestSourceText(b) ?: return
-    SourceLine(b.label.orEmpty(), text, b.url, modifier, dataRegulation = if (b.live) null else b.format?.regulation, selectedRegulation = selectedRegulation)
+    SourceLine(
+        b.label.orEmpty(), text, b.url, modifier, dataRegulation = if (b.live) null else b.format?.regulation, selectedRegulation = selectedRegulation,
+        format = formatNameOf(b.format) ?: LocalFormatName.current,
+    )
+}
+
+/** [formatNameOfId] for a usage format; null for none. */
+internal fun formatNameOf(f: UsageFormat?): String? = f?.let { formatNameOfId(it.format) }
+
+/** "Doubles" or "Singles" from a format id (Smogon "…vgc…" / "…bss…", live "championsbattledata-doubles" / "-singles"); null when it says neither. */
+internal fun formatNameOfId(id: String): String? = when {
+    "singles" in id || "bss" in id -> "Singles"
+    "doubles" in id || "vgc" in id -> "Doubles"
+    else -> null
 }
 
 /**

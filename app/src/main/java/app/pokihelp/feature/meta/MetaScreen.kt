@@ -50,8 +50,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
-import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.TOP_THREATS
@@ -186,12 +184,12 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
 
 /** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
 @Composable
-private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) = LiveRanksHeader(live.updated, checking, onCheck)
+private fun LiveHeader(live: LiveUsage, doubles: Boolean, checking: Boolean, onCheck: () -> Unit) = LiveRanksHeader(live.updated, doubles, checking, onCheck)
 
 /** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
 @Composable
-internal fun LiveRanksHeader(updated: String, checking: Boolean, onCheck: () -> Unit) =
-    LiveSourceHeader(liveHeaderText(updated), BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL, listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
+internal fun LiveRanksHeader(updated: String, doubles: Boolean, checking: Boolean, onCheck: () -> Unit) =
+    LiveSourceHeader(liveHeaderLines(updated, doubles), listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
 
 /** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
 enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
@@ -232,7 +230,7 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
     val shown = remember(rows, query) { filterRows(rows, query) }
     val top = rows.firstOrNull()?.mon?.usage ?: 0.0
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        item(key = "header") { s.live?.let { LiveHeader(it, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
+        item(key = "header") { s.live?.let { LiveHeader(it, s.doubles, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
         item(key = "search") {
             PixelSearchBar(query, { query = it }, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
         }
@@ -248,7 +246,7 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
 
 @Composable
 private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
-    s.liveMovers?.let { return LiveMoversTab(it, list, rowPlan, checking, onCheck, onOpen) }
+    s.liveMovers?.let { return LiveMoversTab(it, s.doubles, list, rowPlan, checking, onCheck, onOpen) }
     val f = s.format!!
     val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
     val m = s.movers
@@ -267,10 +265,10 @@ private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, 
 
 /** Movers from live ranks alone: places moved on the ladder since a snapshot at least 7 days old, never Smogon's months. */
 @Composable
-private fun LiveMoversTab(m: LiveMoverState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+private fun LiveMoversTab(m: LiveMoverState, doubles: Boolean, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
     val sections = m.sections
     MetaList(list) {
-        item(key = "header") { LiveRanksHeader(m.updated, checking, onCheck) }
+        item(key = "header") { LiveRanksHeader(m.updated, doubles, checking, onCheck) }
         item(key = "compare") { Body(liveCompareText(m.since), Capped) }
         if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
         else {
