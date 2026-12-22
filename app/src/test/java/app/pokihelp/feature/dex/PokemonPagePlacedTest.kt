@@ -3,6 +3,7 @@ package app.pokihelp.feature.dex
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PokemonPagePlacedTest {
@@ -41,4 +42,10 @@ class PokemonPagePlacedTest {
     }
 
     @Test fun theHeaderIsAFlatTint() = assertFalse(sources.any { "heroBands(" in it })
+
+    /** The collapsed overlay draws its own tab row over the list's: the list's hides from TalkBack meanwhile. */
+    @Test fun talkBackFindsOneTabRowWhileCollapsed() {
+        val screen = File("src/main/java/app/pokihelp/feature/dex/DetailScreen.kt").readText()
+        assertTrue(Regex("""item \{ Box\(if \(collapsed\) Modifier\.clearAndSetSemantics \{\} else Modifier\) \{ SideInsets \{ DetailTabRow\(""").containsMatchIn(screen))
+    }
 }

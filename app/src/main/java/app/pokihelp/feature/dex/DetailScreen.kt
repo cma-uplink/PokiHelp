@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -170,7 +171,8 @@ fun DetailContent(
     Box(modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), state = listState) {
         item { HeroHeader(state, actions, onBack, onOpenInCalc, onCompare, onMessage, Modifier.onSizeChanged { heroPx = it.height }) { viewer = true } }
-        item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
+        // While the overlay's tabs show, these sit under them: TalkBack must find one tab row, not two.
+        item { Box(if (collapsed) Modifier.clearAndSetSemantics {} else Modifier) { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } } }
         when (state.inputs.tab) {
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
