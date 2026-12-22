@@ -117,6 +117,6 @@ private fun HitLine(who: String, user: String?, h: Hit?, hp: Int, other: Hit?, n
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(who, Modifier.width(widestDp(WHO, t.body).dp), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
         Text(listOfNotNull(user, h?.move?.name ?: none, h?.let { hitNote(it, hp, other) }).joinToString(", "), Modifier.weight(1f), style = t.body)
-        if (h != null) Text(wholeRange(h), style = t.table14, softWrap = false)
+        if (h != null) Text(wholeRange(h), style = t.numberDense, softWrap = false)
     }
 }

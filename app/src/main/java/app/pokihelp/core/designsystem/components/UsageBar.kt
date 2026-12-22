@@ -28,7 +28,7 @@ fun UsageBar(label: String, percent: Double, modifier: Modifier = Modifier, colo
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Text(label, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
-            Text(formatPercent(percent), style = MaterialTheme.pokiType.number22)
+            Text(formatPercent(percent), style = MaterialTheme.pokiType.numberDense)
         }
         Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val f = (percent / 100.0).toFloat()

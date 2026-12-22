@@ -191,7 +191,7 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(r.speed.toString(), style = t.number22, color = fg, maxLines = 1, softWrap = false)
+            Text(r.speed.toString(), style = t.numberDense, color = fg, maxLines = 1, softWrap = false)
             if (r.tiedWith.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(PixelIcons.compare, null, tint = fg)
                 Text("Tie", style = t.body, color = fg, maxLines = 1, softWrap = false)

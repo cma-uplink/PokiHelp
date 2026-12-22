@@ -567,7 +567,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
         ) {
             ItemTile(item.id, megaTypes[item.id])
             Text(item.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-            Text(shareText(p), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.End)
+            Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
         }
         DashedDivider()
     }
@@ -593,7 +593,7 @@ private fun SpSheet(data: GameData, sp: Stats, onChange: (Stats) -> Unit, onDism
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Stat Points", style = MaterialTheme.pokiType.title)
-                Text("${draft.total} of ${data.rules.maxSpTotal} SP", style = MaterialTheme.pokiType.table14)
+                Text("${draft.total} of ${data.rules.maxSpTotal} SP", style = MaterialTheme.pokiType.numberDense)
             }
             Stat.entries.forEach { stat ->
                 SpSlider(stat.short, draft[stat], { draft = withSp(draft, stat, it, data.rules.maxSpPerStat, data.rules.maxSpTotal) }, max = data.rules.maxSpPerStat)

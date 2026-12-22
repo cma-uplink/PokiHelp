@@ -123,7 +123,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     PixelIcon(PixelIcons.bolt, null)
                     Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
                 }
-                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+                Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
             }
             HpRollBar(r, state.sitrus)
             RollsList(rollGroups(r))
@@ -154,7 +154,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
     val cellGap = Spacing.xs
     val (namePx, cellPx) = remember(rows.map { it.first }, t, measurer, density) {
         val name = rows.maxOf { measurer.measure(it.first, t.body, maxLines = 1).size.width }.toFloat()
-        val cell = measurer.measure("888", t.table14, maxLines = 1).size.width.toFloat()
+        val cell = measurer.measure("888", t.numberDense, maxLines = 1).size.width.toFloat()
         name + with(density) { Spacing.sm.toPx() } to cell + with(density) { cellGap.toPx() }
     }
     SectionCard("Level 50 stats", modifier, icon = VoxelIcons.tiers) {
@@ -175,7 +175,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             if (oneLine) Text(name, Modifier.width(nameW), style = t.body)
                             Stat.entries.forEach { s ->
-                                Cell(stats[s].toString(), t.table14.copy(fontWeight = if (s in used) FontWeight.SemiBold else FontWeight.Normal))
+                                Cell(stats[s].toString(), t.numberDense.copy(fontWeight = if (s in used) FontWeight.SemiBold else FontWeight.Normal))
                             }
                         }
                     }
@@ -210,7 +210,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
                         Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                         Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     }
-                    Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
+                    Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                 }
             }
         }

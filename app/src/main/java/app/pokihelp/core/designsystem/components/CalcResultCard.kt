@@ -85,8 +85,8 @@ fun CalcResultCard(
             Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onSurface)
             KoVerdictBadge(badge, kind, hits = hits)
         }
-        Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.number44, color = c.onSurface)
-        Text(rollsLine, style = t.table14, color = c.onSurface)
+        Text(percent, Modifier.semantics { contentDescription = percentDescription }, style = t.numberHero, color = c.onSurface)
+        Text(rollsLine, style = t.numberDense, color = c.onSurface)
         HpBar(hpLeft, rollEnd, sitrusTick, hpDescription)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             LegendSwatch(HpBarColors.HpLeft, "HP left")

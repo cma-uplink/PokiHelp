@@ -89,7 +89,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         if (score != null) SectionCard("Team grade") {
             fun points(x: Double) = x.roundToInt()
             val line = "Score ${points(score.before.total)} → ${points(score.after.total)}"
-            Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.number22)
+            Text(line, Modifier.clearAndSetSemantics { contentDescription = spokenArrows(line) }, style = MaterialTheme.pokiType.numberDense)
             if (score.before.grade != null || score.after.grade != null) {
                 val (was, now) = score.before.grade?.label to score.after.grade?.label
                 // A grade needs six Pokémon, so one side can have none.

@@ -215,7 +215,7 @@ private fun Mark(on: Boolean) =
 
 @Composable
 private fun Num(value: Int, width: Dp, higher: Boolean, align: TextAlign) = Text(
-    "$value", Modifier.width(width), style = MaterialTheme.pokiType.table14, textAlign = align, maxLines = 1,
+    "$value", Modifier.width(width), style = MaterialTheme.pokiType.numberDense, textAlign = align, maxLines = 1,
     color = if (higher) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
     fontWeight = if (higher) FontWeight.SemiBold else FontWeight.Normal,
 )
@@ -239,7 +239,7 @@ private fun Note(text: String) =
 @Composable
 private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     val diffs = remember(a, b) { statDiffs(a, b) }
-    val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
+    val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
     val labelW = widest(diffs.map { it.stat?.short ?: "Total" }, MaterialTheme.pokiType.label) + Spacing.sm * 2
     SectionCard("Base stats", icon = VoxelIcons.tiers) {
         Column {
@@ -279,7 +279,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
 @Composable
 private fun SpeedCard(speed: SpeedCompare, a: Species, aName: String, b: Species, bName: String) {
     val labelStyle = MaterialTheme.pokiType.label
-    val numW = widest(listOf("000"), MaterialTheme.pokiType.table14) + 1.dp
+    val numW = widest(listOf("000"), MaterialTheme.pokiType.numberDense) + 1.dp
     SectionCard("Speed at level 50", icon = VoxelIcons.tiers) {
         Text(speedSummaryText(speed.summary, aName, bName), style = MaterialTheme.typography.bodyMedium)
         val spoken = speed.lines.joinToString(" ") { "${speedLabel(it.label)}: $aName ${it.a}, $bName ${it.b}, ${speedLineVerdict(it, aName, bName)}." }
@@ -425,8 +425,8 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
     val text = matchupWord(m).first + if (ability) "*" else ""
     if (m == 1.0) {
         Box(modifier.heightIn(min = ROW), contentAlignment = Alignment.Center) {
-            if (ability) PixelNumber(text, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.pokiType.table14)
-            else Text("—", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (ability) PixelNumber(text, MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.pokiType.numberDense)
+            else Text("—", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -436,7 +436,7 @@ private fun Cell(m: Double, ability: Boolean, modifier: Modifier) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(t.icon, null, tint = t.ink)
-        PixelNumber(text, t.ink, style = MaterialTheme.pokiType.table14)
+        PixelNumber(text, t.ink, style = MaterialTheme.pokiType.numberDense)
     }
 }
 

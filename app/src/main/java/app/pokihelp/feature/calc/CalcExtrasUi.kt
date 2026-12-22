@@ -301,7 +301,7 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(line.range, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, softWrap = false)
+                Text(line.range, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                 KoVerdictBadge(line.badge, line.kind, compact = true, hits = line.hits)
             }
         }
@@ -360,6 +360,6 @@ private fun SpeedEntryRow(e: MetaSpeedEntry) =
         SpriteSlot(e.spriteId, e.type, 32.dp, contentDescription = null)
         Text(breakAfterHyphen(e.name), Modifier.weight(1f).realName(e.name), style = MaterialTheme.pokiType.body)
         // Right-aligned to a fixed least width, so Speed and usage stay in their columns whatever the digits.
-        Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
-        Text(String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
+        Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
+        Text(String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
     }

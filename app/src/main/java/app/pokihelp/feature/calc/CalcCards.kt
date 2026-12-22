@@ -200,8 +200,8 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         }
         // weight(1f): on one line the stats sit at the row end; when wrapped they fill the line and stay end-aligned.
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(statLine, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+            Text(spSummary(side.sp), Modifier.semantics { contentDescription = spSpoken(side.sp) }, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(statLine, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -221,7 +221,7 @@ private fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit) {
             TypeChipFlow(Modifier.weight(1f).padding(vertical = Spacing.xs), gap = Spacing.sm, lineGap = 2.dp) {
                 Text(move.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                 TypeChip(move.type, size = ChipSize.Sm)
-                Text(moveLine(move, doubles = doubles), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(moveLine(move, doubles = doubles), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(PixelIcons.chevronDown, "Change move")
         }
@@ -246,7 +246,7 @@ internal fun Stepper(label: String, value: Int, onDelta: (Int) -> Unit, range: I
             PixelIconButton(PixelIcons.minus, "Lower $label", { onDelta(-1) }, enabled = value > range.first)
             Text(
                 shown, Modifier.widthIn(min = 32.dp).clearAndSetSemantics {},
-                textAlign = TextAlign.Center, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
             )
             PixelIconButton(PixelIcons.plus, "Raise $label", { onDelta(1) }, enabled = value < range.last)
         }
@@ -299,7 +299,7 @@ internal fun ExpandRow(title: String, open: Boolean, onToggle: () -> Unit, what:
         // FlowRow: the trailing text drops under the title when there is no room, never breaking a word.
         FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
-            if (trailing != null) Text(trailing, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (trailing != null) Text(trailing, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
     }
@@ -381,6 +381,6 @@ private fun HpSlider(percent: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("HP", Modifier.widthIn(min = 52.dp), style = MaterialTheme.typography.bodyMedium)
         PixelSlider(percent, { onChange(it.coerceAtLeast(1)) }, 100, "Current HP", "$percent%", Modifier.weight(1f), height = COMPACT_SLIDER)
-        Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+        Text("$percent%", Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}, textAlign = TextAlign.End, style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
     }
 }

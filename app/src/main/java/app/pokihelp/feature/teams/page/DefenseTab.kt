@@ -103,7 +103,7 @@ private fun CountCells(tile: DefenseTile) = Row(Modifier.fillMaxWidth(), horizon
             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (n > 0) PixelIcon(side.icon, null, size = 12.dp)
-            Text("$n", style = MaterialTheme.pokiType.table14, color = fg, maxLines = 1, softWrap = false)
+            Text("$n", style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false)
         }
     }
 }

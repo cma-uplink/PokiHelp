@@ -43,7 +43,7 @@ class TrackerLayoutTest {
         fun body(t: String) = Fonts.width(Fonts.inter, t, type.body.fontSize.value, scale)
         /** Inter 600; AWT only draws the font's regular weight, so 6% is added (SemiBold is about 5% wider). */
         fun title(t: String) = Fonts.width(Fonts.inter, t, type.cardTitle.fontSize.value, scale) * 1.06f
-        fun mono(t: String) = Fonts.width(Fonts.mono, t, type.table14.fontSize.value, scale)
+        fun mono(t: String) = Fonts.width(Fonts.mono, t, type.numberDense.fontSize.value, scale)
         /** Pixel font: chrome, so it stops growing at 1.15; letter spacing 0.01em. */
         fun pixel(t: String, sp: Float) = (Fonts.width(Fonts.pixel, t, sp, 1f) + t.length * sp * 0.01f) * scale * chromeTextScale(scale)
 

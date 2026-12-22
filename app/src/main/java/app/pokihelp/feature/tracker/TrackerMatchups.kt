@@ -96,7 +96,7 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
     val ms = live?.matchups?.takeIf { !error }?.sortedWith(compareBy({ it.mine }, { it.theirs })).orEmpty()
     val hits = ms.flatMap { listOfNotNull(it.myBest, it.theirBest) }
     // Every cell gets the widths of the widest one, so ranges, badges and hits line up.
-    val range = widestDp(hits.map { damageText(it) }, t.table14)
+    val range = widestDp(hits.map { damageText(it) }, t.numberDense)
     val result = hits.maxOfOrNull { outcomeWidth(it, icon = true) } ?: 0f
     val inner = (width - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value
     val column = tableColumn(inner)
@@ -216,8 +216,8 @@ private fun MatchupCell(data: GameData, live: LiveState, mu: LiveMatchup, stale:
     fun Hit(who: String, h: LiveHit?) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(buildAnnotatedString { withStyle(SpanStyle(color = dim)) { append("$who ") }; append(if (h == null) "no known hit" else moveName(data, h.moveId)) }, style = t.body)
         if (h == null) return@Column
-        val rangeDp = widestDp(listOf(damageText(h)), t.table14)
-        val range: @Composable () -> Unit = { Text(damageText(h), Modifier.widthIn(min = rangeWidth), style = t.table14, softWrap = false) }
+        val rangeDp = widestDp(listOf(damageText(h)), t.numberDense)
+        val range: @Composable () -> Unit = { Text(damageText(h), Modifier.widthIn(min = rangeWidth), style = t.numberDense, softWrap = false) }
         // An outcome that doesn't fit after its own range goes under it (360dp).
         if (rangeDp + CELL_GAP.value + outcomeWidth(h, icon = false) <= width.value) Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.Top) {
             range(); Outcome(h, who == "You", width - maxOf(rangeDp.dp, rangeWidth) - CELL_GAP)
@@ -267,7 +267,7 @@ private fun TableRow(data: GameData, live: LiveState, mu: LiveMatchup, stale: Bo
             listOf(mu.myBest to true, mu.theirBest to false).forEach { (h, mine) ->
                 Column(Modifier.weight(1f)) {
                     if (h == null) Text("No hit", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else { Text(damageText(h), style = t.table14, softWrap = false); Outcome(h, mine, column) }
+                    else { Text(damageText(h), style = t.numberDense, softWrap = false); Outcome(h, mine, column) }
                 }
             }
         }

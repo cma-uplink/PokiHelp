@@ -237,7 +237,7 @@ fun MatchLogContent(
         ) {
             item(key = "head") {
                 SectionCard("Matches", icon = ProIcons.matchLog, trailing = { HelpButton(LogHelp) }) {
-                    Text(header, style = MaterialTheme.pokiType.table14)
+                    Text(header, style = MaterialTheme.pokiType.numberDense)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
                     if (state.error) StartFreshButton("match log", "your logged matches", onStartFresh)
@@ -292,10 +292,10 @@ private fun MatchRow(data: GameData, m: MatchRecord, time: String, onClick: () -
     val c = MaterialTheme.colorScheme
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         ResultTag(m.result)
-        Text(time, Modifier.weight(1f), style = t.table14)
+        Text(time, Modifier.weight(1f), style = t.numberDense)
         m.rating?.let {
             val rating = String.format(Locale.US, "%,d", it)
-            Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.table14, color = c.onSurfaceVariant)
+            Text(rating, Modifier.semantics { contentDescription = "Rating $rating" }, style = t.numberDense, color = c.onSurfaceVariant)
         }
     }
     Text(breakAfterHyphen(matchTeamLine(m)), style = t.body, maxLines = 2, overflow = TextOverflow.Ellipsis)

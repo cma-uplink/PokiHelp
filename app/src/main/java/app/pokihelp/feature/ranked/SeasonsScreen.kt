@@ -223,7 +223,7 @@ fun SeasonsContent(
             }
         }) {
             val inSeason = seasonMatches(current, matches, zone)
-            Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.table14)
+            Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.numberDense)
             if (current.goals.isEmpty()) Text("No goals yet. Add one to track it here.", style = t.body, color = c.onSurfaceVariant)
             current.goals.forEach { g ->
                 val p = goalProgress(g, current, inSeason)
@@ -269,7 +269,7 @@ fun SeasonsContent(
                     Text(o.name, style = t.body)
                     Text(
                         "${daysLeftText(o, today)} · ${headerText(winLoss(inSeason))}" + if (o.goals.isNotEmpty()) " · $done of ${o.goals.size} goals done" else "",
-                        style = t.table14, color = c.onSurfaceVariant,
+                        style = t.numberDense, color = c.onSurfaceVariant,
                     )
                 }
             }

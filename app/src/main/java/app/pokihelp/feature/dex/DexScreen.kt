@@ -449,7 +449,7 @@ internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Uni
             Text(
                 "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",
                 Modifier.semantics { contentDescription = "Power ${if (m.power > 0) m.power else "none"}, accuracy ${m.accuracy ?: "never misses"}, ${m.pp} PP" },
-                style = MaterialTheme.pokiType.table14,
+                style = MaterialTheme.pokiType.numberDense,
             )
         }
         Text(m.desc.ifBlank { "No additional effect." }, style = MaterialTheme.pokiType.body)

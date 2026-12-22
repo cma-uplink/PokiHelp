@@ -135,7 +135,7 @@ fun MatchStatsContent(
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })
                 }
                 if (chips.size > 1 || team != null) MatchTeamRow(chips, team, onTeam)
-                Text(overall, style = t.table14)
+                Text(overall, style = t.numberDense)
             }
             if (shown.isEmpty()) {
                 EmptyState(BittoPose.NoTeams, "No matches yet", "Log a match after you play, or use the battle tracker.")
@@ -196,8 +196,8 @@ private fun StatLine(
         }
         val (rate, score) = rateText(r.wl).let { it.substringBefore(" (") to it.substringAfter(" (", "").removeSuffix(")") }
         Column(horizontalAlignment = Alignment.End) {
-            Text(rate, style = t.table14)
-            if (score.isNotEmpty()) Text(score, style = t.table14, color = c.onSurfaceVariant)
+            Text(rate, style = t.numberDense)
+            if (score.isNotEmpty()) Text(score, style = t.numberDense, color = c.onSurfaceVariant)
         }
     }
 }

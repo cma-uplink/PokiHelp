@@ -173,12 +173,12 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
                 Text(breakAfterHyphen(row.threat.label), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // The same two columns on every card: what hits and how it ends at the left, the numbers and Speed at the right.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(move ?: "No damaging move", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = if (move == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
-                if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.table14)
+                if (cell != null) Text(formatRange(cell.minPercent, cell.maxPercent), style = MaterialTheme.pokiType.numberDense)
             }
             BoxWithConstraints { Row(verticalAlignment = Alignment.CenterVertically) {
                 if (cell != null) KoVerdictBadge(cell.badge, cell.kind, compact = true, hits = cell.ko?.hits)
@@ -195,7 +195,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                 if (roomy) StatusTag(speed, icon, tone)
                 else Column(horizontalAlignment = Alignment.End) {
                     StatusTag(speed.substringBeforeLast(' '), icon, tone)
-                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.table14)
+                    Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.numberDense)
                 }
             } }
         }

@@ -288,7 +288,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                     if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(dexNumber(s.num), style = MaterialTheme.pokiType.table14, color = c.onTint.copy(alpha = 0.8f))
+                    Text(dexNumber(s.num), style = MaterialTheme.pokiType.numberDense, color = c.onTint.copy(alpha = 0.8f))
                     if (!below) {
                         HeroName(state.name, style, Modifier.sharedPokemon("name-${state.inputs.openedId}", text = true), c.onTint)
                         HeroTags(state, actions, c)

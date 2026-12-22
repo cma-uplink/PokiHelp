@@ -229,12 +229,12 @@ private fun Attack(l: DamageLine) {
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = attackSpoken(l) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(l.hit.move.name, Modifier.weight(1f), style = t.body)
-            if (hits) Text(formatRange(d.minPercent, d.maxPercent), style = t.table14, softWrap = false)
+            if (hits) Text(formatRange(d.minPercent, d.maxPercent), style = t.numberDense, softWrap = false)
         }
         if (hits) hpSegments(d).let { HpBar(it.safe.toFloat(), it.rollEnd.toFloat(), sitrusTick = false, "HP left: ${hpLeftText(d)}") }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Text(lineNotes(l).joinToString(", "), Modifier.weight(1f), style = t.body, color = dim)
-            if (hits) Text(hitsText(l.fewest, l.most), style = t.table14, softWrap = false)
+            if (hits) Text(hitsText(l.fewest, l.most), style = t.numberDense, softWrap = false)
         }
         l.hurt?.let { h ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Top) {

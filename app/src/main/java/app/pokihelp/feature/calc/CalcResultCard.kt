@@ -143,7 +143,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                         .semantics { stateDescription = if (showRolls) "Expanded" else "Collapsed" },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
-                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.table14, color = c.onSurface)
+                    Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, color = c.onSurface)
                     PixelIcon(if (showRolls) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
                 }
             }
@@ -230,7 +230,7 @@ internal fun RollsList(groups: List<RollGroup>) {
             g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
             // Each roll is its own item, so a line break can only fall between whole numbers.
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.table14, softWrap = false) }
+                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.numberDense, softWrap = false) }
             }
         }
     }
@@ -258,7 +258,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
                         Text(o.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             formatRange(o.minPercent, o.maxPercent), maxLines = 1, softWrap = false,
-                            style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
                         )
                         Text(o.verdict, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                     }

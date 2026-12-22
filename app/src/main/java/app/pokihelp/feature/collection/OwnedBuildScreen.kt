@@ -121,7 +121,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         PixelCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 PixelText("Stat Points")
-                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.table14)
+                Text("${slot.sp.total} of ${data.rules.maxSpTotal} SP", style = t.numberDense)
             }
             // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
             Column { Stat.entries.forEach { stat -> SpSlider(stat.short, slot.sp[stat], { vm.onSp(stat, it) }, max = data.rules.maxSpPerStat, height = 40.dp) } }

@@ -104,7 +104,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Base stat total", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text("${state.bst}", style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold)
+            Text("${state.bst}", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold)
         }
         SectionCard(
             "Stat Points (SP)", Modifier.padding(top = Rhythm.section - Rhythm.block), icon = VoxelIcons.tiers,
@@ -113,7 +113,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
                     IconButton({ info = !info }, shape = PixelShapes.c4) {
                         PixelIcon(PixelIcons.info, if (info) "Hide what SP means" else "What are Stat Points?", size = Dense.glyphButton)
                     }
-                    Text(spHeader(selected), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium)
+                    Text(spHeader(selected), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
                 }
             },
         ) {
@@ -151,11 +151,11 @@ private fun StatLine(row: StatRow) {
     ) {
         Text(row.stat.short, Modifier.widthIn(min = 36.dp), style = MaterialTheme.typography.bodyMedium)
         Text(
-            "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.Medium,
+            "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
         StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = MaterialTheme.scales.statBand(row.base))
-        Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
+        Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }
 

@@ -470,11 +470,11 @@ private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (In
                     focused = it.isFocused
                 }
                 .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
-            textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
+            textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         )
-        Text(unit, style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        Text(unit, style = MaterialTheme.pokiType.numberDense, color = c.onSurfaceVariant)
     }
 }
 
@@ -498,7 +498,7 @@ private fun StageStepper(label: String, value: Int, who: String, onStep: (Int) -
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("$label stage", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         PixelIconButton(PixelIcons.minus, "$who $label stage down", { onStep(-1) }, enabled = value > -6)
-        Text(signed(value), Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.table14, textAlign = TextAlign.Center)
+        Text(signed(value), Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.Center)
         PixelIconButton(PixelIcons.plus, "$who $label stage up", { onStep(1) }, enabled = value < 6)
     }
 }

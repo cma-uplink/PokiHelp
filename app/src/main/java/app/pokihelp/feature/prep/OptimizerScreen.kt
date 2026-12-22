@@ -209,7 +209,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             if (plans.isEmpty()) HonestyNote("No spread meets every Must goal. Turn off Must on a goal, or remove one.")
             plans.forEachIndexed { i, plan ->
                 SectionCard(planTitle(plan, i)) {
-                    Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.table14)
+                    Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.numberDense)
                     plan.results.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
                             if (r.met) StatusTag("Met", PixelIcons.check, StatusTone.GOOD) else StatusTag("Missed", PixelIcons.warn, StatusTone.BAD)

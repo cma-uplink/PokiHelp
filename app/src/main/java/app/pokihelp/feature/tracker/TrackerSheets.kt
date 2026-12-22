@@ -109,7 +109,7 @@ private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> 
     ) {
         picture?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
-        note?.let { Text(it, style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        note?.let { Text(it, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

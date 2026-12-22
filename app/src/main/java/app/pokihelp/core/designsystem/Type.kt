@@ -67,11 +67,6 @@ data class PokiTypography(
             caption = inter(500, 12, 16),
         )
     }
-
-    // Old names, until the call-site rename commit removes them.
-    val number22: TextStyle get() = numberDense
-    val number44: TextStyle get() = numberHero
-    val table14: TextStyle get() = numberDense
 }
 
 /** [PokiTypography.label]'s size at font 1.0. Label step-down lists are written in sp and divide by this. */

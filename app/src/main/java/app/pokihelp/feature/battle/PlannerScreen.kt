@@ -263,7 +263,7 @@ private fun OtherOptions(data: GameData, alternatives: List<BringPlan>, mine: Li
         if (open) alternatives.forEach { alt ->
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(bringLine(data, alt, mine), style = MaterialTheme.pokiType.body)
-                Text("Value ${"%.1f".format(alt.value)}", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Value ${"%.1f".format(alt.value)}", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

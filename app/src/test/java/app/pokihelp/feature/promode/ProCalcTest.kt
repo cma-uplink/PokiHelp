@@ -29,7 +29,7 @@ class ProCalcTest {
         assertFalse(statsRowFitsOneLine(81f, 30f, 260f))
     }
 
-    // Width model in dp: JetBrains Mono digits are 0.6 em; table14 is 14sp; a 4dp gap per cell; Inter body text ~0.62 em (generous).
+    // Width model in dp: JetBrains Mono digits are 0.6 em; numberDense is 14sp; a 4dp gap per cell; Inter body text ~0.62 em (generous).
     private fun cellDp(scale: Float) = 3 * 0.6f * 14f * scale + 4f
     private fun nameDp(name: String, scale: Float) = name.length * 0.62f * 14f * scale + 8f
     private fun innerDp(screenDp: Float, narrow: Boolean) = screenDp - 2 * (if (narrow) 10f else 16f) - 2 * 10f - 2f // screen pad, card pad, border

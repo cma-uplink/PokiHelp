@@ -106,7 +106,7 @@ internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
                 }
                 s.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Text(gainText(s.gain), style = t.table14)
+            Text(gainText(s.gain), style = t.numberDense)
         }
         ReasonList(s.reasons, max = 3)
         PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${species.name}, ${gainText(s.gain)} points")

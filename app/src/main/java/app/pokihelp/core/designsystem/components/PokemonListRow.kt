@@ -87,7 +87,7 @@ fun PokemonListRow(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(number.toString(), Modifier.alignByBaseline(), style = t.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(number.toString(), Modifier.alignByBaseline(), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
                     Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).alignByBaseline().realName(name), style = styles[style], textAlign = TextAlign.Start)
                 }
@@ -116,7 +116,7 @@ private val OWNED_GOLD = Color(0xFFFFC83D)
 @Composable
 private fun TrailingValue(value: String, label: String?, icon: ImageVector?, stacked: Boolean) {
     val t = MaterialTheme.pokiType
-    val number: @Composable (Modifier) -> Unit = { Text(value, it, style = t.table14, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
+    val number: @Composable (Modifier) -> Unit = { Text(value, it, style = t.numberDense, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false) }
     // Stacked, the glyph stays beside the value, so a row with one is no taller than the others.
     if (stacked) Column(horizontalAlignment = Alignment.End) {
         Row(horizontalArrangement = Arrangement.spacedBy(TRAILING_GAP), verticalAlignment = Alignment.CenterVertically) {
@@ -155,9 +155,9 @@ private fun rowMeasure(
     fun width(s: String, st: TextStyle) = measurer.measure(s, st, softWrap = false, maxLines = 1).size.width
     val styles = rowStyles(t)
     return RowMeasure(
-        styles.map { width(name, it) }, styles.map { st -> nameWords(name).maxOf { width(it, st) } }, width(number.toString(), t.table14),
+        styles.map { width(name, it) }, styles.map { st -> nameWords(name).maxOf { width(it, st) } }, width(number.toString(), t.numberDense),
         trailingPx = trailingPx(
-            with(density) { icon.roundToPx() }, trailingValue?.let { width(it, t.table14.copy(fontWeight = FontWeight.Medium)) },
+            with(density) { icon.roundToPx() }, trailingValue?.let { width(it, t.numberDense.copy(fontWeight = FontWeight.Medium)) },
             trailingLabel?.let { width(it, t.label) }, stacked, with(density) { TRAILING_GAP.roundToPx() },
         ),
     )

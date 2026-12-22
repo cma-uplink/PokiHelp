@@ -304,8 +304,8 @@ private fun StartCard(
     SectionCard(mode.label, icon = ProIcons.drill) {
         Text(intro(mode), style = MaterialTheme.pokiType.body)
         if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
-            today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.table14) }
+            best?.let { Text("Best: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.numberDense) }
+            today?.let { Text("Today: ${scoreText(it, 10)}", style = MaterialTheme.pokiType.numberDense) }
         }
         if (mode == DrillMode.LEAD) {
             val side = leadTeam?.let { teamLabel(it.name.ifBlank { "Your team" }) } ?: "A tournament team"
@@ -334,7 +334,7 @@ private fun StartCard(
 private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick: Int?, onPick: (Int) -> Unit, onNext: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text(scoreText(at + 1, size), style = MaterialTheme.pokiType.table14, color = c.onSurfaceVariant)
+        Text(scoreText(at + 1, size), style = MaterialTheme.pokiType.numberDense, color = c.onSurfaceVariant)
         PixelProgressBar((at + 1f) / size, Modifier.fillMaxWidth())
     }
     SectionCard(null) {
@@ -398,7 +398,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
 private fun EndCard(score: Int, size: Int, best: Int?, onAgain: () -> Unit) {
     SectionCard("Done", icon = ProIcons.trophy) {
         Text(scoreText(score, size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.table14) }
+        best?.let { Text("Best: ${scoreText(maxOf(it, score), size)}", style = MaterialTheme.pokiType.numberDense) }
         PixelButton("Again", onAgain, Modifier.fillMaxWidth(), icon = PixelIcons.refresh)
     }
 }

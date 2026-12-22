@@ -335,7 +335,7 @@ private fun GradeTile(view: GradeView) {
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
     Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp), contentAlignment = Alignment.Center) {
-        Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.number22 else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
+        Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
     }
 }
 

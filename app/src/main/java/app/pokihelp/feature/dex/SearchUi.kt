@@ -230,7 +230,7 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
         value, onValueChange,
         modifier.heightIn(min = Dense.searchHeight).semantics { contentDescription = label }
             .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
-        textStyle = MaterialTheme.pokiType.table14.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
+        textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface, textAlign = TextAlign.Center), singleLine = true,
         cursorBrush = SolidColor(c.onSurface), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { inner -> Box(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), contentAlignment = Alignment.Center) { inner() } },

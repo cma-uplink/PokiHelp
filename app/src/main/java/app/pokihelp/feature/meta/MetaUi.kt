@@ -146,7 +146,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (showRank) Text(
-            "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.table14,
+            "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.numberDense,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
         )
         SpriteSlot(row.species.spriteId, row.species.types.first(), dense.listSprite, contentDescription = null)
@@ -183,7 +183,7 @@ private val TREND_WIDTH = 67.5.sp
 @Composable
 private fun TrendShort(kind: Mover, delta: Double) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
     PixelImage(when (kind) { Mover.RISING -> ProIcons.trendUp; Mover.FALLING -> ProIcons.trendDown; Mover.NEW -> ProIcons.newMark }, 16.dp, null)
-    Text(trendShort(kind, delta), style = MaterialTheme.pokiType.table14)
+    Text(trendShort(kind, delta), style = MaterialTheme.pokiType.numberDense)
 }
 
 /** One option and its share: an optional sprite, the name (wraps by words), a bar and the percent. */
@@ -262,7 +262,7 @@ fun TourTeamRow(t: Tournament, team: TourTeam, data: GameData, onCopy: (() -> Un
         Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
-                Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(recordText(team), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null) }

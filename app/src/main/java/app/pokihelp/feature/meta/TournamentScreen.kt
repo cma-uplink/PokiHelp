@@ -171,7 +171,7 @@ private fun TeamCard(
     PixelCard(modifier) {
         Row(Modifier.clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
-            Text(recordText(team), style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(recordText(team), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val perRow = if (maxWidth >= 48.dp * mons.size) mons.size else (mons.size + 1) / 2 // one row of 48dp targets, else two even rows

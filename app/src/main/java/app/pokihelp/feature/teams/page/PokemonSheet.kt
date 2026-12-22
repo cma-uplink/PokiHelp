@@ -197,7 +197,7 @@ internal fun PokemonSheetContent(
     PixelCard(Modifier.bringIntoViewRequester(pointsCard)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             PixelText("Stat Points")
-            Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.table14)
+            Text("${slot.sp.total} of ${state.rules.maxSpTotal} SP", style = t.numberDense)
         }
         // Compact 40dp rows with no gap, as in the calc; each slider still has a 48dp touch area.
         Column {

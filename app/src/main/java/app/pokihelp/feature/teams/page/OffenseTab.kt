@@ -112,7 +112,7 @@ private fun HitPips(tile: OffenseTile) = Row(
 ) {
     val x = MaterialTheme.pokiColors
     val c = MaterialTheme.colorScheme
-    Text("${tile.hard}", style = MaterialTheme.pokiType.table14, color = if (tile.gap) c.error else c.onSurface)
+    Text("${tile.hard}", style = MaterialTheme.pokiType.numberDense, color = if (tile.gap) c.error else c.onSurface)
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         val sure = tile.hard - tile.guesses
         repeat(TEAM_SIZE) { i ->

@@ -123,7 +123,7 @@ private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set
         // Seven columns need about 28dp each per unit of font scale; when they don't fit (320dp at 1.5) the table turns on its side.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= (7 * 28).dp * LocalDensity.current.fontScale
-            val cell = MaterialTheme.pokiType.table14
+            val cell = MaterialTheme.pokiType.numberDense
             @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.Medium else FontWeight.Normal
             if (wide) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified) = Row(Modifier.fillMaxWidth()) {

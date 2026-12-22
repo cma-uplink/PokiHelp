@@ -108,7 +108,7 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
         Section("Stat Points")
         ActionRow("Use", { actions.onApplySlot(index, state.team.slots[index].copy(sp = legalSp(data, sp))) }, spokenButton = "Use this spread", below = {
             ReasonList(advice.spReasons, max = 3)
-        }) { Text(spreadText(sp), style = t.table14) }
+        }) { Text(spreadText(sp), style = t.numberDense) }
     }
 }
 

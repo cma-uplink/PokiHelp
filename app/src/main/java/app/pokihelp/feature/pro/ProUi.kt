@@ -178,14 +178,14 @@ fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelImage(icon, 16.dp, null)
-        Text(trendText(kind, delta), style = MaterialTheme.pokiType.table14)
+        Text(trendText(kind, delta), style = MaterialTheme.pokiType.numberDense)
     }
 }
 
 /** A share as "49.4%" in the table number style. */
 @Composable
 fun PercentText(p: Double, modifier: Modifier = Modifier) =
-    Text(percentText(p), modifier.semantics { contentDescription = percentText(p).removeSuffix("%").replace("<", "under ") + " percent" }, style = MaterialTheme.pokiType.table14)
+    Text(percentText(p), modifier.semantics { contentDescription = percentText(p).removeSuffix("%").replace("<", "under ") + " percent" }, style = MaterialTheme.pokiType.numberDense)
 
 @Composable
 private fun ProUiSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

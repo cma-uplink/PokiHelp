@@ -323,7 +323,7 @@ private fun ByTypeCard(rows: List<TypeCount>) {
         if (expanded) rows.forEach { r ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 TypeChip(r.type, size = ChipSize.Sm)
-                Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.table14)
+                Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.numberDense)
             }
         }
     }

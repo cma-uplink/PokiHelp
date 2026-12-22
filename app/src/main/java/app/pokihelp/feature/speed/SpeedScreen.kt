@@ -154,9 +154,9 @@ private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d
     val chipW = roster.flatMap { it.types }.distinct().associateWith { w(it.uppercase(), chip) + 12f + 2f }
     val pair = roster.maxOfOrNull { s -> s.types.sumOf { chipW.getValue(it).toDouble() }.toFloat() + 4f * (s.types.size - 1) } ?: 0f
     TableWidths(
-        rank = w("000", t.table14) + 1f,
-        col = maxOf(w("0000", t.table14), w("32 SP", t.caption)) + 1f,
-        you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.table14) + 1f,
+        rank = w("000", t.numberDense) + 1f,
+        col = maxOf(w("0000", t.numberDense), w("32 SP", t.caption)) + 1f,
+        you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.numberDense) + 1f,
         // A typical long name ("Garchomp-Mega", 13 letters) on one line; longer ones end in a middle "…".
         nameMin = maxOf(w("Garchomp-Mega", name), pair),
         symbolPair = pair + 2 * symbolDp,
@@ -511,7 +511,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
             .combinedClickable(role = Role.Button, onClickLabel = "Open ${s.name}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         edge = null,
-        rank = { Text("$rank", style = MaterialTheme.pokiType.table14, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) },
+        rank = { Text("$rank", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) },
         sprite = { SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
         name = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -549,7 +549,7 @@ private fun BoostMark() = Text(
 
 @Composable
 private fun Value(v: Int, widthDp: Float, bold: Boolean, color: Color = Color.Unspecified) = Text(
-    v.toString(), Modifier.width(widthDp.dp), style = MaterialTheme.pokiType.table14, color = color, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
+    v.toString(), Modifier.width(widthDp.dp), style = MaterialTheme.pokiType.numberDense, color = color, textAlign = TextAlign.End, maxLines = 1, softWrap = false,
     fontWeight = if (bold) FontWeight.SemiBold else null,
 )
 
@@ -593,7 +593,7 @@ private fun DiffCell(diff: Int, order: Order) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
         PixelIcon(if (order == Order.TIE) PixelIcons.compare else if (diff > 0) PixelIcons.arrowUp else PixelIcons.arrowDown, null, tint = c)
-        Text(if (order == Order.TIE && diff == 0) "Tie" else signedDiff(diff), style = MaterialTheme.pokiType.table14, color = c, maxLines = 1, softWrap = false)
+        Text(if (order == Order.TIE && diff == 0) "Tie" else signedDiff(diff), style = MaterialTheme.pokiType.numberDense, color = c, maxLines = 1, softWrap = false)
     }
 }
 
@@ -685,7 +685,7 @@ private fun TeamSpeedRowView(r: TeamSpeedRow, index: Int, onOpen: (String) -> Un
                 Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Text(r.speed.toString(), style = MaterialTheme.pokiType.table14, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(r.speed.toString(), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -704,7 +704,7 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PixelText(sp.name, Modifier.semantics { heading() }, maxLines = 2)
-            Text(pinSummary(sp.name, kind, pin, state.pinnedValue, state.pinRush), style = MaterialTheme.pokiType.table14)
+            Text(pinSummary(sp.name, kind, pin, state.pinnedValue, state.pinRush), style = MaterialTheme.pokiType.numberDense)
             if (kind != StatKind.BST) SpSlider("SP", pin.sp, actions::onPinSp)
             if (kind.hasNature) SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())
             val meta = state.meta

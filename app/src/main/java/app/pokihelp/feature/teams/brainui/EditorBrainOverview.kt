@@ -86,7 +86,7 @@ private fun ScoreDetails(score: TeamScore) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(name(p.part), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.table14)
+                Text(partLine(p.points, p.max), style = MaterialTheme.pokiType.numberDense)
             }
             if (p.max > 0) PixelProgressBar((p.points / p.max).toFloat().coerceIn(0f, 1f)) // the Mega part is a penalty only: no bar
             ReasonList(p.reasons)
