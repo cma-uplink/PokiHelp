@@ -69,6 +69,27 @@ fun HelpInTopBar(topic: HelpTopic, order: Int = 0) {
     }
 }
 
+/** What a screen's More in the top bar says aloud and does. */
+data class MoreAction(val spoken: String, val onOpen: () -> Unit)
+
+/** The top bar's More: set by the screen that shows it (Teams), read by the shell. */
+class TopBarMore {
+    var current: MoreAction? by mutableStateOf(null)
+        internal set
+}
+
+val LocalTopBarMore = staticCompositionLocalOf<TopBarMore?> { null }
+
+/** Puts [action] behind the top bar's More while this screen is shown. */
+@Composable
+fun MoreInTopBar(action: MoreAction) {
+    val bar = LocalTopBarMore.current
+    DisposableEffect(bar, action) {
+        bar?.current = action
+        onDispose { if (bar?.current === action) bar.current = null }
+    }
+}
+
 /** The top bar's "?": no tile, a 48dp target; opens the same sheet as [HelpButton]. */
 @Composable
 internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) {
