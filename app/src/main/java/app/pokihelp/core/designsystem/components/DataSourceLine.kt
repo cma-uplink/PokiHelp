@@ -40,6 +40,12 @@ fun sourceLineText(source: String, dataRegulation: String?, selectedRegulation: 
 }
 
 /**
+ * Only the closed, plain source label ("Smogon · Reg M-C") is a caption. A regulation warning and anything opened are text the
+ * player has to read, so they keep the 14sp body size.
+ */
+internal fun sourceTextIsBody(warn: Boolean, open: Boolean): Boolean = warn || open
+
+/**
  * One caption line for [sourceLineText] with a warning glyph when [warn]. A tap opens the whole text and the [details] (the
  * wrapped text is the same words); [collapsed] is a shorter form of the source for the closed line. [url] is a separate
  * "Source" link ([label] names it for TalkBack), shown beside the line, or in the open state when the line can open.
@@ -64,11 +70,12 @@ fun DataSourceLine(
                         .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" }
                     else Modifier,
                 ),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 PixelIcon(if (warn) PixelIcons.warn else PixelIcons.info, null, size = 16.dp, tint = if (warn) c.error else c.onSurfaceVariant)
                 Text(
-                    if (open) text else shown, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,
+                    if (open) text else shown, Modifier.weight(1f, fill = false),
+                    style = if (sourceTextIsBody(warn, open)) MaterialTheme.pokiType.body else MaterialTheme.pokiType.caption, color = c.onSurfaceVariant,
                     maxLines = if (open || !expandable) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (expandable) PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
@@ -78,8 +85,9 @@ fun DataSourceLine(
                 contentAlignment = Alignment.Center,
             ) { Text("Source", style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
         }
-        if (open && details.isNotEmpty()) Column(Modifier.padding(start = 22.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            details.forEach { Text(it, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant) }
+        // Start inset = the 16dp glyph plus its 8dp gap, so the details line up under the text.
+        if (open && details.isNotEmpty()) Column(Modifier.padding(start = 24.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            details.forEach { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
         }
     }
 }

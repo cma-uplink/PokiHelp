@@ -20,6 +20,12 @@ class SharedPiecesTest {
         assertEquals("Tournaments", text)
     }
 
+    @Test fun onlyTheClosedPlainSourceIsACaption() {
+        assertFalse(sourceTextIsBody(warn = false, open = false))
+        assertTrue(sourceTextIsBody(warn = true, open = false))
+        assertTrue(sourceTextIsBody(warn = false, open = true))
+    }
+
     @Test fun regulationCompareIgnoresCaseAndMissingValues() {
         assertFalse(sourceLineText("Ladder", "m-d", "M-D").second)
         assertFalse(sourceLineText("Ladder", null, "M-D").second)
