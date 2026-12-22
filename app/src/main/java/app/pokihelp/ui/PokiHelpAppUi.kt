@@ -104,11 +104,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import app.pokihelp.core.designsystem.BackdropScene
-import app.pokihelp.core.designsystem.sceneBackdrop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -135,13 +130,11 @@ import app.pokihelp.core.designsystem.ProvideReducedMotion
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.core.designsystem.rememberChipSounds
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.PokiNavAccents
 import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -212,7 +205,6 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.widthClassFor
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.AppIconSize
 
 object Routes {
@@ -307,20 +299,17 @@ object Routes {
 /** Screens read the app wiring from here, e.g. `viewModel(factory = viewModelFactory { initializer { X(LocalAppContainer.current...) } })`. */
 val LocalAppContainer = compositionLocalOf<AppContainer> { error("AppContainer not provided") }
 
-private class Tab(val route: String, val label: String, val voxelIcon: ImageVector, val accent: Color, val title: String, val scene: BackdropScene)
+private class Tab(val route: String, val label: String, val meaning: IconMeaning, val title: String)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Home", VoxelIcons.home, PokiNavAccents.home, "Home", BackdropScene.Meadow),
-    Tab(Routes.DEX, "Dex", VoxelIcons.dex, PokiNavAccents.dex, "Dex", BackdropScene.Lab),
-    Tab(Routes.CALC, "Calc", VoxelIcons.calc, PokiNavAccents.calc, "Calc", BackdropScene.Arena),
-    Tab(Routes.TEAMS, "Teams", VoxelIcons.teams, PokiNavAccents.teams, "Teams", BackdropScene.Camp),
-    Tab(Routes.META, "Meta", VoxelIcons.meta, PokiNavAccents.meta, "Meta", BackdropScene.Stadium),
+    Tab(Routes.HOME, "Home", IconMeaning.Home, "Home"),
+    Tab(Routes.DEX, "Dex", IconMeaning.Dex, "Dex"),
+    Tab(Routes.CALC, "Calc", IconMeaning.Calc, "Calc"),
+    Tab(Routes.TEAMS, "Teams", IconMeaning.Teams, "Teams"),
+    Tab(Routes.META, "Meta", IconMeaning.Meta, "Meta"),
 )
 
-/** Spec §1: the five tabs have a scene; sub-screens and Pokémon detail keep the plain page. */
-internal fun backdropFor(route: String?): BackdropScene? = tabs.firstOrNull { it.route == route }?.scene
-
-private val navItems = tabs.map { PixelNavItem(it.label, it.voxelIcon, it.accent) }
+private val navItems = tabs.map { PixelNavItem(it.label, it.meaning) }
 
 /** Top bar format toggle: label to spoken name, in BattleFormat.entries order. */
 internal val FORMAT_TOGGLE = listOf("2v2" to "Doubles", "1v1" to "Singles")
@@ -366,7 +355,6 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
     val snackbar = remember { SnackbarHostState() }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
-    var contentArea by remember { mutableStateOf(Rect.Zero) }
     val scope = rememberCoroutineScope()
     // Buffered so a tap made before Home is composed still focuses its search field once.
     val searchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
@@ -429,7 +417,6 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 if (rail) PixelNavigationRail(navItems, tabs.indexOf(tab), { i -> goTop(tabs[i].route) })
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .sceneBackdrop(if (proMode) null else backdropFor(route)) { contentArea } // full width, behind the Scaffold; still
                         // Both inset modifiers are always present and only their insets change: adding them back after Detail
                         // (which had neither) left the padding blind to the new consume, so the start cutout was padded twice.
                         // The rail already padded the start-side bars and cutout.
@@ -506,7 +493,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 contentWindowInsets = if (detail) WindowInsets(0, 0, 0, 0) else SafeBarsInsets,
             ) { pad ->
                 // Consuming the padding lets a screen's imePadding add only the keyboard height above the bar and inset.
-                SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad).onGloballyPositioned { contentArea = it.boundsInWindow() }) {
+                SharedTransitionLayout(Modifier.padding(pad).consumeWindowInsets(pad)) {
                     CompositionLocalProvider(LocalSharedTransitionScope provides this) {
                         val reduced = rememberReducedMotion()
                         NavHost(

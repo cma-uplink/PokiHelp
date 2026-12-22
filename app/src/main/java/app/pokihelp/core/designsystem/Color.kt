@@ -63,7 +63,7 @@ val PokiLightExtended = PokiExtendedColors(
     slabHi = Color(0xFFFFFFFF), slabStep = Color(0xFFD9C9A6),
     accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
     navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
-    navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
+    navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06),
     cardFill = Color(0xFFFFFDF7), raisedFill = Color(0xFFFFFDF7), tileFill = Color(0xFFFFFDF7),
     value = Color(0xFF00617F), track = Color(0xFFD8CAA9),
 )
@@ -121,7 +121,7 @@ val PokiDarkExtended = PokiExtendedColors(
     slabHi = Color(0xFF3D4482), slabStep = Color(0xFF3A4078),
     accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
     navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
-    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
+    navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440),
     cardFill = Color(0xFF1A1D40), raisedFill = Color(0xFF282D58), tileFill = Color(0xFF323866),
     value = Color(0xFF6EDAFF), track = Color(0xFF3B4178),
 )
@@ -135,7 +135,7 @@ data class PokiExtendedColors(
     val slabHi: Color, val slabStep: Color,
     val accentHi: Color, val accentStep: Color,
     val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
-    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
+    val navLabel: Color, val navLabelActive: Color, val navPedestal: Color,
     /** Fills that step lighter with height in night: cards, then inputs/secondary buttons/switch tracks, then item and icon tiles. */
     val cardFill: Color, val raisedFill: Color, val tileFill: Color,
     /** A set value (teal); [track] is the empty groove under a bar or slider. */
@@ -153,15 +153,6 @@ object HpBarColors {
     val RollA = Color(0xFFFFD447)
     val RollB = Color(0xFFB88A00)
     val Ink = Color(0xFF1C1428)
-}
-
-/** Each bottom-bar tab's own colour: the active pedestal (spec §2.3). Same in both themes. */
-object PokiNavAccents {
-    val home = Color(0xFFFF5A5F)
-    val dex = Color(0xFF4C8DFF)
-    val calc = Color(0xFFFFC83D)
-    val teams = Color(0xFF4CC764)
-    val meta = Color(0xFFB07CFF)
 }
 
 /** WCAG 2 contrast ratio of two opaque colours, 1.0 to 21.0. */

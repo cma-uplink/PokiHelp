@@ -42,9 +42,5 @@ object PokiMotion {
     const val blinkGapMinMs = 2500
     const val blinkGapMaxMs = 5000
 
-    const val navHopMs = 180
-    const val navHopSteps = 3
-    const val navLiftDp = 4
-
     const val reducedCrossfadeMs = 100
 }

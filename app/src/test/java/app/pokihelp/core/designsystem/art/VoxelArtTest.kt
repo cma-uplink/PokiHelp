@@ -29,14 +29,4 @@ class VoxelArtTest {
             for ((dx, dy) in listOf(0 to 1, 1 to 0, 0 to -1, -1 to 0)) assertTrue(g.getOrNull(y + dy)?.getOrNull(x + dx) != null)
         }
     }
-
-    @Test fun navIconsAre24AndColourful() {
-        for (v in listOf(VoxelIcons.home, VoxelIcons.dex, VoxelIcons.calc, VoxelIcons.teams, VoxelIcons.meta)) {
-            assertEquals(24f, v.viewportWidth); assertEquals(24f, v.viewportHeight)
-        }
-        for (p in listOf(VoxelIcons.homePrisms, VoxelIcons.dexPrisms, VoxelIcons.calcPrisms, VoxelIcons.teamsPrisms, VoxelIcons.metaPrisms)) {
-            val distinct = VoxelArt.rasterize(p, 24, VoxelIcons.INK).flatten().filterNotNull().toSet()
-            assertTrue(distinct.size >= 4)
-        }
-    }
 }

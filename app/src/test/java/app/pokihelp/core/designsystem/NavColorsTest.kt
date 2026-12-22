@@ -22,7 +22,7 @@ class NavColorsTest {
             assertEquals(Color(0xFF6B4A00), navTrimDark); assertEquals(Color(0xFFB9B0E8), navLabel); assertEquals(Color(0xFF1A1440), navPedestal)
         }
         for (e in listOf(PokiLightExtended, PokiDarkExtended)) {
-            assertEquals(Color(0xFFFFC83D), e.navTrim); assertEquals(Color(0xFFFFE38A), e.navLabelActive); assertEquals(Color(0xFF04051A), e.navBorder)
+            assertEquals(Color(0xFFFFC83D), e.navTrim); assertEquals(Color(0xFFFFE38A), e.navLabelActive)
         }
     }
 
@@ -32,9 +32,8 @@ class NavColorsTest {
         }
     }
 
-    @Test fun tabAccentsMatchSpec() {
-        assertEquals(Color(0xFFFF5A5F), PokiNavAccents.home); assertEquals(Color(0xFF4C8DFF), PokiNavAccents.dex)
-        assertEquals(Color(0xFFFFC83D), PokiNavAccents.calc); assertEquals(Color(0xFF4CC764), PokiNavAccents.teams)
-        assertEquals(Color(0xFFB07CFF), PokiNavAccents.meta)
+    @Test fun litBarIsGoldAndUnlitIsQuiet() {
+        assertEquals(Color(0xFFFFC83D), PokiLightColors.primaryContainer); assertEquals(Color(0xFFFFC83D), PokiDarkColors.primaryContainer)
+        for (e in listOf(PokiLightExtended, PokiDarkExtended)) assertTrue(contrast(e.navPedestal, e.navBottom) < 1.5f)
     }
 }
