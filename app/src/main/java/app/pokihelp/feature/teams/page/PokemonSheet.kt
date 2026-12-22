@@ -160,7 +160,7 @@ internal fun PokemonSheetContent(
         }
     }
     PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
-        PixelText("Ability", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PixelText("Ability", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // form label: Inter (F3)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
                 val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second

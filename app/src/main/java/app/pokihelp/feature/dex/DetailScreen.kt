@@ -302,7 +302,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
         }
         // Only when there are forms to pick; a compact bar, capped so it does not stretch across a tablet.
-        if (state.group.size >= 2) FormControl(state, actions, c, Modifier.padding(horizontal = screenPadding()).widthIn(max = 480.dp).fillMaxWidth())
+        if (state.group.size >= 2) FormControl(state, actions, Modifier.padding(horizontal = screenPadding()).widthIn(max = 480.dp).fillMaxWidth())
     } }
 }
 
@@ -330,10 +330,10 @@ private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeCol
     leading = if (state.inputs.shiny) null else ({ PixelIcon(PixelIcons.sparkle, null) }),
 )
 
+// The standard selection (gold fill and ink edge), not the type colour: type colours never mean "selected" (F2).
 @Composable
-private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
+private fun FormControl(state: DetailUiState, actions: DetailActions, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; the 2dp edge in the chip ink shows selection too
 )
 
 @Composable

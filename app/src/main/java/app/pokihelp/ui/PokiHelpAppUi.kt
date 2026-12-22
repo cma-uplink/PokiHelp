@@ -871,7 +871,7 @@ private fun MainTopBar(
                         contentDescription = battleSetupSpoken(format, regulation)
                         onClick(label = "Change battle format or open regulation") { setupOpen = true; true }
                     },
-                    shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
+                    shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, // a secondary control, not an accent
                     shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = Dense.iconTile,
                 ) {
                     Row(

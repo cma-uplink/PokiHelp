@@ -1,6 +1,5 @@
 package app.pokihelp.feature.teams
 
-import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -344,7 +343,7 @@ private fun PickerFrame(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PixelText(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.label.forLabel(label), color = c.onSurfaceVariant)
+            PixelText(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) // a form label: Inter (F3)
             leading?.invoke()
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelIcon(PixelIcons.chevronDown, null)
