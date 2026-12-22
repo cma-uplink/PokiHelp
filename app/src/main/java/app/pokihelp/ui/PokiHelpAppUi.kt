@@ -83,6 +83,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -141,6 +143,9 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.PokiNavAccents
 import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.HelpTopic
+import app.pokihelp.core.designsystem.components.LocalTopBarHelp
+import app.pokihelp.core.designsystem.components.TopBarHelp
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
@@ -394,8 +399,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         shortcuts.collect { s -> if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route) }
     }
 
+    val topBarHelp = remember { TopBarHelp() }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
     ) {
         PokiHelpTheme(darkTheme = dark) {
@@ -434,7 +440,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                        foldTitles = tabs.map { it.title },
+                        help = topBarHelp.current,
                     ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
@@ -472,7 +478,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         }
                         // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        SubTopBar(subTitle, titleIconFor(route)) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, titleIconFor(route), topBarHelp.current) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -781,35 +787,30 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] lays out with these and the tests check them. */
+/** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] picks the pill's text with these and the tests check them. */
 internal object TopBarGeometry {
-    const val FORMAT = 116f
     const val TARGET = 48f
     const val GAP = 4f
-    /** A 36dp tile centred in its 48dp target. */
-    const val TILE_INSET = 6f
+    /** The 28dp gear glyph sits centred in its 48dp target. */
+    const val GLYPH_INSET = 10f
     /** M3's own padding at the end of the actions row. */
     const val M3_END = 4f
     /** M3 lays the title out 16dp in (a narrow window only draws it further left). */
     const val TITLE_START = 16f
     /** Room kept between the title and the first action. */
     const val TITLE_SPARE = 16f
+    /** Left over when the pill picks its text, for rounding. */
+    const val SPARE = 4f
 
-    /** The regulation chip: its label and 10dp a side, at least a 48dp target. */
-    fun chip(labelDp: Float) = maxOf(TARGET, labelDp + 20f)
-    /** The folded control: 8dp, the label, 6dp, the 16dp chevron, 8dp; at least a 48dp target. */
-    fun control(labelDp: Float) = maxOf(TARGET, 8f + labelDp + 6f + 16f + 8f)
-    /** The gap, the Settings target and the spacer that lines its tile up with the content. */
-    fun end(pad: Float) = GAP + TARGET + maxOf(0f, pad - TILE_INSET - M3_END) + M3_END
-    fun spacer(pad: Float) = maxOf(0f, pad - TILE_INSET - M3_END)
-    fun full(pad: Float, titleDp: Float, regulationDp: Float?, search: Boolean) =
-        TITLE_START + titleDp + TITLE_SPARE + (if (search) TARGET + GAP else 0f) + FORMAT + (regulationDp?.let { GAP + chip(it) } ?: 0f) + end(pad)
-    fun narrow(pad: Float, titleDp: Float, controlLabelDp: Float) = TITLE_START + titleDp + TITLE_SPARE + control(controlLabelDp) + end(pad)
+    /** The format pill: 4dp, the label, 4dp, the 16dp chevron (dropped when even the short label is tight), 4dp; at least a 48dp target. */
+    fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 4f + labelDp + 4f + (if (chevron) 16f + 4f else 0f))
+    /** The gap, the Settings target and the spacer that lines its glyph up with the content. */
+    fun end(pad: Float) = GAP + TARGET + spacer(pad) + M3_END
+    fun spacer(pad: Float) = maxOf(0f, pad - GLYPH_INSET - M3_END)
+    /** Title, the "?" and search when shown, the pill and Settings. */
+    fun width(pad: Float, titleDp: Float, pillLabelDp: Float, search: Boolean, help: Boolean, chevron: Boolean = true) =
+        TITLE_START + titleDp + TITLE_SPARE + (if (help) TARGET else 0f) + (if (search) TARGET + GAP else 0f) + pill(pillLabelDp, chevron) + end(pad)
 }
-
-/** One answer per window width, from the longest tab title and with search, so all five tabs fold alike. */
-internal fun topBarFolds(widthDp: Float, pad: Float, longestTitleDp: Float, regulationDp: Float?): Boolean =
-    TopBarGeometry.full(pad, longestTitleDp, regulationDp, search = true) > widthDp
 
 /** What TalkBack hears on the folded control. */
 internal fun battleSetupSpoken(format: BattleFormat, regulation: String?): String =
@@ -817,14 +818,19 @@ internal fun battleSetupSpoken(format: BattleFormat, regulation: String?): Strin
 
 private val NoInsets = WindowInsets(0, 0, 0, 0)
 
-/** "2v2 · M-D", or only the format while the game data loads. */
-internal fun battleSetupLabel(format: BattleFormat, regulation: String?): String = listOfNotNull(FORMAT_TOGGLE[format.ordinal].first, regulation).joinToString(" · ")
+/** "Doubles · M-D", or only the format while the game data loads. */
+internal fun formatPillText(format: BattleFormat, regulation: String?): String =
+    listOfNotNull(FORMAT_TOGGLE[format.ordinal].second, regulation).joinToString(" · ")
+
+/** The full pill text when [fits], else the format alone: the pill shortens, it is never clipped. */
+internal fun fitPillText(format: BattleFormat, regulation: String?, fits: (String) -> Boolean): String =
+    formatPillText(format, regulation).let { if (fits(it)) it else formatPillText(format, null) }
 
 @Composable
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
     onSearch: () -> Unit, showSearch: Boolean, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
-    foldTitles: List<String> = listOf(title), // every tab's title: the fold is decided from the longest
+    help: HelpTopic? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -835,26 +841,21 @@ private fun MainTopBar(
     val pad = screenPadding()
     val gap = TopBarGeometry.GAP.dp // between targets: 10 to 16dp between what is seen
     BoxWithConstraints {
-        val longest = foldTitles.maxOf { textWidth(it, type.title).value }
-        val showAll = !topBarFolds(maxWidth.value, pad.value, longest, regulation?.let { textWidth(it, type.label).value })
+        // This tab's own bar: its title, and the search and "?" it shows. Only a narrow window shortens the pill.
+        val own = textWidth(title, type.title).value
+        val pillText = fitPillText(format, regulation) { t ->
+            TopBarGeometry.width(pad.value, own, textWidth(t, type.label).value, search = showSearch, help = help != null) + TopBarGeometry.SPARE <= maxWidth.value
+        }
+        // Even the short text may not fit beside search and "?" in the narrowest window: then the chevron goes, not the text.
+        val chevron = TopBarGeometry.width(pad.value, own, textWidth(pillText, type.label).value, search = showSearch, help = help != null) + TopBarGeometry.SPARE <= maxWidth.value
         PixelTopAppBar(
-            title = title,
+            title = title, help = help,
             actions = {
-                if (showAll) {
-                    if (showSearch) {
-                        PixelIconButton(PixelIcons.search, "Search", onSearch)
-                        Spacer(Modifier.width(gap))
-                    }
-                    FormatToggle(format, onFormat, Modifier.width(FORMAT_WIDTH))
-                    if (regulation != null) {
-                        Spacer(Modifier.width(gap))
-                        PixelSurface(
-                            Modifier.semantics { onClick(label = "Open regulation") { onRegulation(); true } },
-                            shape = PixelShapes.c4, color = c.secondaryContainer, contentColor = c.onSecondaryContainer,
-                            shadow = 2.dp, onClick = onRegulation, tileHeight = Dense.iconTile,
-                        ) { PixelText(regulation, Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) }
-                    }
-                } else PixelSurface(
+                if (showSearch) {
+                    PixelIconButton(PixelIcons.search, "Search", onSearch)
+                    Spacer(Modifier.width(gap))
+                }
+                PixelSurface(
                     Modifier.semantics(mergeDescendants = true) {
                         contentDescription = battleSetupSpoken(format, regulation)
                         onClick(label = "Change battle format or open regulation") { setupOpen = true; true }
@@ -863,35 +864,27 @@ private fun MainTopBar(
                     shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = Dense.iconTile,
                 ) {
                     Row(
-                        Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        Modifier.align(Alignment.Center).padding(horizontal = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
-                        PixelText(battleSetupLabel(format, regulation), Modifier.clearAndSetSemantics {})
-                        PixelIcon(PixelIcons.chevronDown, null)
+                        PixelText(pillText, Modifier.clearAndSetSemantics {})
+                        if (chevron) PixelIcon(PixelIcons.chevronDown, null)
                     }
                 }
                 Spacer(Modifier.width(gap))
-                // Profile button: Bitto at 1x; it opens Settings as before.
-                PixelSurface(
-                    Modifier.semantics { contentDescription = "Settings" }, shape = PixelShapes.c4, color = c.tertiaryContainer,
-                    shadow = 2.dp, onClick = onSettings, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
-                ) { BittoImage(BittoPose.Idle, 24.dp, Modifier.align(Alignment.Center)) }
-                // The tile's edge lines up with the content below (M3 adds 4dp of its own).
+                // The gear opens Settings; Bitto stays for state art.
+                Box(
+                    Modifier.size(TopBarGeometry.TARGET.dp).clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings)
+                        .semantics { contentDescription = "Settings" },
+                    contentAlignment = Alignment.Center,
+                ) { VoxelIcon(AppIcons[IconMeaning.Settings], null) }
+                // The glyph's edge lines up with the content below (M3 adds 4dp of its own).
                 Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
             },
         )
     }
     if (setupOpen) BattleSetupSheet(format, regulation, onFormat, { setupOpen = false; onRegulation() }) { setupOpen = false }
 }
-
-private val FORMAT_WIDTH = TopBarGeometry.FORMAT.dp
-
-@Composable
-private fun FormatToggle(format: BattleFormat, onFormat: (BattleFormat) -> Unit, modifier: Modifier) = SegmentedControl(
-    FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, modifier,
-    contentDescriptions = FORMAT_TOGGLE.map { it.second },
-    allowStack = false, // stacking would make the top bar ~100dp tall at large font scale
-)
 
 /** The narrow top bar's one battle control, opened: the format to choose, and the regulation's own page. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -966,8 +959,8 @@ internal fun titleIconFor(route: String?): ImageVector? = when (route) {
 }?.let { AppIcons[it] }
 
 @Composable
-private fun SubTopBar(title: String, icon: ImageVector?, onBack: () -> Unit) {
-    PixelTopAppBar(title, titleIcon = icon, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
+private fun SubTopBar(title: String, icon: ImageVector?, help: HelpTopic?, onBack: () -> Unit) {
+    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =

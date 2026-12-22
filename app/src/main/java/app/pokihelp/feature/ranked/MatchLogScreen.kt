@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.TeamChoiceRow
@@ -69,7 +70,6 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -230,6 +230,7 @@ fun MatchLogContent(
     val shown = remember(inFormat, team) { (if (team == null) inFormat else inFormat.filter { it.teamId.orEmpty() == team }).distinctBy { it.id } }
     val header = remember(shown) { headerText(winLoss(shown)) }
     val total = state.matches.size + state.unreadable
+    HelpInTopBar(LogHelp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth(),
@@ -237,7 +238,7 @@ fun MatchLogContent(
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
             item(key = "head") {
-                SectionCard("Matches", trailing = { HelpButton(LogHelp) }) {
+                SectionCard("Matches") {
                     Text(header, style = MaterialTheme.pokiType.numberDense)
                     if (total >= NEAR_CAP) StatusTag(nearCapText(total), PixelIcons.warn, StatusTone.WARN)
                     if (state.error) StatusTag("Couldn't read the log. Nothing was changed.", PixelIcons.warn, StatusTone.BAD)
@@ -430,12 +431,13 @@ fun MatchEditContent(
         ChipRow("Brought", ids, bc, { it in brought }, { brought.size < bc }) { onPick(pickBrought(brought, leads, it, bc)) }
         ChipRow("Leads", ids, lc, { it in leads }, { leads.size < lc && (it in brought || brought.size < bc) }) { onPick(pickLead(brought, leads, it, bc, lc)) }
     }
+    HelpInTopBar(EditHelp)
     Column(
         modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Result", trailing = { HelpButton(EditHelp) }) {
+        SectionCard("Result") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 MatchResult.entries.forEach { r -> PixelFilterChip(r.label, d.result == r, { onChange(d.copy(result = r)) }) }
             }

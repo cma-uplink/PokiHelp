@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,7 +44,6 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -153,6 +153,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
     var modeSheet by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
 
+    HelpInTopBar(MatchFinderHelp)
     LazyColumn(
         Modifier.fillMaxSize(),
         // No top padding: sticky group headers pin at the very top, so no strip of rows shows above them.
@@ -177,7 +178,6 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                         if (c.selected.size > 1) listOf("all", "of:").forEach { w -> Text(w, Modifier.clearAndSetSemantics {}, style = t.bodyLarge) }
                         Blank(typesPhrase(c.selected), (if (c.selected.size > 1) "All of: " else "Types: ") + "${typesPhrase(c.selected)}. Change") { picker = true }
                     }
-                    HelpButton(MatchFinderHelp)
                 }
                 if (s.problems.isNotEmpty()) {
                     Text("Your team is weak to", Modifier.semantics { heading() }, style = t.label, color = muted)

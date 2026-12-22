@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -92,6 +92,7 @@ fun ItemContent(
     val item = data.itemsById[itemId] ?: return EmptyState(BittoPose.NoResults, "Item not found", "It may have left the game data.", modifier)
     val megaTypes = remember(data) { megaTypesByItem(data.species) }
     val users = remember(usage, itemId, data) { usage?.let { itemUsers(it, itemId, data) }.orEmpty() }
+    if (usage != null) HelpInTopBar(ITEM_USAGE_HELP)
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = screenPadding(), vertical = Spacing.md)) {
         item(key = "head") {
             Column(Modifier.padding(bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -107,7 +108,7 @@ fun ItemContent(
         if (usage != null) {
             item(key = "usersHead") {
                 Column(Modifier.padding(top = Rhythm.section - Spacing.md, bottom = Spacing.xs)) {
-                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}", trailing = { HelpButton(ITEM_USAGE_HELP) })
+                    SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}")
                     SourceLine(label, usageSourceText(label, usage), sourceUrl)
                     if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

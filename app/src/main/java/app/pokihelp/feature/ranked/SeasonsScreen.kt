@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -67,7 +68,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -212,15 +212,11 @@ fun SeasonsContent(
             .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        if (current == null) SectionCard("No season running", trailing = { HelpButton(SeasonHelp) }) {
+        HelpInTopBar(SeasonHelp)
+        if (current == null) SectionCard("No season running") {
             Text("Start a season to set goals for it.", style = t.body)
             PixelButton("New season", { newSeason() }, Modifier.fillMaxWidth(), icon = PixelIcons.plus)
-        } else SectionCard(current.name, trailing = {
-            Row {
-                HelpButton(SeasonHelp)
-                PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true })
-            }
-        }) {
+        } else SectionCard(current.name, trailing = { PixelIconButton(ShareIcons.more, "More for ${current.name}", { more = true }) }) {
             val inSeason = seasonMatches(current, matches, zone)
             Text("${daysLeftText(current, today)} · ${dateText(current.startDate, today)} to ${dateText(current.endDate, today)}", style = t.numberDense)
             if (current.goals.isEmpty()) Text("No goals yet. Add one to track it here.", style = t.body, color = c.onSurfaceVariant)

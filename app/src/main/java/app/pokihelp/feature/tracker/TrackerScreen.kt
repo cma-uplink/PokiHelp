@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +62,6 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -234,7 +234,8 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     var pasting by rememberSaveable { mutableStateOf(false) }
     val roster = remember(data) { teamRoster(data) }
     val eligible = teams.filter { filledCount(it.slots) >= pickCount(s.doubles) }
-    SectionCard("Your team", trailing = { HelpButton(SETUP_HELP) }) {
+    HelpInTopBar(SETUP_HELP)
+    SectionCard("Your team") {
         SegmentedControl(listOf("Doubles", "Singles"), if (s.doubles) 0 else 1, { vm.onFormat(it == 0) })
         if (eligible.isEmpty()) Text("Make a team with at least ${pickCount(s.doubles)} Pokémon in Teams first.", style = MaterialTheme.pokiType.body)
         else TeamPickerRow(eligible, s.teamId, { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) })
@@ -301,7 +302,8 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
     val plan by vm.plan.collectAsStateWithLifecycle()
     var reading by rememberSaveable { mutableIntStateOf(-1) }
     if (s.gameNumber > 1) EarlierGamesCard(data, st)
-    SectionCard("Their team", trailing = { HelpButton(PREVIEW_HELP) }) {
+    HelpInTopBar(PREVIEW_HELP)
+    SectionCard("Their team") {
         if (st.error) HonestyNote(ENGINE_ERROR)
         NoUsageNote(usage, s.doubles)
         PickHeader("Tap a name for every guess.", "Lead")
@@ -488,6 +490,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, v
     var ending by rememberSaveable(s.id) { mutableStateOf(false) }
     var openMine by rememberSaveable(s.id) { mutableStateOf(false) }
     var openMon by rememberSaveable(s.id) { mutableIntStateOf(-1) }
+    HelpInTopBar(BATTLE_HELP)
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -495,7 +498,6 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, v
                 SubHeading("Turn ${st.read.turn}")
             }
             FieldBar(st.read, Modifier.weight(1f)) { fieldOpen = true }
-            HelpButton(BATTLE_HELP)
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val width = maxWidth

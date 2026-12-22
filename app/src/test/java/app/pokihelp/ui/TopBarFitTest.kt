@@ -4,53 +4,54 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The tab top bar through [TopBarGeometry] and [topBarFolds], with text measured in the app's own fonts. */
+/** The tab top bar through [TopBarGeometry] and [fitPillText], with text measured in the app's own fonts. */
 class TopBarFitTest {
     private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta")
     private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
     private fun title(t: String, scale: Float) = AppFonts.inter(t, 19f, chrome(scale))
     private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
-    private fun folds(width: Int, scale: Float) = topBarFolds(width.toFloat(), pad(width), tabs.maxOf { title(it, scale) }, label("M-D", scale))
+    // Home has no search; only Dex and Calc have a "?" in the top bar.
+    private fun search(t: String) = t != "Home"
+    private fun help(t: String) = t == "Dex" || t == "Calc"
+    private fun pill(width: Int, scale: Float, t: String = "Calc") = fitPillText(BattleFormat.DOUBLES, "M-D") { text ->
+        TopBarGeometry.width(pad(width), title(t, scale), label(text, scale), search = search(t), help = help(t)) + TopBarGeometry.SPARE <= width
+    }
 
-    @Test fun setupLabelAndSpeechNameBoth() {
-        assertEquals("2v2 · M-D", battleSetupLabel(BattleFormat.DOUBLES, "M-D"))
-        assertEquals("1v1", battleSetupLabel(BattleFormat.SINGLES, null))
+    @Test fun pillAndSpeechNameBoth() {
+        assertEquals("Doubles · M-D", fitPillText(BattleFormat.DOUBLES, "M-D") { true })
+        assertEquals("Singles", fitPillText(BattleFormat.SINGLES, null) { false })
         assertEquals("Battle format and regulation: Doubles, M-D", battleSetupSpoken(BattleFormat.DOUBLES, "M-D"))
         assertEquals("Battle format and regulation: Singles", battleSetupSpoken(BattleFormat.SINGLES, null))
     }
 
-    /** Title, the folded control and Settings, with 8dp to spare, so no title is cut or dropped. */
-    @Test fun theFoldedBarAlwaysHasRoomForTheWholeTitle() {
-        val setup = battleSetupLabel(BattleFormat.DOUBLES, "M-D")
-        for ((width, scale) in listOf(320 to 1.3f, 320 to 2f, 360 to 1f, 360 to 1.3f)) for (t in tabs) {
-            val used = TopBarGeometry.narrow(pad(width), title(t, scale), label(setup, scale))
-            assertTrue("$t at $width/$scale uses $used", used + 8 <= width)
+    @Test fun thePillShortensWhenTheFullTextDoesNotFit() {
+        assertEquals("Doubles", fitPillText(BattleFormat.DOUBLES, "M-D") { "·" !in it })
+    }
+
+    /** Whatever text the pill picks, every tab's bar (title, "?", search, pill, Settings) fits with 4dp to spare. */
+    @Test fun noTabOverflowsAtAnyWidthOrFontScale() {
+        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (width in 320..700) for (t in tabs) {
+            val text = pill(width, scale, t)
+            // The title may step down to 16sp when room is short, so the bar is checked with that width.
+            val full = TopBarGeometry.width(pad(width), AppFonts.inter(t, 16f, chrome(scale)), label(text, scale), search = search(t), help = help(t))
+            val used = if (full + TopBarGeometry.SPARE <= width) full
+                else TopBarGeometry.width(pad(width), AppFonts.inter(t, 16f, chrome(scale)), label(text, scale), search = search(t), help = help(t), chevron = false)
+            assertTrue("$t at $width/$scale uses $used with \"$text\"", used + TopBarGeometry.SPARE <= width)
         }
     }
 
-    @Test fun aRegularPhoneShowsEverythingAndSmallPhonesFold() {
-        assertFalse(folds(411, 1f))
-        assertTrue(folds(320, 1f))
-        assertTrue(folds(320, 1.3f))
-    }
-
-    /** One answer per width: whenever the bar does not fold, every tab's own full bar (Home without search) fits. */
-    @Test fun noTabOverflowsWhenTheBarDoesNotFold() {
-        for (scale in listOf(1f, 1.15f, 1.3f)) for (width in 300..700) if (!folds(width, scale)) for (t in tabs) {
-            val full = TopBarGeometry.full(pad(width), title(t, scale), label("M-D", scale), search = t != "Home")
-            assertTrue("$t at $width/$scale needs $full", full <= width)
-        }
+    @Test fun aRegularPhoneKeepsTheRegulation() {
+        assertEquals("Doubles · M-D", pill(411, 1f))
     }
 
     @Test fun geometryPieces() {
-        assertEquals(48f, TopBarGeometry.chip(10f))
-        assertEquals(70f, TopBarGeometry.chip(50f))
-        assertEquals(48f + 4 + 6 + 4, TopBarGeometry.end(16f)) // gap, target, spacer 16 - 6 - 4, M3's 4
+        assertEquals(48f, TopBarGeometry.pill(10f))
+        assertEquals(4f + 50 + 4 + 16 + 4, TopBarGeometry.pill(50f))
+        assertEquals(4f + 48 + 2 + 4, TopBarGeometry.end(16f)) // gap, target, spacer 16 - 10 - 4, M3's 4
         assertEquals(4f + 48 + 0 + 4, TopBarGeometry.end(10f))
     }
 }

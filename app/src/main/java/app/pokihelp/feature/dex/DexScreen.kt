@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -109,7 +110,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.TypeFilterButton
 import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.domain.QueryFilter
@@ -177,6 +177,7 @@ fun DexContent(
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
+    if (pokemonTab) HelpInTopBar(DEX_HELP)
     // Parsed once per keystroke; only the Pokémon tab understands filters.
     val parsed = remember(data, f.query, pokemonTab) { if (pokemonTab) parseQuery(f.query, data) else ParsedQuery(f.query, emptyList()) }
     val rows = remember(data, f, parsed, owned, favourites) { dexRows(data, f, parsed, owned, favourites) }
@@ -221,7 +222,6 @@ fun DexContent(
             )
             // The header scrolls with the list on phones: a field scrolled away must not leave the recent list open.
             DisposableEffect(Unit) { onDispose { focused = false } }
-            if (pokemonTab) HelpButton(DEX_HELP)
         }
         // Only while typing: a field left focused after the keyboard closed must not keep pushing the list down.
         if (pokemonTab && focused && imeOpen && f.query.isEmpty()) {

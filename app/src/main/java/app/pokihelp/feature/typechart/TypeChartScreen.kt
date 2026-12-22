@@ -1,5 +1,6 @@
 package app.pokihelp.feature.typechart
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.components.groupsShowSymbols
 import app.pokihelp.core.designsystem.Rhythm
@@ -68,7 +69,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelNumber
@@ -139,6 +139,7 @@ fun TypeChartContent(
 ) {
     val pan = rememberScrollState() // shared by the column axis and every row, so they pan as one
     val wide = LocalWidthClass.current != WidthClass.Compact
+    HelpInTopBar(TypeChartHelp)
     LazyColumn(
         modifier.fillMaxSize(),
         // No top padding: the sticky header pins at the very top, so no strip of rows shows above it.
@@ -147,7 +148,6 @@ fun TypeChartContent(
         item(key = "mode") {
             Row(Modifier.padding(top = Spacing.sm, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SegmentedControl(listOf("Defending", "Attacking"), if (attackingMode) 1 else 0, { onMode(it == 1) }, Modifier.weight(1f))
-                HelpButton(TypeChartHelp)
             }
         }
         item(key = "lookup") {

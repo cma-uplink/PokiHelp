@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.core.designsystem.Rhythm
@@ -65,7 +66,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -379,7 +379,8 @@ fun CounterContent(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
-        SectionCard("Threat", trailing = { HelpButton(COUNTERS_HELP) }) {
+        HelpInTopBar(COUNTERS_HELP)
+        SectionCard("Threat") {
             if (t == null || build == null) {
                 Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
                 PixelButton("Pick a threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth())

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
@@ -48,7 +49,6 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -122,13 +122,14 @@ fun MatchStatsContent(
     val brought = remember(shown) { byTheirBrought(shown).associateBy { it.key } }
     var allTheirs by rememberSaveable { mutableStateOf(false) }
     fun name(id: String) = data.speciesById[id]?.name ?: id
+    HelpInTopBar(StatsHelp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = screenPadding()).padding(top = Rhythm.block, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),
         ) {
-            SectionCard("Overall", trailing = { HelpButton(StatsHelp) }) {
+            SectionCard("Overall") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     PixelFilterChip(formatWord(format), !allFormats, { onAllFormats(false) })
                     PixelFilterChip("All formats", allFormats, { onAllFormats(true) })

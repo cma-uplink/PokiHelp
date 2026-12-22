@@ -1,5 +1,6 @@
 package app.pokihelp.feature.replay
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +49,6 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -171,10 +171,10 @@ private fun InputCard(text: String, onText: (String) -> Unit, onRead: () -> Unit
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    HelpInTopBar(HELP)
     PixelCard(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Showdown replay link", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-            HelpButton(HELP)
         }
         PixelTextBox(text, { onText(it.take(300)) }, "Showdown replay link", "Paste a replay link")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

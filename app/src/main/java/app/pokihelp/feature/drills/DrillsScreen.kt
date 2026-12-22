@@ -1,5 +1,6 @@
 package app.pokihelp.feature.drills
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
@@ -85,7 +86,6 @@ import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.SheetAction
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.usageSourceText
@@ -300,6 +300,7 @@ private fun StartCard(
     mode: DrillMode, best: Int?, today: Int?, teams: List<Team>, leadTeam: Team?, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit,
 ) {
     var choosing by rememberSaveable { mutableStateOf(false) }
+    HelpInTopBar(DRILL_HELP)
     SectionCard(mode.label) {
         Text(intro(mode), style = MaterialTheme.pokiType.body)
         if (best != null || today != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -316,7 +317,6 @@ private fun StartCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             HonestyNote(if (mode == DrillMode.LEAD) "$DAILY_NOTE It uses tournament teams." else DAILY_NOTE, Modifier.weight(1f))
-            HelpButton(DRILL_HELP)
         }
     }
     if (choosing) {

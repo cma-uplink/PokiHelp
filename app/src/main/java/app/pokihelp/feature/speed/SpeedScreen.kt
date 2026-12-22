@@ -1,5 +1,6 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -85,7 +86,6 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -195,6 +195,7 @@ fun SpeedContent(
         // The You column only takes room while something is pinned; pinning may drop a column once (owner: fine).
         val spec = tableSpec((maxWidth - pad * 2).value, labels.size, widths.rank, widths.col, if (pinned) widths.you else 0f, widths.nameMin, sprite.value)
         val table = Table(spec, widths, labels, pinned)
+        HelpInTopBar(SPEED_HELP)
         LazyColumn(
             Modifier.fillMaxSize().imePadding(),
             contentPadding = PaddingValues(start = pad, end = pad, bottom = Spacing.lg),
@@ -208,7 +209,6 @@ fun SpeedContent(
                             StatKind.entries.map { it.label }, StatKind.entries.map { "Rank by ${it.spoken}" }, i.kind.ordinal,
                             { actions.onKind(StatKind.entries[it]) }, Modifier.weight(1f),
                         )
-                        HelpButton(SPEED_HELP)
                     }
                     // A team is at most six rows, so it needs no search.
                     if (!i.teamMode) SearchAndTypes(i.query, i.types, actions::onQuery) { typePicker = true }

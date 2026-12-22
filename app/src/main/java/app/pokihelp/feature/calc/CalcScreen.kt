@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import androidx.compose.animation.AnimatedVisibility
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
@@ -59,7 +60,6 @@ import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.ProDense
@@ -156,9 +156,9 @@ enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), S
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
+    HelpInTopBar(helpFor(selected)) // the top bar's "?"; the tab row ends with its last chip
     // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
     // here (Damage, Reverse, Saved) come first, so the selected chip is always in view.
-    // The help button stays put at the end while the chips scroll.
     Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = screenPadding(), end = Spacing.sm),
@@ -169,7 +169,6 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
                 PixelFilterChip(t.label, t == selected, { onSelect(t) })
             }
         }
-        HelpButton(helpFor(selected))
     }
 }
 

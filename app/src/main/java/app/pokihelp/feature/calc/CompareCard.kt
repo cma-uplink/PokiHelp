@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.designsystem.components.HelpInTopBar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,7 +52,6 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
-import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpSheet
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -118,6 +118,7 @@ private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: M
  */
 @Composable
 private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean, width: Dp) {
+    HelpInTopBar(COMPARE_HELP) // merged into the screen's one "?" in the top bar
     val title = MaterialTheme.typography.titleMedium
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()
@@ -140,7 +141,6 @@ private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean
             if (beside) versus("· vs", Modifier.weight(1f, fill = false))
         }
         if (full) {
-            HelpButton(COMPARE_HELP)
             PixelIconButton(PixelIcons.swap, "Swap A and B", actions::onSwapCompare)
         } else CompareMenu(actions)
         PixelIconButton(PixelIcons.cross, "Close compare", actions::onCloseCompare)
