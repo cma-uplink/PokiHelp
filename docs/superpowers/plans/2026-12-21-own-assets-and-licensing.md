@@ -193,7 +193,7 @@
 
 ### Task 6: New mascot art and launcher icon
 
-**Requires:** the decision file's `MASCOT_CONCEPT` and `ICON_CONCEPT`, which name concepts in the scratchpad `brand/src/mascots.txt` and `brand/src/icons.txt`.
+**Requires:** the decision file's `MASCOT_CONCEPT` and `ICON_CONCEPT`, which name concepts in `docs/brand/src/mascots.txt` (`@mascot <id>`) and `docs/brand/src/icons.txt` (`@icon <id>`). Reference renders are in `docs/brand/svg/`.
 
 **Files:**
 - Modify: the mascot's drawing source in the test sources (`BittoStances`, which draws the poses from parts) and the generated `core/designsystem/art/BittoFrames.kt`
