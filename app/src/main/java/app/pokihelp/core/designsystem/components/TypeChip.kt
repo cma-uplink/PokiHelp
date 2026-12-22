@@ -73,7 +73,7 @@ internal const val LABEL_LETTER_EM = 7f / 11f + 0.01f
 fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipSize.Full, symbol: Boolean = true) {
     if (size == ChipSize.Symbol) {
         // No box and no name: the symbol is the whole chip, so it always shows.
-        TypeIcon(type, modifier.layoutId(CHIP_ID).semantics { contentDescription = type }, size.symbol)
+        TypeIcon(type, modifier.layoutId(CHIP_ID).semantics { contentDescription = type.replaceFirstChar { it.uppercase() } }, size.symbol)
         return
     }
     val c = LocalPokiTypeColors.current[type]

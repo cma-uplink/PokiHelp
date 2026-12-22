@@ -85,7 +85,7 @@ fun PokemonListRow(
     val symbolsPx = with(density) { symbolsRoomPx(types.size, typeIconSide(ChipSize.Symbol.symbol).roundToPx(), SYMBOL_GAP.roundToPx(), NAME_GAP.roundToPx()) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val stacked = valueStacks(maxWidth.value, density.fontScale)
-        val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx) {
+        val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx, size, trailingIcon == null) {
             val m = rowMeasure(name, number, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked)
             val below = symbolsBelow(m, constraints.maxWidth, density, size.sprite, symbolsPx)
             rowStyleIndex(m, constraints.maxWidth, density, size.sprite, if (below) 0 else symbolsPx) to below

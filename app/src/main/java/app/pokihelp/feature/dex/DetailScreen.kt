@@ -323,7 +323,7 @@ private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor)
 private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: Color) =
     Text(breakAfterHyphen(name), modifier.realName(name), style = style, color = color, textAlign = TextAlign.Start)
 
-/** A small "Shiny" chip (icon and word) in place of the full-width Normal/Shiny bar; its check shows when it is on. */
+/** A small "Shiny" chip (icon and word) in place of the full-width Normal/Shiny bar; its fill and 2dp edge show when it is on. */
 @Composable
 private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeColor) = PixelFilterChip(
     "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
@@ -333,7 +333,7 @@ private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeCol
 @Composable
 private fun FormControl(state: DetailUiState, actions: DetailActions, c: TypeColor, modifier: Modifier) = SegmentedControl(
     state.group.map(::formLabel), state.group.indexOf(state.species), { actions.onForm(state.group[it].id) }, modifier,
-    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; check icon shows selection too
+    selectedContainerColor = c.chip, selectedContentColor = c.onChip, // chip pair is AA-tested for every type; the 2dp edge in the chip ink shows selection too
 )
 
 @Composable

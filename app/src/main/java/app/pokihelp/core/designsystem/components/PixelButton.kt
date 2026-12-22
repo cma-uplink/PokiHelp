@@ -156,6 +156,7 @@ fun PixelIconButton(
         shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed,
         tileHeight = Dense.iconTile, tileWidth = Dense.iconTile, glow = selected,
     ) {
+        if (selected) SelectedEdge(PixelShapes.c4)
         Box(Modifier.align(Alignment.Center)) { PixelIcon(icon, null, size = Dense.glyphButton) }
     }
 }

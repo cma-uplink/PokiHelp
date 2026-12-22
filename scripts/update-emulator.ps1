@@ -9,7 +9,6 @@ param(
 # adb and Gradle print progress on stderr; failures are checked through `$LASTEXITCODE instead.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = [Environment]::GetEnvironmentVariable('JAVA_HOME', 'User') }
 $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
@@ -18,7 +17,8 @@ $adb = Join-Path $sdk 'platform-tools\adb.exe'
 if ($LASTEXITCODE -ne 0) { throw 'No emulator or device connected (adb get-state failed). Start the emulator first.' }
 
 # installDebug compiles only the changed files and runs `adb install -r` for us.
-& .\gradlew.bat installDebug --console=plain -q
+# -p points Gradle at the repo, so the caller's shell keeps its own directory.
+& (Join-Path $root 'gradlew.bat') -p $root installDebug --console=plain -q
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 & $adb shell am force-stop app.pokihelp
@@ -26,7 +26,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 # Bottom tab centres on a 1080-wide screen, as fractions of the width.
 $x = @{ Home = 0.1; Dex = 0.3; Calc = 0.5; Teams = 0.7; Meta = 0.9 }[$Tab]
-$size = (& $adb shell wm size) -replace '.*:\s*', ''
+# With an override set, wm size prints the physical and the override lines; the last one is what is drawn.
+$size = (& $adb shell wm size | Select-Object -Last 1) -replace '.*:\s*', ''
 $w, $h = $size.Trim().Split('x') | ForEach-Object { [int]$_ }
 if ($Tab -ne 'Home') {
     # Wait for the app to finish its first frame before tapping a tab.

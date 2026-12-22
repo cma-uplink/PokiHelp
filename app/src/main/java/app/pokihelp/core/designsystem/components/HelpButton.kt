@@ -82,10 +82,10 @@ internal fun TopBarHelpAction(topic: HelpTopic, modifier: Modifier = Modifier) {
 
 /**
  * A 48dp [PixelIconButton] with an HD "?" glyph, read as "Help: <title>", that opens a small [PixelBottomSheet] with the
- * [topic]'s title, lines and example. Put it at the end of a card header or top bar.
+ * [topic]'s title, lines and example. Gallery only: screens put help in the top bar ([HelpInTopBar]), never on a card (F6).
  */
 @Composable
-fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
+internal fun HelpButton(topic: HelpTopic, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     PixelIconButton(HelpGlyph.question, "Help: ${topic.title}", { open = true }, modifier)
     if (open) HelpSheet(topic) { open = false }

@@ -119,7 +119,7 @@ fun SegmentedControl(
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
             Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = PixelShapes.c2))
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedContentColor, shape = PixelShapes.c2))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.

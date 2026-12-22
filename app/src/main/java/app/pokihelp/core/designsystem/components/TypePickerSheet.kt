@@ -40,6 +40,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.narrowPad
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.ALL_TYPES
 
@@ -134,13 +135,15 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
         modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
     ) {
+        if (on) SelectedEdge(PixelShapes.c2)
         Row(
             // Intrinsic width first: in a lazy or scrolling row the width is unbounded, and a weighted label would get 0dp
             // (one letter per line). Bounded parents still cap it, and then the label wraps at spaces.
             Modifier.align(Alignment.Center).width(IntrinsicSize.Max).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(typeFilterLabel(selected), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label)
+            val label = typeFilterLabel(selected)
+            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.label.forLabel(label)) // "Types: Fire, Water" is Inter
             PixelIcon(PixelIcons.chevronDown, null)
         }
     }
