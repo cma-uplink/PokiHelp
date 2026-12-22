@@ -307,6 +307,27 @@ class OtherWaysTest {
         assertNull(wayUseBlocked(w, w.rows.first { it.change is WayChange.HeldItem }))
     }
 
+    @Test fun aBlockedUseSaysWhyOnItsOwnLineAndNeverWidensTheButton() {
+        val inc = species("incineroar").baseStats
+        val w = previewSurviveWays()
+        val bulk = w.rows.single { it.change is WayChange.Setup }
+        val parts = wayRowParts(w, bulk, inc, 32)
+        assertEquals("After Bulk Up (+1 Def)", parts.label)
+        assertFalse(parts.useEnabled)
+        assertEquals("Use off: the calc has no defender stages", parts.offNote)
+        assertEquals("Use After Bulk Up (+1 Def), off: the calc has no defender stages", parts.useSpoken)
+        assertEquals(wayLine(bulk, w, inc, 32) + ". Use off: the calc has no defender stages", parts.description)
+        assertEquals("${planLine(bulk.plan, Stat.DEF, ReverseGoal.SURVIVE, inc, 32)} · needs a turn", parts.plan) // the off note is not squeezed in here
+        val vest = wayRowParts(w, w.rows.first(), inc, 32)
+        assertTrue(vest.useEnabled)
+        assertNull(vest.offNote)
+        assertEquals("Use Air Balloon", vest.useSpoken)
+        // A disabled reason turns PixelButton into a full-width column, which leaves the row's weighted label 0 dp wide.
+        val card = java.io.File("src/main/java/app/pokihelp/feature/calc/OtherWaysCard.kt").readText()
+        assertFalse("disabledReason =" in card)
+        assertTrue("parts.offNote" in card)
+    }
+
     @Test fun aHarmfulItemCollapsesIntoOneNoItemRow() {
         // Iron Ball grounds a Flying Corviknight, so Earthquake hits it. Any item the engine ignores only drops the Iron Ball:
         // one "No item" row, not a Leftovers or Rocky Helmet row each.

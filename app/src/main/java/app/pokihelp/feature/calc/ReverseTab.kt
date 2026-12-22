@@ -1,7 +1,12 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.domain.displayName
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,12 +116,16 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
         // The card keeps its place while the sweep runs, so the controls below don't move under the thumb.
         val ways = others
-        when {
-            ways != null -> {
-                val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
-                OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+        val reduced = rememberReducedMotion()
+        // The placeholder growing into rows (and back) eases instead of jumping; snaps under reduced motion.
+        Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else spring())) {
+            when {
+                ways != null -> {
+                    val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
+                    OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+                }
+                r == null || otherWaysApply(r.goal, state.inputs.attacker.moveId.orEmpty(), r) -> OtherWaysPending()
             }
-            r == null || otherWaysApply(r.goal, state.inputs.attacker.moveId.orEmpty(), r) -> OtherWaysPending()
         }
         SectionCard("Reverse calc") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

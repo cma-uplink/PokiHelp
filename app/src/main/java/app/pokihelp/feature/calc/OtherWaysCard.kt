@@ -57,18 +57,16 @@ internal fun OtherWaysCard(ways: OtherWays, base: Stats, maxSpPerStat: Int, onUs
         ways.nearMiss?.let { Text(it, style = MaterialTheme.pokiType.body) }
         shownWays(ways.rows, all).forEach { way ->
             PixelDivider()
-            val whole = wayLine(way, ways, base, maxSpPerStat)
+            val parts = wayRowParts(ways, way, base, maxSpPerStat)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FitLine(way.change.label, MaterialTheme.pokiType.cardTitle, Modifier.weight(1f).clearAndSetSemantics { contentDescription = whole })
-                    val blocked = wayUseBlocked(ways, way)
-                    PixelButton(
-                        "Use", { onUse(way) }, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Use ${way.change.label}",
-                        enabled = blocked == null, disabledReason = blocked,
-                    )
+                    FitLine(parts.label, MaterialTheme.pokiType.cardTitle, Modifier.weight(1f).clearAndSetSemantics { contentDescription = parts.description })
+                    // No disabledReason: it would make the button a full-width column (see wayRowParts).
+                    PixelButton("Use", { onUse(way) }, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = parts.useSpoken, enabled = parts.useEnabled)
                 }
                 // Already read out with the change above.
-                FitLine(wayPlanLine(way, ways, base, maxSpPerStat), MaterialTheme.pokiType.body, Modifier.fillMaxWidth().clearAndSetSemantics {}, muted)
+                FitLine(parts.plan, MaterialTheme.pokiType.body, Modifier.fillMaxWidth().clearAndSetSemantics {}, muted)
+                parts.offNote?.let { FitLine(it, MaterialTheme.pokiType.body, Modifier.fillMaxWidth().clearAndSetSemantics {}, muted) }
             }
         }
         showAllLabel(ways.rows)?.let { label ->
@@ -123,10 +121,31 @@ internal fun previewOtherWays(): OtherWays {
 
 private val PreviewGarchomp = Stats(108, 130, 95, 80, 85, 102)
 
+/** Incineroar's Survive rows, with a defender setup row whose Use is off. */
+internal fun previewSurviveWays(): OtherWays {
+    fun row(change: WayChange, sp: Stats, nature: Nature = Nature.IMPISH) = OtherWay(change, SpPlan(nature, sp), sp.hp + sp.def, wayNote(change))
+    val rows = listOf(
+        row(WayChange.HeldItem("airballoon", "Air Balloon"), Stats.ZERO),
+        row(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), Stats(4, 0, 6, 0, 0, 0)),
+        row(WayChange.HeldItem("shucaberry", "Shuca Berry"), Stats(20, 0, 11, 0, 0, 0)),
+    )
+    return OtherWays(CalcSide.DEFENDER, ReverseGoal.SURVIVE, Stat.DEF, rows, nearMiss = null)
+}
+
+private val PreviewIncineroar = Stats(95, 115, 90, 80, 90, 60)
+
 @Preview(showBackground = true, widthDp = 360) @Composable private fun OtherWaysLight() = PokiHelpTheme(darkTheme = false) {
     Surface { OtherWaysCard(previewOtherWays(), PreviewGarchomp, 32, {}, Modifier.padding(16.dp)) }
 }
 
 @Preview(showBackground = true, widthDp = 360, backgroundColor = 0xFF1B1B1F) @Composable private fun OtherWaysDark() = PokiHelpTheme(darkTheme = true) {
     Surface { OtherWaysCard(previewOtherWays(), PreviewGarchomp, 32, {}, Modifier.padding(16.dp)) }
+}
+
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f) @Composable private fun OtherWaysSurviveLight() = PokiHelpTheme(darkTheme = false) {
+    Surface { OtherWaysCard(previewSurviveWays(), PreviewIncineroar, 32, {}, Modifier.padding(16.dp)) }
+}
+
+@Preview(showBackground = true, widthDp = 360, fontScale = 1.3f, backgroundColor = 0xFF1B1B1F) @Composable private fun OtherWaysSurviveDark() = PokiHelpTheme(darkTheme = true) {
+    Surface { OtherWaysCard(previewSurviveWays(), PreviewIncineroar, 32, {}, Modifier.padding(16.dp)) }
 }

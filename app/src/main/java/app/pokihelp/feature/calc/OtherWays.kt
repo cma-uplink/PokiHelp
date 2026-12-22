@@ -177,6 +177,25 @@ internal fun withChange(data: GameData, inputs: CalcInputs, which: CalcSide, cha
 fun wayUseBlocked(ways: OtherWays, way: OtherWay): String? =
     if (way.change is WayChange.Setup && ways.side == CalcSide.DEFENDER) "The calc has no defender stages" else null
 
+/**
+ * What one row shows and says. The Use button never gets a disabled reason: PixelButton would then turn into a full-width
+ * column and leave the change label no width. A row whose Use is off says why on its own line ([offNote]) and out loud instead.
+ */
+data class WayRowParts(
+    val label: String, val plan: String, val offNote: String?, val useEnabled: Boolean, val useSpoken: String, val description: String,
+)
+
+fun wayRowParts(ways: OtherWays, way: OtherWay, base: Stats, maxSpPerStat: Int): WayRowParts {
+    val why = wayUseBlocked(ways, way)?.replaceFirstChar(Char::lowercaseChar)
+    val label = way.change.label
+    val off = why?.let { "Use off: $it" }
+    return WayRowParts(
+        label = label, plan = wayPlanLine(way, ways, base, maxSpPerStat), offNote = off, useEnabled = why == null,
+        useSpoken = if (why == null) "Use $label" else "Use $label, off: $why",
+        description = wayLine(way, ways, base, maxSpPerStat) + (off?.let { ". $it" } ?: ""),
+    )
+}
+
 /** What Use does for [way]: its change on the searched side, then its nature and SP. Nothing for a row whose Use is off ([wayUseBlocked]). */
 fun applyWay(data: GameData, inputs: CalcInputs, ways: OtherWays, way: OtherWay): CalcInputs =
     if (wayUseBlocked(ways, way) != null) inputs
