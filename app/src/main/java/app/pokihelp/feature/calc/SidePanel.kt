@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
@@ -73,6 +74,20 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
     SectionCard(title = null, modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val w = maxWidth.value
+            // Field layout, measured here (outside any intrinsic-height row): pairs only when each value keeps one line at the floor size.
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val type = MaterialTheme.pokiType
+            val floor = type.fieldFloor(type.body)
+            val itemNeed = fieldNeedDp(measurer.widthDp("Item", type.body, density), measurer.widthDp(view.itemName, floor, density), if (s.item != null) ITEM_ICON else 0f)
+            val abilityNeed = fieldNeedDp(measurer.widthDp("Ability", type.body, density), measurer.widthDp(view.ability.name, floor, density))
+            val itemsPaired = fieldsPairFit(w, itemNeed, abilityNeed)
+            val natureLabel = measurer.widthDp("Nature", type.body, density)
+            val natureFloor = natureLineDp(measurer, s.nature, floor, density)
+            // The boost stepper needs 170 dp; the nature beside it must still fit one line at the floor size.
+            val naturePaired = attacker && fieldsPairFit(w, fieldNeedDp(natureLabel, natureFloor), 170f)
+            val natureRoom = fieldValueRoomDp(if (naturePaired) (w - 8f) / 2f else w, natureLabel)
+            val natureFit = natureFit(natureRoom, natureLineDp(measurer, s.nature, type.body, density), natureFloor)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val statLine = when {
                     !attacker -> "HP ${view.stats.hp} · ${stat.short} ${view.stats[stat]}"
@@ -112,21 +127,21 @@ internal fun SidePanel(state: CalcUiState, actions: CalcActions, side: CalcSide,
                     if (targetAttack) CalcSpSlider("${Stat.ATK.short} SP", s.sp.atk) { actions.onSp(side, Stat.ATK, it) }
                 }
                 FieldPair(
-                    pairFits(w, 140f, 140f, fontScale),
+                    itemsPaired,
                     { m -> ItemPicker(view, s.item, state.items, m) { actions.onItem(side, it) } },
                     { m -> AbilityPicker(view, state.allAbilities, m) { actions.onAbility(side, it) } },
                 )
                 if (attacker) {
                     FieldPair(
-                        pairFits(w, 170f, 170f, fontScale),
-                        { m -> Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) { NaturePicker(s.nature) { actions.onNature(side, it) }; if (guess) GuessTag() } },
+                        naturePaired,
+                        { m -> Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) { NaturePicker(s.nature, natureFit) { actions.onNature(side, it) }; if (guess) GuessTag() } },
                         { m -> BoostStepper(boostLabel(move), s.boost, actions::onBoost, m) },
                     )
                 } else {
                     // Intimidate is an ability now: its switch shows only while Intimidate is the ability in use.
                     if (view.ability.id == "intimidate") SwitchRow("Intimidate", "Lowers the attacker's Attack by 1 stage", s.intimidate, onChange = actions::onIntimidate)
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        NaturePicker(s.nature, Modifier.fillMaxWidth()) { actions.onNature(side, it) }
+                        NaturePicker(s.nature, natureFit, Modifier.fillMaxWidth()) { actions.onNature(side, it) }
                         if (guess) GuessTag()
                     }
                 }

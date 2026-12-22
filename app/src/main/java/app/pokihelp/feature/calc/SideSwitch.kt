@@ -24,6 +24,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalDenseTokens
@@ -33,8 +36,6 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
@@ -45,6 +46,15 @@ internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: 
 
 /** 40dp sprite on a normal tile, 32dp when the tile is under 150dp wide. */
 internal fun sideSpriteDp(tileWidthDp: Float): Float = if (tileWidthDp >= 150f) 40f else 32f
+
+/**
+ * The eyebrow and name sit beside the sprite only when both fit there at full size (padding 8 + 6, the sprite, an 8 dp gap,
+ * the 16 dp chevron and its gap); else the eyebrow takes the tile's top line and the name gets the room beside the sprite.
+ */
+internal fun sideTileStacked(tileWidthDp: Float, spriteDp: Float, eyebrowDp: Float, nameDp: Float): Boolean {
+    val column = tileWidthDp - 8f - 6f - spriteDp - 8f - 16f - 8f
+    return eyebrowDp > column || nameDp > column
+}
 
 /**
  * Attacker tile, swap, defender tile (frames 21, 22). The selected tile shows the side whose panel is open; tapping it again
@@ -59,17 +69,25 @@ internal fun SideSwitch(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val tileWidth = (maxWidth - 48.dp - 4.dp) / 2
         val sprite = sideSpriteDp(tileWidth.value).dp
+        // Both tiles take the same layout, decided from the wider eyebrow and the longer name.
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val type = MaterialTheme.pokiType
+        val eyebrow = maxOf(measurer.widthDp("ATTACKER", type.eyebrow, density), measurer.widthDp("DEFENDER", type.eyebrow, density))
+        val nameStyle = type.body.copy(fontWeight = FontWeight.SemiBold)
+        val name = maxOf(measurer.widthDp(displayName(state.attacker.species), nameStyle, density), measurer.widthDp(displayName(state.defender.species), nameStyle, density))
+        val stacked = sideTileStacked(tileWidth.value, sprite.value, eyebrow, name)
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
+            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
             PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onSwap, enabled = state.canSwap, boxed = false)
-            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
+            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, stacked, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
 @Composable
 private fun SideTile(
-    side: CalcSide, state: CalcUiState, selected: Boolean, sprite: Dp, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit,
+    side: CalcSide, state: CalcUiState, selected: Boolean, sprite: Dp, stacked: Boolean, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit,
     modifier: Modifier,
 ) {
     val c = MaterialTheme.colorScheme
@@ -89,16 +107,30 @@ private fun SideTile(
         shape = PixelShapes.c6, color = if (selected) MaterialTheme.pokiColors.raisedFill else c.background,
         border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = Role.Tab,
     ) {
-        Row(
-            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp).clearAndSetSemantics { contentDescription = spoken },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SpriteSlot(
-                view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null,
-            )
+        // Eyebrow and name keep one line each: the name shrinks to the caption size, then ends in "…" (the tile says it in full).
+        val eyebrow: @Composable (Modifier) -> Unit = { m ->
+            Text(if (attacker) "ATTACKER" else "DEFENDER", m, style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
+        val shownName: @Composable (Modifier) -> Unit = { m -> FitText(name, MaterialTheme.pokiType.body, m, fontWeight = FontWeight.SemiBold) }
+        val spriteSlot: @Composable () -> Unit = {
+            SpriteSlot(view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null)
+        }
+        val content = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp)
+            .clearAndSetSemantics { contentDescription = spoken }
+        if (stacked) Column(content.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                eyebrow(Modifier.weight(1f))
+                if (selected) PixelIcon(PixelIcons.chevronDown, null)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                spriteSlot()
+                shownName(Modifier.weight(1f))
+            }
+        } else Row(content, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            spriteSlot()
             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                Text(if (attacker) "ATTACKER" else "DEFENDER", style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, softWrap = false)
-                Text(breakAfterHyphen(name), Modifier.realName(name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+                eyebrow(Modifier)
+                shownName(Modifier)
             }
             if (selected) PixelIcon(PixelIcons.chevronDown, null)
         }

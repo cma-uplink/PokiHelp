@@ -40,12 +40,9 @@ import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.components.PixelSlider
 import app.pokihelp.core.domain.damage.Status
-import app.pokihelp.feature.teams.AbilityField
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.domain.StatusRules
-import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
-import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.designsystem.pokiType
@@ -150,9 +147,9 @@ internal fun BoostStepper(label: String, value: Int, onDelta: (Int) -> Unit, mod
 
 /** Nature field that opens the shared nature sheet (the one the team editor uses). */
 @Composable
-internal fun NaturePicker(nature: Nature, modifier: Modifier = Modifier, onPick: (Nature) -> Unit) {
+internal fun NaturePicker(nature: Nature, fit: NatureFit, modifier: Modifier = Modifier, onPick: (Nature) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    NatureField(nature, { open = true }, modifier)
+    CalcNatureField(nature, fit, { open = true }, modifier)
     if (open) NatureSheet(nature, { onPick(it); open = false }, { open = false })
 }
 
@@ -163,7 +160,7 @@ internal fun ItemPicker(view: SideView, item: String?, items: List<Item>, modifi
     val mega = view.species.isMega
     Column(modifier) {
         // A Mega's own types are its stone's colours.
-        ItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega)
+        CalcItemField(item, view.itemName, if (mega) view.species.types else null, { open = true }, enabled = !mega)
         if (mega) Text("Megas hold their stone", Modifier.padding(start = 12.dp, top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open && !mega) ItemSheet(items, item, emptyMap(), { onPick(it); open = false }, { open = false })
@@ -221,7 +218,7 @@ internal fun HitChips(hits: Int?, onPick: (Int?) -> Unit) {
 @Composable
 internal fun AbilityPicker(view: SideView, all: List<Ability>, modifier: Modifier = Modifier, onPick: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
-    AbilityField(view.ability, { open = true }, modifier)
+    CalcAbilityField(view.ability, { open = true }, modifier)
     if (open) CalcAbilitySheet(all, view.abilities, view.ability.id, { onPick(it); open = false }, { open = false })
 }
 
