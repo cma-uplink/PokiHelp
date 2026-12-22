@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -41,7 +42,6 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
 
 private val SHELF_ITEM_WIDTH = 80.dp
-
 
 /**
  * (tiles per view, tile width px): as many tiles of at least [minTilePx] as fit [availPx] with [gapPx] gaps, stretched to fill it
@@ -92,7 +92,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
             ) {
                 items(list, key = { it.id }) { s ->
                     Column(
-                        Modifier.width(with(density) { tilePx.toDp() }).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenPokemon(s.id) }
+                        Modifier.width(with(density) { tilePx.toDp() }).heightIn(min = Dense.rowMin).clickable(role = Role.Button) { onOpenPokemon(s.id) }
                             .padding(vertical = Spacing.xs),
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs), horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
