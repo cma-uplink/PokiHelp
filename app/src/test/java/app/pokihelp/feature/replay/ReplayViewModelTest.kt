@@ -41,7 +41,7 @@ class ReplayViewModelTest {
     @After fun tearDown() = releaseMain()
 
     private fun vm(reply: PasteFetch = PasteFetch.Text(json), name: String = "alice", saves: Boolean = true, unreadable: Int = 0) = ReplayViewModel(
-        RealData.data, { fetched += it; reply }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { name },
+        RealData.data, { fetched += it; reply }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { name },
         { change -> if (saves) { log = change(log); true } else false }, { "new-id" }, dispatcher, { unreadable },
     )
 
@@ -118,7 +118,7 @@ class ReplayViewModelTest {
     @Test fun anOlderReadStillLoadingNeverOverwritesANewerOne() {
         val replies = ArrayDeque(listOf(CompletableDeferred<PasteFetch>(), CompletableDeferred()))
         val gates = replies.toList()
-        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
         v.read("replay.pokemonshowdown.com/gen9ou-5")
         v.read(link)
         gates[1].complete(PasteFetch.Text(json))
@@ -126,7 +126,7 @@ class ReplayViewModelTest {
         assertTrue(v.state.value is ReplayState.Ready)
         // A text without a link stops the read still loading, so its replay doesn't show up over the message.
         val gate = CompletableDeferred<PasteFetch>()
-        val w = ReplayViewModel(RealData.data, { gate.await() }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        val w = ReplayViewModel(RealData.data, { gate.await() }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
         w.read(link)
         assertEquals(ReplayState.Loading, w.state.value)
         w.read("no link here")
@@ -168,6 +168,46 @@ class ReplayViewModelTest {
         assertEquals(1, log.size)
         assertEquals(ReplayMessage("Already in your match log.", "from-the-other-screen"), messages.last())
         job.cancel()
+    }
+
+    @Test fun aMegaEvolvedPokemonAsksForItsBaseFormsSets() {
+        // The guesses read the base form (charizard): its live sets must be asked for, not only the Mega's.
+        val asked = mutableListOf<String>()
+        val v = ReplayViewModel(
+            RealData.data, { PasteFetch.Text(json) }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher,
+            loadSets = { _, ids -> asked += ids },
+        )
+        v.read(link)
+        assertTrue(asked.toString(), "charizard" in asked)
+        assertTrue(asked.toString(), "charizardmegay" in asked)
+        assertEquals(asked.distinct(), asked)
+    }
+
+    @Test fun theReviewShowsAtOnceAndRefinesWhenLiveSetsArrive() {
+        val smogon = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon")
+        val live = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22", app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
+        var current = smogon
+        val gate = CompletableDeferred<Unit>()
+        val v = ReplayViewModel(RealData.data, { PasteFetch.Text(json) }, { _ -> current }, { "alice" }, { true }, { "new-id" }, dispatcher, loadSets = { _, _ -> gate.await() })
+        v.read(link)
+        val first = v.state.value as ReplayState.Ready // no wait for the battle-data requests
+        assertEquals(smogon, first.usage)
+        assertEquals(6, first.sets.size)
+        current = live
+        gate.complete(Unit)
+        val refined = v.state.value as ReplayState.Ready
+        assertEquals(live, refined.usage)
+        assertEquals(0, refined.review.mySide)
+        assertEquals(6, refined.sets.size)
+    }
+
+    @Test fun aFailedSetLoadKeepsTheReview() {
+        val v = ReplayViewModel(
+            RealData.data, { PasteFetch.Text(json) }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher,
+            loadSets = { _, _ -> throw java.io.IOException("offline") },
+        )
+        v.read(link)
+        assertEquals("Smogon", (v.state.value as ReplayState.Ready).usage?.label)
     }
 
     @Test fun placeholdersAreNeverPickedAndSymbolNamesMatchExactly() {

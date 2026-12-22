@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BestUsage
-import app.pokihelp.feature.meta.bestShortSource
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.domain.pro.BattleEngines
 import app.pokihelp.core.domain.replay.ReplayReview
@@ -19,6 +18,7 @@ import app.pokihelp.core.domain.replay.toId
 import app.pokihelp.feature.ranked.CapOutcome
 import app.pokihelp.feature.ranked.capOutcome
 import app.pokihelp.feature.teams.PasteFetch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,8 +36,8 @@ sealed interface ReplayState {
     data object Loading : ReplayState
     /** [retry]: a network failure, so "Try again" is offered. */
     data class Problem(val message: String, val retry: Boolean = false) : ReplayState
-    /** [sets]: "Their sets" for the picked side (empty until a side is picked); [source] names the usage the guesses come from. */
-    data class Ready(val review: ReplayReview, val sets: List<TheirSet>, val team: Team?, val source: String? = null) : ReplayState
+    /** [sets]: "Their sets" for the picked side (empty until a side is picked); [usage] is what the guesses read, for its source line. */
+    data class Ready(val review: ReplayReview, val sets: List<TheirSet>, val team: Team?, val usage: BestUsage? = null) : ReplayState
 }
 
 /**
@@ -52,6 +52,12 @@ fun sideOf(showdownName: String, players: List<String>): Int? {
     val id = toId(name).takeIf { it.isNotEmpty() } ?: return null
     return real.firstOrNull { toId(it.value) == id }?.index
 }
+
+/**
+ * The ids whose live sets the replay's guesses can read: each Pokémon's base form (the guesses ask by it) and its Mega, if it
+ * Mega Evolved.
+ */
+internal fun replaySetIds(r: ReplayReview): List<String> = r.mons.flatMap { listOfNotNull(it.speciesId, it.megaForm) }.distinct()
 
 /** The link to open replay review with, from shared text: just the replay's own link (at most ~80 chars), or null. */
 fun replayLinkFor(text: String): String? = replayIdOf(text.take(4_000))?.let { "https://replay.pokemonshowdown.com/$it" }
@@ -70,16 +76,18 @@ const val NO_NETWORK = "Couldn't reach Showdown. Check your connection, then try
 class ReplayViewModel(
     private val data: GameData,
     private val fetch: suspend (id: String) -> PasteFetch,
-    /**
-     * The usage the guesses read for the replay's format and its Pokémon ([ids]): live sets when usable (MetaRepository.bestUsage
-     * after asking for them), else the Smogon file.
-     */
-    private val usage: suspend (doubles: Boolean, ids: List<String>) -> BestUsage,
+    /** The usage the guesses read for a format now (MetaRepository.bestUsage): live sets when held, else the Smogon file. Never a request. */
+    private val usage: (doubles: Boolean) -> BestUsage,
     private val showdownName: suspend () -> String,
     private val save: suspend ((List<MatchRecord>) -> List<MatchRecord>) -> Boolean,
     private val newId: () -> String,
     private val work: CoroutineDispatcher = Dispatchers.Default,
     private val unreadable: suspend () -> Int = { 0 }, // matches the log keeps but can't read: they count toward its limit
+    /**
+     * Asks for the live sets of the replay's format and its Pokémon ([ids]). The review shows at once with [usage] as it is, and
+     * reads it again when this returns, so the guesses refine without a spinner.
+     */
+    private val loadSets: suspend (doubles: Boolean, ids: List<String>) -> Unit = { _, _ -> },
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReplayState>(ReplayState.Idle)
     val state: StateFlow<ReplayState> = _state.asStateFlow()
@@ -87,6 +95,7 @@ class ReplayViewModel(
     private val _messages = Channel<ReplayMessage>(Channel.BUFFERED)
     val messages: Flow<ReplayMessage> = _messages.receiveAsFlow()
     private var job: Job? = null
+    private var refineJob: Job? = null
     private var lastId: String? = null
     private var json: String? = null
     private var saving = false
@@ -95,20 +104,34 @@ class ReplayViewModel(
     fun read(text: String) {
         // Stop the read still loading first, even for a text without a link, so its replay never shows up over the newer state.
         job?.cancel()
+        refineJob?.cancel()
         val id = replayIdOf(text) ?: run { _state.value = ReplayState.Problem(NOT_A_LINK); return }
         lastId = id
         job = viewModelScope.launch {
             _state.value = ReplayState.Loading
+            var sets: ReplayReview? = null // the replay whose live sets to ask for, once it shows
             _state.value = when (val f = fetch(id)) {
                 PasteFetch.NotFound -> ReplayState.Problem(NOT_FOUND)
                 PasteFetch.Failed -> ReplayState.Problem(NO_NETWORK, retry = true)
                 is PasteFetch.Text -> {
                     val name = showdownName()
-                    val side = withContext(work) { parseReplay(f.text, data) }?.takeIf { it.id == replayBareId(id) }?.players?.let { sideOf(name, it) }
+                    val parsed = withContext(work) { parseReplay(f.text, data) }?.takeIf { it.id == replayBareId(id) }
                     json = f.text
-                    ready(side, null) ?: ReplayState.Problem(NOT_FOUND)
+                    ready(parsed?.players?.let { sideOf(name, it) }, null)?.also { sets = parsed } ?: ReplayState.Problem(NOT_FOUND)
                 }
             }
+            // After the review shows: the refined read may replace this job, so nothing runs after it.
+            sets?.let { refine(it.doubles, replaySetIds(it)) }
+        }
+    }
+
+    /** Asks for the replay's live sets, then reads the review again if the usage changed; a failure keeps what shows. */
+    private fun refine(doubles: Boolean, ids: List<String>) {
+        refineJob?.cancel()
+        refineJob = viewModelScope.launch {
+            try { loadSets(doubles, ids) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+            val s = state.value as? ReplayState.Ready ?: return@launch
+            if (withContext(work) { usage(doubles) } != s.usage) redo(s.review.mySide, s.team)
         }
     }
 
@@ -126,11 +149,11 @@ class ReplayViewModel(
     private suspend fun ready(side: Int?, team: Team?): ReplayState.Ready? {
         val text = json ?: return null
         val id = lastId?.let(::replayBareId) // the JSON never carries a private replay's password
-        val u = withContext(work) { parseReplay(text, data) }?.let { r -> usage(r.doubles, r.mons.mapNotNull { it.megaForm ?: it.speciesId }.distinct()) }
         return withContext(work) {
             val review = parseReplay(text, data, side)?.takeIf { it.id == id } ?: return@withContext null
-            val sets = if (side == null) emptyList() else theirSets(review, BattleEngines.create(data, u?.format).inference, data, team)
-            ReplayState.Ready(review, sets, team, u?.let(::bestShortSource))
+            val u = usage(review.doubles)
+            val sets = if (side == null) emptyList() else theirSets(review, BattleEngines.create(data, u.format).inference, data, team)
+            ReplayState.Ready(review, sets, team, u)
         }
     }
 
