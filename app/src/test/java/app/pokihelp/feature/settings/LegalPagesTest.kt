@@ -1,5 +1,6 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.AppIdentity
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +115,13 @@ class LegalPagesTest {
         for ((d, _) in docs) {
             assertTrue("$d needs the contact", issues in doc(d))
             assertFalse("$d must not hold an email address", "@" in doc(d))
+        }
+    }
+
+    @Test fun pagesUseTheAppName() {
+        for ((d, a) in docs) for (text in listOf(doc(d), File("src/main/assets/legal/$a.md").readText())) {
+            assertTrue("$d must name ${AppIdentity.APP_NAME}", AppIdentity.APP_NAME in text)
+            assertFalse("$d still says Bitto", "Bitto" in text)
         }
     }
 

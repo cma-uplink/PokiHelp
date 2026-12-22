@@ -2,7 +2,7 @@
 
 Effective 21 December 2026
 
-This is a plain-language description of what Bitto does with your data. It is a draft, not legal advice.
+This is a plain-language description of what Wardeko does with your data. It is a draft, not legal advice.
 
 ## The short version
 
@@ -12,7 +12,7 @@ This is a plain-language description of what Bitto does with your data. It is a 
 
 ## Network requests
 
-Bitto talks to the hosts below and to no others. It sends no personal data, no account and no device identifier. Each host sees your phone's IP address, as any web request does.
+Wardeko talks to the hosts below and to no others. It sends no personal data, no account and no device identifier. Each host sees your phone's IP address, as any web request does.
 
 - github.com, raw.githubusercontent.com and api.github.com: the app's data and update host, for game data and update checks.
 - play.pokemonshowdown.com: sprites.
@@ -24,11 +24,11 @@ Bitto talks to the hosts below and to no others. It sends no personal data, no a
 
 ## Camera and QR codes
 
-The QR scanner uses Google Play services' on-device code scanner. Bitto needs no camera permission. Google Play services may download the scanner the first time you use it.
+The QR scanner uses Google Play services' on-device code scanner. Wardeko needs no camera permission. Google Play services may download the scanner the first time you use it.
 
 ## Notifications
 
-Bitto can show season reminders. They are scheduled on your device and use no server.
+Wardeko can show season reminders. They are scheduled on your device and use no server.
 
 ## Public tournament data
 
@@ -36,7 +36,7 @@ Tournament pages show player display names as published by tournament organizers
 
 ## Children
 
-Bitto is not directed at children under 13. It collects nothing from anyone.
+Wardeko is not directed at children under 13. It collects nothing from anyone.
 
 ## Changes
 
