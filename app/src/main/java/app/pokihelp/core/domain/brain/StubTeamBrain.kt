@@ -123,7 +123,7 @@ class StubTeamBrain(override val context: BrainContext) : TeamBrain {
         return ItemAdvice(free.take(limit), all.firstOrNull { it.takenBySlot != null && it.value > (free.firstOrNull()?.value ?: 0.0) })
     }
 
-    override fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice {
+    override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice {
         val s = slots[slot]
         return BuildAdvice(
             moves = s.moves.filterNotNull().map { MoveSuggestion(it, 50.0, listOf(info("move"))) }, changes = emptyList(),
