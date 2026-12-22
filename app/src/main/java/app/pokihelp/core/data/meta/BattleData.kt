@@ -22,15 +22,18 @@ package app.pokihelp.core.data.meta
  *   ability        -> abilities, p = percentage_value / 100
  *   held_item      -> items; otherItems = 1 - their sum
  *   move           -> moves
+ *   stat_alignment -> natures (ids "jolly"); stat_points -> statPoints (HP/Atk/Def/SpA/SpD/Spe). The API lists them apart, so
+ *                     they stay apart here; only the threat list pairs the most common of each (LiveThreats.kt)
  *   Not used, so spreads and teammates stay empty (no made-up values):
  *   teammate       has no share, and Share.p cannot be null
- *   stat_points and stat_alignment list SP spreads and natures apart, while a SpreadShare needs both together
+ *   spreads        a SpreadShare needs a nature and SP together, which the API never gives
  *   Names become ids the way Showdown's toId does ("Life Orb" -> "lifeorb"); names the game data lacks are dropped.
  */
 
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.domain.Nature
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +43,9 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -59,6 +65,7 @@ private const val MAX_PARALLEL = 4
 private const val MAX_UNKNOWN = 0.2
 
 private val SHOWDOWN_ID = Regex("[a-z0-9]+")
+private val NATURE_IDS = Nature.entries.mapTo(HashSet()) { it.name.lowercase() }
 private val MONTH = Regex("\\d{4}-\\d{2}")
 
 @Serializable private class ApiRankings(val generatedAt: String? = null, val format: String, val rankings: List<ApiRanked>)
@@ -71,7 +78,17 @@ private class ApiRow(
     val rank: Int,
     val name: String = "",
     @SerialName("percentage_value") val pct: Double? = null,
-)
+    // stat_points rows only; other rows hold "" here
+    @SerialName("hp_points") val hp: JsonElement? = null,
+    @SerialName("attack_points") val atk: JsonElement? = null,
+    @SerialName("defense_points") val def: JsonElement? = null,
+    @SerialName("sp_atk_points") val spa: JsonElement? = null,
+    @SerialName("sp_def_points") val spd: JsonElement? = null,
+    @SerialName("speed_points") val spe: JsonElement? = null,
+) {
+    /** The six SP numbers, or null when any is missing. */
+    fun sp(): List<Int>? = listOf(hp, atk, def, spa, spd, spe).map { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.intOrNull ?: return null }
+}
 
 private fun apiFormat(doubles: Boolean) = if (doubles) "Doubles" else "Singles"
 private fun toId(name: String) = name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
@@ -114,8 +131,10 @@ private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId:
         items = items,
         moves = shares("move") { it in data.movesById },
         otherItems = (1 - items.sumOf { it.p }).coerceIn(0.0, 1.0),
+        natures = shares("stat_alignment") { it in NATURE_IDS },
+        statPoints = byCategory["stat_points"].orEmpty().mapNotNull { row -> row.pct?.let { p -> row.sp()?.let { SpShare(it, p / 100) } } },
     )
-    val all = (mon.abilities + mon.items + mon.moves).map { it.p }
+    val all = (mon.abilities + mon.items + mon.moves + mon.natures).map { it.p } + mon.statPoints.map { it.p }
     return mon.takeIf { all.all { it in 0.0..1.0 } && (mon.moves.isNotEmpty() || mon.items.isNotEmpty() || mon.abilities.isNotEmpty()) }
 }
 
@@ -162,13 +181,16 @@ class BattleDataSource(
         return LiveRankings(f, Instant.ofEpochMilli(built).atOffset(ZoneOffset.UTC).toLocalDate().toString(), built)
     }
 
-    /** [speciesId]'s sets; only species on the cached ladder are asked for, so a made-up id never makes a request. */
-    suspend fun details(doubles: Boolean, speciesId: String): UsageMon? {
+    /**
+     * [speciesId]'s sets; only species on the cached ladder are asked for, so a made-up id never makes a request. [fetch] false
+     * reads the cache alone (under 7 days old), for screens that may show sets but must not cause a request.
+     */
+    suspend fun details(doubles: Boolean, speciesId: String, fetch: Boolean = true): UsageMon? {
         if (!SHOWDOWN_ID.matches(speciesId)) return null
         val data = gameData() ?: return null
         val format = apiFormat(doubles)
         val rank = ladder(doubles, data)?.pokemon?.firstOrNull { it.id == speciesId }?.rank ?: return null
-        return cachedOrFetched("battle-${format.lowercase()}-$speciesId", "$baseUrl/battle/$format/$speciesId") { text, _ ->
+        return cachedOrFetched("battle-${format.lowercase()}-$speciesId", "$baseUrl/battle/$format/$speciesId", fetch) { text, _ ->
             mapBattle(text, data, doubles, speciesId, rank)
         }
     }
@@ -179,14 +201,14 @@ class BattleDataSource(
         return if (clock() - at in 0 until USABLE_MS) live(text, data, apiFormat(doubles))?.format else null
     }
 
-    private suspend fun <T : Any> cachedOrFetched(key: String, url: String, map: (String, Long) -> T?): T? =
+    private suspend fun <T : Any> cachedOrFetched(key: String, url: String, fetch: Boolean = true, map: (String, Long) -> T?): T? =
         locks.getOrPut(key) { Mutex() }.withLock {
             val now = clock()
             val cached = read(key)
             val age = cached?.let { now - it.second } ?: -1L // -1: nothing cached
             cached?.takeIf { age in 0 until FRESH_MS }?.let { map(it.first, it.second) }?.let { return@withLock it }
             fun usable() = cached?.takeIf { age in 0 until USABLE_MS }?.let { map(it.first, it.second) }
-            if (backingOff(now)) return@withLock usable()
+            if (!fetch || backingOff(now)) return@withLock usable()
             // The permit covers the check, the request and recording a failure, so a request queued behind one that
             // failed sees the back-off and never goes out.
             val got = gate.withPermit {
