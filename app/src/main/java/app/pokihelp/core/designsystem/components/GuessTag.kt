@@ -8,8 +8,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import app.pokihelp.core.designsystem.forLabel
@@ -22,11 +26,12 @@ internal const val GUESS_TAG_TEXT = "? Guess"
 fun GuessTag(modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Box(
-        modifier.heightIn(min = 20.dp).drawBehind {
+        // Spoken as the word, not "question mark Guess".
+        modifier.semantics { contentDescription = "Guess" }.heightIn(min = 20.dp).drawBehind {
             val w = 1.dp.toPx()
             drawRect(
-                ink, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
-                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                ink, topLeft = Offset(w / 2, w / 2),
+                size = Size(size.width - w, size.height - w),
                 style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx()))),
             )
         }.padding(horizontal = 6.dp),

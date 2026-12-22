@@ -42,7 +42,7 @@ fun StatusBadge(text: String, icon: ImageVector, step: ScaleStep, modifier: Modi
 @Composable
 private fun StatusBadgeBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
     Row(
-        modifier.heightIn(min = 28.dp).pixelSurface(shape = PixelShapes.c2, fill = bg).padding(horizontal = 8.dp),
+        modifier.heightIn(min = 28.dp).pixelSurface(shape = PixelShapes.c2, fill = bg).padding(horizontal = 8.dp, vertical = 2.dp), // a wrapped sentence keeps off the border
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelImage(icon, 16.dp, null, tint = fg)

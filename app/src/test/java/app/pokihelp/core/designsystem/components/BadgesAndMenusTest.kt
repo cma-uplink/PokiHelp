@@ -4,6 +4,8 @@ import app.pokihelp.core.designsystem.KoBand
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.koChanceBand
+import app.pokihelp.core.domain.damage.VerdictKind
+import app.pokihelp.feature.teams.page.teamMenu
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -33,6 +35,30 @@ class BadgesAndMenusTest {
     @Test fun aRowWithAMeaningKeepsItForTheThemeAwareIcon() {
         assertEquals(IconMeaning.Restore, SheetAction("Restore", IconMeaning.Restore) {}.meaning)
         assertNotNull(SheetAction("Restore", IconMeaning.Restore) {}.icon)
+    }
+
+    @Test fun theEditorsDeleteIsDestructiveAndLast() {
+        val rows = teamMenu(false, "", null) {}
+        assertEquals("Delete", rows.last().label)
+        assertTrue(rows.last().destructive)
+        assertEquals(1, rows.count { it.destructive })
+        assertTrue(rows.first { it.label == "Tools" }.opensList)
+        assertEquals(rows.map { it.label }, menuOrder(rows).map { it.label })
+    }
+
+    @Test fun confirmSheetsPutTheDestructiveRowBelowKeep() {
+        val root = "src/main/java/app/pokihelp/feature/"
+        listOf("collection/BulkAddScreen.kt" to "SheetAction(\"Remove\"", "collection/OwnedToggle.kt" to "SheetAction(\"Remove\"", "teams/TeamDataUi.kt" to "SheetAction(\"Yes, start fresh\"").forEach { (f, key) ->
+            val line = File(root + f).readLines().first { key in it }
+            assertTrue("$f: $line", "destructive = true" in line)
+        }
+    }
+
+    @Test fun badgeBandFollowsKindAndHits() {
+        assertEquals(KoBand.OHKO, koBadgeBand(VerdictKind.CHANCE, 1))
+        assertEquals(KoBand.TWO_HKO, koBadgeBand(VerdictKind.CHANCE, null))
+        assertEquals(KoBand.THREE_PLUS, koBadgeBand(VerdictKind.GUARANTEED, 3))
+        assertEquals(KoBand.SURVIVES, koBadgeBand(VerdictKind.SURVIVES, null))
     }
 
     @Test fun guessTagSaysGuess() = assertEquals("? Guess", GUESS_TAG_TEXT)

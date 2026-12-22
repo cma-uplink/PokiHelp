@@ -38,6 +38,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 
+/** The band that colours a badge: a chance takes [koChanceBand], every other kind its [koBandOf]. */
+internal fun koBadgeBand(kind: VerdictKind, hits: Int?): KoBand = if (kind == VerdictKind.CHANCE) koChanceBand(hits) else koBandOf(kind, hits)
+
 private val SURE_KO = setOf(VerdictKind.OHKO, VerdictKind.GUARANTEED)
 
 /** True when the verdict turns into a guaranteed KO (chance 1.0) from another kind; never for the first verdict shown. */
@@ -63,7 +66,7 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
     val c = MaterialTheme.colorScheme
     // A chance is a quiet card with the band's colour on the border and glyph only; a sure KO or Safe fills with the band.
     val chance = kind == VerdictKind.CHANCE
-    val band = if (chance) koChanceBand(hits) else koBandOf(kind, hits)
+    val band = koBadgeBand(kind, hits)
     val step = MaterialTheme.scales.ko.getValue(band)
     val bg = if (chance) MaterialTheme.pokiColors.cardFill else step.fill
     val fg = if (chance) c.onSurface else step.ink

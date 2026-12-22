@@ -16,17 +16,18 @@ enum class TeamMenuPick { REDO, RENAME, SHARE, NOTES, HISTORY, TOOLS, FOLDER, PR
 
 /** The bar's one menu. Undo has its own button beside it. */
 internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
-    fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, detail: String?, pick: TeamMenuPick) = SheetAction(label, icon, detail) { onPick(pick) }
+    fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, detail: String?, pick: TeamMenuPick, opensList: Boolean = false, destructive: Boolean = false) =
+        SheetAction(label, icon, detail, null, opensList, destructive) { onPick(pick) }
     return listOfNotNull(
         if (canRedo) row("Redo", PixelIcons.refresh, "Bring back what you undid", TeamMenuPick.REDO) else null,
         row("Rename", ShareIcons.rename, null, TeamMenuPick.RENAME),
         row("Share", ShareIcons.share, "Text, picture or QR code", TeamMenuPick.SHARE),
         row("Notes", PixelIcons.news, note.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Game plan, leads, what to bring", TeamMenuPick.NOTES),
         if (HISTORY_READY) row("History", PixelIcons.clock, "Earlier versions of this team", TeamMenuPick.HISTORY) else null,
-        row("Tools", PixelIcons.bolt, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS),
+        row("Tools", PixelIcons.bolt, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS, opensList = true),
         row("Move to folder", ShareIcons.folder, folder ?: "No folder", TeamMenuPick.FOLDER),
         if (SHEET_READY) row("Print", PixelIcons.card, "The team sheet or a cheat sheet", TeamMenuPick.PRINT) else null,
-        row("Delete", PixelIcons.cross, "You can undo it right after", TeamMenuPick.DELETE),
+        row("Delete", PixelIcons.cross, "You can undo it right after", TeamMenuPick.DELETE, destructive = true),
     )
 }
 

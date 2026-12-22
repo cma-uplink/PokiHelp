@@ -132,7 +132,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     }
     when (ask) {
         "remove" -> ActionSheet(removalQuestion(removal(state?.entries.orEmpty(), t)), listOf(
-            SheetAction("Remove", PixelIcons.cross, "Their builds are deleted too.") { save() },
+            SheetAction("Remove", PixelIcons.cross, "Their builds are deleted too.", null, destructive = true) { save() },
             SheetAction("Keep editing", PixelIcons.back) {},
         )) { ask = null }
         "discard" -> ActionSheet(if (changes == 1) "Discard 1 change?" else "Discard $changes changes?", listOf(

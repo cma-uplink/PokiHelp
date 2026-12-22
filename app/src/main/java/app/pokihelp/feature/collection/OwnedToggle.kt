@@ -65,6 +65,6 @@ fun OwnedToggleButton(species: Species, tint: Color, onMessage: (String) -> Unit
 @Composable
 internal fun RemoveSheet(name: String, builds: Int, onRemove: () -> Unit, onDismiss: () -> Unit) = ActionSheet(
     "Remove $name and its ${if (builds == 1) "build" else "$builds builds"}?",
-    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", onRemove), SheetAction("Keep", PixelIcons.check) {}),
+    listOf(SheetAction("Remove", PixelIcons.cross, "Its builds are deleted too.", null, destructive = true, onClick = onRemove), SheetAction("Keep", PixelIcons.check) {}),
     onDismiss,
 )
