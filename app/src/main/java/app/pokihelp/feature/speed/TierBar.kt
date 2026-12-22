@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +49,9 @@ internal fun tierBarActions(teamMode: Boolean, pinned: Boolean, hasTeam: Boolean
 /** The pinned row's "Outspeeds X% · Ladder" line comes from live or Smogon sets, so the bar then names the source. */
 internal fun tierCreditShown(meta: MetaSpeedShare?, usage: BestUsage?): Boolean = meta != null && usage?.format != null
 
+/** "or hold a row" is All Pokémon only: team rows have no long-press. */
+internal fun tierHintShown(teamMode: Boolean): Boolean = !teamMode
+
 /** True when the stat tabs can share the row equally at 48dp each; otherwise they scroll. */
 internal fun statCellsFit(viewportDp: Float, count: Int): Boolean = viewportDp / count >= 48f
 
@@ -63,25 +67,27 @@ internal fun TiersBottomBar(state: SpeedUiState, onPick: () -> Unit, onAdjust: (
     val c = MaterialTheme.colorScheme
     val line = c.outline
     Column(
-        modifier.fillMaxWidth().background(c.surfaceContainerLow)
+        modifier.fillMaxWidth().imePadding().background(c.surfaceContainerLow)
             .drawBehind { drawRect(line, size = Size(size.width, 1.dp.toPx())) }
             .heightIn(min = 72.dp).padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         if (pinnedSp == null) {
             val team = state.inputs.teamMode
-            WithHint(
-                { PixelButton(actions.single(), onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (team) "Pick the opponent" else "Compare a Pokémon") },
-                { Text("or hold a row", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false) },
+            val pick: @Composable () -> Unit = {
+                PixelButton(actions.single(), onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (team) "Pick the opponent" else "Compare a Pokémon")
+            }
+            if (tierHintShown(team)) WithHint(
+                pick, { Text("or hold a row", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false) },
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) else pick()
         } else {
             val name = displayName(pinnedSp)
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val each = Modifier.weight(1f).fillMaxHeight()
-                PixelButton("Change", onPick, each, style = PixelButtonStyle.Secondary, spokenText = "Change the compared Pokémon")
-                PixelButton("Adjust", onAdjust, each, style = PixelButtonStyle.Secondary, spokenText = "Adjust $name")
-                PixelButton("Unpin", onUnpin, each, style = PixelButtonStyle.Secondary, spokenText = "Unpin $name")
+                PixelButton(actions[0], onPick, each, style = PixelButtonStyle.Secondary, spokenText = "Change the compared Pokémon")
+                PixelButton(actions[1], onAdjust, each, style = PixelButtonStyle.Secondary, spokenText = "Adjust $name")
+                PixelButton(actions[2], onUnpin, each, style = PixelButtonStyle.Secondary, spokenText = "Unpin $name")
             }
             val usage = state.usage
             if (usage != null && tierCreditShown(state.meta, usage)) BestSourceLine(usage)

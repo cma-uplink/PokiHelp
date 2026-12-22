@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -91,7 +92,7 @@ internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit, onProToo
                 "Pro tools", onProTools, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.AllTools), spokenText = spoken,
             ) else PixelSurface(
                 Modifier.size(48.dp).semantics { contentDescription = spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
-                shadow = 2.dp, onClick = onProTools,
+                shadow = 2.dp, onClick = onProTools, role = Role.Button,
             ) { AppIcon(IconMeaning.AllTools, null, Modifier.align(Alignment.Center), AppIconSize.tile) }
         }
     }

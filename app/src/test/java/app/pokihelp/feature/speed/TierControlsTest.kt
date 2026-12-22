@@ -48,5 +48,10 @@ class TierControlsTest {
         assertFalse(statCellsFit(296f, 7))
     }
 
+    @Test fun holdHintIsAllPokemonOnly() {
+        assertTrue(tierHintShown(teamMode = false))
+        assertFalse(tierHintShown(teamMode = true))
+    }
+
     @Test fun helpNamesTheBottomBar() = assertTrue(SPEED_HELP.lines.any { "Change, Adjust and Unpin" in it })
 }
