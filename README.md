@@ -15,10 +15,14 @@ When a new version is out, Bitto tells you and opens its download page. Download
 
 ## Disclaimer
 
-Fan-made app. Not affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company.
+Bitto is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners.
+
+Questions or removal requests: https://github.com/cma-uplink/PokiHelp/issues/new
 
 ## Credits
 
-- Pokémon data from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT license), plus Showdown sprites
-- Fonts: Departure Mono, Inter and JetBrains Mono (SIL Open Font License 1.1, see the `licenses/` folder)
+- Pokémon data from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT license)
+- Pokémon sprites are loaded from Pokémon Showdown.
+- Fonts: the phone's own fonts and our own pixel font
+- Libraries: Apache 2.0 and MIT, listed in the app under Settings, Credits and licenses
 - Icons and pixel art: hand-drawn in code

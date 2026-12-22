@@ -1,0 +1,14 @@
+[
+  {"name": "Compose Material 3", "artifacts": ["androidx.compose.material3:material3"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/compose-material3"},
+  {"name": "Compose UI", "artifacts": ["androidx.compose.ui:ui", "androidx.compose.ui:ui-tooling-preview"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/compose-ui"},
+  {"name": "Activity Compose", "artifacts": ["androidx.activity:activity-compose"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/activity"},
+  {"name": "Lifecycle", "artifacts": ["androidx.lifecycle:lifecycle-viewmodel-compose", "androidx.lifecycle:lifecycle-runtime-compose"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/lifecycle"},
+  {"name": "Navigation Compose", "artifacts": ["androidx.navigation:navigation-compose"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/navigation"},
+  {"name": "DataStore", "artifacts": ["androidx.datastore:datastore-preferences"], "license": "Apache-2.0", "url": "https://developer.android.com/jetpack/androidx/releases/datastore"},
+  {"name": "kotlinx.serialization", "artifacts": ["org.jetbrains.kotlinx:kotlinx-serialization-json"], "license": "Apache-2.0", "url": "https://github.com/Kotlin/kotlinx.serialization"},
+  {"name": "kotlinx.coroutines", "artifacts": ["org.jetbrains.kotlinx:kotlinx-coroutines-android"], "license": "Apache-2.0", "url": "https://github.com/Kotlin/kotlinx.coroutines"},
+  {"name": "OkHttp", "artifacts": ["com.squareup.okhttp3:okhttp"], "license": "Apache-2.0", "url": "https://github.com/square/okhttp"},
+  {"name": "Coil", "artifacts": ["io.coil-kt.coil3:coil-compose", "io.coil-kt.coil3:coil-network-okhttp"], "license": "Apache-2.0", "url": "https://github.com/coil-kt/coil"},
+  {"name": "Google Play services code scanner", "artifacts": ["com.google.android.gms:play-services-code-scanner"], "license": "Apache-2.0", "url": "https://developers.google.com/android/guides/setup"},
+  {"name": "Pokémon Showdown data", "artifacts": [], "license": "MIT", "url": "https://github.com/smogon/pokemon-showdown"}
+]

@@ -173,28 +173,7 @@ fun SettingsContent(
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Credits and licenses", AppIcons[IconMeaning.Credits])
-        item {
-            Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("Pokémon Showdown data (MIT)")
-                Text("Departure Mono, Copyright 2022-2024 Helena Zhang (SIL OFL 1.1)")
-                Text("Inter, Copyright 2020 The Inter Project Authors (SIL OFL 1.1)")
-                Text("JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors (SIL OFL 1.1)")
-            }
-        }
-        item {
-            Surface(
-                Modifier.fillMaxWidth().padding(screenPadding()), shape = PixelShapes.c8,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text("Fan-made app", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Not affiliated with Nintendo, Game Freak, Creatures Inc., or The Pokémon Company.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        creditsItems()
     }
 }
 
