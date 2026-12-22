@@ -2,7 +2,6 @@ package app.pokihelp.feature.tracker
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -15,13 +14,10 @@ import app.pokihelp.core.designsystem.mascot.trackerCue
 private val CARD_SLAB = 8.dp
 /** Down from one card to the next, with [Rhythm.block] of clear space. */
 internal val BLOCK_GAP = Rhythm.block + CARD_SLAB
-/** A matchup cell's two sprites and the gap between them. */
+/** A calc row's sprite column. */
 internal val PAIR_SPRITE = 32.dp
-internal val PAIR_GAP = 2.dp
 /** The small gap inside a cell or tile. */
 internal val CELL_GAP = 6.dp
-/** Between two matchup cells: the 1dp line and its room on each side. */
-internal val CELL_BETWEEN = CELL_GAP * 2 + PixelLines.outline
 /** What the KO badge adds around its text: 6dp padding each side, and with its icon also the 16dp icon and a 4dp gap. */
 internal fun koChrome(icon: Boolean) = if (icon) 32.dp else 12.dp
 internal val METER_HEIGHT = 8.dp
@@ -33,6 +29,8 @@ internal val LOG_GAP = 2.dp
 internal val LOG_PAD = 8.dp
 internal val LOG_PAD_NARROW = 4.dp
 internal val LOG_PAD_V = 6.dp
+/** Under the bar: 12dp, plus the nav bar's inset where there is one. */
+internal val LOG_PAD_BOTTOM = 12.dp
 /** The tile's border and 2dp of air, both sides: with less, a label that just fits ("Switch" at large text) looks cut off. */
 internal val LOG_TILE_INSET = 6.dp
 internal val LOG_LABEL_SP = listOf(13f, 12f)
@@ -132,6 +130,3 @@ internal fun rowFit(roomDp: Float, gapDp: Float, wordDp: List<Float>): RowFit {
     for (sprite in listOf(40, 32)) wordDp.forEachIndexed { i, w -> if (sprite + gapDp + w <= roomDp) return RowFit(sprite, i) }
     return RowFit(40, 0, above = true)
 }
-
-/** Width of each of the two damage columns of the matchup table in [contentDp], after the sprite pair. */
-internal fun tableColumn(contentDp: Float): Float = (contentDp - (PAIR_SPRITE * 2 + PAIR_GAP + CELL_GAP * 2).value) / 2

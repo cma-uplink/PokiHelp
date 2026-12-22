@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
@@ -88,21 +87,20 @@ internal fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<S
 
 /** Live calcs (spec 6.2, 8.4): both best hits for every pair, one full-width row each. Open by default. */
 @Composable
-internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-    LiveSection(data, st, live, usage, width, asList)
+internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    LiveSection(data, st, live, usage)
     // Always there, closed or not (the tiles and turn ideas show percents too), and never inside the card.
     SourceRow(usage, st.session.doubles, data.regulation)
 }
 
 @Composable
-private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) {
+private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?) {
     var open by rememberSaveable { mutableStateOf(true) }
     var shown by rememberSaveable { mutableStateOf<Int?>(null) }
     val t = MaterialTheme.pokiType
     val error = st.error || live?.error == true
     val ms = live?.matchups?.takeIf { !error }?.sortedWith(compareBy({ it.mine }, { it.theirs })).orEmpty()
     val toggle = { open = !open }
-    // width and asList stay in the signature for the caller: one row per pair fits every width.
     SectionCard("Live calcs", trailing = {
         PixelIconButton(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, if (open) "Hide live calcs" else "Show live calcs", toggle)
     }) {

@@ -173,7 +173,7 @@ internal fun MonGrid(data: GameData, st: TrackerState, width: Dp, asList: Boolea
     val refs = gridRefs(st)
     if (asList) { MonList(data, st, refs, width, onOpen); return }
     val perSide = refs.size / 2
-    val columns = tileColumns(width, refs.size, Rhythm.block, LocalDensity.current.fontScale)
+    val columns = tileColumns(width, refs.size, TILE_GAP, LocalDensity.current.fontScale)
     val beside = sidesBesideEachOther(columns, perSide)
     val word = widestDp(refs.mapNotNull { (_, r) -> r?.let { shownSpecies(data, st, it) } }.flatMap { nameWords(it.name) }, MaterialTheme.pokiType.cardTitle)
     // One placement for every tile, so names line up: beside the sprite when the longest word fits there, else under it.
