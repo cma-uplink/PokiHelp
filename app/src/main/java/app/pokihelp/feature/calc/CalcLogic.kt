@@ -86,6 +86,8 @@ data class Side(
     // Sp. Atk, Body Press (Def) or Foul Play (the target's Atk). False = the calc stepper: the move's own attack stat.
     val atkOnly: Boolean = false,
     val intimidated: Int = 0,        // battle tracker: Intimidate drops this Pokémon took since it came in (the calc page leaves it 0)
+    val shiny: Boolean = false,      // only the user's own Pokémon from a team slot; shown on the attacker card alone
+    val setMoves: List<String> = emptyList(), // the team slot's moves, listed first in the move picker
 )
 
 /** The status in force; older saved calcs only had the attacker's burn flag. */
@@ -214,6 +216,8 @@ fun withSpecies(side: Side, species: Species, data: GameData): Side = side.copy(
     intimidate = with(species.abilities) { "intimidate" in listOf(slot0, slot1, hidden) },
     ability = null,
     abilityOn = false,
+    shiny = false,
+    setMoves = emptyList(),
 )
 
 /** The species' abilities, in slot order. */

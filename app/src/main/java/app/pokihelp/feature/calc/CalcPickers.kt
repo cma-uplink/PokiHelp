@@ -67,13 +67,30 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
     }
 }
 
+/** The set's moves in set order, then the rest in their usual order. Set moves the species can't list are skipped. */
+internal fun movePickerGroups(moves: List<MoveOption>, setMoves: List<String>): Pair<List<MoveOption>, List<MoveOption>> {
+    val byId = moves.associateBy { it.move.id }
+    val first = setMoves.distinct().mapNotNull(byId::get)
+    val ids = first.mapTo(HashSet()) { it.move.id }
+    return first to moves.filter { it.move.id !in ids }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true) {
+internal fun MovePickerSheet(
+    moves: List<MoveOption>, onPick: (String) -> Unit, onDismiss: () -> Unit, doubles: Boolean = true, setMoves: List<String> = emptyList(),
+) {
+    val (fromSet, rest) = remember(moves, setMoves) { movePickerGroups(moves, setMoves) }
     PixelBottomSheet(onDismiss) {
         Text("Choose move", Modifier.padding(horizontal = 16.dp).semantics { heading() }, style = MaterialTheme.pokiType.title)
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
-            items(moves, key = { it.move.id }) { o ->
+            if (fromSet.isNotEmpty()) item(key = "set-heading") {
+                Text(
+                    "This set", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { heading() },
+                    style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(fromSet + rest, key = { it.move.id }) { o ->
                 Row(
                     Modifier.fillMaxWidth().clickable(enabled = o.supported) { onPick(o.move.id) }
                         .alpha(if (o.supported) 1f else 0.38f).heightIn(min = 60.dp).padding(horizontal = 16.dp),

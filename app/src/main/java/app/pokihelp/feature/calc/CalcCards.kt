@@ -96,7 +96,7 @@ internal fun AttackerCard(
         CardLabel("ATTACKER") { SideTools(state, CalcSide.ATTACKER, actions) }
         MetaSetNote(state, CalcSide.ATTACKER)
         val statLine = if (targetAttack) "Target ${Stat.ATK.short} ${state.defender.stats[Stat.ATK]}" else "${stat.short} ${state.attacker.stats[stat]}"
-        SpeciesRow(state.attacker, side, statLine, onPickSpecies)
+        SpeciesRow(state.attacker, side, statLine, onPickSpecies, shownShiny(CalcSide.ATTACKER, side))
         MoveRow(state.move, state.inputs.field.doubles, onPickMove)
         Stepper(boostLabel(state.move), side.boost, actions::onBoost)
         state.hitRange?.takeIf { it.min < it.max }?.let { r ->
@@ -124,7 +124,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
     SectionCard(title = null, modifier) {
         CardLabel("DEFENDER") { SideTools(state, CalcSide.DEFENDER, actions) }
         MetaSetNote(state, CalcSide.DEFENDER)
-        SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies)
+        SpeciesRow(state.defender, side, "HP ${stats.hp} · ${stat.short} ${stats[stat]}", onPickSpecies, shownShiny(CalcSide.DEFENDER, side))
         NaturePicker(side.nature) { actions.onNature(CalcSide.DEFENDER, it) }
         CalcSpSlider("HP SP", side.sp.hp) { actions.onSp(CalcSide.DEFENDER, Stat.HP, it) }
         CalcSpSlider("${stat.short} SP", side.sp[stat]) { actions.onSp(CalcSide.DEFENDER, stat, it) }
@@ -179,9 +179,12 @@ private fun CardLabel(text: String, action: (@Composable () -> Unit)? = null) {
     }
 }
 
+/** Shiny shows on the attacker card only: the defender is always someone else's Pokémon. */
+internal fun shownShiny(side: CalcSide, s: Side): Boolean = side == CalcSide.ATTACKER && s.shiny
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: () -> Unit) {
+private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: () -> Unit, shiny: Boolean) {
     // FlowRow: the stat column drops below when narrow, so the name never squeezes to a sliver.
     FlowRow(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Change Pokémon", onClick = onClick).heightIn(min = Dense.rowMin),
@@ -189,7 +192,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SpriteDisc(view.species.spriteId, view.species.types.first(), Sprites.row, contentDescription = null)
+            SpriteDisc(view.species.spriteId, view.species.types.first(), Sprites.row, contentDescription = null, shiny = shiny)
             Column {
                 Text(breakAfterHyphen(displayName(view.species)), Modifier.realName(displayName(view.species)), style = MaterialTheme.typography.titleMedium)
                 Text(
