@@ -1,7 +1,8 @@
 package app.pokihelp.core.domain.brain
 
 /*
- * Curated id tables (spec 5.1): champions.json has no move flags or effects, so the brain's knowledge of roles lives here.
+ * Curated id tables (spec 5.1): champions.json has move flags since schema 2 (contact, pulse, sound...), but no roles or
+ * effects, so these tables hold what flags can't say. New code reads a move's job through MoveKinds, the one lookup.
  * BrainTablesTest checks every id against the data; ids missing at run time are simply never matched.
  */
 
