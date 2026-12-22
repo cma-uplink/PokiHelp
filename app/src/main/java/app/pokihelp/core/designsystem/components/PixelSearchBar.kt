@@ -39,7 +39,7 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * 48dp (grows with large text) field on raisedFill, c4, 1dp outline border and 2dp slab depth, 2× search icon, Inter 16 text.
+ * 48dp (grows with large text) field on raisedFill, c6, 1dp outline border and 2dp slab depth, 2× search icon, Inter 16 text.
  * [focusRequester] lets a caller focus it; [onClear] adds a 48dp clear button while there is a query; [onFocusChange] reports focus.
  */
 @Composable
@@ -53,7 +53,7 @@ fun PixelSearchBar(
     val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
-            shape = PixelShapes.c4, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
+            shape = PixelShapes.c6, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
         ).padding(start = 12.dp, end = if (onClear != null && query.isNotEmpty()) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

@@ -10,6 +10,12 @@ class DenseTokensTest {
         for (d in listOf(Dense.chipTile, Dense.iconTile, Dense.searchHeight)) assertTrue("$d", d <= 48.dp)
     }
 
+    @Test fun proKeepsCompactControls() {
+        assertEquals(listOf(40.dp, 48.dp, 48.dp, 48.dp), with(StandardDense) { listOf(chipTile, iconTile, buttonTile, segmentTrack) })
+        assertEquals(listOf(28.dp, 36.dp, 36.dp, 36.dp), with(ProDense) { listOf(chipTile, iconTile, buttonTile, segmentTrack) })
+        assertEquals(listOf(40.dp, 48.dp, 48.dp, 40.dp, 48.dp), listOf(Dense.chipTile, Dense.iconTile, Dense.buttonTile, Dense.buttonCompact, Dense.segmentTrack))
+    }
+
     @Test fun rowsKeepTheTouchTarget() {
         assertTrue(Dense.rowMin >= 48.dp)
         assertTrue(Dense.spriteRowMin >= Dense.listSprite + 8.dp)

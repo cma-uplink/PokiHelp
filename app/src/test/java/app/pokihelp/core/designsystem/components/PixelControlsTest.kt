@@ -7,8 +7,8 @@ import org.junit.Test
 
 class PixelControlsTest {
     @Test fun switchKnobSitsAtEitherEnd() {
-        assertEquals(4f, switchKnobX(false, 40f, 16f, 4f), 0f)
-        assertEquals(20f, switchKnobX(true, 40f, 16f, 4f), 0f)
+        assertEquals(4f, switchKnobX(false, 44f, 18f, 4f), 0f)
+        assertEquals(22f, switchKnobX(true, 44f, 18f, 4f), 0f)
     }
 
     @Test fun sliderValueFollowsTheTouchAndClamps() {
@@ -53,7 +53,7 @@ class PixelControlsTest {
     }
 
     @Test fun switchKnobMirrorsInRtl() {
-        assertEquals(20f, switchKnobX(false, 40f, 16f, 4f, rtl = true), 0f)
-        assertEquals(4f, switchKnobX(true, 40f, 16f, 4f, rtl = true), 0f)
+        assertEquals(22f, switchKnobX(false, 44f, 18f, 4f, rtl = true), 0f)
+        assertEquals(4f, switchKnobX(true, 44f, 18f, 4f, rtl = true), 0f)
     }
 }

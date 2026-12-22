@@ -32,9 +32,6 @@ object PokiMotion {
     const val sheetInMs = 250
     const val sheetOutMs = 200
 
-    const val tabWipeFrames = 3
-    const val tabWipeFrameMs = 40
-
     const val dissolveFrames = 4
     const val dissolveFrameMs = 40
     const val dissolveCellDp = 8
