@@ -7,10 +7,10 @@ import app.pokihelp.core.designsystem.SlabDepth
 /** Flat is the default; only tappable cards are raised, and one hero per screen carries a coloured band (F1). */
 enum class CardKind { Flat, Tappable, Hero }
 
-data class CardLook(val depth: SlabDepth, val shadow: Dp, val bandWidth: Dp)
+data class CardLook(val depth: SlabDepth, val bandWidth: Dp)
 
 fun cardLook(kind: CardKind): CardLook = when (kind) {
-    CardKind.Flat -> CardLook(SlabDepth.None, 0.dp, 0.dp)
-    CardKind.Tappable -> CardLook(SlabDepth.Low, 2.dp, 0.dp)
-    CardKind.Hero -> CardLook(SlabDepth.None, 0.dp, 4.dp)
+    CardKind.Flat -> CardLook(SlabDepth.None, 0.dp)
+    CardKind.Tappable -> CardLook(SlabDepth.Raised, 0.dp)
+    CardKind.Hero -> CardLook(SlabDepth.None, 5.dp)
 }

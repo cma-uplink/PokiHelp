@@ -215,7 +215,7 @@ private fun TypeTile(type: String, on: Boolean, single: Boolean, style: TextStyl
         if (single) modifier.semantics { selected = on } else modifier, shape = PixelShapes.c2, color = if (on) tc.chip else tc.tint, contentColor = ink,
         border = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
         shadow = 2.dp, pressed = on, onClick = onClick, role = if (single) Role.RadioButton else Role.Checkbox, tileHeight = TILE_H,
-        toggleState = if (single) null else ToggleableState(on), glow = on, feedback = Feedback.Select,
+        toggleState = if (single) null else ToggleableState(on), feedback = Feedback.Select,
     ) {
         // The symbol sits over the name, so the columns stay as wide as the names alone need.
         Column(Modifier.align(Alignment.Center).padding(horizontal = TILE_PAD), horizontalAlignment = Alignment.CenterHorizontally) {

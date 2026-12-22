@@ -42,9 +42,7 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
         PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height)
         // A small read-out tile (the slider is the touch target), tabular so the row does not shift as the value changes.
         Box(Modifier.widthIn(min = 36.dp).heightIn(min = 28.dp).pixelSurface(
-            shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 0.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(0.dp),
+            shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
             Text(value.toString(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, color = c.inverseOnSurface, textAlign = TextAlign.Center)
         }

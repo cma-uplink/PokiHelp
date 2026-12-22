@@ -53,9 +53,7 @@ fun PixelSearchBar(
     val text = MaterialTheme.pokiType.bodyLarge.copy(color = c.onSurface)
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }.pixelSurface(
-            shape = PixelShapes.c4, fill = ext.raisedFill, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
+            shape = PixelShapes.c4, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(ext.raisedFill),
         ).padding(start = 12.dp, end = if (onClear != null && query.isNotEmpty()) 0.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {

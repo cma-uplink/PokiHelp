@@ -60,11 +60,10 @@ val PokiLightExtended = PokiExtendedColors(
     cardShadow = Color(0x382A1F35),
     bevelHi = Color(0x8CFFFFFF),
     bevelLo = Color(0x1F000000),
-    slabFill = Color(0xFFFFFDF7), slabHi = Color(0xFFFFFFFF), slabStep1 = Color(0xFFE0D2B4), slabStep2 = Color(0xFFC9B994),
-    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    slabHi = Color(0xFFFFFFFF), slabStep = Color(0xFFD9C9A6),
+    accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
     navTop = Color(0xFF3A2414), navBottom = Color(0xFF2A190C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF7A3E00),
     navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
-    cardEdge = Color.Unspecified, selectedGlow = Color.Unspecified,
     cardFill = Color(0xFFFFFDF7), raisedFill = Color(0xFFFFFDF7), tileFill = Color(0xFFFFFDF7),
     value = Color(0xFF00617F), track = Color(0xFFD8CAA9),
 )
@@ -119,11 +118,10 @@ val PokiDarkExtended = PokiExtendedColors(
     cardShadow = Color(0x73000000),
     bevelHi = Color(0x24FFFFFF),
     bevelLo = Color(0x59000000),
-    slabFill = Color(0xFF262A58), slabHi = Color(0xFF363C78), slabStep1 = Color(0xFF15183A), slabStep2 = Color(0xFF2E3466), // step2 was page-dark; now lifts off it
-    accentHi = Color(0xFFFFE38A), accentStep1 = Color(0xFFC99418), accentStep2 = Color(0xFF8A5E00),
+    slabHi = Color(0xFF3D4482), slabStep = Color(0xFF3A4078),
+    accentHi = Color(0xFFFFE38A), accentStep = Color(0xFFC99418),
     navTop = Color(0xFF2E2560), navBottom = Color(0xFF231C4C), navTrim = Color(0xFFFFC83D), navTrimDark = Color(0xFF6B4A00),
     navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
-    cardEdge = Color(0xFF5C64C0), selectedGlow = Color(0xFFFFE38A),
     cardFill = Color(0xFF1A1D40), raisedFill = Color(0xFF282D58), tileFill = Color(0xFF323866),
     value = Color(0xFF6EDAFF), track = Color(0xFF3B4178),
 )
@@ -134,12 +132,10 @@ data class PokiExtendedColors(
     val success: Color, val onSuccess: Color, val successContainer: Color, val onSuccessContainer: Color,
     val warning: Color, val onWarning: Color, val warningContainer: Color, val onWarningContainer: Color,
     val shadow: Color, val cardShadow: Color, val bevelHi: Color, val bevelLo: Color,
-    val slabFill: Color, val slabHi: Color, val slabStep1: Color, val slabStep2: Color,
-    val accentHi: Color, val accentStep1: Color, val accentStep2: Color,
+    val slabHi: Color, val slabStep: Color,
+    val accentHi: Color, val accentStep: Color,
     val navTop: Color, val navBottom: Color, val navTrim: Color, val navTrimDark: Color,
     val navLabel: Color, val navLabelActive: Color, val navPedestal: Color, val navBorder: Color,
-    /** 1dp line inside a card's top border (night only); [selectedGlow]: 1dp hard ring outside a selected item (night only). */
-    val cardEdge: Color, val selectedGlow: Color,
     /** Fills that step lighter with height in night: cards, then inputs/secondary buttons/switch tracks, then item and icon tiles. */
     val cardFill: Color, val raisedFill: Color, val tileFill: Color,
     /** A set value (teal); [track] is the empty groove under a bar or slider. */

@@ -42,7 +42,7 @@ fun StatusTag(text: String, icon: ImageVector, step: ScaleStep, modifier: Modifi
 @Composable
 private fun StatusTagBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
     Row(
-        modifier.pixelSurface(shape = PixelShapes.c2, fill = bg, shadowOffset = 2.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier.pixelSurface(shape = PixelShapes.c2, fill = bg).padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(icon, null, tint = fg)

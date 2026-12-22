@@ -40,9 +40,7 @@ fun ThreatMatrixCell(outcome: ThreatOutcome, modifier: Modifier = Modifier) {
     }
     Column(
         modifier.widthIn(min = 72.dp).heightIn(min = 56.dp).semantics(mergeDescendants = true) {}.pixelSurface(
-            shape = PixelShapes.c4, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
+            shape = PixelShapes.c4, fill = bg, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

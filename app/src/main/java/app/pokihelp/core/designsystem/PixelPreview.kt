@@ -16,32 +16,25 @@ import androidx.compose.ui.unit.dp
 @Composable
 private fun PixelShapesSheet() {
     val cs = MaterialTheme.colorScheme
-    val pk = MaterialTheme.pokiColors
     val page = cs.surface; val fill = cs.primaryContainer; val border = cs.outline
-    val shadow = pk.shadow; val hi = pk.bevelHi; val lo = pk.bevelLo
-    val shapes = listOf(PixelShapes.c2 to 2.dp, PixelShapes.c4 to 4.dp, PixelShapes.c6 to 4.dp, PixelShapes.c8 to 4.dp)
+    val ramp = slabRampFor(fill)
+    val shapes = listOf(PixelShapes.c2, PixelShapes.c4, PixelShapes.c6, PixelShapes.c8)
     Column(Modifier.background(page).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // rest, pressed, disabled for each shape
-        shapes.forEach { (shape, off) ->
+        // flat, slab, pressed and disabled for each shape
+        shapes.forEach { shape ->
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                listOf(0, 1, 2).forEach { state ->
-                    Box(
-                        Modifier.size(64.dp).pixelSurface(
-                            shape, fill, border, shadow, off, true, hi, lo,
-                            pressed = state == 1, enabled = state != 2,
-                        )
-                    )
-                }
-                // standalone modifiers: border only, shadow only, bevel only
+                val quiet = disabledLook(cs)
+                Box(Modifier.size(64.dp).pixelSurface(shape, fill, border))
+                Box(Modifier.size(64.dp).pixelSurface(shape, fill, border, depth = SlabDepth.Raised, ramp = ramp))
+                Box(Modifier.size(64.dp).pixelSurface(shape, fill, border, pressed = true, depth = SlabDepth.Raised, ramp = ramp))
+                Box(Modifier.size(64.dp).pixelSurface(shape, quiet.fill, quiet.border, enabled = false))
+                // standalone modifier: border only
                 Box(Modifier.size(64.dp).background(fill).pixelBorder(color = border, shape = shape))
-                Box(Modifier.size(64.dp).hardShadow(off, shadow, shape).background(fill))
-                Box(Modifier.size(64.dp).background(fill).pixelBevel(hi, lo, shape))
             }
         }
-        Box(Modifier.size(140.dp, 48.dp).pixelSurface(PixelShapes.c8Top, fill, border, shadow, 0.dp, true, hi, lo))
-        Box(Modifier.size(140.dp, 48.dp).pixelSurface(PixelShapes.c8Bottom, fill, border, shadow, 0.dp, true, hi, lo))
+        Box(Modifier.size(140.dp, 48.dp).pixelSurface(PixelShapes.c8Top, fill, border))
+        Box(Modifier.size(140.dp, 48.dp).pixelSurface(PixelShapes.c8Bottom, fill, border))
     }
 }
-
 @Preview(showBackground = true, widthDp = 520, heightDp = 560) @Composable private fun PixelShapesLight() = PokiHelpTheme(darkTheme = false) { PixelShapesSheet() }
 @Preview(showBackground = true, widthDp = 520, heightDp = 560) @Composable private fun PixelShapesDark() = PokiHelpTheme(darkTheme = true) { PixelShapesSheet() }

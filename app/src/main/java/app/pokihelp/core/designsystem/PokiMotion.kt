@@ -10,8 +10,7 @@ object PokiMotion {
         if (f <= 0f) 0f else if (f >= 1f) 1f else ceil(f * n) / n
     }
 
-    const val pressInMs = 60
-    const val pressSteps = 2
+    /** Only the switch knob still uses it; Task 7 owns that. */
     const val releaseMs = 80
 
     const val bobDp = 2

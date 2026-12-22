@@ -9,7 +9,8 @@ import org.junit.Test
 class SlabDepthMappingTest {
     @Test fun shadowOffsetsMapToDepthLevels() {
         assertEquals(SlabDepth.None, depthForShadow(0.dp))
-        assertEquals(SlabDepth.Low, depthForShadow(2.dp))
-        assertEquals(SlabDepth.High, depthForShadow(4.dp))
+        assertEquals(SlabDepth.Raised, depthForShadow(1.dp))
+        assertEquals(SlabDepth.Raised, depthForShadow(2.dp))
+        assertEquals(SlabDepth.Raised, depthForShadow(4.dp))
     }
 }

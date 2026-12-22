@@ -71,9 +71,7 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
     }
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = text }.pixelSurface(
-            shape = PixelShapes.c2, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
+            shape = PixelShapes.c2, fill = bg, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
