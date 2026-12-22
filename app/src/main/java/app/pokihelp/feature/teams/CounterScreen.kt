@@ -120,6 +120,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -327,7 +328,7 @@ private val quickTeam = MutableStateFlow(emptyList<String>())
 /** Many damage calcs per change, so the state is built on a background thread; a newer choice replaces an older result. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CounterViewModel(
-    private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
+    private val data: GameData, teams: Flow<TeamsState>, private val format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
     /** Asks for the live top list's sets and the picked threat's own, when live ranks are shown (MetaRepository); never in the background. */
     private val loadSets: suspend (doubles: Boolean, threat: String?) -> Unit = { _, _ -> },
 ) : ViewModel(), CounterActions {
@@ -346,12 +347,16 @@ class CounterViewModel(
         .mapLatest { i -> withContext(Dispatchers.Default) { buildCounterState(data, i.choice, i.teams, i.doubles, roster, i.usage) { ensureActive() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    init {
-        // One ask per format and threat. It runs in this screen's scope, so a wait for live ranks ends when the screen goes;
-        // only the load itself moves to the app's scope (see counterSetLoader).
-        viewModelScope.launch {
-            combine(choice.map { it.threat }, format.catch { emit(BattleFormat.DOUBLES) }) { t, f -> (f == BattleFormat.DOUBLES) to t }.distinctUntilChanged().collect { k ->
-                if (asked.add(k)) launch { try { loadSets(k.first, k.second) } catch (e: CancellationException) { throw e } catch (e: Exception) { } }
+    /**
+     * Asks for sets once per format and threat, for as long as the caller runs: the screen calls this from an effect, so a
+     * Counter kept on a saved tab stack asks nothing when the format is switched elsewhere, and a wait for live ranks ends when
+     * the screen goes. Only the load itself moves to the app's scope (see counterSetLoader). An ask cut off while still
+     * waiting is asked again when the screen comes back.
+     */
+    suspend fun askSets(): Unit = coroutineScope {
+        combine(choice.map { it.threat }, format.catch { emit(BattleFormat.DOUBLES) }) { t, f -> (f == BattleFormat.DOUBLES) to t }.distinctUntilChanged().collect { k ->
+            if (asked.add(k)) launch {
+                try { loadSets(k.first, k.second) } catch (e: CancellationException) { asked.remove(k); throw e } catch (e: Exception) { }
             }
         }
     }
@@ -401,6 +406,7 @@ fun CounterScreen(
         },
     )
     LaunchedEffect(vm, threat, team) { vm.onArgs(threat, team) }
+    LaunchedEffect(vm) { vm.askSets() } // only while Counter is shown
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
     if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))

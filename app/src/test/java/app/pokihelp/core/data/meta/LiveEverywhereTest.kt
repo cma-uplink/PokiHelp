@@ -46,7 +46,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -214,15 +216,38 @@ class LiveEverywhereTest {
         val app = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         fun counter() = CounterViewModel(data, flowOf(TeamsState(emptyList())), flowOf(BattleFormat.DOUBLES), r.bestUsageFlow(data), "garchomp", null, counterSetLoader(r, app, data))
         val page = ViewModelStore()
-        page.put("counter", counter())
+        val vm = counter()
+        page.put("counter", vm)
+        val shown = launch(Dispatchers.Unconfined) { vm.askSets() } // the screen's effect while it is shown
+        shown.cancel()
         page.clear() // the user leaves Counter
         r.refreshLive(true) // hours later, the next foreground brings the ranks
         delay(500)
         assertEquals(0, battleRequests())
         // An open Counter does ask, so the check above could see a request.
-        val open = ViewModelStore().apply { put("counter", counter()) }
+        val open = counter()
+        val asking = launch(Dispatchers.Unconfined) { open.askSets() }
         withTimeout(5_000) { while (battleRequests() == 0) delay(10) }
-        open.clear()
+        asking.cancel()
+        app.cancel()
+    }
+
+    /** Re-review N1: a Counter kept on a saved tab stack never fetches when the format is switched on another screen. */
+    @Test fun hiddenCounterIgnoresFormatSwitches() = runBlocking {
+        val r = repo()
+        r.refreshLive(true) // Doubles ranks shown; Singles has none
+        val app = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val format = MutableStateFlow(BattleFormat.SINGLES)
+        val vm = CounterViewModel(data, flowOf(TeamsState(emptyList())), format, r.bestUsageFlow(data), "garchomp", null, counterSetLoader(r, app, data))
+        val shown = launch(Dispatchers.Unconfined) { vm.askSets() } // opened on Singles: it waits for Singles ranks
+        shown.cancel() // the user switches tab; the view model stays on the saved stack
+        format.value = BattleFormat.DOUBLES // the top bar's toggle on Home; nothing collects the Counter's state
+        delay(500)
+        assertEquals(0, battleRequests())
+        // Back on Counter: the ask runs again for the current format.
+        val back = launch(Dispatchers.Unconfined) { vm.askSets() }
+        withTimeout(5_000) { while (battleRequests() == 0) delay(10) }
+        back.cancel()
         app.cancel()
     }
 
@@ -358,14 +383,26 @@ class LiveEverywhereTest {
             assertFalse(path, Regex("""loadLiveSets|loadWhenRanked""").containsMatchIn(src(path)))
         // rememberBestUsage fetches only when asked, so a passive surface that leaves fetch out never fetches.
         assertTrue(Regex("""fun rememberBestUsage\([^)]*fetch: Boolean = false\)""").containsMatchIn(src("feature/meta/BestUsageUi.kt")))
+        val fetches = Regex("""\bfetch\s*=(?!\s*false\b)""")
         for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt", "feature/teams/TeamEditorScreen.kt", "feature/teams/page/PokemonPicker.kt")) {
-            val calls = Regex("""rememberBestUsage\([^\n]*""").findAll(src(path)).map { it.value }.toList()
-            assertTrue("$path fetches through rememberBestUsage", calls.none { "fetch = true" in it || "fetch=true" in it })
+            // The whole call, however many lines: a passive caller leaves fetch out or passes the literal false.
+            assertTrue("$path fetches through rememberBestUsage", callsOf(src(path), "rememberBestUsage").none { fetches.containsMatchIn(it) })
         }
+        // The guard itself: it sees a call across lines, and any fetch argument but the literal false.
+        assertEquals(listOf("rememberBestUsage(a,\n b, fetch = flag)"), callsOf("x rememberBestUsage(a,\n b, fetch = flag) y", "rememberBestUsage"))
+        assertTrue(fetches.containsMatchIn("rememberBestUsage(a, b,\n fetch = flag)") && !fetches.containsMatchIn("rememberBestUsage(a, fetch = false)"))
         // A wait for live ranks never runs in the app's scope (review I1): it must end when its screen goes.
         val waitsInApp = Regex("""appScope\.launch\s*\{\s*loadWhenRanked""")
         File("src/main/java/app/pokihelp").walk().filter { it.extension == "kt" }.forEach { f -> assertFalse(f.path, waitsInApp.containsMatchIn(f.readText())) }
     }
+
+    /** Each call of [name] in [text], from its name to the matching closing parenthesis. */
+    private fun callsOf(text: String, name: String): List<String> = Regex(Regex.escape(name) + """\(""").findAll(text).map { m ->
+        var depth = 0
+        var end = m.range.last
+        while (end < text.length) { if (text[end] == '(') depth++ else if (text[end] == ')' && --depth == 0) break; end++ }
+        text.substring(m.range.first, (end + 1).coerceAtMost(text.length))
+    }.toList()
 
     @Test fun top50LoadsAtMostOncePerSpeciesPerDay() = runBlocking {
         val r = repo()
