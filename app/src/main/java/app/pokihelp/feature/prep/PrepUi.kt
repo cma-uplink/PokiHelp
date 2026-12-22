@@ -18,6 +18,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
@@ -70,17 +71,17 @@ internal fun rememberUsage(doubles: Boolean): Pair<UsageFile, UsageFormat>? {
 internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (() -> Unit)?) {
     val species = data.speciesById[side.speciesId] ?: return
     val body: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("${side.nature.displayName} · ${itemName(data, side.item)}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     val title: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
             Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
     }
     if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${displayName(species)}", stackUnder = 200.dp, below = body) { title() }
-    else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); body() }
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { title(); body() }
 }

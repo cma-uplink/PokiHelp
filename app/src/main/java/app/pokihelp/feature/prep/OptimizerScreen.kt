@@ -180,7 +180,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             st.notice?.let { HonestyNote(it) }
             if (st.goals.isEmpty()) Text("Add up to $MAX_GOALS goals: survive a hit, KO a Pokémon, or outspeed one.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             st.goals.forEachIndexed { i, g ->
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(goalLabel(data, g), style = MaterialTheme.pokiType.body)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Row(Modifier.weight(1f)) { SwitchRow("Must", null, g.must) { on -> st.goals = st.goals.mapIndexed { j, x -> if (j == i) x.withMust(on) else x }; st.changed() } }
@@ -208,7 +208,8 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         st.plans?.let { plans ->
             if (plans.isEmpty()) HonestyNote("No spread meets every Must goal. Turn off Must on a goal, or remove one.")
             plans.forEachIndexed { i, plan ->
-                SectionCard(planTitle(plan, i)) {
+                SectionCard("Plan ${i + 1}") {
+                    Text(plan.nature.displayName, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(spLine(plan.sp, total), style = MaterialTheme.pokiType.numberDense)
                     plan.results.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.Top) {
@@ -225,11 +226,11 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
                         st.teamId != null && teams == null -> {}
                         st.teamId != null && team == null -> HonestyNote("That team is gone, so this spread can't be saved to it.")
                         st.teamId != null && updated == null -> HonestyNote("Slot ${(idx ?: 0) + 1} of ${team?.name ?: "the team"} holds a different Pokémon now, so this spread wasn't saved.")
-                        updated != null -> PixelButton("Use this spread", {
+                        updated != null -> PixelButton("Use spread", {
                             container.teamEdits.apply(updated)
                             st.applied = i
                         }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} on ${team?.name}")
-                        onUseInCalc != null && calc != null -> PixelButton("Use in the calc", {
+                        onUseInCalc != null && calc != null -> PixelButton("To calc", {
                             onUseInCalc(calc.copy(attacker = me.copy(nature = plan.nature, sp = plan.sp)))
                             st.applied = i
                         }, style = PixelButtonStyle.Secondary, shorter = listOf("Use"), spokenText = "Use plan ${i + 1} in the calc")

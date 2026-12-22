@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -116,8 +117,8 @@ fun RiskTag(risk: Risk, modifier: Modifier = Modifier) = when (risk) {
 @Composable
 fun HonestyNote(text: String, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
-        PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = 12.dp, tint = c.onSurfaceVariant)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        PixelIcon(PixelIcons.info, null, Modifier.padding(top = 4.dp), size = Dense.glyph, tint = c.onSurfaceVariant)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
     }
 }

@@ -216,7 +216,7 @@ private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, 
             // Rising and Falling go by the change, so a usage rank beside them read as an unsorted list; New goes by rank and keeps it.
             moverCard("rising", "Rising", m.rising, top, rowPlan, onOpen, showRank = false)
             moverCard("falling", "Falling", m.falling, top, rowPlan, onOpen, showRank = false)
-            moverCard("new", "New this month", m.new, top, rowPlan, onOpen, showRank = true)
+            moverCard("new", "New", m.new, top, rowPlan, onOpen, showRank = true)
         }
     }
 }

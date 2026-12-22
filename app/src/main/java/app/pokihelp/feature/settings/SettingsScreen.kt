@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -156,8 +155,8 @@ fun SettingsContent(
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PixelButton(
-                    if (checkingData) "Checking…" else "Check for data update", onCheckData, style = PixelButtonStyle.Secondary,
-                    icon = AppIcons[IconMeaning.Update], enabled = !checkingData, shorter = if (checkingData) emptyList() else listOf("Check data", "Check"),
+                    if (checkingData) "Checking…" else "Check data", onCheckData, style = PixelButtonStyle.Secondary,
+                    icon = AppIcons[IconMeaning.Update], enabled = !checkingData, spokenText = if (checkingData) "Checking…" else "Check for data update",
                 )
             }
         }
@@ -168,7 +167,7 @@ fun SettingsContent(
         item { ReportProblemRow(versionName, onMessage) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Notifications and backup", AppIcons[IconMeaning.Backup])
+        section("Alerts, backup", AppIcons[IconMeaning.Backup])
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
@@ -287,8 +286,8 @@ private fun AppUpdateRow(
             return@Column
         }
         PixelButton(
-            "Check for app update", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = state !is UpdateState.Checking,
-            shorter = listOf("Check app", "Check"),
+            "Check app", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, enabled = state !is UpdateState.Checking,
+            spokenText = "Check for app update",
         )
         when (state) {
             UpdateState.Idle -> Unit
@@ -297,7 +296,7 @@ private fun AppUpdateRow(
             is UpdateState.Available -> {
                 val uri = LocalUriHandler.current
                 Text("Bitto ${state.release.versionName} is available")
-                Button({ runCatching { uri.openUri(state.release.pageUrl) } }, shape = PixelShapes.c4) { Text("Open download page") }
+                PixelButton("Open page", { runCatching { uri.openUri(state.release.pageUrl) } }, spokenText = "Open download page")
                 Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is UpdateState.Failed -> ActionLine(state.message, "Retry", onCheck)
@@ -318,7 +317,7 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PixelButton(
-            "Report a problem", {
+            "Report bug", {
                 val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
                 // No browser: copy the link so it can still be pasted somewhere that opens it.
                 if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
@@ -326,7 +325,7 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },
-            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"),
+            style = PixelButtonStyle.Secondary, icon = PixelIcons.warn, shorter = listOf("Report"), spokenText = "Report a problem",
         )
     }
 }
@@ -340,7 +339,7 @@ private fun StatusLine(icon: ImageVector, text: String) = Row(verticalAlignment 
 @Composable
 private fun ActionLine(text: String, action: String, onClick: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(text, Modifier.weight(1f))
-    Button(onClick, shape = PixelShapes.c4) { Text(action) }
+    PixelButton(action, onClick)
 }
 
 private val previewRelease = AppRelease("0.3.0", 300, "", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.3.0")

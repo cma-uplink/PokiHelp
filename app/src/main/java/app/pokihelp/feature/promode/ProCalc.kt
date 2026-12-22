@@ -107,7 +107,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         Column(Modifier.padding(narrowPad(dense.cardPad, dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
-                Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
+                Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle,
             )
             // The range keeps its normal headline size (pro mode never shrinks text); the row is laid out around it.
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
@@ -118,7 +118,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
                 Row(
                     Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PixelIcon(PixelIcons.bolt, null)
                     Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
@@ -131,7 +131,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null)
                     Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
@@ -157,7 +157,7 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
         val cell = measurer.measure("888", t.numberDense, maxLines = 1).size.width.toFloat()
         name + with(density) { Spacing.sm.toPx() } to cell + with(density) { cellGap.toPx() }
     }
-    SectionCard("Level 50 stats", modifier) {
+    SectionCard("Level 50", modifier) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val oneLine = statsRowFitsOneLine(namePx, cellPx, constraints.maxWidth.toFloat())
             val nameW = with(density) { namePx.toDp() }
@@ -195,7 +195,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
-        SectionHeader("Same hit, different item")
+        SectionHeader("Other items")
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, o ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)

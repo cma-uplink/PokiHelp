@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.Spacing
@@ -88,11 +89,11 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
             val count = owned
             when {
                 count == 0 -> EmptyState(BittoPose.Searching, "No Pokémon yet", "Mark the Pokémon you have first.") {
-                    PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                    PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
                 count != null && count < 6 && ownedOnly -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     ReasonLine(Reason("few", "You have $count Pokémon. The rest are filled from all Pokémon and marked Not owned."))
-                    PixelButton("Open My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary)
+                    PixelButton("My Pokémon", onOpenCollection, style = PixelButtonStyle.Secondary, spokenText = "Open My Pokémon")
                 }
             }
             when (val s = state) {
@@ -103,7 +104,7 @@ fun BestSixScreen(data: GameData, onOpenTeam: (String) -> Unit, onOpenCollection
                 }
                 else -> {
                     // Owned-only with nothing owned still builds: the whole team comes from all Pokémon, tagged Not owned.
-                    PixelButton(if (s is BestSixState.Done) "Build again" else "Build my team", vm::build, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
+                    PixelButton(if (s is BestSixState.Done) "Build again" else "Build team", vm::build, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, spokenText = if (s is BestSixState.Done) "Build again" else "Build my team")
                     if (s is BestSixState.Failed) BrainUnavailable()
                     if (s is BestSixState.Done) Result(s.team, data, saveFailed, onSave = { vm.save(onOpenTeam) }, onPick = { picking = it })
                 }
@@ -126,7 +127,7 @@ private fun OwnedOnlyRow(checked: Boolean, onChange: (Boolean) -> Unit) = PixelC
         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Only my Pokémon", style = MaterialTheme.pokiType.cardTitle)
             Text("Off lets all Pokémon in.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -154,9 +155,9 @@ private fun Result(team: BestTeam, data: GameData, saveFailed: Boolean, onSave: 
     } else members.forEach { MemberCard(it, team, data) }
     if (saveFailed) ReasonLine(Reason("savefail", "Couldn't save the team. Try again."))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        PixelButton("Save as new team", onSave, icon = PixelIcons.plus, shorter = listOf("Save"))
-        PixelButton("Try again without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"))
-        PixelButton("Keep and rebuild", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, shorter = listOf("Keep…"))
+        PixelButton("Save team", onSave, icon = PixelIcons.plus, shorter = listOf("Save"), spokenText = "Save as new team")
+        PixelButton("Try without…", { onPick(PickMode.WITHOUT) }, style = PixelButtonStyle.Secondary, shorter = listOf("Without…"), spokenText = "Try again without…")
+        PixelButton("Keep…", { onPick(PickMode.KEEP) }, style = PixelButtonStyle.Secondary, spokenText = "Keep and rebuild")
     }
 }
 
@@ -173,8 +174,8 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
     val t = MaterialTheme.pokiType
     PixelCard(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                     if (!pick.candidate.owned) NotOwnedTag()

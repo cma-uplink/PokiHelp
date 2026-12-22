@@ -1,6 +1,8 @@
 package app.pokihelp.feature.meta
 
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -186,7 +188,7 @@ fun ShareLineRow(label: String, p: Double, modifier: Modifier = Modifier, sprite
         modifier.fillMaxWidth().heightIn(min = 32.dp).clearAndSetSemantics { contentDescription = "$label, ${app.pokihelp.feature.pro.percentText(p).replace("<", "under ")}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", 32.dp, contentDescription = null)
+        if (spriteId != null) SpriteSlot(spriteId, type ?: "normal", Sprites.inline, contentDescription = null)
         Text(breakAfterHyphen(label), Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         ShareBar(if (scale > 0) p / scale else 0.0, width = 48.dp)
         PercentText(p, Modifier.widthIn(min = 52.dp))
@@ -217,10 +219,10 @@ fun MetaHeader(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
                 .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (label == SAMPLE_LABEL) StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
-            else PixelIcon(PixelIcons.info, null, size = 16.dp, tint = c.onSurfaceVariant)
+            else PixelIcon(PixelIcons.info, null, size = Dense.glyph, tint = c.onSurfaceVariant)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val text = remember(shorts, body, constraints.maxWidth, measurer) {
                     pickSource(shorts, shorts.map { measurer.measure(it, body, softWrap = false, maxLines = 1).size.width }, constraints.maxWidth)
@@ -228,7 +230,7 @@ fun MetaHeader(
                 // While a check runs the line says so, open or closed.
                 Text(if (checking) "Checking…" else text, Modifier.semantics { contentDescription = if (checking) "Checking for new meta data" else shorts.first() }, style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = 16.dp, tint = c.onSurfaceVariant)
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = Dense.glyph, tint = c.onSurfaceVariant)
         }
         if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Text(full, style = body, color = c.onSurfaceVariant)
@@ -252,13 +254,13 @@ fun MetaHeader(
 fun TourTeamRow(t: Tournament, team: TourTeam, data: GameData, onCopy: (() -> Unit)?, copyEnabled: Boolean, modifier: Modifier = Modifier) {
     val mons = teamSpecies(team, data)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(ordinal(team.placing), style = MaterialTheme.pokiType.cardTitle)
                 Text(recordText(team), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null) }
+                mons.forEach { (sp, _) -> SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null) }
             }
         }
         if (onCopy != null) PixelIconButton(PixelIcons.copy, copySpoken(t, team), onCopy, enabled = copyEnabled)

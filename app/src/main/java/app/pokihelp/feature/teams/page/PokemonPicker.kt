@@ -165,7 +165,7 @@ internal fun PokemonPicker(
             Text("Choose Pokémon", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
             PixelSearchBar(query, { query = it }, "Search ${pool.size} Pokémon", onClear = { query = "" })
             if (order == PickSort.FITS && fitsReady != null && fitsShown !== fitsReady && list.canScrollBackward) {
-                PixelButton("Sort by best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle)
+                PixelButton("Best fit", { fitsShown = fitsReady; scope.launch { list.scrollToItem(0) } }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, spokenText = "Sort by best fit")
             }
         }
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(start = screenPadding(), end = screenPadding(), top = Rhythm.block, bottom = Spacing.xl)) {

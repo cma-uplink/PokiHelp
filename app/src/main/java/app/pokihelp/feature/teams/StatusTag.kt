@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.ScaleStep
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -40,10 +42,10 @@ fun StatusTag(text: String, icon: ImageVector, step: ScaleStep, modifier: Modifi
 @Composable
 private fun StatusTagBody(text: String, icon: ImageVector, bg: Color, fg: Color, modifier: Modifier) {
     Row(
-        modifier.pixelSurface(shape = PixelShapes.c2, fill = bg, shadowOffset = 2.dp).padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier.pixelSurface(shape = PixelShapes.c2, fill = bg, shadowOffset = 2.dp).padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(icon, null, tint = fg)
-        PixelText(text, color = fg, maxLines = Int.MAX_VALUE)
+        PixelText(text, style = MaterialTheme.pokiType.label.forLabel(text), color = fg, maxLines = Int.MAX_VALUE)
     }
 }

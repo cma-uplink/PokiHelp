@@ -166,7 +166,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     // One word per item, so the sentence wraps like text around the two blanks.
                     FlowRow(
-                        Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
+                        Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         listOf("Show", "Pokémon", "that").forEachIndexed { i, w ->

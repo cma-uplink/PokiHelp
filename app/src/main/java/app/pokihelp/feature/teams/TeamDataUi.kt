@@ -83,7 +83,7 @@ internal fun PixelTextBox(
             .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
         textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = c.onSurfaceVariant)
                 inner()
             }
@@ -143,7 +143,7 @@ internal fun MoveToFolderSheet(teamName: String, current: String?, folders: List
             }
             PixelText("New folder")
             PixelTextBox(name, { name = it.take(FOLDER_NAME_MAX_CHARS) }, "New folder name", "Folder name")
-            PixelButton("Move to new folder", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, shorter = listOf("Move"))
+            PixelButton("Move", { onMove(name) }, Modifier.fillMaxWidth(), icon = PixelIcons.check, enabled = cleanFolderName(name) != null, spokenText = "Move to new folder")
         }
     }
 }
@@ -224,7 +224,7 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
 @Composable
 internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
     var more by rememberSaveable { mutableStateOf(false) }
-    PixelButton("Back up and restore", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"))
+    PixelButton("Back up", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"), spokenText = "Back up and restore")
     StartFreshButton("teams", "your saved teams", onStartFresh)
     if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
 }

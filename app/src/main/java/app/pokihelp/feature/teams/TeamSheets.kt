@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +179,7 @@ internal fun AbilitySheet(all: List<Ability>, own: List<Ability>, current: Strin
 /** Cross icon and "Not in Champions yet": the mark on items and abilities the game does not have. */
 @Composable
 internal fun NotInChampionsNote(colour: Color = MaterialTheme.colorScheme.onSurfaceVariant, modifier: Modifier = Modifier, text: String = "Not in Champions yet") =
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         PixelIcon(PixelIcons.cross, null, tint = colour)
         Text(text, style = MaterialTheme.pokiType.body, color = colour)
     }
@@ -220,7 +221,7 @@ private fun PickRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
             }
             if (selected) PixelIcon(PixelIcons.check, null)
@@ -259,7 +260,7 @@ internal fun StatChangeLine(n: Nature, tint: Color?) {
     val minus = n.minus!!
     FlowRow(
         Modifier.clearAndSetSemantics { contentDescription = "Raises ${statName(plus)}, lowers ${statName(minus)}" },
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         StatMark(PixelIcons.arrowUp, statName(plus), tint ?: MaterialTheme.pokiColors.success)
         StatMark(PixelIcons.arrowDown, statName(minus), tint ?: MaterialTheme.colorScheme.error)
@@ -283,7 +284,7 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
             .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
         decorationBox = { inner ->
-            Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isBlank()) Text("Untitled team", style = MaterialTheme.pokiType.cardTitle, color = c.onSurfaceVariant)
                 inner()
             }
@@ -314,7 +315,7 @@ internal fun NatureField(nature: Nature, onClick: () -> Unit, modifier: Modifier
     PickerFrame("Nature", onClick, modifier) { colour ->
         val style = MaterialTheme.pokiType.body
         // The name and the parenthetical wrap as two whole pieces, like keepParensTogether.
-        FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.clearAndSetSemantics { contentDescription = natureSpoken(nature) }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(nature.displayName, style = style, color = colour)
             nature.plus?.let { plus ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,7 +345,7 @@ private fun PickerFrame(
             Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PixelText(label, Modifier.widthIn(min = 52.dp), color = c.onSurfaceVariant)
+            PixelText(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.label.forLabel(label), color = c.onSurfaceVariant)
             leading?.invoke()
             Box(Modifier.weight(1f)) { value(if (enabled) c.onSurface else c.onSurfaceVariant) }
             if (enabled) PixelIcon(PixelIcons.chevronDown, null)
@@ -384,7 +385,7 @@ internal fun ImportNotesSheet(notes: List<String>, onOpen: () -> Unit, onDismiss
 /** Warn icon + sentence: every warning reads as an icon and words, never color alone. */
 @Composable
 internal fun NoteRow(text: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         PixelIcon(PixelIcons.warn, "Warning", tint = MaterialTheme.colorScheme.error)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }

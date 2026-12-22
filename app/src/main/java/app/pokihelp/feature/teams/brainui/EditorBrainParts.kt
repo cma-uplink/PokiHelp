@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -74,8 +75,8 @@ internal fun ExpandHeader(title: String, summary: String?, open: Boolean, onTogg
             .clickable(role = Role.Button, onClick = onToggle),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            PixelText(title, maxLines = Int.MAX_VALUE)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PixelText(title, style = MaterialTheme.pokiType.label.forLabel(title), maxLines = Int.MAX_VALUE)
             if (summary != null) Text(summary, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)

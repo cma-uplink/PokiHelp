@@ -125,7 +125,7 @@ fun HistoryContent(
     if (first != null) PixelCard(Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block)) {
         Text("Pick a version to compare with, or compare with now", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.body)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Compare with now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"))
+            PixelButton("Compare now", { onCompare(first.id, "now"); picking = null }, icon = PixelIcons.compare, shorter = listOf("With now"), spokenText = "Compare with now")
             PixelButton("Cancel", { picking = null }, style = PixelButtonStyle.Secondary)
         }
     }
@@ -221,7 +221,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
                     .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
                 textStyle = MaterialTheme.pokiType.body.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 decorationBox = { inner ->
-                    Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                         if (name.isEmpty()) Text("For example: Before the Rain swap", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                         inner()
                     }

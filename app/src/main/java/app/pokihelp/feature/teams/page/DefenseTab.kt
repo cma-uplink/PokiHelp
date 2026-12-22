@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -81,7 +82,7 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
                 }
                 MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "))
             }
-            PixelButton("Fixes for ${tile.type}", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"))
+            PixelButton("Fixes ${tile.type}", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"), spokenText = "Fixes for ${tile.type}")
         }
     }
 }
@@ -103,7 +104,7 @@ private fun CountCells(tile: DefenseTile) = Row(Modifier.fillMaxWidth(), horizon
             Modifier.weight(1f).then(if (bg != null) Modifier.background(bg, PixelShapes.c2) else Modifier).padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (n > 0) PixelIcon(side.icon, null, size = 12.dp)
+            if (n > 0) PixelIcon(side.icon, null, size = Dense.glyph)
             Text("$n", style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false)
         }
     }

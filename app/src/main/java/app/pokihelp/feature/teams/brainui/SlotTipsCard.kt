@@ -87,10 +87,10 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
                 }
             }
         }
-        if (tips.moves.size >= 2) PixelButton("Use all ${advice.moves.size} moves", {
+        if (tips.moves.size >= 2) PixelButton("Use all", {
             val best = advice.moves.map { it.moveId }.filter { it in species.learnset }
             actions.onApplySlot(index, state.team.slots[index].let { it.copy(moves = movesWith(it.moves, best)) })
-        }, shorter = listOf("Use all"), spokenText = "Use all ${advice.moves.size} suggested moves")
+        }, spokenText = "Use all ${advice.moves.size} suggested moves")
     }
     tips.ability?.let { id ->
         Section("Ability")

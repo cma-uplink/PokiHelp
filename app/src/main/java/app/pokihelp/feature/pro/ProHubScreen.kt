@@ -1,5 +1,6 @@
 package app.pokihelp.feature.pro
 
+import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
@@ -162,8 +163,8 @@ internal fun ProToolRow(icon: ImageVector, title: String, line: String, modifier
             .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelImage(icon, 28.dp, null)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PixelImage(icon, Dense.glyphButton, null)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.pokiType.cardTitle)
             Text(line, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
         }

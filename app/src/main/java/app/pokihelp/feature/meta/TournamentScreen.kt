@@ -1,6 +1,7 @@
 package app.pokihelp.feature.meta
 
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
@@ -156,7 +157,7 @@ private fun TournamentTop(t: Tournament, label: String, source: String, spNote: 
             Body("${tournamentLine(t)} · ${t.regulation}")
             if (spNote) Body(SP_NOTE)
             hiddenNote?.let { Body(it) }
-            if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
+            if (link != null) PixelButton("Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
         }
         // Never inside the card: the source sits right under it.
         SourceLine(label, "$source · ${t.teams.size} top teams", null)
@@ -199,7 +200,7 @@ private fun TeamCard(
         }
         if (sets) team.slots.forEach { s ->
             val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(displayName(sp)), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
                 Body(listOfNotNull(s.item?.let { data.itemsById[it]?.name }, s.ability?.let { data.abilitiesById[it]?.name }, s.nature.displayName).joinToString(" · "))
                 Text(s.moves.filterNotNull().joinToString(" · ") { data.movesById[it]?.name ?: it }, style = MaterialTheme.pokiType.body)
@@ -208,7 +209,7 @@ private fun TeamCard(
         if (spNote) Body(SP_NOTE)
         // "Text" alone only where "Showdown text" would push the copy button down to "Copy".
         BoxWithConstraints(Modifier.fillMaxWidth()) { val roomy = maxWidth >= 340.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale); Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Copy to My teams", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
+            PixelButton("Copy team", onCopy, Modifier.weight(1f), icon = PixelIcons.copy, enabled = copyEnabled, shorter = listOf("Copy"), spokenText = copySpoken(t, team))
             PixelButton(if (roomy) "Showdown text" else "Text", onText, style = PixelButtonStyle.Secondary, spokenText = "Showdown text for the ${ordinal(team.placing)} place team")
         } }
     }
@@ -219,7 +220,7 @@ private fun TeamCard(
 private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
     Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${displayName(sp)}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
         .semantics(mergeDescendants = true) { contentDescription = displayName(sp) }) {
-        SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+        SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
         if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)
     }
 }

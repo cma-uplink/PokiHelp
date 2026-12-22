@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
@@ -132,15 +133,15 @@ internal fun WeaknessContent(
         SectionCard("Your team") {
             s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
         }
-        SectionCard("Threats that use $type", trailing = { SampleTag() }) {
+        SectionCard("Threats", trailing = { SampleTag() }) {
             when {
                 !s.hasMeta -> Body("No sample teams to check.")
                 s.detail.threats.isEmpty() -> Body("No sample threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
         }
-        SectionCard("How to fix") { Fixes(data, s, onFix, onOpenPokemon) }
-        PixelButton("Browse all Pokémon that resist $type", onBrowse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search)
+        SectionCard("Fixes") { Fixes(data, s, onFix, onOpenPokemon) }
+        PixelButton("Browse all", onBrowse, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, spokenText = "Browse all Pokémon that resist $type")
     }
 }
 
@@ -157,7 +158,7 @@ private fun Body(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 private fun SubTitle(text: String) =
-    PixelText(text, Modifier.padding(top = Spacing.xs).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE)
+    PixelText(text, Modifier.padding(top = Spacing.xs).semantics { heading() }, style = MaterialTheme.pokiType.label.forLabel(text), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE)
 
 private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(this, it) }.orEmpty()
 
@@ -207,7 +208,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     val threat = use.threat.speciesId?.let(data.speciesById::get)
     val move = data.movesById[use.moveId]?.name ?: use.moveId
     val title = "${threat?.let(::displayName) ?: use.threat.speciesId.orEmpty()} · $move"
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
         SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
@@ -216,7 +217,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val indent = Dense.listSprite + Spacing.sm // under the threat's name, past its sprite
             val table = maxWidth - indent >= 260.dp * LocalDensity.current.fontScale
-            Column(Modifier.padding(start = if (table) indent else 0.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(start = if (table) indent else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 use.hits.forEach { hit ->
                     val member = data.name(s.team.slots.getOrNull(hit.slot)?.let { battleSpecies(data, it)?.id ?: it.speciesId })
                     val range = hitRange(hit)

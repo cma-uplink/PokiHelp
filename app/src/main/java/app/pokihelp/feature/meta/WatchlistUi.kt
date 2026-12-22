@@ -77,7 +77,7 @@ internal fun WatchlistTab(
             WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
             WatchUi.NoTeams -> item {
                 EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team to see its watchlist.", Capped) {
-                    PixelButton("Make a team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing)
+                    PixelButton("Make team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing, spokenText = "Make a team")
                 }
             }
             WatchUi.NoUsage -> item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) }
@@ -122,9 +122,9 @@ private fun WatchCard(row: WatchRow, data: GameData, trend: app.pokihelp.core.da
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (species != null) SpriteSlot(species.spriteId, species.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(c.threat.label), Modifier.realName(c.threat.label), style = MaterialTheme.pokiType.cardTitle)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     PercentText(c.threat.mon.usage)
                     trend?.let { TrendWord(it.kind, it.delta) } // falling threats say so too
                     if (isNew) StatusTag("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
@@ -176,6 +176,6 @@ private fun FixesSheet(f: FixesUi, data: GameData, onApply: (Fix) -> Unit, onCou
                 }
             }
         }
-        PixelButton("Open counter finder", onCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.shield)
+        PixelButton("Counters", onCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.shield, spokenText = "Open counter finder")
     }
 }

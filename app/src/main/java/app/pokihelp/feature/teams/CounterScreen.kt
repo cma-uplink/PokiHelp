@@ -1,5 +1,7 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.sideSpeed
@@ -384,11 +386,11 @@ fun CounterContent(
         SectionCard("Threat") {
             if (t == null || build == null) {
                 Text("Pick the Pokémon you worry about. It gets its most used real set, and you can change any part.", style = MaterialTheme.pokiType.body)
-                PixelButton("Pick a threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth())
+                PixelButton("Pick threat", { sheet = CounterSheet.THREAT }, Modifier.fillMaxWidth(), spokenText = "Pick a threat")
                 return@SectionCard
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SpriteSlot(t.spriteId, t.types.first(), 48.dp, contentDescription = null)
+                SpriteSlot(t.spriteId, t.types.first(), Sprites.hero, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(t)), Modifier.realName(displayName(t)), style = MaterialTheme.pokiType.cardTitle)
                     TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Full) } }
@@ -397,7 +399,7 @@ fun CounterContent(
             }
             BuildSource(state)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                if (state.edited) PixelButton(if (state.fromUsage) "Use top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
+                if (state.edited) PixelButton(if (state.fromUsage) "Top set" else "Reset build", { notes = emptyList(); actions.onTopSet() }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = if (state.fromUsage) "Use top set" else "Reset build")
                 PixelButton("Showdown", { sheet = CounterSheet.SHOWDOWN }, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Copy or paste a Showdown set")
             }
             notes.forEach { NoteRow(it) }
@@ -425,7 +427,7 @@ fun CounterContent(
             EmptyState(BittoPose.NoTeams, "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.") {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     PixelButton("Quick team", { sheet = CounterSheet.QUICK }, icon = PixelIcons.plus, spokenText = "Build a quick team")
-                    PixelButton("Create a team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams)
+                    PixelButton("New team", onOpenTeams, style = PixelButtonStyle.Secondary, icon = PixelIcons.teams, spokenText = "Create a team")
                 }
             }
         } else {
@@ -563,7 +565,7 @@ private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot
 @Composable
 private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String, List<String>>, onPick: (String) -> Unit) {
     if (state.items.isEmpty()) return
-    SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Most used items (Sample)" else "Most used items")
+    SectionHeader(if (state.sourceLabel == app.pokihelp.core.data.meta.SAMPLE_LABEL) "Sample items" else "Top items")
     state.items.forEach { (item, p) ->
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(item.id) }.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -613,7 +615,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
     // The label wins over the card's own unlabelled click action when the semantics merge.
     PixelCard(Modifier.semantics(mergeDescendants = true) { if (onOpen != null) onClick(label = "Open full calc") { onOpen(); true } }, onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SpriteSlot(r.species.spriteId, r.species.types.first(), 48.dp, contentDescription = null)
+            SpriteSlot(r.species.spriteId, r.species.types.first(), Sprites.row, contentDescription = null)
             FlowRow(
                 Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 itemVerticalAlignment = Alignment.CenterVertically,
@@ -636,7 +638,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
 
 @Composable
 private fun ColumnScope.ItemColumn(item: String, r: CounterRow?) {
-    PixelText("With $item", color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    PixelText("With $item", style = MaterialTheme.pokiType.label.forLabel("With $item"), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     if (r == null) { Text("No result", style = MaterialTheme.pokiType.body); return }
     MatchupTag(r)
     Verdicts(r)
@@ -663,7 +665,7 @@ private fun VerdictLine(text: String, tone: StatusTone, icon: androidx.compose.u
         StatusTone.BAD -> MaterialTheme.colorScheme.error
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         PixelIcon(icon, null, Modifier.padding(top = 3.dp), tint = tint)
         Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -42,7 +43,7 @@ internal fun TeamChoiceRow(names: List<String>, selected: Int, onSelect: (Int) -
     val label = MaterialTheme.pokiType.label
     val density = LocalDensity.current
     val widths = remember(names, label, density, measurer) {
-        names.map { with(density) { measurer.measure(it, label, softWrap = false, maxLines = 1).size.width.toDp().value } }
+        names.map { with(density) { measurer.measure(it, label.forLabel(it), softWrap = false, maxLines = 1).size.width.toDp().value } }
     }
     if (teamsFitAsChips(widths, narrowPad(10.dp, 8.dp).value, maxWidth.value)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(CHIP_GAP.dp), verticalArrangement = Arrangement.spacedBy(CHIP_GAP.dp)) {

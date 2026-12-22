@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
@@ -129,7 +130,7 @@ internal fun TypeSheet(type: String, title: String, onDismiss: () -> Unit, conte
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            TypeIcon(type, size = 32.dp)
+            TypeIcon(type, size = Sprites.inline)
             Text(title, style = MaterialTheme.pokiType.title)
         }
         content()

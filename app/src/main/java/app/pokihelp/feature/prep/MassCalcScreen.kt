@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import androidx.compose.ui.platform.LocalDensity
@@ -172,7 +173,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
     PixelCard(modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, onClick = onClick) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
+                species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
                 Text(breakAfterHyphen(row.threat.label), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
                 Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

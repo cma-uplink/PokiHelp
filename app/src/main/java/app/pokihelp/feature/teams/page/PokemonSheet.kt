@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -134,7 +136,7 @@ internal fun PokemonSheetContent(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                 TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
@@ -143,7 +145,7 @@ internal fun PokemonSheetContent(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${displayName(species)}")
-            PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
+            PixelButton("Open calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"), spokenText = "Open in calc")
             if (own) UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
         }
         message?.let { Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ReasonLine(Reason("message", it)) } }
@@ -151,8 +153,8 @@ internal fun PokemonSheetContent(
             val others = state.team.slots.filterIndexed { i, _ -> i != index }.mapNotNullTo(HashSet()) { it.item }
             val filled = remember(slot, used, others) { filledFromMostUsed(slot, used.first, others) }
             PixelButton(
-                "Fill from most used", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
-                disabledReason = "Nothing left to fill", shorter = listOf("Fill most used"), spokenText = "Fill the empty parts from most used",
+                "Autofill", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
+                disabledReason = "Nothing left to fill", spokenText = "Fill the empty parts from most used",
             )
             Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -207,7 +209,7 @@ internal fun PokemonSheetContent(
     }
     view.stats?.let { stats ->
         PixelCard {
-            PixelText("Level ${state.rules.level} stats")
+            PixelText("Level ${state.rules.level} stats", style = MaterialTheme.pokiType.label.forLabel("Level ${state.rules.level} stats"))
             StatGrid(stats, slot.nature)
         }
     }

@@ -103,10 +103,10 @@ internal fun DamageTab(
             data?.let { Text(setLine(it, foe), style = t.body) }
             part.setNote?.let { Text(it, style = t.body, color = dim) }
             if (data != null) PixelButton(
-                "Change its set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
+                "Change set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
                 spokenText = "Change ${displayName(foe.species)}'s set",
             )
-            if (foe.edited) PixelButton("Undo its changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
+            if (foe.edited) PixelButton("Undo changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Undo its changes")
         }
     }
     val duel = part.duel
@@ -130,7 +130,7 @@ internal fun DamageTab(
         }
         Attacks("${displayName(duel.verdict.species)} hits", duel.deals)
         Attacks("${displayName(duel.foe)} hits", duel.takes)
-        duel.calc?.let { PixelButton("Open in calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc) }
+        duel.calc?.let { PixelButton("Open calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc, spokenText = "Open in calc") }
         Text(DAMAGE_NOTE, style = t.body, color = dim)
     }
 

@@ -164,7 +164,7 @@ private fun QrSheet(team: Team, data: GameData, onDismiss: () -> Unit) {
                 else {
                     Text("Scan it in Bitto: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
                     QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.fillMaxWidth(), maxSide = qrMax)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                         PixelIcon(PixelIcons.info, "Tip", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Turn your screen brightness up if it won't scan.", Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                     }

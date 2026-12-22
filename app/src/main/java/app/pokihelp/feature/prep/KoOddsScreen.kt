@@ -1,6 +1,7 @@
 package app.pokihelp.feature.prep
 
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -282,7 +283,7 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
         // Buttons sit under the name (FlowRow), so a long name or move never squeezes the other at 320dp.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
                 Column(Modifier.weight(1f)) {
                     Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
                     Text(
@@ -297,5 +298,5 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
             }
         }
     }
-    PixelButton("Add partner attack", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, shorter = listOf("Add attack"))
+    PixelButton("Add attack", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add partner attack")
 }
