@@ -174,7 +174,8 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
             } else {
                 // The held item sits at the sprite's side, as it does in the games, so the name keeps the card's full width.
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Bottom) {
-                    SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null)
+                    val look = slotLook(v)
+                    SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Dense.listSprite, contentDescription = null)
                     v.slot.item?.let { ItemTile(it, megaTypes[it], size = 24.dp) }
                 }
                 // One line: names are single words, and a word never breaks.
@@ -203,8 +204,8 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
                     Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onOpen(i); true } },
                     shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, onClick = { onOpen(i) },
                 ) {
-                    val sp = v.species
-                    if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)
+                    val look = slotLook(v)
+                    if (look != null) SpriteSlot(look.spriteId, look.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)
                     else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center))
                     // No room for the word here: the cards have it, and TalkBack says "unfinished".
                     if (isUnfinished(v, rules)) PixelIcon(PixelIcons.warn, null, Modifier.align(Alignment.TopEnd), tint = MaterialTheme.pokiColors.warning)

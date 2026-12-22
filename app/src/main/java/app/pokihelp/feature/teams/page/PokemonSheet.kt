@@ -120,6 +120,7 @@ internal fun PokemonSheetContent(
 ) {
     val view = state.slots[index]
     val species = view.species ?: return
+    val look = slotLook(view, own) ?: return
     val slot = view.slot
     val t = MaterialTheme.pokiType
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
@@ -139,10 +140,10 @@ internal fun PokemonSheetContent(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
+            SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
-                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
+                Text(breakAfterHyphen(look.name), Modifier.realName(look.name), style = t.cardTitle)
+                TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
             if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
@@ -166,6 +167,11 @@ internal fun PokemonSheetContent(
     }
     PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
         PixelText("Ability", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) // form label: Inter (F3)
+        view.megaAbility?.let {
+            // The Mega's ability is fixed while the stone is held; the base choice below is kept for when it goes.
+            PixelFilterChip(megaAbilityLabel(it), selected = true, onClick = {}, enabled = false, role = Role.RadioButton)
+            Text("Before it Mega Evolves", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { // each chip's 48dp target already keeps the lines apart
             view.abilities.forEach { a ->
                 val share = used?.first?.abilities?.firstOrNull { it.first.id == a.id }?.second

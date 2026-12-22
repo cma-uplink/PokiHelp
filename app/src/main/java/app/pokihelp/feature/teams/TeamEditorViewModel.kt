@@ -64,6 +64,8 @@ data class SlotView(
     val moves: List<Move?>,
     val abilities: List<Ability> = emptyList(),
     val learnable: List<Move> = emptyList(),
+    val form: Species? = null, // what it battles as: the Mega its stone makes, else the species
+    val megaAbility: Ability? = null, // the Mega's own ability while [form] is a Mega
 )
 
 data class TeamEditorUiState(
@@ -89,14 +91,17 @@ fun buildEditorState(
 ): TeamEditorUiState {
     val slots = team.slots.map { s ->
         val species = s.speciesId?.let(data.speciesById::get)
+        val form = battleSpecies(data, s)
         SlotView(
             slot = s,
             species = species,
-            stats = slotStats(data, s),
+            stats = slotStats(data, s, form),
             itemName = s.item?.let { data.itemsById[it]?.name ?: it },
             moves = s.moves.map { m -> m?.let(data.movesById::get) },
             abilities = species?.let { abilityIds(it).map { id -> data.abilitiesById[id] ?: Ability(id, id, "") } }.orEmpty(),
             learnable = species?.let { learnableMoves(data, it) }.orEmpty(),
+            form = form,
+            megaAbility = form?.takeIf { it.isMega }?.abilities?.slot0?.let { data.abilitiesById[it] ?: Ability(it, it, "") },
         )
     }
     return TeamEditorUiState(
