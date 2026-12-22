@@ -68,6 +68,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -140,6 +141,8 @@ fun SpeedScreen(
             }
         },
     )
+    // The top-50 load waits only while this screen is started: a tool left on the back stack never starts it later.
+    LifecycleStartEffect(vm) { vm.onScreen(true); onStopOrDispose { vm.onScreen(false) } }
     val state by vm.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize()) {
         if (PRO_MODE_READY) ProSwitchBar(Routes.SPEED, onProGo) // P11

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import app.pokihelp.feature.calc.onceWhileOpen
 
 interface SpeedActions {
     fun onQuery(q: String) {}
@@ -41,7 +42,7 @@ class SpeedViewModel(
     private val data: GameData, teams: Flow<TeamsState> = emptyFlow(),
     usage: Flow<BestUsagePair?> = emptyFlow(), format: Flow<BattleFormat> = emptyFlow(),
     private val saved: SavedStateHandle = SavedStateHandle(),
-    /** MetaRepository.loadLiveSets for the top 50, asked once per format while the tool is open. */
+    /** MetaRepository.loadLiveSets for the top 50, asked once per format while the tool is open ([onScreen]). */
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},
 ) : ViewModel(), SpeedActions {
     private val roster = speedRoster(data)
@@ -49,8 +50,9 @@ class SpeedViewModel(
     private val inputs = MutableStateFlow(saved.get<String>(KEY)?.let { runCatching { Json.decodeFromString<SpeedInputs>(it) }.getOrNull() } ?: SpeedInputs())
     private var searchJob: Job? = null
     private var teamList: List<Team> = emptyList()
-    private var usageFile: BestUsagePair? = null
+    private var best: BestUsagePair? = null
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
+    private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private var doubles = true
     private val _state = MutableStateFlow(buildSpeedState(data, inputs.value, roster))
     val state: StateFlow<SpeedUiState> = _state.asStateFlow()
@@ -58,17 +60,21 @@ class SpeedViewModel(
     init {
         // TeamsStore.teams already turns a read failure into an empty error state, so this never throws on disk errors.
         viewModelScope.launch { teams.collect { teamList = it.teams; rebuild() } }
-        viewModelScope.launch { usage.collect { usageFile = it; rebuild() } }
+        viewModelScope.launch { usage.collect { best = it; rebuild() } }
         viewModelScope.launch {
             format.collect {
                 doubles = it == BattleFormat.DOUBLES
-                if (setsAsked.add(doubles)) launch { try { loadSets(doubles) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { } } // Smogon stays
+                val d = doubles // the field moves on with the format; the load is for this one
+                if (setsAsked.add(d)) launch { onceWhileOpen(screenOpen) { loadSets(d) } }
                 rebuild()
             }
         }
     }
 
-    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, usageFile, doubles) }
+    /** The Speed screen is shown (true) or left (false): the live-set load waits only while it is shown. */
+    fun onScreen(open: Boolean) { screenOpen.value = open }
+
+    private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, best, doubles) }
 
     private fun edit(f: (SpeedInputs) -> SpeedInputs) {
         searchJob?.cancel()

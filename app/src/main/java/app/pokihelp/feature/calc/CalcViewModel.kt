@@ -18,6 +18,7 @@ import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.FlowPreview
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,6 +100,20 @@ interface CalcActions {
 
 private const val SAVE_DEBOUNCE_MS = 500L
 
+/**
+ * Runs [block] once while [open] is true: the screen leaving cancels it, and coming back starts it again, so a view model kept
+ * on the back stack never starts work for a screen the user is not on. A failure counts as done: the Smogon numbers stay.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal suspend fun onceWhileOpen(open: Flow<Boolean>, block: suspend () -> Unit) {
+    open.distinctUntilChanged().transformLatest { shown ->
+        if (shown) {
+            try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            emit(Unit)
+        }
+    }.first()
+}
+
 @OptIn(FlowPreview::class)
 class CalcViewModel(
     private val data: GameData,
@@ -111,13 +128,14 @@ class CalcViewModel(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     /** MetaRepository.bestUsageFlow for the top 50: live sets once all are held, else the Smogon file. */
     usage: Flow<BestUsagePair?> = flowOf(null),
-    /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open, never in the background. */
+    /** MetaRepository.loadLiveSets for the top 50: asked once per format while the calc is open ([onScreen]), never in the background. */
     private val loadSets: suspend (doubles: Boolean) -> Unit = {},
     /** Where the heavy work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel(), CalcActions {
     private var best: BestUsagePair? = null
     private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
+    private val screenOpen = MutableStateFlow(true) // its screen makes it, so it starts open
     private val roster = calcRoster(data)
     private val attackers = attackerRoster(data, roster)
     private val _state = MutableStateFlow<CalcUiState?>(null)
@@ -140,7 +158,7 @@ class CalcViewModel(
             // Doubles/Singles is app-wide (top bar); it decides spread damage and Reflect's strength. The first value seeds the state.
             format.collect { f ->
                 val doubles = f == BattleFormat.DOUBLES
-                if (setsAsked.add(doubles)) launch { try { loadSets(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { } } // Smogon stays
+                if (setsAsked.add(doubles)) launch { onceWhileOpen(screenOpen) { loadSets(doubles) } }
                 _state.update { s ->
                     val i = s?.inputs ?: restored ?: defaultInputs(data)
                     build(i.copy(field = i.field.copy(doubles = doubles)))
@@ -159,6 +177,9 @@ class CalcViewModel(
             }
             .launchIn(viewModelScope)
     }
+
+    /** The calc screen is shown (true) or left (false): the live-set load waits only while it is shown. */
+    fun onScreen(open: Boolean) { screenOpen.value = open }
 
     private fun build(inputs: CalcInputs) = buildState(withLegalStatuses(inputs, data), data, roster, attackers, best)
     private fun edit(change: (CalcInputs) -> CalcInputs) = _state.update { s -> s?.let { build(change(it.inputs)) } }

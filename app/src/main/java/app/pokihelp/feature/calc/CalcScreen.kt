@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -99,6 +100,8 @@ fun CalcScreen(
             }
         },
     )
+    // The top-50 load waits only while this screen is started: a calc left on the back stack never starts it later.
+    LifecycleStartEffect(vm) { vm.onScreen(true); onStopOrDispose { vm.onScreen(false) } }
     val state by vm.state.collectAsStateWithLifecycle()
     // "Open in calc" from the detail screen. The VM ignores species until its saved format has loaded,
     // so wait for the first state; the calc's own roster rules still apply.
