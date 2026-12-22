@@ -17,6 +17,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -33,6 +34,7 @@ import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.teams.teamLabel
+import app.pokihelp.feature.teams.usageMon
 import kotlinx.coroutines.flow.filterNotNull
 
 /** Who the team can be checked against, besides the top list, and how to choose. Every default does nothing, for previews. */
@@ -56,9 +58,29 @@ internal fun foesLabel(foes: Foes): String = when (foes) {
 internal fun topSetNote(top: Foes.Top): String =
     if (top.updated != null) LIVE_SET_NOTE else "Most used set: " + (top.label?.let { "$it, ${monthText(top.usage!!.month)}" } ?: SAMPLE_LABEL)
 
-/** A live threat's set: the most common moves, item, ability, SP spread and nature, each on its own (the API never pairs them). */
+/**
+ * A live threat's set: the most common moves, item and ability, with the most common nature and SP spread paired as a guess
+ * (the API lists those two apart).
+ */
 const val LIVE_SET_NOTE = "Most common choices on the ladder"
 
+/** A live threat whose ladder rows had no nature or no SP spread, so [liveSetMon] took a Smogon or default spread. */
+const val LIVE_GUESS_NOTE = "Most common moves, item and ability on the ladder, with a typical nature and SP"
+
+/** [id]'s set note in the top list [top]: the ladder's choices, saying so when its nature and SP are a typical build. */
+internal fun topSetNote(data: GameData, top: Foes.Top, id: String): String =
+    if (top.updated != null && spreadGuessed(data, top, id)) LIVE_GUESS_NOTE else topSetNote(top)
+
+/** True when live foe [id]'s nature and SP did not come from the ladder's rows (see [liveSpreadPaired]). */
+private fun spreadGuessed(data: GameData, top: Foes.Top, id: String): Boolean = usageMon(top.usage, id)?.let { !liveSpreadPaired(it, data) } == true
+
+/** What the Speed tab says the top foes run; it names a typical nature and SP when any live foe needed one. */
+internal fun speedFoesNote(data: GameData, foes: Foes): String = when {
+    foes !is Foes.Top -> ""
+    foes.updated == null -> " Foes use their most used set."
+    foes.ids.any { spreadGuessed(data, foes, it) } -> " Foes use the most common choices on the ladder; some have a typical nature and SP instead."
+    else -> " Foes use the most common choices on the ladder."
+}
 
 /** A team's Pokémon in words, for a list of teams. */
 internal fun teamNames(data: GameData, slots: List<TeamSlot>): String = slots.mapNotNull { battleSpecies(data, it)?.name }.joinToString(", ")

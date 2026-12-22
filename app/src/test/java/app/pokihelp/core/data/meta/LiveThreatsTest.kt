@@ -13,6 +13,14 @@ import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.foesLabel
 import app.pokihelp.feature.teams.page.topSetNote
 import app.pokihelp.feature.teams.prefillBuild
+import app.pokihelp.feature.teams.defaultBuild
+import app.pokihelp.feature.teams.usageMon
+import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.foeNote
+import app.pokihelp.feature.teams.page.speedFoesNote
+import app.pokihelp.feature.teams.page.topFoe
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -224,5 +232,47 @@ class LiveThreatsTest {
         assertEquals("Top 20 · Smogon, Nov 2026", foesLabel(Foes.Top(ids, "Smogon", smogonFormat)))
         assertEquals("Most common choices on the ladder", topSetNote(live))
         assertEquals("Most used set: Smogon, Nov 2026", topSetNote(Foes.Top(ids, "Smogon", smogonFormat)))
+    }
+
+    /** The ladder's known ids past the top list: ranked, but no sets were asked for. */
+    private fun outsideTheList() = ladder.filter { it in data.speciesById }.drop(TOP_THREATS)
+
+    @Test fun rankOnlyMonWithoutSetsIsNoUsageSet() = runBlocking {
+        val r = repo()
+        r.refreshLive(true)
+        r.loadLiveSets(true, data)
+        val best = r.bestUsage(true, data)
+        assertTrue(best.live)
+        val outside = outsideTheList().last() // about #30 on the ladder
+        assertEquals(defaultBuild(data, data.speciesById.getValue(outside)) to false, prefillBuild(data, outside, best.format))
+        // The rule holds on the bare ranks too: a rank alone is not a set.
+        assertNull(usageMon(r.liveNow(true)!!.format, outside))
+        assertTrue(best.format!!.pokemon.all(::hasSets)) // maths never sees a bare rank as a set
+    }
+
+    @Test fun damagePickOutsideTheListKeepsANonLadderNote() = runBlocking {
+        val r = repo()
+        r.refreshLive(true)
+        r.loadLiveSets(true, data)
+        val top = r.topThreats(true, data, samples).asFoes()
+        val picked = topFoe(data, top, outsideTheList().first())!!
+        assertFalse(picked.fromUsage)
+        assertEquals(DEFAULT_BUILD_NOTE, foeNote(data, top, picked))
+        assertEquals(LIVE_SET_NOTE, foeNote(data, top, topFoe(data, top, top.ids.first())!!)) // the recorded answer pairs a nature and SP
+    }
+
+    @Test fun fallbackSpreadIsNotCalledLadderChoices() {
+        val chomp = mon("garchomp", 1, 0.0, null, moves = listOf(Share("earthquake", 0.9))).copy(natures = listOf(Share("jolly", 0.5))) // no SP rows
+        val live = format(liveSetMon(chomp, null, data)).copy(rankOnly = true)
+        val top = Foes.Top(listOf("garchomp"), BATTLE_DATA_NAME, live, updated = "2026-12-22")
+        val foe = topFoe(data, top, "garchomp")!!
+        assertTrue(foe.fromUsage)
+        assertFalse(liveSpreadPaired(live.pokemon.first(), data))
+        assertEquals(LIVE_GUESS_NOTE, foeNote(data, top, foe))
+        assertTrue(speedFoesNote(data, top), "typical" in speedFoesNote(data, top))
+        val paired = chomp.copy(statPoints = listOf(SpShare(listOf(2, 32, 0, 0, 0, 32), 0.4)))
+        val pairedTop = top.copy(usage = format(liveSetMon(paired, null, data)).copy(rankOnly = true))
+        assertEquals(LIVE_SET_NOTE, foeNote(data, pairedTop, topFoe(data, pairedTop, "garchomp")!!))
+        assertEquals(" Foes use the most common choices on the ladder.", speedFoesNote(data, pairedTop))
     }
 }

@@ -238,7 +238,7 @@ class MetaRepository(
         val f = usage.value?.takeIf { it.label != SAMPLE_LABEL }
         val format = if (doubles) f?.doubles else f?.singles
         if (format != null) {
-            return format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.id }.filter { it in data.speciesById }.distinct().take(TOP_THREATS)
+            return liveThreatIds(format, data)
         }
         return runCatching { samples.threatIds().take(TOP_THREATS) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
     }

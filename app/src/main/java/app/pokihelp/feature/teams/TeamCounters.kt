@@ -16,6 +16,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.hasSets
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.Field
@@ -207,8 +208,12 @@ fun usageItems(mon: UsageMon?, data: GameData): List<Pair<Item, Double>> =
     mon?.items.orEmpty().sortedByDescending { it.p }
         .mapNotNull { s -> data.itemsById[s.id]?.takeIf { s.id !in data.notInChampionsItems }?.let { it to s.p } }
 
-/** [id]'s own usage entry (a Mega has its own), else null. */
-fun usageMon(format: UsageFormat?, id: String): UsageMon? = format?.pokemon?.firstOrNull { it.id == id }
+/**
+ * [id]'s own usage entry (a Mega has its own), else null. A rank-only (live) entry without sets is null too: a rank alone is
+ * no usage set, so callers fall back to [defaultBuild].
+ */
+fun usageMon(format: UsageFormat?, id: String): UsageMon? =
+    format?.pokemon?.firstOrNull { it.id == id }?.takeIf { !format.rankOnly || hasSets(it) }
 
 /**
  * A build for a Pokémon with no usage data: [threatSide]'s nature, SP and item, its first ability, and its four strongest supported

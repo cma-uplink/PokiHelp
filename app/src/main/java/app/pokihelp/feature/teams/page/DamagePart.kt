@@ -57,6 +57,15 @@ data class DamageDuel(
     val mySpeed: Int, val foeSpeed: Int, val field: Field, val setters: String?, val calc: CalcInputs?,
 )
 
+/** The line under the Damage card saying where [foe]'s set comes from; null for a team's own set or no foe. */
+internal fun foeNote(data: GameData, foes: Foes, foe: Foe?): String? = when {
+    foe == null -> null
+    foe.edited -> "Your changes to its set"
+    foes is Foes.Team -> null // its own set
+    foe.fromUsage -> topSetNote(data, foes as Foes.Top, foe.key)
+    else -> DEFAULT_BUILD_NOTE
+}
+
 fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), checkCancel: () -> Unit): DamagePart {
     val data = input.data
     val members = input.slots.mapIndexedNotNull { i, s -> battleSpecies(data, s)?.let { DamageMember(i, it) } }
@@ -66,13 +75,7 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
     val foe = list.firstOrNull { it.key == picked }
         ?: (input.foes as? Foes.Top)?.let { top -> picked?.let { topFoe(data, top, it) } }
         ?: list.firstOrNull()
-    val note = when {
-        foe == null -> null
-        foe.edited -> "Your changes to its set"
-        input.foes is Foes.Team -> null // its own set
-        foe.fromUsage -> topSetNote(input.foes as Foes.Top)
-        else -> DEFAULT_BUILD_NOTE
-    }
+    val note = foeNote(data, input.foes, foe)
     val duel = if (member == null || foe == null) null
         // Turn 1's weather and terrain, by the Speed tab's rule: your six and the foe team, or the chosen top foe.
         else damageDuel(data, member, threatOf(data, input.slots[member.slot])!!, foe, input.doubles, input.pair.conditions, turnOneFor(data, input.slots, turnOneFoes(input, list, foe)), checkCancel)

@@ -81,7 +81,7 @@ internal fun SpeedTab(
         }
         val order = (if (switches.trickRoom) "Trick Room: the slowest moves first." else "The fastest moves first.") +
             if (switches.terrainIn(part.turnOne) == Terrain.PSYCHIC) " Psychic Terrain: priority moves don't hit grounded foes." else ""
-        Text(order + if (part.foes is Foes.Top) (if (part.foes.updated != null) " Foes use the most common choices on the ladder." else " Foes use their most used set.") else "", style = MaterialTheme.pokiType.body, color = muted)
+        Text(order + part.foesNote, style = MaterialTheme.pokiType.body, color = muted)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { rows.forEach { SpeedRowView(it, onEdit) } }
     }
     SectionHeader("Level $level", Modifier.padding(top = Rhythm.section - Rhythm.block))

@@ -31,15 +31,17 @@ fun liveThreatIds(format: UsageFormat, data: GameData, n: Int = TOP_THREATS): Li
 
 /**
  * Live usage for maths, or null while any of the top [n] still lacks its sets: a consumer then reads the Smogon file whole, so
- * one list never mixes ladder and Smogon entries. Every species with sets gets its paired spread ([liveSetMon]); [smogon] is
- * the Smogon file's format, read only for the spread fallback. Ranks stay rank-only (UsageFormat.rankOnly, usage 0.0).
+ * one list never mixes ladder and Smogon entries. Every species with sets gets its paired spread ([liveSetMon]); species with
+ * a rank but no sets are left out, so no consumer reads a bare rank as a set. [smogon] is the Smogon file's format, read only
+ * for the spread fallback. Ranks stay rank-only (UsageFormat.rankOnly, usage 0.0).
  */
 fun liveUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int = TOP_THREATS): BestUsage? {
     val l = live ?: return null
     val ids = liveThreatIds(l.format, data, n).ifEmpty { return null }
     val byId = l.format.pokemon.associateBy { it.id }
     if (ids.any { byId[it]?.let(::hasSets) != true }) return null
-    val format = l.format.copy(pokemon = l.format.pokemon.map { m -> if (hasSets(m)) liveSetMon(m, smogon?.pokemon?.firstOrNull { it.id == m.id }, data) else m })
+    val smogonById = smogon?.pokemon.orEmpty().associateBy { it.id }
+    val format = l.format.copy(pokemon = l.format.pokemon.filter(::hasSets).map { m -> liveSetMon(m, smogonById[m.id], data) })
     return BestUsage(format, BATTLE_DATA_NAME, l.updated)
 }
 
@@ -53,14 +55,22 @@ fun liveUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int 
  * better attacking stat, 32 Speed, 2 HP).
  */
 fun liveSetMon(mon: UsageMon, smogon: UsageMon?, data: GameData): UsageMon {
-    val nature = mon.natures.maxByOrNull { it.p }?.let { n -> Nature.entries.firstOrNull { it.name.equals(n.id, ignoreCase = true) }?.let { it to n.p } }
-    val sp = mon.statPoints.maxByOrNull { it.p }
-    val paired = if (nature != null && sp != null) SpreadShare("${nature.first.name}:${sp.sp.joinToString("/")}", minOf(nature.second, sp.p)) else null
-    val spreads = paired?.takeIf { parseSpread(it.spread, data.rules) != null }?.let(::listOf)
+    val spreads = pairedSpread(mon, data)?.let(::listOf)
         ?: smogon?.spreads?.takeIf { s -> s.any { parseSpread(it.spread, data.rules) != null } }
         ?: data.speciesById[mon.base ?: mon.id]?.let { species -> threatSide(data, species).let { listOf(SpreadShare("${it.nature.name}:${spText(it.sp)}", 0.0)) } }
         ?: emptyList()
     return mon.copy(spreads = spreads)
 }
+
+/** [mon]'s most common nature and most common SP spread, paired (a guess, see [liveSetMon]); null when either is missing or the SP break the rules. */
+private fun pairedSpread(mon: UsageMon, data: GameData): SpreadShare? {
+    val nature = mon.natures.maxByOrNull { it.p }?.let { n -> Nature.entries.firstOrNull { it.name.equals(n.id, ignoreCase = true) }?.let { it to n.p } }
+    val sp = mon.statPoints.maxByOrNull { it.p }
+    val paired = if (nature != null && sp != null) SpreadShare("${nature.first.name}:${sp.sp.joinToString("/")}", minOf(nature.second, sp.p)) else null
+    return paired?.takeIf { parseSpread(it.spread, data.rules) != null }
+}
+
+/** True when [mon]'s live set takes its nature and SP from the ladder's own rows; false when [liveSetMon] fell back to a Smogon or default spread. */
+fun liveSpreadPaired(mon: UsageMon, data: GameData): Boolean = pairedSpread(mon, data) != null
 
 private fun spText(s: Stats) = listOf(s.hp, s.atk, s.def, s.spa, s.spd, s.spe).joinToString("/")
