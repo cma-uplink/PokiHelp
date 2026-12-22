@@ -25,9 +25,12 @@ data class ReverseResult(
     val closest: String? = null, // when no plan works: what the best build in the budget reaches, in words
 )
 
-/** Chance the live attacker KOs the live defender within [uses] uses: the result card's own damage path and KO program. */
-fun koWithin(data: GameData, inputs: CalcInputs, uses: Int): Double {
-    val dmg = damageOf(data, inputs)
+/**
+ * Chance the live attacker KOs the live defender within [uses] uses: the result card's own damage path and KO program.
+ * [defenderBoosts]: stat stages the defender has raised (Other ways' setup rows); the calc itself has no defender stages.
+ */
+fun koWithin(data: GameData, inputs: CalcInputs, uses: Int, defenderBoosts: Map<Stat, Int> = emptyMap()): Double {
+    val dmg = damageOf(data, inputs, defenderBoosts = defenderBoosts)
     if (dmg.effectiveness == 0.0) return 0.0
     return dmg.koByUse(uses, inputs.defender.item == "sitrusberry").last()
 }
@@ -57,29 +60,38 @@ internal fun firstTrue(lo: Int, hi: Int, ok: (Int) -> Boolean): Int? {
 /**
  * Fewest HP + hit-stat SP for the defender to survive [hits] uses every time (KO chance 0), with [nature]. The other SP stay;
  * only what the budget leaves is spent; ties keep more HP. Damage only falls as the stat rises, so each HP value binary-searches.
+ * [below]: only builds of fewer SP are wanted (null otherwise), so no spread that costs more is tried.
  */
-fun bulkToSurvive(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, checkCancel: () -> Unit = {}): Stats? {
+fun bulkToSurvive(
+    data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, defenderBoosts: Map<Stat, Int> = emptyMap(), below: Int = Int.MAX_VALUE,
+    checkCancel: () -> Unit = {},
+): Stats? {
     val stat = defenseStat(data.movesById.getValue(inputs.attacker.moveId!!))
     val r = data.rules
     fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
     val bare = set(set(inputs.defender.sp, Stat.HP, 0), stat, 0)
     val room = r.maxSpTotal - bare.total
     var best: Stats? = null
+    var most = below - 1 // the most SP still worth finding: a build that costs more can't win (ties keep more HP, so equal stays)
     for (hp in 0..minOf(r.maxSpPerStat, room)) {
+        if (hp > most) break
         val withHp = set(bare, Stat.HP, hp)
         fun survives(v: Int): Boolean {
             checkCancel()
-            return koWithin(data, inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, v))), hits) == 0.0
+            return koWithin(data, inputs.copy(defender = inputs.defender.copy(nature = nature, sp = set(withHp, stat, v))), hits, defenderBoosts) == 0.0
         }
-        val v = firstTrue(0, minOf(r.maxSpPerStat, room - hp), ::survives) ?: continue
+        val v = firstTrue(0, minOf(r.maxSpPerStat, room - hp, most - hp), ::survives) ?: continue
         val now = best
-        if (now == null || hp + v < now.hp + now[stat] || (hp + v == now.hp + now[stat] && hp > now.hp)) best = set(withHp, stat, v)
+        if (now == null || hp + v < now.hp + now[stat] || (hp + v == now.hp + now[stat] && hp > now.hp)) {
+            best = set(withHp, stat, v)
+            most = hp + v
+        }
     }
     return best
 }
 
-/** Fewest SP in the attacking stat for a guaranteed KO within [hits] uses, with [nature]. The other SP stay. */
-fun powerToKo(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, checkCancel: () -> Unit = {}): Stats? {
+/** Fewest SP in the attacking stat for a guaranteed KO within [hits] uses, with [nature]. The other SP stay. [below]: as [bulkToSurvive]. */
+fun powerToKo(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, below: Int = Int.MAX_VALUE, checkCancel: () -> Unit = {}): Stats? {
     val stat = offenseStat(data.movesById.getValue(inputs.attacker.moveId!!))
     val r = data.rules
     val bare = withSp(inputs.attacker.sp, stat, 0, r.maxSpPerStat, r.maxSpTotal)
@@ -88,7 +100,7 @@ fun powerToKo(data: GameData, inputs: CalcInputs, hits: Int, nature: Nature, che
         val sp = withSp(bare, stat, v, r.maxSpPerStat, r.maxSpTotal)
         return koWithin(data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = sp)), hits) >= SURE_KO
     }
-    val v = firstTrue(0, minOf(r.maxSpPerStat, r.maxSpTotal - bare.total), ::kos) ?: return null
+    val v = firstTrue(0, minOf(r.maxSpPerStat, r.maxSpTotal - bare.total, below - 1), ::kos) ?: return null
     return withSp(bare, stat, v, r.maxSpPerStat, r.maxSpTotal)
 }
 
@@ -106,12 +118,13 @@ fun reverseCalc(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
     val chance = koWithin(data, inputs, hits)
     val alreadyMet = if (goal == ReverseGoal.SURVIVE) chance == 0.0 else chance >= SURE_KO
     if (stat == null) return ReverseResult(goal, hits, null, emptyList(), alreadyMet, immune)
-    fun search(n: Nature) =
-        if (goal == ReverseGoal.SURVIVE) bulkToSurvive(data, inputs, hits, n, checkCancel) else powerToKo(data, inputs, hits, n, checkCancel)
+    fun search(n: Nature, below: Int = Int.MAX_VALUE) =
+        if (goal == ReverseGoal.SURVIVE) bulkToSurvive(data, inputs, hits, n, below = below, checkCancel = checkCancel)
+        else powerToKo(data, inputs, hits, n, below, checkCancel)
     fun cost(sp: Stats) = if (goal == ReverseGoal.SURVIVE) sp.hp + sp[stat] else sp[stat]
     val keep = search(side.nature)?.let { SpPlan(side.nature, it) }
     val boosting = boostingNature(data.speciesById.getValue(side.speciesId).baseStats, stat)
-    val other = if (side.nature.plus == stat) null else search(boosting)?.let { SpPlan(boosting, it) }
+    val other = if (side.nature.plus == stat) null else search(boosting, keep?.let { cost(it.sp) } ?: Int.MAX_VALUE)?.let { SpPlan(boosting, it) }
         ?.takeIf { keep == null || cost(it.sp) < cost(keep.sp) }
     val plans = listOfNotNull(keep, other)
     return ReverseResult(goal, hits, stat, plans, alreadyMet, immune, if (plans.isEmpty()) closestLine(data, inputs, goal, hits, stat, boosting, checkCancel) else null)
@@ -124,7 +137,16 @@ private fun pctWord(chance: Double) = "${Math.round(chance * 100).coerceIn(1, 99
  * other stats leave and keeps the one that survives the most hits, then the lowest KO chance on the next one.
  * "Closest: 32 HP and 2 Def SP (Impish): survives 1 hit always; 2 hits KO 61% of the time." or "Closest: 32 Atk SP (Adamant): 2HKO 87% of the time."
  */
-fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature, checkCancel: () -> Unit = {}): String {
+fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature, checkCancel: () -> Unit = {}): String =
+    closestOf(data, inputs, goal, hits, stat, nature, checkCancel = checkCancel).text
+
+/** [closestLine]'s words and how close they come: lower [rank] is closer (more hits survived, then a lower KO chance; or a higher KO chance). */
+internal data class Closest(val text: String, val rank: Double)
+
+internal fun closestOf(
+    data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, stat: Stat, nature: Nature, defenderBoosts: Map<Stat, Int> = emptyMap(),
+    checkCancel: () -> Unit = {},
+): Closest {
     val r = data.rules
     fun set(sp: Stats, s: Stat, v: Int) = withSp(sp, s, v, r.maxSpPerStat, r.maxSpTotal)
     if (goal == ReverseGoal.SURVIVE) {
@@ -135,22 +157,25 @@ fun closestLine(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int
             checkCancel()
             val sp = set(set(bare, Stat.HP, hp), stat, minOf(r.maxSpPerStat, room - hp))
             val trial = inputs.copy(defender = inputs.defender.copy(nature = nature, sp = sp))
-            val chances = (1..hits).map { koWithin(data, trial, it) }
+            val chances = (1..hits).map { koWithin(data, trial, it, defenderBoosts) }
             Triple(sp, chances, chances.indexOfFirst { it > 0.0 }.let { if (it < 0) hits else it })
         }.minWith(compareBy({ -it.third }, { it.second.getOrElse(it.third) { 0.0 } }))
         val (sp, chances, safe) = best
         val head = "Closest: ${sp.hp} HP and ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
-        if (safe >= hits) return head + "survives $hits hits." // not reached when no plan works; kept total
+        if (safe >= hits) return Closest(head + "survives $hits hits.", -hits.toDouble()) // not reached when no plan works; kept total
         val next = chances[safe]
-        if (safe == 0) return head + "1 hit ${if (next >= SURE_KO) "always KOs" else "KOs ${pctWord(next)} of the time"}."
+        val rank = next - safe // next > 0 here, so one more hit survived always ranks closer
+        if (safe == 0) return Closest(head + "1 hit ${if (next >= SURE_KO) "always KOs" else "KOs ${pctWord(next)} of the time"}.", rank)
         val ko = if (next >= SURE_KO) "always KO" else "KO ${pctWord(next)} of the time"
-        return head + "survives $safe hit${if (safe > 1) "s" else ""} always; ${safe + 1} hits $ko."
+        return Closest(head + "survives $safe hit${if (safe > 1) "s" else ""} always; ${safe + 1} hits $ko.", rank)
     }
     val sp = set(inputs.attacker.sp, stat, r.maxSpPerStat)
+    checkCancel()
     val chance = koWithin(data, inputs.copy(attacker = inputs.attacker.copy(nature = nature, sp = sp)), hits)
     val head = "Closest: ${sp[stat]} ${stat.short} SP (${nature.displayName}): "
     val n = if (hits == 1) "OHKO" else "${hits}HKO"
-    return if (chance <= 0.0) head + "no KO within $hits hit${if (hits > 1) "s" else ""}." else head + "$n ${pctWord(chance)} of the time."
+    val text = if (chance <= 0.0) head + "no KO within $hits hit${if (hits > 1) "s" else ""}." else head + "$n ${pctWord(chance)} of the time."
+    return Closest(text, -chance)
 }
 
 /** The answer's status line. */

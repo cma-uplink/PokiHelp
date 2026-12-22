@@ -368,11 +368,13 @@ fun withOneTarget(inputs: CalcInputs, on: Boolean): CalcInputs = inputs.copy(fie
 fun damageOf(
     data: GameData, inputs: CalcInputs, attacker: Side = inputs.attacker,
     intimidated: Boolean = intimidates(data, inputs.defender), // spread rows pass the main defender's Intimidate: it lowers Atk for every target
+    defenderBoosts: Map<Stat, Int> = emptyMap(), // Reverse calc's setup rows: the defender's own raised stages (the calc has no control for them)
 ): MoveDamage {
     val move = data.movesById.getValue(requireNotNull(attacker.moveId) { "the attacker always has a move" })
     val d = inputs.defender
     var defender = defenderBattler(data, d, sideSpeed(data, inputs, d, false, attacker))
     if (move.id in TARGET_ATTACK && attacker.boost != 0 && !attacker.atkOnly) defender = defender.copy(boosts = mapOf(Stat.ATK to attacker.boost.coerceIn(-6, 6)))
+    if (defenderBoosts.isNotEmpty()) defender = defender.copy(boosts = defender.boosts + defenderBoosts.mapValues { it.value.coerceIn(-6, 6) })
     val atk = attackerBattler(
         data, attacker, move, intimidated, sideSpeed(data, inputs, attacker, inputs.tailwind, attacker), attackerMovesLast(inputs, data, attacker),
     )
