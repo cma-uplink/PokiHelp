@@ -52,8 +52,6 @@ import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -78,10 +76,8 @@ fun TeamEditorScreen(
                     newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
                     // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
                     topFoes = { doubles -> meta.topThreats(doubles, newestData, container.samples).asFoes() },
-                    // Only a change to either top list re-reads it: a set merged for another species (a Pokémon page visit) does not.
-                    foesRefresh = combine(meta.usage, meta.liveChanges) { _, _ ->
-                        listOf(true, false).map { d -> meta.topThreats(d, newestData, container.samples).let { t -> listOf(t.ids, t.label, t.updated, t.ids.map { usageMon(t.format, it) }) } }
-                    }.distinctUntilChanged(),
+                    // Only a change to either top list, or live ranks arriving, re-reads it: a set merged for another species does not.
+                    foesRefresh = threatsRefresh(meta, newestData, container.samples),
                     loadThreats = { doubles -> meta.loadLiveSets(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }

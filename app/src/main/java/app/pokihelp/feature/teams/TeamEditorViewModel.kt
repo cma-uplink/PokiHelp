@@ -17,6 +17,8 @@ import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.TeamSaver
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsStore
+import app.pokihelp.core.data.sample.SampleRepository
+import app.pokihelp.core.data.meta.MetaRepository
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -131,6 +133,18 @@ interface TeamEditorActions {
     fun onUndo() {}
     fun onRedo() {}
 }
+
+/**
+ * The team page's foesRefresh: emits when either format's top list changes (ids, source, top sets), and when live ranks
+ * arrive or are rebuilt. The ranks term matters: ranks with no sets yet leave the list on Smogon, and only this emission
+ * makes the page ask for their sets again. A set merged for another species (a Pokémon page visit) emits nothing.
+ */
+fun threatsRefresh(meta: MetaRepository, data: GameData, samples: SampleRepository): Flow<Any?> =
+    combine(meta.usage, meta.liveChanges) { _, _ ->
+        listOf(true, false).map { d ->
+            meta.topThreats(d, data, samples).let { t -> listOf(t.ids, t.label, t.updated, t.ids.map { usageMon(t.format, it) }, meta.liveNow(d)?.updated) }
+        }
+    }.distinctUntilChanged()
 
 /** Where the open tab is remembered, per team id. */
 interface TeamTabMemory {

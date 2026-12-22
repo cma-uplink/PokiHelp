@@ -25,6 +25,7 @@ import app.pokihelp.feature.teams.page.Foes
 import app.pokihelp.feature.teams.page.SheetField
 import app.pokihelp.feature.teams.page.TeamAnalysis
 import app.pokihelp.feature.teams.page.TeamTab
+import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.isUnfinished
 import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.CompletableDeferred
@@ -193,6 +194,52 @@ class TeamEditorViewModelTest {
         part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
         assertEquals(listOf(false, false), asked.toList())
         saved(store, vm)
+    }
+
+    @Test fun ranksArrivingWithoutSetsMakeThePageAskForSetsAgain() = runBlocking<Unit> {
+        // The screen's own wiring: a real repository, threatsRefresh and loadLiveSets, as TeamEditorScreen passes them.
+        val res = { name: String -> javaClass.getResource("/battledata/$name")!!.readText() }
+        val rankings = res("rankings-doubles.json")
+        val garchomp = res("battle-doubles-garchomp.json")
+        val battle = java.util.concurrent.atomic.AtomicInteger()
+        val clock = java.time.Instant.parse("2026-12-22T02:21:37Z").toEpochMilli() // an hour after the fixture was built
+        val fetcher = app.pokihelp.core.data.Fetcher { url ->
+            when {
+                url.endsWith("/rankings?format=Doubles") -> rankings
+                "/battle/Doubles/" in url -> { battle.incrementAndGet(); garchomp.replace("\"showdownId\": \"garchomp\"", "\"showdownId\": \"${url.substringAfterLast('/')}\"") }
+                else -> null
+            }
+        }
+        val dir = java.nio.file.Files.createTempDirectory("ranks-arrive").toFile()
+        try {
+            val meta = app.pokihelp.core.data.meta.MetaRepository(
+                bundled = { n -> if (n == "usage.json") java.io.File("src/main/assets/meta/usage.json").readText() else throw java.io.FileNotFoundException(n) },
+                dir = dir.resolve("meta"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock },
+                live = app.pokihelp.core.data.meta.BattleDataSource(fetcher, dir.resolve("battledata"), { clock }, { data }),
+            ).apply { load() }
+            val samples = app.pokihelp.core.data.sample.SampleRepository { java.io.File("src/main/assets/sample/$it").readText() }
+            val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+            store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+            val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+            val answers = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+            val vm = TeamEditorViewModel(
+                data, store, saver, "a", format = flowOf(BattleFormat.DOUBLES),
+                topFoes = { d -> meta.topThreats(d, data, samples).asFoes() },
+                foesRefresh = threatsRefresh(meta, data, samples), loadThreats = { d -> meta.loadLiveSets(d, data).also { answers += it } },
+                work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+            )
+            part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+            withTimeout(5_000) { while (answers.isEmpty()) kotlinx.coroutines.delay(10) }
+            assertEquals(listOf(false), answers.toList()) // opened offline or at a cold start: no ranks, nothing asked
+            meta.refreshLive(true) // the ranks arrive; no sets are held, so the top list is still Smogon's
+            withTimeout(5_000) { while (battle.get() == 0) kotlinx.coroutines.delay(10) }
+            withTimeout(5_000) { while (answers.size < 2) kotlinx.coroutines.delay(10) }
+            assertEquals(listOf(false, true), answers.toList())
+            assertEquals(app.pokihelp.core.data.meta.BATTLE_DATA_NAME, part(vm) { a -> (a.input.foes as? Foes.Top)?.label?.takeIf { it == app.pokihelp.core.data.meta.BATTLE_DATA_NAME } })
+            saved(store, vm)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test fun theAnalysisFollowsEditsTheFormatAndTheFoes() = runBlocking<Unit> {
