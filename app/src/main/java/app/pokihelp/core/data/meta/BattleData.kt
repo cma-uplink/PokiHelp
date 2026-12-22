@@ -10,28 +10,27 @@ package app.pokihelp.core.data.meta
  *   rankings[].showdownId -> UsageMon.id; ids the game data lacks are skipped, and more than 20% unknown rejects the answer
  *   rankings[].position   -> UsageMon.rank, renumbered 1..n after the skips
  *   format                -> UsageFormat.format "championsbattledata-doubles" / "-singles"; anything else rejects the answer
- *   generatedAt           -> UsageFormat.month ("2026-12") and the shown "updated" date ("2026-12-22")
+ *   generatedAt           -> UsageFormat.month ("2026-12") and the shown "updated" date ("2026-12-22"). An answer without
+ *                            one, built more than 7 days ago, or built over an hour in the future (by the phone clock) is refused
  *   GameData.regulation   -> UsageFormat.regulation: the API names ladder seasons (M9), not regulations
  *   Missing from the API, so left empty: a usage share per species (the guide says the battle data has none), so
- *   UsageMon.usage is 0.0 and "20% of usage" counts ranked entries instead; also cutoff and battles (0), prevUsage, prevRank,
+ *   UsageFormat.rankOnly is true, UsageMon.usage is 0.0 (the model cannot hold null) and "20% of usage" counts ranked entries
+ *   instead; also cutoff and battles (0), prevUsage, prevRank,
  *   lead, trend, Mega entries (Megas show only as their stone in items), regChanges, and itemUsage/abilityUsage/moveUsage.
  *
  * GET /api/battle/:format/:showdownId -> that species' UsageMon (top 10 rows per category; percentage_value is 0..100)
  *   ability        -> abilities, p = percentage_value / 100
  *   held_item      -> items; otherItems = 1 - their sum
  *   move           -> moves
- *   teammate       -> teammates in the API's order, p = 0.0: the API gives no share for them
- *   stat_points    -> spreads "<Nature>:hp/atk/def/spa/spd/spe", p = the row's share; otherSpreads = 1 - their sum.
- *                     Natures (stat_alignment) come as a separate list with no pairing, so each spread takes the most used
- *                     nature whose lowered stat has the fewest SP in that spread.
+ *   Not used, so spreads and teammates stay empty (no made-up values):
+ *   teammate       has no share, and Share.p cannot be null
+ *   stat_points and stat_alignment list SP spreads and natures apart, while a SpreadShare needs both together
  *   Names become ids the way Showdown's toId does ("Life Orb" -> "lifeorb"); names the game data lacks are dropped.
  */
 
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.GameJson
-import app.pokihelp.core.data.Stats
-import app.pokihelp.core.domain.Nature
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -41,9 +40,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -58,12 +54,12 @@ private const val HOUR_MS = 60 * 60 * 1000L
 private const val FRESH_MS = 24 * HOUR_MS
 private const val USABLE_MS = 7 * 24 * HOUR_MS
 private const val MAX_BACKOFF_MS = 24 * HOUR_MS
+private const val FUTURE_SLACK_MS = HOUR_MS // phone clocks run a little off
 private const val MAX_PARALLEL = 4
 private const val MAX_UNKNOWN = 0.2
 
 private val SHOWDOWN_ID = Regex("[a-z0-9]+")
 private val MONTH = Regex("\\d{4}-\\d{2}")
-private val DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 
 @Serializable private class ApiRankings(val generatedAt: String? = null, val format: String, val rankings: List<ApiRanked>)
 @Serializable private class ApiRanked(val position: Int, val showdownId: String)
@@ -75,18 +71,10 @@ private class ApiRow(
     val rank: Int,
     val name: String = "",
     @SerialName("percentage_value") val pct: Double? = null,
-    // "" on rows that are not stat_points, numbers on those.
-    @SerialName("hp_points") val hp: JsonElement? = null,
-    @SerialName("attack_points") val atk: JsonElement? = null,
-    @SerialName("defense_points") val def: JsonElement? = null,
-    @SerialName("sp_atk_points") val spa: JsonElement? = null,
-    @SerialName("sp_def_points") val spd: JsonElement? = null,
-    @SerialName("speed_points") val spe: JsonElement? = null,
 )
 
 private fun apiFormat(doubles: Boolean) = if (doubles) "Doubles" else "Singles"
 private fun toId(name: String) = name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
-private fun JsonElement?.int() = (this as? JsonPrimitive)?.intOrNull
 
 /** The rankings as a UsageFormat (see the mapping above); null when the answer is not usable. */
 fun mapRankings(json: String, data: GameData): UsageFormat? {
@@ -101,15 +89,17 @@ fun mapRankings(json: String, data: GameData): UsageFormat? {
         format = "championsbattledata-${r.format.lowercase()}", regulation = data.regulation, month = month, cutoff = 0, battles = 0,
         months = listOfNotNull(month.ifEmpty { null }),
         pokemon = known.mapIndexed { i, m -> bareMon(m.showdownId, i + 1) },
+        rankOnly = true,
     )
 }
 
 private fun bareMon(id: String, rank: Int) =
     UsageMon(id, rank, usage = 0.0, abilities = emptyList(), items = emptyList(), moves = emptyList(), spreads = emptyList(), teammates = emptyList())
 
-/** "2026-12-22" from the answer's generatedAt; null when it has none. */
-private fun rankedOn(json: String): String? =
-    runCatching { GameJson.decodeFromString(ApiRankings.serializer(), json).generatedAt?.take(10) }.getOrNull()?.takeIf { DAY.matches(it) }
+/** When the site built the answer (its generatedAt); null when it has none or it does not parse. */
+private fun builtAt(json: String): Long? = runCatching {
+    GameJson.decodeFromString(ApiRankings.serializer(), json).generatedAt?.let { Instant.parse(it).toEpochMilli() }
+}.getOrNull()
 
 /** One species' battle rows as its sets, for [rank] in [doubles]; null when the answer is for another species or format, or broken. */
 private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId: String, rank: Int): UsageMon? {
@@ -118,32 +108,15 @@ private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId:
     val byCategory = b.rows.sortedBy { it.rank }.groupBy { it.category }
     fun shares(category: String, known: (String) -> Boolean) = byCategory[category].orEmpty()
         .mapNotNull { row -> row.pct?.let { Share(toId(row.name), it / 100) } }.filter { known(it.id) }.distinctBy { it.id }
-    val natures = byCategory["stat_alignment"].orEmpty().mapNotNull { row -> Nature.entries.firstOrNull { it.name.equals(row.name, ignoreCase = true) } }
-    val spreads = byCategory["stat_points"].orEmpty().mapNotNull { row ->
-        val sp = listOf(row.hp, row.atk, row.def, row.spa, row.spd, row.spe).map { it.int() ?: return@mapNotNull null }
-        val p = row.pct ?: return@mapNotNull null
-        val nature = pairedNature(natures, Stats(sp[0], sp[1], sp[2], sp[3], sp[4], sp[5])) ?: return@mapNotNull null
-        SpreadShare("${nature.displayName}:${sp.joinToString("/")}", p / 100)
-    }
     val items = shares("held_item") { it in data.itemsById }
     val mon = bareMon(speciesId, rank).copy(
         abilities = shares("ability") { it in data.abilitiesById },
         items = items,
         moves = shares("move") { it in data.movesById },
-        spreads = spreads,
-        teammates = byCategory["teammate"].orEmpty().map { toId(it.name) }.filter { it in data.speciesById }.distinct().map { Share(it, 0.0) },
         otherItems = (1 - items.sumOf { it.p }).coerceIn(0.0, 1.0),
-        otherSpreads = (1 - spreads.sumOf { it.p }).coerceIn(0.0, 1.0),
     )
-    val all = (mon.abilities + mon.items + mon.moves).map { it.p } + mon.spreads.map { it.p }
+    val all = (mon.abilities + mon.items + mon.moves).map { it.p }
     return mon.takeIf { all.all { it in 0.0..1.0 } && (mon.moves.isNotEmpty() || mon.items.isNotEmpty() || mon.abilities.isNotEmpty()) }
-}
-
-/** The most used of [natures] whose lowered stat has the fewest SP in [sp] (neutral natures lower nothing). */
-private fun pairedNature(natures: List<Nature>, sp: Stats): Nature? {
-    fun cost(n: Nature) = n.minus?.let { sp[it] } ?: 0
-    val least = natures.minOfOrNull(::cost) ?: return null
-    return natures.first { cost(it) == least }
 }
 
 /** Live rankings and the day the site built them ("2026-12-22"). */
@@ -152,6 +125,8 @@ data class LiveRankings(val format: UsageFormat, val updated: String)
 /**
  * The championsbattledata.com client with its load limits: a cache under a day old answers without a request, at most
  * [MAX_PARALLEL] requests run at once, and after a failure no request goes out for an hour, doubling per failure up to a day.
+ * Requests queued behind a failing one see the back-off and stay quiet, and one burst of failures counts once.
+ * Live rankings the site built more than 7 days ago are refused, whenever they were fetched.
  * When a request fails, a cache under 7 days old still answers. A cache stamped in the future (the clock went back) is stale.
  * Never throws (but cancellation). [gameData] null means the game data is not ready, which answers null.
  */
@@ -167,15 +142,21 @@ class BattleDataSource(
     private val backoffLock = Mutex()
     private val backoffFile = File(store, "backoff.txt") // "<last failure ms> <failures in a row>"
 
+    /** For screens; no production caller yet (Task 2 and later read [liveRankings] through MetaRepository). */
     suspend fun rankings(doubles: Boolean): UsageFormat? = liveRankings(doubles)?.format
 
     suspend fun liveRankings(doubles: Boolean): LiveRankings? {
         val data = gameData() ?: return null
         val format = apiFormat(doubles)
-        return cachedOrFetched("rankings-${format.lowercase()}", "$baseUrl/rankings?format=$format") { text, at ->
-            mapRankings(text, data)?.takeIf { it.format.endsWith(format.lowercase()) }
-                ?.let { LiveRankings(it, rankedOn(text) ?: Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC).toLocalDate().toString()) }
-        }
+        return cachedOrFetched("rankings-${format.lowercase()}", "$baseUrl/rankings?format=$format") { text, _ -> live(text, data, format) }
+    }
+
+    /** [text] as live rankings for [format], or null when it is for another format, broken, or built too long ago or ahead. */
+    private fun live(text: String, data: GameData, format: String): LiveRankings? {
+        val built = builtAt(text) ?: return null
+        if (clock() - built !in -FUTURE_SLACK_MS until USABLE_MS) return null
+        val f = mapRankings(text, data)?.takeIf { it.format.endsWith(format.lowercase()) } ?: return null
+        return LiveRankings(f, Instant.ofEpochMilli(built).atOffset(ZoneOffset.UTC).toLocalDate().toString())
     }
 
     /** [speciesId]'s sets; only species on the cached ladder are asked for, so a made-up id never makes a request. */
@@ -192,7 +173,7 @@ class BattleDataSource(
     /** The cached rankings while usable; never a request. */
     private suspend fun ladder(doubles: Boolean, data: GameData): UsageFormat? {
         val (text, at) = read("rankings-${apiFormat(doubles).lowercase()}") ?: return null
-        return if (clock() - at in 0 until USABLE_MS) mapRankings(text, data) else null
+        return if (clock() - at in 0 until USABLE_MS) live(text, data, apiFormat(doubles))?.format else null
     }
 
     private suspend fun <T : Any> cachedOrFetched(key: String, url: String, map: (String, Long) -> T?): T? =
@@ -203,31 +184,38 @@ class BattleDataSource(
             cached?.takeIf { age in 0 until FRESH_MS }?.let { map(it.first, it.second) }?.let { return@withLock it }
             fun usable() = cached?.takeIf { age in 0 until USABLE_MS }?.let { map(it.first, it.second) }
             if (backingOff(now)) return@withLock usable()
-            val text = try {
-                gate.withPermit { fetcher.fetch(url) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            val fresh = text?.let { map(it, now) }
-            if (text == null || fresh == null) {
-                failed(now)
-                return@withLock usable()
-            }
+            // The permit covers the check, the request and recording a failure, so a request queued behind one that
+            // failed sees the back-off and never goes out.
+            val got = gate.withPermit {
+                if (backingOff(clock())) return@withPermit null
+                val text = try {
+                    fetcher.fetch(url)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                val fresh = text?.let { map(it, now) }
+                if (text == null || fresh == null) null.also { failed(clock()) } else text to fresh
+            } ?: return@withLock usable()
+            val (text, fresh) = got
             succeeded()
             runCatching { write(key, text, now) }
             fresh
         }
 
-    private suspend fun backingOff(now: Long): Boolean = backoffLock.withLock {
-        val (at, count) = readBackoff() ?: return@withLock false
-        val wait = (HOUR_MS shl (count - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
-        now - at in 0 until wait
+    private suspend fun backingOff(now: Long): Boolean = backoffLock.withLock { readBackoff()?.let { waiting(it, now) } == true }
+
+    private fun waiting(last: Pair<Long, Int>, now: Long): Boolean {
+        val wait = (HOUR_MS shl (last.second - 1).coerceIn(0, 5)).coerceAtMost(MAX_BACKOFF_MS)
+        return now - last.first in 0 until wait
     }
 
+    /** Counts a failure, once per burst: requests already in flight when another failed add nothing to the wait. */
     private suspend fun failed(now: Long) = backoffLock.withLock {
-        val count = (readBackoff()?.second ?: 0) + 1
+        val last = readBackoff()
+        if (last != null && waiting(last, now)) return@withLock
+        val count = (last?.second ?: 0) + 1
         io { store.mkdirs(); backoffFile.writeText("$now $count") }
     }
 

@@ -47,6 +47,8 @@ data class UsageFormat(
     val itemUsage: List<OverallShare> = emptyList(), // "no item" is left out
     val abilityUsage: List<OverallShare> = emptyList(),
     val moveUsage: List<OverallShare> = emptyList(),
+    // Ranks only (live ladder data): UsageMon.usage is 0.0 because the source has no usage share, so screens show rank, not %.
+    val rankOnly: Boolean = false,
 )
 
 @Serializable

@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -33,12 +34,13 @@ import java.util.concurrent.atomic.AtomicInteger
 class BattleDataTest {
     @get:Rule val tmp = TemporaryFolder()
     private val data = RealData.data
-    private var clock = 1_800_000_000_000L
+    private val builtAt = Instant.parse("2026-12-22T01:21:37.862Z").toEpochMilli() // the rankings fixture's generatedAt
+    private var clock = builtAt + HOUR_MS
     private val served = mutableMapOf<String, String?>()
     private val fetched = mutableListOf<String>()
     private lateinit var store: File
 
-    private fun fixture(name: String) = File("src/test/resources/battledata/$name").readText()
+    private fun fixture(name: String) = javaClass.getResource("/battledata/$name")!!.readText()
     private val rankings = fixture("rankings-doubles.json")
     private val rankingsUrl = "$BATTLE_DATA_BASE/rankings?format=Doubles"
     private fun battleUrl(id: String, format: String = "Doubles") = "$BATTLE_DATA_BASE/battle/$format/$id"
@@ -68,6 +70,8 @@ class BattleDataTest {
         assertEquals(listOf("rillaboom", "sneasler", "heatran"), f.pokemon.take(3).map { it.id })
         assertTrue(f.pokemon.all { it.id in data.speciesById })
         assertEquals(emptyList<String>(), usageProblems(UsageFile(META_SCHEMA, 0, "", "live", "", "", doubles = f))) // every share within 0..1
+        assertTrue(f.rankOnly) // no usage share per species: screens must not show usage 0.0 as 0%
+        assertFalse(smogon.doubles!!.rankOnly)
     }
 
     @Test fun battleRowsMapToSets() = runTest {
@@ -81,10 +85,10 @@ class BattleDataTest {
         assertEquals("lifeorb", chomp.items.first().id)
         assertEquals(0.286, chomp.items.first().p, 1e-9)
         assertEquals(listOf("roughskin", "sandveil"), chomp.abilities.map { it.id })
-        // Natures come apart from the SP rows: each spread takes the most used nature that lowers a stat it does not invest in.
-        assertEquals(listOf("Jolly:2/32/0/0/0/32", "Modest:2/0/0/32/0/32"), chomp.spreads.take(2).map { it.spread })
-        assertEquals(0.325, chomp.spreads[0].p, 1e-9)
-        assertEquals(listOf("rillaboom", "sneasler", "heatran", "whimsicott"), chomp.teammates.map { it.id })
+        // The API lists natures apart from SP spreads, and teammates without a share: neither is made up, so both stay empty.
+        assertEquals(emptyList<SpreadShare>(), chomp.spreads)
+        assertEquals(0.0, chomp.otherSpreads, 0.0)
+        assertEquals(emptyList<Share>(), chomp.teammates)
         assertEquals(1 - chomp.items.sumOf { it.p }, chomp.otherItems, 1e-9)
         assertEquals(emptyList<String>(), usageProblems(UsageFile(META_SCHEMA, 0, "", "live", "", "", doubles = format(chomp))))
     }
@@ -113,6 +117,31 @@ class BattleDataTest {
         r.refreshLive(true)
         assertEquals(smogon.doubles, r.usageFor(true).first())
         assertFalse(r.shownUsage(true).first().live)
+    }
+
+    @Test fun setInferenceStaysOnSmogon() = runTest {
+        served[rankingsUrl] = rankings
+        val r = repo()
+        r.refreshLive(true)
+        assertTrue(r.shownUsage(true).first().live)
+        assertEquals(smogon.doubles, r.usageFor(true).first()) // Replay's set guesses need Smogon's sets and shares
+    }
+
+    @Test fun liveDataOlderThanAWeekIsRejected() = runTest {
+        fun fresh(): BattleDataSource { store = tmp.newFolder(); return source() } // its own cache and back-off
+        served[rankingsUrl] = rankings
+        clock = builtAt + 8 * DAY_MS // fetched just now, but the site built it 8 days ago
+        assertNull(fresh().rankings(true))
+        clock = builtAt - 2 * DAY_MS // built "in the future"
+        assertNull(fresh().rankings(true))
+        clock = builtAt + HOUR_MS
+        served[rankingsUrl] = rankings.replace(Regex("\"generatedAt\": \"[^\"]*\", "), "")
+        assertNull(fresh().rankings(true)) // no build date at all
+        served[rankingsUrl] = rankings
+        val src = fresh()
+        assertNotNull(src.rankings(true))
+        clock = builtAt + 7 * DAY_MS + HOUR_MS // the cached answer aged past a week while the site kept serving it
+        assertNull(src.rankings(true))
     }
 
     @Test fun unknownSpeciesAreSkipped() {
@@ -205,6 +234,25 @@ class BattleDataTest {
         assertEquals(4, most.get())
     }
 
+    // Real threads and real time, as in noMoreThanFourAtOnce.
+    @Test fun backOffStopsQueuedRequests() = runBlocking(Dispatchers.Default) {
+        val calls = AtomicInteger()
+        val failing = Fetcher { url ->
+            if (url == rankingsUrl) return@Fetcher rankings
+            calls.incrementAndGet()
+            delay(300)
+            null
+        }
+        val src = source(failing)
+        val ids = src.rankings(true)!!.pokemon.take(10).map { it.id }
+        coroutineScope { ids.map { async { src.details(true, it) } }.awaitAll() }
+        assertTrue("${calls.get()} requests", calls.get() <= 4) // the queued 6 see the failure and stay quiet
+        val before = calls.get()
+        clock += 61 * MINUTE_MS // one burst is one failure: an hour's wait, not a doubled one
+        src.details(true, ids.first())
+        assertEquals(before + 1, calls.get())
+    }
+
     @Test fun backsOffAfterFailure() = runTest {
         val src = source()
         assertNull(src.rankings(true))
@@ -232,13 +280,13 @@ class BattleDataTest {
         served[battleUrl("garchomp")] = fixture("battle-doubles-garchomp.json")
         val r = repo()
         r.refreshLive(true)
-        assertTrue(r.usageFor(true).first()!!.pokemon.single { it.id == "garchomp" }.moves.isEmpty())
+        assertTrue(r.shownUsage(true).first().format!!.pokemon.single { it.id == "garchomp" }.moves.isEmpty())
         r.liveDetails(true, listOf("garchomp"))
-        val chomp = r.usageFor(true).first()!!.pokemon.single { it.id == "garchomp" }
+        val chomp = r.shownUsage(true).first().format!!.pokemon.single { it.id == "garchomp" }
         assertEquals(11, chomp.rank)
         assertEquals("protect", chomp.moves.first().id)
         r.refreshLive(true)
-        assertEquals("protect", r.usageFor(true).first()!!.pokemon.single { it.id == "garchomp" }.moves.first().id) // kept on a refresh
+        assertEquals("protect", r.shownUsage(true).first().format!!.pokemon.single { it.id == "garchomp" }.moves.first().id) // kept on a refresh
     }
 
     private companion object {

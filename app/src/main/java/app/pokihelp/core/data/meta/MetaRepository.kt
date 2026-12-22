@@ -134,8 +134,11 @@ class MetaRepository(
         if (l != null) ShownUsage(l.format, live = true, updated = l.updated) else ShownUsage(if (doubles) f?.doubles else f?.singles, live = false, updated = null)
     }
 
-    /** The format for the app toggle: live ladder data when usable, else the Smogon file's; null when neither has one. */
-    fun usageFor(doubles: Boolean): Flow<UsageFormat?> = shownUsage(doubles).map { it.format }
+    /**
+     * The Smogon file's format for the app toggle, for set inference (Replay): it needs sets and usage shares, which live ladder
+     * data lacks until a screen fetches details. Screens show [shownUsage]. Null when the file has none.
+     */
+    fun usageFor(doubles: Boolean): Flow<UsageFormat?> = usage.map { f -> if (doubles) f?.doubles else f?.singles }
 
     /**
      * Live rankings for one format (BattleDataSource's cache and load limits apply); null live data shows the Smogon file again.
@@ -150,7 +153,7 @@ class MetaRepository(
         }
     }
 
-    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). */
+    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). No caller yet: screens wire it later. */
     suspend fun liveDetails(doubles: Boolean, ids: Collection<String>) {
         val source = live ?: return
         val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it) } }.awaitAll() } }
