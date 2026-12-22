@@ -19,7 +19,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
-import androidx.compose.ui.text.font.FontWeight
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.depthForShadow
@@ -40,11 +39,11 @@ fun SpSlider(label: String, value: Int, onValueChange: (Int) -> Unit, modifier: 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(label, Modifier.widthIn(min = 52.dp), style = MaterialTheme.pokiType.body)
         PixelSlider(value, onValueChange, max, label, "$value of $max SP", Modifier.weight(1f), height)
-        // A small read-out tile (the slider is the touch target), tabular so the row does not shift as the value changes.
+        // A plain boxed number (the slider is the touch target), tabular so the row does not shift as the value changes.
         Box(Modifier.widthIn(min = 36.dp).heightIn(min = 28.dp).pixelSurface(
-            shape = PixelShapes.c4, fill = c.inverseSurface, borderColor = c.outline, depth = depthForShadow(0.dp),
+            shape = PixelShapes.c4, fill = ext.cardFill, borderColor = c.outline, depth = depthForShadow(0.dp),
         ), contentAlignment = Alignment.Center) {
-            Text(value.toString(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, color = c.inverseOnSurface, textAlign = TextAlign.Center)
+            Text(value.toString(), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.pokiType.numberDense, color = c.onSurface, textAlign = TextAlign.Center)
         }
     }
 }

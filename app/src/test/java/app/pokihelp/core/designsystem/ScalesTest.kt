@@ -104,19 +104,6 @@ class ScalesTest {
         assertEquals("●●●", Confidence.VERY_LIKELY.dots)
     }
 
-    @Test fun statBandsRise() {
-        for (dark in themes) {
-            val steps = listOf(29, 59, 89, 119, 120).map { statBand(it, dark) }
-            assertEquals(5, steps.toSet().size)
-            assertEquals(statBand(0, dark), steps[0]); assertEquals(statBand(30, dark), steps[1])
-            assertEquals(statBand(60, dark), steps[2]); assertEquals(statBand(90, dark), steps[3]); assertEquals(statBand(255, dark), steps[4])
-            val types = pokiTypeColors(dark)
-            val typeColors = listOf("normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy")
-                .flatMap { t -> types[t].let { listOf(it.chip, it.onChip, it.rim, it.tint, it.onTint, it.accent) } }.toSet()
-            steps.forEach { assertFalse("dark=$dark $it", it in typeColors) }
-        }
-    }
-
     @Test fun koBandFollowsKindAndHits() {
         assertEquals(KoBand.OHKO, koBandOf(VerdictKind.OHKO, null))
         assertEquals(KoBand.TWO_HKO, koBandOf(VerdictKind.GUARANTEED, null))

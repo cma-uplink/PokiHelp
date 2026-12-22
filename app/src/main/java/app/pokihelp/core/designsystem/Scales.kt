@@ -120,27 +120,9 @@ fun percentText(p: Double): String {
     return if (n == "100.0") "99.9%" else "$n%"
 }
 
-// One violet-grey ramp for base stats, so a bar never reads as a type. Pale to deep in light, dim to bright in night.
-private val LightBands = listOf(0xFFD9CFE0, 0xFFB3A1C4, 0xFF8A72A3, 0xFF5E4780, 0xFF35224F).map(::Color)
-private val DarkBands = listOf(0xFF5A5F8A, 0xFF7479AE, 0xFF98A0D6, 0xFFBCC3F0, 0xFFE4E8FF).map(::Color)
-
-/** 5 bands: under 30, 30-59, 60-89, 90-119, 120 and up. */
-fun statBand(base: Int, dark: Boolean = false): Color {
-    val i = when {
-        base < 30 -> 0
-        base < 60 -> 1
-        base < 90 -> 2
-        base < 120 -> 3
-        else -> 4
-    }
-    return (if (dark) DarkBands else LightBands)[i]
-}
-
 /** The scales for the theme in use. */
 @Immutable
-class PokiScales(val ko: Map<KoBand, ScaleStep>, val multiplier: Map<Double, ScaleStep>, val speed: Map<SpeedOutcome, ScaleStep>, val dark: Boolean) {
-    fun statBand(base: Int): Color = statBand(base, dark)
-}
+class PokiScales(val ko: Map<KoBand, ScaleStep>, val multiplier: Map<Double, ScaleStep>, val speed: Map<SpeedOutcome, ScaleStep>, val dark: Boolean)
 
 private val LightScales = PokiScales(LightKo, LightMultiplier, LightSpeed, dark = false)
 private val DarkScales = PokiScales(DarkKo, DarkMultiplier, DarkSpeed, dark = true)
