@@ -79,6 +79,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.feature.battle.filledCount
@@ -224,6 +225,9 @@ private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, 
     }
 }
 
+/** "Pick your lead" for one, "Pick their 2 leads" for more: the Start battle reason names the count only when it is plural. */
+internal fun pickLeadsText(n: Int, whose: String): String = if (n == 1) "Pick $whose lead" else "Pick $whose $n leads"
+
 @Composable
 internal fun SubHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
 
@@ -289,7 +293,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
     val sp = speciesId?.let(data.speciesById::get)
     PixelSurface(
         Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
     ) {
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 24.dp)
@@ -366,7 +370,7 @@ private fun PickBox(picked: Boolean, spoken: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
         Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c2,
-        color = if (picked) c.primaryContainer else c.surfaceContainerLowest, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
+        color = if (picked) c.primaryContainer else MaterialTheme.pokiColors.raisedFill, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
         shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = PICK_TILE, tileWidth = PICK_TILE, glow = picked,
         toggleState = ToggleableState(picked), feedback = Feedback.Select,
     ) { if (picked) PixelIcon(PixelIcons.check, null, Modifier.align(Alignment.Center)) }
@@ -434,8 +438,8 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
             }
             val reason = when {
                 s.game.myBrought.size != pickCount(s.doubles) -> "Pick your ${pickCount(s.doubles)}"
-                s.game.myLeads.size != leadCount(s.doubles) -> "Pick your ${leadCount(s.doubles)} leads"
-                else -> "Pick their lead"
+                s.game.myLeads.size != leadCount(s.doubles) -> pickLeadsText(leadCount(s.doubles), "your")
+                else -> pickLeadsText(vm.theirLeadCount(s), "their")
             }
             PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready, disabledReason = reason)
         }
@@ -524,7 +528,7 @@ private fun FieldBar(read: TrackerRead, modifier: Modifier, onOpen: () -> Unit) 
     val c = MaterialTheme.colorScheme
     val text = fieldSummary(read)
     PixelSurface(
-        modifier.semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = c.surfaceContainerLowest,
+        modifier.semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
         contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen, tileHeight = 36.dp,
     ) {
         Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 10.dp, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {

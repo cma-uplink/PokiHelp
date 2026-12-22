@@ -68,6 +68,7 @@ import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.Reason
@@ -181,7 +182,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
                 onClick = onPick,
             )
             .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
     ) {
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
         else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = Dense.glyphButton)

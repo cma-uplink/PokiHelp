@@ -224,7 +224,6 @@ private fun PickRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 content(if (selected) c.onPrimaryContainer else c.onSurfaceVariant)
             }
-            if (selected) PixelIcon(PixelIcons.check, null)
         }
     }
     // Both branches: Role.Button and the selected flag, so TalkBack reads a row the same either way.
@@ -336,7 +335,7 @@ private fun PickerFrame(
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = c.surfaceContainerLowest, shadow = 2.dp,
+        modifier.fillMaxWidth().heightIn(min = Dense.rowMin), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, shadow = 2.dp,
         onClick = onClick, enabled = enabled,
     ) {
         // Density pass: label left, value beside it on the same line (was label stacked over value). The label is measured

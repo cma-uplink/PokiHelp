@@ -24,6 +24,11 @@ class TrackerLayoutTest {
     private val data = RealData.data
     private val type = PokiTypography.Default
 
+    @Test fun leadReasonCountsOnlyWhenPlural() {
+        assertEquals("Pick your lead", pickLeadsText(1, "your"))
+        assertEquals("Pick their 2 leads", pickLeadsText(2, "their"))
+    }
+
     private object Fonts {
         private val ctx = FontRenderContext(null, true, true)
         private fun load(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/$file"))

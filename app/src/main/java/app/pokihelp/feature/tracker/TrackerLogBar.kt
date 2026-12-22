@@ -36,6 +36,7 @@ import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.scaledBy
 
 /** Which log sheet is open. */
@@ -109,7 +110,7 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
 private fun LogTile(icon: ImageVector, label: String, spoken: String, style: TextStyle, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.heightIn(min = LOG_TILE_HEIGHT), shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface,
+        modifier.heightIn(min = LOG_TILE_HEIGHT), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled,
     ) {
         Column(Modifier.align(Alignment.Center).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {

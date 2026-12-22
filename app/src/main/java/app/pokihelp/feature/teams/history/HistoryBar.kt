@@ -22,6 +22,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.HistoryIcons
 import app.pokihelp.core.designsystem.art.PixelArt
 import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.pokiColors
 
 /** Gates undo, redo and team history (H14-H15). SP6 sets it to true in its last commit. */
 const val HISTORY_READY = true
@@ -39,7 +40,7 @@ private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClic
     val c = MaterialTheme.colorScheme
     PixelSurface(
         Modifier.semantics { contentDescription = if (enabled) label else "$label, unavailable" },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.tileFill, contentColor = c.onSurface,
         shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
     ) {
         val density = LocalDensity.current

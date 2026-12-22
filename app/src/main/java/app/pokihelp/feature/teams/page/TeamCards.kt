@@ -161,7 +161,7 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
             if (species != null) customActions = (0 until TEAM_SIZE).filter { it != index }
                 .map { to -> CustomAccessibilityAction("Move to slot ${to + 1}") { onMoveTo(to); true } }
         },
-        shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = CARD_PAD, vertical = 6.dp)
@@ -201,7 +201,7 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
                 val words = cardWords(i, v.species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules))
                 PixelSurface(
                     Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onOpen(i); true } },
-                    shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, onClick = { onOpen(i) },
+                    shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, onClick = { onOpen(i) },
                 ) {
                     val sp = v.species
                     if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)

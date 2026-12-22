@@ -135,8 +135,6 @@ import app.pokihelp.core.designsystem.rememberChipSounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.BittoImage
-import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
@@ -192,6 +190,7 @@ import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.PixelNavigationRail
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -790,7 +789,6 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
 /** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] picks the pill's text with these and the tests check them. */
 internal object TopBarGeometry {
     const val TARGET = 48f
-    const val GAP = 4f
     /** The 28dp gear glyph sits centred in its 48dp target. */
     const val GLYPH_INSET = 10f
     /** M3's own padding at the end of the actions row. */
@@ -924,7 +922,7 @@ private fun BattleSetup(format: BattleFormat, regulation: String?, onFormat: (Ba
         if (regulation != null) {
             Text("Regulation", Modifier.semantics { heading() }.padding(top = Rhythm.section, bottom = Rhythm.header), style = t.title)
             PixelSurface(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
                 contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = onRegulation,
             ) {
                 Row(
