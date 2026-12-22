@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,6 +161,8 @@ fun DexContent(
     val filters = parsed.filters
     var focused by remember { mutableStateOf(false) }
     val grid = rememberLazyGridState()
+    // Derived, so a scroll recomposes only when the heads flip, not on every pixel.
+    val headsPinned by remember(grid) { derivedStateOf { dexHeadsPinned(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, headsIndex = 1) } }
     // The Search app shortcut focuses the box and raises the keyboard. The box may sit in the list's lazy header, which is
     // composed a frame or more later (or scrolled away on a warm start), so go to the top and retry until it takes focus.
     val focus = remember { FocusRequester() }
@@ -268,7 +271,7 @@ fun DexContent(
                 }
             }
             // The heads pin once their own row has left the top.
-            if (showHeads && dexHeadsPinned(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset, headsIndex = 1)) {
+            if (showHeads && headsPinned) {
                 Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = pad)) { heads() }
             }
         }
