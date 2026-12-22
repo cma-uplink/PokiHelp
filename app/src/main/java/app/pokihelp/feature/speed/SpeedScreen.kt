@@ -229,7 +229,7 @@ fun SpeedContent(
                     item { TeamPickerRow(state.teams, state.team?.id, actions::onTeam, Modifier.padding(bottom = Spacing.sm)) }
                     stickyHeader {
                         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
-                            PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick opponent")
+                            PinnedHeader(state, table, onAdjust = { adjust = true }, onPick = { picker = true }, emptyLabel = "Pick opponent", emptySpoken = "Pick the opponent")
                         }
                     }
                     if (state.teamRows.isEmpty()) item {
@@ -333,7 +333,7 @@ private fun ModifiersButton(summary: String, modifier: Modifier, onClick: () -> 
     val c = MaterialTheme.colorScheme
     val on = summary != "None"
     PixelSurface(
-        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, color = if (on) c.primaryContainer else c.surfaceContainerLowest,
+        modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = Dense.chipTile,
     ) {
         Row(
@@ -540,11 +540,11 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
     )
 }
 
-/** "x2" by the name of a row its weather ability doubles; its values are in the accent colour (help explains both). */
+/** "x2" by the name of a row its weather ability doubles, on a neutral tile (gold is only selection); its values are in the accent colour (help explains both). */
 @Composable
 private fun BoostMark() = Text(
-    "x2", Modifier.background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 3.dp),
-    style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1,
+    "x2", Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 4.dp),
+    style = MaterialTheme.pokiType.label, color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
 )
 
 @Composable
@@ -602,12 +602,12 @@ private fun DiffCell(diff: Int, order: Order) {
  * value in the Max column and the Adjust icon button in the You column. Empty: a compact button to pick one.
  */
 @Composable
-private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare Pokémon") {
+private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit, onPick: () -> Unit, emptyLabel: String = "Compare Pokémon", emptySpoken: String = "Compare a Pokémon") {
     val pin = state.inputs.pin
     val sp = state.pinned
     if (pin == null || sp == null) {
         WithHint(
-            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (emptyLabel == "Compare Pokémon") "Compare a Pokémon" else "Pick the opponent") },
+            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = emptySpoken) },
             { Text("or hold a row", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         )

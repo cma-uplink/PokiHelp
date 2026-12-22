@@ -165,11 +165,11 @@ private fun CompareMenu(actions: CalcActions) {
     if (help) HelpSheet(COMPARE_HELP) { help = false }
 }
 
-/** "A" or "B" on a tile: A in the calm colour (saved), B in the gold of the live calc. */
+/** "A" or "B" on a tile: A in the calm colour (saved), B in the secondary colour (live); gold is only selection. */
 @Composable
 private fun SideBadge(label: String) {
     val c = MaterialTheme.colorScheme
-    PixelSurface(shape = PixelShapes.c2, color = if (label == "A") c.tertiaryContainer else c.primaryContainer) {
+    PixelSurface(shape = PixelShapes.c2, color = if (label == "A") c.tertiaryContainer else c.secondaryContainer) {
         Text(label, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.pokiType.cardTitle)
     }
 }

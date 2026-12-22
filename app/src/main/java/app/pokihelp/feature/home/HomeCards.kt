@@ -136,7 +136,8 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     val release = update.shownRelease() ?: return
     val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
+    // Neutral raised card: the gold stays on its one primary button ("Open download page").
+    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)) {
         Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VoxelIcon(AppIcons[IconMeaning.App], null)

@@ -35,6 +35,7 @@ import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.multiplierSpoken
 import app.pokihelp.core.designsystem.components.segmentRowSizes
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.QuizQuestion
 import app.pokihelp.feature.dex.previewDetailData
 
@@ -66,7 +67,7 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                     val correct = answer != null && o == quiz.answer
                     val wrong = answer == o && o != quiz.answer
                     val container = when {
-                        correct -> MaterialTheme.colorScheme.primaryContainer
+                        correct -> MaterialTheme.pokiColors.successContainer
                         wrong -> MaterialTheme.colorScheme.errorContainer
                         else -> MaterialTheme.colorScheme.surface
                     }
@@ -76,8 +77,8 @@ fun QuizCard(quiz: QuizQuestion, answer: Double?, onAnswer: (Double) -> Unit, mo
                             if (correct) stateDescription = "Correct answer" else if (wrong) stateDescription = "Your answer, not quite"
                         },
                         shape = PixelShapes.c4, color = container,
-                        contentColor = if (correct) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                        contentColor = if (correct) MaterialTheme.pokiColors.onSuccessContainer else MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(if (correct) 2.dp else 1.dp, if (correct) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.outline),
                     ) {
                         Row(Modifier.padding(horizontal = Spacing.xs), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             if (correct) PixelIcon(PixelIcons.check, null)

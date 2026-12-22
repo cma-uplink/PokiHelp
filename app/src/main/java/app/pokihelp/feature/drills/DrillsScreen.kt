@@ -72,8 +72,8 @@ import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.drills.Drill
 import app.pokihelp.core.domain.drills.DrillMode
@@ -371,15 +371,15 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
 
 /**
  * An option after answering: not clickable, but in full contrast (a disabled button would grey it out below AA). The answer is
- * gold with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
+ * green with a check and "Answer:", a wrong pick light red with a cross and "Your pick:", the rest in the variant ink.
  */
 @Composable
 private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
     val c = MaterialTheme.colorScheme
     val (fill, ink) = when {
-        right -> c.primaryContainer to c.onPrimaryContainer
+        right -> MaterialTheme.pokiColors.successContainer to MaterialTheme.pokiColors.onSuccessContainer
         picked -> c.errorContainer to c.onErrorContainer
-        else -> c.surfaceContainerLowest to c.onSurfaceVariant
+        else -> MaterialTheme.pokiColors.raisedFill to c.onSurfaceVariant
     }
     val label = if (right) "Answer: $text" else if (picked) "Your pick: $text" else text
     PixelSurface(
@@ -391,7 +391,7 @@ private fun AnsweredOption(text: String, right: Boolean, picked: Boolean) {
         ) {
             if (right) PixelIcon(PixelIcons.check, null, tint = ink)
             if (picked && !right) PixelIcon(PixelIcons.cross, null, tint = ink)
-            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
+            PixelText(label, style = MaterialTheme.pokiType.body, color = ink, maxLines = Int.MAX_VALUE, spokenText = if (right) "Right answer: $text" else if (picked) "Your answer, not quite: $text" else text)
         }
     }
 }

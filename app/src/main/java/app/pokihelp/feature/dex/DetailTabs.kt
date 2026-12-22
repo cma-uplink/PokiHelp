@@ -25,7 +25,6 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.PixelShapes
@@ -51,7 +50,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,7 +66,9 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
@@ -170,11 +170,9 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
     val e = usage.entry
     var source by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        Surface(
-            Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Column(Modifier.padding(narrowPad(Spacing.lg, Spacing.md)), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        // The usage hero: the tonal hero card, not gold (gold is only selection and the primary action).
+        PixelCard(kind = CardKind.Hero) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (e == null) {
                     Text("No usage data yet", style = MaterialTheme.typography.titleMedium)
                     Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)

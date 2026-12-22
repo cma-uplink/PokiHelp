@@ -163,18 +163,18 @@ private fun SwitchRow(label: String, chips: @Composable () -> Unit) = Row(Modifi
     FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
 }
 
-/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours: the selected colour, an icon and the word. */
+/** Sprite, name and what the Speed rests on, then the Speed with "Tie" under it. Yours: a raised fill, an icon and the word. */
 @Composable
 private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     val slot = r.line.slot
     val species = r.line.species
-    val fg = if (slot != null) c.onPrimaryContainer else c.onSurface
-    val muted = if (slot != null) c.onPrimaryContainer else c.onSurfaceVariant
+    val fg = c.onSurface
+    val muted = c.onSurfaceVariant
     val words = speedRowSpoken(r)
     Row(
-        Modifier.fillMaxWidth().background(if (slot != null) c.primaryContainer else Color.Transparent, PixelShapes.c2)
+        Modifier.fillMaxWidth().background(if (slot != null) c.surfaceContainerHigh else Color.Transparent, PixelShapes.c2)
             .then(if (slot != null) Modifier.clickable { onEdit(slot) } else Modifier)
             .clearAndSetSemantics {
                 contentDescription = words
