@@ -56,7 +56,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.PokiHelpTheme
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -266,10 +265,10 @@ private val ACTIONS_MAX = 420.dp
 internal fun teamsMenu(
     onBestSix: (() -> Unit)?, onImport: (() -> Unit)?, onScan: () -> Unit, onOpenCollection: (() -> Unit)?, onBackup: (() -> Unit)?, onRestore: (() -> Unit)?,
 ): List<SheetAction> = listOfNotNull(
-    onBestSix?.let { SheetAction("Best 6", AppIcons[IconMeaning.BestSix], "The strongest six for you", it) },
+    onBestSix?.let { SheetAction("Best 6", IconMeaning.BestSix, "The strongest six for you", it) },
     onImport?.let { SheetAction("Paste team", PixelIcons.copy, "From copied Showdown text", it) },
     SheetAction("Scan QR", ShareIcons.qr, "From a friend's phone", onScan),
-    onOpenCollection?.let { SheetAction("My Pokémon", AppIcons[IconMeaning.Collection], "The Pokémon you own", it) },
+    onOpenCollection?.let { SheetAction("My Pokémon", IconMeaning.Collection, "The Pokémon you own", it) },
 ) + backupSheetActions(onBackup, onRestore)
 
 @Composable

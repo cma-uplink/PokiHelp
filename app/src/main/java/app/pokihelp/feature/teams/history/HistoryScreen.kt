@@ -55,7 +55,6 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -195,7 +194,7 @@ private fun VersionRow(
         }
     }
     if (menu) ActionSheet(time, listOf(
-        SheetAction("Restore", AppIcons[IconMeaning.Restore], "Make this the current team. The current team is kept in History.", onRestore),
+        SheetAction("Restore", IconMeaning.Restore, "Make this the current team. The current team is kept in History.", onRestore),
         SheetAction("Compare", PixelIcons.compare, "See what changed between this and another version.", onCompare),
         SheetAction(if (v.label == null) "Name" else "Rename", PixelIcons.star, "Give this version a name so it is easy to find.", onName),
     )) { menu = false }

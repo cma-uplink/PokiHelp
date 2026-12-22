@@ -14,9 +14,9 @@ class HdTwinsTest {
         }
     }
 
-    /** Art without a twin (voxel icons, the silhouette) draws exactly as today. */
+    /** Art without a twin (the Wardeko icons, the silhouette) draws exactly as today. */
     @Test fun artWithoutATwinIsKept() {
-        for (v in listOf(VoxelIcons.home, VoxelIcons.calc, SpriteSlotArt.silhouette)) {
+        for (v in listOf(WardekoIcons.nav(IconMeaning.Home, lit = false), AppIcons.get(IconMeaning.Calc, false), SpriteSlotArt.silhouette)) {
             assertNull(v.name, HdTwins.of(v))
             assertSame(v.name, v, HdTwins.pick(v, 24f, 2.625f, nearest = false))
         }

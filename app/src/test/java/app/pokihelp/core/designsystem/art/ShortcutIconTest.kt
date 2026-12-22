@@ -14,7 +14,7 @@ import org.junit.Test
 
 /**
  * Launcher shortcut foregrounds, written from the in-app art so they never drift: the Search glyph (inked) and the Calc and
- * Teams voxel nav icons, each 48dp at a whole dp per art pixel, centred on the 108dp adaptive canvas.
+ * Teams nav icons (16 px at 3dp per art pixel), each 48dp, centred on the 108dp adaptive canvas.
  */
 class ShortcutIconTest {
     private val res = File("src/main/res")
@@ -23,8 +23,8 @@ class ShortcutIconTest {
 
     private val icons = listOf(
         Icon("ic_shortcut_search_foreground", PixelIcons.search, 3),
-        Icon("ic_shortcut_calc_foreground", VoxelIcons.calc, 2),
-        Icon("ic_shortcut_teams_foreground", VoxelIcons.teams, 2),
+        Icon("ic_shortcut_calc_foreground", WardekoIcons.vector("nav-calc", IconColouring.Light), 3),
+        Icon("ic_shortcut_teams_foreground", WardekoIcons.vector("nav-teams", IconColouring.Light), 3),
     )
 
     /** Opaque runs of [art] as (x, y, width) in art px; the generator draws every glyph as 1px-tall runs. */

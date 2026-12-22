@@ -139,7 +139,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.PokiNavAccents
 import androidx.compose.ui.graphics.Color
@@ -208,8 +208,9 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.widthClassFor
+import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.AppIconSize
 
 object Routes {
     const val HOME = "home"
@@ -306,11 +307,11 @@ val LocalAppContainer = compositionLocalOf<AppContainer> { error("AppContainer n
 private class Tab(val route: String, val label: String, val voxelIcon: ImageVector, val accent: Color, val title: String, val scene: BackdropScene)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Home", AppIcons[IconMeaning.Home], PokiNavAccents.home, "Home", BackdropScene.Meadow),
-    Tab(Routes.DEX, "Dex", AppIcons[IconMeaning.Dex], PokiNavAccents.dex, "Dex", BackdropScene.Lab),
-    Tab(Routes.CALC, "Calc", AppIcons[IconMeaning.Calc], PokiNavAccents.calc, "Calc", BackdropScene.Arena),
-    Tab(Routes.TEAMS, "Teams", AppIcons[IconMeaning.Teams], PokiNavAccents.teams, "Teams", BackdropScene.Camp),
-    Tab(Routes.META, "Meta", AppIcons[IconMeaning.Meta], PokiNavAccents.meta, "Meta", BackdropScene.Stadium),
+    Tab(Routes.HOME, "Home", VoxelIcons.home, PokiNavAccents.home, "Home", BackdropScene.Meadow),
+    Tab(Routes.DEX, "Dex", VoxelIcons.dex, PokiNavAccents.dex, "Dex", BackdropScene.Lab),
+    Tab(Routes.CALC, "Calc", VoxelIcons.calc, PokiNavAccents.calc, "Calc", BackdropScene.Arena),
+    Tab(Routes.TEAMS, "Teams", VoxelIcons.teams, PokiNavAccents.teams, "Teams", BackdropScene.Camp),
+    Tab(Routes.META, "Meta", VoxelIcons.meta, PokiNavAccents.meta, "Meta", BackdropScene.Stadium),
 )
 
 /** Spec §1: the five tabs have a scene; sub-screens and Pokémon detail keep the plain page. */
@@ -907,7 +908,7 @@ private fun MainTopBar(
                         Modifier.size(TopBarGeometry.TARGET.dp).clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings)
                             .semantics { contentDescription = "Settings" },
                         contentAlignment = Alignment.Center,
-                    ) { VoxelIcon(AppIcons[IconMeaning.Settings], null) }
+                    ) { PixelIcon(PixelIcons.settings, null, size = Dense.glyphButton) }
                     // The glyph's edge lines up with the content below (M3 adds 4dp of its own).
                     Spacer(Modifier.width(TopBarGeometry.spacer(pad.value, TopBarGeometry.GLYPH_INSET).dp))
                 }
@@ -942,7 +943,7 @@ private fun BattleSetup(format: BattleFormat, regulation: String?, onFormat: (Ba
                     Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = Rhythm.block, vertical = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Rhythm.block),
                 ) {
-                    VoxelIcon(AppIcons[IconMeaning.Regulation], null)
+                    AppIcon(IconMeaning.Regulation, null, size = AppIconSize.menu)
                     Text("$regulation rules and schedule", Modifier.weight(1f), style = t.bodyLarge)
                     PixelIcon(PixelIcons.chevronRight, null)
                 }
@@ -963,10 +964,10 @@ private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: Remove
 }
 
 /**
- * The sub-screen title's icon (spec F5): a tool or place shows its own icon from [AppIcons]; a detail page, or a page inside
+ * The sub-screen title's icon (spec F5): a tool or place shows its own icon from [AppIcons] (the meaning; the bar draws it in the theme's colouring); a detail page, or a page inside
  * another screen, shows none, so no icon stands for two things.
  */
-internal fun titleIconFor(route: String?): ImageVector? = when (route) {
+internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
     Routes.SETTINGS -> IconMeaning.Settings
     Routes.REGULATION -> IconMeaning.Regulation
     Routes.PRO -> IconMeaning.AllTools
@@ -987,10 +988,10 @@ internal fun titleIconFor(route: String?): ImageVector? = when (route) {
     Routes.DRILLS -> IconMeaning.Train
     Routes.TEAM_SHEET -> IconMeaning.TeamSheet
     else -> null
-}?.let { AppIcons[it] }
+}
 
 @Composable
-private fun SubTopBar(title: String, icon: ImageVector?, help: HelpTopic?, onBack: () -> Unit) {
+private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
     PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
 }
 
