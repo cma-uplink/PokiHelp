@@ -1,6 +1,7 @@
 package app.pokihelp.feature.prep
 
 import app.pokihelp.core.domain.displayName
+import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -162,8 +163,9 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
         SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
         return
     }
-    val usage = rememberUsage(doubles)
-    val threats = remember(usage, data) { usage?.let { threatSets(it.second, data, 20) }.orEmpty() }
+    // Live sets when the ladder's top 20 all have them, else the Smogon file; the chips name the Pokémon, not the source.
+    val usage = rememberBestUsage(data, doubles, OPTIMIZER_THREATS)
+    val threats = remember(usage, data) { usage?.format?.let { threatSets(it, data, OPTIMIZER_THREATS) }.orEmpty() }
     var changing by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val total = data.rules.maxSpTotal
@@ -265,6 +267,8 @@ private fun Goal.withMust(on: Boolean): Goal = when (this) {
     is Goal.Ko -> copy(must = on)
     is Goal.Outspeed -> copy(must = on)
 }
+
+private const val OPTIMIZER_THREATS = 20
 
 /** The opponent a goal is about: a usage threat's top set, or a custom build. */
 private fun threatSideOf(data: GameData, t: ThreatSet): Side? = battleSpecies(data, t.slot)?.let { memberSide(data, t.slot, it) }

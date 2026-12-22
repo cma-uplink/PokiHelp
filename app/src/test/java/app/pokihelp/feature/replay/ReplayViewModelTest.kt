@@ -41,7 +41,7 @@ class ReplayViewModelTest {
     @After fun tearDown() = releaseMain()
 
     private fun vm(reply: PasteFetch = PasteFetch.Text(json), name: String = "alice", saves: Boolean = true, unreadable: Int = 0) = ReplayViewModel(
-        RealData.data, { fetched += it; reply }, { ProFixtures.usage }, { name },
+        RealData.data, { fetched += it; reply }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { name },
         { change -> if (saves) { log = change(log); true } else false }, { "new-id" }, dispatcher, { unreadable },
     )
 
@@ -118,7 +118,7 @@ class ReplayViewModelTest {
     @Test fun anOlderReadStillLoadingNeverOverwritesANewerOne() {
         val replies = ArrayDeque(listOf(CompletableDeferred<PasteFetch>(), CompletableDeferred()))
         val gates = replies.toList()
-        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { ProFixtures.usage }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        val v = ReplayViewModel(RealData.data, { replies.removeFirst().await() }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
         v.read("replay.pokemonshowdown.com/gen9ou-5")
         v.read(link)
         gates[1].complete(PasteFetch.Text(json))
@@ -126,7 +126,7 @@ class ReplayViewModelTest {
         assertTrue(v.state.value is ReplayState.Ready)
         // A text without a link stops the read still loading, so its replay doesn't show up over the message.
         val gate = CompletableDeferred<PasteFetch>()
-        val w = ReplayViewModel(RealData.data, { gate.await() }, { ProFixtures.usage }, { "alice" }, { true }, { "new-id" }, dispatcher)
+        val w = ReplayViewModel(RealData.data, { gate.await() }, { _, _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher)
         w.read(link)
         assertEquals(ReplayState.Loading, w.state.value)
         w.read("no link here")

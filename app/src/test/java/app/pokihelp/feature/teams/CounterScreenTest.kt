@@ -19,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.pokihelp.core.data.meta.asBest
 
 class CounterScreenTest {
     private val data = RealData.data
@@ -36,7 +37,7 @@ class CounterScreenTest {
     private val format = UsageFormat("f", "Reg M-C", "2026-11", 1630, 1000, listOf("2026-11"), pokemon = listOf(chompMon))
     private val usage = UsageFile(1, 1, "now", "Smogon", "Smogon usage", "https://www.smogon.com/stats/", doubles = format, singles = format)
 
-    private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage)
+    private fun state(choice: CounterChoice, saved: List<app.pokihelp.core.data.Team> = teams) = buildCounterState(data, choice, saved, true, roster, usage.asBest(true))
 
     @Test fun theThreatStartsAsItsTopRealSetAndTheTeamDefaultsToTheFirst() {
         val s = state(CounterChoice("garchomp", null))
@@ -131,10 +132,10 @@ class CounterScreenTest {
     /** Review I1: a newer choice must stop a stale run, so the finder's cancel check reaches every member. */
     @Test fun aStaleRunStopsAtTheCancelCheck() {
         var checks = 0
-        buildCounterState(data, CounterChoice("garchomp", "a", compare = true), teams, true, roster, usage) { checks++ }
+        buildCounterState(data, CounterChoice("garchomp", "a", compare = true), teams, true, roster, usage.asBest(true)) { checks++ }
         assertEquals(2, checks) // one member, item A and item B
         org.junit.Assert.assertThrows(kotlinx.coroutines.CancellationException::class.java) {
-            buildCounterState(data, CounterChoice("garchomp", "a"), teams, true, roster, usage) { throw kotlinx.coroutines.CancellationException("newer") }
+            buildCounterState(data, CounterChoice("garchomp", "a"), teams, true, roster, usage.asBest(true)) { throw kotlinx.coroutines.CancellationException("newer") }
         }
     }
 

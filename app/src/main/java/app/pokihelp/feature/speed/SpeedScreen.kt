@@ -112,12 +112,13 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.feature.calc.filterRoster
 import app.pokihelp.feature.calc.previewCalcData
-import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.promode.PRO_MODE_READY
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.domain.META_SPEED_TOP
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.ui.Routes
 import kotlin.math.abs
 
@@ -129,7 +130,15 @@ fun SpeedScreen(
     val container = LocalAppContainer.current
     val vm: SpeedViewModel = viewModel(
         key = "speed-${data.dataVersion}",
-        factory = viewModelFactory { initializer { SpeedViewModel(data, container.teams.teams, container.meta.usage, container.preferences.format, createSavedStateHandle()) } },
+        factory = viewModelFactory {
+            initializer {
+                // "Outspeeds X% of the top 50" reads live sets once the top 50 are held, else the Smogon file.
+                SpeedViewModel(
+                    data, container.teams.teams, container.meta.bestUsageFlow(data, META_SPEED_TOP), container.preferences.format, createSavedStateHandle(),
+                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                )
+            }
+        },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize()) {
@@ -703,10 +712,9 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
             if (kind.hasNature) SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())
             val meta = state.meta
             val usage = state.usage
-            val format = if (state.doubles) usage?.doubles else usage?.singles
-            if (meta != null && usage != null && format != null) {
+            if (meta != null && usage?.format != null) {
                 Text(metaSpeedText(meta, state.inputs.trickRoom), style = MaterialTheme.pokiType.body)
-                SourceLine(usage.label, usageSourceText(usage.label, format), usage.sourceUrl)
+                BestSourceLine(usage)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PixelButton("Change", onPick, Modifier.weight(1f), style = PixelButtonStyle.Secondary)

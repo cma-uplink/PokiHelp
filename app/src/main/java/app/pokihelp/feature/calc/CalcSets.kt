@@ -7,8 +7,11 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.teams.usageMon
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
@@ -65,12 +68,16 @@ private object TopSetMemo {
 
     @Synchronized fun get(data: GameData, format: UsageFormat, speciesId: String): TeamSlot? {
         if (format !== this.format || data !== this.data) { sets.clear(); this.format = format; this.data = data }
-        return sets.getOrPut(speciesId) { format.pokemon.firstOrNull { it.id == speciesId }?.let { topSet(it, data) } }
+        return sets.getOrPut(speciesId) { usageMon(format, speciesId)?.let { topSet(it, data) } } // a live rank alone is no set
     }
 }
 
 /** "Showdown ladder, Nov 2026", or "Sample" for the bundled sample file. */
 fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "Showdown ladder, ${monthText(month)}"
+
+/** Where the calc's meta sets come from: "Pokémon Champions Battle Data, updated 22 Dec 2026" when live, else [metaSourceText]. */
+fun metaSourceText(b: BestUsage): String =
+    if (b.live) bestShortSource(b)!! else metaSourceText(b.label.orEmpty(), b.format?.month.orEmpty())
 
 /** [side] as a team slot for Showdown text: a Mega is its base form holding the stone, as Showdown writes it. */
 fun sideToSlot(data: GameData, side: Side): TeamSlot {

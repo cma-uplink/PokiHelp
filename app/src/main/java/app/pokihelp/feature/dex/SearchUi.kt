@@ -54,6 +54,9 @@ import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.rankWeight
+import app.pokihelp.feature.meta.rememberBestUsage
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -243,7 +246,13 @@ private fun NumberBox(value: String, onValueChange: (String) -> Unit, label: Str
 private const val START_COUNT = 8
 
 /** Ability (or move) ids most used across [f], most first; empty without real usage. */
-fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> = f?.let { if (abilities) it.abilityUsage else it.moveUsage }.orEmpty().map { it.id }
+fun popularIds(f: UsageFormat?, abilities: Boolean): List<String> {
+    f ?: return emptyList()
+    if (!f.rankOnly) return (if (abilities) f.abilityUsage else f.moveUsage).map { it.id }
+    // Live data has no format-wide counts: each Pokémon's own shares, weighed by its rank.
+    return f.pokemon.flatMap { m -> (if (abilities) m.abilities else m.moves).map { it.id to it.p * rankWeight(m.rank) } }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }.entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key }
+}
 
 /**
  * What a name sheet lists before anything is typed: the [popular] ids that are in [options], else the first names A to Z.
@@ -257,11 +266,12 @@ internal fun nameFilterStart(options: List<Pair<String, String>>, popular: List<
 
 /** The current format's most used abilities or moves (see [popularIds]); empty until read and without real usage. */
 @Composable
-fun rememberPopularIds(abilities: Boolean): List<String> {
+fun rememberPopularIds(data: GameData, abilities: Boolean): List<String> {
     val container = LocalAppContainer.current
-    val file by container.meta.usage.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
-    return remember(file, format, abilities) { format?.let { popularIds(realUsage(file, it == BattleFormat.DOUBLES), abilities) }.orEmpty() }
+    // A passive list: live sets only when already cached, never a request.
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = false)
+    return remember(best, abilities) { popularIds(realUsage(best), abilities) }
 }
 
 /**

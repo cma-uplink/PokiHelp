@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
@@ -88,14 +88,14 @@ private fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<Sp
 
 /** Live calcs (spec 6.2, 8.4): both best hits for every pair, as cells under the tiles or ([asList]) as a table. Open by default. */
 @Composable
-internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
     LiveSection(data, st, live, usage, width, asList)
     // Always there, closed or not (the tiles and turn ideas show percents too), and never inside the card.
     SourceRow(usage, st.session.doubles, data.regulation)
 }
 
 @Composable
-private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) {
+private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) {
     var open by rememberSaveable { mutableStateOf(true) }
     var shown by rememberSaveable { mutableStateOf<Int?>(null) }
     val t = MaterialTheme.pokiType

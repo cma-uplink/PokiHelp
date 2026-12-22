@@ -7,6 +7,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.asBestPair
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchResult
@@ -137,7 +139,12 @@ class TrackerViewModel(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Where the engine and brain work runs; tests pass an inline dispatcher so no real thread outlives them. */
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** MetaRepository.bestUsageFlow: live sets when usable; null reads [usage], the Smogon file, alone. */
+    best: Flow<BestUsagePair>? = null,
 ) : ViewModel() {
+    /** The usage the guesses and the source line read, for both formats. */
+    val bestUsage: Flow<BestUsagePair> = best ?: usage.map { it.asBestPair() }
+
     val load = MutableStateFlow<TrackerLoad?>(null)
     val current = MutableStateFlow<Current?>(null)
     /** "Battle in progress: Resume / End" after a restart (spec 10). */
@@ -207,8 +214,8 @@ class TrackerViewModel(
         }
     }
 
-    private val engines: Flow<BattleEngine> = combine(usage, current.map { it?.session?.format }.distinctUntilChanged()) { file, f ->
-        if (f == BattleFormat.SINGLES) file?.singles else file?.doubles
+    private val engines: Flow<BattleEngine> = combine(bestUsage, current.map { it?.session?.format }.distinctUntilChanged()) { b, f ->
+        b.of(f != BattleFormat.SINGLES).format
     }.distinctUntilChanged().map { engineFor(it) }
 
     private val cache = HashMap<String, Cached>()

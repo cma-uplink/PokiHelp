@@ -16,8 +16,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -56,14 +54,6 @@ internal fun rememberPrepStart(data: GameData, teamId: String?, slot: Int?): Pre
 internal fun rememberDoubles(): Boolean? {
     val format by LocalAppContainer.current.preferences.format.collectAsStateWithLifecycle(null)
     return format?.let { it == BattleFormat.DOUBLES }
-}
-
-/** The usage file and the format for [doubles], live; null until loaded or when there is none. */
-@Composable
-internal fun rememberUsage(doubles: Boolean): Pair<UsageFile, UsageFormat>? {
-    val file by LocalAppContainer.current.meta.usage.collectAsStateWithLifecycle()
-    val f = file ?: return null
-    return (if (doubles) f.doubles else f.singles)?.let { f to it }
 }
 
 /** Sprite, name, build line and where it came from, with an optional "Change" button. */

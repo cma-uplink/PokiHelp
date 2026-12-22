@@ -60,7 +60,11 @@ import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.feature.meta.bestSourceText
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -103,7 +107,6 @@ import app.pokihelp.feature.calc.calcRoster
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +123,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 const val DEFAULT_BUILD_NOTE = "No usage data for this Pokémon, so it gets a hard-hitting build: a nature and 32 SP for its better " +
@@ -185,9 +189,9 @@ data class CounterUiState(
  * verdict rows, and with [CounterChoice.compare] the same rows with item B.
  */
 fun buildCounterState(
-    data: GameData, choice: CounterChoice, teams: List<Team>, doubles: Boolean, roster: List<Species>, usage: UsageFile?, checkCancel: () -> Unit = {},
+    data: GameData, choice: CounterChoice, teams: List<Team>, doubles: Boolean, roster: List<Species>, usage: BestUsage?, checkCancel: () -> Unit = {},
 ): CounterUiState {
-    val format = if (doubles) usage?.doubles else usage?.singles
+    val format = usage?.format
     val prefill = choice.threat?.let { prefillBuild(data, it, format) }
     val build = choice.threat?.let(choice.builds::get) ?: prefill?.first
     val threat = build?.let { threatOf(data, it) }
@@ -208,7 +212,7 @@ fun buildCounterState(
     return CounterUiState(
         threat = battle, build = build, threatSide = threat?.side, threatSideB = threatB?.side, threatMoves = threat?.moves?.size ?: 0,
         edited = choice.threat != null && choice.threat in choice.builds, fromUsage = prefill?.second == true,
-        sourceLabel = usage?.label, sourceText = usage?.let { u -> format?.let { usageSourceText(u.label, it) } }, sourceUrl = usage?.sourceUrl,
+        sourceLabel = usage?.label?.takeIf { format != null }, sourceText = usage?.let(::bestSourceText), sourceUrl = usage?.url?.takeIf { format != null },
         items = items, abilityShares = mon?.abilities.orEmpty().associate { it.id to it.p },
         teams = all, team = team, rows = rows, rowsB = rowsB, compare = choice.compare, itemB = itemB,
         doubles = doubles, roster = roster, quickCount = quick.size,
@@ -307,16 +311,21 @@ private val quickTeam = MutableStateFlow(emptyList<String>())
 /** Many damage calcs per change, so the state is built on a background thread; a newer choice replaces an older result. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CounterViewModel(
-    private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, usage: Flow<UsageFile?>, threat: String?, team: String?,
+    private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
+    /** Asks for the live top list's sets and the picked threat's own, when live ranks are shown (MetaRepository); never in the background. */
+    private val loadSets: suspend (doubles: Boolean, threat: String?) -> Unit = { _, _ -> },
 ) : ViewModel(), CounterActions {
     private val roster by lazy { attackerRoster(data, calcRoster(data)) } // first read inside the Default block below, off the main thread
     private val choice = MutableStateFlow(CounterChoice(threat, team))
     @Volatile private var usageFormat: UsageFormat? = null // the format the prefilled build comes from, for [onEdit]
-    private data class Inputs(val choice: CounterChoice, val teams: List<Team>, val doubles: Boolean, val usage: UsageFile?)
+    private data class Inputs(val choice: CounterChoice, val teams: List<Team>, val doubles: Boolean, val usage: BestUsage?)
+    private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Boolean, String?>>()
     val state: StateFlow<CounterUiState?> = combine(choice, teams, format.catch { emit(BattleFormat.DOUBLES) }, usage, quickTeam) { c, t, f, u, q ->
         val doubles = f == BattleFormat.DOUBLES
-        usageFormat = if (doubles) u?.doubles else u?.singles
-        Inputs(c.copy(quick = q), t.teams, doubles, u)
+        if (asked.add(doubles to c.threat)) viewModelScope.launch { try { loadSets(doubles, c.threat) } catch (e: CancellationException) { throw e } catch (e: Exception) { } }
+        val best = u?.of(doubles)
+        usageFormat = best?.format
+        Inputs(c.copy(quick = q), t.teams, doubles, best)
     }
         // ensureActive in the finder: a newer choice (a slider drag) really stops the stale run.
         .mapLatest { i -> withContext(Dispatchers.Default) { buildCounterState(data, i.choice, i.teams, i.doubles, roster, i.usage) { ensureActive() } } }
@@ -352,7 +361,14 @@ fun CounterScreen(
     val container = LocalAppContainer.current
     val vm: CounterViewModel = viewModel(
         key = "counters-${data.dataVersion}", // not keyed by the route's threat: a new threat keeps the edits (see onArgs)
-        factory = viewModelFactory { initializer { CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.usage, threat, team) } },
+        factory = viewModelFactory {
+            initializer {
+                // Live sets when usable (the same list Home's "No answer to" judged), else the Smogon file.
+                CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.bestUsageFlow(data), threat, team) { d, id ->
+                    container.appScope.launch { loadWhenRanked(container.meta, container.appScope, data, d, TOP_THREATS, listOfNotNull(id)) }
+                }
+            }
+        },
     )
     LaunchedEffect(vm, threat, team) { vm.onArgs(threat, team) }
     val state by vm.state.collectAsStateWithLifecycle()

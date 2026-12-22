@@ -6,7 +6,8 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ThreatSet
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.bestSourceText
+import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.pro.prep.CalcCell
@@ -14,7 +15,6 @@ import app.pokihelp.core.domain.pro.prep.MassCalc
 import app.pokihelp.core.domain.pro.prep.MassOptions
 import app.pokihelp.core.domain.pro.prep.StubMassCalc
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.battleSpecies
@@ -104,18 +104,21 @@ fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCal
     }
 }
 
-/** The whole sheet; [usage] null (or no entry for the format) gives a cheat page with my speeds only. */
+/**
+ * The whole sheet; [usage] is [doubles]' usage (MetaRepository.bestUsage: live sets when usable, else the Smogon file). Null, or
+ * no usage for the format, gives a cheat page with my speeds only.
+ */
 fun sheetContent(
-    team: Team, data: GameData, doubles: Boolean, usage: UsageFile?, calc: MassCalc,
+    team: Team, data: GameData, doubles: Boolean, usage: BestUsage?, calc: MassCalc,
     full: Boolean, cheat: Boolean, player: String, date: String,
 ): SheetContent {
-    val format = usage?.let { if (doubles) it.doubles else it.singles }
+    val format = usage?.format
     val cheatPage = if (!cheat) null else {
         val threats = format?.let { threatSets(it, data, SPEED_THREATS) }.orEmpty()
         CheatPage(
             tiers = speedTiers(team, data, threats),
             calcs = keyCalcs(team, data, threats, calc, doubles),
-            source = format?.let { usageSourceText(usage.label, it) },
+            source = usage?.let(::bestSourceText),
             calcNote = calcNote(calc),
         )
     }
@@ -127,7 +130,7 @@ fun sheetContent(
 }
 
 /** True when the cheat page's threats come from the Sample fixture, so the screen shows the Sample tag. */
-fun isSampleUsage(usage: UsageFile?): Boolean = usage?.label == SAMPLE_LABEL
+fun isSampleUsage(usage: BestUsage?): Boolean = usage?.label == SAMPLE_LABEL
 
 private val UNSAFE_FILE_CHARS = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 

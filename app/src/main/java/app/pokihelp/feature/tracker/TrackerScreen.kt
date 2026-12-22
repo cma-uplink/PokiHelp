@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,7 +56,10 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.LocalMetaSource
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.BestUsagePair
+import kotlinx.coroutines.flow.flowOf
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -148,8 +152,9 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
         factory = viewModelFactory {
             initializer {
                 TrackerViewModel(
-                    newestData, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(newestData), container.meta.usage,
+                    newestData, savedTeams(container.teams.teams, container.teamSaver.pending), container.brainHub.brains(newestData), flowOf(null), // the guesses read best below, never the Smogon file alone
                     container.preferences.format, TrackerStore(appContext.trackerDataStore), container.matches, container.appScope, teamId,
+                    best = container.meta.bestUsageFlow(newestData),
                 )
             }
         },
@@ -158,7 +163,7 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
     val load by vm.load.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
     val beliefs by vm.beliefs.collectAsStateWithLifecycle()
-    val usage by vm.usage.collectAsStateWithLifecycle(null)
+    val usage by vm.bestUsage.collectAsStateWithLifecycle(null)
     // The session and its replay are always the latest; only the guesses may lag a moment.
     val st = remember(current, beliefs) { vm.stateOf(current, beliefs) }
     val teams by remember(vm) { vm.teams }.collectAsStateWithLifecycle(emptyList())
@@ -169,6 +174,9 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
     // Held for the whole screen: the spot leaves during a live battle, and the result after it is still a fresh change.
     val mascot = rememberMascotState(MascotScreen.TRACKER)
     val s = st?.session
+    // The tracker was opened: live sets for the top list and for the Pokémon they brought.
+    val brought = s?.oppPreview?.filterNotNull().orEmpty()
+    if (s != null) LaunchedEffect(container, data, s.doubles, brought) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, brought) }
     val battle = s?.stage == TrackerStage.BATTLE && !resume && s.game.result == null
     // Each stage and game starts at its top, not where the last one was scrolled to.
     val scroll = key(s?.stage, s?.gameNumber, resume) { rememberScrollState() }
@@ -325,7 +333,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
 // ---------- Team preview ----------
 
 @Composable
-private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, vm: TrackerViewModel, onOpenPokemon: (String) -> Unit) {
+private fun PreviewContent(data: GameData, st: TrackerState, usage: BestUsagePair?, vm: TrackerViewModel, onOpenPokemon: (String) -> Unit) {
     val s = st.session
     val plan by vm.plan.collectAsStateWithLifecycle()
     var reading by rememberSaveable { mutableIntStateOf(-1) }
@@ -507,7 +515,7 @@ private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
 // ---------- Battle ----------
 
 @Composable
-private fun BattleContent(data: GameData, st: TrackerState, usage: UsageFile?, vm: TrackerViewModel) {
+private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair?, vm: TrackerViewModel) {
     val s = st.session
     val live by vm.live.collectAsStateWithLifecycle()
     val ideas by vm.ideas.collectAsStateWithLifecycle()

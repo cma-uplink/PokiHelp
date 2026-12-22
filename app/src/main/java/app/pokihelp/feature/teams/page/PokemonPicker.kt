@@ -230,12 +230,12 @@ internal fun PokemonPicker(
         PickerSheet.MOVE -> NameFilterSheet(
             "Learns a move", "Move name", remember(data) { data.moves.map { it.id to it.name } }, "move", add, { sheet = null },
             parsed.filters.filter(FilterGroup.MOVE::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.MOVE, data) },
-            rememberPopularIds(abilities = false),
+            rememberPopularIds(data, abilities = false),
         )
         PickerSheet.ABILITY -> NameFilterSheet(
             "Has an ability", "Ability name", remember(data) { data.abilities.map { it.id to it.name } }, "ability", add, { sheet = null },
             parsed.filters.filter(FilterGroup.ABILITY::has), { query = removeToken(query, it) }, { query = clearFilterGroup(query, FilterGroup.ABILITY, data) },
-            rememberPopularIds(abilities = true),
+            rememberPopularIds(data, abilities = true),
         )
         null -> {}
     }

@@ -109,7 +109,8 @@ fun ReplayScreen(data: GameData, link: String?, onOpenMatch: (String) -> Unit, o
         factory = viewModelFactory {
             initializer {
                 ReplayViewModel(
-                    data, { fetchReplay(container.http, it) }, { d -> container.meta.usageFor(d).first() },
+                    // Live sets for the replay's own Pokémon too, when live ranks are shown; else the Smogon file.
+                    data, { fetchReplay(container.http, it) }, { d, ids -> container.meta.loadLiveSets(d, data); container.meta.loadLiveSetsOf(d, ids); container.meta.bestUsage(d, data) },
                     { container.preferences.showdownName.first() },
                     container.matches::update, { UUID.randomUUID().toString() }, unreadable = { container.matches.state.first().unreadable },
                 ).also { m -> link?.let { m.read(it.take(300)) } }
@@ -250,7 +251,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.tabItems(tab: Int, s:
         when {
             tab == 0 && rows.isEmpty() -> Body("No key moments in this replay.", capped)
             tab == 2 && r.mySide == null -> Body("Pick your side above to see their sets.", capped)
-            tab == 2 -> HonestyNote("\"Likely\" lines are guesses from usage stats and what this replay showed.", capped)
+            tab == 2 -> HonestyNote("\"Likely\" lines are guesses from usage stats and what this replay showed." + s.source?.let { " Usage: $it." }.orEmpty(), capped)
             tab == 3 -> Column(capped, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 HonestyNote("Only moves of the same priority, outside Trick Room, before any Speed change that turn.")
                 if (rows.isEmpty()) Body("No clear speed reads in this replay.")

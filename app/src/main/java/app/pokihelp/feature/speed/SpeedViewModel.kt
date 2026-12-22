@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.domain.damage.Weather
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
@@ -39,15 +39,18 @@ interface SpeedActions {
 
 class SpeedViewModel(
     private val data: GameData, teams: Flow<TeamsState> = emptyFlow(),
-    usage: Flow<UsageFile?> = emptyFlow(), format: Flow<BattleFormat> = emptyFlow(),
+    usage: Flow<BestUsagePair?> = emptyFlow(), format: Flow<BattleFormat> = emptyFlow(),
     private val saved: SavedStateHandle = SavedStateHandle(),
+    /** MetaRepository.loadLiveSets for the top 50, asked once per format while the tool is open. */
+    private val loadSets: suspend (doubles: Boolean) -> Unit = {},
 ) : ViewModel(), SpeedActions {
     private val roster = speedRoster(data)
     // Pin, chips, filters and search survive process death; a bad or old saved value just starts fresh.
     private val inputs = MutableStateFlow(saved.get<String>(KEY)?.let { runCatching { Json.decodeFromString<SpeedInputs>(it) }.getOrNull() } ?: SpeedInputs())
     private var searchJob: Job? = null
     private var teamList: List<Team> = emptyList()
-    private var usageFile: UsageFile? = null
+    private var usageFile: BestUsagePair? = null
+    private val setsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>()
     private var doubles = true
     private val _state = MutableStateFlow(buildSpeedState(data, inputs.value, roster))
     val state: StateFlow<SpeedUiState> = _state.asStateFlow()
@@ -56,7 +59,13 @@ class SpeedViewModel(
         // TeamsStore.teams already turns a read failure into an empty error state, so this never throws on disk errors.
         viewModelScope.launch { teams.collect { teamList = it.teams; rebuild() } }
         viewModelScope.launch { usage.collect { usageFile = it; rebuild() } }
-        viewModelScope.launch { format.collect { doubles = it == BattleFormat.DOUBLES; rebuild() } }
+        viewModelScope.launch {
+            format.collect {
+                doubles = it == BattleFormat.DOUBLES
+                if (setsAsked.add(doubles)) launch { try { loadSets(doubles) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { } } // Smogon stays
+                rebuild()
+            }
+        }
     }
 
     private fun rebuild() { _state.value = buildSpeedState(data, inputs.value, roster, teamList, usageFile, doubles) }

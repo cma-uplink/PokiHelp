@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
-import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.feature.meta.bestShortSource
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.domain.pro.BattleEngines
 import app.pokihelp.core.domain.replay.ReplayReview
@@ -35,8 +36,8 @@ sealed interface ReplayState {
     data object Loading : ReplayState
     /** [retry]: a network failure, so "Try again" is offered. */
     data class Problem(val message: String, val retry: Boolean = false) : ReplayState
-    /** [sets]: "Their sets" for the picked side (empty until a side is picked). */
-    data class Ready(val review: ReplayReview, val sets: List<TheirSet>, val team: Team?) : ReplayState
+    /** [sets]: "Their sets" for the picked side (empty until a side is picked); [source] names the usage the guesses come from. */
+    data class Ready(val review: ReplayReview, val sets: List<TheirSet>, val team: Team?, val source: String? = null) : ReplayState
 }
 
 /**
@@ -69,7 +70,11 @@ const val NO_NETWORK = "Couldn't reach Showdown. Check your connection, then try
 class ReplayViewModel(
     private val data: GameData,
     private val fetch: suspend (id: String) -> PasteFetch,
-    private val usage: suspend (doubles: Boolean) -> UsageFormat?,
+    /**
+     * The usage the guesses read for the replay's format and its Pokémon ([ids]): live sets when usable (MetaRepository.bestUsage
+     * after asking for them), else the Smogon file.
+     */
+    private val usage: suspend (doubles: Boolean, ids: List<String>) -> BestUsage,
     private val showdownName: suspend () -> String,
     private val save: suspend ((List<MatchRecord>) -> List<MatchRecord>) -> Boolean,
     private val newId: () -> String,
@@ -121,11 +126,11 @@ class ReplayViewModel(
     private suspend fun ready(side: Int?, team: Team?): ReplayState.Ready? {
         val text = json ?: return null
         val id = lastId?.let(::replayBareId) // the JSON never carries a private replay's password
-        val u = withContext(work) { parseReplay(text, data)?.doubles }?.let { usage(it) }
+        val u = withContext(work) { parseReplay(text, data) }?.let { r -> usage(r.doubles, r.mons.mapNotNull { it.megaForm ?: it.speciesId }.distinct()) }
         return withContext(work) {
             val review = parseReplay(text, data, side)?.takeIf { it.id == id } ?: return@withContext null
-            val sets = if (side == null) emptyList() else theirSets(review, BattleEngines.create(data, u).inference, data, team)
-            ReplayState.Ready(review, sets, team)
+            val sets = if (side == null) emptyList() else theirSets(review, BattleEngines.create(data, u?.format).inference, data, team)
+            ReplayState.Ready(review, sets, team, u?.let(::bestShortSource))
         }
     }
 

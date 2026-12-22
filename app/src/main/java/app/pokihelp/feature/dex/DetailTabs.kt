@@ -182,7 +182,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
                 } else {
                     Text("Used on ${percentText(e.usage)} of ${usage.formatName} teams", style = MaterialTheme.typography.titleMedium)
                     Text(usageSummary(e), style = MaterialTheme.typography.bodyMedium)
-                    e.mover?.let { TrendWord(it.kind, it.delta) }
+                    e.mover?.let { TrendWord(it.kind, it.delta, places = it.places) }
                 }
             }
         }

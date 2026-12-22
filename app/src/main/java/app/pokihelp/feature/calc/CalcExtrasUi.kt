@@ -63,8 +63,7 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
-import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.SheetAction
@@ -336,15 +335,13 @@ internal fun MetaSpeedRow(state: CalcUiState) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
-    val f = state.usage?.let { if (state.inputs.field.doubles) it.doubles else it.singles }
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
                 Text("${displayName(state.attacker.species)}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 Text(metaSpeedText(m, state.inputs.trickRoom) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
-                val u = state.usage
                 // This sheet has no game data, so it cannot compare regulations: the line just names the source.
-                if (u != null && f != null) SourceLine(u.label, usageSourceText(u.label, f), u.sourceUrl, Modifier.padding(top = Spacing.sm))
+                state.usage?.let { BestSourceLine(it, Modifier.padding(top = Spacing.sm)) }
             }
             listOf("Slower" to m.outspeeds, "Speed tie" to m.ties, "Faster" to m.outspedBy).forEach { (title, list) ->
                 if (list.isNotEmpty()) {
@@ -363,5 +360,6 @@ private fun SpeedEntryRow(e: MetaSpeedEntry) =
         Text(breakAfterHyphen(e.name), Modifier.weight(1f).realName(e.name), style = MaterialTheme.pokiType.body)
         // Right-aligned to a fixed least width, so Speed and usage stay in their columns whatever the digits.
         Text("${e.speed}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, softWrap = false)
-        Text(String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
+        // Live data ranks without shares: its rank, never a made-up 0%.
+        Text(if (e.rankOnly) "#${e.rank}" else String.format(Locale.ROOT, "%.1f%%", e.usage * 100), Modifier.widthIn(min = 48.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, softWrap = false)
     }

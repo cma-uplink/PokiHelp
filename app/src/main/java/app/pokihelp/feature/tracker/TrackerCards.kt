@@ -15,7 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
@@ -26,7 +27,6 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.RiskTag
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.teams.brainui.ReasonList
 import kotlinx.coroutines.delay
 
@@ -39,10 +39,8 @@ const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed 
 
 /** The screen's one source line (spec 8.0): the shared compact row, or the Sample tag. */
 @Composable
-internal fun SourceRow(usage: UsageFile?, doubles: Boolean, appRegulation: String) {
-    val (label, text) = usageSource(usage, doubles) ?: return
-    val format = usage?.let { if (doubles) it.doubles else it.singles }
-    SourceLine(label, text, usage?.sourceUrl, dataRegulation = format?.regulation, selectedRegulation = appRegulation)
+internal fun SourceRow(usage: BestUsagePair?, doubles: Boolean, appRegulation: String) {
+    usage?.of(doubles)?.let { BestSourceLine(it, selectedRegulation = appRegulation) }
 }
 
 /** Beside the numbers they qualify: what a status does that the engine leaves out. */
@@ -51,10 +49,10 @@ internal fun StatusWarnings(data: GameData, st: TrackerState) = statusWarnings(d
 
 /** Said when there is no usage for the format. */
 @Composable
-internal fun NoUsageNote(usage: UsageFile?, doubles: Boolean) {
+internal fun NoUsageNote(usage: BestUsagePair?, doubles: Boolean) {
     // The file loads just after the app starts: only say there is none once it had time to.
     val waited by produceState(false) { delay(USAGE_WAIT_MS); value = true }
-    noUsageNote(usage, doubles, waited)?.let { HonestyNote(it) }
+    noUsageNote(usage?.of(doubles), waited)?.let { HonestyNote(it) }
 }
 
 private const val USAGE_WAIT_MS = 3_000L

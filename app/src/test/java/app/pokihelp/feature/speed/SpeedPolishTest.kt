@@ -14,6 +14,8 @@ import app.pokihelp.core.domain.damage.Weather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import app.pokihelp.core.data.meta.asBestPair
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.setMain
@@ -83,20 +85,20 @@ class SpeedPolishTest {
     }
 
     @Test fun metaShareForThePin() {
-        val st = buildSpeedState(data, garchomp, usage = usage)
+        val st = buildSpeedState(data, garchomp, usage = usage.asBestPair())
         val m = st.meta!!
         assertEquals(listOf("rillaboom", "incineroar"), m.outspeeds.map { it.id })
         assertEquals("Outspeeds 67% of top 3, ties 1", metaSpeedText(m, trickRoom = false))
         assertEquals("Moves first vs 0% of top 3, ties 1", metaSpeedText(m, trickRoom = true))
         // Tailwind doubles the whole list, so the meta compare ignores it; Scarf is the pin's own and counts.
-        assertEquals(m, buildSpeedState(data, garchomp.copy(tailwind = true), usage = usage).meta)
+        assertEquals(m, buildSpeedState(data, garchomp.copy(tailwind = true), usage = usage.asBestPair()).meta)
         val scarf = garchomp.copy(pin = garchomp.pin!!.copy(mods = SpeedMods(scarf = true)))
-        assertEquals(1.0, buildSpeedState(data, scarf, usage = usage).meta!!.share, 1e-9)
+        assertEquals(1.0, buildSpeedState(data, scarf, usage = usage.asBestPair()).meta!!.share, 1e-9)
         assertNull(buildSpeedState(data, garchomp, usage = null).meta)
-        assertNull(buildSpeedState(data, garchomp, usage = usage, doubles = false).meta) // the fixture has no singles
-        assertNull(buildSpeedState(data, garchomp.copy(kind = StatKind.ATK), usage = usage).meta)
-        assertNull(buildSpeedState(data, garchomp.copy(teamMode = true), usage = usage).meta)
-        assertNull(buildSpeedState(data, SpeedInputs(), usage = usage).meta)
+        assertNull(buildSpeedState(data, garchomp, usage = usage.asBestPair(), doubles = false).meta) // the fixture has no singles
+        assertNull(buildSpeedState(data, garchomp.copy(kind = StatKind.ATK), usage = usage.asBestPair()).meta)
+        assertNull(buildSpeedState(data, garchomp.copy(teamMode = true), usage = usage.asBestPair()).meta)
+        assertNull(buildSpeedState(data, SpeedInputs(), usage = usage.asBestPair()).meta)
     }
 
     @Test fun metaTextRounds() {
@@ -111,7 +113,7 @@ class SpeedPolishTest {
         try {
             val usageFlow = MutableStateFlow<UsageFile?>(null)
             val formatFlow = MutableStateFlow(BattleFormat.DOUBLES)
-            val vm = SpeedViewModel(data, usage = usageFlow, format = formatFlow)
+            val vm = SpeedViewModel(data, usage = usageFlow.map { it.asBestPair() }, format = formatFlow)
             vm.onTypes(setOf("Dragon", "Ground"))
             assertEquals(setOf("Dragon", "Ground"), vm.state.value.inputs.types)
             vm.onWeather(Weather.RAIN)

@@ -56,6 +56,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.feature.meta.loadWhenRanked
+import app.pokihelp.core.domain.META_SPEED_TOP
 import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -88,7 +90,12 @@ fun CalcScreen(
         factory = viewModelFactory {
             initializer {
                 val p = container.preferences
-                CalcViewModel(data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory, usageFile = container.meta.usage)
+                // Meta sets and "Outspeeds X% of the top 50" read live sets once the top 50 are held, else the Smogon file.
+                CalcViewModel(
+                    data, p.format, p.lastCalc, p::setLastCalc, p.savedCalcs, p::updateSavedCalcs, p.calcHistory, p::updateCalcHistory,
+                    usage = container.meta.bestUsageFlow(data, META_SPEED_TOP),
+                    loadSets = { d -> loadWhenRanked(container.meta, container.appScope, data, d, META_SPEED_TOP) },
+                )
             }
         },
     )

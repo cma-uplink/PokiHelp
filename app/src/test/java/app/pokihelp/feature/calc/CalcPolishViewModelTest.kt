@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import app.pokihelp.core.data.meta.asBestPair
 import java.io.File
 
 /** The view model's Release J actions: blocked statuses (B4), meta set (B1), Showdown paste and spread partners. */
@@ -34,7 +35,7 @@ class CalcPolishViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = releaseMain()
 
-    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), usageFile = flowOf(usage))
+    private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), usage = flowOf(usage.asBestPair()))
 
     @Test fun blockedStatusIsIgnoredAndDroppedOnChange() = runTest(dispatcher) {
         val vm = vm()

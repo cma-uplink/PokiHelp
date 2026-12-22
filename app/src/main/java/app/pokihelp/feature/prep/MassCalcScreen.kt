@@ -60,9 +60,10 @@ import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.calc.SwitchRow
 import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.pro.HonestyNote
-import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.percentText
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.meta.usageValueText
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.core.designsystem.SpeedOutcome
@@ -80,14 +81,15 @@ private val TOPS = listOf(10, 20, 30)
 fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (CalcInputs) -> Unit) {
     val start = rememberPrepStart(data, teamId, slot)
     val doubles = rememberDoubles()
-    val usage = doubles?.let { rememberUsage(it) }
+    // Live sets when the ladder's top 30 (the largest choice) all have them, else the Smogon file.
+    val usage = rememberBestUsage(data, doubles, TOPS.last())?.takeIf { it.format != null }
     var top by rememberSaveable { mutableIntStateOf(0) }
     var theirs by rememberSaveable { mutableStateOf(false) }
     var spreads by rememberSaveable { mutableIntStateOf(1) }
     var intimidate by rememberSaveable { mutableStateOf(true) }
     val mine = start?.set?.slot
     val options = doubles?.let { MassOptions(it, spreads, intimidate) }
-    val threats = remember(usage, data, top) { usage?.let { threatSets(it.second, data, TOPS[top]) }.orEmpty() }
+    val threats = remember(usage, data, top) { usage?.format?.let { threatSets(it, data, TOPS[top]) }.orEmpty() }
     val result by produceState<Result<List<MassRow>>?>(null, mine, threats, options) {
         value = null
         if (mine == null || options == null) return@produceState
@@ -110,9 +112,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                 }
             }
             // Never inside a card: the source line sits under it.
-            usage?.let { (file, format) ->
-                SourceLine(file.label, usageSourceText(file.label, format), file.sourceUrl, dataRegulation = format.regulation, selectedRegulation = data.regulation)
-            }
+            usage?.let { BestSourceLine(it, selectedRegulation = data.regulation) }
           }
         }
         item {
@@ -133,7 +133,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
             else -> items(rows.chunked(perRow), key = { r -> r.first().threat.mon.id }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     pair.forEach { row ->
-                        MassRowCard(data, row, theirs, Modifier.weight(1f)) {
+                        MassRowCard(data, row, theirs, Modifier.weight(1f), rankOnly = usage?.format?.rankOnly == true) {
                             mine?.let { massCalcInputs(data, it, row, !theirs, doubles == true, intimidate) }?.let(onOpenCalc)
                         }
                     }
@@ -160,12 +160,12 @@ private fun movesLine(data: GameData, slot: TeamSlot, fromCalc: Boolean): String
 /** One threat: sprite, name and usage; then the move, damage range, KO badge and speed. Tap opens the calc. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier: Modifier, rankOnly: Boolean = false, onClick: () -> Unit) {
     val species = data.speciesById[row.threat.slot.speciesId]
     val cell: CalcCell? = if (theirs) row.theirHit else row.myHit
     val move = cell?.let { (data.movesById[it.moveId]?.name ?: it.moveId) + it.catch?.let { c -> ", $c" }.orEmpty() }
     val spoken = buildString {
-        append("${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
+        append(if (rankOnly) "${row.threat.label}, rank ${row.threat.mon.rank} on the ladder. " else "${row.threat.label}, ${percentText(row.threat.mon.usage)} usage. ")
         append(if (cell == null) "No damaging move. " else "$move, ${formatRange(cell.minPercent, cell.maxPercent)}, ${cell.badge}. ")
         append(speedWord(row.speed))
         append(". Opens in the calc.")
@@ -175,7 +175,7 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
                 Text(breakAfterHyphen(row.threat.label), Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
-                Text(percentText(row.threat.mon.usage), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(usageValueText(row.threat.mon, rankOnly), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // The same two columns on every card: what hits and how it ends at the left, the numbers and Speed at the right.
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

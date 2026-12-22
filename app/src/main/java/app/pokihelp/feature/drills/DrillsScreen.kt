@@ -58,8 +58,6 @@ import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TournamentFile
-import app.pokihelp.core.data.meta.UsageFile
-import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
@@ -91,7 +89,10 @@ import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.feature.pro.SourceLine
-import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.core.domain.drills.DRILL_POOL
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.feature.meta.rememberBestUsage
+import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.ui.LocalAppContainer
@@ -152,7 +153,6 @@ fun DrillsScreen(data: GameData, mode: String?) {
     val appContext = LocalContext.current.applicationContext
     val store = remember(appContext) { DrillScoreStore(appContext.drillsDataStore) }
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
-    val usageFile by container.meta.usage.collectAsStateWithLifecycle()
     val tournaments by container.meta.tournaments.collectAsStateWithLifecycle()
     val teamsState by remember(container) { container.teams.teams }.collectAsStateWithLifecycle(null)
     // Ticks over at UTC midnight while the screen stays open.
@@ -169,18 +169,20 @@ fun DrillsScreen(data: GameData, mode: String?) {
     var leadTeamId by rememberSaveable { mutableStateOf<String?>(null) }
     var building by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    // Live sets once the top 40 (the drill pool) are held, else the Smogon file; opening Train asks for them.
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, DRILL_POOL)
     if (format == null) { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp)); return } // no Doubles flash for Singles users
     val doubles = format == BattleFormat.DOUBLES
     val modes = drillModes(doubles)
     val current = picked.takeIf { it in modes } ?: modes.first()
-    val usage = if (doubles) usageFile?.doubles else usageFile?.singles
+    val usage = best?.format
     val fullTeams = teamsState?.teams.orEmpty().filter { isFullTeam(data, it.slots) }
     val leadTeam = fullTeams.firstOrNull { it.id == leadTeamId }
     fun record(r: DrillRun) {
         container.appScope.launch { store.record(r.mode, scoreOf(r.drills, r.picks), r.day, r.daily) }
     }
     DrillsContent(
-        data, modes, current, usageFile, usage, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
+        data, modes, current, best, tournaments, scores, run?.takeIf { it.mode == current }, building != null,
         fullTeams, leadTeam,
         onMode = { picked = it },
         onTeam = { leadTeamId = it },
@@ -234,7 +236,7 @@ private fun DailyQuiz(quiz: QuizQuestion, record: QuizRecord?, day: Long, answer
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DrillsContent(
-    data: GameData, modes: List<DrillMode>, current: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?,
+    data: GameData, modes: List<DrillMode>, current: DrillMode, best: BestUsage?, tournaments: TournamentFile?,
     scores: DrillScores, run: DrillRun?, building: Boolean, teams: List<Team>, leadTeam: Team?,
     onMode: (DrillMode) -> Unit, onTeam: (String?) -> Unit, onStart: (daily: Boolean) -> Unit, onPick: (Int) -> Unit, onNext: () -> Unit,
     modifier: Modifier = Modifier, quiz: @Composable () -> Unit = {},
@@ -256,7 +258,7 @@ fun DrillsContent(
                     modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
                 }
             }
-            DataLabel(current, usageFile, usage, tournaments, data.regulation)
+            DataLabel(current, best, tournaments, data.regulation)
             val best = scores.best[current]
             val drills = run?.drills
             when {
@@ -276,7 +278,7 @@ fun DrillsContent(
 /** Where the Pokémon come from: the usage source, or Sample; LEAD: the tournament source and the brain note. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?, regulation: String) {
+private fun DataLabel(mode: DrillMode, best: BestUsage?, tournaments: TournamentFile?, regulation: String) {
     @Composable
     fun Labelled(label: String, source: String, url: String?, dataRegulation: String? = null) {
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
@@ -291,7 +293,7 @@ private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat
             tournaments?.let { Labelled(it.label, it.source, it.sourceUrl) }
             HonestyNote(LEAD_NOTE)
         }
-        usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl, usage.regulation)
+        best?.format != null && best.label != null -> Labelled(best.label, bestSourceText(best)!!, best.url, best.format.regulation.takeIf { !best.live })
         else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
     }
     if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")
@@ -412,7 +414,7 @@ private val previewDrill = Drill(
 )
 
 @Composable private fun DrillsSample(run: DrillRun?) = DrillsContent(
-    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
+    previewDetailData, DrillMode.entries, DrillMode.SPEED, null, null, DrillScores(mapOf(DrillMode.SPEED to 9)), run, false, emptyList(), null,
     {}, {}, {}, {}, {},
 )
 

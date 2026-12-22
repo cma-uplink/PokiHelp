@@ -41,7 +41,9 @@ import app.pokihelp.core.domain.MetaSpeed
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.StatusRules
 import app.pokihelp.core.domain.damage.SPREAD_TARGETS
-import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.BestUsagePair
+import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.megaTeamForm
 import kotlinx.serialization.Serializable
 import java.util.Locale
@@ -155,7 +157,7 @@ data class CalcUiState(
     val attackerSpeed: Int = 0,           // final Speed, Tailwind and Scarf counted
     val metaSpeed: MetaSpeedShare? = null,
     val meta: MetaSets? = null,           // null: no usage data for this format
-    val usage: UsageFile? = null,         // for the source line
+    val usage: BestUsage? = null,         // this format's usage (live or Smogon), for the source line
     val attackerMovesLast: Boolean = false, // for the mascot: "you'd be KO'd first"
 )
 
@@ -497,7 +499,7 @@ fun buildState(
     data: GameData,
     roster: List<Species> = calcRoster(data),
     attackers: List<Species> = attackerRoster(data, roster),
-    usage: UsageFile? = null,
+    usage: BestUsagePair? = null,
 ): CalcUiState {
     val a = inputs.attacker
     val d = inputs.defender
@@ -546,7 +548,8 @@ fun buildState(
     val aSpeed = sideSpeed(data, inputs, a, inputs.tailwind)
     val notLegal = listOf(a to aSpecies, d to dSpecies).filter { (side, sp) -> side.ability != null && side.ability !in speciesAbilities(sp) && side.ability !in data.notInChampionsAbilities }
         .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${displayName(sp)}" }
-    val format = if (doubles) usage?.doubles else usage?.singles
+    val best = usage?.of(doubles)
+    val format = best?.format
     return CalcUiState(
         inputs = inputs,
         attacker = SideView(aSpecies, statsOf(data, a, aSpecies), itemName(data, a.item), abilityById(data, aAbility), speciesAbilities(aSpecies).map { abilityById(data, it) }),
@@ -587,11 +590,11 @@ fun buildState(
         hitsAlly = hitsAlly,
         oneTarget = oneTarget.takeIf { spreadMove },
         attackerSpeed = aSpeed,
-        metaSpeed = MetaMemo.speed(aSpeed, doubles, data, usage),
+        metaSpeed = MetaMemo.speed(aSpeed, data, format),
         meta = format?.let { f ->
-            MetaSets(metaSourceText(usage!!.label, f.month), metaSet(data, f, a), metaSet(data, f, d))
+            MetaSets(metaSourceText(best), metaSet(data, f, a), metaSet(data, f, d))
         },
-        usage = usage,
+        usage = best,
         attackerMovesLast = attackerMovesLast(inputs, data),
     )
 }
@@ -626,15 +629,14 @@ fun withCounter(side: Side, counter: Counter, value: Int): Side {
 private object MetaMemo {
     private var filled = false
     private var kSpeed = 0
-    private var kDoubles = false
     private var kData: GameData? = null
-    private var kUsage: UsageFile? = null
+    private var kFormat: UsageFormat? = null
     private var value: MetaSpeedShare? = null
 
-    @Synchronized fun speed(speed: Int, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? {
-        if (!filled || speed != kSpeed || doubles != kDoubles || data !== kData || usage !== kUsage) {
-            value = MetaSpeed.outspeedShare(speed, doubles, data, usage)
-            filled = true; kSpeed = speed; kDoubles = doubles; kData = data; kUsage = usage
+    @Synchronized fun speed(speed: Int, data: GameData, format: UsageFormat?): MetaSpeedShare? {
+        if (!filled || speed != kSpeed || data !== kData || format !== kFormat) {
+            value = MetaSpeed.outspeedShare(speed, data, format)
+            filled = true; kSpeed = speed; kData = data; kFormat = format
         }
         return value
     }

@@ -197,6 +197,10 @@ fun statusWarnings(data: GameData, s: TrackerSession, read: TrackerRead): List<S
 fun noUsageNote(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean, waited: Boolean): String? =
     if (usageSource(file, doubles) != null || (file == null && !waited)) null else "No usage data for this format yet: every guess is wide."
 
+/** [noUsageNote] for [best] (MetaRepository.bestUsage); its label is null only while the Smogon file may still be loading. */
+fun noUsageNote(best: app.pokihelp.core.data.meta.BestUsage?, waited: Boolean): String? =
+    if (best?.format != null || (best?.label == null && !waited)) null else "No usage data for this format yet: every guess is wide."
+
 /** Where the guesses come from: the usage file's label and a line such as "Smogon · Reg M-C · Nov 2026 · 1630+ · 1,063,949 battles". */
 fun usageSource(file: app.pokihelp.core.data.meta.UsageFile?, doubles: Boolean): Pair<String, String>? {
     val f = file ?: return null
