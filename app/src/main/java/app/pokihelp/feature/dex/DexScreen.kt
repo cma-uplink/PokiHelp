@@ -74,7 +74,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.MoveCategoryTile
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -307,13 +307,13 @@ fun DexContent(
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
                             owned = ownedKey(s) in owned,
                         )
-                        DashedDivider()
+                        PixelDivider()
                     }
                 }
                 items(moves, key = { it.id }) { m ->
                     Column {
                         MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveId = m.id })
-                        DashedDivider()
+                        PixelDivider()
                     }
                 }
                 items(abilities, key = { it.id }) { a -> TextRow(a.name, shortDesc(a.desc), { onOpenAbility(a.id) }, notInChampions = !a.champions) }
@@ -417,7 +417,7 @@ private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInCha
             Text(desc, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-    DashedDivider()
+    PixelDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -439,7 +439,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
         }
         items(list, key = { it.id }) { s ->
             PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) })
-            DashedDivider()
+            PixelDivider()
         }
     }
 

@@ -64,7 +64,7 @@ import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -246,7 +246,7 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
     SectionCard("Base stats") {
         Column {
             diffs.forEach { d ->
-                if (d.stat == null) DashedDivider(Modifier.padding(vertical = Spacing.xs))
+                if (d.stat == null) PixelDivider(Modifier.padding(vertical = Spacing.xs))
                 val verdict = when (d.winner) {
                     CompareSide.A -> "$aName +${d.diff}"
                     CompareSide.B -> "$bName +${-d.diff}"

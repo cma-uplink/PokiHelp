@@ -70,7 +70,7 @@ import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.art.TrackerIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpGlyph
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -392,7 +392,7 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
             if (r.mine && m.itemGone) Text("Item used up", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!r.mine) {
-            DashedDivider()
+            PixelDivider()
             GuessTable(data, st.opp?.get(r.index), st.read.facts[r.index], now = true, gone = m.itemGone)
         }
     }

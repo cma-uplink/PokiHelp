@@ -19,7 +19,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.core.designsystem.pokiType
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import app.pokihelp.core.designsystem.Dense
@@ -104,7 +104,7 @@ private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcAct
         r.closest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         val stat = r.stat ?: return@SectionCard
         r.plans.forEach { plan ->
-            DashedDivider()
+            PixelDivider()
             PlanTable(plan, species.baseStats, state.maxSpPerStat, changed = if (r.goal == ReverseGoal.SURVIVE) setOf(Stat.HP, stat) else setOf(stat)) {
                 PixelButton("Use", { actions.onApplyBuild(side, plan) }, style = PixelButtonStyle.Secondary, spokenText = "Use: ${planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat)}")
             }

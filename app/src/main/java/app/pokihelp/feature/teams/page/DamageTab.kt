@@ -38,7 +38,7 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HpBar
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -204,7 +204,7 @@ private fun Attacks(title: String, lines: List<DamageLine>) = PixelCard {
     Text(title, Modifier.semantics { heading() }, style = t.cardTitle)
     if (lines.isEmpty()) Text("No attack in its set.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     lines.forEachIndexed { i, l ->
-        if (i > 0) DashedDivider()
+        if (i > 0) PixelDivider()
         Attack(l)
     }
 }

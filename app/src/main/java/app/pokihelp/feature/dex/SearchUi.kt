@@ -37,7 +37,7 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -136,7 +136,7 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
                 PixelIcon(PixelIcons.clock, null)
                 Text(q, Modifier.weight(1f), style = t.bodyLarge)
             }
-            DashedDivider()
+            PixelDivider()
         }
     }
 }
@@ -182,7 +182,7 @@ private fun OnNow(on: List<QueryFilter>, onRemove: (QueryFilter) -> Unit, onClea
             Text(f.label, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
             PixelIconButton(PixelIcons.cross, "Remove filter: ${f.label}", { onRemove(f) })
         }
-        DashedDivider()
+        PixelDivider()
     }
     if (on.size > 1) PixelButton("Remove all", onClear, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.cross)
 }
@@ -305,7 +305,7 @@ fun NameFilterSheet(
                 PixelIcon(PixelIcons.plus, null)
                 Text(name, Modifier.weight(1f), style = MaterialTheme.pokiType.bodyLarge)
             }
-            DashedDivider()
+            PixelDivider()
         }
     }
 

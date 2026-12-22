@@ -19,7 +19,7 @@ import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -79,7 +79,7 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
             IdeasState.Failed -> HonestyNote("Turn ideas are unavailable right now.")
             is IdeasState.Ready -> if (ideas.ideas.isEmpty()) Text("No ideas: none of yours is out.", style = MaterialTheme.pokiType.body)
             else ideas.ideas.forEachIndexed { k, idea ->
-                if (k > 0) DashedDivider()
+                if (k > 0) PixelDivider()
                 val at = ideas.live
                 val mine = at.mineAt.map { mineName(data, at.session, it) }
                 val theirs = at.theirsAt.map { theirName(data, at.session, it) }

@@ -2,7 +2,7 @@ package app.pokihelp.feature.meta
 
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.components.realName
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -237,7 +237,7 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->
             Column(Capped) {
-                if (i > 0) DashedDivider()
+                if (i > 0) PixelDivider()
                 UsageRowItem(r, top, rowPlan, { onOpen(r.id) })
             }
         }

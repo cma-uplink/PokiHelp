@@ -32,7 +32,7 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.mascotHeldCue
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -95,7 +95,7 @@ private fun partName(): (Part) -> String = LocalMetaSource.current.isSample.let 
 @Composable
 private fun ScoreDetails(score: TeamScore) {
     var open by rememberSaveable { mutableStateOf(false) }
-    DashedDivider()
+    PixelDivider()
     ExpandHeader("Score details", null, open) { open = !open }
     val name = partName()
     if (open) score.parts.forEach { p ->
@@ -150,7 +150,7 @@ private fun FixSheet(
                 val fixes = visibleFixes(l.value?.fixes.orEmpty(), WEAKNESS_READY)
                 if (fixes.isEmpty()) Text("No fix found with the Pokémon and moves in this regulation.", style = MaterialTheme.pokiType.body)
                 fixes.forEach { fix ->
-                    DashedDivider()
+                    PixelDivider()
                     FixRow(fix, data, state) {
                         onDismiss()
                         when (fix) {

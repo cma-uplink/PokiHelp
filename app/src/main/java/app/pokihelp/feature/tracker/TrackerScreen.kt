@@ -72,7 +72,7 @@ import app.pokihelp.core.designsystem.mascot.mascotRowFits
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -454,7 +454,7 @@ private fun SuggestedRow(data: GameData, s: TrackerSession, p: BringPlan, onUse:
 private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
     val ready = vm.canBattle(s)
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow), horizontalAlignment = Alignment.CenterHorizontally) {
-        DashedDivider()
+        PixelDivider()
         Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = screenPadding(), vertical = LOG_PAD_V)) {
             Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(if (ready) PixelIcons.check else PixelIcons.info, null)

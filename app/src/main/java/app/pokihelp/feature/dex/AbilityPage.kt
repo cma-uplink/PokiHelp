@@ -23,7 +23,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -53,7 +53,7 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
                 trailingValue = if (slot == AbilitySlot.HIDDEN) slot.label else null,
                 trailingIcon = if (slot == AbilitySlot.HIDDEN) PixelIcons.eyeOff else null,
             )
-            DashedDivider()
+            PixelDivider()
         }
     }
 }
