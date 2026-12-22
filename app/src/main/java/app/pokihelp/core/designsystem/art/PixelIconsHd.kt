@@ -204,7 +204,6 @@ internal object PixelIconsHd {
         })
     }
 
-    /** Magnifier: a 3px lens ring and a 5px handle to the bottom right. */
     /** A box open at the top right with an arrow leaving it: the link out of the app (the credit line). */
     val externalLink by lazy {
         u3("externalLink", shape(26, 26) { x, y ->
@@ -215,6 +214,7 @@ internal object PixelIconsHd {
         })
     }
 
+    /** Magnifier: a 3px lens ring and a 5px handle to the bottom right. */
     val search by lazy {
         val lens = ring(21, 10.4, 7.4)
         u("search", shape(29, 29) { x, y -> lens(x, y) || (x in 16..27 && y in 16..27 && abs(x - y) <= 2) })

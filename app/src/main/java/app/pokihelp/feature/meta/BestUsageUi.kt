@@ -53,11 +53,13 @@ fun BestSourceLine(b: BestUsage, modifier: Modifier = Modifier, selectedRegulati
     )
 }
 
-/** "Doubles" or "Singles" from a usage format's id ("…vgc…" is two-v-two, "…bss…" one-v-one); null when it says neither. */
-internal fun formatNameOf(f: UsageFormat?): String? = when {
-    f == null -> null
-    "bss" in f.format -> "Singles"
-    "vgc" in f.format -> "Doubles"
+/** [formatNameOfId] for a usage format; null for none. */
+internal fun formatNameOf(f: UsageFormat?): String? = f?.let { formatNameOfId(it.format) }
+
+/** "Doubles" or "Singles" from a format id (Smogon "…vgc…" / "…bss…", live "championsbattledata-doubles" / "-singles"); null when it says neither. */
+internal fun formatNameOfId(id: String): String? = when {
+    "singles" in id || "bss" in id -> "Singles"
+    "doubles" in id || "vgc" in id -> "Doubles"
     else -> null
 }
 

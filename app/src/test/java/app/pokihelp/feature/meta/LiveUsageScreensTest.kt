@@ -117,6 +117,14 @@ class LiveUsageScreensTest {
         return count
     }
 
+    @Test fun formatNameComesFromLiveAndSmogonIds() {
+        assertEquals("Doubles", formatNameOfId("championsbattledata-doubles"))
+        assertEquals("Singles", formatNameOfId("championsbattledata-singles"))
+        assertEquals("Doubles", formatNameOfId("gen9championsvgc2026regmc"))
+        assertEquals("Singles", formatNameOfId("gen9championsbssregmc"))
+        assertNull(formatNameOfId("something-else"))
+    }
+
     @Test fun liveCreditAndDateFitASmallPhone() {
         val l = liveHeaderLines("2026-12-22", doubles = true)
         // 360dp phone less the 16dp screen padding each side and the 24dp glyph and gap = 304dp; 411dp gives 355dp; text at 1.3x
