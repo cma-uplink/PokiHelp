@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -112,7 +113,7 @@ fun CollectionScreen(data: GameData, onOpenPokemon: (String) -> Unit, onAdd: () 
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
-            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
+            s.error -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.") { StartFreshButton("My Pokémon", "My Pokémon and their saved builds", container.collection::startFresh) }
             else -> CollectionContent(data, s.entries, progress, picks, vm, onOpenPokemon, onAdd, onOpenBuild)
         }
         PixelSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

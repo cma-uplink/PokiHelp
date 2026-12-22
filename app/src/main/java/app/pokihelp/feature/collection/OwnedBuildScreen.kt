@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
@@ -80,7 +81,7 @@ fun OwnedBuildScreen(data: GameData, speciesId: String, buildId: String?, onDone
     when (val s = state) {
         OwnedBuildState.Loading -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp))
         OwnedBuildState.Missing -> EmptyState(BittoPose.NoResults, "Build not found", "It may have been deleted.")
-        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.")
+        OwnedBuildState.Unreadable -> EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         is OwnedBuildState.Ready -> BuildEditor(data, s, saveFailed, vm)
     }
 }

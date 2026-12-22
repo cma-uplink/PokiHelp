@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TEAM_SIZE
@@ -24,8 +25,8 @@ const val BACKUP_MAX_TEAMS = 10_000
 const val NOTE_MAX_CHARS = 1000
 const val TEAM_NAME_MAX_CHARS = 100
 
-const val TOO_MUCH = "This file has more in it than a Bitto backup can, so nothing was restored."
-const val NOT_A_BACKUP = "This file isn't a Bitto teams backup."
+const val TOO_MUCH = "This file has more in it than a ${AppIdentity.APP_NAME} backup can, so nothing was restored."
+const val NOT_A_BACKUP = "This file isn't a ${AppIdentity.APP_NAME} teams backup."
 
 private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -49,11 +50,11 @@ sealed interface BackupRead {
 
 /** Reads a backup file. Never throws: anything that isn't a backup we can read comes back as [BackupRead.Bad] with a plain message. */
 fun decodeBackup(text: String): BackupRead {
-    if (text.length > BACKUP_MAX_BYTES) return BackupRead.Bad("This file is too big to be a Bitto backup.")
+    if (text.length > BACKUP_MAX_BYTES) return BackupRead.Bad("This file is too big to be a ${AppIdentity.APP_NAME} backup.")
     val root = runCatching { backupJson.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return BackupRead.Bad(NOT_A_BACKUP)
     if ((root["format"] as? JsonPrimitive)?.takeIf { it.isString }?.content != BACKUP_FORMAT) return BackupRead.Bad(NOT_A_BACKUP)
     val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: return BackupRead.Bad(NOT_A_BACKUP)
-    if (version > BACKUP_VERSION) return BackupRead.Bad("This backup was made by a newer Bitto. Update the app, then try again.")
+    if (version > BACKUP_VERSION) return BackupRead.Bad("This backup was made by a newer ${AppIdentity.APP_NAME}. Update the app, then try again.")
     if (version < 1) return BackupRead.Bad(NOT_A_BACKUP)
     if (hasTooMuch(root)) return BackupRead.Bad(TOO_MUCH)
     val list = root["teams"] as? JsonArray ?: return BackupRead.Bad(NOT_A_BACKUP)

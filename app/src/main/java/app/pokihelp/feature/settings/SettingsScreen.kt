@@ -1,5 +1,6 @@
 package app.pokihelp.feature.settings
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
@@ -258,7 +259,7 @@ private fun AppUpdateRow(
     versionName: String, updaterEnabled: Boolean, state: UpdateState, onCheck: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text("Bitto by 14bit", style = MaterialTheme.typography.bodyLarge)
+        Text("${AppIdentity.APP_NAME} by 14bit", style = MaterialTheme.typography.bodyLarge)
         Text("Version $versionName", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!updaterEnabled) {
             Text("Updates are only available in release builds", style = MaterialTheme.typography.bodyMedium)
@@ -274,7 +275,7 @@ private fun AppUpdateRow(
             UpdateState.UpToDate -> StatusLine(PixelIcons.check, "Up to date")
             is UpdateState.Available -> {
                 val uri = LocalUriHandler.current
-                Text("Bitto ${state.release.versionName} is available")
+                Text("${AppIdentity.APP_NAME} ${state.release.versionName} is available")
                 PixelButton("Download", { runCatching { uri.openUri(state.release.pageUrl) } }, spokenText = "Open download page")
                 Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -300,7 +301,7 @@ private fun ReportProblemRow(versionName: String, onMessage: (String) -> Unit) {
                 val url = reportProblemUrl(versionName, Build.VERSION.RELEASE, Build.VERSION.SDK_INT, Build.MODEL)
                 // No browser: copy the link so it can still be pasted somewhere that opens it.
                 if (runCatching { uri.openUri(url) }.isFailure) scope.launch {
-                    runCatching { copyText(clipboard, "Bitto problem report", url) }
+                    runCatching { copyText(clipboard, "${AppIdentity.APP_NAME} problem report", url) }
                     onMessage("No browser found. The report link is copied: paste it into a browser.")
                 }
             },

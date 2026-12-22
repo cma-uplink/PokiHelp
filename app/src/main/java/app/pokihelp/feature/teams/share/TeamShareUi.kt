@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Spacing
@@ -162,7 +163,7 @@ private fun QrSheet(team: Team, data: GameData, onDismiss: () -> Unit) {
                 SheetTitle(teamTitle(team))
                 if (qr == null) NoteRow("This team is too big for a QR code. Copy it as Showdown text instead.")
                 else {
-                    Text("Scan it in Bitto: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
+                    Text("Scan it in ${AppIdentity.APP_NAME}: Teams, then Scan QR.", style = MaterialTheme.pokiType.body)
                     QrImage(qr, "QR code for ${teamTitle(team)}", Modifier.fillMaxWidth(), maxSide = qrMax)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                         PixelIcon(PixelIcons.info, "Tip", tint = MaterialTheme.colorScheme.onSurfaceVariant)

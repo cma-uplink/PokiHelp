@@ -1,5 +1,6 @@
 package app.pokihelp.feature.ranked
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.components.HelpInTopBar
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
@@ -103,7 +104,7 @@ private val SeasonHelp = HelpTopic(
     "Wins 18 of 30: 12 wins to go.",
 )
 
-const val NOTIFICATIONS_OFF = "Notifications are off for Bitto."
+const val NOTIFICATIONS_OFF = "Notifications are off for ${AppIdentity.APP_NAME}."
 
 /** P8, route SEASONS. Flag: [RANKED_READY]. */
 @Composable

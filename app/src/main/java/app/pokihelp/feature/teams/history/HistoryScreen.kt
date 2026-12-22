@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.share.ShareIcons
@@ -92,7 +93,7 @@ fun HistoryScreen(data: GameData, teamId: String, onCompare: (a: String, b: Stri
         val s = state
         when {
             s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, then try again.")
+            s.teamsError -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
             s.current == null -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
             else -> HistoryContent(s, onRestore = vm::restore, onName = { v, label -> vm.rename(teamId, v, label) }, onCompare = onCompare)
         }

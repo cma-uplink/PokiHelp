@@ -1,5 +1,6 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.feature.teams.share.capLines
 import app.pokihelp.feature.teams.share.wrap
 
@@ -48,7 +49,7 @@ object SheetSpec {
     const val SPRITE = 64f
     const val LABEL_W = 44f
     const val SPEED_W = 150f
-    const val FOOTER = "Made with Bitto"
+    const val FOOTER = "Made with ${AppIdentity.APP_NAME}"
 }
 
 private class PageBuilder(val measure: SheetMeasure) {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
@@ -141,7 +142,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
         Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 VoxelIcon(AppIcons[IconMeaning.App], null)
-                Text("Bitto ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
+                Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
                 IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

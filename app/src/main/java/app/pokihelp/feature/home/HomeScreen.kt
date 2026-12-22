@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.Abilities
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.meta.TourTeam
@@ -212,7 +213,7 @@ private fun LazyListScope.home(
 ) {
     item(key = "team") {
         when (val t = page.teams) {
-            HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart Bitto to try again.", h)
+            HomeTeams.Error -> EmptyState(BittoPose.Error, "Couldn't load teams", "Your saved teams are kept. Open Teams or restart ${AppIdentity.APP_NAME} to try again.", h)
             is HomeTeams.Loaded ->
                 if (t.teams.isEmpty()) FirstTeamCard(onNewTeam, onPaste, { onOpen(Routes.BEST_SIX) }, enabled = !writing, modifier = h)
                 else TeamPager(t.teams, page.glances, onOpen, pad)

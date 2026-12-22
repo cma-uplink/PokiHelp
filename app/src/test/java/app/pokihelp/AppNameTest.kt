@@ -33,5 +33,5 @@ class AppNameTest {
         assertEquals(emptyList<String>(), leftovers("Bitto by 14bit, https://github.com/cma-uplink/PokiHelp/releases, app.pokihelp.ui"))
     }
 
-    @Test fun theLauncherLabelIsBitto() = assertTrue(File("src/main/res/values/strings.xml").readText().contains("<string name=\"app_name\">Bitto</string>"))
+    @Test fun theLauncherLabelIsBitto() = assertTrue(File("src/main/res/values/strings.xml").readText().contains("<string name=\"app_name\">${AppIdentity.APP_NAME}</string>"))
 }

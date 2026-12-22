@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ fun TeamDiffScreen(data: GameData, teamId: String, a: String, b: String) {
     val score by vm.score.collectAsStateWithLifecycle()
     when (val s = state) {
         null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).heightIn(min = 240.dp))
-        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen Bitto, then try again.")
+        DiffUi.TeamsUnreadable -> EmptyState(BittoPose.Error, "Teams couldn't be read", "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         DiffUi.TeamMissing -> EmptyState(BittoPose.Error, "Team not found", "It may have been deleted.")
         DiffUi.VersionMissing -> EmptyState(BittoPose.NoResults, "Version not found", "It may be older than the 40 versions kept. Name a version to keep it.")
         is DiffUi.Ready -> TeamDiffContent(s, score, data)

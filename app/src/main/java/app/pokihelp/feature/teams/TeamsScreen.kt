@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.collection.COLLECTION_READY
@@ -117,7 +118,7 @@ fun TeamsScreen(
     if (s.error) {
         EmptyState(
             BittoPose.Error, "Teams couldn't be read",
-            "Your saved teams are kept and were not changed. Close and reopen Bitto, or update it, then try again.", modifier,
+            "Your saved teams are kept and were not changed. Close and reopen ${AppIdentity.APP_NAME}, or update it, then try again.", modifier,
         ) { DamagedTeamsActions(backup, vm::startFresh) }
         return
     }

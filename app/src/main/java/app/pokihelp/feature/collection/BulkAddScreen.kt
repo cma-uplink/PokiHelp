@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.activity.compose.BackHandler
@@ -83,7 +84,7 @@ fun BulkAddScreen(data: GameData, onDone: () -> Unit) {
     val ticked by vm.ticked.collectAsStateWithLifecycle()
     val saveFailed by vm.saveFailed.collectAsStateWithLifecycle()
     if (state?.error == true) {
-        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen Bitto, then try again.")
+        EmptyState(BittoPose.Error, "My Pokémon couldn't be read", "Nothing was changed. Close and reopen ${AppIdentity.APP_NAME}, then try again.")
         return
     }
     val t = ticked ?: run { SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(120.dp)); return }

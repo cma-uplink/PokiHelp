@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.AppIdentity
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
@@ -185,7 +186,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         if (uri != null) scope.launch {
             when (val r = withContext(Dispatchers.IO) { readCapped(context, uri) }) {
                 null -> vm.say("Couldn't read that file.")
-                TOO_BIG -> vm.say("This file is too big to be a Bitto backup.")
+                TOO_BIG -> vm.say("This file is too big to be a ${AppIdentity.APP_NAME} backup.")
                 else -> vm.restoreBackup(r)
             }
         }
@@ -195,7 +196,7 @@ internal fun rememberTeamBackup(vm: TeamsViewModel): TeamBackupActions {
         backup = {
             scope.launch {
                 val b = vm.backupJson()
-                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("bitto-backup-${LocalDate.now()}.json") } }
+                if (b.problem != null) vm.say(b.problem) else { ready = b; launch { create.launch("${AppIdentity.BACKUP_FILE_PREFIX}-${LocalDate.now()}.json") } }
             }
         },
         // Any type: file managers label .json files differently; the content is validated instead.
@@ -253,7 +254,7 @@ internal fun shareActions(onCopy: () -> Unit, onShareText: () -> Unit, onShareIm
     SheetAction("Copy Showdown text", PixelIcons.copy, "Copy the team to paste into Showdown.", onCopy),
     SheetAction("Share as text", PixelIcons.news, "Send the Showdown text to another app.", onShareText),
     SheetAction("Share as image", ShareIcons.image, "Send a picture card of the team.", onShareImage),
-    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in Bitto to get the team.", onShowQr),
+    SheetAction("Show QR code", ShareIcons.qr, "A friend scans it in ${AppIdentity.APP_NAME} to get the team.", onShowQr),
 )
 
 private const val TOO_BIG = "\u0000too big"
