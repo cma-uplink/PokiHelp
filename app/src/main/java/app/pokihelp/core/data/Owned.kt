@@ -22,7 +22,7 @@ data class OwnedBuild(val id: String, val label: String = "", val slot: TeamSlot
 
 /** A Pokémon the user owns. [speciesId] is always [ownedKey]: a team species, never a Mega or battle-only forme. */
 @Serializable
-data class OwnedEntry(val speciesId: String, val builds: List<OwnedBuild> = emptyList(), val addedAt: Long = 0L)
+data class OwnedEntry(val speciesId: String, val builds: List<OwnedBuild> = emptyList(), val addedAt: Long = 0L, val shiny: Boolean = false)
 
 /** Megas and battle-only formes are owned through their base species; regional forms and Rotom forms are their own. */
 fun ownedKey(species: Species): String =

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -46,10 +47,14 @@ class DetailViewModel(
     loadGraceMs: Long = 3_000L,
     /** MetaRepository.liveDetails: fills a species' live sets (BattleDataSource's day cache and request limits apply). */
     private val liveDetails: (suspend (doubles: Boolean, ids: Collection<String>) -> Unit)? = null,
+    /** The Dex rows the user keeps shiny; each row (a Mega too) has its own mark. */
+    shinySpecies: Flow<Set<String>> = flowOf(emptySet()),
+    private val setShiny: suspend (String, Boolean) -> Unit = { _, _ -> },
 ) : ViewModel(), DetailActions {
     // "Open in calc" works only for species the calc's own attacker picker accepts.
     private val calcAttackers = attackerRoster(data, calcRoster(data)).mapTo(HashSet()) { it.id }
     private var favoriteIds: Set<String> = emptySet()
+    private var shinyIds: Set<String> = emptySet()
     private var detailMeta = DetailMeta()
     private var metaRead = false
     private var settled = false // after a short grace a missing usage file is a real "no data", not a cold start
@@ -67,6 +72,7 @@ class DetailViewModel(
 
     init {
         favorites.onEach { ids -> favoriteIds = ids; edit { it } }.launchIn(viewModelScope)
+        shinySpecies.onEach { ids -> shinyIds = ids; edit { it.copy(shiny = it.speciesId in ids) } }.launchIn(viewModelScope)
         // Usage follows the top bar's format and the newest meta files.
         meta.onEach { m -> detailMeta = m; metaRead = true; edit { it } }.launchIn(viewModelScope)
         viewModelScope.launch { delay(loadGraceMs); settled = true; edit { it } }
@@ -94,10 +100,14 @@ class DetailViewModel(
     }
 
     override fun onForm(id: String) {
-        if (_state.value.group.any { it.id == id }) edit { it.copy(speciesId = id) }
+        if (_state.value.group.any { it.id == id }) edit { it.copy(speciesId = id, shiny = id in shinyIds) }
     }
 
-    override fun onShiny(on: Boolean) = edit { it.copy(shiny = on) }
+    override fun onShiny(on: Boolean) {
+        val id = _state.value.inputs.speciesId
+        edit { it.copy(shiny = on) }
+        viewModelScope.launch { try { setShiny(id, on) } catch (e: IOException) { _messages.trySend("Couldn't save that shiny mark. Try again.") } }
+    }
     override fun onTab(tab: DetailTab) = edit { it.copy(tab = tab) }
     override fun onSpStat(stat: Stat) = edit { it.copy(spStat = stat) }
     override fun onSp(value: Int) =

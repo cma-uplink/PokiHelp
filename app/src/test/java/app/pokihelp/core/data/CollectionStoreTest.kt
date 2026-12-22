@@ -38,6 +38,15 @@ class CollectionStoreTest {
         assertEquals(setOf("garchomp", "incineroar"), s.ids)
     }
 
+    @Test fun ownedSavedBeforeShinyStillLoads() = runBlocking {
+        val ds = MemoryPrefsStore()
+        ds.edit { it[key] = """[{"speciesId":"garchomp","builds":[{"id":"1","slot":{"speciesId":"garchomp","item":"lifeorb"}}]}]""" }
+        val e = CollectionStore(ds).state.first().entries.single()
+        assertFalse(e.shiny)
+        assertFalse(e.builds.single().slot.shiny)
+        assertEquals(emptySet<Int>(), e.builds.single().slot.keep)
+    }
+
     @Test fun oneBadEntryHidesOnlyItselfAndIsKeptOnWrite() = runBlocking {
         val ds = MemoryPrefsStore()
         ds.edit { it[key] = """[{"speciesId":"garchomp"},{"speciesId":"x","builds":[{"id":"1","slot":{"nature":"SPICY"}}]}]""" }

@@ -130,7 +130,7 @@ internal fun WeaknessContent(
     ) {
         TypeChips(s.chips, type, onType)
         SectionCard("Your team") {
-            s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
+            s.detail.members.forEach { m -> MemberRow(data, m, s.team.slots.any { it.speciesId == m.speciesId && it.shiny }, onOpenPokemon) }
         }
         SectionCard("Threats", trailing = { SampleTag(label = threatsTagLabel(s.threats)) }) {
             when {
@@ -164,7 +164,7 @@ private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(thi
 /** Sprite, name and a tappable row that opens the Pokémon; [content] sits beside the name and drops under it when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, content: @Composable () -> Unit = {}) =
+private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier, sub: String? = null, shiny: Boolean = false, content: @Composable () -> Unit = {}) =
     Row(
         modifier.fillMaxWidth().heightIn(min = Dense.rowMin)
             .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = "Open Pokémon", onClick = onOpen) else Modifier)
@@ -174,7 +174,7 @@ private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: 
             },
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteSlot(species?.spriteId, species?.types?.first() ?: "Normal", Dense.listSprite, contentDescription = null)
+        SpriteSlot(species?.spriteId, species?.types?.first() ?: "Normal", Dense.listSprite, shiny = shiny, contentDescription = null)
         Column(Modifier.weight(1f)) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -188,7 +188,7 @@ private fun SpeciesRow(species: Species?, name: String, spoken: String, onOpen: 
     }
 
 @Composable
-private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String) -> Unit) {
+private fun MemberRow(data: GameData, m: MemberExposure, shiny: Boolean, onOpenPokemon: (String) -> Unit) {
     val name = data.name(m.speciesId)
     val icon = when {
         m.multiplier == 0.0 -> PixelIcons.shield
@@ -196,7 +196,7 @@ private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String)
         m.multiplier == 1.0 -> PixelIcons.minus
         else -> PixelIcons.warn
     }
-    SpeciesRow(data.speciesById[m.speciesId], name, exposureSpoken(name, m), { onOpenPokemon(m.speciesId) }) {
+    SpeciesRow(data.speciesById[m.speciesId], name, exposureSpoken(name, m), { onOpenPokemon(m.speciesId) }, shiny = shiny) {
         StatusBadge(exposureWords(m), icon, exposureTone(m.multiplier))
     }
 }

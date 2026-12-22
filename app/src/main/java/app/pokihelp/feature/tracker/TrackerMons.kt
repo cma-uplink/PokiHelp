@@ -208,7 +208,7 @@ private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolea
     PixelCard(modifier, onClick = onOpen) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, shiny = r.mine && st.session.slots.getOrNull(r.index)?.shiny == true, contentDescription = null)
                 Column(Modifier.weight(1f)) {
                     if (nameBeside) Name()
                     if (m.fainted) FaintedWord()
@@ -278,7 +278,7 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
         Column(Modifier.clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }) {
             if (fit.above) Name()
             Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), fit.spriteDp.dp, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), fit.spriteDp.dp, shiny = r.mine && st.session.slots.getOrNull(r.index)?.shiny == true, contentDescription = null)
                 Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (!fit.above) Name()
                     HpMeter(m.hp.toFloat() / m.maxHp)

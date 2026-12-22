@@ -368,7 +368,7 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: BestUsagePai
         s.slots.forEachIndexed { i, slot ->
             val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, contentDescription = null)
+                SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, shiny = slot.shiny, contentDescription = null)
                 Text(breakAfterHyphen(displayName(sp)), Modifier.weight(1f).realName(displayName(sp)), style = MaterialTheme.pokiType.body)
                 Row {
                     PickBox(i in s.game.myBrought, "Bring ${displayName(sp)}") { vm.onToggleBring(i) }
@@ -438,7 +438,7 @@ private fun SuggestedRow(data: GameData, s: TrackerSession, p: BringPlan, onUse:
             (p.lead + (p.bring - p.lead.toSet())).forEach { i ->
                 val sp = s.slots[i].speciesId?.let(data.speciesById::get) ?: return@forEach
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, contentDescription = null)
+                    SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, shiny = s.slots[i].shiny, contentDescription = null)
                     Text(if (i in p.lead) "Lead" else "Back", style = MaterialTheme.pokiType.body, color = if (i in p.lead) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

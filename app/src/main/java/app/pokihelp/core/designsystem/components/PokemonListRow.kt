@@ -76,6 +76,7 @@ fun PokemonListRow(
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
     size: RowSize = RowSize.Row,
+    shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
 ) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
@@ -97,14 +98,14 @@ fun PokemonListRow(
         ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             Box {
-                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, contentDescription = null)
+                SpriteSlot(spriteId, types.firstOrNull() ?: "normal", size.sprite, spriteModifier, shiny = shiny, contentDescription = null)
                 if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
                     Text(number.toString(), style = t.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Every word fits its line by construction, so no ellipsis: a hyphenated form wraps after the hyphen .
-                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(name), style = styles[style], textAlign = TextAlign.Start)
+                    Text(breakAfterHyphen(name), Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[style], textAlign = TextAlign.Start)
                     if (!symbolsBelow) Row(horizontalArrangement = Arrangement.spacedBy(SYMBOL_GAP)) { types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
                 }
                 // No room beside the name for its longest word: the symbols sit under it instead.

@@ -92,6 +92,8 @@ class CollectionViewModel(
 
     fun remove(key: String) = write({ _messages.trySend(CollectionMessage("Removed ${name(key)} from My Pokémon")) }) { removeOwned(it, key) }
 
+    fun setShiny(key: String, on: Boolean) = write { setOwnedShiny(it, key, on) }
+
     fun deleteBuild(key: String, build: OwnedBuild) {
         var index = -1
         write({ _messages.trySend(CollectionMessage("Deleted ${buildName(build, index)}") { write { restoreBuild(it, key, build, index) } }) }) { list ->
