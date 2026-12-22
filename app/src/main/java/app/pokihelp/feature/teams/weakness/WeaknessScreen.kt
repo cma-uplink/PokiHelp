@@ -3,7 +3,6 @@ package app.pokihelp.feature.teams.weakness
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,7 +135,7 @@ internal fun WeaknessContent(
         SectionCard("Threats", trailing = { SampleTag() }) {
             when {
                 !s.hasMeta -> Body("No sample teams to check.")
-                s.detail.threats.isEmpty() -> Body("No sample threat carries a $type move.")
+                s.detail.threats.isEmpty() -> Body("No threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
         }
@@ -209,7 +208,7 @@ private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onO
     val move = data.movesById[use.moveId]?.name ?: use.moveId
     val title = "${threat?.let(::displayName) ?: use.threat.speciesId.orEmpty()} · $move"
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
+        val from = use.from
         SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
         if (use.hits.isEmpty()) Body("Nobody on your team is weak to it.")
         // A tight table: member · short KO badge · damage range (density pass; the full verdict is spoken). On a narrow

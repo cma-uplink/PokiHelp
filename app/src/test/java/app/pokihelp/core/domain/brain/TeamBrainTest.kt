@@ -1,5 +1,8 @@
 package app.pokihelp.core.domain.brain
 
+import org.junit.Assert.assertFalse
+import java.io.File
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
@@ -308,4 +311,15 @@ class TeamBrainTest {
         assertEquals(a.checklist(sun), c.checklist(sun))
         assertEquals(a.strongPicks(5), c.strongPicks(5))
     }
+
+    @Test fun brainThreatsAndLabelsComeFromTheContext() {
+        val t = BrainThreats(listOf(mon("garchomp", "earthquake", "dragonclaw")), "Smogon top 12", "Smogon · Reg M-D · Nov 2026", false)
+        val b = DefaultTeamBrain(BrainContext(data, false, emptyList(), BrainFixtures.meta, threats = t))
+        assertEquals(listOf("garchomp"), b.threats.map { it.id })
+        val a = b.buildFor(six(mon("weavile", "iceshard")), 0)
+        assertEquals(listOf("Threats: Smogon · Reg M-D · Nov 2026"), a.sources)
+        assertTrue((a.moves.flatMap { it.reasons } + a.natureReasons + a.spReasons).none { "(Sample)" in it.text || "sample threat" in it.text }) }
+
+    @Test fun noHardCodedSampleInBrainText() { fun src(f: String) = File("src/main/java/app/pokihelp/core/domain/brain/$f").readText()
+        for (f in listOf("BuildAdvisor.kt", "ItemAdvisor.kt", "Checklist.kt", "DefaultTeamBrain.kt")) { assertFalse(f, "(Sample)" in src(f)); assertFalse(f, "sample threat" in src(f)) } }
 }

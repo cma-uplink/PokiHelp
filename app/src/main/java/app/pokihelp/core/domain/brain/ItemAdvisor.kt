@@ -17,6 +17,7 @@ class ItemAdvisor(
     private val threats: List<Member>,
     private val scorer: TeamScorer,
     private val memberOf: (TeamSlot) -> Member?,
+    private val threatTag: String = "Sample",
 ) {
     private fun name(id: String) = data.itemsById[id]?.name ?: id
 
@@ -56,7 +57,7 @@ class ItemAdvisor(
             val outsped = threats.filter { it.speed >= own && it.speed < own * 3 / 2 }.sortedByDescending { it.speed }
             val scarfed = effectiveSpeed(own, SpeedMods(scarf = true))
             var v = minOf(7.0, 2.0 + outsped.size)
-            val texts = mutableListOf("Scarf: $scarfed Speed" + if (outsped.isEmpty()) "." else ", outspeeds ${outsped.take(2).joinToString(" and ") { it.name }} (Sample).")
+            val texts = mutableListOf("Scarf: $scarfed Speed" + if (outsped.isEmpty()) "." else ", outspeeds ${outsped.take(2).joinToString(" and ") { it.name }} ($threatTag).")
             if (m.status.isNotEmpty()) { v /= 2; texts += "Locks it into one move: ${m.status.first().name} would be wasted" }
             add("choicescarf", v, *texts.toTypedArray())
         }
@@ -67,7 +68,7 @@ class ItemAdvisor(
                 *(if (four) emptyArray() else arrayOf("Locks it into one move: its other moves would be wasted")))
             add("lifeorb", 5.0, "+30% damage, keeps Protect; costs 10% HP per hit")
             val se = threats.count { t -> m.coverage.any { mv -> app.pokihelp.core.domain.multiplier(data.typeChart, mv.type, t.types) > 1.0 } }
-            add("expertbelt", minOf(5.0, 3.0 + 0.5 * se), "+20% on super-effective hits: $se sample threats")
+            add("expertbelt", minOf(5.0, 3.0 + 0.5 * se), "+20% on super-effective hits: $se threats ($threatTag)")
         }
         if (m.frail) {
             val enabler = when {

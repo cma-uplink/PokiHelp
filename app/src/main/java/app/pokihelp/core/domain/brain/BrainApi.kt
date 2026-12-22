@@ -4,7 +4,9 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.data.sample.metaThreats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.KoResult
 import app.pokihelp.core.domain.damage.VerdictKind
@@ -16,13 +18,21 @@ const val LEAD_DOUBLES = 2
 const val PICK_SINGLES = 3
 const val LEAD_SINGLES = 1
 
-/** Everything a brain is built from. [metaTeams] are SAMPLE teams; they decide the threats, never a usage weight. */
+/**
+ * Everything a brain is built from. [metaTeams] are the meta teams (tournament or sample); they decide the Meta check, never a
+ * usage weight. [threats]: the format's threats with their source; null means the sample teams ([threatSource]).
+ */
 data class BrainContext(
     val data: GameData,
     val doubles: Boolean,
     val owned: List<OwnedEntry>,
     val metaTeams: List<MetaTeam>,
+    val threats: BrainThreats? = null,
 )
+
+/** The threats the brain uses and their source: [BrainContext.threats], else the species of the meta teams, labelled Sample. */
+fun BrainContext.threatSource(): BrainThreats =
+    threats ?: BrainThreats(metaThreats(metaTeams), "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
 
 enum class Tone { GOOD, WARN, BAD, INFO }
 
@@ -102,6 +112,7 @@ data class BuildAdvice(
     val sp: Stats, val spReasons: List<Reason>,
     val speedTarget: SpeedTarget?,
     val items: ItemAdvice,
+    val sources: List<String> = emptyList(), // where the numbers behind the advice come from, e.g. "Threats: Smogon · Reg M-C · Nov 2026"
 )
 
 enum class CheckKind(val label: String) {
@@ -128,8 +139,8 @@ data class MemberExposure(val slot: Int, val speciesId: String, val multiplier: 
 
 data class ThreatHit(val slot: Int, val minPercent: Double, val maxPercent: Double, val ko: KoResult?, val kind: VerdictKind, val text: String)
 
-/** A sample threat that carries a move of the type, and what that move does to each member weak to it. */
-data class ThreatUse(val threat: TeamSlot, val metaTeamName: String, val moveId: String, val hits: List<ThreatHit>)
+/** A threat that carries a move of the type, and what that move does to each member weak to it. [from]: where the threat comes from (a team name, or the source's short name). */
+data class ThreatUse(val threat: TeamSlot, val metaTeamName: String, val moveId: String, val hits: List<ThreatHit>, val from: String = metaTeamName)
 
 data class Swap(val outSlot: Int, val incoming: Suggestion)
 

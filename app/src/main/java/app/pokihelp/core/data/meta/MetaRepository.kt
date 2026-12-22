@@ -280,6 +280,16 @@ class MetaRepository(
         return runCatching { samples.threatIds().take(TOP_THREATS) }.getOrDefault(emptyList()) // a broken sample file only hides the threats
     }
 
+    /**
+     * The brain's threats for one format, read again when the usage file, live ranks or the tournament file change. Reads
+     * [bestUsage] and the bundled files only: never a request.
+     */
+    fun brainThreats(data: GameData, doubles: Boolean, samples: SampleRepository): Flow<BrainThreats> {
+        val sample = runCatching { samples.metaSample() }.getOrNull() // a broken sample file only hides the sample teams
+        return combine(usage, liveChanges, tournaments) { _, _, file -> brainThreats(doubles, bestUsage(doubles, data, BRAIN_THREATS), file, sample, data) }
+            .distinctUntilChanged().flowOn(Dispatchers.Default)
+    }
+
     /** Brain meta teams and their label, live (Section 5.4). */
     fun brainMetaTeams(samples: SampleRepository): Flow<List<MetaTeam>> = flow {
         val sample = runCatching { samples.metaSample() }.getOrNull() // read once per collector; a broken file means no sample teams

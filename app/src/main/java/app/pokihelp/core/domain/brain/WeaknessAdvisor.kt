@@ -42,13 +42,15 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
             val tm = memberFacts(data, threat) ?: return@mapNotNull null
             val move = tm.damaging.filter { it.type == type }.minWithOrNull(compareBy({ -it.power }, { it.id })) ?: return@mapNotNull null
             val team = brain.context.metaTeams.firstOrNull { mt -> mt.slots.any { it.speciesId == threat.speciesId } }?.name ?: ""
+            val src = brain.threatSource
+            val from = if (src.fromTeams && team.isNotEmpty()) (if (src.isSample) "$team sample team" else team) else src.short
             val hits = weak.map { (i, m) ->
                 val damage = damageOf(data, CalcInputs(tm.side(data, move.id).copy(intimidate = false), m.side(data, null), Field(doubles = brain.doubles)))
                 val ko = koOf(damage, sitrus = slots[i].item == "sitrusberry")
                 val immune = damage.effectiveness == 0.0
                 ThreatHit(i, damage.minPercent, damage.maxPercent, ko, verdictOf(ko, immune).kind, shortVerdict(ko, immune))
             }
-            ThreatUse(threat, team, move.id, hits)
+            ThreatUse(threat, team, move.id, hits, from)
         }.sortedWith(compareBy({ u -> -(u.hits.maxOfOrNull { it.maxPercent } ?: 0.0) }, { it.threat.speciesId }))
 
     private fun fixes(

@@ -9,6 +9,10 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sample.MetaSample
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.data.sample.MetaTeam
+import app.pokihelp.core.data.sample.metaThreats
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.pro.monthText
+import java.time.LocalDate
 
 /** Where the brain's meta teams come from. [teams]: how many tournament teams (0 for the sample teams). */
 data class MetaSourceInfo(val label: String, val isSample: Boolean, val line: String, val teams: Int = 0)
@@ -23,16 +27,73 @@ private const val TOP_PLACINGS = 4
  *  Name "1st · <tournament name>". Falls back to the sample teams (label "Sample") when the file is "Sample" or empty. */
 fun brainMetaTeams(file: TournamentFile?, sample: MetaSample?): Pair<List<MetaTeam>, MetaSourceInfo> {
     val fallback = sample?.teams.orEmpty() to SampleMetaSource
-    if (file == null || file.label == SAMPLE_LABEL) return fallback
+    val picked = pickedTournamentTeams(file)
+    if (file == null || picked.isEmpty()) return fallback
+    val teams = picked.map { (t, team) -> MetaTeam("${ordinal(team.placing)} · ${t.name}", team.slots) }
+    return teams to MetaSourceInfo("Tournament", isSample = false, line = "${teams.size} tournament teams from ${file.source}", teams = teams.size)
+}
+
+/** The picked (tournament, team) pairs of [brainMetaTeams]; empty when the file is missing, "Sample" or has no teams. One picker, so the teams and the threats' dates agree. */
+private fun pickedTournamentTeams(file: TournamentFile?): List<Pair<Tournament, TourTeam>> {
+    if (file == null || file.label == SAMPLE_LABEL) return emptyList()
     // Most players first; ties by newest date (yyyy-MM-dd sorts as text), then id.
     val order = file.tournaments.sortedWith(compareByDescending<Tournament> { it.players }.thenByDescending { it.date }.thenBy { it.id })
         .withIndex().associate { it.value.id to it.index }
-    val picked = file.tournaments.flatMap { t -> t.teams.map { t to it } }
+    return file.tournaments.flatMap { t -> t.teams.map { t to it } }
         .sortedWith(compareBy({ (t, team) -> order.getValue(t.id) >= BIG_EVENTS || team.placing > TOP_PLACINGS }, { it.second.placing }, { order.getValue(it.first.id) }))
         .take(MAX_META_TEAMS)
-    if (picked.isEmpty()) return fallback
-    val teams = picked.map { (t, team) -> MetaTeam("${ordinal(team.placing)} · ${t.name}", team.slots) }
-    return teams to MetaSourceInfo("Tournament", isSample = false, line = "${teams.size} tournament teams from ${file.source}", teams = teams.size)
+}
+
+/** How many threats the brain takes from usage; the brain scores the same number (SCORED_THREATS). */
+const val BRAIN_THREATS = 12
+
+/**
+ * The brain's threat list and where it comes from. [short] goes inside reasons ("Limitless top 8"); [line] goes in footers,
+ * with dates. [fromTeams]: [slots] are the distinct species of whole teams, not usage ranks. [liveUpdated]: the day Battle
+ * Data built its ranks ("2026-12-22"), null for any other source.
+ */
+data class BrainThreats(
+    val slots: List<TeamSlot>, val short: String, val line: String, val isSample: Boolean,
+    val fromTeams: Boolean = false, val liveUpdated: String? = null,
+)
+
+/**
+ * The threats for one format, from one source: Battle Data when live (either format); else Singles from Smogon (never from
+ * tournament or sample teams, which are Doubles) and Doubles from the Limitless teams, then the sample teams. Pure: no request.
+ */
+fun brainThreats(doubles: Boolean, best: BestUsage, file: TournamentFile?, sample: MetaSample?, data: GameData): BrainThreats {
+    val format = best.format
+    fun top(f: UsageFormat) = threatSets(f, data, BRAIN_THREATS).map { it.slot }
+    if (best.live && format != null) {
+        return BrainThreats(top(format), "Battle Data top $BRAIN_THREATS", "Battle Data · ${if (doubles) "Doubles" else "Singles"} · updated ${dateText(best.updated!!)}",
+            isSample = false, liveUpdated = best.updated)
+    }
+    if (!doubles) {
+        if (format == null) return BrainThreats(emptyList(), "No Singles usage", "No Singles usage data yet", isSample = false)
+        if (best.label == SAMPLE_LABEL) return BrainThreats(top(format), "Sample", "Sample usage, not real", isSample = true)
+        return BrainThreats(top(format), "${best.label ?: "Smogon"} top $BRAIN_THREATS", "${best.label ?: "Smogon"} · ${format.regulation} · ${monthText(format.month)}", isSample = false)
+    }
+    val picked = pickedTournamentTeams(file).filter { (_, team) -> team.slots.all { it.speciesId == null || it.speciesId in data.speciesById } }
+    if (picked.isNotEmpty()) {
+        val teams = picked.map { (t, team) -> MetaTeam("${ordinal(team.placing)} · ${t.name}", team.slots) }
+        return BrainThreats(metaThreats(teams).filter { it.speciesId in data.speciesById }, "Limitless top 8",
+            "Limitless top 8, ${tournamentRange(picked.map { it.first.date }.distinct())}", isSample = false, fromTeams = true)
+    }
+    return BrainThreats(metaThreats(sample?.teams.orEmpty()).filter { it.speciesId in data.speciesById }, "Sample", "Sample teams, not real usage", isSample = true, fromTeams = true)
+}
+
+/** "2–21 Dec", "28 Nov–21 Dec", "21 Dec", "28 Dec 2026–3 Jan 2027" for yyyy-MM-dd dates (en dash, earliest to latest). */
+fun tournamentRange(dates: List<String>): String {
+    val days = dates.mapNotNull { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }.sorted()
+    val a = days.firstOrNull() ?: return ""
+    val b = days.last()
+    fun month(d: LocalDate) = monthText("%d-%02d".format(d.year, d.monthValue)).substringBefore(' ')
+    return when {
+        a == b -> "${a.dayOfMonth} ${month(a)}"
+        a.year != b.year -> "${a.dayOfMonth} ${month(a)} ${a.year}–${b.dayOfMonth} ${month(b)} ${b.year}"
+        a.month != b.month -> "${a.dayOfMonth} ${month(a)}–${b.dayOfMonth} ${month(b)}"
+        else -> "${a.dayOfMonth}–${b.dayOfMonth} ${month(b)}"
+    }
 }
 
 /**
