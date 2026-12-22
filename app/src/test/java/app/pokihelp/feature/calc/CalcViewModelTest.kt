@@ -512,4 +512,38 @@ class CalcViewModelTest {
         assertEquals(Stats(10, 0, 20, 0, 0, 0), vm.state.value!!.inputs.defender.sp)
         assertEquals(32, vm.state.value!!.maxSpPerStat)
     }
+
+    @Test fun applyWaySetsTheItemAndTheBuild() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val inputs = vm.state.value!!.inputs
+        val base = vm.reverse(inputs, ReverseGoal.KO, 1)
+        val ways = vm.otherWays(inputs, ReverseGoal.KO, 1, base)!!
+        val band = OtherWay(WayChange.HeldItem("choiceband", "Choice Band"), SpPlan(Nature.JOLLY, Stats(2, 20, 0, 0, 0, 32)), 20, null)
+        vm.onApplyWay(ways, band)
+        val attacker = vm.state.value!!.inputs.attacker
+        assertEquals("choiceband", attacker.item)
+        assertEquals(Nature.JOLLY, attacker.nature)
+        assertEquals(Stats(2, 20, 0, 0, 0, 32), attacker.sp)
+        vm.onApplyWay(ways, band.copy(change = WayChange.HeldItem("lifeorb", "Life Orb"), plan = SpPlan(Nature.JOLLY, Stats(40, 0, 0, 0, 0, 0)))) // over the cap: ignored
+        assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
+        // A defender's setup row can't be applied: nothing changes.
+        val defending = OtherWays(CalcSide.DEFENDER, ReverseGoal.SURVIVE, Stat.DEF, emptyList(), null)
+        val before = vm.state.value!!.inputs
+        vm.onApplyWay(defending, OtherWay(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), SpPlan(Nature.IMPISH, Stats(10, 0, 10, 0, 0, 0)), 20, "needs a turn"))
+        assertEquals(before, vm.state.value!!.inputs)
+    }
+
+    @Test fun abilityPickerSetsIntimidateAndTheSetterField() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onAbility(CalcSide.DEFENDER, "blaze")
+        assertFalse(vm.state.value!!.inputs.defender.intimidate)
+        vm.onAbility(CalcSide.DEFENDER, "intimidate")
+        assertTrue(vm.state.value!!.inputs.defender.intimidate)
+        val expected = withAbility(vm.state.value!!.inputs, data, CalcSide.DEFENDER, "drought")
+        vm.onAbility(CalcSide.DEFENDER, "drought")
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertEquals(expected.defender.ability, vm.state.value!!.inputs.defender.ability)
+    }
 }

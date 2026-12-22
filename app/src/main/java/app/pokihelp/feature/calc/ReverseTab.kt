@@ -1,7 +1,12 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.domain.displayName
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import app.pokihelp.core.designsystem.rememberReducedMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,14 +98,35 @@ private fun ReverseBadge.glyph(): ImageVector = when (this) {
 internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, onOpenOptimizer: (() -> Unit)? = null) {
     var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
     var hits by rememberSaveable { mutableIntStateOf(1) }
-    val result by produceState<ReverseResult?>(null, state.inputs, goal, hits) {
+    // The answer with the inputs it was asked for, so Other ways never pairs an old answer with new inputs.
+    val answer by produceState<Pair<CalcInputs, ReverseResult>?>(null, state.inputs, goal, hits) {
         value = null
-        value = actions.reverse(state.inputs, goal, hits)
+        val asked = state.inputs
+        value = actions.reverse(asked, goal, hits)?.let { asked to it }
+    }
+    val result = answer?.second
+    // The answer shows first; the wider sweep follows it and is cancelled with it.
+    val others by produceState<OtherWays?>(null, answer) {
+        value = null
+        value = answer?.let { (asked, r) -> actions.otherWays(asked, r.goal, r.hits, r) }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         // The answer first (frame 24), then the two choices that ask it.
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
+        // The card keeps its place while the sweep runs, so the controls below don't move under the thumb.
+        val ways = others
+        val reduced = rememberReducedMotion()
+        // The placeholder growing into rows (and back) eases instead of jumping; snaps under reduced motion.
+        Box(Modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else spring())) {
+            when {
+                ways != null -> {
+                    val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
+                    OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+                }
+                r == null || otherWaysApply(r.goal, state.inputs.attacker.moveId.orEmpty(), r) -> OtherWaysPending()
+            }
+        }
         SectionCard("Reverse calc") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Goal", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
