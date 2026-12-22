@@ -64,7 +64,6 @@ import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.feature.meta.BestSourceLine
-import app.pokihelp.feature.speed.usageTag
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.components.SheetAction
@@ -78,9 +77,9 @@ import java.util.Locale
 val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
-        "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP.",
-        "\"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
-        "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line.",
+        "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP. Scroll and a short version stays pinned; tap it to see it in full.",
+        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. \"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
+        "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
 )
@@ -321,22 +320,6 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean = false): String =
     // Under Trick Room the slower Pokémon moves first, so the share that matters is who is faster.
     if (trickRoom) "Trick Room: moves before ${Math.round(m.outspedBy.size * 100.0 / m.total)}% of the top ${m.total}"
     else "Outspeeds ${Math.round(m.share * 100)}% of the top ${m.total}"
-
-@Composable
-internal fun MetaSpeedRow(state: CalcUiState) {
-    val m = state.metaSpeed ?: return
-    var open by rememberSaveable { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the list") { open = true },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PixelIcon(PixelIcons.meta, null)
-        // The source in a word (usageTag); the sheet behind the tap has the full source line, credit and link.
-        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed" + usageTag(state.usage)?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        PixelIcon(PixelIcons.chevronRight, null)
-    }
-    if (open) MetaSpeedSheet(state, m) { open = false }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

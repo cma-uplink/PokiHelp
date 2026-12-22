@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -56,7 +54,8 @@ import app.pokihelp.feature.calc.CalcUiState
 import app.pokihelp.feature.calc.headlinePercentSp
 import app.pokihelp.feature.calc.HpRollBar
 import app.pokihelp.feature.calc.ItemOption
-import app.pokihelp.feature.calc.MetaSpeedRow
+import app.pokihelp.feature.calc.HeroSpeedRow
+import app.pokihelp.feature.calc.PickedRowFrame
 import app.pokihelp.feature.calc.RollsList
 import app.pokihelp.feature.calc.countUp
 import app.pokihelp.feature.calc.formatRange
@@ -110,13 +109,6 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
-                Row(
-                    Modifier.heightIn(min = 32.dp).semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PixelIcon(PixelIcons.bolt, null)
-                    Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
-                }
                 Text("${r.min}–${r.max} of ${r.defenderHp} HP", style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium)
             }
             HpRollBar(r, state.sitrus)
@@ -130,7 +122,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
                     Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
             }
-            MetaSpeedRow(state)
+            HeroSpeedRow(state)
         }
     }
 }
@@ -195,17 +187,16 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
             options.forEachIndexed { i, o ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
                 val on = o.id == selected
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { onSelect(o.id) }.padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    // The check marks the held item (never colour alone); an empty slot keeps the names aligned.
-                    if (on) PixelIcon(PixelIcons.check, null, tint = c.primary) else Spacer(Modifier.size(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                        Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                PickedRowFrame(on, { onSelect(o.id) }, Modifier.padding(vertical = 2.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
+                        // The check marks the held item (never colour alone); an empty slot keeps the names aligned.
+                        if (on) PixelIcon(PixelIcons.check, null, tint = c.primary) else Spacer(Modifier.size(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(o.name, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                            Text(o.verdict, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                        }
+                        Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                     }
-                    Text(formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium, softWrap = false)
                 }
             }
         }
