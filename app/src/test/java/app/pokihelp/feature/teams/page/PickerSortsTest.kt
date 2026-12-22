@@ -97,11 +97,12 @@ class PickerSortsTest {
     /**
      * A real tournament team without its sixth (Floette-Eternal): Incineroar, Rillaboom, Garchomp-Mega-Z, Basculegion and Sneasler,
      * fast, with only Incineroar slow and Garchomp and Rillaboom weak to Ice. The top ten must bring what it lacks with at most one third Ice weakness, none in the top three, without Trick Room against its own speed, and without two forms of one Pokémon.
+     * Reads a frozen copy of the 21 Dec 2026 tournament and usage data: the daily data refresh rolls these teams out of the bundled file.
      */
     @Test fun aRealTeamsTopTenReadsRight() {
-        val file = parseTournamentFile(File("src/main/assets/meta/tournaments.json").readText())
+        val file = parseTournamentFile(File("src/test/resources/meta/real_tournaments_2026-12-21.json").readText())
         val brain = BrainFactory.create(BrainContext(data, true, emptyList(), brainMetaTeams(file, null).first.filter { usableMetaTeam(it, data) }))
-        val shares = usageShares(parseUsageFile(File("src/main/assets/meta/usage.json").readText()).doubles)
+        val shares = usageShares(parseUsageFile(File("src/test/resources/meta/real_usage_2026-12-21.json").readText()).doubles)
         fun top(slots: List<TeamSlot>, at: Int): List<Pair<String, PickNumber>> = fitNumbers(brain, slots, at, usage = shares) {}.entries.take(10).map { it.key to it.value }
         val all = file.tournaments.flatMap { it.teams }.filter { it.slots.size == 6 }
         val team = all.first { t -> t.slots.map { it.speciesId }.containsAll(listOf("floetteeternal", "incineroar", "rillaboom", "garchomp", "basculegion", "sneasler")) }
