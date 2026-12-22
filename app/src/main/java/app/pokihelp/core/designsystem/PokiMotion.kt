@@ -19,12 +19,6 @@ object PokiMotion {
     const val bobLoopMs = 1200
     const val skeletonFrameMs = 150
 
-    const val countUpTickMs = 30
-    const val countUpTotalMs = 450
-    const val badgeStampFrom = 1.2f
-    const val badgeStampTo = 1f
-    const val badgeStampSteps = 2
-
     const val sharedElementMs = 200
     const val sharedElementSteps = 4
 
@@ -35,9 +29,9 @@ object PokiMotion {
     const val barBlockMs = 30
     const val progressFrameMs = 120
 
-    const val sheetSteps = 4
-    const val sheetStepDp = 16
-    const val sheetMs = 160
+    const val tabFadeMs = 150
+    const val sheetInMs = 250
+    const val sheetOutMs = 200
 
     const val tabWipeFrames = 3
     const val tabWipeFrameMs = 40

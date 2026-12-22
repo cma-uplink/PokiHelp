@@ -42,49 +42,52 @@ fun koBandOf(kind: VerdictKind, hits: Int? = null): KoBand = when (kind) {
     VerdictKind.GUARANTEED, VerdictKind.CHANCE -> if ((hits ?: 2) <= 2) KoBand.TWO_HKO else KoBand.THREE_PLUS
 }
 
+/** The band an outlined chance badge takes as its border: one hit is OHKO, otherwise as [koBandOf] for a chance. */
+fun koChanceBand(hits: Int?): KoBand = if (hits == 1) KoBand.OHKO else koBandOf(VerdictKind.CHANCE, hits)
+
 private fun step(fill: Long, ink: Long, band: Long = fill) = ScaleStep(Color(fill), Color(ink), Color(band))
 
-// Strongest step is the most saturated and the one that stands out most from the card, in both themes.
+// Red rule: OHKO and x4 are the only solid reds, so the strongest stands out; the rest are amber, sand, green or tints.
 private val LightKo = mapOf(
     KoBand.OHKO to step(0xFFB42318, 0xFFFFF9EC),
-    KoBand.TWO_HKO to step(0xFFE9C46A, 0xFF3A2900, band = 0xFF9E6A1A),
-    KoBand.THREE_PLUS to step(0xFFF1E6C8, 0xFF3A2900, band = 0xFF8A7A55),
-    KoBand.SURVIVES to step(0xFFB6EBC1, 0xFF08300F, band = 0xFF2E7D44),
+    KoBand.TWO_HKO to step(0xFFF0A060, 0xFF341500, band = 0xFFC2570F),
+    KoBand.THREE_PLUS to step(0xFFF3DDB4, 0xFF3F2C00, band = 0xFF8F7236),
+    KoBand.SURVIVES to step(0xFFB6EBC1, 0xFF08300F, band = 0xFF1C6E31),
 )
 private val DarkKo = mapOf(
     KoBand.OHKO to step(0xFFFF7466, 0xFF2B0402),
-    KoBand.TWO_HKO to step(0xFF57440B, 0xFFFFEFB5, band = 0xFFB0842C),
-    KoBand.THREE_PLUS to step(0xFF4A4224, 0xFFF2EAC8, band = 0xFF8C7E4E),
-    KoBand.SURVIVES to step(0xFF17502A, 0xFFCFF7D7, band = 0xFF3F9A57),
+    KoBand.TWO_HKO to step(0xFFE8924A, 0xFF261000),
+    KoBand.THREE_PLUS to step(0xFF5A4526, 0xFFFFE8C6, band = 0xFFB8925A),
+    KoBand.SURVIVES to step(0xFF17502A, 0xFFCFF7D7, band = 0xFF62E080),
 )
 
 private val LightMultiplier = mapOf(
     4.0 to step(0xFFB42318, 0xFFFFF9EC),
-    2.0 to step(0xFFE9A39A, 0xFF410603),
-    1.0 to ScaleStep(Color(0xFFFFFDF7), PokiLightColors.onSurfaceVariant),
+    2.0 to step(0xFFFFC7BF, 0xFF410603),
+    1.0 to step(0xFFE8DCC2, 0xFF2A1F35),
     0.5 to step(0xFFB6EBC1, 0xFF08300F),
     0.25 to step(0xFF1C6E31, 0xFFFFF9EC),
-    0.0 to ScaleStep(PokiLightColors.inverseSurface, PokiLightColors.inverseOnSurface),
+    0.0 to step(0xFF2A1F35, 0xFFFBF6EA),
 )
 private val DarkMultiplier = mapOf(
     4.0 to step(0xFFFF7466, 0xFF2B0402),
     2.0 to step(0xFF621A14, 0xFFFFDAD4),
-    1.0 to ScaleStep(Color(0xFF1A1D40), PokiDarkColors.onSurfaceVariant),
+    1.0 to step(0xFF323866, 0xFFF6EEDA),
     0.5 to step(0xFF17502A, 0xFFCFF7D7),
     0.25 to step(0xFF62E080, 0xFF062B10),
-    0.0 to ScaleStep(PokiDarkColors.inverseSurface, PokiDarkColors.inverseOnSurface),
+    0.0 to step(0xFFF6EEDA, 0xFF0C0D26),
 )
 
 enum class SpeedOutcome { FASTER, TIE, SLOWER }
 
 private val LightSpeed = mapOf(
     SpeedOutcome.FASTER to step(0xFFB6EBC1, 0xFF08300F),
-    SpeedOutcome.TIE to step(0xFFFFE07D, 0xFF3A2900),
+    SpeedOutcome.TIE to step(0xFFE8DCC2, 0xFF2A1F35),
     SpeedOutcome.SLOWER to step(0xFFFFC7BF, 0xFF410603),
 )
 private val DarkSpeed = mapOf(
     SpeedOutcome.FASTER to step(0xFF17502A, 0xFFCFF7D7),
-    SpeedOutcome.TIE to step(0xFF57440B, 0xFFFFEFB5),
+    SpeedOutcome.TIE to step(0xFF282D58, 0xFFF6EEDA),
     SpeedOutcome.SLOWER to step(0xFF621A14, 0xFFFFDAD4),
 )
 

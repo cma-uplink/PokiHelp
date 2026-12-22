@@ -5,8 +5,8 @@ import app.pokihelp.core.designsystem.art.BittoPose
 /** One step of a mood's loop. */
 const val MASCOT_FRAME_MS = 160L
 
-/** A reaction plays its loop this many times, then settles. */
-const val MASCOT_LOOPS = 3
+/** A 2 to 4 frame reaction plays this many times, then idle. */
+const val MASCOT_LOOPS = 2
 
 /** A bubble closes on its own after this long. */
 const val MASCOT_BUBBLE_MS = 4000L

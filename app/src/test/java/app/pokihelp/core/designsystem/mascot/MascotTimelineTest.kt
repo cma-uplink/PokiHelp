@@ -10,13 +10,13 @@ import org.junit.Test
 class MascotTimelineTest {
     private val idle = MascotFrame(BittoPose.Idle, 0)
 
-    @Test fun reactionPlaysThreeLoopsThenSettles() {
+    @Test fun reactionPlaysTwiceThenSettles() {
         val n = BittoPose.Cheering.frames
         fun at(ms: Long) = mascotFrameAt(BittoPose.Cheering, ms, MascotSetting.LIVELY, reduced = false)
         assertEquals(MascotFrame(BittoPose.Cheering, 0), at(0))
         assertEquals(MascotFrame(BittoPose.Cheering, 1 % n), at(160))
-        assertEquals(MascotFrame(BittoPose.Cheering, n - 1), at(3L * n * 160 - 1))
-        for (ms in listOf(3L * n * 160, 3L * n * 160 + 1, 60_000L)) assertEquals("at $ms", idle, at(ms))
+        assertEquals(MascotFrame(BittoPose.Cheering, n - 1), at(2L * n * 160 - 1))
+        for (ms in listOf(2L * n * 160, 2L * n * 160 + 1, 60_000L)) assertEquals("at $ms", idle, at(ms))
     }
 
     @Test fun quietNeverPlaysReactions() {
@@ -35,7 +35,7 @@ class MascotTimelineTest {
         val pose = BittoPose.Offline
         fun at(ms: Long, setting: MascotSetting = MascotSetting.LIVELY) = mascotFrameAt(pose, ms, setting, reduced = false, rest = pose)
         assertEquals(MascotFrame(pose, 1), at(160))
-        assertEquals(MascotFrame(pose, 0), at(3L * pose.frames * 160))
+        assertEquals(MascotFrame(pose, 0), at(2L * pose.frames * 160))
         assertEquals(MascotFrame(pose, 0), at(160, MascotSetting.QUIET))
     }
 
@@ -45,7 +45,7 @@ class MascotTimelineTest {
     }
 
     @Test fun theTickerStopsOnceSettled() {
-        val end = 3L * BittoPose.Cheering.frames * 160
+        val end = 2L * BittoPose.Cheering.frames * 160
         assertTrue(mascotPlaying(BittoPose.Cheering, end - 1, MascotSetting.LIVELY, reduced = false))
         assertFalse(mascotPlaying(BittoPose.Cheering, end, MascotSetting.LIVELY, reduced = false))
         assertFalse(mascotPlaying(BittoPose.Cheering, 0, MascotSetting.LIVELY, reduced = true))
@@ -87,8 +87,8 @@ class MascotTimelineTest {
         assertEquals(MascotFrame(BittoPose.Confused, 0), MascotAct.DIZZY.frameAt(160, reduced = true))
         val confused = BittoPose.Confused.frames * 160L
         assertEquals("loop 2 starts", MascotFrame(BittoPose.Confused, 0), MascotAct.DIZZY.frameAt(confused, reduced = false))
-        assertEquals(1440L, MascotAct.DIZZY.durationMs)
-        assertNull("three loops", MascotAct.DIZZY.frameAt(MASCOT_LOOPS * confused, reduced = false))
+        assertEquals(960L, MascotAct.DIZZY.durationMs)
+        assertNull("two loops", MascotAct.DIZZY.frameAt(MASCOT_LOOPS * confused, reduced = false))
     }
 
     @Test fun quietBeatsReducedMotion() {

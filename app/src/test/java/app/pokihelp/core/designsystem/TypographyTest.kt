@@ -15,7 +15,8 @@ class TypographyTest {
     private val poki = PokiTypography.Default
     private val pokiStyles = mapOf(
         "label" to poki.label, "eyebrow" to poki.eyebrow, "title" to poki.title, "headline" to poki.headline,
-        "display" to poki.display, "numberDense" to poki.numberDense, "numberHero" to poki.numberHero,
+        "display" to poki.display, "numberDense" to poki.numberDense, "numberHero" to poki.numberHero, "numberMid" to poki.numberMid,
+        "textBody" to poki.textBody, "textHeading" to poki.textHeading,
         "cardTitle" to poki.cardTitle, "bodyLarge" to poki.bodyLarge, "body" to poki.body, "caption" to poki.caption,
     )
     private val m3 = PokiM3Typography.let {
@@ -84,13 +85,21 @@ class TypographyTest {
     }
 
     @Test fun numbersUseOneFace() {
-        for (s in listOf(poki.numberDense, poki.numberHero)) {
+        for (s in listOf(poki.numberDense, poki.numberHero, poki.numberMid)) {
             assertEquals(AppFont.Numbers, s.fontFamily)
             assertEquals("tnum", s.fontFeatureSettings)
         }
         assertEquals(FontWeight.Medium, poki.numberDense.fontWeight); assertEquals(FontWeight.SemiBold, poki.numberHero.fontWeight)
         assertEquals(14f, poki.numberDense.fontSize.value); assertEquals(20f, poki.numberDense.lineHeight.value)
-        assertEquals(24f, poki.numberHero.fontSize.value); assertEquals(28f, poki.numberHero.lineHeight.value)
+        assertEquals(28f, poki.numberHero.fontSize.value); assertEquals(32f, poki.numberHero.lineHeight.value); assertEquals(-0.03f, poki.numberHero.letterSpacing.value, 0.0001f)
+        assertEquals(20f, poki.numberMid.fontSize.value); assertEquals(24f, poki.numberMid.lineHeight.value); assertEquals(FontWeight.SemiBold, poki.numberMid.fontWeight)
+        assertEquals(-0.03f, poki.numberMid.letterSpacing.value, 0.0001f)
+    }
+
+    @Test fun textPageStyles() {
+        assertEquals(16f, poki.textBody.fontSize.value); assertEquals(24f, poki.textBody.lineHeight.value); assertEquals(FontWeight(400), poki.textBody.fontWeight)
+        assertEquals(18f, poki.textHeading.fontSize.value); assertEquals(24f, poki.textHeading.lineHeight.value); assertEquals(FontWeight(600), poki.textHeading.fontWeight)
+        for (s in listOf(poki.textBody, poki.textHeading)) assertEquals(AppFont.Body, s.fontFamily)
     }
 
     @Test fun pixelLabelsAreAtLeast14() {

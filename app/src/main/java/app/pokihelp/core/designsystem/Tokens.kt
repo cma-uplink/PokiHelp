@@ -51,7 +51,8 @@ object Motion {
     const val standardMs = 300
     val emphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     const val emphasizedMs = 400
-    const val countUpMs = 600
+    /** Number, bar and roll band glide. */
+    const val glideMs = 200
 
     fun <T> spriteSpring() = spring<T>(dampingRatio = 0.85f, stiffness = 400f)
     fun <T> chipSpring() = spring<T>(dampingRatio = 0.6f, stiffness = 1500f)
