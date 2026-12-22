@@ -40,10 +40,10 @@ import app.pokihelp.core.designsystem.pokiType
 fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
     widthsPx.indexOfFirst { it <= availablePx }.let { if (it < 0) widthsPx.lastIndex else it }
 
-/** [help] adds an unboxed "?" before the [actions]. M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 600 title as written (19sp, stepping down to 16sp). */
+/** [help] adds an unboxed "?" before the [actions]; [titleEnd] sits right after the title. M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 600 title as written (19sp, stepping down to 16sp). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: ImageVector? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: ImageVector? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
@@ -59,6 +59,7 @@ fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: Ima
                         style = styles[pickTitleStyleIndex(constraints.maxWidth, widths)], maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                titleEnd?.invoke() // e.g. the format pill: it sits beside the title, not among the actions
             }
         },
         modifier = modifier,

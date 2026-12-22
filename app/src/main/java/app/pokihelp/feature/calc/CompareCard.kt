@@ -118,7 +118,7 @@ private fun CompareCardContent(v: CompareView, actions: CalcActions, modifier: M
  */
 @Composable
 private fun CompareHeader(defender: Species, actions: CalcActions, full: Boolean, width: Dp) {
-    HelpInTopBar(COMPARE_HELP) // merged into the screen's one "?" in the top bar
+    HelpInTopBar(COMPARE_HELP, order = 1) // merged into the screen's one "?" in the top bar
     val title = MaterialTheme.typography.titleMedium
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()

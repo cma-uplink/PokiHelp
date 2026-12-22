@@ -804,12 +804,28 @@ internal object TopBarGeometry {
 
     /** The format pill: 4dp, the label, 4dp, the 16dp chevron (dropped when even the short label is tight), 4dp; at least a 48dp target. */
     fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 4f + labelDp + 4f + (if (chevron) 16f + 4f else 0f))
-    /** The gap, the Settings target and the spacer that lines its glyph up with the content. */
-    fun end(pad: Float) = GAP + TARGET + spacer(pad) + M3_END
-    fun spacer(pad: Float) = maxOf(0f, pad - GLYPH_INSET - M3_END)
-    /** Title, the "?" and search when shown, the pill and Settings. */
-    fun width(pad: Float, titleDp: Float, pillLabelDp: Float, search: Boolean, help: Boolean, chevron: Boolean = true) =
-        TITLE_START + titleDp + TITLE_SPARE + (if (help) TARGET else 0f) + (if (search) TARGET + GAP else 0f) + pill(pillLabelDp, chevron) + end(pad)
+    /** Space after the last action so its edge lines up with the content: the search tile has 6dp of its own, the gear glyph 10. */
+    fun spacer(pad: Float, inset: Float = TILE_INSET) = maxOf(0f, pad - inset - M3_END)
+    const val TILE_INSET = 6f
+    /** The title row puts 8dp between the title and the pill. */
+    const val Spacing_SM = 8f
+    /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: Home has the gear, other tabs search and "?" at most. */
+    fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true) =
+        TITLE_START + titleDp + Spacing_SM + pill(pillLabelDp, chevron) + TITLE_SPARE + actions * TARGET + spacer(pad) + M3_END
+}
+
+/** One top-level tab's bar: its title's width and how many actions it can show (see [barActions]). */
+internal class TopBarSpec(val titleDp: Float, val actions: Int)
+
+/** What a tab's bar shows as actions: Home only the gear, any other tab search and (when its screen has help) "?"; never more than two. */
+internal fun barActions(home: Boolean, help: Boolean = true): List<String> =
+    if (home) listOf("settings") else listOfNotNull("help".takeIf { help }, "search")
+
+/** The pill's text and whether it keeps its chevron, chosen once from the tightest bar so every tab reads alike. */
+internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, labelDp: (String) -> Float): Pair<String, Boolean> {
+    fun fits(text: String, chevron: Boolean) = bars.all { TopBarGeometry.width(pad, it.titleDp, labelDp(text), it.actions, chevron) + TopBarGeometry.SPARE <= availableDp }
+    val text = fitPillText(format, regulation) { fits(it, true) }
+    return text to fits(text, true)
 }
 
 /** What TalkBack hears on the folded control. */
@@ -830,6 +846,7 @@ internal fun fitPillText(format: BattleFormat, regulation: String?, fits: (Strin
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
     onSearch: () -> Unit, showSearch: Boolean, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
+    foldTitles: List<String> = listOf(title), // every tab's title; the first is Home, whose bar has the gear (one action)
     help: HelpTopic? = null,
 ) {
     val c = MaterialTheme.colorScheme
@@ -839,22 +856,13 @@ private fun MainTopBar(
     var setupOpen by rememberSaveable { mutableStateOf(false) }
     fun textWidth(text: String, style: TextStyle) = with(density) { measurer.measure(text, style, maxLines = 1).size.width.toDp() }
     val pad = screenPadding()
-    val gap = TopBarGeometry.GAP.dp // between targets: 10 to 16dp between what is seen
     BoxWithConstraints {
-        // This tab's own bar: its title, and the search and "?" it shows. Only a narrow window shortens the pill.
-        val own = textWidth(title, type.title).value
-        val pillText = fitPillText(format, regulation) { t ->
-            TopBarGeometry.width(pad.value, own, textWidth(t, type.label).value, search = showSearch, help = help != null) + TopBarGeometry.SPARE <= maxWidth.value
-        }
-        // Even the short text may not fit beside search and "?" in the narrowest window: then the chevron goes, not the text.
-        val chevron = TopBarGeometry.width(pad.value, own, textWidth(pillText, type.label).value, search = showSearch, help = help != null) + TopBarGeometry.SPARE <= maxWidth.value
+        // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
+        val bars = foldTitles.mapIndexed { i, t -> TopBarSpec(textWidth(t, type.title).value, barActions(home = i == 0).size) }
+        val (pillText, chevron) = pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
         PixelTopAppBar(
             title = title, help = help,
-            actions = {
-                if (showSearch) {
-                    PixelIconButton(PixelIcons.search, "Search", onSearch)
-                    Spacer(Modifier.width(gap))
-                }
+            titleEnd = {
                 PixelSurface(
                     Modifier.semantics(mergeDescendants = true) {
                         contentDescription = battleSetupSpoken(format, regulation)
@@ -871,15 +879,21 @@ private fun MainTopBar(
                         if (chevron) PixelIcon(PixelIcons.chevronDown, null)
                     }
                 }
-                Spacer(Modifier.width(gap))
-                // The gear opens Settings; Bitto stays for state art.
-                Box(
-                    Modifier.size(TopBarGeometry.TARGET.dp).clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings)
-                        .semantics { contentDescription = "Settings" },
-                    contentAlignment = Alignment.Center,
-                ) { VoxelIcon(AppIcons[IconMeaning.Settings], null) }
-                // The glyph's edge lines up with the content below (M3 adds 4dp of its own).
-                Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
+            },
+            actions = {
+                if (showSearch) {
+                    PixelIconButton(PixelIcons.search, "Search", onSearch)
+                    Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
+                } else {
+                    // Home only: the gear opens Settings; Bitto stays for state art.
+                    Box(
+                        Modifier.size(TopBarGeometry.TARGET.dp).clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings)
+                            .semantics { contentDescription = "Settings" },
+                        contentAlignment = Alignment.Center,
+                    ) { VoxelIcon(AppIcons[IconMeaning.Settings], null) }
+                    // The glyph's edge lines up with the content below (M3 adds 4dp of its own).
+                    Spacer(Modifier.width(TopBarGeometry.spacer(pad.value, TopBarGeometry.GLYPH_INSET).dp))
+                }
             },
         )
     }

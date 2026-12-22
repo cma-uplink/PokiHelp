@@ -4,22 +4,19 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The tab top bar through [TopBarGeometry] and [fitPillText], with text measured in the app's own fonts. */
+/** The tab top bar through [TopBarGeometry] and [pillFor], with text measured in the app's own fonts. */
 class TopBarFitTest {
-    private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta")
+    private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta") // Home first, as in the shell
     private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
-    private fun title(t: String, scale: Float) = AppFonts.inter(t, 19f, chrome(scale))
+    private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.inter(t, sp, chrome(scale))
     private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
-    // Home has no search; only Dex and Calc have a "?" in the top bar.
-    private fun search(t: String) = t != "Home"
-    private fun help(t: String) = t == "Dex" || t == "Calc"
-    private fun pill(width: Int, scale: Float, t: String = "Calc") = fitPillText(BattleFormat.DOUBLES, "M-D") { text ->
-        TopBarGeometry.width(pad(width), title(t, scale), label(text, scale), search = search(t), help = help(t)) + TopBarGeometry.SPARE <= width
-    }
+    private fun bars(scale: Float) = tabs.mapIndexed { i, t -> TopBarSpec(title(t, scale), barActions(home = i == 0).size) }
+    private fun pill(width: Int, scale: Float) = pillFor(BattleFormat.DOUBLES, "M-D", pad(width), width.toFloat(), bars(scale)) { label(it, scale) }
 
     @Test fun pillAndSpeechNameBoth() {
         assertEquals("Doubles · M-D", fitPillText(BattleFormat.DOUBLES, "M-D") { true })
@@ -32,26 +29,51 @@ class TopBarFitTest {
         assertEquals("Doubles", fitPillText(BattleFormat.DOUBLES, "M-D") { "·" !in it })
     }
 
-    /** Whatever text the pill picks, every tab's bar (title, "?", search, pill, Settings) fits with 4dp to spare. */
+    @Test fun noBarHasMoreThanTwoActionsAndTheGearIsOnlyOnHome() {
+        for (help in listOf(true, false)) {
+            assertEquals(listOf("settings"), barActions(home = true, help = help))
+            for (a in listOf(barActions(home = false, help = help))) {
+                assertTrue(a.size <= 2)
+                assertFalse("settings" in a)
+            }
+        }
+        assertEquals(listOf("help", "search"), barActions(home = false))
+        assertEquals(tabs.drop(1).map { 2 }, bars(1f).drop(1).map { it.actions })
+        assertEquals(1, bars(1f)[0].actions)
+    }
+
+    /** One answer for every tab, and whatever it is, every tab's bar fits with the spare left. */
     @Test fun noTabOverflowsAtAnyWidthOrFontScale() {
-        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (width in 320..700) for (t in tabs) {
-            val text = pill(width, scale, t)
-            // The title may step down to 16sp when room is short, so the bar is checked with that width.
-            val full = TopBarGeometry.width(pad(width), AppFonts.inter(t, 16f, chrome(scale)), label(text, scale), search = search(t), help = help(t))
-            val used = if (full + TopBarGeometry.SPARE <= width) full
-                else TopBarGeometry.width(pad(width), AppFonts.inter(t, 16f, chrome(scale)), label(text, scale), search = search(t), help = help(t), chevron = false)
-            assertTrue("$t at $width/$scale uses $used with \"$text\"", used + TopBarGeometry.SPARE <= width)
+        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (width in 320..700) {
+            val (text, chevron) = pill(width, scale)
+            for ((i, t) in tabs.withIndex()) {
+                // The title may step down to 16sp when room is short, so the bar is checked with that width.
+                val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(home = i == 0).size, chevron)
+                assertTrue("$t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
+            }
         }
     }
 
-    @Test fun aRegularPhoneKeepsTheRegulation() {
-        assertEquals("Doubles · M-D", pill(411, 1f))
+    /** At 320dp the pill is the same on every tab, and stays readable ("Doubles" at least) at 1.15x, 1.3x and 2.0x. */
+    @Test fun thePillIsOneAnswerAt320dp() {
+        for (scale in listOf(1.15f, 1.3f, 2f)) {
+            val (text, chevron) = pill(320, scale)
+            assertTrue(text, text.startsWith("Doubles"))
+            // Both the 4-action-free bars and Home are measured together, so the answer is shared by construction.
+            assertEquals(pill(320, scale), pillFor(BattleFormat.DOUBLES, "M-D", 10f, 320f, bars(scale)) { label(it, scale) })
+            println("320dp x$scale: \"$text\" chevron=$chevron")
+        }
+    }
+
+    @Test fun aRegularPhoneKeepsTheRegulationAndChevron() {
+        assertEquals("Doubles · M-D" to true, pill(411, 1f))
     }
 
     @Test fun geometryPieces() {
         assertEquals(48f, TopBarGeometry.pill(10f))
         assertEquals(4f + 50 + 4 + 16 + 4, TopBarGeometry.pill(50f))
-        assertEquals(4f + 48 + 2 + 4, TopBarGeometry.end(16f)) // gap, target, spacer 16 - 10 - 4, M3's 4
-        assertEquals(4f + 48 + 0 + 4, TopBarGeometry.end(10f))
+        assertEquals(4f + 50 + 4, TopBarGeometry.pill(50f, chevron = false))
+        assertEquals(6f, TopBarGeometry.spacer(16f)) // 16 - the search tile's 6 - M3's 4
+        assertEquals(0f, TopBarGeometry.spacer(10f, TopBarGeometry.GLYPH_INSET))
     }
 }

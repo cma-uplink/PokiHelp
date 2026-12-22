@@ -51,19 +51,21 @@ fun mergeHelp(topics: List<HelpTopic>): HelpTopic? = when (topics.size) {
 
 /** What a screen's "?" in the top bar explains. The app shell provides it; screens add their topics with [HelpInTopBar]. */
 class TopBarHelp {
-    internal val topics = mutableStateListOf<HelpTopic>()
-    val current: HelpTopic? get() = mergeHelp(topics.toList())
+    internal val topics = mutableStateListOf<Pair<Int, HelpTopic>>()
+    /** Sorted by each topic's order key (stable), so the sections never depend on which screen part recomposed first. */
+    val current: HelpTopic? get() = mergeHelp(topics.sortedBy { it.first }.map { it.second })
 }
 
 val LocalTopBarHelp = staticCompositionLocalOf<TopBarHelp?> { null }
 
-/** Puts [topic] behind the top bar's "?" while this screen is shown (a screen with several topics calls it once for each, top to bottom). */
+/** Puts [topic] behind the top bar's "?" while this screen is shown (a screen with several topics calls it once for each, with [order] rising from the top section to the bottom one). */
 @Composable
-fun HelpInTopBar(topic: HelpTopic) {
+fun HelpInTopBar(topic: HelpTopic, order: Int = 0) {
     val bar = LocalTopBarHelp.current
-    DisposableEffect(bar, topic) {
-        bar?.topics?.add(topic)
-        onDispose { bar?.topics?.remove(topic) }
+    DisposableEffect(bar, topic, order) {
+        val entry = order to topic
+        bar?.topics?.add(entry)
+        onDispose { bar?.topics?.remove(entry) }
     }
 }
 
