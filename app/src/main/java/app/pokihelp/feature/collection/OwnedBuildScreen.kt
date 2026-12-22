@@ -106,7 +106,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
         if (saveFailed) NoteRow(COLLECTION_SAVE_FAILED)
         PixelCard {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
+                SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, shiny = state.build.slot.shiny, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
                     TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }

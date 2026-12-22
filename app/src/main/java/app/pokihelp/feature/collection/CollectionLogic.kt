@@ -20,6 +20,10 @@ fun addOwned(entries: List<OwnedEntry>, key: String, now: Long): List<OwnedEntry
 
 fun removeOwned(entries: List<OwnedEntry>, key: String): List<OwnedEntry> = entries.filterNot { it.speciesId == key }
 
+/** The shiny mark of the owned Pokémon [key]; a key that is not owned changes nothing. */
+fun setOwnedShiny(entries: List<OwnedEntry>, key: String, on: Boolean): List<OwnedEntry> =
+    entries.map { if (it.speciesId == key) it.copy(shiny = on) else it }
+
 /** Nothing set but the species and its ability: not worth keeping as a build. */
 fun isBlankBuild(slot: TeamSlot): Boolean =
     slot.moves.all { it == null } && slot.item == null && slot.nature == Nature.HARDY && slot.sp == Stats.ZERO
@@ -27,19 +31,23 @@ fun isBlankBuild(slot: TeamSlot): Boolean =
 /** "Scarf set", or "Build 2" for an unnamed build at [index]. */
 fun buildName(build: OwnedBuild, index: Int): String = build.label.ifBlank { "Build ${index + 1}" }
 
-/** Puts [build] under [key] (replacing a build with its id, else appended), marking [key] owned when it isn't. */
+/**
+ * Puts [build] under [key] (replacing a build with its id, else appended), marking [key] owned when it isn't. Locks belong to
+ * a team, so the saved slot has none; a shiny build marks the Pokémon shiny (never clears it).
+ */
 fun upsertBuild(entries: List<OwnedEntry>, key: String, build: OwnedBuild, now: Long): List<OwnedEntry> {
-    val b = build.copy(slot = build.slot.copy(speciesId = key))
+    val b = build.copy(slot = build.slot.copy(speciesId = key, keep = emptySet()))
     return addOwned(entries, key, now).map { e ->
+        val marked = if (b.slot.shiny) e.copy(shiny = true) else e
         if (e.speciesId != key) e
-        else if (e.builds.any { it.id == b.id }) e.copy(builds = e.builds.map { if (it.id == b.id) b else it })
-        else e.copy(builds = e.builds + b)
+        else if (e.builds.any { it.id == b.id }) marked.copy(builds = e.builds.map { if (it.id == b.id) b else it })
+        else marked.copy(builds = e.builds + b)
     }
 }
 
 /** True when [key] already has a build equal to [slot]. */
 fun hasBuild(entries: List<OwnedEntry>, key: String, slot: TeamSlot): Boolean =
-    entries.firstOrNull { it.speciesId == key }?.builds.orEmpty().any { it.slot == slot.copy(speciesId = key) }
+    entries.firstOrNull { it.speciesId == key }?.builds.orEmpty().any { it.slot == slot.copy(speciesId = key, keep = emptySet()) }
 
 fun deleteBuild(entries: List<OwnedEntry>, key: String, buildId: String): List<OwnedEntry> =
     entries.map { e -> if (e.speciesId == key) e.copy(builds = e.builds.filterNot { it.id == buildId }) else e }
@@ -107,7 +115,7 @@ fun mergeOwned(existing: List<OwnedEntry>, restored: List<OwnedEntry>, newId: ()
 }
 
 /** "Garchomp: Mega Garchomp with Garchompite". */
-data class MegaRow(val base: Species, val mega: Species, val itemName: String) {
+data class MegaRow(val base: Species, val mega: Species, val itemName: String, val shiny: Boolean = false) {
     val text: String get() = "${displayName(base)}: ${displayName(mega)} with $itemName"
 }
 
@@ -126,8 +134,8 @@ data class CollectionProgress(
 fun collectionProgress(data: GameData, entries: List<OwnedEntry>, teams: List<Team>, roster: List<Species>): CollectionProgress {
     val ids = entries.mapTo(HashSet()) { it.speciesId }
     val megasByBase = data.species.filter { it.isMega && !it.isUpcoming && it.megaItem != null }.groupBy { it.baseSpecies }
-    val megas = sortedEntries(entries).mapNotNull { data.speciesById[it.speciesId] }.flatMap { base ->
-        megasByBase[base.id].orEmpty().map { m -> MegaRow(base, m, data.itemsById[m.megaItem]?.name ?: m.megaItem!!) }
+    val megas = sortedEntries(entries).mapNotNull { e -> data.speciesById[e.speciesId]?.let { it to e.shiny } }.flatMap { (base, shiny) ->
+        megasByBase[base.id].orEmpty().map { m -> MegaRow(base, m, data.itemsById[m.megaItem]?.name ?: m.megaItem!!, shiny) }
     }
     val notMarked = teams.asSequence().flatMap { it.slots }.mapNotNull { it.speciesId?.let(data.speciesById::get) }
         .map(::ownedKey).distinct().filter { it !in ids }.mapNotNull(data.speciesById::get).toList()

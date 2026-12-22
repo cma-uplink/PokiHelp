@@ -122,6 +122,12 @@ class TeamBackupTest {
         assertTrue("\"owned\"" !in encodeBackup(listOf(rain)))
     }
 
+    @Test fun ownedShinySurvivesBackup() {
+        val b = OwnedBuild("b1", "Shiny set", rain.slots[0].copy(shiny = true))
+        val owned = listOf(OwnedEntry("pelipper", listOf(b), 4, shiny = true))
+        assertEquals(owned, ok(encodeBackup(listOf(rain), owned)).owned)
+    }
+
     @Test fun ownedFromAHandEditedFileIsCleaned() {
         val text = """{"format":"pokihelp-teams-backup","version":1,"teams":[{"id":"a","name":"A"}],"owned":[
             {"speciesId":"garchomp","builds":[{"id":"1","label":"${"x".repeat(40)}","slot":{"speciesId":"garchomp","moves":["earthquake"]}},
