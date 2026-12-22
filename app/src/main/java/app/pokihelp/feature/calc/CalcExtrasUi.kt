@@ -276,11 +276,14 @@ internal fun SpreadCard(
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
-        // The Pokémon not picked yet share one wrapping row of buttons.
+        // The Pokémon not picked yet share one row of equal-width buttons; a lone one keeps its own width.
         val missing = roles.filter { r -> lines.none { it.role == label(r) } }
-        if (missing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (missing.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             missing.forEach { role ->
-                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally")
+                PixelButton(
+                    if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, if (missing.size > 1) Modifier.weight(1f) else Modifier,
+                    style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally",
+                )
             }
         }
     }
