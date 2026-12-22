@@ -11,6 +11,7 @@ import app.pokihelp.core.data.pro.MAX_MATCHES
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
+import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.domain.brain.BrainContext
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.data.Stats
@@ -147,6 +148,50 @@ class TrackerViewModelTest {
         assertEquals("close", saved.note)
         assertEquals(TrackerStage.SETUP, vm.until { it.session.stage == TrackerStage.SETUP }.session.stage)
         assertNull(store.session.first { it.session == null }.session)
+    }
+
+    private fun TrackerViewModel.spotMood() = session!!.let { trackerSpotCue(it.stage, it.id, it.game.result, lastResult.value).mood }
+
+    @Test fun theMascotCheersOnlyForTheMatchJustSaved() = runTest {
+        val vm = vm(TrackerStore(MemoryPrefsStore()))
+        vm.toBattle()
+        vm.until { it.opp != null }
+        vm.onEndGame(MatchResult.WIN, "")
+        vm.until { it.session.stage == TrackerStage.SETUP }
+        assertEquals(BittoPose.Cheering, vm.spotMood())
+        // The next battle starts, then goes back to set up: the win is old news.
+        vm.onTeam(team)
+        vm.onOpponent(0, "garchomp")
+        vm.onStart()
+        vm.until { it.session.stage == TrackerStage.PREVIEW }
+        vm.onBackToSetup()
+        vm.until { it.session.stage == TrackerStage.SETUP }
+        assertEquals(BittoPose.Idle, vm.spotMood())
+    }
+
+    @Test fun aDiscardForgetsTheMascotResult() = runTest {
+        val vm = vm(TrackerStore(MemoryPrefsStore()))
+        vm.toBattle()
+        vm.until { it.opp != null }
+        vm.onEndGame(MatchResult.LOSS, "")
+        vm.until { it.session.stage == TrackerStage.SETUP }
+        assertEquals(BittoPose.Determined, vm.spotMood())
+        vm.onDiscard()
+        assertEquals(BittoPose.Idle, vm.spotMood())
+    }
+
+    @Test fun aFinishedSetStartsQuiet() = runTest {
+        val vm = vm(TrackerStore(MemoryPrefsStore()))
+        vm.until { it.session.teamId == "t" }
+        vm.onBestOf3(true)
+        vm.toBattle()
+        vm.until { it.opp != null }
+        vm.onEndGame(MatchResult.WIN, "")
+        vm.until { it.session.game.result == MatchResult.WIN }
+        assertEquals(BittoPose.Cheering, vm.spotMood())
+        vm.onEndSet()
+        assertEquals(TrackerStage.SETUP, vm.session!!.stage)
+        assertEquals(BittoPose.Idle, vm.spotMood())
     }
 
     @Test fun aBestOf3WaitsForNextGameAndKeepsTheSet() = runTest {

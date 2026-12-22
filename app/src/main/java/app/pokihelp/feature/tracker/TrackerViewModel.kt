@@ -146,8 +146,8 @@ class TrackerViewModel(
     val message = MutableStateFlow<String?>(null)
     /** The last match saved, for "Open match". */
     val lastSaved = MutableStateFlow<String?>(null)
-    /** The last match saved's result, for the mascot: a best-of-1 game is back at set up once saved. */
-    val lastResult = MutableStateFlow<MatchResult?>(null)
+    /** The best-of-1 match just saved, for the mascot: the game is back at set up once saved. Gone once the next battle starts or is dropped. */
+    val lastResult = MutableStateFlow<SavedResult?>(null)
     val ideasOpen = MutableStateFlow(false)
     val endState = MutableStateFlow<EndState>(EndState.Idle)
     private val saveLock = Mutex()
@@ -325,6 +325,7 @@ class TrackerViewModel(
     // Resume prompt
     fun onResume() { resumePrompt.value = false }
     fun onDiscard() {
+        lastResult.value = null
         resumePrompt.value = false
         ideasOpen.value = false
         dropUnreadable()
@@ -361,6 +362,7 @@ class TrackerViewModel(
         val s = session ?: return
         if (!canStart(s)) return
         dropUnreadable() // a new battle replaces an unreadable one
+        lastResult.value = null
         edit { it.copy(stage = TrackerStage.PREVIEW, startedAt = now(), setId = if (it.bestOf3) it.setId ?: newId() else null) }
     }
 
@@ -392,7 +394,10 @@ class TrackerViewModel(
         s.game.oppLeads.size == theirLeadCount(s)
     /** Starts the game; its match id is fixed now, so saving it twice can only replace, never duplicate. */
     fun onBattle() = edit { s -> if (canBattle(s)) s.copy(stage = TrackerStage.BATTLE).withGame { it.copy(matchId = it.matchId ?: newId()) } else s }
-    fun onBackToSetup() = edit { it.copy(stage = TrackerStage.SETUP) }
+    fun onBackToSetup() {
+        lastResult.value = null
+        edit { it.copy(stage = TrackerStage.SETUP) }
+    }
 
     // Battle
     fun log(e: LoggedEvent) {
@@ -472,7 +477,6 @@ class TrackerViewModel(
                     !matches.update { list -> list.filterNot { it.id == record.id } + record } -> endState.value = EndState.Failed("Couldn't save to the match log. Try again.")
                     else -> {
                         lastSaved.value = record.id
-                        lastResult.value = result
                         ideasOpen.value = false
                         // The battle may have been ended meanwhile; only the game that was saved is marked.
                         if (session?.id == s.id && session?.gameNumber == s.gameNumber) {
@@ -480,7 +484,9 @@ class TrackerViewModel(
                                 edit { it.withGame { g -> g.copy(result = result, note = note.trim(), matchId = record.id) } }
                                 message.value = "Game ${s.gameNumber} saved."
                             } else {
-                                setSession(fresh(s.format))
+                                val next = fresh(s.format)
+                                setSession(next)
+                                lastResult.value = SavedResult(next.id, result)
                                 persist(clear = true)
                                 message.value = if (outcome == CapOutcome.DROPS_OLDEST) "Saved to the match log. Your oldest match was removed." else "Saved to the match log."
                             }

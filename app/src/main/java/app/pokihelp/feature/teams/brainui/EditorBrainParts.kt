@@ -113,7 +113,7 @@ internal fun GradeSquare(view: GradeView) {
     ) { Text(view.square, style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false) }
 }
 
-/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. [cue]: the mascot at the row's end, or none; [mascot] holds its state. */
+/** Grade square beside the headline and up to two highlight lines; one spoken sentence for the pair. [mascot]: the host keeps a mascot spot at the row's end, showing [cue] once it is not null. */
 @Composable
 internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCue? = null, mascot: MascotState? = null) {
     val block: @Composable RowScope.() -> Unit = {
@@ -123,6 +123,6 @@ internal fun GradeBlock(view: GradeView, highlights: List<Reason>, cue: MascotCu
             ReasonList(highlights)
         }
     }
-    if (cue == null || mascot == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
+    if (mascot == null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
     else MascotRow(cue, mascot, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top, content = block)
 }

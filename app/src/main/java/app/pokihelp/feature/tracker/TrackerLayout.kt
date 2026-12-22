@@ -77,15 +77,28 @@ internal fun logBarFit(barPx: Float, gapPx: Float, minTilePx: Float, insetPx: Fl
     return LogBarFit(KEEP.take(2).sorted(), LogAction.entries.toSet(), styles - 1)
 }
 
+/** A best-of-1 match just saved: its [result] belongs to the fresh session [sessionId] that set up starts over with. */
+data class SavedResult(val sessionId: String, val result: MatchResult)
+
 /**
  * The header spot's mood: scouting in team preview, then the saved game's result. A best-of-1 game goes back to set up once saved,
- * so there [lastSaved], the match just saved, is the result.
+ * so there [lastSaved] is the result, but only in the fresh session it was saved into: any other session has moved on.
  */
-internal fun trackerSpotCue(stage: TrackerStage, gameResult: MatchResult?, lastSaved: MatchResult?): MascotCue =
-    trackerCue(stage == TrackerStage.PREVIEW, gameResult ?: lastSaved.takeIf { stage == TrackerStage.SETUP })
+internal fun trackerSpotCue(stage: TrackerStage, sessionId: String, gameResult: MatchResult?, lastSaved: SavedResult?): MascotCue =
+    trackerCue(stage == TrackerStage.PREVIEW, gameResult ?: lastSaved?.takeIf { stage == TrackerStage.SETUP && it.sessionId == sessionId }?.result)
 
-/** The spot sits in the header except in a live battle, where the turn log needs the room. [saved]: the game has its result. */
-internal fun trackerSpotRoom(stage: TrackerStage, saved: Boolean): Boolean = stage != TrackerStage.BATTLE || saved
+enum class TrackerHeader { NONE, MESSAGE, MASCOT }
+
+/**
+ * What tops the tracker: the mascot row (with any message beside it) once the battle is [read], except in a live battle where the
+ * turn log needs the room ([saved]: the game has its result), and only when the spot [spotFits]; else the message alone, or nothing,
+ * so no empty row adds a gap.
+ */
+internal fun trackerHeader(stage: TrackerStage, saved: Boolean, read: Boolean, spotFits: Boolean, message: Boolean): TrackerHeader = when {
+    read && spotFits && (stage != TrackerStage.BATTLE || saved) -> TrackerHeader.MASCOT
+    message -> TrackerHeader.MESSAGE
+    else -> TrackerHeader.NONE
+}
 
 /** Width of one of [columns] equal cells in [contentPx]. */
 internal fun cellPx(contentPx: Float, columns: Int, gapPx: Float): Float = (contentPx - gapPx * (columns - 1)) / columns

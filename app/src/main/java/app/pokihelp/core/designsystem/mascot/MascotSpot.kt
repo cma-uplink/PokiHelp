@@ -74,7 +74,7 @@ val MascotSpotSize: Dp = 48.dp
  * passes it to both [MascotSpot] and [MascotBubbleLine], so the bubble sits in the screen's own layout and never covers anything.
  */
 @Stable
-class MascotState internal constructor(internal val screen: MascotScreen) {
+class MascotState internal constructor(internal val screen: MascotScreen, private val autoLines: Boolean = true) {
     internal val cueClock = MascotCueClock()
     private val counter = TapCounter()
     private val gate = MascotLineGate()
@@ -104,12 +104,16 @@ class MascotState internal constructor(internal val screen: MascotScreen) {
 
     /** A cue this player saw while composed; under Lively a new mood with a moment says its line. */
     internal fun see(cue: MascotCue, lively: Boolean) {
-        gate.onCue(cue, lively)?.let { say(MascotLines.line(it, Random.Default, lastSaid)) }
+        gate.onCue(cue, lively && autoLines)?.let { say(MascotLines.line(it, Random.Default, lastSaid)) }
     }
 }
 
+/**
+ * [autoLines] off: a fresh moment plays its reaction but opens no bubble, and only taps speak. For screens where the bubble would
+ * move what the user is tapping (Calc's inputs, the team editor's cards).
+ */
 @Composable
-fun rememberMascotState(screen: MascotScreen): MascotState = remember(screen) { MascotState(screen) }
+fun rememberMascotState(screen: MascotScreen, autoLines: Boolean = true): MascotState = remember(screen, autoLines) { MascotState(screen, autoLines) }
 
 /**
  * The mascot in a screen's corner: shows [cue]'s mood (a reaction plays three loops, then settles to Idle with the blink and bob)

@@ -107,7 +107,8 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val r = state.result
     var showRolls by rememberSaveable { mutableStateOf(false) }
-    val mascot = rememberMascotState(MascotScreen.CALC)
+    // Taps only: an automatic bubble would move the inputs below while the user steps them.
+    val mascot = rememberMascotState(MascotScreen.CALC, autoLines = false)
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).

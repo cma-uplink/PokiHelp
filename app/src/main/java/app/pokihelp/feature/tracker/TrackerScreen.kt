@@ -64,6 +64,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.mascotRowFits
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -176,7 +177,9 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.commitTyped() }
     Column(Modifier.fillMaxSize()) {
         if (battle) ProSwitchBar(Routes.TRACKER, onSwitchTool)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            // The header row's width, to know before laying it out whether the spot shows: an empty row would still add a gap.
+            val spotFits = mascotRowFits(minOf(maxWidth, MaxContentWidth) - screenPadding() * 2)
             Column(
                 Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().verticalScroll(scroll)
                     .padding(horizontal = screenPadding()).padding(top = if (battle) 0.dp else Spacing.md, bottom = Spacing.xl),
@@ -186,10 +189,14 @@ fun TrackerScreen(newestData: GameData, teamId: String?, onOpenPokemon: (String)
                     message?.let { MessageCard(it, if (lastSaved != null && RANKED_READY) ({ onOpenMatch(lastSaved!!) }) else null, vm::onMessageShown, m) }
                 }
                 // The header: the mascot at the end, beside a message when there is one. Not before the battle is read, nor in a live battle.
-                val spotted = s?.takeIf { load != null && !resume && trackerSpotRoom(it.stage, it.game.result != null) }
-                if (spotted == null) showMessage(Modifier)
-                else MascotRow(trackerSpotCue(spotted.stage, spotted.game.result, lastResult), mascot) {
-                    if (message != null) showMessage(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                val header = s?.let { trackerHeader(it.stage, it.game.result != null, load != null && !resume, spotFits, message != null) }
+                    ?: if (message != null) TrackerHeader.MESSAGE else TrackerHeader.NONE
+                when (header) {
+                    TrackerHeader.MASCOT -> MascotRow(trackerSpotCue(s!!.stage, s.id, s.game.result, lastResult), mascot) {
+                        if (message != null) showMessage(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                    }
+                    TrackerHeader.MESSAGE -> showMessage(Modifier)
+                    TrackerHeader.NONE -> {}
                 }
                 when {
                     load != null && current != null && current?.read == null -> {

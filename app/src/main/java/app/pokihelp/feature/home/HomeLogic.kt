@@ -2,6 +2,7 @@ package app.pokihelp.feature.home
 
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
@@ -53,13 +54,20 @@ const val MAX_HOME_TEAMS = 5
 const val MAX_ATTENTION = 2
 const val MAX_HOME_MOVERS = 3
 
-/** Edited last first; teams with no saved version keep the list's order after those. */
 /** The usage file changed since Home last saw it. Unknown on either side is not new, so the first launch isn't "new data". */
 fun hasNewMeta(current: String?, lastSeen: String?): Boolean = current != null && lastSeen != null && current != lastSeen
+
+/** Whether Home has new meta data: null (undecided) while the meta files still load with no usage file yet; after loading, none is not new. */
+fun homeNewData(loaded: Boolean, current: String?, lastSeen: String?): Boolean? =
+    if (current == null && !loaded) null else hasNewMeta(current, lastSeen)
+
+/** A greeting (or the new-data surprise) counts once the spot really showed it; one dropped for width waits for a visit that shows it. */
+fun homeGreetedBy(cue: MascotCue, spotShown: Boolean): Boolean = spotShown && cue.moment != null
 
 /** Set once Home has greeted: held for the app process, so rotating or coming back to Home doesn't greet again. */
 @Volatile internal var homeGreeted = false
 
+/** Edited last first; teams with no saved version keep the list's order after those. */
 fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = teams.sortedByDescending { editedAt[it.id] ?: 0L }
 
 /** Something on a team to look at, and the [route] of the screen that fixes it. */

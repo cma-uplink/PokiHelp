@@ -75,7 +75,6 @@ import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.homeCue
-import app.pokihelp.core.designsystem.mascot.mascotSpotShown
 import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
@@ -119,8 +118,9 @@ import app.pokihelp.ui.sharedPokemon
 import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. [onOpen] takes a route, a tab's included. */
@@ -183,6 +183,7 @@ fun HomeScreen(
         onCopy = vm::onCopy,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, onOpenDexSearch = onOpenDexSearch,
         mascot = mascot,
+        onMascotShown = { if (homeGreetedBy(it, spotShown = true)) homeGreeted = true },
     )
 }
 
@@ -199,16 +200,16 @@ private fun rememberHomeMascot(): MascotCue {
     val hour = remember { LocalTime.now().hour }
     var newData by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) {
-        container.meta.usage.mapNotNull { it?.generatedAt }.distinctUntilChanged().collect { stamp ->
-            val seen = prefs.lastSeenMetaStamp.first()
-            newData = newData == true || hasNewMeta(stamp, seen)
-            // Seen now, so the surprise plays once; a first launch stores its baseline.
-            if (stamp != seen) prefs.setLastSeenMetaStamp(stamp)
-        }
+        combine(container.meta.usage.map { it?.generatedAt }, container.meta.loaded) { stamp, loaded -> stamp to loaded }.distinctUntilChanged()
+            .collect { (stamp, loaded) ->
+                val seen = prefs.lastSeenMetaStamp.first()
+                val fresh = homeNewData(loaded, stamp, seen) ?: return@collect
+                newData = newData == true || fresh
+                // Seen now, so the surprise plays once; a first launch stores its baseline.
+                if (stamp != null && stamp != seen) prefs.setLastSeenMetaStamp(stamp)
+            }
     }
-    val cue = newData?.let { homeCue(hour, it, greeted) } ?: MascotCue(BittoPose.Idle, null)
-    if (cue.moment != null && mascotSpotShown()) LaunchedEffect(Unit) { homeGreeted = true }
-    return cue
+    return newData?.let { homeCue(hour, it, greeted) } ?: MascotCue(BittoPose.Idle, null)
 }
 
 @Composable
@@ -219,6 +220,7 @@ fun HomeContent(
     onNewTeam: () -> Unit = {}, onPaste: () -> Unit = {}, onCopy: (Tournament, TourTeam) -> Unit = { _, _ -> },
     recentSearches: List<String> = emptyList(), onSearchUsed: (String) -> Unit = {}, onClearRecentSearches: () -> Unit = {}, onOpenDexSearch: (String) -> Unit = {},
     mascot: MascotCue? = null, // the header's mascot; null leaves it out (previews)
+    onMascotShown: (MascotCue) -> Unit = {}, // each cue the spot really showed
 ) {
     val pad = screenPadding()
     val h = Modifier.padding(horizontal = pad)
@@ -237,7 +239,7 @@ fun HomeContent(
         }
         // The mascot keeps its place while searching, so closing the search never replays its reaction.
         if (mascot == null) Row(header, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
-        else MascotRow(mascot, mascotState, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = bar)
+        else MascotRow(mascot, mascotState, header, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), onSpotShown = onMascotShown, content = bar)
         LazyColumn(
             Modifier.weight(1f), state = key(searching) { rememberLazyListState() }, contentPadding = PaddingValues(top = Spacing.xs, bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Rhythm.block),

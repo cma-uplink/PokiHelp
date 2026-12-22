@@ -99,6 +99,10 @@ class MetaRepository(
     /** Team lists from recent online tournaments, for the picker's Most used and Win rate (core/domain/TeamListStats.kt). */
     val teamLists: StateFlow<TeamListFile?> = teamListSlot.state.asStateFlow()
 
+    private val _loaded = MutableStateFlow(false)
+    /** True once [load] has read the files, so a still-null [usage] then means there is none (Home's new-data check). */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     private val _metaSource = MutableStateFlow(SampleMetaSource)
     val metaSource: StateFlow<MetaSourceInfo> = _metaSource.asStateFlow()
 
@@ -106,6 +110,7 @@ class MetaRepository(
     fun load() {
         slots.forEach { it.load() }
         _metaSource.value = brainMetaTeams(tournaments.value, null).second
+        _loaded.value = true
     }
 
     /**

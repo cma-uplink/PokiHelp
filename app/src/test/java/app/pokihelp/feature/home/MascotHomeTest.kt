@@ -36,6 +36,20 @@ class MascotHomeTest {
         assertEquals(MascotMoment.HELLO, gate.onCue(homeCue(9, newData = false, greeted = false), lively = true))
     }
 
+    @Test fun aMissingFileAfterLoadingIsNotNewData() {
+        assertNull("still loading: undecided", homeNewData(loaded = false, current = null, lastSeen = "2026-12-21"))
+        assertEquals(false, homeNewData(loaded = true, current = null, lastSeen = "2026-12-21"))
+        assertEquals(true, homeNewData(loaded = false, current = "2026-12-22", lastSeen = "2026-12-21"))
+        assertEquals(false, homeNewData(loaded = true, current = "2026-12-21", lastSeen = null))
+    }
+
+    @Test fun theGreetingCountsOnlyWhenTheSpotShowedIt() {
+        val hello = MascotCue(BittoPose.Wave, MascotMoment.HELLO)
+        assertTrue(homeGreetedBy(hello, spotShown = true))
+        assertFalse("dropped for width: the greeting waits", homeGreetedBy(hello, spotShown = false))
+        assertFalse("Idle greets nobody", homeGreetedBy(MascotCue(BittoPose.Idle, null), spotShown = true))
+    }
+
     @Test fun lastSeenMetaStampPersists() = runBlocking {
         val p = Preferences(tempPrefsStore())
         assertNull(p.lastSeenMetaStamp.first())
