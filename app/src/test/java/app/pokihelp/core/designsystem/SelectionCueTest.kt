@@ -15,11 +15,14 @@ class SelectionCueTest {
     }
 
     @Test fun selectedSegmentHasATwoDpEdge() {
-        assertTrue(".background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedContentColor, shape = PixelShapes.c2)" in read("core/designsystem/components/SegmentedControl.kt"))
+        assertTrue("SelectedEdge(PixelShapes.c4)" in read("core/designsystem/components/SegmentedControl.kt"))
+        assertTrue("SelectedEdge(PixelShapes.c4)" in read("core/designsystem/components/PixelFilterChip.kt"))
     }
 
-    /** 24dp track - 2 x (1dp outline + 3dp gap) = the 16dp knob of spec §4. */
-    @Test fun switchKnobStaysSixteenDp() {
-        assertTrue("val inset = b + round(3.dp.toPx())" in read("core/designsystem/components/PixelSwitch.kt"))
+    /** 26dp track - 2 x (1dp outline + 3dp gap) = the 18dp knob. */
+    @Test fun switchKnobIsEighteenDp() {
+        val src = read("core/designsystem/components/PixelSwitch.kt")
+        assertTrue("Modifier.size(44.dp, 26.dp)" in src)
+        assertTrue("val inset = b + round(3.dp.toPx())" in src)
     }
 }

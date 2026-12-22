@@ -25,10 +25,16 @@ object Dense {
     /** Two-line rows with a sprite. */
     val rowTall = 72.dp
     val listSprite = 40.dp
-    /** Visible filter-chip tile; minimumInteractiveComponentSize keeps the target at 48dp. */
-    val chipTile = 28.dp
-    /** Visible icon-button tile; the target stays 48dp. */
-    val iconTile = 36.dp
+    /** Filter-chip height, a minimum (wardeko.css .chip); Pro mode uses 28 (see ProDense). */
+    val chipTile = 40.dp
+    /** Icon-button tile, a minimum; Pro 36. */
+    val iconTile = 48.dp
+    /** Button height, a minimum; Pro 36. */
+    val buttonTile = 48.dp
+    /** Compact button (.btn.sm, card headers), a minimum. */
+    val buttonCompact = 40.dp
+    /** Segmented track height, a minimum; Pro 36. */
+    val segmentTrack = 48.dp
     val glyph = 16.dp
     val glyphButton = 24.dp
     /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */

@@ -883,7 +883,7 @@ private fun MainTopBar(
                         onClick(label = "Change battle format or open regulation") { setupOpen = true; true }
                     },
                     shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, // a secondary control, not an accent
-                    shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = Dense.iconTile,
+                    shadow = 2.dp, onClick = { setupOpen = true }, tileHeight = LocalDenseTokens.current.iconTile,
                 ) {
                     Row(
                         Modifier.align(Alignment.Center).padding(horizontal = Spacing.xs),

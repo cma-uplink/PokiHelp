@@ -1,6 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
-import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.narrowPad
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -26,28 +26,30 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a 2dp ink edge and
- * the night glow. [leading] (an icon, decorative) sits before the label.
+ * 40dp (Pro 28dp; taller when the label wraps) c4 chip, 2dp slab depth (Low); selected = gold with a 2dp ink edge.
+ * [leading] (an icon, decorative) sits before the label; [opensList] ends it with a down chevron.
  */
 @Composable
 fun PixelFilterChip(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, pressed: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    opensList: Boolean = false,
     role: Role = Role.Checkbox, // Role.RadioButton for one choice of several
 ) {
     val c = MaterialTheme.colorScheme
     PixelSurface(
-        modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
+        modifier.semantics { this.selected = selected }, shape = PixelShapes.c4,
         color = if (selected) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = Dense.chipTile,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = LocalDenseTokens.current.chipTile,
         toggleState = if (role == Role.Checkbox) androidx.compose.ui.state.ToggleableState(selected) else null, feedback = Feedback.Select,
     ) {
-        if (selected) SelectedEdge(PixelShapes.c2)
+        if (selected) SelectedEdge(PixelShapes.c4)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = Int.MAX_VALUE)
+            if (opensList) PixelIcon(PixelIcons.chevronDown, null)
         }
     }
 }
@@ -59,6 +61,7 @@ internal fun PixelFilterChipSamples() = FlowRow(Modifier.padding(16.dp), horizon
     PixelFilterChip("Pressed", false, {}, pressed = true)
     PixelFilterChip("Disabled", false, {}, enabled = false)
     PixelFilterChip("With icon", true, {}, leading = { PixelIcon(PixelIcons.bolt, null) })
+    PixelFilterChip("Opens a list", false, {}, opensList = true)
 }
 
 @Preview(showBackground = true) @Composable private fun ChipsLight() = PokiHelpTheme(darkTheme = false) { Surface { PixelFilterChipSamples() } }

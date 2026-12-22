@@ -339,7 +339,7 @@ private fun ModifiersButton(summary: String, modifier: Modifier, onClick: () -> 
     val on = summary != "None"
     PixelSurface(
         modifier.semantics { contentDescription = "Modifiers: $summary. Change" }, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = Dense.chipTile,
+        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, role = Role.Button, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
         Row(
             Modifier.align(Alignment.CenterStart).padding(horizontal = 10.dp, vertical = 4.dp),

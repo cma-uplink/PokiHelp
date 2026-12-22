@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.HistoryIcons
@@ -41,7 +42,7 @@ private fun ArtButton(icon: ImageVector, label: String, enabled: Boolean, onClic
     PixelSurface(
         Modifier.semantics { contentDescription = if (enabled) label else "$label, unavailable" },
         shape = PixelShapes.c4, color = MaterialTheme.pokiColors.tileFill, contentColor = c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = Dense.iconTile, tileWidth = Dense.iconTile,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, tileHeight = LocalDenseTokens.current.iconTile, tileWidth = LocalDenseTokens.current.iconTile,
     ) {
         val density = LocalDensity.current
         val artPx = icon.viewportWidth.toInt()
