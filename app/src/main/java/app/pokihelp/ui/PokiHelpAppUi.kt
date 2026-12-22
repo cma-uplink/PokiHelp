@@ -288,8 +288,8 @@ object Routes {
     const val ITEM = "item/{id}"
     fun item(id: String) = "item/$id"
     const val MOVE = "move/{id}"
-    const val SEARCH = "search"
     fun move(id: String) = "move/$id"
+    const val SEARCH = "search"
 
     /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
     fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -364,7 +364,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
     // Vs the meta's "Open in calc" hands a whole matchup to the Calc tab the same way.
     val calcMatchups = remember { Channel<CalcInputs>(Channel.CONFLATED) }
-    // Home's "Open in Dex" hands its search query to the Dex tab the same way.
+    // The search page's "Open in Dex" hands its query to the Dex tab the same way.
     val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
