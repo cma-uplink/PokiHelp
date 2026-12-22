@@ -3,7 +3,7 @@
     <style name="Theme.PokiHelp" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <!-- Android 8-11 splash: the page colour with Bitto centred. Compose paints over it from the first frame. -->
+        <!-- Android 8-11 splash: the page colour with Wardeko centred. Compose paints over it from the first frame. -->
         <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 </resources>
