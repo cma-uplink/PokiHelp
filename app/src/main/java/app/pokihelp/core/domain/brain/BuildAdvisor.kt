@@ -59,7 +59,7 @@ data class Proposal(
  */
 class BuildAdvisor(
     private val data: GameData, private val doubles: Boolean, private val threats: List<Member>, private val threatTag: String = "Sample",
-    val usageFor: (String) -> SlotUsage? = NoUsage,
+    private val usageFor: (String) -> SlotUsage? = NoUsage,
 ) {
     private val chart = data.typeChart
     private fun mult(type: String, defending: List<String>) = multiplier(chart, type, defending)
@@ -78,10 +78,15 @@ class BuildAdvisor(
 
     private fun Move.isAttack() = category != "Status" && id != FAKE_OUT && (power > 0 || id in VARIABLE_POWER)
 
-    /** What players run on [slot]: its battle form's own row (a Mega's), else its species' row; null with neither. */
+    /**
+     * What players run on [slot]: its battle form's own row (a Mega's), else its species' row; null with neither. A Mega read
+     * from its base row loses the row's abilities: they are the base form's, not the Mega's, so they can't gate its moves.
+     */
     internal fun usageOf(slot: TeamSlot): SlotUsage? {
         val form = battleSpecies(data, slot)
-        return form?.let { usageFor(it.id) } ?: usageFor(slot.speciesId!!)
+        form?.let { usageFor(it.id) }?.let { return it }
+        val base = usageFor(slot.speciesId!!) ?: return null
+        return if (form?.isMega == true && form.id != slot.speciesId) base.copy(abilities = emptyList()) else base
     }
 
     /** Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves. */
@@ -167,14 +172,15 @@ class BuildAdvisor(
     /**
      * A move's utility against [picks] (spec 5.6); status moves from the table, damaging ones from power and team fit. With
      * [usage] listing the move, its share of sets adds [USAGE_WEIGHT] points; a status move the table doesn't list takes its
-     * whole value from that share. Without, this is the fixed scorer.
+     * whole value from that share. Without, or when [ability] is not one players run ([usageFits]), this is the fixed scorer.
      */
     fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true, current: Set<String> = emptySet(), usage: SlotUsage? = null): Pick {
-        val share = usage?.moves?.firstOrNull { it.first.id == move.id }?.second
+        val share = usage?.takeIf { usageFits(it, ability) }?.moves?.firstOrNull { it.first.id == move.id }?.second
         val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam, current) else null
         if (move.category == "Status" || move.id == FAKE_OUT) {
             if (table == null) {
-                if (share == null) return Pick(move, 5.0, listOf(reason(move, "Support move")))
+                // Protect moves are always in the table: null there means a second one, a clash like a 0, so usage can't lift it.
+                if (share == null || move.id in PROTECT_MOVES) return Pick(move, 5.0, listOf(reason(move, "Support move")))
                 val points = UNLISTED_STATUS_FROM_USAGE * share
                 return Pick(move, points, listOf(usageReason(move, share, points)))
             }
@@ -184,6 +190,13 @@ class BuildAdvisor(
         val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
         return withUsage(if (table != null && table.value > dmg.value) table else dmg, share, explain)
     }
+
+    /**
+     * The row's moves fit a slot whose battle [ability] players run on at least [USAGE_MIN_ABILITY_SHARE] of sets, or any slot
+     * when the row has no ability data. Weather Ball on 89% of Pelipper sets is Drizzle's move, not Keen Eye's.
+     */
+    private fun usageFits(usage: SlotUsage, ability: String?): Boolean =
+        usage.abilities.isEmpty() || usage.abilities.any { it.first.id == ability && it.second >= USAGE_MIN_ABILITY_SHARE }
 
     /** [pick] plus [USAGE_WEIGHT] points per share of sets, or [pick] as it is when the usage doesn't list the move. */
     private fun withUsage(pick: Pick, share: Double?, explain: Boolean): Pick {
@@ -337,7 +350,10 @@ class BuildAdvisor(
         }
     }
 
-    /** The best ability by the 5.6 value table; Megas keep the Mega's ability. Ties keep the current one, then slot order. */
+    /**
+     * The best ability by the 5.6 value table; Megas keep the Mega's ability. Ties go to the ability more players run (at least
+     * [USAGE_MIN_ABILITY_SHARE]), so a proposal reads its moves' usage ([usageFits]); then the current one, then slot order.
+     */
     fun chooseAbility(species: Species, form: Species, moveIds: Set<String>, needs: TeamNeeds, slot: TeamSlot): Pair<String?, List<Reason>> {
         if (form.isMega) {
             val mega = data.abilitiesById[form.abilities.slot0]?.name ?: form.abilities.slot0
@@ -345,8 +361,13 @@ class BuildAdvisor(
         }
         val options = abilityIds(species).filter { it in data.abilitiesById || it == species.abilities.slot0 }
         val scored = options.map { it to abilityValue(it, moveIds, needs, form) }
-        val best = scored.minWithOrNull(compareBy({ -it.second.first }, { if (it.first == slot.ability) 0 else 1 }, { options.indexOf(it.first) }))!!
-        return best.first to listOf(Reason("ability:${best.first}", best.second.second, 0.0, Tone.GOOD))
+        val shares = usageOf(slot)?.abilities?.associate { it.first.id to it.second }.orEmpty()
+        fun share(id: String) = shares[id]?.takeIf { it >= USAGE_MIN_ABILITY_SHARE } ?: 0.0
+        val best = scored.minWithOrNull(compareBy({ -it.second.first }, { -share(it.first) }, { if (it.first == slot.ability) 0 else 1 }, { options.indexOf(it.first) }))!!
+        val name = data.abilitiesById[best.first]?.name ?: best.first
+        // The table gives a bare name when it has nothing to say; then the share is the reason.
+        val text = if (best.second.second == name && share(best.first) > 0.0) "$name: on ${Math.round(share(best.first) * 100)}% of sets" else best.second.second
+        return best.first to listOf(Reason("ability:${best.first}", text, 0.0, Tone.GOOD))
     }
 
     private fun abilityValue(id: String, moveIds: Set<String>, needs: TeamNeeds, form: Species): Pair<Double, String> {
@@ -573,6 +594,11 @@ const val SWAP_MIN_GAIN = 10.0
  * Incineroar, Rillaboom, Garchomp, Kingambit, Pelipper and Sneasler come out as players run them. A share near zero adds nothing.
  */
 const val USAGE_WEIGHT = 120.0
+/**
+ * A row's move shares count for a slot only when players run its ability on at least 5% of sets: under that the row's moves
+ * belong to another ability (Keen Eye Pelipper 0.07%, Cute Charm Sylveon 0.1%), while a real second ability still counts.
+ */
+const val USAGE_MIN_ABILITY_SHARE = 0.05
 /** A status move the table doesn't list is worth 70 on every set (as much as the team's only Fake Out): Imprison on 15% of Farigiraf sets gets 10.5 instead of 5. */
 const val UNLISTED_STATUS_FROM_USAGE = 70.0
 /** The slot's own Trick Room: as much as a Doubles team's only setter (66); in Singles as much as healing itself (45). */

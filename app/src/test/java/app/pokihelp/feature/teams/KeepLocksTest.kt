@@ -16,6 +16,11 @@ import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.teams.brainui.EditorBrainViewModel
 import app.pokihelp.feature.teams.brainui.Load
+import app.pokihelp.feature.teams.brainui.STALE_FIX
+import app.pokihelp.feature.teams.brainui.applyFix
+import app.pokihelp.feature.teams.brainui.moveTarget
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.feature.teams.weakness.applyFix as applyWeaknessFix
 import app.pokihelp.feature.teams.page.AnalysisRunner
 import app.pokihelp.releaseMain
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +33,8 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -93,6 +100,18 @@ class KeepLocksTest {
         vm.setSlots(team.mapIndexed { i, s -> if (i == 0) s.copy(keep = setOf(1, 3)) else s })
         withTimeout(5_000) { vm.tips(0).first { it is Load.Ready } }
         assertEquals(setOf(1, 3), fake.lastKeep)
+    }
+
+    @Test fun staleAdviceCantOverwriteAKeptMove() { // a tip or fix made before the Keep tap still aims at the place
+        val kept = chomp.copy(keep = setOf(2))
+        val slots = listOf(kept) + List(5) { TeamSlot() }
+        val fix = Fix.AddMove(0, "stoneedge", 2, Reason("fix", "Garchomp learns Stone Edge"))
+        assertNull(moveTarget(kept, "stoneedge", 2))
+        assertEquals(STALE_FIX, applyFix(fix, slots, data, object : TeamEditorActions {}))
+        assertNull(applyWeaknessFix(data, Team("a", "A", slots), fix))
+        // Control: an unkept place still takes it.
+        assertEquals(1, moveTarget(kept, "stoneedge", 1))
+        assertNotNull(applyWeaknessFix(data, Team("a", "A", slots), fix.copy(replaceIndex = 1)))
     }
 
     @Test fun useAllGetsTheSlotsLocks() = assertTrue(Regex("""useAll\([^)]*keep\s*=\s*(slot|now)\.keep""").containsMatchIn(File("src/main/java/app/pokihelp/feature/teams/brainui/SlotTipsCard.kt").readText()))

@@ -140,9 +140,12 @@ fun fixTitle(fix: Fix, slots: List<TeamSlot>, data: GameData): String {
     }
 }
 
-/** Move slot for [moveId]: [replaceIndex] when valid, else the first free one; null when it can't go anywhere. */
+/**
+ * Move slot for [moveId]: [replaceIndex] when valid, else the first free one; null when it can't go anywhere, or when advice
+ * from before a Keep tap aims at a place the user now keeps.
+ */
 fun moveTarget(slot: TeamSlot, moveId: String, replaceIndex: Int?): Int? {
-    if (moveId in slot.moves) return null
+    if (moveId in slot.moves || replaceIndex != null && replaceIndex in slot.keep) return null
     return replaceIndex?.takeIf { it in 0 until MOVES_PER_SLOT } ?: slot.moves.indexOfFirst { it == null }.takeIf { it >= 0 }
 }
 

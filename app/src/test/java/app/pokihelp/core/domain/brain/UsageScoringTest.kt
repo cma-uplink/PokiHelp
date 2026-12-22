@@ -38,9 +38,17 @@ class UsageScoringTest {
         assertTrue(adv.utility(imprison, emptyList(), form, "armortail", needs, false, false, usage = u).value > 5.0)
     }
 
-    @Test fun noUsageIsTheFixedScorer() { // 30 roster species: the default advisor and one with NoUsage agree exactly
-        val b = brain(); val plain = BuildAdvisor(data, true, b.threats); val none = BuildAdvisor(data, true, b.threats, usageFor = NoUsage)
+    @Test fun noUsageIsTheFixedScorer() { // 30 roster species: no usage and a row that lists none of their moves agree exactly
+        val b = brain(); val plain = BuildAdvisor(data, true, b.threats)
+        val unlisted = SlotUsage(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), live = false, source = "Test", pairingGuessed = false)
+        val none = BuildAdvisor(data, true, b.threats, usageFor = { unlisted })
         b.roster.take(30).forEach { s -> val slot = slotWithSpecies(TeamSlot(), s); assertEquals(s.id, plain.propose(slot, emptyList()), none.propose(slot, emptyList())) }
+        // A move missing from a real row scores as if there were no usage.
+        val form = data.speciesById.getValue("farigiraf"); val energyBall = data.movesById.getValue("energyball")
+        val u = usageBrain().context.usageFor("farigiraf")!!; val adv = usageBrain().builds; val needs = adv.needs(emptyList())
+        assertTrue(u.moves.none { it.first.id == "energyball" })
+        assertEquals(adv.utility(energyBall, emptyList(), form, "armortail", needs, false, false).value,
+            adv.utility(energyBall, emptyList(), form, "armortail", needs, false, false, usage = u).value, 0.0)
     }
 
     @Test fun lookupBuildsEachSpeciesOnce() { val l = SlotUsageLookup(inputs, true, data); assertSame(l("farigiraf"), l("farigiraf")); assertNull(l("clawitzer")) }

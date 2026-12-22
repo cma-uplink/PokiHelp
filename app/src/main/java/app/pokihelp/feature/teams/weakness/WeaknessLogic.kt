@@ -96,7 +96,7 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
             val sp = s.speciesId?.let(data.speciesById::get)?.takeIf { fix.moveId in it.learnset } ?: return null
             val move = data.movesById[fix.moveId]?.takeIf { it.id !in s.moves } ?: return null
             val index = fix.replaceIndex ?: s.moves.indexOfFirst { it == null }.takeIf { it >= 0 } ?: return null
-            if (index !in 0 until MOVES_PER_SLOT) return null
+            if (index !in 0 until MOVES_PER_SLOT || index in s.keep) return null // a kept place since the fix was made: stale
             Applied(with(fix.slot, slotWithMove(s, index, move.id)), "Taught ${move.name} to ${displayName(sp)}")
         }
         is Fix.SetAbility -> {
