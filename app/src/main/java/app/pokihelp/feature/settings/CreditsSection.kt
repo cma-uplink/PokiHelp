@@ -1,9 +1,12 @@
 package app.pokihelp.feature.settings
 
 import app.pokihelp.AppIdentity
+import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -19,8 +22,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
@@ -30,7 +36,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.screenPadding
 
-/** Credits body, top to bottom: the disclaimer, the sprite source, one row per license group. */
+/** Credits body, top to bottom: the disclaimer, the sprite source, the ladder data source, one row per license group. */
 internal fun LazyListScope.creditsItems() {
     item {
         Surface(
@@ -51,7 +57,22 @@ internal fun LazyListScope.creditsItems() {
         }
     }
     item { Text(SPRITE_CREDIT, Modifier.padding(horizontal = screenPadding()), style = MaterialTheme.typography.bodyMedium) }
+    item { CreditLink(BATTLE_DATA_CREDIT, "https://championsbattledata.com/") }
     item { LicenseRows() }
+}
+
+/** A credit with its site: their API rules ask for a link, so the whole 48dp row opens it in the browser. */
+@Composable
+private fun CreditLink(credit: String, url: String) {
+    val uri = LocalUriHandler.current
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open $url") { runCatching { uri.openUri(url) } }
+            .padding(horizontal = screenPadding()),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(credit, style = MaterialTheme.typography.bodyMedium)
+        Text(url, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)
+    }
 }
 
 @Composable

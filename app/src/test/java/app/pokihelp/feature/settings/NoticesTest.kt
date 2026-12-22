@@ -59,6 +59,16 @@ class NoticesTest {
         assertTrue(disclaimer("X").contains("The Pokémon Company"))
     }
 
+    @Test fun disclaimerNamesCommunitySites() {
+        for (site in listOf("Pokémon Showdown", "Smogon", "Limitless", "Pokémon Champions Battle Data")) assertTrue(site, disclaimer("X").contains(site))
+    }
+
+    @Test fun creditsListBattleData() {
+        val credits = File("src/main/java/app/pokihelp/feature/settings/CreditsSection.kt").readText()
+        assertTrue("BATTLE_DATA_CREDIT" in credits)
+        assertTrue("https://championsbattledata.com/" in credits)
+    }
+
     @Test fun noFontCreditsLeft() {
         for (path in listOf("src/main/java/app/pokihelp/feature/settings/SettingsScreen.kt", "../README.md")) {
             val text = File(path).readText()
