@@ -189,7 +189,7 @@ internal fun HeroHeader(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             TypeChipFlow(gap = 6.dp, lineGap = 6.dp) { s.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                             LegalLine(s.isUpcoming, if (fit.numberInTitle) null else number, numberStyle, numberColor, tint.onTint)
-                            if (s.isUpcoming) NotInChampionsNote()
+                            if (s.isUpcoming) NotInChampionsNote(tint.onTint)
                         }
                         // One form (html 54), or forms too wide to share their row: Shiny ends this row.
                         if (!beside) ShinyToggle(state, actions)
