@@ -388,6 +388,11 @@ class LiveEverywhereTest {
             // The whole call, however many lines: a passive caller leaves fetch out or passes the literal false.
             assertTrue("$path fetches through rememberBestUsage", callsOf(src(path), "rememberBestUsage").none { fetches.containsMatchIn(it) })
         }
+        // The one Team page fetcher (set builder plan 2, owner decision): a member's sheet asks for its own species' sets when it opens.
+        val page = File("src/main/java/app/pokihelp/feature/teams/page").listFiles()!!.filter { it.extension == "kt" }
+        assertEquals(listOf("SheetLiveSets.kt"), page.filter { Regex("""loadLiveSets|loadWhenRanked""").containsMatchIn(it.readText()) }.map { it.name })
+        assertTrue("LoadSheetSets(" in src("feature/teams/page/PokemonSheet.kt"))
+        assertFalse(Regex("""loadLiveSetsOf|loadWhenRanked""").containsMatchIn(src("feature/teams/TeamEditorScreen.kt")))
         // The guard itself: it sees a call across lines, and any fetch argument but the literal false.
         assertEquals(listOf("rememberBestUsage(a,\n b, fetch = flag)"), callsOf("x rememberBestUsage(a,\n b, fetch = flag) y", "rememberBestUsage"))
         assertTrue(fetches.containsMatchIn("rememberBestUsage(a, b,\n fetch = flag)") && !fetches.containsMatchIn("rememberBestUsage(a, fetch = false)"))

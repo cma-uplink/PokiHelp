@@ -125,6 +125,7 @@ internal fun PokemonSheetContent(
     val species = view.species ?: return
     val look = slotLook(view, own) ?: return
     val slot = view.slot
+    if (own && data != null) LoadSheetSets(slot, data) // the one fetch on the Team page: this species' live sets, while the sheet is open
     val t = MaterialTheme.pokiType
     val most = if (LocalNarrowWindow.current) 3 else 4 // a narrow window fits one chip a line
     var moveIndex by rememberSaveable { mutableIntStateOf(moveToFix(slot, species)) }
