@@ -36,6 +36,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
     internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
+    /** The fixed scorer for "Rebuild from scratch": the same threats and tag, no usage ([builds] itself when there is none). */
+    internal val fixedBuilds by lazy { if (context.usageFor === NoUsage) builds else BuildAdvisor(data, doubles, threats, threatSource.short) }
     internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
@@ -122,6 +124,8 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     }
 
     override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseBuild(slots, slot, keep)
+
+    override fun rebuildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseRebuild(slots, slot, keep)
 
     override fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? {
         val s = slots.getOrNull(slot) ?: return null

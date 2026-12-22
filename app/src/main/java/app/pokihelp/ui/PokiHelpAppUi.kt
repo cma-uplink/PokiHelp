@@ -159,6 +159,7 @@ import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
+import app.pokihelp.feature.search.SearchScreen
 import app.pokihelp.feature.settings.LegalPage
 import app.pokihelp.feature.settings.LegalScreen
 import app.pokihelp.feature.settings.SettingsScreen
@@ -288,6 +289,7 @@ object Routes {
     fun item(id: String) = "item/$id"
     const val MOVE = "move/{id}"
     fun move(id: String) = "move/$id"
+    const val SEARCH = "search"
 
     /** MATCH_FINDER's comma-joined types back to a list; blanks dropped (unknown types are the screen's to drop). */
     fun typesArg(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -356,20 +358,16 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val snackbar = remember { SnackbarHostState() }
     // The Scaffold body between the bars, in window px: the backdrop pins its sky and ground to it.
     val scope = rememberCoroutineScope()
-    // Buffered so a tap made before Home is composed still focuses its search field once.
-    val searchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     // Detail's "Open in calc" hands the species to the Calc tab, which may not be composed yet.
     val calcRequests = remember { Channel<String>(Channel.CONFLATED) }
     // Teams' "Open in calc" hands over the whole set the same way.
     val calcSets = remember { Channel<Side>(Channel.CONFLATED) }
     // Vs the meta's "Open in calc" hands a whole matchup to the Calc tab the same way.
     val calcMatchups = remember { Channel<CalcInputs>(Channel.CONFLATED) }
-    // Home's "Open in Dex" hands its search query to the Dex tab the same way.
+    // The search page's "Open in Dex" hands its query to the Dex tab the same way.
     val dexSearches = remember { Channel<String>(Channel.CONFLATED) }
     LaunchedEffect(appVm) { appVm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(settingsVm) { settingsVm.messages.collect { snackbar.showSnackbar(it) } }
-    // A launcher shortcut's Search focuses the Dex search field once the Dex is composed.
-    val dexSearchRequests = remember { Channel<Unit>(Channel.CONFLATED) }
 
     fun goTop(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -395,7 +393,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
         }
     }
     LaunchedEffect(shortcuts) {
-        shortcuts.collect { s -> if (s == Shortcut.SEARCH) dexSearchRequests.trySend(Unit); goTop(s.route) }
+        shortcuts.collect { s -> if (s == Shortcut.SEARCH) nav.navigate(Routes.SEARCH) { launchSingleTop = true } else goTop(s.route) }
     }
 
     val topBarHelp = remember { TopBarHelp() }
@@ -435,13 +433,13 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                 topBar = {
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
-                        onSearch = { searchRequests.trySend(Unit); goTop(Routes.HOME) },
+                        onSearch = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
                         barTab = BarTab.entries[tabs.indexOf(tab)],
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
-                    ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
+                    ) else if (route != Routes.POKEMON && route != Routes.TEAM && route != Routes.SEARCH) { // these three draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
                             Routes.TERMS -> "Terms"
@@ -506,10 +504,17 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                             composable(Routes.HOME) { entry -> Dissolving {
                                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                                     data?.let {
-                                        HomeScreen(
-                                            it, remember(searchRequests) { searchRequests.receiveAsFlow() },
-                                            snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
+                                        HomeScreen(it, snackbar, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) })
+                                    } ?: LoadingSkeleton()
+                                }
+                            } }
+                            composable(Routes.SEARCH) { entry -> Dissolving {
+                                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                                    data?.let {
+                                        SearchScreen(
+                                            it, onOpen = { r -> if (tabs.any { t -> t.route == r }) goTop(r) else open(entry, r) },
                                             onOpenDexSearch = { q -> dexSearches.trySend(q); goTop(Routes.DEX) },
+                                            onBack = dropUnlessResumed { nav.popBackStack() },
                                         )
                                     } ?: LoadingSkeleton()
                                 }
@@ -520,7 +525,6 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         DexScreen(it, onOpenPokemon = { id -> // a double tap must not push two details
                                             if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) nav.navigate(Routes.pokemon(id))
                                         }, searchRequests = remember(dexSearches) { dexSearches.receiveAsFlow() },
-                                            focusRequests = remember(dexSearchRequests) { dexSearchRequests.receiveAsFlow() },
                                             onOpenCollection = { open(entry, Routes.COLLECTION) },
                                             onOpenMatchFinder = { open(entry, Routes.matchFinder(emptyList())) },
                                             onOpenAbility = { id -> open(entry, Routes.ability(id)) }, onOpenItem = { id -> open(entry, Routes.item(id)) })

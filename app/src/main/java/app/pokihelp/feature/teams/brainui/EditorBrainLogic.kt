@@ -7,6 +7,8 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.BrainThreats
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.tournamentRange
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -17,7 +19,10 @@ import app.pokihelp.core.domain.brain.ItemAdvice
 import app.pokihelp.core.domain.brain.MoveSuggestion
 import app.pokihelp.core.domain.brain.Part
 import app.pokihelp.core.domain.brain.PartScore
+import app.pokihelp.core.domain.brain.PopularSet
 import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.ScorePart
+import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.core.domain.brain.TeamScore
 import app.pokihelp.core.domain.brain.Tone
@@ -40,6 +45,7 @@ sealed interface Load<out T> {
 
 const val UNAVAILABLE = "Suggestions are unavailable right now."
 const val STALE_FIX = "That fix no longer fits the team."
+const val NO_USAGE_TEXT = "No usage data for this Pokémon yet"
 
 /** Whole numbers stay whole ("18"), others get one decimal ("7.5"). */
 fun pointsText(x: Double): String =
@@ -215,6 +221,47 @@ fun tipsHeadline(count: Int, name: String): String = when (count) {
     1 -> "1 tip for $name's job on this team"
     else -> "$count tips for $name's job on this team"
 }
+
+/** "62%": a share of sets, whole percent. */
+fun shareText(share: Double): String = "${Math.round(share * 100)}%"
+
+/** The popular set's facts after its moves, each with its share: "Ability: Armor Tail 99%", "Item: Sitrus Berry 70%", … */
+fun popularFacts(p: PopularSet): List<String> = listOfNotNull(
+    p.ability?.let { (a, s) -> "Ability: ${a.name} ${shareText(s)}" },
+    p.item?.let { (i, s) -> "Item: ${i.name} ${shareText(s)}" },
+    p.nature?.let { (n, s) -> "Nature: ${n.displayName} ${shareText(s)}" },
+)
+
+/** "Spread: Relaxed · HP 32 · Def 32 · SpD 2 · 25%": the top spread, with its share when the source gives one (Smogon). */
+fun popularSpread(p: PopularSet): String? = p.spread?.let { (n, sp) ->
+    "Spread: ${n.displayName} · ${spreadText(sp)}" + (p.usage.spreadShares.firstOrNull()?.let { " · ${shareText(it)}" } ?: "")
+}
+
+/** "Rare on this Pokémon: Foul Play, Earthquake"; null when the set has no rare move. */
+fun rareLine(p: PopularSet): String? = p.rare.takeIf { it.isNotEmpty() }?.let { r -> "Rare on this Pokémon: ${r.joinToString(", ") { it.first.name }}" }
+
+/** "Popular, not in your set: Trick Room 98%, Helping Hand 62%"; null when the set lacks none. */
+fun missingLine(p: PopularSet): String? = p.missing.takeIf { it.isNotEmpty() }?.let { m -> "Popular, not in your set: ${m.joinToString(", ") { "${it.first.name} ${shareText(it.second)}" }}" }
+
+/** "STAB · Mega Launcher ×1.5 · On 62% of sets": the pieces that added to an option's score. */
+fun partsLine(parts: List<ScorePart>): String = parts.filter { it.points > 0 }.joinToString(" · ") { it.label }
+
+/** One footer line and whether it is a sample source (it gets a Sample tag). */
+data class SourceRow(val text: String, val sample: Boolean)
+
+/**
+ * The tips footer: plan 1's [threatLines] (`advice.sources`) first, then one usage line, then one tournament line. A live usage
+ * line names Battle Data and its day; the credit itself shows once, as the link under the lines. [threatsSample]: the threat
+ * lines come from the sample.
+ */
+fun tipsSourceRows(threatLines: List<String>, usage: SlotUsage?, tournament: TournamentSets?, threatsSample: Boolean = false): List<SourceRow> =
+    threatLines.map { SourceRow(it, threatsSample) } + listOfNotNull(
+        usage?.let { u -> SourceRow(if (u.live) "Most used: Battle Data · ${u.source.substringAfter(" · ")}" else "Most used: ${u.source}", !u.live && u.source == SAMPLE_LABEL) },
+        tournament?.let { t -> SourceRow("Tournaments: ${t.label} · ${tournamentRange(listOf(t.from, t.to))}", t.label == SAMPLE_LABEL) },
+    )
+
+fun tipsSources(threatLines: List<String>, usage: SlotUsage?, tournament: TournamentSets?): List<String> =
+    tipsSourceRows(threatLines, usage, tournament).map { it.text }
 
 /**
  * "Use all": [changes] in order, each into its own place. A move already on the slot is never written twice, a place takes

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
@@ -20,18 +19,12 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
-import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.core.domain.brain.TeamBrain
-import app.pokihelp.core.domain.search
 import app.pokihelp.feature.calc.decodeLastCalc
 import app.pokihelp.feature.meta.LOAD_GRACE_MS
 import app.pokihelp.feature.meta.MetaMessage
 import app.pokihelp.feature.meta.TeamWriter
 import app.pokihelp.feature.ranked.SeasonsState
-import app.pokihelp.feature.search.SearchTool
-import app.pokihelp.feature.search.matchTeams
-import app.pokihelp.feature.search.matchTools
-import app.pokihelp.feature.search.searchTools
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.feature.tracker.TrackerLoad
@@ -66,7 +59,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -83,20 +75,13 @@ sealed interface HomeTeams {
     data object Error : HomeTeams
 }
 
-/** Everything under the search bar. [glances] fill in per team as they are worked out; an edited team has none until its new one is ready. */
+/** Everything under the mascot line. [glances] fill in per team as they are worked out; an edited team has none until its new one is ready. */
 data class HomePage(
     val teams: HomeTeams, val pickUp: PickUp? = null, val glances: Map<HomeTeam, TeamGlance> = emptyMap(), val meta: MetaNow? = null, val season: SeasonNow? = null,
 )
 
-/** The search bar, its results, and the update card. */
-data class HomeUiState(
-    val query: String = "",
-    val results: SearchResults? = null,
-    val foundTools: List<SearchTool> = emptyList(), // with results: same debounce, so every group shows the same query
-    val foundTeams: List<TeamListItem> = emptyList(),
-    val update: UpdateState = UpdateState.Idle,
-    val recent: List<Species> = emptyList(),
-)
+/** The update card. */
+data class HomeUiState(val update: UpdateState = UpdateState.Idle)
 
 /** What Home reads, beside the game data and the updater. The defaults are "nothing saved yet". */
 class HomeSources(
@@ -227,33 +212,8 @@ class HomeViewModel(
     private val writer = TeamWriter(viewModelScope, data, from.save, newId) { _messages.tryEmit(it) }
     val writing: StateFlow<Boolean> = writer.writing
 
-    private val queries = MutableStateFlow("")
-    private val tools by lazy { searchTools() }
-
     init {
-        // A failed read leaves the recent row empty; it isn't worth an error.
-        from.recent.onEach { ids -> _state.update { it.copy(recent = ids.mapNotNull(data.speciesById::get)) } }.catch { }.launchIn(viewModelScope)
         updates.state.onEach { s -> _state.update { it.copy(update = s) } }.launchIn(viewModelScope)
-        queries.debounce(150)
-            .mapLatest { q ->
-                if (q.isBlank()) null else withContext(work) {
-                    val teams = (page.value?.teams as? HomeTeams.Loaded)?.teams.orEmpty().map { it.item }
-                    Triple(search(q, data), matchTools(q, tools), matchTeams(q, teams))
-                }
-            }
-            // A half-typed filter keeps the last results instead of flashing "No results".
-            .onEach { r ->
-                _state.update {
-                    if (r?.first?.incomplete == true) it
-                    else it.copy(results = r?.first, foundTools = r?.second.orEmpty(), foundTeams = r?.third.orEmpty())
-                }
-            }
-            .launchIn(viewModelScope)
-    }
-
-    fun onQuery(q: String) {
-        queries.value = q
-        _state.update { if (q.isBlank()) it.copy(query = q, results = null, foundTools = emptyList(), foundTeams = emptyList()) else it.copy(query = q) }
     }
 
     fun onNewTeam(onCreated: (String) -> Unit) = writer.newTeam(onCreated)

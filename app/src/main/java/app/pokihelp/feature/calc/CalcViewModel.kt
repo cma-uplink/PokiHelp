@@ -91,6 +91,11 @@ interface CalcActions {
     suspend fun reverse(inputs: CalcInputs, goal: ReverseGoal, hits: Int): ReverseResult? = null
     fun onApplyBuild(side: CalcSide, plan: SpPlan) {}
 
+    /** Reverse's Other ways for [base], computed off the main thread after the answer. Null in previews. */
+    suspend fun otherWays(inputs: CalcInputs, goal: ReverseGoal, hits: Int, base: ReverseResult): OtherWays? = null
+    /** Use on an Other ways row: its item, ability or setup stage, then its nature and SP. */
+    fun onApplyWay(ways: OtherWays, way: OtherWay) {}
+
     /** The Compare card for [inputs]; computed off the main thread. Null when Compare is off, and in previews. */
     suspend fun compare(inputs: CalcInputs): CompareView? = null
 
@@ -227,8 +232,7 @@ class CalcViewModel(
     /** Any ability can be tried; one Champions lacks is flagged on the result card. Picking Intimidate switches it on. */
     override fun onAbility(side: CalcSide, id: String) {
         if (id !in data.abilitiesById) return
-        editSide(side) { it.copy(ability = id, abilityOn = false, intimidate = id == "intimidate") }
-        edit { withSetter(it, data, side) }
+        edit { withAbility(it, data, side, id) }
     }
     override fun onMessage(text: String) { _messages.trySend(text) }
     override fun shareText(): String? = _state.value?.let { calcShareText(it, data) }
@@ -324,6 +328,15 @@ class CalcViewModel(
         val r = data.rules
         if (Stat.entries.any { plan.sp[it] !in 0..r.maxSpPerStat } || plan.sp.total > r.maxSpTotal) return
         editSide(side) { it.copy(nature = plan.nature, sp = plan.sp) }
+    }
+
+    override suspend fun otherWays(inputs: CalcInputs, goal: ReverseGoal, hits: Int, base: ReverseResult): OtherWays? =
+        withContext(work) { app.pokihelp.feature.calc.otherWays(data, inputs, goal, hits, base) { ensureActive() } } // a newer input cancels this sweep
+
+    override fun onApplyWay(ways: OtherWays, way: OtherWay) {
+        val r = data.rules
+        if (Stat.entries.any { way.plan.sp[it] !in 0..r.maxSpPerStat } || way.plan.sp.total > r.maxSpTotal || wayUseBlocked(ways, way) != null) return
+        edit { applyWay(data, it, ways, way) }
     }
 
     /** Read-change-write of the saved list. [change] returns null to write nothing. False on a disk error, an unreadable list or no write. */

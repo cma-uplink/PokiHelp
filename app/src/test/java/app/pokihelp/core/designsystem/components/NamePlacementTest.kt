@@ -24,9 +24,9 @@ class NamePlacementTest {
 }
 
 class ShelfNameFitTest {
-    @Test fun biggestStyleThatFits() = assertEquals(0 to 300, app.pokihelp.feature.home.shelfNameFit(listOf(250, 200), 300))
-    @Test fun smallerStyleWhenNeeded() = assertEquals(1 to 300, app.pokihelp.feature.home.shelfNameFit(listOf(350, 280), 300))
-    @Test fun widestAcrossNamesPerStyle() = assertEquals(listOf(400, 280), app.pokihelp.feature.home.shelfWidest(listOf(listOf(250, 280), listOf(400, 200))))
-    @Test fun oneLongNameShrinksTheWholeShelf() = assertEquals(1 to 300, app.pokihelp.feature.home.shelfNameFit(app.pokihelp.feature.home.shelfWidest(listOf(listOf(200, 150), listOf(350, 280))), 300))
-    @Test fun widensItemWhenNothingFits() = assertEquals(1 to 330, app.pokihelp.feature.home.shelfNameFit(listOf(400, 330), 300))
+    @Test fun biggestStyleThatFits() = assertEquals(0 to 300, app.pokihelp.feature.search.shelfNameFit(listOf(250, 200), 300))
+    @Test fun smallerStyleWhenNeeded() = assertEquals(1 to 300, app.pokihelp.feature.search.shelfNameFit(listOf(350, 280), 300))
+    @Test fun widestAcrossNamesPerStyle() = assertEquals(listOf(400, 280), app.pokihelp.feature.search.shelfWidest(listOf(listOf(250, 280), listOf(400, 200))))
+    @Test fun oneLongNameShrinksTheWholeShelf() = assertEquals(1 to 300, app.pokihelp.feature.search.shelfNameFit(app.pokihelp.feature.search.shelfWidest(listOf(listOf(200, 150), listOf(350, 280))), 300))
+    @Test fun widensItemWhenNothingFits() = assertEquals(1 to 330, app.pokihelp.feature.search.shelfNameFit(listOf(400, 330), 300))
 }

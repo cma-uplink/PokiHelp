@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -63,9 +61,9 @@ internal fun FieldPanel(inputs: CalcInputs, actions: CalcActions, modifier: Modi
             PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null)
         }
         // Presets show while the card is collapsed (spec 3); open, the grouped rows below hold the same choices, so they'd repeat.
-        if (!open) LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            items(FieldPreset.entries) { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }, leading = { FieldIcon(p.icon) }) }
-            item { PixelButton("Clear all", actions::onClearField, style = PixelButtonStyle.Secondary) }
+        // They wrap instead of scrolling sideways; terrains and "Clear all" are in the open card.
+        if (!open) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
+            COLLAPSED_PRESETS.forEach { p -> PixelFilterChip(p.label, presetOn(inputs, p), { actions.onPreset(p) }, leading = { FieldIcon(p.icon) }) }
         }
         AnimatedVisibility(open, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
             // Density pass: each label leads its own chip row (was a line of its own), so no blank band under the header.

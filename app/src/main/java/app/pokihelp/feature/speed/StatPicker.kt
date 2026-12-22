@@ -1,12 +1,12 @@
 package app.pokihelp.feature.speed
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +24,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.components.PixelText
-import app.pokihelp.core.designsystem.pixelBorder
+import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.depthForShadow
+import app.pokihelp.core.designsystem.slabRampFor
+import app.pokihelp.core.designsystem.components.SelectedEdge
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.pokiType
 
@@ -37,22 +40,33 @@ internal fun statScrollTarget(index: Int, cellPx: Int, viewportPx: Int, contentP
 /** True when the hint fits whole in the room left beside its button; otherwise it is dropped, never cut with an ellipsis. */
 internal fun hintFits(remainingPx: Int, hintPx: Int): Boolean = remainingPx >= hintPx
 
-/** One 48dp line: the stats as fixed 48dp cells that scroll sideways, keeping the selected one in view. */
+/**
+ * The stats in one line (min 52dp, 12dp sides, no track box). When [statCellsFit] the cells share the width equally (48dp at
+ * least); otherwise they are fixed 48dp cells that scroll sideways, keeping the selected one in view. The selected cell is a
+ * raised gold c4 slab (40dp) with the ink edge.
+ */
 @Composable
 internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     val cellPx = with(LocalDensity.current) { STAT_CELL.roundToPx() }
-    BoxWithConstraints(modifier.fillMaxWidth().height(STAT_CELL)) {
+    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         val viewport = constraints.maxWidth
+        val share = statCellsFit(maxWidth.value, labels.size)
         // Plain scrollTo: no animation, so reduced motion needs nothing extra.
-        LaunchedEffect(selected, viewport) { scroll.scrollTo(statScrollTarget(selected, cellPx, viewport, cellPx * labels.size)) }
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(c.surfaceContainerHighest, PixelShapes.c4).pixelBorder(color = c.outline, shape = PixelShapes.c4))
-        Row(Modifier.horizontalScroll(scroll).selectableGroup()) {
+        LaunchedEffect(selected, viewport, share) { if (!share) scroll.scrollTo(statScrollTarget(selected, cellPx, viewport, cellPx * labels.size)) }
+        Row(Modifier.then(if (share) Modifier else Modifier.horizontalScroll(scroll)).selectableGroup()) {
             labels.forEachIndexed { i, label ->
                 val on = i == selected
-                Box(Modifier.width(STAT_CELL).height(STAT_CELL).selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
-                    if (on) Box(Modifier.matchParentSize().padding(Spacing.sm).background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
+                val cell = if (share) Modifier.weight(1f).widthIn(min = STAT_CELL) else Modifier.width(STAT_CELL)
+                // The row's 52dp minimum is each cell's own minimum, never a fillMaxHeight of the scrolling page.
+                Box(cell.heightIn(min = 52.dp).selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
+                    if (on) Box(
+                        Modifier.matchParentSize().padding(vertical = 6.dp, horizontal = 2.dp).pixelSurface(
+                            shape = PixelShapes.c4, fill = c.primaryContainer, borderColor = c.outline,
+                            depth = depthForShadow(2.dp), ramp = slabRampFor(c.primaryContainer),
+                        ),
+                    ) { SelectedEdge(PixelShapes.c4) }
                     PixelText(label, style = MaterialTheme.pokiType.tag, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
                 }
             }

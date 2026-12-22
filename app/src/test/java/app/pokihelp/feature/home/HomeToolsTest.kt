@@ -1,26 +1,27 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.core.designsystem.AppFonts
-import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import app.pokihelp.core.designsystem.PokiTypography
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Tools tiles at the phone sizes the app supports, with the labels measured in the label role's own face. */
+/** The Tools tiles at the phone sizes the app supports, with the labels measured in the app's own pixel font. */
 class HomeToolsTest {
-    private fun room(screen: Float, pad: Float) = (screen - 2 * pad - 16) / 3 - 12
-    private fun widest(labels: List<String>, sp: Float, scale: Float) = labels.maxOf { AppFonts.labelFace(it, sp, minOf(scale, ChromeMaxFontScale)) }
-
-    @Test fun twoRowsOfThreeThatOpenDifferentScreens() {
-        assertEquals(listOf("Calc", "Stat tiers", "Type chart", "Battle tracker", "Counters", "All tools"), HOME_TOOLS.map { it.label })
+    @Test fun sixToolsWithShortLabelsAndFullSpokenNames() {
+        assertEquals(listOf("Calc", "Stat tiers", "Type chart", "Tracker", "Counters", "All tools"), HOME_TOOLS.map { it.label })
+        assertEquals(listOf("Damage calc", "Stat tiers", "Type chart", "Battle tracker", "Counters", "All tools"), HOME_TOOLS.map { it.spoken })
         assertEquals(6, HOME_TOOLS.map { it.route }.toSet().size)
     }
 
-    @Test fun aWholeWordFitsEveryTile() {
-        for ((screen, pad, scale) in listOf(Triple(320f, 10f, 1.3f), Triple(320f, 10f, 2f), Triple(360f, 16f, 1f), Triple(411f, 16f, 1f))) {
-            val w = widest(HOME_TOOLS.map { it.short }, 11f, scale)
-            assertTrue("$w of ${room(screen, pad)} at $screen x$scale", w <= room(screen, pad))
-        }
+    @Test fun threeColumnsOnlyWhenEveryLabelFitsOneLine() {
+        // The tiles draw body 600 (13sp since the type scale pass).
+        fun widest(scale: Float) = HOME_TOOLS.maxOf { AppFonts.roboto(it.label, PokiTypography.Default.body.fontSize.value, scale) }
+        assertEquals(3, homeToolColumns(411f - 32f, widest(1f)))   // the design's three columns
+        assertEquals(2, homeToolColumns(360f - 32f, widest(1f)))
+        assertEquals(2, homeToolColumns(411f - 32f, widest(1.3f)))
+        // Two columns on the smallest phone at 1.3x still hold every whole label on one line.
+        assertTrue(widest(1.3f) <= (320f - 20f - TOOL_GAP_DP) / 2 - TOOL_CHROME_DP)
     }
 
     @Test fun navLabelStepPicksFirstFitOrSmallest() {

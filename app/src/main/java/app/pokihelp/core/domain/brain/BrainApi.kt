@@ -104,8 +104,23 @@ data class ItemSuggestion(val itemId: String, val value: Double, val reasons: Li
 /** Up to `limit` free items, best first; [betterButTaken]: a higher-valued item another slot holds, or null. */
 data class ItemAdvice(val suggested: List<ItemSuggestion>, val betterButTaken: ItemSuggestion?)
 
-/** [replaceIndex]: the move slot (0..3) to overwrite, or null when there is a free slot or it is already on the slot. */
-data class MoveSuggestion(val moveId: String, val value: Double, val reasons: List<Reason>, val replaceIndex: Int? = null)
+/** What a piece of a move's score is: same-type attack, ability boost, usage share, coverage, or a job (the status table). */
+enum class ScoreKind { STAB, ABILITY, USAGE, COVERAGE, ROLE }
+
+/** The points one piece added to a move's score, with a short label ("STAB", "Mega Launcher ×1.5", "On 62% of sets"). */
+data class ScorePart(val kind: ScoreKind, val points: Double, val label: String)
+
+/**
+ * [replaceIndex]: the move slot (0..3) to overwrite, or null when there is a free slot or it is already on the slot. [gain]: what
+ * a swap of a filled place gains ([BuildAdvisor.swapGain]); null for a fill. [parts]: the pieces of its score.
+ */
+data class MoveSuggestion(
+    val moveId: String, val value: Double, val reasons: List<Reason>, val replaceIndex: Int? = null,
+    val gain: Double? = null, val parts: List<ScorePart> = emptyList(),
+)
+
+/** The 3 best moves for move place [place] other than [current] and the moves in the other places, best gain first. */
+data class PlaceOptions(val place: Int, val current: String?, val options: List<MoveSuggestion>)
 
 data class SpeedTarget(val threatId: String, val threatSpeed: Int, val mySpeed: Int, val spNeeded: Int)
 
@@ -118,6 +133,9 @@ data class BuildAdvice(
     val speedTarget: SpeedTarget?,
     val items: ItemAdvice,
     val sources: List<String> = emptyList(), // where the numbers behind the advice come from, e.g. "Threats: Smogon · Reg M-C · Nov 2026"
+    val options: List<PlaceOptions> = emptyList(), // top 3 per move place 0..3
+    val fullProposal: Boolean = false, // the set had at most 1 move: the whole proposal went in around the kept places
+    val usage: SlotUsage? = null, // the usage the advice read (null on the fixed scorer): the footer names it even before the popular set loads
 )
 
 enum class CheckKind(val label: String) {
@@ -190,6 +208,8 @@ interface TeamBrain {
     fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int = 3): ItemAdvice
     /** [keep]: move places (0-3) the user locked; tips never change them. */
     fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice
+    /** "Rebuild from scratch": the whole proposal (fixed scorer, no usage) placed around [keep], with no gain filter and no cap. */
+    fun rebuildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice = buildFor(slots, slot, keep)
     /** What players run on [slot]'s Pokémon (its battle form's row first) next to its set; null with no usage. */
     fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? = null
     fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit = {}): WeaknessDetail

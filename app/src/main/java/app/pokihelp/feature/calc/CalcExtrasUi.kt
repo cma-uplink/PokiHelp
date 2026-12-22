@@ -64,7 +64,6 @@ import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.feature.meta.BestSourceLine
-import app.pokihelp.feature.speed.usageTag
 import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.core.designsystem.components.SheetAction
@@ -78,9 +77,9 @@ import java.util.Locale
 val DAMAGE_HELP = HelpTopic(
     "Damage calc",
     listOf(
-        "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP.",
-        "\"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
-        "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line.",
+        "Pick an attacker, its move and a defender. The card on top shows the damage as a share of the defender's HP. Scroll and a short version stays pinned; tap it to see it in full.",
+        "Attacker and Defender switch the panel under them; tap the chosen one again to change the Pokémon. \"Meta set\" fills the most common real build. The Showdown button pastes a set in or copies one out.",
+        "Open Field for weather, screens and ally effects. Every boost the calc used is listed on the Applied line. Stat tiers, Counters and the prep tools are under Pro tools.",
     ),
     "Garchomp's Earthquake into Incineroar: the top card shows the damage range, the KO odds and who moves first.",
 )
@@ -89,8 +88,8 @@ val REVERSE_HELP = HelpTopic(
     "Reverse calc",
     listOf(
         "Turns the calc around: it finds the fewest Stat Points that meet a goal.",
-        "Pick a question. The answer lists a nature and the SP for each stat, with the final stats.",
-        "Tap Use to put that build into the calc. If no build works, it says how close you can get.",
+        "Pick Survive or KO, then 1 hit or 2 hits. The card on top asks the full question and lists a nature and the SP for each stat, with the final stats.",
+        "Tap Use to put that build into the calc. A second build with a nature that boosts the stat can follow it. If no build works, it says how close you can get.",
     ),
     "Pick \"survive 2 hits of Earthquake\": the table shows a nature and the fewest HP and Def SP that do it.",
 )
@@ -147,7 +146,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
             style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = reason == null,
             spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.source}" } ?: ""),
         )
-        PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true })
+        PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true }, boxed = false)
     }
     if (menu) ActionSheet(
         "Showdown set",
@@ -276,11 +275,14 @@ internal fun SpreadCard(
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
-        // The Pokémon not picked yet share one wrapping row of buttons.
+        // The Pokémon not picked yet share one row of equal-width buttons; a lone one keeps its own width.
         val missing = roles.filter { r -> lines.none { it.role == label(r) } }
-        if (missing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (missing.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             missing.forEach { role ->
-                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally")
+                PixelButton(
+                    if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, if (missing.size > 1) Modifier.weight(1f) else Modifier,
+                    style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally",
+                )
             }
         }
     }
@@ -319,25 +321,9 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean = false): String =
     if (trickRoom) "Trick Room: moves before ${Math.round(m.outspedBy.size * 100.0 / m.total)}% of the top ${m.total}"
     else "Outspeeds ${Math.round(m.share * 100)}% of the top ${m.total}"
 
-@Composable
-internal fun MetaSpeedRow(state: CalcUiState) {
-    val m = state.metaSpeed ?: return
-    var open by rememberSaveable { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Show the list") { open = true },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PixelIcon(PixelIcons.meta, null)
-        // The source in a word (usageTag); the sheet behind the tap has the full source line, credit and link.
-        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed" + usageTag(state.usage)?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        PixelIcon(PixelIcons.chevronRight, null)
-    }
-    if (open) MetaSpeedSheet(state, m) { open = false }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
+internal fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {

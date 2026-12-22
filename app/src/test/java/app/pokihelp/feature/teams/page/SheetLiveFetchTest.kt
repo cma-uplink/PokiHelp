@@ -105,7 +105,7 @@ class SheetLiveFetchTest {
         val r = repo(); r.refreshLive(true); fetched.clear()
         online = false
         sheetSetLoader(r, app)(true, listOf("garchomp")); settle() // no throw
-        assertEquals("Smogon, Nov 2026", mostUsedFor(TeamSlot("garchomp"), r.liveNow(true), smogon, true, data)!!.second)
+        assertEquals("Smogon · Reg M-D · Nov 2026", mostUsedFor(TeamSlot("garchomp"), r.liveNow(true), smogon, true, data)!!.second)
     }
 
     @Test fun aClosedSheetStopsWaiting() = runBlocking {

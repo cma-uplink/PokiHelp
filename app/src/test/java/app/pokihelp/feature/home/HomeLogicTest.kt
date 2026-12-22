@@ -11,7 +11,14 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.core.data.meta.Mover
+import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.liveSourceLines
+import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.ranked.goalProgress
 import app.pokihelp.core.data.pro.MatchRecord
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.domain.brain.BrainContext
@@ -211,5 +218,53 @@ class HomeLogicTest {
     @Test fun everyOldHomeDestinationIsStillReachable() {
         val now = HOME_TOOLS.map { it.route } + searchTools().map { it.route }
         for (old in listOf(Routes.REGULATION, Routes.CALC, Routes.SPEED, Routes.TEAMS, Routes.PRO, Routes.TYPE_CHART, Routes.drills())) assertTrue(old, old in now)
+    }
+
+    @Test fun liveGlanceKnowsItsTopAndDate() {
+        val g = teamGlance(team("garchomp"), data, true, brain, listOf("garchomp", "incineroar"), label = BATTLE_DATA_NAME, updated = "2026-12-22")
+        assertEquals(2, g.top); assertEquals("22 Dec 2026", g.liveDate); assertEquals(GlanceSourceKind.LIVE, glanceSourceKind(g))
+    }
+    @Test fun glanceNamesWhereItsThreatsComeFrom() {
+        assertEquals(GlanceSourceKind.SMOGON, glanceSourceKind(teamGlance(team("garchomp"), data, true, brain, listOf("garchomp"), label = "Smogon")))
+        assertEquals(GlanceSourceKind.SAMPLE, glanceSourceKind(teamGlance(team("garchomp"), data, true, brain, listOf("garchomp"))))
+        assertNull(glanceSourceKind(teamGlance(team("garchomp"), data, true, brain, emptyList()))) // nothing checked, nothing to name
+    }
+    @Test fun liveGlanceLineNamesTopFormatAndDate() {
+        val credit = sourceLabel(live = true, updated = "22 Dec 2026")
+        assertEquals("Top 6 \u00b7 Doubles \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, "Doubles"))!!.detail)
+        assertEquals("Top 6 \u00b7 Singles \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, "Singles"))!!.detail)
+        assertEquals("Top 6 \u00b7 updated 22 Dec 2026", liveSourceLines(credit, glanceFormatPrefix(6, null))!!.detail)
+    }
+    @Test fun theWinnerNamesItsOwnSource() {
+        val tours = MetaFixtures.tournamentFile(tournaments = listOf(MetaFixtures.tournament("t", 64, teams = listOf(MetaFixtures.team(1, "garchomp")))))
+        for (m in listOf(metaNow(data, usage, tours, true)!!, metaNow(data, null, tours, true)!!)) {
+            assertEquals(tours.source, m.winnerSource); assertEquals(tours.sourceUrl, m.winnerUrl)
+        }
+        assertNull(metaNow(data, usage, null, true)!!.winnerSource) // no winner, no winner source
+    }
+    @Test fun ladderRowsShowRankPlacesOrUsage() {
+        val mon = MetaFixtures.mon("garchomp", 1, 0.30, 0.28)
+        assertEquals(LadderValue.Rank(1), ladderValue(UsageRow(mon, chomp, "Garchomp", null, rankOnly = true)))
+        val up = MoverRow(mon, Mover.RISING, 6.0, places = true)
+        assertEquals(LadderValue.Places(up), ladderValue(UsageRow(mon, chomp, "Garchomp", up, rankOnly = true)))
+        val smogon = metaNow(data, usage, null, true)!!.rows.first() // Incineroar, 25% now, down from 35%
+        assertEquals(LadderValue.Usage("25.0%", smogon.mover), ladderValue(smogon))
+    }
+    @Test fun seasonGoalSplitsLabelAndValue() {
+        assertEquals("Wins" to "1 of 20", seasonGoalParts("Wins 1 of 20"))
+        assertEquals("Matches" to "2 of 4", seasonGoalParts("Matches 2 of 4"))
+        assertEquals("Rating" to "not logged of 1,800", seasonGoalParts("Rating not logged of 1,800"))
+        assertEquals("Rank" to "Master Ball", seasonGoalParts("Rank Master Ball"))
+        assertEquals("Win rate" to "55.0% of 60% (needs 10 matches, 4 played)", seasonGoalParts("Win rate 55.0% of 60% (needs 10 matches, 4 played)"))
+        assertEquals("Something" to "", seasonGoalParts("Something"))
+    }
+    @Test fun seasonGoalSplitLosesNoWords() {
+        // Every goal kind as goalProgress writes it: label + " " + value is the sentence TalkBack keeps hearing.
+        val played = listOf(match("2026-12-02", MatchResult.WIN), match("2026-12-03", MatchResult.LOSS))
+        for (kind in GoalKind.entries) {
+            val text = goalProgress(Goal("g", kind, 10, label = "Master Ball"), season, played).text
+            val (label, value) = seasonGoalParts(text)
+            assertEquals(text, "$label $value"); assertTrue(text, value.isNotEmpty())
+        }
     }
 }
