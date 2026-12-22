@@ -1,0 +1,108 @@
+package app.pokihelp.feature.calc
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.PixelShapes
+import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import app.pokihelp.core.designsystem.components.breakAfterHyphen
+import app.pokihelp.core.designsystem.components.realName
+import app.pokihelp.core.designsystem.pokiColors
+import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.domain.displayName
+
+/** What a screen reader hears for a side tile: the side, name, item and nature (the visual line under the name is gone, C9). */
+internal fun sideTileSpoken(side: CalcSide, name: String, item: String, nature: String, selected: Boolean): String =
+    "${if (side == CalcSide.ATTACKER) "Attacker" else "Defender"}, $name, $item, $nature" + if (selected) ", selected" else ""
+
+/** 40dp sprite on a normal tile, 32dp when the tile is under 150dp wide. */
+internal fun sideSpriteDp(tileWidthDp: Float): Float = if (tileWidthDp >= 150f) 40f else 32f
+
+/**
+ * Attacker tile, swap, defender tile (frames 21, 22). The selected tile shows the side whose panel is open; tapping it again
+ * changes that Pokémon. The row takes its tallest tile's height, so the two always match.
+ */
+@Composable
+internal fun SideSwitch(
+    state: CalcUiState, selected: CalcSide, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit, onSwap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Measured out here: the sprite size needs the tile width, and a BoxWithConstraints inside an intrinsic-height Row would crash.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val tileWidth = (maxWidth - 48.dp - 4.dp) / 2
+        val sprite = sideSpriteDp(tileWidth.value).dp
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            SideTile(CalcSide.ATTACKER, state, selected == CalcSide.ATTACKER, sprite, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
+            PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onSwap, enabled = state.canSwap, boxed = false)
+            SideTile(CalcSide.DEFENDER, state, selected == CalcSide.DEFENDER, sprite, onSelect, onChangePokemon, Modifier.weight(1f).fillMaxHeight())
+        }
+    }
+}
+
+@Composable
+private fun SideTile(
+    side: CalcSide, state: CalcUiState, selected: Boolean, sprite: Dp, onSelect: (CalcSide) -> Unit, onChangePokemon: (CalcSide) -> Unit,
+    modifier: Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    val attacker = side == CalcSide.ATTACKER
+    val view = if (attacker) state.attacker else state.defender
+    val s = if (attacker) state.inputs.attacker else state.inputs.defender
+    val name = displayName(view.species)
+    val spoken = sideTileSpoken(side, name, view.itemName, s.nature.displayName, selected)
+    val who = if (attacker) "attacker" else "defender"
+    val label = if (selected) "Change Pokémon" else "Show the $who panel"
+    val tap = { if (selected) onChangePokemon(side) else onSelect(side) }
+    // The Pro rows are denser: the tile follows the density's row minimum there, else the design's 60dp.
+    val dense = LocalDenseTokens.current.rowMin
+    val minHeight = if (dense < 48.dp) dense else 60.dp
+    PixelSurface(
+        modifier.heightIn(min = minHeight).semantics { this.selected = selected; onClick(label) { tap(); true } },
+        shape = PixelShapes.c6, color = if (selected) MaterialTheme.pokiColors.raisedFill else c.background,
+        border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = Role.Tab,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp).clearAndSetSemantics { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SpriteSlot(
+                view.species.spriteId, view.species.types.first(), sprite, shiny = shownShiny(side, s), contentDescription = null,
+            )
+            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                Text(if (attacker) "ATTACKER" else "DEFENDER", style = MaterialTheme.pokiType.eyebrow, color = c.onSurfaceVariant, softWrap = false)
+                Text(breakAfterHyphen(name), Modifier.realName(name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+            }
+            if (selected) PixelIcon(PixelIcons.chevronDown, null)
+        }
+        // The gold bar marks the open side, inside the bottom border.
+        if (selected) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 1.dp, vertical = 1.dp).height(5.dp).background(c.primaryContainer))
+    }
+}
