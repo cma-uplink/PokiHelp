@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -140,7 +141,7 @@ fun PixelNavigationRail(items: List<PixelNavItem>, selected: Int, onSelect: (Int
     val density = LocalDensity.current
     val labels = labelSizes(items)
     val labelWidth = with(density) { labels.maxOf { it.width }.toDp() }
-    BoxWithConstraints(
+    Box(
         modifier.fillMaxHeight()
             // The rail starts below the status bar so its icons stay on the page background; it still runs under the nav bar.
             .windowInsetsPadding(SafeBarsInsets.only(WindowInsetsSides.Top))
