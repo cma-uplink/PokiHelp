@@ -2,7 +2,12 @@ package app.pokihelp.feature.search
 
 import app.pokihelp.RealData
 import app.pokihelp.core.domain.search
+import app.pokihelp.core.domain.QueryFilter
+import app.pokihelp.feature.dex.SEARCH_HINT
+import app.pokihelp.feature.dex.SEARCH_TIPS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchLogicTest {
@@ -16,4 +21,9 @@ class SearchLogicTest {
     }
     @Test fun groupHeaderSpeaksLabelAndCount() = assertEquals("Pokémon, 20 of 64", groupSpoken("Pokémon", "20 of 64"))
     @Test fun hintsGoLongestFirstAndEndOnSearch() { assertEquals("Search", SEARCH_HINTS.last()); assertEquals(SEARCH_HINTS.sortedByDescending { it.length }, SEARCH_HINTS) }
+    @Test fun tipsAreTheHintsWords() = assertEquals("Try: type:fire speed>100 move:protect ability:intimidate", SEARCH_HINT)
+    @Test fun everyTipIsAKnownFilter() = SEARCH_TIPS.forEach { tip ->
+        val r = search(tip, RealData.data)
+        assertFalse(tip, r.incomplete); assertTrue(tip, r.filters.isNotEmpty()); assertTrue(tip, r.filters.none { it is QueryFilter.Unknown }); assertFalse(tip, r.isEmpty)
+    }
 }
