@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -126,7 +127,9 @@ fun PixelNavigationBar(items: List<PixelNavItem>, selected: Int, onSelect: (Int)
         val labels = sizes[step]
         val labelStyle = styles[step]
         val widths = with(density) { navColumnWidths(constraints.maxWidth.toFloat(), labels.map { it.width.toFloat() }, MIN_TOUCH.toPx()) }
-        Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT).padding(top = KEY_TOP).selectableGroup()) {
+        // IntrinsicSize.Min caps the row at its tallest key: the bottom-bar slot's max height is the whole screen, and the keys'
+        // fillMaxHeight would otherwise take all of it and leave the content no room.
+        Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT).height(IntrinsicSize.Min).padding(top = KEY_TOP).selectableGroup()) {
             items.forEachIndexed { i, item ->
                 NavKey(item, i == selected, { onSelect(i) }, Modifier.width(with(density) { widths[i].toDp() }).fillMaxHeight(), labelStyle)
             }

@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.components
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class NavColumnWidthsTest {
     private fun assertWidths(expected: List<Float>, actual: List<Float>) {
@@ -31,4 +32,12 @@ class NavColumnWidthsTest {
 
     @Test fun fallsBackToEqualWhenNothingFits() =
         assertWidths(List(5) { 50f }, navColumnWidths(250f, listOf(80f, 80f, 80f, 80f, 80f), 48f))
+
+    /** The bottom-bar slot's max height is the whole screen: keys that fill the height need a row capped at its content,
+     *  or the bar takes the screen and the page above it gets no room (phase 1 regression, caught on the emulator). */
+    @Test fun barKeysThatFillTheHeightSitInARowCappedAtItsContent() {
+        val src = File("src/main/java/app/pokihelp/core/designsystem/components/PixelNavigationBar.kt").also { assertTrue(it.exists()) }.readText()
+        val bar = src.substringAfter("fun PixelNavigationBar(").substringBefore("fun PixelNavigationRail(")
+        if (".fillMaxHeight()" in bar) assertTrue("bar row needs height(IntrinsicSize.Min)", "height(IntrinsicSize.Min)" in bar)
+    }
 }

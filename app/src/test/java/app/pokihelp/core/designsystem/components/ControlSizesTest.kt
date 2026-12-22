@@ -36,4 +36,12 @@ class ControlSizesTest {
         assertEquals(16.dp, buttonIconSize(AppIcons.get(IconMeaning.Add, false)))
         assertEquals(16.dp, buttonIconSize(PixelIcons.plus))
     }
+
+    /** In a scrolling page the height is unbounded and fillMaxHeight does nothing, so side-by-side segments must take the
+     *  48dp minimum themselves, or the selected chip shrinks to a thin bar over its label (phase 1 regression, seen on the emulator). */
+    @Test fun sideBySideSegmentsTakeTheTouchMinimumThemselves() {
+        val src = File("src/main/java/app/pokihelp/core/designsystem/components/SegmentedControl.kt").also { assertTrue(it.exists()) }.readText()
+        val sideBySide = src.substringAfter("if (sideBySide) {").substringBefore("} else {")
+        assertTrue("each segment needs heightIn(min = TARGET)", Regex("""Segment\(i, label, Modifier\.weight\(1f\)[^,]*heightIn\(min = TARGET\)""").containsMatchIn(sideBySide))
+    }
 }
