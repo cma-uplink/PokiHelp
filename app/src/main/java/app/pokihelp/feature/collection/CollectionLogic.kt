@@ -20,7 +20,7 @@ fun addOwned(entries: List<OwnedEntry>, key: String, now: Long): List<OwnedEntry
 
 fun removeOwned(entries: List<OwnedEntry>, key: String): List<OwnedEntry> = entries.filterNot { it.speciesId == key }
 
-/** The shiny mark of the owned Pokémon [key]; a key that is not owned changes nothing. */
+/** The shiny mark of the owned PokÃ©mon [key]; a key that is not owned changes nothing. */
 fun setOwnedShiny(entries: List<OwnedEntry>, key: String, on: Boolean): List<OwnedEntry> =
     entries.map { if (it.speciesId == key) it.copy(shiny = on) else it }
 
@@ -33,7 +33,7 @@ fun buildName(build: OwnedBuild, index: Int): String = build.label.ifBlank { "Bu
 
 /**
  * Puts [build] under [key] (replacing a build with its id, else appended), marking [key] owned when it isn't. Locks belong to
- * a team, so the saved slot has none; a shiny build marks the Pokémon shiny (never clears it).
+ * a team, so the saved slot has none; a shiny build marks the PokÃ©mon shiny (never clears it).
  */
 fun upsertBuild(entries: List<OwnedEntry>, key: String, build: OwnedBuild, now: Long): List<OwnedEntry> {
     val b = build.copy(slot = build.slot.copy(speciesId = key, keep = emptySet()))
@@ -103,7 +103,7 @@ fun mergeOwned(existing: List<OwnedEntry>, restored: List<OwnedEntry>, newId: ()
     for (r in restored) {
         val i = out.indexOfFirst { it.speciesId == r.speciesId }
         if (i < 0) { out += r; pokemon++; builds += r.builds.size; continue }
-        var e = out[i]
+        var e = out[i].let { if (r.shiny && !it.shiny) it.copy(shiny = true) else it } // a restore never drops a shiny flag
         for (b in r.builds) {
             if (e.builds.any { it.slot == b.slot }) continue
             e = e.copy(builds = e.builds + if (e.builds.any { it.id == b.id }) b.copy(id = newId()) else b)

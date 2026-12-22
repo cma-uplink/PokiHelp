@@ -71,9 +71,11 @@ private fun spriteArt(store: SpriteStore, set: SpriteSet, id: String): SpriteArt
 
 /** Offline sprites only (spec 8.8): the saved gen5 file, else the saved HOME file (also when gen5 won't decode), else none. */
 fun loadSheetSprites(store: SpriteStore, ids: List<String>, shinyIds: Set<String> = emptySet()): Map<String, SpriteArt> = ids.distinct().mapNotNull { id ->
-    val (pixel, home) = sheetSpriteSets(id in shinyIds)
-    (spriteArt(store, pixel, id) ?: spriteArt(store, home, id))?.let { id to it }
+    sheetSpriteOrder(id in shinyIds).firstNotNullOfOrNull { spriteArt(store, it, id) }?.let { id to it }
 }.toMap()
+
+/** [sheetSpriteSets], then the plain sets for a shiny slot whose shiny pack isn't downloaded, so nothing goes blank. */
+internal fun sheetSpriteOrder(shiny: Boolean): List<SpriteSet> = sheetSpriteSets(shiny) + if (shiny) sheetSpriteSets(false) else emptyList()
 
 /** A shiny slot reads the shiny folders (gen5 first, then HOME); everyone else the plain ones. */
 internal fun sheetSpriteSets(shiny: Boolean): List<SpriteSet> = if (shiny) listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny) else listOf(SpriteSet.Gen5, SpriteSet.Home)

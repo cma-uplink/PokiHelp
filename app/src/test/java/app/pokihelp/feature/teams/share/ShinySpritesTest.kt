@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.sprites.SpriteSet
+import app.pokihelp.feature.export.sheetSpriteOrder
 import app.pokihelp.feature.export.sheetSpriteSets
 import app.pokihelp.feature.teams.teamListItems
 import org.junit.Assert.assertEquals
@@ -19,6 +20,18 @@ class ShinySpritesTest {
     @Test fun shareCardAsksForTheShinyFiles() {
         assertTrue(shareSpriteUrls("garchomp", true).all { "-shiny/" in it })
         assertTrue(shareSpriteUrls("garchomp", false).none { "shiny" in it })
+    }
+
+    @Test fun shinyCardFallsBackToPlainFiles() {
+        val t = shareSpriteTries("garchomp", true)
+        assertTrue("-shiny/" in t.first())
+        assertTrue(t.drop(t.size / 2).none { "shiny" in it })
+        assertEquals(shareSpriteUrls("garchomp", false), shareSpriteTries("garchomp", false))
+    }
+
+    @Test fun sheetFallsBackToPlainSets() {
+        assertEquals(listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny, SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(true))
+        assertEquals(listOf(SpriteSet.Gen5, SpriteSet.Home), sheetSpriteOrder(false))
     }
 
     @Test fun cardMembersCarryShiny() {

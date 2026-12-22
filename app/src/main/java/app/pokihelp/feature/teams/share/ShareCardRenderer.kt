@@ -113,6 +113,10 @@ private fun steppedBox(c: Canvas, p: Paint, r: CardRect, fill: Int, ink: Int, bo
 internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
     listOf(Sprites.gen5(spriteId, shiny)) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
 
+/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot. */
+internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
+    shareSpriteUrls(spriteId, shiny) + if (shiny) shareSpriteUrls(spriteId, false) else emptyList()
+
 private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
     suspend fun get(url: String): Bitmap? = try {
         val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).allowHardware(false).build()
@@ -122,10 +126,12 @@ private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolea
     } catch (e: Exception) {
         null
     }
-    val urls = shareSpriteUrls(spriteId, shiny)
-    val gen5 = urls.first()
-    if (!Sprites.isGen5Missing(gen5)) get(gen5)?.let { return Sprite(it, pixel = true) }
-    return urls.getOrNull(1)?.let { url -> get(url)?.let { Sprite(it, pixel = false) } }
+    for ((i, url) in shareSpriteTries(spriteId, shiny).withIndex()) {
+        val pixel = "/gen5" in url
+        if (pixel && Sprites.isGen5Missing(url)) continue
+        get(url)?.let { return Sprite(it, pixel) }
+    }
+    return null
 }
 
 /** Pixel sprites at the largest whole-number scale, unfiltered; HOME renders scaled to fit, smoothly; nothing -> the silhouette. */

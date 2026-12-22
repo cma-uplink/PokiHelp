@@ -39,6 +39,12 @@ class CollectionLogicTest {
         assertTrue(r.entries.single().builds.single().slot.shiny)
     }
 
+    @Test fun restoreNeverDropsAShinyFlag() {
+        val out = mergeOwned(listOf(OwnedEntry("garchomp")), listOf(OwnedEntry("garchomp", shiny = true)), ids()).entries.single()
+        assertTrue(out.shiny)
+        assertTrue(mergeOwned(listOf(OwnedEntry("garchomp", shiny = true)), listOf(OwnedEntry("garchomp")), ids()).entries.single().shiny)
+    }
+
     @Test fun orderIsOldestFirstThenId() {
         val e = listOf(OwnedEntry("b", addedAt = 2), OwnedEntry("c", addedAt = 1), OwnedEntry("a", addedAt = 2))
         assertEquals(listOf("c", "a", "b"), sortedEntries(e).map { it.speciesId })

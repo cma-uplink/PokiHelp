@@ -76,7 +76,7 @@ fun PokemonListRow(
     note: (@Composable () -> Unit)? = null, // a line under the types, spoken with the row ("Not in Champions yet")
     trailingIcon: ImageVector? = null, // a glyph before [trailingValue] when the value is a status word ("Hidden")
     size: RowSize = RowSize.Row,
-    shiny: Boolean = false, // own Pokémon only: the shiny sprite, and ", shiny" after the name in the spoken row
+    shiny: Boolean = false, // own PokÃ©mon only: the shiny sprite, and ", shiny" after the name in the spoken row
 ) {
     val t = MaterialTheme.pokiType
     val measurer = rememberTextMeasurer()
