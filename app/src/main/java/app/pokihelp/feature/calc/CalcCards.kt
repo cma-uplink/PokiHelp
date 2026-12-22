@@ -141,7 +141,7 @@ internal fun DefenderCard(state: CalcUiState, actions: CalcActions, onPickSpecie
 @Composable
 internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled, container = MaterialTheme.colorScheme.tertiaryContainer)
+        PixelIconButton(PixelIcons.swap, "Swap attacker and defender", onClick, enabled = enabled)
     }
 }
 

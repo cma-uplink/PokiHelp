@@ -76,7 +76,7 @@ internal fun TopAppBarSamples() = Column(verticalArrangement = Arrangement.space
     PixelTopAppBar("Home", actions = {
         PixelIconButton(PixelIcons.search, "Search", {})
         Spacer(Modifier.width(10.dp))
-        SegmentedControl(listOf("2v2", "1v1"), 0, {}, Modifier.width(116.dp), showCheck = false, contentDescriptions = listOf("Doubles", "Singles"))
+        SegmentedControl(listOf("2v2", "1v1"), 0, {}, Modifier.width(116.dp), contentDescriptions = listOf("Doubles", "Singles"))
     })
     PixelTopAppBar("Settings", navigationIcon = { PixelIconButton(PixelIcons.back, "Back", {}) })
 }

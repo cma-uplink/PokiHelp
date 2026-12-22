@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
 import app.pokihelp.core.data.Species
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.HpBarColors
@@ -470,7 +471,7 @@ private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (In
                     }
                     focused = it.isFocused
                 }
-                .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
+                .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
             textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),

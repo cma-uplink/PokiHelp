@@ -3,6 +3,7 @@ package app.pokihelp.core.designsystem.components
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.runtime.remember
@@ -42,7 +43,6 @@ import app.pokihelp.core.designsystem.selectFeedback
 
 private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 2.dp
-private val CHECK_ICON = 16.dp // PixelIcon default size
 private val CHECK_GAP = 4.dp // spacedBy gap between check and label
 private val SEGMENT_SLACK = 8.dp // breathing room around a label inside its segment
 
@@ -80,7 +80,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 
 /**
  * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. The selected block has a 1dp ink outline and [showCheck] adds a check icon, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
+ * target. The selected block has a 2dp ink (light) or gold (dark) edge, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -91,7 +91,6 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     selectedContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     selectedContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    showCheck: Boolean = true,
     contentDescriptions: List<String>? = null,
     /** False keeps segments side by side at any width (labels may ellipsize; the full label stays in each segment's semantics). For fixed-height bars. */
     allowStack: Boolean = true,
@@ -102,10 +101,9 @@ fun SegmentedControl(
     val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current
-    // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
-    val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
-        val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
-        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o, st.forLabel(o), maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
+    // Per style, each label as drawn.
+    val widthsPerStyle = remember(options, styles, measurer) {
+        styles.map { st -> options.map { o -> measurer.measure(o, st.forLabel(o), maxLines = 1).size.width.toFloat() } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
@@ -115,17 +113,16 @@ fun SegmentedControl(
         val sideBySide = fitIndex >= 0
         val labelStyle = styles[if (sideBySide) fitIndex else 0]
         val trackChrome = Modifier.pixelSurface(
-            shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = Color.Transparent,
+            shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, borderColor = c.outline, shadowColor = Color.Transparent,
             shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
         )
         @Composable
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
             Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedBorderColor(), shape = PixelShapes.c2))
                 Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
-                    if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
                     PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
@@ -157,9 +154,9 @@ fun SegmentedControl(
 
 @Composable
 internal fun SegmentedSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-    SegmentedControl(listOf("Base", "Mega", "Mega Z"), 0, {}, Modifier.fillMaxWidth(), showCheck = false)
+    SegmentedControl(listOf("Base", "Mega", "Mega Z"), 0, {}, Modifier.fillMaxWidth())
     SegmentedControl(listOf("Base", "Mega", "Mega Z"), 1, {}, Modifier.fillMaxWidth())
-    SegmentedControl(listOf("2v2", "1v1"), 0, {}, Modifier.width(120.dp), showCheck = false, contentDescriptions = listOf("Doubles", "Singles"))
+    SegmentedControl(listOf("2v2", "1v1"), 0, {}, Modifier.width(120.dp), contentDescriptions = listOf("Doubles", "Singles"))
 }
 
 @Preview(showBackground = true) @Composable private fun SegLight() = PokiHelpTheme(darkTheme = false) { Surface { SegmentedSamples() } }

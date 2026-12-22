@@ -121,7 +121,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
             // A compact segmented row (density pass; was six 48dp boxes); it splits into rows on its own when the width is short.
             SegmentedControl(
                 Stat.entries.map { it.short }, state.inputs.spStat.ordinal, { actions.onSpStat(Stat.entries[it]) }, Modifier.fillMaxWidth(),
-                showCheck = false, contentDescriptions = Stat.entries.map(::statName),
+                contentDescriptions = Stat.entries.map(::statName),
             )
             SpSlider("SP", state.inputs.sp[state.inputs.spStat], actions::onSp, max = state.maxSpPerStat)
             if (state.inputs.spStat == Stat.HP) {
@@ -129,7 +129,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions) {
             } else {
                 SegmentedControl(
                     listOf("−10%", "Neutral", "+10%"), natureMod(state.inputs.plus, state.inputs.minus, state.inputs.spStat) + 1,
-                    { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(), showCheck = false,
+                    { actions.onNatureMod(it - 1) }, Modifier.fillMaxWidth(),
                 )
             }
             Text(spCaption(state.spLeft, state.maxSpTotal, state.nature), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -191,7 +191,7 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
         SourceLine(usage.label, usage.source, usage.url)
         HonestyNote(listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.").joinToString(" "))
         if (e == null) return@Column
-        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth(), showCheck = false)
+        SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth())
         if (source == 1) {
             TournamentUse(usage.tour, name)
             return@Column

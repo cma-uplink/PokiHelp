@@ -151,7 +151,7 @@ internal fun PokemonSheetContent(
             val filled = remember(slot, used, others) { filledFromMostUsed(slot, used.first, others) }
             PixelButton(
                 "Fill from most used", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
-                shorter = listOf("Fill most used"), spokenText = "Fill the empty parts from most used",
+                disabledReason = "Nothing left to fill", shorter = listOf("Fill most used"), spokenText = "Fill the empty parts from most used",
             )
             Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

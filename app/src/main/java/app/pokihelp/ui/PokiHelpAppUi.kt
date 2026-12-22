@@ -841,7 +841,7 @@ private fun MainTopBar(
             actions = {
                 if (showAll) {
                     if (showSearch) {
-                        PixelIconButton(PixelIcons.search, "Search", onSearch, container = c.surfaceContainerHigh)
+                        PixelIconButton(PixelIcons.search, "Search", onSearch)
                         Spacer(Modifier.width(gap))
                     }
                     FormatToggle(format, onFormat, Modifier.width(FORMAT_WIDTH))
@@ -888,7 +888,7 @@ private val FORMAT_WIDTH = TopBarGeometry.FORMAT.dp
 @Composable
 private fun FormatToggle(format: BattleFormat, onFormat: (BattleFormat) -> Unit, modifier: Modifier) = SegmentedControl(
     FORMAT_TOGGLE.map { it.first }, format.ordinal, { onFormat(BattleFormat.entries[it]) }, modifier,
-    showCheck = false, contentDescriptions = FORMAT_TOGGLE.map { it.second },
+    contentDescriptions = FORMAT_TOGGLE.map { it.second },
     allowStack = false, // stacking would make the top bar ~100dp tall at large font scale
 )
 

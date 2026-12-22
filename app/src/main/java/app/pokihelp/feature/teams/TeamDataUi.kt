@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.semantics.Role
@@ -77,7 +78,7 @@ internal fun PixelTextBox(
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
         textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {

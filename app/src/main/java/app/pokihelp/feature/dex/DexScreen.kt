@@ -245,7 +245,7 @@ fun DexContent(
         }
         if (!tight && f.tab == DexTab.POKEMON) SegmentedControl(
             SORTS.map { it.second }, SORTS.indexOfFirst { it.first == f.sort }, { onSort(SORTS[it].first) }, rowPad,
-            showCheck = false, contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
+            contentDescriptions = SORT_SPOKEN.map { "Sort by $it" },
         )
         // One compact chip bar: each chip opens a small picker; what it adds shows as a removable chip above.
         if (!tight && pokemonTab) LazyRow(contentPadding = PaddingValues(horizontal = pad), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

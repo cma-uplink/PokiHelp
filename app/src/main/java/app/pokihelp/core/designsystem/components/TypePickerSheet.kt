@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
@@ -130,7 +131,7 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
     val c = MaterialTheme.colorScheme
     val on = selected.isNotEmpty()
     PixelSurface(
-        modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else c.surfaceContainerLowest,
+        modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
     ) {
         Row(

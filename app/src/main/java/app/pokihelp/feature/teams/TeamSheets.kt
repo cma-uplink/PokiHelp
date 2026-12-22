@@ -280,7 +280,7 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Team name" }
-            .pixelSurface(shape = PixelShapes.c4, fill = c.surfaceContainerLowest, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {

@@ -429,7 +429,12 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
                     style = MaterialTheme.pokiType.body,
                 )
             }
-            PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready)
+            val reason = when {
+                s.game.myBrought.size != pickCount(s.doubles) -> "Pick your ${pickCount(s.doubles)}"
+                s.game.myLeads.size != leadCount(s.doubles) -> "Pick your ${leadCount(s.doubles)} leads"
+                else -> "Pick their lead"
+            }
+            PixelButton("Start battle", { vm.onMessageShown(); vm.onBattle() }, Modifier.fillMaxWidth(), enabled = ready, disabledReason = reason)
         }
     }
 }
