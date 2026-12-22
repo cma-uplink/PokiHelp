@@ -90,7 +90,7 @@ private fun SideTile(
         border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = Role.Tab,
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp).clearAndSetSemantics { contentDescription = spoken },
+            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 8.dp, end = 6.dp, bottom = if (selected) 5.dp else 0.dp).clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SpriteSlot(

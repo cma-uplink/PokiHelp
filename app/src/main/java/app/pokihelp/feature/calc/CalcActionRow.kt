@@ -1,7 +1,11 @@
 package app.pokihelp.feature.calc
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ColorScheme
@@ -34,7 +38,10 @@ internal fun compareLook(comparing: Boolean, scheme: ColorScheme, ext: PokiExten
     if (comparing) ButtonColors(ext.value, ext.cardFill, scheme.outline) else buttonColors(PixelButtonStyle.Secondary, true, scheme, ext)
 
 /** The actions that wear the gold fill: only Save, and only while the calc is not saved yet. */
-internal fun goldActions(comparing: Boolean, saved: Boolean): Set<String> = if (!saved) setOf("Save") else emptySet()
+internal fun goldActions(comparing: Boolean, saved: Boolean): Set<String> = buildSet {
+    if (!saved) add("Save")
+    if (comparing) remove("Compare") // on it is the teal tile, off the secondary one: Compare is never gold
+}
 
 /** Compare, Save and Share on one row; at most one of them is ever gold. */
 @Composable
@@ -44,10 +51,10 @@ internal fun CalcActionRow(state: CalcUiState, actions: CalcActions, saved: List
     val label = "Compare"
     val look = compareLook(comparing, MaterialTheme.colorScheme, MaterialTheme.pokiColors)
     val icon = if (comparing) PixelIcons.check else PixelIcons.compare
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         // The Compare tile is built like PixelButton's: same shape, tile height and label rules, but its own colours.
         PixelSurface(
-            Modifier.weight(1f).semantics { selected = comparing },
+            Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics { selected = comparing },
             shape = PixelShapes.c4, color = look.fill, contentColor = look.ink, border = look.border, shadow = 2.dp,
             onClick = actions::onCompare, tileHeight = LocalDenseTokens.current.buttonTile,
         ) {
@@ -62,7 +69,7 @@ internal fun CalcActionRow(state: CalcUiState, actions: CalcActions, saved: List
         // A lasting sign that this calc is saved: "Saved" with a filled star until an input changes.
         val gold = "Save" in goldActions(comparing, savedNow)
         PixelButton(
-            if (savedNow) "Saved" else "Save", actions::onSave, Modifier.weight(1f).semantics { selected = savedNow },
+            if (savedNow) "Saved" else "Save", actions::onSave, Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics { selected = savedNow },
             style = if (gold) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
             icon = if (savedNow) PixelIcons.starFilled else PixelIcons.star,
         )

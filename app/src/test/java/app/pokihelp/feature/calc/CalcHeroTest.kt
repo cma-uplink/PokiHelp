@@ -54,5 +54,12 @@ class CalcHeroTest {
         assertTrue(s.speedLine in pinnedVerdictSpoken(s))
     }
 
+    @Test fun pinnedBadgeGoesCompactWhenTight() {
+        assertTrue(pinnedBadgeCompact(304f, 1.3f))
+        assertTrue(pinnedBadgeCompact(304f, 1f))
+        assertFalse(pinnedBadgeCompact(355f, 1f))
+        assertTrue(pinnedBadgeCompact(355f, 1.3f))
+    }
+
     @Test fun compactPercentIsTheDesignsHeroSize() = assertEquals(28, PERCENT_COMPACT)
 }
