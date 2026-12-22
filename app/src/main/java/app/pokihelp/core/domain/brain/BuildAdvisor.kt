@@ -108,8 +108,7 @@ class BuildAdvisor(
 
     /**
      * Ability, nature and SP for exactly [moves] on [slot] (the set the user ends up with, not the raw proposal), by the slot's
-     * roles ([roleOf]; usage fills a short set). A slow member is a Trick Room member only when someone sets Trick Room: a
-     * teammate, or this slot.
+     * roles ([realRoles]). A slow member is a Trick Room member only when someone sets Trick Room: a teammate, or this slot.
      */
     fun completeBuild(slot: TeamSlot, moves: List<Move>, needs: TeamNeeds): Proposal {
         val species = data.speciesById.getValue(slot.speciesId!!)
@@ -117,7 +116,7 @@ class BuildAdvisor(
         val (ability, abilityReasons) = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot)
         val attacks = moves.filter { it.isAttack() }
         val usage = usageOf(slot)
-        val roles = roleOf(moves, form, usage, doubles)
+        val roles = realRoles(moves, form, usage)
         val trMember = trTeamBy(roles, needs) && form.baseStats.spe <= SLOW_BASE_SPEED
         val (nature, natureReasons) = chooseNature(form, moves, attacks, roles, trMember, needs, usage)
         val (sp, spReasons, target) = chooseSp(form, nature, attacks, roles, trMember, needs, usage)
@@ -127,6 +126,12 @@ class BuildAdvisor(
 
     /** A team that sets Trick Room: a teammate, or this slot ([roles] read from its moves). Slow teammates alone set nothing. */
     private fun trTeamBy(roles: Set<SlotRole>, needs: TeamNeeds) = needs.trSetter || SlotRole.TRICK_ROOM_SETTER in roles
+
+    /**
+     * [roleOf] read from the slot's own [moves]. Usage fills the set only when it has none: a short set that lacks Trick Room is
+     * no setter just because most players run it there.
+     */
+    private fun realRoles(moves: List<Move>, form: Species, usage: SlotUsage?) = roleOf(moves, form, usage.takeIf { moves.isEmpty() }, doubles)
 
     /** A team that plays under Trick Room: a teammate sets it, or two or more slow members with this one. */
     private fun trTeam(form: Species, needs: TeamNeeds) = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
@@ -148,7 +153,8 @@ class BuildAdvisor(
         val kept = slot.moves.mapNotNull { it?.let(data.movesById::get) }
         val needs = needs(others)
         val usage = usageOf(slot)
-        val trTeam = trTeamBy(roleOf(kept, form, usage, doubles), needs)
+        // Move value keeps propose's slow-team reading of Trick Room; the slot's own Trick Room counts too.
+        val trTeam = trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(kept, form, usage)
         val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept, usage = usage).drop(kept.size).map { it.move.id }
         val moves = slot.moves.toMutableList()
         places.zip(added).forEach { (i, id) -> moves[i] = id }
@@ -417,7 +423,7 @@ class BuildAdvisor(
      * Trick Room's −Speed natures, bulk for [BULKY_ROLES], then attackers. A Trick Room setter never takes +Speed.
      */
     fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Pair<Nature, List<Reason>> {
-        usageSpread(usage, roles, trMember)?.let { (i, spread) -> return spread.first to listOf(spreadReason(usage!!, i)) }
+        usageSpread(usage, roles, trMember, attacks)?.let { (spread, why) -> return spread.first to listOf(why) }
         val b = form.baseStats
         val phys = attacks.count(::usesAtk)
         val spec = attacks.count { it.category == "Special" }
@@ -470,7 +476,7 @@ class BuildAdvisor(
      * (0 for Trick Room and its setter), 32 in the main attack unless bulky, the rest to HP and the defences.
      */
     fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Triple<Stats, List<Reason>, SpeedTarget?> {
-        usageSpread(usage, roles, trMember)?.takeIf { it.second.first == nature }?.let { (i, spread) -> return Triple(spread.second, listOf(spreadReason(usage!!, i)), null) }
+        usageSpread(usage, roles, trMember, attacks)?.takeIf { it.first.first == nature }?.let { (spread, why) -> return Triple(spread.second, listOf(why), null) }
         val per = data.rules.maxSpPerStat
         val total = data.rules.maxSpTotal
         val b = form.baseStats
@@ -527,20 +533,31 @@ class BuildAdvisor(
     fun valueOnSlot(slot: TeamSlot, move: Move, needs: TeamNeeds): Double {
         val form = battleSpecies(data, slot) ?: return 0.0
         val usage = usageOf(slot)
-        val trTeam = trTeamBy(roleOf(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage, doubles), needs)
+        // As in fillMoves: propose's slow-team reading, plus the slot's own Trick Room.
+        val trTeam = trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usage).value
     }
 
     /**
-     * The first usage spread (index, spread) a build can take: never +Speed for a Trick Room setter or member, never −Speed
-     * unless [trMember]. A Trick Room member also skips spreads with Speed SP: they would undo Trick Room.
+     * The first usage spread a build can take, with its reason: never +Speed for a Trick Room setter or member, never −Speed
+     * unless [trMember]. A Trick Room member also skips spreads with Speed SP: they would undo Trick Room. A set that mainly
+     * uses one attack ([attacks], as [chooseSp] counts them) skips spreads that lower it, and unless bulky (0 attack SP by role)
+     * spreads with no SP in it: usage never overrides what the set really hits with.
      */
-    private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean): Pair<Int, Pair<Nature, Stats>>? {
+    private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean, attacks: List<Move>): Pair<Pair<Nature, Stats>, Reason>? {
+        if (usage == null) return null
         val tr = trMember || SlotRole.TRICK_ROOM_SETTER in roles
-        val i = usage?.spreads?.indexOfFirst { (n, sp) -> !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) } ?: -1
-        return if (i < 0) null else i to usage!!.spreads[i]
+        val bulky = roles.any { it in BULKY_ROLES }
+        val phys = attacks.count(::usesAtk)
+        val spec = attacks.count { it.category == "Special" }
+        val main = when { phys > spec -> Stat.ATK; spec > phys -> Stat.SPA; else -> null }
+        val i = usage.spreads.indexOfFirst { (n, sp) ->
+            !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) &&
+                (main == null || (n.minus != main && (bulky || sp[main] > 0)))
+        }
+        return if (i < 0) null else usage.spreads[i] to spreadReason(usage, i)
     }
 
     /** A usage spread's reason: its share of sets, or for the live ladder's nature + SP pairing, the app's guess. */

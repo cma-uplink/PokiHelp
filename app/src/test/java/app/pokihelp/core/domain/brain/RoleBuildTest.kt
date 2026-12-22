@@ -3,6 +3,7 @@ package app.pokihelp.core.domain.brain
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BrainFixtures.brain
 import app.pokihelp.core.domain.brain.BrainFixtures.data
 import app.pokihelp.core.domain.brain.BrainFixtures.mon
@@ -10,6 +11,7 @@ import app.pokihelp.core.domain.brain.BrainFixtures.six
 import app.pokihelp.core.domain.brain.BrainFixtures.usageBrain
 import app.pokihelp.feature.teams.slotWithSpecies
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,6 +32,34 @@ class RoleBuildTest {
     @Test fun attackerSpeedAlwaysNamesATarget() = brain().roster.filter { it.baseStats.atk >= 110 || it.baseStats.spa >= 110 }.take(25).forEach { s ->
         val a = brain().buildFor(six(slotWithSpecies(TeamSlot(), s)), 0)
         if (a.sp.spe > 0 && SlotRole.TRICK_ROOM_SETTER !in roleOf(a.moves.map { data.movesById.getValue(it.moveId) }, s, null, true)) assertTrue(s.id, a.spReasons.any { "outspeeds" in it.text })
+    }
+
+    private val all = setOf(0, 1, 2, 3)
+    private fun texts(a: BuildAdvice) = (a.natureReasons + a.spReasons).map { it.text }
+
+    @Test fun usageSpreadNeverFightsTheSetsAttacks() { // review I-1: Farigiraf's top spread is Calm (−Atk, 0 Atk SP)
+        val a = usageBrain().buildFor(six(mon("farigiraf", "earthquake", "doubleedge", "highhorsepower", "psychicfangs", ability = "armortail")), 0, keep = all)
+        assertNotEquals(Stat.ATK, a.nature.minus); assertTrue(a.sp.toString(), a.sp.atk > 0)
+        // The mirror and the 0-SP rule, on hand-built rows: the first spread fights the set, the second fits.
+        val modest = Nature.MODEST to Stats(4, 0, 0, 32, 0, 30); val jolly0 = Nature.JOLLY to Stats(4, 0, 0, 0, 30, 32)
+        val adamant = Nature.ADAMANT to Stats(4, 32, 0, 0, 0, 30); val timid = Nature.TIMID to Stats(4, 0, 0, 32, 0, 30)
+        fun row(vararg s: Pair<Nature, Stats>) = SlotUsage(emptyList(), emptyList(), emptyList(), emptyList(), s.toList(), live = false, source = "Test", pairingGuessed = false, spreadShares = s.map { 0.1 })
+        fun built(usage: SlotUsage, slot: TeamSlot): Pair<Nature, Stats> {
+            val adv = BuildAdvisor(data, true, brain().threats, usageFor = { usage })
+            val p = adv.completeBuild(slot, slot.moves.mapNotNull { it?.let(data.movesById::get) }, adv.needs(emptyList()))
+            return p.slot.nature to p.slot.sp
+        }
+        val chomp = mon("garchomp", "earthquake", "dragonclaw", "rockslide", "protect")
+        assertEquals(adamant, built(row(modest, adamant), chomp)) // −Atk on a physical set
+        assertEquals(adamant, built(row(jolly0, adamant), chomp)) // no Atk SP on a physical set
+        assertEquals(timid, built(row(adamant, timid), mon("gengar", "shadowball", "sludgebomb", "dazzlinggleam", "protect"))) // −SpA on a special set
+    }
+
+    @Test fun aShortSetWithoutTrickRoomIsNoSetter() { // review I-2: Trick Room is on 97% of Farigiraf sets, not on this one
+        val short = usageBrain().buildFor(six(mon("farigiraf", "psychic", "hypervoice", ability = "armortail")), 0, keep = all)
+        assertTrue(texts(short).toString(), texts(short).none { "Trick Room" in it }); assertNotEquals(Stat.SPE, short.nature.minus)
+        val setter = brain().buildFor(six(mon("farigiraf", "trickroom", "psychic", ability = "armortail")), 0, keep = all)
+        assertEquals(Stat.SPE, setter.nature.minus); assertTrue(texts(setter).contains("Trick Room: no Speed SP"))
     }
 
     @Test fun supportGetsBulkAndNoAttackSp() { // Amoonguss is not in the data: Sinistcha is the Rage Powder support
