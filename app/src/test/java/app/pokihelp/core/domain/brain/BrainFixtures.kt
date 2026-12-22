@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.parseUsageFile
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.core.domain.Nature
@@ -21,6 +22,16 @@ object BrainFixtures {
         synchronized(brains) { brains.getOrPut(Triple(doubles, owned, withMeta)) { DefaultTeamBrain(BrainContext(data, doubles, owned, if (withMeta) meta else emptyList())) } }
 
     fun fresh(doubles: Boolean = true, owned: List<OwnedEntry> = emptyList()) = DefaultTeamBrain(BrainContext(data, doubles, owned, meta))
+
+    private val usageBrains = HashMap<Boolean, DefaultTeamBrain>()
+
+    /** A cached brain that reads the bundled Smogon usage file (no live sets), with the sample meta teams. */
+    fun usageBrain(doubles: Boolean = true): DefaultTeamBrain = synchronized(usageBrains) {
+        usageBrains.getOrPut(doubles) {
+            val inputs = UsageInputs(parseUsageFile(File("src/main/assets/meta/usage.json").readText()), null, null)
+            DefaultTeamBrain(BrainContext(data, doubles, emptyList(), meta, usageFor = SlotUsageLookup(inputs, doubles, data)))
+        }
+    }
 
     /** A slot with slot-0 ability, Hardy, no SP unless given. */
     fun mon(id: String, vararg moves: String, item: String? = null, nature: Nature = Nature.HARDY, sp: Stats = Stats.ZERO, ability: String? = null) =

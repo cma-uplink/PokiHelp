@@ -304,7 +304,8 @@ class TeamBrainTest {
     @Test fun theBrainHasNoUsageInput() {
         // BrainContext is all a brain sees: the sample's usage numbers (ladderUsage, brought, winRate) cannot reach it.
         val fields = BrainContext::class.java.declaredFields.map { it.name.lowercase() }
-        assertTrue(fields.none { "usage" in it || "winrate" in it || "brought" in it })
+        assertTrue(fields.none { "winrate" in it || "brought" in it || "ladderusage" in it })
+        assertEquals(listOf("usagefor"), fields.filter { "usage" in it }) // the one usage input: SlotUsage from Battle Data or Smogon, never the sample's numbers
         val a = BrainFixtures.fresh()
         val c = BrainFixtures.fresh()
         assertEquals(a.score(sun), c.score(sun))

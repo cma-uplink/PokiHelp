@@ -53,8 +53,14 @@ data class Proposal(
     val speedTarget: SpeedTarget?,
 )
 
-/** Proposed builds (spec 5.6): greedy moves by utility, then ability, nature and Stat Points for the team's needs. */
-class BuildAdvisor(private val data: GameData, private val doubles: Boolean, private val threats: List<Member>, private val threatTag: String = "Sample") {
+/**
+ * Proposed builds (spec 5.6): greedy moves by utility, then ability, nature and Stat Points for the team's needs. [usageFor]:
+ * what players run on a species; a move players run scores higher.
+ */
+class BuildAdvisor(
+    private val data: GameData, private val doubles: Boolean, private val threats: List<Member>, private val threatTag: String = "Sample",
+    val usageFor: (String) -> SlotUsage? = NoUsage,
+) {
     private val chart = data.typeChart
     private fun mult(type: String, defending: List<String>) = multiplier(chart, type, defending)
     private val typeIdx = ALL_TYPES.withIndex().associate { it.value to it.index }
@@ -72,6 +78,12 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     private fun Move.isAttack() = category != "Status" && id != FAKE_OUT && (power > 0 || id in VARIABLE_POWER)
 
+    /** What players run on [slot]: its battle form's own row (a Mega's), else its species' row; null with neither. */
+    internal fun usageOf(slot: TeamSlot): SlotUsage? {
+        val form = battleSpecies(data, slot)
+        return form?.let { usageFor(it.id) } ?: usageFor(slot.speciesId!!)
+    }
+
     /** Moves worth considering: learnable, in the data, never recharge moves or fixed-damage moves. */
     fun learnable(species: Species): List<Move> = species.learnset.mapNotNull(data.movesById::get).filter {
         it.id !in RECHARGE_MOVES && (it.category == "Status" || it.power > 0 || it.id in VARIABLE_POWER)
@@ -85,7 +97,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val firstAbility = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot).first
         val trTeam = trTeam(form, needs)
         // A Mega holder battles with the Mega's ability, not the one chooseAbility keeps on the slot.
-        val picks = pickMoves(form, battleAbility(slot.copy(ability = firstAbility), form), moves, needs, trTeam, current = slot.moves.filterNotNullTo(HashSet()))
+        val picks = pickMoves(form, battleAbility(slot.copy(ability = firstAbility), form), moves, needs, trTeam, current = slot.moves.filterNotNullTo(HashSet()), usage = usageOf(slot))
         return completeBuild(slot, picks.map { it.move }, needs).copy(picks = picks)
     }
 
@@ -126,7 +138,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val kept = slot.moves.mapNotNull { it?.let(data.movesById::get) }
         val needs = needs(others)
         val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
-        val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept).drop(kept.size).map { it.move.id }
+        val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept, usage = usageOf(slot)).drop(kept.size).map { it.move.id }
         val moves = slot.moves.toMutableList()
         places.zip(added).forEach { (i, id) -> moves[i] = id }
         return slot.copy(moves = moves)
@@ -134,31 +146,54 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     /**
      * Greedy: four picks, each re-scored against the picks so far; at least 2 attacks (1 for a support). [start]: moves already
-     * chosen. [current]: the move ids on the slot now (its own Trick Room is worth keeping).
+     * chosen. [current]: the move ids on the slot now (its own Trick Room is worth keeping). [usage]: what players run on it.
      */
-    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList(), current: Set<String> = emptySet()): List<Pick> {
+    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList(), current: Set<String> = emptySet(), usage: SlotUsage? = null): List<Pick> {
         val picks = ArrayList<Pick>(4)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
-        start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current) }
+        start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current, usage = usage) }
         repeat(4 - picks.size) {
             val support = (form.baseStats.atk < 90 && form.baseStats.spa < 90) || picks.any { it.move.id in REDIRECT_MOVES || it.move.id == "trickroom" }
             val mustAttack = (if (support) 1 else 2) - picks.count { it.move.isAttack() } >= 4 - picks.size
             val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) }
-                .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false, current) }.filter { it.value > 0 }
+                .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false, current, usage) }.filter { it.value > 0 }
                 .minWithOrNull(compareBy<Pick>({ -it.value }, { it.move.id })) ?: return picks
-            picks += utility(best.move, picks, form, ability, needs, trTeam, slower, current = current)
+            picks += utility(best.move, picks, form, ability, needs, trTeam, slower, current = current, usage = usage)
         }
         return picks
     }
 
-    /** A move's utility against [picks] (spec 5.6); status moves from the table, damaging ones from power and team fit. */
-    fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true, current: Set<String> = emptySet()): Pick {
+    /**
+     * A move's utility against [picks] (spec 5.6); status moves from the table, damaging ones from power and team fit. With
+     * [usage] listing the move, its share of sets adds [USAGE_WEIGHT] points; a status move the table doesn't list takes its
+     * whole value from that share. Without, this is the fixed scorer.
+     */
+    fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true, current: Set<String> = emptySet(), usage: SlotUsage? = null): Pick {
+        val share = usage?.moves?.firstOrNull { it.first.id == move.id }?.second
         val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam, current) else null
-        if (move.category == "Status" || move.id == FAKE_OUT) return table ?: Pick(move, 5.0, listOf(reason(move, "Support move")))
+        if (move.category == "Status" || move.id == FAKE_OUT) {
+            if (table == null) {
+                if (share == null) return Pick(move, 5.0, listOf(reason(move, "Support move")))
+                val points = UNLISTED_STATUS_FROM_USAGE * share
+                return Pick(move, points, listOf(usageReason(move, share, points)))
+            }
+            // A table value of 0 is a clash (Tailwind under Trick Room, setup with nothing to boost): usage never lifts it.
+            return if (table.value == 0.0) table else withUsage(table, share, explain)
+        }
         val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
-        return if (table != null && table.value > dmg.value) table else dmg
+        return withUsage(if (table != null && table.value > dmg.value) table else dmg, share, explain)
     }
+
+    /** [pick] plus [USAGE_WEIGHT] points per share of sets, or [pick] as it is when the usage doesn't list the move. */
+    private fun withUsage(pick: Pick, share: Double?, explain: Boolean): Pick {
+        if (share == null) return pick
+        val points = USAGE_WEIGHT * share
+        return Pick(pick.move, pick.value + points, if (explain) pick.reasons + usageReason(pick.move, share, points) else pick.reasons)
+    }
+
+    private fun usageReason(move: Move, share: Double, points: Double) =
+        Reason("usage:${move.id}", "On ${Math.round(share * 100)}% of sets", points, Tone.GOOD)
 
     private fun reason(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.GOOD)
 
@@ -439,7 +474,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
-        return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower).value
+        return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usageOf(slot)).value
     }
 
     /**
@@ -532,6 +567,14 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, kee
  * other moves. 10 blocks sideways swaps like Ice Beam for Dragon Pulse on Clawitzer (+3.1). Plan 2 owns the value.
  */
 const val SWAP_MIN_GAIN = 10.0
+/**
+ * A move on every set gains 120 (started at 40). Under about 105, Farigiraf's real set loses Helping Hand (62% of sets, table
+ * value 30) to Thunderbolt (29%, 64.5) and Trick Room (97%, 10 without a slow team) to Hyper Voice; at 120 the top sets of
+ * Incineroar, Rillaboom, Garchomp, Kingambit, Pelipper and Sneasler come out as players run them. A share near zero adds nothing.
+ */
+const val USAGE_WEIGHT = 120.0
+/** A status move the table doesn't list is worth 70 on every set (as much as the team's only Fake Out): Imprison on 15% of Farigiraf sets gets 10.5 instead of 5. */
+const val UNLISTED_STATUS_FROM_USAGE = 70.0
 /** The slot's own Trick Room: as much as a Doubles team's only setter (66); in Singles as much as healing itself (45). */
 const val OWN_TRICK_ROOM_DOUBLES = 66.0
 const val OWN_TRICK_ROOM_SINGLES = 45.0

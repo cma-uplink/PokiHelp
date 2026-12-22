@@ -34,7 +34,7 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
-    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short) }
+    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short, context.usageFor) }
     internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
