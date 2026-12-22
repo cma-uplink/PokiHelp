@@ -56,7 +56,7 @@ class RowPlacementTest {
         fun px(w: Float) = ceil(w).toInt()
         for (p in RealData.data.species.filter { it.status == "legal" }) {
             val shown = displayName(p)
-            val tr = trailingPx(0, px(AppFonts.jetBrains("${p.baseStats.total}", 14f, scale)), px(AppFonts.departure("BST", 13f, chrome)), stacked, 4)
+            val tr = trailingPx(0, px(AppFonts.jetBrains("${p.baseStats.total}", 14f, scale)), px(AppFonts.label("BST", chrome)), stacked, 4)
             val sizes = listOf(15f, 14f) // rowStyles: the card title, then 14sp SemiBold
             val m = RowMeasure(
                 full = sizes.map { px(AppFonts.inter(shown, it, scale)) },

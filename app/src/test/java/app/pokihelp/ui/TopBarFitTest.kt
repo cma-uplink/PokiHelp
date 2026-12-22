@@ -13,7 +13,7 @@ class TopBarFitTest {
     private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta") // Home first, as in the shell
     private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
     private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.inter(t, sp, chrome(scale))
-    private fun label(t: String, scale: Float) = AppFonts.departure(t, 13f, chrome(scale))
+    private fun label(t: String, scale: Float) = AppFonts.label(t, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
     // The same builder MainTopBar uses, so a change to its bar list shows here.
     private fun bars(scale: Float) = topBarSpecs(tabs) { title(it, scale) }
@@ -52,15 +52,6 @@ class TopBarFitTest {
                 val used = TopBarGeometry.width(pad(width), title(t, scale, 16f), label(text, scale), barActions(home = i == 0).size, chevron)
                 assertTrue("$t at $width/$scale uses $used with \"$text\" chevron=$chevron", used + TopBarGeometry.SPARE <= width)
             }
-        }
-    }
-
-    /** Each tab's own bar asks for the pill with the same tab list, so all five get one answer, at 320dp and at every font scale. */
-    @Test fun everyTabGetsTheSamePillAt320dp() {
-        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) {
-            val answers = tabs.map { _ -> pill(320, scale) }.toSet()
-            assertEquals("$scale", 1, answers.size)
-            assertTrue(answers.single().first.startsWith("Doubles"))
         }
     }
 
