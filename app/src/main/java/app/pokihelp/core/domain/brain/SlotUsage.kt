@@ -21,4 +21,6 @@ data class SlotUsage(
     val live: Boolean,
     val source: String,
     val pairingGuessed: Boolean,
+    /** Each of [spreads]' share of sets, same order; empty when unknown (a live paired guess has none). */
+    val spreadShares: List<Double> = emptyList(),
 )

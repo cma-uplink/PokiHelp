@@ -38,7 +38,8 @@ class UsageReasoningTest {
         for (doubles in listOf(true, false)) { val a = usageBrain(doubles).buildFor(six(giraf), 0)
             assertTrue("doubles=$doubles ${a.changes}", a.changes.none { it.replaceIndex == 0 || it.replaceIndex == 1 })
             val final = useAll(giraf.moves, a.changes); assertTrue("trickroom" in final && "imprison" in final)
-            assertEquals("doubles=$doubles", Stat.SPE, a.nature.minus)
+            // Spec: bulky or −Speed. In Doubles the Smogon top spread comes first (Calm, +Sp. Def); Singles has no row: Trick Room's −Speed.
+            if (doubles) assertEquals(Stat.SPD, a.nature.plus) else assertEquals("doubles=$doubles", Stat.SPE, a.nature.minus)
             assertNotEquals(Stat.SPE, a.nature.plus)
             assertEquals(0, a.sp.spe)
             assertTrue(allText(a).none { "outspeed" in it.lowercase() }) }

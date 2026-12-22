@@ -95,8 +95,11 @@ data class BestTeam(
     val evaluated: Int,          // teams scored, for the progress line
 )
 
-/** [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. */
-data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null)
+/**
+ * [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. [usage]: its share of sets when
+ * it came from usage; null means the app's pick.
+ */
+data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null, val usage: Double? = null)
 
 /** Up to `limit` free items, best first; [betterButTaken]: a higher-valued item another slot holds, or null. */
 data class ItemAdvice(val suggested: List<ItemSuggestion>, val betterButTaken: ItemSuggestion?)
@@ -187,6 +190,8 @@ interface TeamBrain {
     fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int = 3): ItemAdvice
     /** [keep]: move places (0-3) the user locked; tips never change them. */
     fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice
+    /** What players run on [slot]'s Pokémon (its battle form's row first) next to its set; null with no usage. */
+    fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? = null
     fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit = {}): WeaknessDetail
     /** [opponents]: up to 6 slots; a slot with no moves gets the sample build when the species is in a meta team, else a proposed build. */
     fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit = {}): BringPlan

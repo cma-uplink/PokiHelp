@@ -47,15 +47,25 @@ fun slotUsageOf(speciesId: String, live: LiveRankings?, usage: UsageFile?, doubl
         liveSpreadPaired(row.mon, data) -> liveSetMon(row.mon, null, data).spreads.mapNotNull { parseSpread(it.spread, data.rules) }
         else -> emptyList()
     }
+    // The same order as mostUsed's spreads: most used first, unreadable ones skipped.
+    val spreadShares = if (row.live) emptyList() else row.mon.spreads.sortedByDescending { it.p }.filter { parseSpread(it.spread, data.rules) != null }.map { it.p }
     return SlotUsage(
         used.moves, used.abilities, used.items, used.natures, spreads, row.live, sourceOf(row), pairingGuessed = row.live && spreads.isNotEmpty(),
+        spreadShares = spreadShares,
     )
 }
 
-private fun sourceOf(row: UsageRow): String = when {
-    row.live -> liveHeaderText(row.updated!!)
-    row.label == SAMPLE_LABEL -> SAMPLE_LABEL
-    else -> shortSource(usageSourceText(row.label, row.format))
+private fun sourceOf(row: UsageRow): String = usageSourceLabel(row.live, row.updated, row.label, row.format)
+
+/**
+ * The one source and date label for per-species usage on the tips: the live credit with its day ("Battle data provided by
+ * Pokémon Champions Battle Data · updated 22 Dec 2026"), "Sample", or the Smogon line with its regulation ("Smogon · Reg M-C ·
+ * Nov 2026"). [updated] is the live build day, needed only when [live].
+ */
+fun usageSourceLabel(live: Boolean, updated: String?, label: String, format: UsageFormat): String = when {
+    live -> liveHeaderText(updated!!)
+    label == SAMPLE_LABEL -> SAMPLE_LABEL
+    else -> shortSource(usageSourceText(label, format))
 }
 
 /**
