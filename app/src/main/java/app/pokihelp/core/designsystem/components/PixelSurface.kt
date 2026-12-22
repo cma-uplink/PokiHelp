@@ -27,7 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -109,24 +113,41 @@ fun PixelSurface(
     }
 }
 
-/** c6 card on a High slab (4dp), compact padding (spec §6). Selected item cards get a 1dp primary border and, at night, the glow. */
+/**
+ * c6 card, compact padding (spec §6). Flat by default (1dp outlineVariant edge); tappable cards sit on a Low slab; a Hero card
+ * is flat with a [band]-coloured 4dp leading edge. Selected item cards get a 1dp primary border and, at night, the glow.
+ */
 @Composable
 fun PixelCard(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.pokiColors.slabFill,
+    color: Color = Color.Unspecified,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
+    kind: CardKind = if (onClick != null) CardKind.Tappable else CardKind.Flat,
+    band: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val look = cardLook(kind)
+    val c = MaterialTheme.colorScheme
+    val fill = if (color != Color.Unspecified) color else if (kind == CardKind.Hero) c.surfaceContainer else MaterialTheme.pokiColors.cardFill
+    val edge = if (selected) c.primary else if (kind == CardKind.Flat) c.outlineVariant else c.outline
     PixelSurface(
-        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = color, contentColor = MaterialTheme.colorScheme.onSurface,
-        border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        shadow = 4.dp, onClick = onClick, edge = true, glow = selected,
+        modifier.fillMaxWidth(), shape = PixelShapes.c6, color = fill, contentColor = c.onSurface,
+        border = edge, shadow = look.shadow, depth = look.depth, onClick = onClick, edge = true, glow = selected,
     ) {
-        Column(Modifier.fillMaxWidth().padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content)
+        val bandMod = if (look.bandWidth > 0.dp && band != Color.Unspecified) {
+            // Drawn from the leading edge so RTL mirrors it; the extra start padding keeps content clear of the band.
+            Modifier.drawBehind {
+                val w = look.bandWidth.toPx()
+                drawRect(band, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f, 0f), size = Size(w, size.height))
+            }
+        } else Modifier
+        Column(
+            Modifier.fillMaxWidth().then(bandMod).padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)).then(if (look.bandWidth > 0.dp) Modifier.padding(start = look.bandWidth) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content,
+        )
     }
 }
-
 @Composable
 internal fun PixelCardSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     PixelCard { Text("Card · rest", style = MaterialTheme.pokiType.cardTitle) }

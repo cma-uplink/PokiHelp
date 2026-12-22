@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,9 +29,11 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
+    hero: Boolean = false,
+    band: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    PixelCard(modifier) {
+    PixelCard(modifier, kind = if (hero) CardKind.Hero else CardKind.Flat, band = band) {
         if (title != null || trailing != null) {
             // FlowRow: the trailing piece drops below a long title instead of squeezing it; the title wraps at words, never ellipsizes.
             FlowRow(
