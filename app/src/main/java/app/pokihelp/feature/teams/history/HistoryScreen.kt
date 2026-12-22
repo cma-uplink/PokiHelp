@@ -219,7 +219,7 @@ private fun NameSheet(current: String, onSave: (String) -> Unit, onDismiss: () -
             BasicTextField(
                 name, { name = it.take(VERSION_LABEL_MAX) },
                 Modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Version name" }
-                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+                    .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
                 textStyle = MaterialTheme.pokiType.body.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
                 decorationBox = { inner ->
                     Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {

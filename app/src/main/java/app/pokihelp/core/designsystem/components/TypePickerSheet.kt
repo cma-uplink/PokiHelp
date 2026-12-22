@@ -106,7 +106,7 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
     val tc = LocalPokiTypeColors.current[type]
     PixelSurface(
         modifier, shape = PixelShapes.c2, color = tc.chip, contentColor = tc.onChip, shadow = 2.dp, onClick = onClick,
-        enabled = enabled, role = Role.Checkbox, tileHeight = Dense.chipTile, toggleState = ToggleableState(on), glow = on,
+        enabled = enabled, role = Role.Checkbox, tileHeight = Dense.chipTile, toggleState = ToggleableState(on),
         feedback = Feedback.Select,
     ) {
         Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {

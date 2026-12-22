@@ -81,7 +81,7 @@ internal fun PixelTextBox(
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = if (singleLine) Dense.searchHeight else 96.dp).semantics { contentDescription = label }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
         textStyle = style.copy(color = c.onSurface), singleLine = singleLine, cursorBrush = SolidColor(c.onSurface), keyboardOptions = keyboardOptions,
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {

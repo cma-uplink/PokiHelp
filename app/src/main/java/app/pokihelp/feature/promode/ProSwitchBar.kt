@@ -90,9 +90,7 @@ fun ProSwitchBar(current: String, onGo: (String) -> Unit) {
         Box(Modifier.fillMaxWidth().height(TARGET).selectableGroup()) {
             Box(
                 Modifier.matchParentSize().padding(vertical = inset).pixelSurface(
-                    shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, shadowColor = Color.Transparent,
-                    shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
-                ),
+                    shape = PixelShapes.c4, fill = c.surfaceContainerHighest, borderColor = c.outline, ),
             )
             Row(Modifier.fillMaxSize().padding(horizontal = PixelLines.outline + 2.dp)) {
                 tools.forEachIndexed { i, t ->

@@ -81,9 +81,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
     val outline = MaterialTheme.colorScheme.outline
     Box(
         modifier.layoutId(CHIP_ID).height(size.height).pixelSurface(
-            shape = PixelShapes.c2, fill = c.chip, borderColor = outline, shadowColor = ext.shadow, shadowOffset = 2.dp,
-            bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = SlabDepth.Low, ramp = SlabRamp(ext.bevelHi, c.accent, c.rim, outline),
+            shape = PixelShapes.c2, fill = c.chip, borderColor = outline, depth = SlabDepth.Raised, ramp = SlabRamp(ext.bevelHi, c.accent, outline),
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,
     ) {

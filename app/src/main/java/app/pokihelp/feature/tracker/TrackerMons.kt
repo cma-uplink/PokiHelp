@@ -485,7 +485,7 @@ private fun HpField(value: Int, max: Int, unit: String, who: String, onType: (In
                     }
                     focused = it.isFocused
                 }
-                .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp).padding(horizontal = 10.dp, vertical = 12.dp),
+                .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill).padding(horizontal = 10.dp, vertical = 12.dp),
             textStyle = MaterialTheme.pokiType.numberDense.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),

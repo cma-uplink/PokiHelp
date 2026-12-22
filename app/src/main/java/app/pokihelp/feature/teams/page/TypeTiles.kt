@@ -91,8 +91,8 @@ private fun TypeTile(type: String, words: String, symbol: Dp, onOpen: () -> Unit
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick("Show the team") { onOpen(); true } },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.slabFill, contentColor = c.onSurface, shadow = 2.dp,
-        ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, t.rim, c.outline), onClick = onOpen,
+        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp,
+        ramp = SlabRamp(MaterialTheme.pokiColors.bevelHi, t.accent, c.outline), onClick = onOpen,
     ) {
         Column(Modifier.fillMaxWidth().padding(1.dp).clip(PixelShapes.c4)) {
             Row(

@@ -199,7 +199,7 @@ private fun Outcome(h: LiveHit, mine: Boolean, room: Dp) {
             val fg = if (mine) x.onSuccessContainer else c.onErrorContainer
             val icon = outcomeWidth(h, icon = true) <= room.value
             Row(
-                Modifier.pixelSurface(shape = PixelShapes.c2, fill = if (mine) x.successContainer else c.errorContainer, shadowOffset = 2.dp).padding(horizontal = 6.dp),
+                Modifier.pixelSurface(shape = PixelShapes.c2, fill = if (mine) x.successContainer else c.errorContainer).padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (icon) PixelIcon(if (mine) PixelIcons.check else PixelIcons.warn, null, tint = fg)

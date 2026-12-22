@@ -6,61 +6,54 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
-/** How thick a raised surface's stepped side is (spec §2.1). Low: chips and small controls. High: cards and buttons. */
-enum class SlabDepth { None, Low, High }
+/** Flat, or raised on the one 3dp slab edge (wardeko.css `.slab`). */
+enum class SlabDepth { None, Raised }
 
-enum class SlabRole { Step1, Step2, Outline }
+/** The slab's own geometry. The edge sits inside the box; nothing is drawn outside it. */
+object Slab { val edge = 3.dp }
 
-/** Colours for a slab's top highlight and side steps. */
+/** Colours for a slab's top highlight and bottom step; [outline] is the 1dp line above the step. */
 @Immutable
-data class SlabRamp(val hi: Color, val step1: Color, val step2: Color, val outline: Color)
+data class SlabRamp(val hi: Color, val step: Color, val outline: Color)
 
-/** One copy of the surface's shape drawn behind it, offset by ([dx], [dy]) dp. */
-data class SlabLayer(val dx: Float, val dy: Float, val role: SlabRole)
+enum class SlabRole { Highlight, Face, Line, Step }
 
-/** HD (spec §2): each outline sits 1dp beyond the layer in front of it, so it shows as a 1dp ink line. */
-private val HIGH = listOf(
-    SlabLayer(4f, 8f, SlabRole.Outline), SlabLayer(4f, 7f, SlabRole.Step2),
-    SlabLayer(2f, 4f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1),
-)
-private val LOW = listOf(SlabLayer(2f, 4f, SlabRole.Outline), SlabLayer(1f, 3f, SlabRole.Step1), SlabLayer(0f, 2f, SlabRole.Step1))
-
-/** How far (dp, x to y) a fully pressed slab moves: it lands 2dp above its deepest layer. */
-fun slabTravel(depth: SlabDepth): Pair<Float, Float> = when (depth) {
-    SlabDepth.None -> 0f to 0f
-    SlabDepth.Low -> 2f to 2f
-    SlabDepth.High -> 4f to 6f
-}
+/** One horizontal band of the slab, in dp from the top of the box. */
+data class SlabBand(val top: Float, val bottom: Float, val role: SlabRole)
 
 /**
- * Layers back to front, relative to the surface after it has moved by [pressProgress] × [slabTravel].
- * A layer is kept only while it still shows below the surface (dy > 0 and dx >= 0).
+ * Inside the 1dp border, from the top: 1dp highlight, the face, a 1dp line, then the 3dp step.
+ * Pressed, the step turns the line colour (one band) and the face is as tall as before.
  */
-fun slabLayers(depth: SlabDepth, pressProgress: Float): List<SlabLayer> {
-    val base = when (depth) { SlabDepth.None -> return emptyList(); SlabDepth.Low -> LOW; SlabDepth.High -> HIGH }
-    val (tx, ty) = slabTravel(depth)
-    return base.map { it.copy(dx = it.dx - tx * pressProgress, dy = it.dy - ty * pressProgress) }
-        .filter { it.dy > 0f && it.dx >= 0f }
+fun slabBands(heightDp: Float, pressed: Boolean): List<SlabBand> {
+    val line = heightDp - 1f - Slab.edge.value - 1f
+    val face = SlabBand(1f, 2f, SlabRole.Highlight) to SlabBand(2f, line, SlabRole.Face)
+    return if (pressed) listOf(face.first, face.second, SlabBand(line, heightDp - 1f, SlabRole.Line))
+    else listOf(face.first, face.second, SlabBand(line, line + 1f, SlabRole.Line), SlabBand(line + 1f, heightDp - 1f, SlabRole.Step))
 }
 
-/** For fills without a spec ramp: steps blend 30% and 55% of the way to the outline. */
+/** For fills without a spec ramp: the step blends 30% of the way to the outline. */
 fun derivedSlabRamp(fill: Color, outline: Color, hi: Color): SlabRamp =
-    SlabRamp(hi, lerp(fill, outline, 0.30f), lerp(fill, outline, 0.55f), outline)
+    SlabRamp(hi, lerp(fill, outline, 0.30f), outline)
 
-/** Spec ramp for the card fill and the gold accent, a derived ramp for anything else. */
+/** Spec ramp for the raised fill and the gold accent, a derived ramp for anything else. */
 @Composable
 fun slabRampFor(fill: Color): SlabRamp = slabRampFor(fill, MaterialTheme.pokiColors, MaterialTheme.colorScheme)
 
 internal fun slabRampFor(fill: Color, p: PokiExtendedColors, c: ColorScheme): SlabRamp = when (fill) {
-    p.slabFill -> SlabRamp(p.slabHi, p.slabStep1, p.slabStep2, c.outline)
-    c.primaryContainer, c.primary -> SlabRamp(p.accentHi, p.accentStep1, p.accentStep2, c.outline)
+    p.raisedFill -> SlabRamp(p.slabHi, p.slabStep, c.outline)
+    c.primaryContainer, c.primary -> SlabRamp(p.accentHi, p.accentStep, c.outline)
     else -> derivedSlabRamp(fill, c.outline, p.bevelHi)
 }
 
-/** Existing hard-shadow sizes map onto slab levels: 0dp flat, up to 2dp Low, more High. */
-fun depthForShadow(shadow: androidx.compose.ui.unit.Dp): SlabDepth = when {
-    shadow.value <= 0f -> SlabDepth.None
-    shadow.value <= 2f -> SlabDepth.Low
-    else -> SlabDepth.High
-}
+/** Existing hard-shadow sizes map onto the slab: any shadow is raised. */
+fun depthForShadow(shadow: Dp): SlabDepth = if (shadow.value > 0f) SlabDepth.Raised else SlabDepth.None
+
+/** Fill, border and ink of a surface. */
+data class SurfaceLook(val fill: Color, val border: Color, val content: Color)
+
+/** A disabled control is a quiet tile (wardeko.css `.off`): no slab, no fade. */
+internal fun disabledLook(c: ColorScheme): SurfaceLook = SurfaceLook(c.surfaceContainerHigh, c.outlineVariant, c.onSurfaceVariant)

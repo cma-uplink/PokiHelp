@@ -401,7 +401,7 @@ private fun PickBox(picked: Boolean, spoken: String, onClick: () -> Unit) {
     PixelSurface(
         Modifier.semantics { contentDescription = spoken }, shape = PixelShapes.c2,
         color = if (picked) c.primaryContainer else MaterialTheme.pokiColors.raisedFill, contentColor = if (picked) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = PICK_TILE, tileWidth = PICK_TILE, glow = picked,
+        shadow = 2.dp, onClick = onClick, role = Role.Checkbox, tileHeight = PICK_TILE, tileWidth = PICK_TILE,
         toggleState = ToggleableState(picked), feedback = Feedback.Select,
     ) { if (picked) PixelIcon(PixelIcons.check, null, Modifier.align(Alignment.Center)) }
 }

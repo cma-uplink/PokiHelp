@@ -345,7 +345,7 @@ private fun GradeTile(view: GradeView) {
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
-    Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg), contentAlignment = Alignment.Center) {
         Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
     }
 }
@@ -375,7 +375,7 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
     val body = MaterialTheme.pokiType.body
     val measurer = rememberTextMeasurer()
     PixelSurface(
-        modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.slabFill, contentColor = c.onSurface,
+        modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface,
         shadow = 2.dp, onClick = { onOpen(pick.route) },
     ) {
         Row(
@@ -436,7 +436,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
                 Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
                     row.forEach { (tool, label) ->
                         PixelSurface(
-                            Modifier.weight(1f).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.slabFill,
+                            Modifier.weight(1f).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
                             contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onOpen(tool.route) },
                         ) {
                             Column(

@@ -70,16 +70,12 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
     }
     Row(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.pixelSurface(
-            shape = PixelShapes.c6, fill = ext.slabFill, borderColor = c.outline, shadowColor = ext.cardShadow,
-            shadowOffset = 4.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(4.dp), ramp = slabRampFor(ext.slabFill),
+            shape = PixelShapes.c6, fill = ext.raisedFill, borderColor = c.outline, depth = depthForShadow(4.dp), ramp = slabRampFor(ext.raisedFill),
         ).padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(48.dp, 32.dp).pixelSurface(
-            shape = PixelShapes.c4, fill = bg, borderColor = c.outline, shadowColor = ext.shadow,
-            shadowOffset = 2.dp, bevel = false, bevelHi = ext.bevelHi, bevelLo = ext.bevelLo,
-            depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
+            shape = PixelShapes.c4, fill = bg, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
         ), contentAlignment = Alignment.Center) {
             PixelNumber(pillText(multiplier), fg, capHeight = 13.sp, style = MaterialTheme.pokiType.numberDense, contentDescription = multiplierSpoken(multiplier))
         }

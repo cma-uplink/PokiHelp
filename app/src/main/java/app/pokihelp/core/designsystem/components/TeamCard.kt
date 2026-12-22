@@ -49,8 +49,7 @@ fun TeamCard(
     val fire = rememberFeedback()
     Column(
         modifier.fillMaxWidth().pixelSurface(
-            shape = PixelShapes.c6, fill = MaterialTheme.pokiColors.slabFill, shadowColor = MaterialTheme.pokiColors.cardShadow,
-            depth = depthForShadow(4.dp), edgeColor = MaterialTheme.pokiColors.cardEdge, pressProgress = if (onClick != null) press else 0f,
+            shape = PixelShapes.c6, fill = MaterialTheme.pokiColors.raisedFill, depth = depthForShadow(4.dp), pressed = onClick != null && press,
         ).then(if (onClick != null) Modifier.clickable(interaction, null, role = Role.Button) { fire(Feedback.Tap); onClick() } else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = "$name${score?.let { ", score $it" } ?: ""}, " + members.joinToString { it.name } }
             .padding(Dense.cardPad),

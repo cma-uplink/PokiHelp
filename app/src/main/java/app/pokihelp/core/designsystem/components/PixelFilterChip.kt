@@ -40,7 +40,7 @@ fun PixelFilterChip(
         modifier.semantics { this.selected = selected }, shape = PixelShapes.c2,
         color = if (selected) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
         contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
-        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = Dense.chipTile, glow = selected,
+        shadow = 2.dp, onClick = onClick, enabled = enabled, pressed = pressed, role = role, tileHeight = Dense.chipTile,
         toggleState = if (role == Role.Checkbox) androidx.compose.ui.state.ToggleableState(selected) else null, feedback = Feedback.Select,
     ) {
         if (selected) SelectedEdge(PixelShapes.c2)

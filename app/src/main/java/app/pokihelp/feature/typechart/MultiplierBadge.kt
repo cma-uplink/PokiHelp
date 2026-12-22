@@ -34,7 +34,7 @@ fun MultiplierBadge(m: Double, modifier: Modifier = Modifier, small: Boolean = f
     val (bg, fg) = multiplierColors(m)
     Box(
         modifier.widthIn(min = if (small) 36.dp else 44.dp).heightIn(min = if (small) 24.dp else 28.dp)
-            .pixelSurface(PixelShapes.c4, fill = bg, shadowOffset = 2.dp, depth = SlabDepth.Low)
+            .pixelSurface(PixelShapes.c4, fill = bg, depth = SlabDepth.Raised)
             .padding(horizontal = 6.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {

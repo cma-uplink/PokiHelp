@@ -107,7 +107,7 @@ internal fun GradeSquare(view: GradeView) {
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
     Box(
-        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg, shadowOffset = 2.dp)
+        Modifier.sizeIn(minWidth = 56.dp, minHeight = 56.dp).pixelSurface(shape = PixelShapes.c4, fill = bg)
             .padding(horizontal = Spacing.xs).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) { Text(view.square, style = MaterialTheme.pokiType.numberDense, color = fg, maxLines = 1, softWrap = false) }

@@ -231,7 +231,7 @@ private fun PickRow(
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { SelectedEdge(PixelShapes.c4); body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button) { SelectedEdge(PixelShapes.c4); body() }
     } else {
         Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
     }
@@ -280,7 +280,7 @@ internal fun TeamNameField(value: String, onValueChange: (String) -> Unit, modif
     BasicTextField(
         value, onValueChange,
         modifier.fillMaxWidth().heightIn(min = Dense.searchHeight).semantics { contentDescription = "Team name" }
-            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, shadowOffset = 2.dp),
+            .pixelSurface(shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill),
         textStyle = MaterialTheme.pokiType.cardTitle.copy(color = c.onSurface), singleLine = true, cursorBrush = SolidColor(c.onSurface),
         decorationBox = { inner ->
             Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {

@@ -256,7 +256,7 @@ internal fun BubbleLine(state: MascotState, alignEnd: Boolean, modifier: Modifie
                 .pointerInput(state) { detectTapGestures { state.close() } },
         ) {
             Tail(alignEnd, fill, edge)
-            Box(Modifier.fillMaxWidth().pixelSurface(PixelShapes.c4, fill, shadowOffset = 0.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+            Box(Modifier.fillMaxWidth().pixelSurface(PixelShapes.c4, fill).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
                 Text(spoken, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurface)
             }
         }

@@ -112,9 +112,7 @@ fun SegmentedControl(
         val sideBySide = fitIndex >= 0
         val labelStyle = styles[if (sideBySide) fitIndex else 0]
         val trackChrome = Modifier.pixelSurface(
-            shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, borderColor = c.outline, shadowColor = Color.Transparent,
-            shadowOffset = 0.dp, bevel = false, bevelHi = Color.Transparent, bevelLo = Color.Transparent,
-        )
+            shape = PixelShapes.c4, fill = MaterialTheme.pokiColors.raisedFill, borderColor = c.outline, )
         @Composable
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
