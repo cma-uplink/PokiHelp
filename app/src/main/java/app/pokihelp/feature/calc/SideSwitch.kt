@@ -105,7 +105,8 @@ private fun SideTile(
     PixelSurface(
         modifier.heightIn(min = minHeight).semantics { this.selected = selected; onClick(label) { tap(); true } },
         shape = PixelShapes.c6, color = if (selected) MaterialTheme.pokiColors.raisedFill else c.background,
-        border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = Role.Tab,
+        // A selected Tab exposes no click to TalkBack, so the open side is a Button: its tap changes the Pokémon.
+        border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = if (selected) Role.Button else Role.Tab,
     ) {
         // Eyebrow and name keep one line each: the name shrinks to the caption size, then ends in "…" (the tile says it in full).
         val eyebrow: @Composable (Modifier) -> Unit = { m ->
