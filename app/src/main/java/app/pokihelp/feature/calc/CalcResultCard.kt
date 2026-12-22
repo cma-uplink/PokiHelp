@@ -67,7 +67,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
+import app.pokihelp.core.designsystem.components.PixelDivider
 import androidx.compose.ui.unit.sp
 import app.pokihelp.core.designsystem.HpBarColors
 import app.pokihelp.core.designsystem.Motion
@@ -113,7 +117,8 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
     val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
-    PixelCard(modifier, kind = CardKind.Hero, band = band) {
+    Column(modifier) {
+    PixelCard(Modifier, kind = CardKind.Hero, band = band) {
         val compact = LocalWidthClass.current == WidthClass.Compact
         // The toggle row's own 48dp touch height supplies the bottom space.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -127,23 +132,6 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             }
             BigPercent(formatRange(min, max), formatRange(r.minPercent, r.maxPercent), headlinePercentSp())
             HpRollBar(r, state.sitrus)
-            Text(state.sentence, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            state.accuracyLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            state.applied?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            state.setterNote?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
-            state.warning?.let { w ->
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    PixelIcon(PixelIcons.warn, null)
-                    Text(w, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                }
-            }
-            // One short line; what Speed counts sits with the rolls.
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Speed: ${state.speedLine}" }, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(PixelIcons.bolt, null)
-                Text(state.speedLine, style = MaterialTheme.typography.bodyMedium)
-            }
-            MetaSpeedRow(state)
             // Verdict badge and HP numbers share one wrapping row; the HP numbers double as the rolls toggle (a plain row, not a clipped pill).
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                 KoVerdictBadge(badgeText(state.ko), state.verdict.kind, announceKo = true, hits = state.ko?.hits)
@@ -160,23 +148,39 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
             AnimatedVisibility(showRolls, enter = pokiExpandEnter(), exit = pokiExpandExit()) {
                 Column(Modifier.padding(bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     RollsList(rollGroups(r))
-                    Text(SPEED_FOOTNOTE, style = MaterialTheme.typography.bodyMedium)
+                    Text(SPEED_FOOTNOTE, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
                 }
             }
+            Text(state.sentence, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+            state.accuracyLine?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            state.applied?.let { Text(it, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant) }
+            state.setterNote?.let { Text(it, style = MaterialTheme.pokiType.body) }
+            // An ability Champions lacks: icon and words, so the player knows the number can't happen in game.
+            state.warning?.let { w ->
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    PixelIcon(PixelIcons.warn, null)
+                    Text(w, style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+                }
+            }
+            PixelDivider()
+            HeroSpeedRow(state)
         }
+    }
+    // The credit sits under the card, not in it (Q17): live, Smogon or Sample, nothing without usage.
+    HeroSource(state, Modifier.padding(top = Spacing.xs))
     }
 }
 
-/** The headline percentage's size for this window: 32sp, 26 on Compact, 22 on a narrow window. Pro mode uses it too (never smaller). */
+/** The headline percentage's size for this window: 32sp, 28 on Compact, 22 on a narrow window. Pro mode uses it too (never smaller). */
 @Composable
 internal fun headlinePercentSp(): Int =
     if (LocalNarrowWindow.current) PERCENT_NARROW else if (LocalWidthClass.current == WidthClass.Compact) PERCENT_COMPACT else PERCENT_BIG
 
-/** The headline percentage: [bigSp] (32, or 26 on Compact), or 18sp when the final text would not fit on one line. */
+/** The headline percentage: [bigSp] (32, or 28 on Compact), or 18sp when the final text would not fit on one line. */
 @Composable
 internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
     val measurer = rememberTextMeasurer()
-    val base = NumberStyle.copy(fontWeight = FontWeight.Medium)
+    val base = MaterialTheme.pokiType.numberHero
     val big = remember(bigSp) { base.copy(fontSize = bigSp.sp, lineHeight = (bigSp * 1.2f).sp) }
     val small = remember { base.copy(fontSize = PERCENT_SMALL.sp, lineHeight = 24.sp) }
     val (bigPx, smallPx) = remember(finalText, big, small, measurer) {
@@ -196,7 +200,7 @@ internal fun BigPercent(text: String, finalText: String, bigSp: Int) {
 /** Safe segment (green), hatched roll range (yellow), the rest of the track; a tick at 50% when Sitrus is held. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
+internal fun HpRollBar(r: MoveDamage, sitrus: Boolean, labels: Boolean = true, height: Dp = 12.dp) {
     val seg = hpSegments(r)
     val safe = HpBarColors.HpLeft
     val hatch = HpBarColors.RollA
@@ -206,7 +210,7 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
     val left = hpLeftText(r)
     val desc = "HP left after the hit: $left"
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Canvas(Modifier.fillMaxWidth().height(12.dp).clip(RectangleShape).semantics { contentDescription = desc }) {
+        Canvas(Modifier.fillMaxWidth().height(height).clip(RectangleShape).semantics { contentDescription = desc }) {
             // 1 HP of a big pool is under a pixel: keep a 2dp sliver so Sturdy or a Sash still shows HP left.
             val x0 = if (seg.safe > 0) maxOf(size.width * seg.safe.toFloat(), 2.dp.toPx()) else 0f
             val x1 = maxOf(size.width * seg.rollEnd.toFloat(), x0)
@@ -222,9 +226,9 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
             }
             if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Body-size labels so both usually share one line; the second still drops below rather than breaking a word.
-            val label = MaterialTheme.pokiType.body
+        if (labels) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Caption labels so both usually share one line; the second still drops below rather than breaking a word.
+            val label = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)
             Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)
         }
@@ -232,14 +236,25 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun RollsList(groups: List<RollGroup>) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        groups.forEach { g ->
-            g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge.forLabel(it)) }
-            // Each roll is its own item, so a line break can only fall between whole numbers.
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                g.rolls.forEach { Text(it.toString(), style = MaterialTheme.pokiType.numberDense, softWrap = false) }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.pokiType.numberDense
+    val density = LocalDensity.current
+    // One cell width for every roll ("888" in the number font), so the columns line up.
+    val cellDp = remember(style, density) { with(density) { measurer.measure("888", style, softWrap = false, maxLines = 1).size.width.toDp() } }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = rollColumns(maxWidth.value, cellDp.value)
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            groups.forEach { g ->
+                g.label?.let { Text(it, style = MaterialTheme.typography.labelLarge.forLabel(it)) }
+                // Whole rows of cells, each roll right-aligned in its cell: a break can only fall between rows.
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    g.rolls.chunked(cols).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { Text(it.toString(), Modifier.width(cellDp), style = style, textAlign = TextAlign.End, softWrap = false) }
+                        }
+                    }
+                }
             }
         }
     }
