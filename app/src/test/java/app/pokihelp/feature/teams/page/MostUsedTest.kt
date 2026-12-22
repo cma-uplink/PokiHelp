@@ -7,11 +7,18 @@ import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.parseUsageFile
+import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.SpShare
+import app.pokihelp.core.data.meta.liveSetMon
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.mostUsedFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -56,6 +63,38 @@ class MostUsedTest {
         assertEquals(listOf("flareblitz", "fakeout", "partingshot", "protect"), filled.moves)
         assertEquals(Nature.ADAMANT to Stats(2, 32, 0, 0, 0, 32), filled.nature to filled.sp) // the most used spread
         assertEquals(filled, filledFromMostUsed(filled, used, emptySet())) // nothing left to fill
+    }
+
+    /** A live ladder entry: natures and SP listed apart (the API never pairs them); its one spread is the paired guess. */
+    private val ladderMon = liveSetMon(
+        mon.copy(rank = 3, usage = 0.0, spreads = emptyList(), natures = listOf(Share("careful", 0.30), Share("adamant", 0.62)), statPoints = listOf(SpShare(listOf(32, 0, 2, 0, 32, 0), 0.21))),
+        null, data,
+    )
+    private val ladder = app.pokihelp.core.data.meta.MetaFixtures.format(ladderMon).copy(rankOnly = true)
+    private val liveBest = BestUsage(ladder, BATTLE_DATA_NAME, "2026-12-22", BATTLE_DATA_SITE)
+
+    @Test fun liveNaturesAreTheLaddersOwnShares() {
+        val (live, source) = mostUsedFor(TeamSlot("incineroar"), liveBest, null, true, data)!!
+        assertTrue(live.live)
+        assertEquals(listOf(Nature.ADAMANT to 0.62, Nature.CAREFUL to 0.30), live.natures) // never min(nature, SP) of the paired guess
+        assertTrue(live.spreads.isEmpty()) // the pairing is a guess: never offered as "most used"
+        assertEquals("$BATTLE_DATA_CREDIT · updated 22 Dec 2026", source) // the credit in full; the sheet links it
+        // Autofill takes only what the ladder lists: the most common nature, never the guessed SP.
+        val filled = filledFromMostUsed(TeamSlot("incineroar"), live, emptySet())
+        assertEquals(Nature.ADAMANT to Stats.ZERO, filled.nature to filled.sp)
+        assertEquals(Nature.CAREFUL, filledFromMostUsed(TeamSlot("incineroar", nature = Nature.CAREFUL), live, emptySet()).nature) // a chosen nature stays
+    }
+
+    @Test fun noLadderNaturesMeansNoNatureChips() {
+        // No nature rows: liveSetMon falls back to a Smogon spread for maths, but the sheet never shows Smogon shares as live.
+        val smogon = mon.copy(spreads = listOf(SpreadShare("Careful:32/0/2/0/32/0", 0.4)))
+        val bare = liveSetMon(mon.copy(spreads = emptyList(), natures = emptyList()), smogon, data)
+        assertEquals("Careful:32/0/2/0/32/0", bare.spreads.single().spread)
+        val best = liveBest.copy(format = ladder.copy(pokemon = listOf(bare)))
+        val live = mostUsedFor(TeamSlot("incineroar"), best, null, true, data)!!.first
+        assertTrue(live.natures.isEmpty())
+        assertTrue(live.spreads.isEmpty())
+        assertEquals(Nature.HARDY to Stats.ZERO, filledFromMostUsed(TeamSlot("incineroar"), live, emptySet()).let { it.nature to it.sp })
     }
 
     @Test fun aChosenNatureIsKeptAndChosenStatPointsToo() {
