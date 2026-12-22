@@ -119,13 +119,14 @@ class TeamScorer(private val data: GameData, private val doubles: Boolean, priva
     private fun threatPart(ms: List<Member>, max: Double, r: MutableList<Reason>?): Double {
         val t = threats.size
         var sum = 0.0
+        val tr = ms.any { Role.TRICK_ROOM in it.roles }
         for (k in threats.indices) {
-            val answers = ms.sumOf { it.cells.getOrElse(k) { 0.0 } }
+            val answers = ms.sumOf { it.cellsIn(tr).getOrElse(k) { 0.0 } }
             val s = answerLevel(answers)
             sum += s
             if (r == null) continue
             val threat = threats[k]
-            val who = ms.filter { it.cells.getOrElse(k) { 0.0 } > 0.0 }
+            val who = ms.filter { it.cellsIn(tr).getOrElse(k) { 0.0 } > 0.0 }
             when (s) {
                 0.0 -> r += Reason("threat:${threat.id}:0", "No answer to ${threat.name}", -max / t, Tone.BAD)
                 1.0 -> r += Reason("threat:${threat.id}:ok", "Handled: ${threat.name} (${who.size} answers)", 0.0, Tone.GOOD)

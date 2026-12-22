@@ -18,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import app.pokihelp.feature.teams.Matchup
 import org.junit.Test
 
 class AdvisorTest {
@@ -207,5 +208,13 @@ class AdvisorTest {
         assertNull(bestDuelHit(data, chomp, rotom, doubles = false))
         assertEquals("levitate", rotom.defender.ability)
         assertEquals("megalauncher", memberFacts(data, mon("clawitzer", "waterpulse"))!!.attacker.ability)
+    }
+
+    @Test fun trickRoomReversesSpeedForTheSlowerMirror() {
+        val slow = memberFacts(data, mon("hatterene", "dazzlinggleam"))!!
+        val fast = memberFacts(data, mon("hatterene", "dazzlinggleam", sp = Stats(0, 0, 0, 0, 0, 32)))!!
+        val r = duel(data, slow, fast, doubles = false)
+        assertNotNull(r.mine?.uses); assertEquals(r.mine?.uses, r.theirs?.uses)
+        assertEquals(Matchup.LOSES, r.matchup); assertEquals(Matchup.WINS, r.trMatchup)
     }
 }

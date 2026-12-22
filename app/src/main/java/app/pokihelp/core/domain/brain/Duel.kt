@@ -15,8 +15,10 @@ import kotlin.math.ceil
 data class DuelHit(val moveId: String, val uses: Int?, val mean: Double, val priority: Int)
 
 /** a against b (spec 5.3). [value]: 1 wins, 0.5 speed tie, 0 loses. */
-data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup) {
+data class DuelResult(val mine: DuelHit?, val theirs: DuelHit?, val order: Order, val matchup: Matchup, val trMatchup: Matchup = matchup) {
     val value: Double get() = cellValue(matchup)
+    /** The same two hits with Speed order reversed (Trick Room); priority still goes first. */
+    val trValue: Double get() = cellValue(trMatchup)
 }
 
 fun cellValue(m: Matchup): Double = when (m) { Matchup.WINS -> 1.0; Matchup.SPEED_TIE -> 0.5; Matchup.LOSES -> 0.0 }
@@ -48,16 +50,17 @@ fun bestDuelHit(data: GameData, a: Member, b: Member, doubles: Boolean): DuelHit
     return best
 }
 
-/** Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). No Trick Room. */
+/** Member [a] against member [b]: higher priority of the two best moves goes first, else Speed (Scarf counted). Order reversed for [DuelResult.trMatchup]. */
 fun duel(data: GameData, a: Member, b: Member, doubles: Boolean): DuelResult {
     val mine = bestDuelHit(data, a, b, doubles)
     val theirs = bestDuelHit(data, b, a, doubles)
     val p1 = mine?.priority ?: 0
     val p2 = theirs?.priority ?: 0
-    val order = when {
+    fun orderWith(reversed: Boolean) = when {
         p1 > p2 -> Order.FIRST
         p1 < p2 -> Order.LAST
-        else -> orderOf(a.speed, b.speed, reversed = false)
+        else -> orderOf(a.speed, b.speed, reversed = reversed)
     }
-    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order))
+    val order = orderWith(false)
+    return DuelResult(mine, theirs, order, matchupOf(mine?.uses, theirs?.uses, order), matchupOf(mine?.uses, theirs?.uses, orderWith(true)))
 }
