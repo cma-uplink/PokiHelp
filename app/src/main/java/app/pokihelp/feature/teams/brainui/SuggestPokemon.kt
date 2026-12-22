@@ -75,7 +75,7 @@ private fun SuggestSheet(
             Load.Failed -> Column(pad) { BrainUnavailable() }
             is Load.Ready -> LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = screenPadding(), end = screenPadding(), top = Spacing.sm, bottom = 24.dp)) {
                 val g = l.value
-                item(key = "h:owned") { SectionHeader("My Pokémon") }
+                item(key = "h:owned") { SectionHeader("From My Pokémon") }
                 if (g.ownedCount == 0) item(key = "none") {
                     Column(Modifier.padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Text("Mark the Pokémon you have to see them first.", style = MaterialTheme.pokiType.body)

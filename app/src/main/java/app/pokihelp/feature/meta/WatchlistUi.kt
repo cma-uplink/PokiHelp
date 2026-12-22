@@ -77,7 +77,7 @@ internal fun WatchlistTab(
             WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
             WatchUi.NoTeams -> item {
                 EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team to see its watchlist.", Capped) {
-                    PixelButton("Make team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing, spokenText = "Make a team")
+                    PixelButton("New team", { vm.onNewTeam(onOpenTeam) }, icon = PixelIcons.plus, enabled = !writing, spokenText = "Make a team")
                 }
             }
             WatchUi.NoUsage -> item { EmptyState(BittoPose.Error, LOAD_TITLE, LOAD_BODY, Capped) }
@@ -176,6 +176,6 @@ private fun FixesSheet(f: FixesUi, data: GameData, onApply: (Fix) -> Unit, onCou
                 }
             }
         }
-        PixelButton("Counters", onCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.shield, spokenText = "Open counter finder")
+        PixelButton("Find counters", onCounters, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.shield, spokenText = "Open counter finder")
     }
 }

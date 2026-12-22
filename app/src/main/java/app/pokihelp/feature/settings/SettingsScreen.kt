@@ -296,7 +296,7 @@ private fun AppUpdateRow(
             is UpdateState.Available -> {
                 val uri = LocalUriHandler.current
                 Text("Bitto ${state.release.versionName} is available")
-                PixelButton("Open page", { runCatching { uri.openUri(state.release.pageUrl) } }, spokenText = "Open download page")
+                PixelButton("Download", { runCatching { uri.openUri(state.release.pageUrl) } }, spokenText = "Open download page")
                 Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is UpdateState.Failed -> ActionLine(state.message, "Retry", onCheck)

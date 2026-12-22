@@ -157,7 +157,7 @@ private fun TournamentTop(t: Tournament, label: String, source: String, spNote: 
             Body("${tournamentLine(t)} · ${t.regulation}")
             if (spNote) Body(SP_NOTE)
             hiddenNote?.let { Body(it) }
-            if (link != null) PixelButton("Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
+            if (link != null) PixelButton("Open Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
         }
         // Never inside the card: the source sits right under it.
         SourceLine(label, "$source · ${t.teams.size} top teams", null)

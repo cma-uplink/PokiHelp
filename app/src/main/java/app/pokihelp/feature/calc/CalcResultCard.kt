@@ -215,7 +215,7 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
         }
         // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // Small pixel labels (12sp) so both usually share one line; the second still drops below rather than breaking a word.
+            // Body-size labels so both usually share one line; the second still drops below rather than breaking a word.
             val label = MaterialTheme.pokiType.body
             Text(if (left == "1 HP") "1 HP left after hit" else "HP left after hit", Modifier.padding(end = 8.dp), style = label) // keeps an 8dp gap; when the pair does not fit, the second label wraps
             if (sitrus) Text("Sitrus at 50%", style = label)

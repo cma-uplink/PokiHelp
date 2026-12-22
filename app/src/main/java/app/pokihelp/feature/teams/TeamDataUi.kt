@@ -224,7 +224,7 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
 @Composable
 internal fun DamagedTeamsActions(backup: TeamBackupActions, onStartFresh: suspend () -> Boolean) {
     var more by rememberSaveable { mutableStateOf(false) }
-    PixelButton("Back up", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, shorter = listOf("Backup"), spokenText = "Back up and restore")
+    PixelButton("Backup", { more = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.download, spokenText = "Back up or restore")
     StartFreshButton("teams", "your saved teams", onStartFresh)
     if (more) ActionSheet("Back up and restore", backupSheetActions(backup.backup, backup.restore)) { more = false }
 }

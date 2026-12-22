@@ -143,7 +143,7 @@ fun PixelCard(
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
                 val b = PixelLines.outline.toPx()
-                clipPath(PixelShapes.c6.path(size, density)) {
+                clipPath(PixelShapes.c6.path(size, density, inset = b)) {
                     drawRect(band, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - b - w else b, b), size = Size(w, size.height - 2 * b))
                 }
             }

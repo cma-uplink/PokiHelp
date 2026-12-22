@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -104,6 +105,19 @@ class TypographyTest {
         assertFalse(fitsPixelLabel("Charizard-Mega-Y")) // 16 characters
         assertFalse(fitsPixelLabel("Sitrus Berry 61%"))
         assertTrue(fitsPixelLabel("  Mega Z  ")) // trimmed
+    }
+
+    @Test fun separatorsAndNumbersAreNotWords() {
+        assertTrue(fitsPixelLabel("Holders · 12"))
+        assertTrue(fitsPixelLabel("Moves · 4"))
+        assertFalse(fitsPixelLabel("Three plain words"))
+    }
+
+    @Test fun interFallbackDropsPixelTracking() {
+        val s = poki.eyebrow.forLabel("A FOLDER NAME THAT IS LONG")
+        assertEquals(PokiFonts.Inter, s.fontFamily)
+        assertNotEquals(poki.eyebrow.letterSpacing, s.letterSpacing)
+        assertEquals(poki.label.letterSpacing, poki.label.forLabel("Short").letterSpacing) // pixel labels keep theirs
     }
 
     @Test fun handoffTextSizes() {

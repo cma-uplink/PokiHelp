@@ -222,7 +222,7 @@ fun SpeedContent(
                 // No team: the toggles would do nothing, so only the way to make one shows.
                 if (state.teams.isEmpty()) item {
                     EmptyState(BittoPose.NoTeams, "No teams yet", "Make a team in Teams first.") {
-                        PixelButton("Create team", onOpenTeams, icon = PixelIcons.plus, spokenText = "Create a team")
+                        PixelButton("New team", onOpenTeams, icon = PixelIcons.plus, spokenText = "Create a team")
                     }
                 } else {
                     // Selection comes from the resolved team, so a deleted team never stays highlighted.
@@ -607,7 +607,7 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
     val sp = state.pinned
     if (pin == null || sp == null) {
         WithHint(
-            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus) },
+            { PixelButton(emptyLabel, onPick, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (emptyLabel == "Compare Pokémon") "Compare a Pokémon" else "Pick the opponent") },
             { Text("or hold a row", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) },
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         )

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pokihelp.R
@@ -111,15 +112,15 @@ fun eyebrowStyleFor(fontScale: Float, base: TextStyle, text: String): TextStyle 
 @Composable
 fun PokiTypography.eyebrowNow(text: String): TextStyle = eyebrowStyleFor(LocalDensity.current.fontScale, eyebrow, text)
 
-/** Pixel labels are for short words only (F3): at most 14 characters and 2 words. Names and sentences use Inter. */
+/** Pixel labels are for short words only (F3): at most 14 characters and 2 words ("·" and bare numbers are not words). Names and sentences use Inter. */
 fun fitsPixelLabel(text: String): Boolean {
     val t = text.trim()
-    return t.length <= 14 && t.split(' ').count { it.isNotEmpty() } <= 2
+    return t.length <= 14 && t.split(' ').count { it.isNotEmpty() && it != "·" && !it.all(Char::isDigit) } <= 2
 }
 
-/** This label style for [text]: unchanged when it fits the pixel font, else Inter 600 at the same size. */
+/** This label style for [text]: unchanged when it fits the pixel font, else Inter 600 at the same size (Inter's own spacing, not the pixel tracking). */
 fun TextStyle.forLabel(text: String): TextStyle =
-    if (fitsPixelLabel(text)) this else copy(fontFamily = PokiFonts.Inter, fontWeight = FontWeight.SemiBold)
+    if (fitsPixelLabel(text)) this else copy(fontFamily = PokiFonts.Inter, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
 const val TitleSp = 19f

@@ -21,7 +21,6 @@ import app.pokihelp.core.domain.pro.prep.Goal
 import app.pokihelp.core.domain.pro.prep.KoOdds
 import app.pokihelp.core.domain.pro.prep.MassRow
 import app.pokihelp.core.domain.pro.prep.OddsHit
-import app.pokihelp.core.domain.pro.prep.SpreadPlan
 import app.pokihelp.core.domain.pro.prep.chanceText
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.CalcInputs
@@ -128,8 +127,6 @@ fun spLine(sp: Stats, maxTotal: Int): String {
     val parts = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short} ${sp[it]}" }.ifEmpty { "No SP" }
     return "$parts (${sp.total} of $maxTotal)"
 }
-
-fun planTitle(plan: SpreadPlan, index: Int): String = "Plan ${index + 1}: ${plan.nature.displayName}"
 
 /** " · Sun · Grassy Terrain": the weather and terrain a goal counts. */
 private fun fieldWords(f: Field): String =
