@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.PixelShapes
@@ -107,7 +108,7 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
     val tc = LocalPokiTypeColors.current[type]
     PixelSurface(
         modifier, shape = PixelShapes.c2, color = tc.chip, contentColor = tc.onChip, shadow = 2.dp, onClick = onClick,
-        enabled = enabled, role = Role.Checkbox, tileHeight = Dense.chipTile, toggleState = ToggleableState(on),
+        enabled = enabled, role = Role.Checkbox, tileHeight = LocalDenseTokens.current.chipTile, toggleState = ToggleableState(on),
         feedback = Feedback.Select,
     ) {
         Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {
@@ -134,7 +135,7 @@ fun TypeFilterButton(selected: Set<String>, onClick: () -> Unit, modifier: Modif
     val on = selected.isNotEmpty()
     PixelSurface(
         modifier, shape = PixelShapes.c2, color = if (on) c.primaryContainer else MaterialTheme.pokiColors.raisedFill,
-        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
+        contentColor = if (on) c.onPrimaryContainer else c.onSurface, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
         if (on) SelectedEdge(PixelShapes.c2)
         Row(

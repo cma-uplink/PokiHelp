@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.art.WardekoIcons
 
 enum class PixelButtonStyle { Primary, Secondary }
 
@@ -69,8 +70,8 @@ internal fun BoxScope.SelectedEdge(shape: PixelCornerShape) {
     Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = shape))
 }
 
-/** The leading icon: a coloured 16-px-grid icon draws at [AppIconSize.button]; a one-colour utility glyph stays [Dense.glyph]. */
-internal fun buttonIconSize(icon: ImageVector): Dp = if (PixelIcons.isColoured(icon)) AppIconSize.button else Dense.glyph
+/** The leading icon: a registry (16-px-grid) icon draws at [AppIconSize.button]; a one-colour utility glyph stays [Dense.glyph]. */
+internal fun buttonIconSize(icon: ImageVector): Dp = if (WardekoIcons.all.any { it === icon }) AppIconSize.button else Dense.glyph
 
 /**
  * Index of the first label (longest first) whose one-line width fits [roomPx]; the last (shortest) when none does,

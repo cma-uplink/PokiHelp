@@ -39,6 +39,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
@@ -237,7 +238,7 @@ private fun Blank(text: String, spoken: String, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     PixelSurface(
         Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }, shape = PixelShapes.c2,
-        color = cs.primaryContainer, contentColor = cs.onPrimaryContainer, shadow = 2.dp, onClick = onClick, tileHeight = Dense.chipTile,
+        color = cs.primaryContainer, contentColor = cs.onPrimaryContainer, shadow = 2.dp, onClick = onClick, tileHeight = LocalDenseTokens.current.chipTile,
     ) {
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = Spacing.sm, vertical = 2.dp),

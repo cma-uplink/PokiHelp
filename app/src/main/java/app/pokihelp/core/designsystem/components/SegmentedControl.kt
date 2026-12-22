@@ -128,9 +128,9 @@ fun SegmentedControl(
                         shape = PixelShapes.c4, fill = quiet?.fill ?: selectedContainerColor, borderColor = quiet?.border ?: c.outline,
                         enabled = enabled, depth = depthForShadow(2.dp), ramp = slabRampFor(selectedContainerColor),
                     ),
-                ) { if (enabled) SelectedEdge(PixelShapes.c4) }
+                ) { SelectedEdge(PixelShapes.c4) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val fg = if (!enabled) quiet!!.content else if (on) selectedContentColor else c.onSurfaceVariant
+                    val fg = quiet?.content ?: if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
                     PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
@@ -139,7 +139,8 @@ fun SegmentedControl(
         val fill = if (constraints.hasBoundedWidth) Modifier.fillMaxWidth() else Modifier
         if (sideBySide) {
             val visualInset = ((TARGET - LocalDenseTokens.current.segmentTrack) / 2).coerceAtLeast(0.dp)
-            Box(fill.height(TARGET).selectableGroup()) {
+            // A minimum, not fixed (Q22); the min is passed down so the segments still fill 48dp.
+            Box(fill.heightIn(min = TARGET).selectableGroup(), propagateMinConstraints = true) {
                 Box(Modifier.matchParentSize().padding(vertical = visualInset).then(trackChrome))
                 Row(fill.fillMaxHeight().padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
                     options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight(), visualInset + TRACK_BORDER + TRACK_PADDING) }

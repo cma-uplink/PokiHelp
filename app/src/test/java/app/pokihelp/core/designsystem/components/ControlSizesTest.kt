@@ -1,6 +1,11 @@
 package app.pokihelp.core.designsystem.components
 
+import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.art.PixelIcons
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,5 +20,20 @@ class ControlSizesTest {
         assertTrue("wrong working directory: $dir", files.isNotEmpty())
         val bad = files.filter { fixed.containsMatchIn(it.readText()) }.map { it.name }
         assertTrue("fixed control size in $bad", bad.isEmpty())
+    }
+
+    /** Pro mode only compacts if controls read LocalDenseTokens; the static Dense control sizes live in Tokens.kt and ProDensity.kt only. */
+    @Test fun staticControlSizesAreReadOnlyInTheTokenFiles() {
+        val ref = Regex("""\bDense\.(chipTile|iconTile|buttonTile|segmentTrack)\b""")
+        val root = File("src/main/java/app/pokihelp")
+        assertTrue("wrong working directory: $root", root.isDirectory)
+        val bad = root.walkTopDown().filter { it.extension == "kt" && it.name !in setOf("Tokens.kt", "ProDensity.kt") && ref.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertTrue("static Dense control size read in $bad", bad.isEmpty())
+    }
+
+    @Test fun colouredIconsDrawAtTwentyAndGlyphsAtSixteen() {
+        assertEquals(20.dp, buttonIconSize(AppIcons.get(IconMeaning.Home, false)))
+        assertEquals(16.dp, buttonIconSize(AppIcons.get(IconMeaning.Add, false)))
+        assertEquals(16.dp, buttonIconSize(PixelIcons.plus))
     }
 }
