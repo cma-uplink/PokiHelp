@@ -62,6 +62,21 @@ class TopBarFitTest {
         assertEquals("Doubles · M-D" to true, pill(411, 1f))
     }
 
+    /** The header's More (Teams only): a 48dp action counted in the width model, read aloud as the screen says. */
+    @Test fun moreInTheTopBarIsTeamsOnlyAndCounted() {
+        for (t in BarTab.entries) assertEquals(t == BarTab.Teams, "more" in barActions(t))
+        assertEquals("more", barActions(BarTab.Teams).last()) // the last action keeps its place
+        assertEquals(2, bars(1f)[BarTab.Teams.ordinal].actions) // search + More: counted like any two actions
+        val bar = app.pokihelp.core.designsystem.components.TopBarMore()
+        assertEquals(null, bar.current)
+        var opened = 0
+        val action = app.pokihelp.core.designsystem.components.MoreAction("More: Sort") { opened++ }
+        bar.current = action
+        bar.current!!.onOpen()
+        assertEquals(1, opened)
+        assertEquals("More: Sort", bar.current!!.spoken)
+    }
+
     @Test fun geometryPieces() {
         assertEquals(48f, TopBarGeometry.pill(10f))
         assertEquals(4f + 50 + 4 + 16 + 4, TopBarGeometry.pill(50f))

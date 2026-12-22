@@ -318,7 +318,7 @@ private fun Containers() {
     H("Sprite slots"); SpriteSlotSamples()
     H("Pokemon rows"); PokemonRowSamples()
     H("Move rows"); MoveRowSamples()
-    H("Dashed divider"); PixelDivider(Modifier.fillMaxWidth())
+    H("Divider"); PixelDivider(Modifier.fillMaxWidth())
     H("Team card"); TeamCardSamples()
     H("Skeleton"); SkeletonSamples()
     H("Empty state"); EmptyStateSamples()

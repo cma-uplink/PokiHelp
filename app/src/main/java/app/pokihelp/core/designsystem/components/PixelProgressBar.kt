@@ -29,8 +29,8 @@ import kotlin.math.round
 internal fun progressChunkStart(frame: Int, blocks: Int, chunk: Int = 3): Int = if (blocks <= chunk) 0 else frame % (blocks - chunk + 1)
 
 /**
- * Block progress bar, 12dp tall (spec §4): 1dp outline, fills whole 6dp blocks. [progress] null = indeterminate: a 3-block
- * chunk steps across every PokiMotion.progressFrameMs; under reduced motion it sits still in the middle.
+ * Progress bar, 12dp tall: the one value bar (1dp border, track, one continuous teal fill, no stripes). [progress] null = indeterminate:
+ * a 3-block chunk of 6dp blocks steps across every PokiMotion.progressFrameMs; under reduced motion it sits still in the middle.
  */
 @Composable
 fun PixelProgressBar(

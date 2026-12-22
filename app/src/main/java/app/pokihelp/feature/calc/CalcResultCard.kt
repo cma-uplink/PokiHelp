@@ -90,7 +90,7 @@ import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
 
-/** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
+/** Counts up from 0 on first show, then glides between results (200 ms, the Motion glide). Static in previews. */
 @Composable
 internal fun countUp(target: Double): Double {
     val reduced = rememberReducedMotion()
