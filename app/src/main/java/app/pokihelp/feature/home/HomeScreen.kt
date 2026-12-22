@@ -101,6 +101,7 @@ import app.pokihelp.feature.dex.RecentSearches
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.rememberRecentSearches
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.WinLoss
 import app.pokihelp.feature.search.abilityQuery
@@ -275,8 +276,18 @@ private fun LazyListScope.home(
         item(key = "meta") {
             Column(h) {
                 LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", { onOpen(Routes.META) })
-                // A mover's page opens on its Usage tab, as from the Meta tab.
-                MetaNowCard(m, data, writing, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) }, { onOpen(Routes.tournament(it)) }, onCopy)
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    // A mover's page opens on its Usage tab, as from the Meta tab. The ladder's source is its own; with no rows the
+                    // source is the tournament's, named under the winner, so it is not drawn twice.
+                    if (m.rows.isNotEmpty()) {
+                        LadderCard(m, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) })
+                        SourceLine(m.label, m.source, m.sourceUrl)
+                    }
+                    m.winner?.let { (t, team) ->
+                        WinnerCard(t, team, data, writing, { onOpen(Routes.tournament(it)) }, onCopy)
+                        m.winnerSource?.let { SourceLine(m.winnerLabel, it, m.winnerUrl) }
+                    }
+                }
             }
         }
     }
@@ -449,7 +460,7 @@ private fun previewTeam(id: String, name: String) = HomeTeam(
 private val previewTeams = listOf(previewTeam("a", "Rain Balance"), previewTeam("b", "A team with a rather long name"))
 private val previewPage = HomePage(
     HomeTeams.Loaded(previewTeams), PickUp(PickUpKind.CALC, listOf("Garchomp, Earthquake vs Incineroar", "Garchomp vs Incineroar"), Routes.CALC),
-    previewTeams.associateWith { TeamGlance(GradeView("B", "Grade B · 68 of 100", "Grade B, 68 of 100", StatusTone.WARN), listOf(Attention("Weak to Rock: 3 of 6", ""), Attention("No answer to Garchomp", ""))) },
+    previewTeams.associateWith { TeamGlance(GradeView("B", "Grade B · 68 of 100", "Grade B, 68 of 100", StatusTone.WARN), listOf(Attention("Weak to Rock: 3 of 6", ""), Attention("No answer to Garchomp", "")), source = "Updated 20 Dec 2026", top = 6, liveDate = "20 Dec 2026") },
     season = SeasonNow("Season Dec 2026", WinLoss(12, 8), GoalProgress("Wins 12 of 30", 0.4f, false, "18 wins to go")),
 )
 private val previewRelease = AppRelease("0.2.0", 200, "Home screen and many fixes.\nSecond line.\nThird line.\nFourth line.", "https://github.com/cma-uplink/PokiHelp/releases/tag/v0.2.0")

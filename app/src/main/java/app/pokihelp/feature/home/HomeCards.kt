@@ -1,6 +1,27 @@
 package app.pokihelp.feature.home
 
 import app.pokihelp.AppIdentity
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.LocalContentColor
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.scales
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.LocalFormatName
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelIconButton
+import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.feature.meta.UsageRow
+import app.pokihelp.feature.meta.copySpoken
+import app.pokihelp.feature.meta.recordText
+import app.pokihelp.feature.meta.teamSpecies
+import app.pokihelp.feature.meta.teamSpoken
+import app.pokihelp.feature.pro.TrendWord
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
@@ -12,7 +33,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.unit.em
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
@@ -35,13 +55,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -67,13 +82,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
@@ -83,7 +98,6 @@ import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.update.AppRelease
 import app.pokihelp.core.data.update.UpdateState
 import app.pokihelp.core.designsystem.Dense
-import app.pokihelp.core.designsystem.LabelSp
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
@@ -113,11 +127,6 @@ import app.pokihelp.core.designsystem.pixelSurface
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.rememberReducedMotion
-import app.pokihelp.core.designsystem.scaledBy
-import app.pokihelp.feature.meta.TourTeamRow
-import app.pokihelp.feature.meta.UsageRowItem
-import app.pokihelp.feature.meta.UsageRowPlan
-import app.pokihelp.feature.meta.usageRowStyle
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
@@ -129,6 +138,7 @@ import app.pokihelp.ui.Routes
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.AppIconSize
@@ -141,30 +151,27 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     val release = update.shownRelease() ?: return
     val uri = LocalUriHandler.current
     var expanded by remember { mutableStateOf(false) }
-    // Neutral raised card, not gold: its one primary action is the filled "Open download page" button.
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)) {
-        Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(IconMeaning.App, null, size = AppIconSize.menu)
-                Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
-                IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
-            }
-            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (release.notes.isNotBlank()) {
-                    Text(release.notes, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-                    TextButton({ expanded = !expanded }, shape = PixelShapes.c4) { Text(if (expanded) "Show less" else "What's new") }
-                }
-                Button({ runCatching { uri.openUri(release.pageUrl) } }, shape = PixelShapes.c4) { Text("Open download page") }
-                Text(UPDATE_HOW_TO, style = MaterialTheme.typography.bodyMedium)
-            }
+    val t = MaterialTheme.pokiType
+    // A flat neutral card, not gold: gold stays with Home's one main action.
+    PixelCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            AppIcon(IconMeaning.App, null, size = AppIconSize.header)
+            Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f), style = t.cardTitle)
+            PixelIconButton(PixelIcons.cross, "Dismiss", onDismiss, boxed = false)
         }
+        if (release.notes.isNotBlank()) {
+            Text(release.notes, style = t.body, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+            PixelButton(if (expanded) "Show less" else "What's new", { expanded = !expanded }, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
+        }
+        PixelButton("Open download page", { runCatching { uri.openUri(release.pageUrl) } }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
+        Text(UPDATE_HOW_TO, style = t.body)
     }
 }
 
 /** Under the update button, on Home and in Settings. */
 const val UPDATE_HOW_TO = "Download the APK there and open it to update. Your teams stay."
 
-private val GRADE_TILE = 40.dp
+private val GRADE_TILE = 48.dp
 private val LINE = 48.dp
 
 /** What TalkBack reads for a team's card: "Team 2 of 4: Rain. Grade B, 68 of 100. Pelipper, ... Weak to Rock: 3 of 6." */
@@ -235,7 +242,7 @@ fun TeamPager(teams: List<HomeTeam>, glances: Map<HomeTeam, TeamGlance>, onOpen:
 }
 
 private val PIP = 8.dp
-private val PIP_GAP = 4.dp
+private val PIP_GAP = 5.dp
 
 /** One pixel square per page, the current one filled; a 48dp button that goes to the next page, and from the last to the first. */
 @Composable
@@ -246,16 +253,31 @@ private fun Pips(at: Int, count: Int, onNext: () -> Unit) {
             .semantics { contentDescription = "Page ${at + 1} of $count" }.padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(PIP_GAP, Alignment.End),
     ) {
-        repeat(count) { i -> Box(Modifier.size(PIP).then(if (i == at) Modifier.background(c.primary) else Modifier.border(1.dp, c.onSurfaceVariant))) }
+        // The current page is ink, not gold: gold is for the one main action (H7).
+        repeat(count) { i -> Box(Modifier.size(PIP).then(if (i == at) Modifier.background(c.onSurface) else Modifier.border(1.dp, c.onSurfaceVariant))) }
     }
 }
+
+/** The hero card's edge: the grade's own colour from the KO scale (good survives, warn 2HKO, bad OHKO); null for no grade. */
+internal fun gradeBandOf(tone: StatusTone): KoBand? = when (tone) {
+    StatusTone.GOOD -> KoBand.SURVIVES
+    StatusTone.WARN -> KoBand.TWO_HKO
+    StatusTone.BAD -> KoBand.OHKO
+    StatusTone.NEUTRAL -> null
+}
+
+/** One of six team sprites in a row [rowDp] wide with 6dp gaps: 46dp at most. */
+internal fun teamSpriteDp(rowDp: Float): Float = min(46f, floor((rowDp - 5 * 6f) / 6))
+
+/** One of the winner's six sprites in [rowDp] (the row less the copy button and its gap): 28 to 40dp, so the six stay on one row. */
+internal fun winnerSpriteDp(rowDp: Float): Float = floor((rowDp - 5 * 6f) / 6).coerceIn(28f, 40f)
 
 /** The parts of a page: one button that opens the team (tile, name and [sub], sprites) with the [pages] marks over its corner, then [lines] and [buttons]. */
 @Composable
 private fun TeamPage(
     spoken: String, openLabel: String, paging: List<CustomAccessibilityAction>, onOpen: () -> Unit, tile: @Composable () -> Unit, name: String, sub: String,
-    pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
-) = PixelCard {
+    pages: Int, pips: @Composable () -> Unit, members: List<TeamMember>, band: Color, lines: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit,
+) = PixelCard(kind = CardKind.Hero, band = band) {
     val t = MaterialTheme.pokiType
     // The marks' touch box is at least 48dp each way; the name and the line under it leave that room, so it never covers them.
     val pipsWidth = if (pages > 1) maxOf(48.dp, (PIP + PIP_GAP) * pages) else 0.dp
@@ -273,11 +295,10 @@ private fun TeamPage(
                     Text(sub, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val gap = 6.dp
-                val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(72.dp)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                val slot = teamSpriteDp(maxWidth.value).dp
                 // Six reach both edges of the card.
-                Row(Modifier.fillMaxWidth().height(slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)) {
                     members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
                 }
             }
@@ -290,51 +311,69 @@ private fun TeamPage(
 
 /** A whole-width 48dp button: glyph, text, chevron. A long team name may end after two lines; what the app writes is shorter. */
 @Composable
-private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit) = Row(
+private fun LinkLine(text: String, icon: ImageVector?, onClick: () -> Unit, tint: Color = LocalContentColor.current) = Row(
     Modifier.fillMaxWidth().heightIn(min = LINE).clickable(role = Role.Button, onClick = onClick),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
-    if (icon != null) PixelIcon(icon, null)
+    if (icon != null) PixelIcon(icon, null, tint = tint)
     Text(text, Modifier.weight(1f), style = MaterialTheme.pokiType.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
     PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** Under the team card, outside it (H4): where the threats it checked come from. Live names its site, Smogon says so, Sample shows its tag. */
 @Composable
-private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
-    spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
-    tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
-    name = team.item.name, sub = teamSubline(team, glance), pages = pages, pips = pips, members = team.item.members,
-    lines = {
-        when {
-            glance == null -> repeat(MAX_ATTENTION) { i ->
-                Box(Modifier.height(LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
-            }
-            glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                PixelIcon(PixelIcons.check, null)
-                Text(glance.fine, style = MaterialTheme.pokiType.body)
-            }
-            else -> glance.attention.forEach { a -> LinkLine(a.text, PixelIcons.warn) { onOpen(a.route) } }
-        }
-        // Where the threats it checked come from, as the team page's top list says it.
-        // Live threats: the full credit with its link to their site.
-        glance?.source?.let { s ->
-            if (glance.sourceUrl != null) SourceLine(BATTLE_DATA_NAME, s, glance.sourceUrl)
-            else Text(s, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    },
-) {
-    PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
-    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+private fun GlanceSource(g: TeamGlance) {
+    when (glanceSourceKind(g)) {
+        GlanceSourceKind.LIVE -> SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = g.liveDate!!), BATTLE_DATA_SITE, format = glanceFormatPrefix(g.top, LocalFormatName.current))
+        GlanceSourceKind.SMOGON -> SourceLine(g.usageLabel!!, g.source!!, null)
+        GlanceSourceKind.SAMPLE -> SampleTag(label = SAMPLE_LABEL)
+        null -> {}
+    }
 }
+
+@Composable
+private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        val band = glance?.grade?.let { gradeBandOf(it.tone) }?.let { MaterialTheme.scales.ko.getValue(it).band } ?: noGradeBand()
+        TeamPage(
+            spoken, "Open team", paging, { onOpen(Routes.team(team.id)) },
+            tile = { if (glance == null) SkeletonBlock(Modifier.size(GRADE_TILE)) else glance.grade?.let { GradeTile(it) } },
+            name = team.item.name, sub = teamSubline(team, glance), pages = pages, pips = pips, members = team.item.members, band = band,
+            lines = {
+                when {
+                    glance == null -> repeat(MAX_ATTENTION) { i ->
+                        Box(Modifier.heightIn(min = LINE), contentAlignment = Alignment.CenterStart) { SkeletonBlock(Modifier.fillMaxWidth(if (i == 0) 0.7f else 0.5f).height(14.dp), PixelShapes.c2) }
+                    }
+                    glance.attention.isEmpty() -> Row(Modifier.heightIn(min = LINE), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        PixelIcon(PixelIcons.check, null)
+                        Text(glance.fine, style = MaterialTheme.pokiType.body)
+                    }
+                    else -> glance.attention.forEachIndexed { i, a ->
+                        if (i > 0) PixelDivider()
+                        LinkLine(a.text, PixelIcons.warn, { onOpen(a.route) }, MaterialTheme.pokiColors.warning)
+                    }
+                }
+            },
+        ) {
+            PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
+            PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
+        }
+        glance?.let { GlanceSource(it) }
+    }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
 @Composable
 private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
-    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.menu) } },
+    tile = { Box(Modifier.defaultMinSize(GRADE_TILE, GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.header) } },
     name = "All teams", sub = "$total saved", pages = pages, pips = pips,
-    members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } },
-    lines = { rest.take(MAX_ATTENTION).forEach { t -> LinkLine(t.item.name, null) { onOpen(Routes.team(t.id)) } } },
+    members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } }, band = noGradeBand(),
+    lines = {
+        rest.take(MAX_ATTENTION).forEachIndexed { i, t ->
+            if (i > 0) PixelDivider()
+            LinkLine(t.item.name, null, { onOpen(Routes.team(t.id)) })
+        }
+    },
 ) { PixelButton("All teams", { onOpen(Routes.TEAMS) }, Modifier.weight(1f)) }
 
 /** The grade letter ("4/6" while the team isn't full) in the grade's colours; the card says it in words beside it. */
@@ -342,14 +381,15 @@ private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAc
 private fun GradeTile(view: GradeView) {
     val c = MaterialTheme.colorScheme
     val x = MaterialTheme.pokiColors
+    val t = MaterialTheme.pokiType
     val (bg, ink) = when (view.tone) {
         StatusTone.GOOD -> x.successContainer to x.onSuccessContainer
         StatusTone.WARN -> x.warningContainer to x.onWarningContainer
         StatusTone.BAD -> c.errorContainer to c.onErrorContainer
         StatusTone.NEUTRAL -> c.surfaceContainerHigh to c.onSurface
     }
-    Box(Modifier.size(GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg), contentAlignment = Alignment.Center) {
-        Text(view.square, style = if (view.square.length == 1) MaterialTheme.pokiType.numberDense else MaterialTheme.pokiType.label, color = ink, maxLines = 1, softWrap = false)
+    Box(Modifier.defaultMinSize(GRADE_TILE, GRADE_TILE).pixelSurface(shape = PixelShapes.c4, fill = bg, borderColor = c.outline), contentAlignment = Alignment.Center) {
+        Text(view.square, style = if (view.square.length == 1) t.headline else t.label, color = ink, maxLines = 1, softWrap = false)
     }
 }
 
@@ -375,10 +415,10 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
 @Composable
 fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
-    val body = MaterialTheme.pokiType.body
+    val body = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold)
     val measurer = rememberTextMeasurer()
     PixelSurface(
-        modifier.fillMaxWidth().heightIn(min = 48.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface,
+        modifier.fillMaxWidth().heightIn(min = 52.dp), shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface,
         shadow = 2.dp, onClick = { onOpen(pick.route) },
     ) {
         Row(
@@ -386,8 +426,8 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
             when (pick.kind) {
-                PickUpKind.BATTLE -> AppIcon(IconMeaning.Tracker, null, size = AppIconSize.menu)
-                PickUpKind.CALC -> AppIcon(IconMeaning.Calc, null, size = AppIconSize.menu)
+                PickUpKind.BATTLE -> AppIcon(IconMeaning.Tracker, null, size = AppIconSize.tile)
+                PickUpKind.CALC -> AppIcon(IconMeaning.Calc, null, size = AppIconSize.tile)
                 PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -463,35 +503,76 @@ fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () ->
     text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-/** The month's three biggest movers (or, with live ladder data, its top three), then the newest tournament's winning team with a copy button. */
+/** The ladder's top three, or its three biggest movers: a flat card with a title, a note when the usage is another regulation's, and the rows. */
 @Composable
-fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
-  PixelCard {
-    val rows = meta.rows
-    // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
-    meta.moversTitle?.takeIf { rows.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
-    meta.regulationNote?.takeIf { rows.isNotEmpty() }?.let { HonestyNote(it) }
-    if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val style = usageRowStyle(maxWidth.value, LocalDensity.current.fontScale)
-        val top = rows.maxOf { it.mon.usage }
-        // Movers go by the change, so their usage rank is left out; the live top three go by rank and keep it.
-        Column { rows.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = meta.movers.isEmpty()) } }
+fun LadderCard(meta: MetaNow, onOpenPokemon: (String) -> Unit, modifier: Modifier = Modifier) {
+    val rows = meta.rows.take(3)
+    if (rows.isEmpty()) return
+    PixelCard(modifier) {
+        // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
+        meta.moversTitle?.let { Box(Modifier.heightIn(min = 32.dp).semantics { heading() }, contentAlignment = Alignment.CenterStart) { Text(it, style = MaterialTheme.pokiType.cardTitle) } }
+        meta.regulationNote?.let { HonestyNote(it) }
+        Column {
+            rows.forEachIndexed { i, r ->
+                if (i > 0) PixelDivider()
+                LadderRow(r) { onOpenPokemon(r.id) }
+            }
+        }
     }
-    meta.winner?.let { (t, team) ->
-        if (rows.isNotEmpty()) PixelDivider()
-        Text(
-            t.name, Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
-            style = MaterialTheme.pokiType.cardTitle,
-        )
-        TourTeamRow(t, team, data, { onCopy(t, team) }, copyEnabled = !copying)
-        if (meta.winnerLabel == SAMPLE_LABEL && meta.label != SAMPLE_LABEL) SampleTag(label = SAMPLE_LABEL)
+}
+
+@Composable
+private fun LadderRow(r: UsageRow, open: () -> Unit) {
+    val t = MaterialTheme.pokiType
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = open)
+            .clearAndSetSemantics { contentDescription = r.spoken; role = Role.Button; onClick(null) { open(); true } },
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SpriteSlot(r.species.spriteId, r.species.types.first(), 40.dp, contentDescription = null)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(breakAfterHyphen(r.name), Modifier.weight(1f, fill = false), style = t.body, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { r.species.types.forEach { TypeChip(it, size = ChipSize.Symbol) } }
+        }
+        when (val v = ladderValue(r)) {
+            is LadderValue.Rank -> Text("#${v.rank}", style = t.numberDense)
+            is LadderValue.Places -> TrendWord(v.mover.kind, v.mover.delta, places = true)
+            is LadderValue.Usage -> Column(horizontalAlignment = Alignment.End) {
+                Text(v.percent, style = t.numberDense)
+                v.mover?.let { TrendWord(it.kind, it.delta) }
+            }
+        }
     }
-  }
-    // Never inside the card: the source sits right under it.
-    SourceLine(meta.label, meta.source, meta.sourceUrl)
+}
+
+/** The newest tournament's winning team: its name (opens it), place and record, the six sprites and a copy button. */
+@Composable
+fun WinnerCard(
+    t: Tournament, team: TourTeam, data: GameData, copying: Boolean, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier,
+) = PixelCard(modifier) {
+    val tp = MaterialTheme.pokiType
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(t.name, style = tp.cardTitle) }
+    Row(Modifier.heightIn(min = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(ordinal(team.placing), style = tp.body, fontWeight = FontWeight.SemiBold)
+        Text(recordText(team), style = tp.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Less the copy button's 48dp and the 8dp before it, so the six stay on one row.
+        val sprite = winnerSpriteDp(maxWidth.value - 48f - 8f).dp
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = teamSpoken(team, data) }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                teamSpecies(team, data).take(TEAM_SIZE).forEach { (s, _) -> SpriteSlot(s.spriteId, s.types.first(), sprite, contentDescription = null) }
+            }
+            PixelIconButton(PixelIcons.copy, copySpoken(t, team), { onCopy(t, team) }, enabled = !copying, boxed = false)
+        }
+    }
 }
 
 /** This season so far; the whole card opens Season goals. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeasonCard(season: SeasonNow, onOpen: () -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier, onClick = onOpen) {
     val t = MaterialTheme.pokiType
@@ -501,8 +582,15 @@ fun SeasonCard(season: SeasonNow, onOpen: () -> Unit, modifier: Modifier = Modif
             Text(headerText(season.record), style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         season.goal?.let { g ->
-            Text(g.text, style = t.body)
-            PixelProgressBar(g.fraction)
+            val (label, value) = seasonGoalParts(g.text)
+            // One node that reads the whole goal; the value sits at the end and wraps under the label when it is long.
+            Column(Modifier.clearAndSetSemantics { contentDescription = g.text }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, style = t.body)
+                    if (value.isNotEmpty()) Text(value, style = t.numberDense)
+                }
+                PixelProgressBar(g.fraction)
+            }
         }
     }
 }
