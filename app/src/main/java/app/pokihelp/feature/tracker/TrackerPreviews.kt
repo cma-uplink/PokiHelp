@@ -66,7 +66,7 @@ private fun BattlePreview(dark: Boolean, narrow: Boolean, singles: Boolean = fal
         val asList = battleAsList(width, LocalDensity.current.fontScale)
         Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
             MonGrid(data, f.st, width, asList) {}
-            LiveCard(data, f.st, f.live, null, width, asList)
+            LiveCard(data, f.st, f.live, null)
         }
     }
 }

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
@@ -88,7 +87,7 @@ internal fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<S
 
 /** Live calcs (spec 6.2, 8.4): both best hits for every pair, one full-width row each. Open by default. */
 @Composable
-internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: BestUsagePair?) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
     LiveSection(data, st, live, usage)
     // Always there, closed or not (the tiles and turn ideas show percents too), and never inside the card.
     SourceRow(usage, st.session.doubles, data.regulation)

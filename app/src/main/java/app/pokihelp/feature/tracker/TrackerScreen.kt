@@ -599,7 +599,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair
             Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 MonGrid(data, st, width, asList) { openMine = it.mine; openMon = it.index }
                 st.opp?.forEach { (j, o) -> if (o.misfit) StatusBadge("${name(data, s.oppPreview[j])}: $MISFIT_TEXT", PixelIcons.warn, StatusTone.WARN) }
-                LiveCard(data, st, live, usage, width, asList)
+                LiveCard(data, st, live, usage)
             }
         }
     }
