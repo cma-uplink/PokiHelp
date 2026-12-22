@@ -80,6 +80,7 @@ import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.pixelSurface
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.damage.Status
 import app.pokihelp.core.domain.pro.abilityShares
@@ -250,7 +251,7 @@ private fun MonList(data: GameData, st: TrackerState, refs: List<Pair<Boolean, R
         columns.forEach { (mine, w) ->
             Column { // the rows are 48dp targets with air of their own
                 val label = if (mine) "Yours" else "Theirs"
-                PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
+                PixelText(label.uppercase(), Modifier.semantics { heading() }, style = t.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = label)
                 refs.filter { it.first == mine }.forEach { (_, r) ->
                     if (r != null) MonRow(data, st, r, fit, styles[fit.style], w.first.dp, w.second.dp, full) { onOpen(r) }
                     else Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { EmptySide(mine) }

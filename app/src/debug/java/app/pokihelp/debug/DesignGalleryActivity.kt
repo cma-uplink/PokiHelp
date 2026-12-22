@@ -177,7 +177,7 @@ private fun Tokens() {
     listOf<Triple<String, TextStyle, String>>(
         Triple("label", t.label, "14"), Triple("eyebrow", t.eyebrow, "13"), Triple("title", t.title, "22 bold"),
         Triple("headline", t.headline, "28 bold"), Triple("display", t.display, "40 bold"),
-        Triple("numberDense", t.numberDense, "22"), Triple("numberHero", t.numberHero, "44"), Triple("numberDense", t.numberDense, "14"),
+        Triple("numberDense", t.numberDense, "14"), Triple("numberHero", t.numberHero, "24"),
         Triple("cardTitle", t.cardTitle, "17"), Triple("bodyLarge", t.bodyLarge, "16"), Triple("body", t.body, "14"),
         Triple("caption", t.caption, "12"),
     ).forEach { (n, st, sz) -> Text("$n $sz  0123 Pikachu", style = st, color = MaterialTheme.colorScheme.onSurface) }
