@@ -15,7 +15,7 @@ class BittoTest {
         val drawn: Pixels by lazy { bittoPixels(stance(pose), size, shut) }
     }
 
-    private val frames = BittoPose.entries.flatMap { p ->
+    private val frames = BittoPose.entries.filter { it !in UNDRAWN }.flatMap { p ->
         listOf(Bitto.SMALL, Bitto.FULL).flatMap { size -> listOfNotNull(Frame(p, size, false), if (p.blinks) Frame(p, size, true) else null) }
     }
 

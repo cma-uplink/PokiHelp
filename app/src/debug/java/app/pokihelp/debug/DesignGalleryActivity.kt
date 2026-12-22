@@ -260,7 +260,8 @@ private fun Art() {
     }
     H("Wardeko")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BittoPose.entries.forEach {
+        // The new moods have no frames until Task 2.
+        BittoPose.entries.filter { app.pokihelp.core.designsystem.art.Bitto.key(it, app.pokihelp.core.designsystem.art.Bitto.SMALL, false) in app.pokihelp.core.designsystem.art.BittoFrames.data }.forEach {
             Column(horizontalAlignment = Alignment.CenterHorizontally) { BittoImage(it, 74.dp); Label(it.name) }
         }
     }

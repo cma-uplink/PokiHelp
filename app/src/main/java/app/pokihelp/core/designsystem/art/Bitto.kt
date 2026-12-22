@@ -20,8 +20,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.InflaterInputStream
 
 /** Mascot poses. The ones with an open eye blink. */
-enum class BittoPose(val blinks: Boolean = false) {
-    Idle(blinks = true), Happy, Thinking(blinks = true), Sleeping, Error, Celebrating, Searching(blinks = true), NoResults, Offline, NoTeams
+enum class BittoPose(val blinks: Boolean = false, val frames: Int = 1) {
+    Idle(blinks = true), Happy, Thinking(blinks = true), Sleeping, Error, Celebrating, Searching(blinks = true), NoResults, Offline, NoTeams,
+    Wave, Surprised, Proud, Worried, Cheering, Confused, Yawn, Determined // art and frame counts come in Task 2
 }
 
 /**

@@ -44,7 +44,19 @@ internal fun stance(pose: BittoPose): Stance = when (pose) {
     BittoPose.NoResults -> Stance(FacePose.Worried, Mat.Blush, Lamp(83f, 78f, Hold.Hang), behind = { question(84f, 8f) })
     BittoPose.Offline -> Stance(FacePose.Dim, Mat.GemGrey, LAMP_HANG, 21f, 14f, 9f, 21f, behind = { cloud() })
     BittoPose.NoTeams -> Stance(FacePose.Happy, behind = { teamCard(71f, 8f) })
+    // The 8 mascot moods borrow the closest stance until their own art comes in Task 2 (they are in UNDRAWN meanwhile).
+    BittoPose.Wave -> stance(BittoPose.Happy)
+    BittoPose.Surprised -> stance(BittoPose.Searching)
+    BittoPose.Proud -> stance(BittoPose.Idle)
+    BittoPose.Worried -> stance(BittoPose.NoResults)
+    BittoPose.Cheering -> stance(BittoPose.Celebrating)
+    BittoPose.Confused -> stance(BittoPose.Thinking)
+    BittoPose.Yawn -> stance(BittoPose.Sleeping)
+    BittoPose.Determined -> stance(BittoPose.Idle)
 }
+
+/** Moods with no art of their own yet, so they have no frames to ship or compare. Task 2 draws them and empties this set. */
+internal val UNDRAWN = setOf(BittoPose.Wave, BittoPose.Surprised, BittoPose.Proud, BittoPose.Worried, BittoPose.Cheering, BittoPose.Confused, BittoPose.Yawn, BittoPose.Determined)
 
 /** Wardeko in [s]; [shut] closes the eyes for a blink. */
 internal fun Cel.bitto(s: Stance, shut: Boolean = false) {

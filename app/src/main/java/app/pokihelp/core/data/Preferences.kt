@@ -1,5 +1,6 @@
 package app.pokihelp.core.data
 
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -47,6 +48,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val reducedMotionKey = booleanPreferencesKey("reduced_motion")
     private val hapticsKey = booleanPreferencesKey("haptics")
     private val soundsKey = booleanPreferencesKey("sounds")
+    private val mascotKey = stringPreferencesKey("mascot")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
@@ -67,6 +69,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
 
     /** 8-bit blips made in code (spec §3.1); off by default, and they follow silent mode. */
     val sounds: Flow<Boolean> = data.map { it[soundsKey] ?: false }
+
+    /** How lively the mascot is: Lively by default. */
+    val mascot: Flow<MascotSetting> = data.map { MascotSetting.parse(it[mascotKey]) }
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
@@ -117,6 +122,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun setReducedMotion(v: Boolean) = edit { it[reducedMotionKey] = v }
     suspend fun setHaptics(v: Boolean) = edit { it[hapticsKey] = v }
     suspend fun setSounds(v: Boolean) = edit { it[soundsKey] = v }
+    suspend fun setMascot(v: MascotSetting) = edit { it[mascotKey] = v.name }
 
     suspend fun setFavorite(id: String, on: Boolean) = edit { p ->
         val now = p[favoritesKey] ?: emptySet()

@@ -74,7 +74,7 @@ class ArtPreviewTest {
             fun drawn(p: BittoPose, size: Int, shut: Boolean) = bittoPixels(stance(p), size, shut).let { px ->
                 if (name == "dark") Array(px.size) { y -> IntArray(px[y].size) { x -> if (px[y][x] == Bitto.INK) Bitto.RIM else px[y][x] } } else px
             }
-            val cells = BittoPose.entries.flatMap { p -> listOfNotNull(p to false, if (p.blinks) p to true else null) }.map { (p, shut) ->
+            val cells = BittoPose.entries.filter { it !in UNDRAWN }.flatMap { p -> listOfNotNull(p to false, if (p.blinks) p to true else null) }.map { (p, shut) ->
                 p.name + (if (shut) " blink" else "") to
                     sideBySide(drawn(p, Bitto.FULL, shut).scaled(4), drawn(p, Bitto.SMALL, shut).scaled(4))
             }
