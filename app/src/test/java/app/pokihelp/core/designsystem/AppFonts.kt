@@ -18,7 +18,11 @@ object AppFonts {
     /** Regular weight is measured; SemiBold is up to 4% wider (Roboto has no static SemiBold), so that is added. */
     fun roboto(text: String, sp: Float, scale: Float) = roboto.dp(text, sp, scale) * 1.04f
     fun pixel(text: String, sp: Float, scale: Float) = pixel.dp(text, sp, scale)
-    /** The `label` role as it ships: the pixel face at [LabelSp] with its 0.01em tracking per character. */
-    fun label(text: String, scale: Float) = pixel(text, LabelSp, scale) + text.length * LabelSp * 0.01f * scale
+    /** The `tag` role as it ships: the pixel face at [LabelSp] with its 0.01em tracking per character. */
+    fun tag(text: String, scale: Float) = pixel(text, LabelSp, scale) + text.length * LabelSp * 0.01f * scale
+    /** The `label` role as it ships: the tag when [PixelChrome] is on, else the body face 600 at [LabelSp]. */
+    fun label(text: String, scale: Float) = if (PixelChrome) tag(text, scale) else roboto(text, LabelSp, scale)
+    /** The label role's face (no tracking) at [sp], for label step-down lists. */
+    fun labelFace(text: String, sp: Float, scale: Float) = if (PixelChrome) pixel(text, sp, scale) else roboto(text, sp, scale)
     fun mono(text: String, sp: Float, scale: Float) = mono.dp(text, sp, scale)
 }

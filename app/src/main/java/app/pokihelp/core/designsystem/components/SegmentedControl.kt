@@ -72,7 +72,7 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
+private val SEGMENT_LABEL_STEPS = listOf(13, 12, 11)
 /** The row (and each segment's target) is 48dp; the visible track is [LocalDenseTokens] segmentTrack (Pro 36dp). */
 private val TARGET = 48.dp
 
@@ -83,8 +83,8 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 /**
  * Segmented control: a 48dp (Pro 36dp) c6 track (1dp outline, raisedFill, 3dp inner padding, no slab) in a 48dp-tall row, so each
  * segment is a full 48dp target. The selected block is a raised gold c4 slab with a 2dp ink edge, so selection is never colour alone.
- * Disabled is the quiet tile, never faded. Labels step 14 -> 13 -> 12sp
- * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
+ * Disabled is the quiet tile, never faded. Labels (the pixel tag) step 13 -> 12 -> 11sp
+ * to stay side by side; only when even 11sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
 fun SegmentedControl(
@@ -101,7 +101,7 @@ fun SegmentedControl(
 ) {
     val c = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer()
-    val base = MaterialTheme.pokiType.label
+    val base = MaterialTheme.pokiType.tag
     val styles = remember(base) { SEGMENT_LABEL_STEPS.map { base.scaledBy(it / LabelSp) } }
     val fire = rememberFeedback()
     val density = LocalDensity.current

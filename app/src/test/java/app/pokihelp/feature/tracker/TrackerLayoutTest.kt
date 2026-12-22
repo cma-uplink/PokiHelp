@@ -187,7 +187,9 @@ class TrackerLayoutTest {
 
     @Test fun theKoBadgeKeepsItsIconWhereThereIsRoom() {
         for (b in badges) assertTrue(b, phone.badge(b) <= phone.cell)
-        assertFalse(badges.all { small.badge(it) <= tableColumn(small.card) }) // 320dp at 1.3: some drop it
+        // 320dp at 2.0: some drop it. (At 1.3 the 13sp body fits every badge with its icon since the type scale pass.)
+        val tiny = Screen(320f, 2f)
+        assertFalse(badges.all { tiny.badge(it) <= tableColumn(tiny.card) })
     }
 
     // ---------- Preview ----------

@@ -278,8 +278,8 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
             }
         }
         val measurer = rememberTextMeasurer()
-        // Hero name (Inter 600): 19, then 16, then 14sp for the longest names.
-        val styles = MaterialTheme.pokiType.let { it.titleSteps + it.title.scaledBy(14f / TitleSp) }
+        // Hero name (Inter 600): 17, then 15, then 13sp for the longest names.
+        val styles = MaterialTheme.pokiType.let { it.titleSteps + it.title.scaledBy(13f / TitleSp) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val widest = styles.map { st -> nameWords(state.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } }
             val sidePx = with(LocalDensity.current) { (screenPadding() * 2 + HERO_SPRITE + Spacing.md).toPx() } // padding, sprite, gap

@@ -68,7 +68,7 @@ internal fun tileColumns(width: Float, need: Float, gap: Float): Int = listOf(6,
 /** Type tiles in even columns. [content] goes under each tile's type band; [words] is the whole tile for TalkBack. */
 @Composable
 internal fun <T> TileGrid(tiles: List<T>, type: (T) -> String, words: (T) -> String, onOpen: (T) -> Unit, content: @Composable (T) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val name = with(LocalDensity.current) { (MaterialTheme.pokiType.label.fontSize * (LABEL_LETTER_EM * LONGEST_TYPE)).toDp() }
+    val name = with(LocalDensity.current) { (MaterialTheme.pokiType.tag.fontSize * (LABEL_LETTER_EM * LONGEST_TYPE)).toDp() }
     val room = BAND_PAD * 2 + BAND_GAP + name + 2.dp // 2dp: the border
     val small = typeIconSide(SMALL_SYMBOL)
     val columns = tileColumns(maxWidth.value, (room + small).value, Rhythm.item.value)
@@ -100,7 +100,7 @@ private fun TypeTile(type: String, words: String, symbol: Dp, onOpen: () -> Unit
                 horizontalArrangement = Arrangement.spacedBy(BAND_GAP), verticalAlignment = Alignment.CenterVertically,
             ) {
                 TypeIcon(type, size = symbol)
-                PixelText(type.uppercase(), color = t.onTint)
+                PixelText(type.uppercase(), style = MaterialTheme.pokiType.tag, color = t.onTint)
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)) { content() }
         }

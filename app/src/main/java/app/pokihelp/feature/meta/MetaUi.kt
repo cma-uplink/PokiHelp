@@ -183,9 +183,9 @@ internal fun glueShortTail(name: String): String {
 /** Above, below and between a row's name and bar; the text's own line height adds the rest. */
 private val ROW_AIR = 2.dp
 
-/** Two digits and "Down 0.6" in the 14sp table style (0.6em a character). */
-private val RANK_WIDTH = 17.sp
-private val TREND_WIDTH = 67.5.sp
+/** Two digits and "Down 0.6" in the 13sp table style (0.6em a character). */
+private val RANK_WIDTH = 16.sp
+private val TREND_WIDTH = 62.5.sp
 
 /** One option and its share: an optional sprite, the name (wraps by words), a bar and the percent. */
 @Composable

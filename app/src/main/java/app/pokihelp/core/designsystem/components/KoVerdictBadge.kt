@@ -84,7 +84,7 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp),
     ) {
         PixelImage(icon, 16.dp, null, tint = if (chance) step.band else fg)
-        Text(text.uppercase(), style = MaterialTheme.pokiType.label.let { if (compact) it.scaledBy(12f / LabelSp) else it }, color = fg, maxLines = 1)
+        Text(text.uppercase(), style = MaterialTheme.pokiType.label.let { if (compact) it.scaledBy(11f / LabelSp) else it }, color = fg, maxLines = 1)
     }
 }
 

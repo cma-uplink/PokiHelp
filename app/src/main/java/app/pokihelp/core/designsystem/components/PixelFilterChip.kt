@@ -48,7 +48,7 @@ fun PixelFilterChip(
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             leading?.invoke()
-            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = Int.MAX_VALUE)
+            PixelText(label, style = MaterialTheme.pokiType.tag.forLabel(label), maxLines = Int.MAX_VALUE)
             if (opensList) PixelIcon(PixelIcons.chevronDown, null)
         }
     }

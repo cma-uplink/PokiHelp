@@ -397,7 +397,7 @@ private fun Legend(ability: Boolean) {
 private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val symbols = isRoomyWindow()
     // Chip width: the widest type name in the table plus the small chip's padding and border, and the symbols where there is room.
-    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
+    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.tag) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Breathing room so the sprites don't sit on the first row's cells.
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

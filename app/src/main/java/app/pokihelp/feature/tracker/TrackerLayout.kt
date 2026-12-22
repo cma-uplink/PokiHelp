@@ -35,7 +35,7 @@ internal val LOG_PAD_NARROW = 4.dp
 internal val LOG_PAD_V = 6.dp
 /** The tile's border and 2dp of air, both sides: with less, a label that just fits ("Switch" at large text) looks cut off. */
 internal val LOG_TILE_INSET = 6.dp
-internal val LOG_LABEL_SP = listOf(13f, 12f)
+internal val LOG_LABEL_SP = listOf(12f, 11f)
 
 /** One log tile, in the order shown. [short] is drawn when [label] doesn't fit; TalkBack always hears [label]. */
 enum class LogAction(val label: String, val short: String = label) {

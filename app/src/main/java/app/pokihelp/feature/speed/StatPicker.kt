@@ -53,7 +53,7 @@ internal fun StatPicker(labels: List<String>, spoken: List<String>, selected: In
                 val on = i == selected
                 Box(Modifier.width(STAT_CELL).height(STAT_CELL).selectable(on, role = Role.RadioButton, onClick = { onSelect(i) }), contentAlignment = Alignment.Center) {
                     if (on) Box(Modifier.matchParentSize().padding(Spacing.sm).background(c.primaryContainer, PixelShapes.c2).pixelBorder(color = c.outline, shape = PixelShapes.c2))
-                    PixelText(label, style = MaterialTheme.pokiType.label, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
+                    PixelText(label, style = MaterialTheme.pokiType.tag, color = if (on) c.onPrimaryContainer else c.onSurfaceVariant, spokenText = spoken[i])
                 }
             }
         }

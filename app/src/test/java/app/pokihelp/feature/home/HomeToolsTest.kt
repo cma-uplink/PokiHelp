@@ -6,10 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The Tools tiles at the phone sizes the app supports, with the labels measured in the app's own pixel font. */
+/** The Tools tiles at the phone sizes the app supports, with the labels measured in the label role's own face. */
 class HomeToolsTest {
     private fun room(screen: Float, pad: Float) = (screen - 2 * pad - 16) / 3 - 12
-    private fun widest(labels: List<String>, sp: Float, scale: Float) = labels.maxOf { AppFonts.pixel(it, sp, minOf(scale, ChromeMaxFontScale)) }
+    private fun widest(labels: List<String>, sp: Float, scale: Float) = labels.maxOf { AppFonts.labelFace(it, sp, minOf(scale, ChromeMaxFontScale)) }
 
     @Test fun twoRowsOfThreeThatOpenDifferentScreens() {
         assertEquals(listOf("Calc", "Stat tiers", "Type chart", "Battle tracker", "Counters", "All tools"), HOME_TOOLS.map { it.label })
