@@ -7,6 +7,7 @@ import app.pokihelp.core.designsystem.PokiTypography
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.chromeTextScale
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.core.designsystem.components.nameWords
 import app.pokihelp.core.designsystem.isNarrowWindow
 import app.pokihelp.core.domain.damage.Status
@@ -61,7 +62,8 @@ class TrackerLayoutTest {
         fun columns(count: Int = 4) = tileColumns(content.dp, count, Rhythm.block, scale)
         val tile = cellPx(content, columns(), Rhythm.block.value) - 2 * cardPad
         val tileBesideSprite = tile - (Dense.listSprite + Rhythm.item).value
-        val cell = cellPx(card, if (asList) 1 else tileColumns(card.dp, 4, CELL_BETWEEN, scale), CELL_BETWEEN.value)
+        /** The calc row's content column at every width, lists and tiles alike. */
+        val calcRoom = card - PAIR_SPRITE.value - 10f
         fun badge(t: String, icon: Boolean = true) = body(t) + koChrome(icon).value
         /** The list's row for [names], with the widest item percent and HP. */
         fun row(names: List<String>, percent: String, hp: String): Pair<RowFit, Float> {
@@ -169,28 +171,31 @@ class TrackerLayoutTest {
     private val badges = listOf("KO 5%", "KO 46%", "KO 100%", "KO >90%", "KO likely")
     private val charge = "charges first"
 
-    @Test fun matchupCellsNeverBreakAWordOrANumber() {
-        for (s in everyWidth.filter { !it.asList }) {
+    @Test fun liveCalcRowsNeverBreakAWordOrANumber() {
+        for (s in everyWidth) {
             val at = "${s.width}/${s.scale}"
-            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", s.body(w) <= s.cell)
-            for (w in firstWords) assertTrue("$w at $at", s.body(w) <= s.cell - 72f) // beside the two sprites
-            for (r in ranges) assertTrue("$r at $at", s.mono(r) <= s.cell)
-            for (b in badges) assertTrue("$b at $at: ${s.badge(b, icon = false)} in ${s.cell}", s.badge(b, icon = false) <= s.cell) // the icon goes first
+            val label = maxOf(s.body("You"), s.body("Foe")) + 8f
+            for (m in damaging) for (w in m.split(' ')) assertTrue("$w at $at", label + s.body(w) <= s.calcRoom)
+            for (r in ranges) assertTrue("$r at $at", label + s.mono(r) + 8f + maxOf(54f, hits.maxOf(s::body)) <= s.calcRoom)
+            for (w in firstWords) assertTrue("$w at $at", s.badge(w) <= s.calcRoom)
         }
-        // At 411 a usual range shares its line with any outcome, icon and all; a very wide one puts it underneath.
-        for (x in hits.map(phone::body) + badges.map(phone::badge)) assertTrue("$x", phone.mono("67-80%+") + 6f + x <= phone.cell)
     }
 
-    @Test fun theTableHoldsEveryNumberOnSmallPhones() = listOf(small, mid).forEach { small ->
-        val col = tableColumn(small.card)
-        for (r in ranges) assertTrue("$r: ${small.mono(r)} in $col", small.mono(r) <= col)
-        // The KO percent is body text; its icon goes first when it doesn't fit (I7).
-        for (x in hits.map(small::body) + badges.map { small.badge(it, icon = false) } + (listOf("You hit", "Foe hits") + charge.split(' ')).map(small::body)) assertTrue("$x in $col", x <= col)
+    @Test fun everyKoBadgeKeepsItsIcon() {
+        for (s in everyWidth) for (b in badges) assertTrue("$b at ${s.width}/${s.scale}", s.badge(koBadgeText(b, mine = false)) <= s.calcRoom)
     }
 
-    @Test fun theKoBadgeKeepsItsIconWhereThereIsRoom() {
-        for (b in badges) assertTrue(b, phone.badge(b) <= phone.cell)
-        assertFalse(badges.all { small.badge(it) <= tableColumn(small.card) }) // 320dp at 1.3: some drop it
+    @Test fun aUsualLineHoldsMoveRangeAndHitsAt411() =
+        assertFalse(liveLineStacks(phone.calcRoom, phone.body("Foe"), phone.body("Earthquake"), phone.mono("67-80%+"), maxOf(54f, phone.body("2-3 hits"))))
+
+    @Test fun aLongLineStacksAt320WithLargeText() =
+        assertTrue(liveLineStacks(small.calcRoom, small.body("Foe"), small.body("Behemoth Blade"), small.mono("212-250%+"), maxOf(54f, small.body("5+ hits"))))
+
+    @Test fun whoMovesFirstIsABadgeWithGlyphAndWord() {
+        assertEquals("You first 100%" to StatusTone.GOOD, firstBadge(0.0))
+        assertEquals("Foe first 100%" to StatusTone.BAD, firstBadge(1.0))
+        assertEquals("Even 50%" to StatusTone.NEUTRAL, firstBadge(0.5))
+        assertEquals("KO 46%", koBadgeText("KO 46%", mine = true)); assertEquals("Foe KO 46%", koBadgeText("KO 46%", mine = false))
     }
 
     // ---------- Preview ----------
