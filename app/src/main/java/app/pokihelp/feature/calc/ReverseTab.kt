@@ -93,14 +93,26 @@ private fun ReverseBadge.glyph(): ImageVector = when (this) {
 internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modifier = Modifier, onOpenOptimizer: (() -> Unit)? = null) {
     var goal by rememberSaveable { mutableStateOf(ReverseGoal.SURVIVE) }
     var hits by rememberSaveable { mutableIntStateOf(1) }
-    val result by produceState<ReverseResult?>(null, state.inputs, goal, hits) {
+    // The answer with the inputs it was asked for, so Other ways never pairs an old answer with new inputs.
+    val answer by produceState<Pair<CalcInputs, ReverseResult>?>(null, state.inputs, goal, hits) {
         value = null
-        value = actions.reverse(state.inputs, goal, hits)
+        val asked = state.inputs
+        value = actions.reverse(asked, goal, hits)?.let { asked to it }
+    }
+    val result = answer?.second
+    // The answer shows first; the wider sweep follows it and is cancelled with it.
+    val others by produceState<OtherWays?>(null, answer) {
+        value = null
+        value = answer?.let { (asked, r) -> actions.otherWays(asked, r.goal, r.hits, r) }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         // The answer first (frame 24), then the two choices that ask it.
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
+        others?.let { ways ->
+            val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
+            OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+        }
         SectionCard("Reverse calc") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Goal", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
