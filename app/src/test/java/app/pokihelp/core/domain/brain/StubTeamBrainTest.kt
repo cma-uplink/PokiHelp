@@ -4,6 +4,7 @@ import app.pokihelp.RealData
 import app.pokihelp.core.data.OwnedBuild
 import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.sample.SampleRepository
 import app.pokihelp.feature.teams.teamDefenders
 import app.pokihelp.feature.teams.teamDefense
@@ -41,6 +42,15 @@ class StubTeamBrainTest {
         val singles = brain(doubles = false).score(sun)
         assertTrue(singles.parts.none { it.part == Part.FAKE_OUT })
         assertEquals(22.0, singles.parts.first { it.part == Part.TYPE_BALANCE }.max, 0.0)
+    }
+
+    @Test fun singlesWithLiveThreatsAndNoMetaTeamsScoresTheThreatsPart() {
+        val live = BrainThreats(listOf(mon("garchomp", "earthquake")), "Battle Data top 12", "Battle Data · Singles · updated 22 Dec 2026", isSample = false)
+        val scored = StubTeamBrain(BrainContext(data, false, emptyList(), emptyList(), live)).score(sun)
+        assertEquals(20.0, scored.parts.single { it.part == Part.THREATS }.max, 0.0)
+        // No Singles usage: no threats, so the part scales away even with meta teams.
+        val none = BrainThreats(emptyList(), "No Singles usage", "No Singles usage data yet", isSample = false)
+        assertTrue(StubTeamBrain(BrainContext(data, false, emptyList(), meta, none)).score(sun).parts.none { it.part == Part.THREATS })
     }
 
     @Test fun checklistHasNineKindsAndEveryMissingItemOneAddPokemonFix() {
