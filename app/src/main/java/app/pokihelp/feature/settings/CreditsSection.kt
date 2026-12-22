@@ -66,7 +66,9 @@ private fun LicenseRows() {
     }
     open?.let { license ->
         val group = groups[license] ?: return@let
-        val text = remember(license) { context.assets.open("licenses/${licenseFile(license)}").bufferedReader().use { it.readText() } }
+        val file = licenseFile(license)
+        val terms = licenseTermsUrl(license)
+        val text = remember(license) { file?.let { f -> context.assets.open("licenses/$f").bufferedReader().use { it.readText() } } }
         PixelBottomSheet({ open = null }) {
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -74,7 +76,8 @@ private fun LicenseRows() {
             ) {
                 Text(licenseGroupLabel(license, group), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                 group.forEach { Text(it.name + "\n" + it.url, style = MaterialTheme.typography.bodyMedium) }
-                Text(text, style = MaterialTheme.typography.bodySmall)
+                if (terms != null) Text("License: $license\nTerms: $terms", style = MaterialTheme.typography.bodyMedium)
+                text?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }

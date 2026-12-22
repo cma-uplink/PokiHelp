@@ -18,12 +18,21 @@ fun disclaimer(appName: String): String =
         "or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. " +
         "Pokémon and its names are trademarks of their respective owners."
 
-/** Text file under assets/licenses/ for a license id from notices.json. */
-fun licenseFile(license: String): String = when (license) {
+/** Text file under assets/licenses/ for a license id from notices.json; null when the license is terms we only link to. */
+fun licenseFile(license: String): String? = when (license) {
     "Apache-2.0" -> "apache-2.0.txt"
     "MIT" -> "mit.txt"
+    in TERMS_URLS -> null
     else -> error("unknown license $license")
 }
+
+/** Link to the terms for Google's non-open licenses (names as the POMs give them); null for licenses with a text file. */
+fun licenseTermsUrl(license: String): String? = TERMS_URLS[license]
+
+private val TERMS_URLS = mapOf(
+    "ML Kit Terms of Service" to "https://developers.google.com/ml-kit/terms",
+    "Android Software Development Kit License" to "https://developer.android.com/studio/terms.html",
+)
 
 /** Label for a license group row: "Apache 2.0 · 11 libraries", or "Pokémon Showdown data (MIT)" for a group of data sources. */
 fun licenseGroupLabel(license: String, group: List<Notice>): String {
