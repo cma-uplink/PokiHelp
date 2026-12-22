@@ -5,7 +5,7 @@ import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
-import app.pokihelp.feature.teams.slotToCalcSide
+import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.Weather
@@ -45,11 +45,21 @@ class CalcViewModelTest {
 
     private fun vm() = CalcViewModel(data, flowOf(BattleFormat.DOUBLES), work = Dispatchers.Unconfined)
 
+    @Test fun megaHandoffKeepsTheMegaAndTheSet() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        val golurk = TeamSlot("golurk", "ironfist", "golurkite", Nature.ADAMANT, Stats(32, 32, 0, 0, 2, 0), listOf("highhorsepower", "poltergeist", "drainpunch", "protect"), shiny = true)
+        vm.onAttackerSide(calcAttackerFromSlot(data, golurk)!!)
+        runCurrent()
+        assertEquals("golurkmega", vm.state.value!!.attacker.species.id)
+        assertEquals(4, vm.state.value!!.inputs.attacker.setMoves.size)
+    }
+
     @Test fun teamSetHandoffShowsTheEditorStatsAndAppliesOnce() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
         val slot = TeamSlot("garchomp", "roughskin", "lifeorb", Nature.ADAMANT, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
-        vm.onAttackerSide(slotToCalcSide(data, slot)!!)
+        vm.onAttackerSide(calcAttackerFromSlot(data, slot)!!)
         runCurrent()
         assertEquals(Stats(185, 200, 115, 90, 105, 154), vm.state.value!!.attacker.stats)
         assertFalse(vm.state.value!!.inputs.attacker.intimidate)

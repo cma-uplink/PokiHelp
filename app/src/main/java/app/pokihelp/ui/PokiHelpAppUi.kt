@@ -155,7 +155,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.feature.calc.CalcScreen
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.feature.calc.Side
-import app.pokihelp.feature.teams.slotToCalcSide
+import app.pokihelp.feature.calc.calcAttackerFromSlot
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
@@ -556,7 +556,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                         nav = TeamPageNav(
                                             onBack = dropUnlessResumed { nav.popBackStack() },
                                             onOpenInCalc = { slot ->
-                                                val side = slotToCalcSide(it, slot)
+                                                val side = calcAttackerFromSlot(it, slot)
                                                 if (side == null) {
                                                     val name = slot.speciesId?.let(it.speciesById::get)?.name ?: "this Pokémon"
                                                     scope.launch { snackbar.showSnackbar("Calc can't use $name yet") }
