@@ -85,6 +85,7 @@ class EditNotRebuildTest {
     }
 
     @Test fun optionsWithTheCapMatchOptionsWithout() { // the pool cut never drops one of the shown 3 (a same-type upgrade, a setup move)
+        // Red on the whole-set ranking (30d6a75c): Incineroar's Flare Blitz place lost Overheat, a same-type upgrade.
         for (b in listOf(brain(), usageBrain())) reviewTeam1.indices.forEach { i ->
             val needs = b.builds.needs(b.membersOf(reviewTeam1.filterIndexed { j, _ -> j != i }))
             fun top(pool: Int) = b.builds.placeOptions(reviewTeam1[i], needs, pool).map { p -> p.options.map { it.moveId } }
