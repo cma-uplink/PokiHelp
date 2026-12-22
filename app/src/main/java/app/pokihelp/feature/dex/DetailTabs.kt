@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -34,6 +33,7 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
+import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SegmentedControl
@@ -73,7 +73,7 @@ internal fun StatsTab(state: DetailUiState, actions: DetailActions, onOpenAbilit
                 Text("${state.bst}", style = t.numberDense.copy(fontWeight = FontWeight.Bold))
             }
         }
-        DexCard(padding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp)) {
+        PixelCard(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp), contentGap = 0.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Stat Points", Modifier.weight(1f), style = t.eyebrowNow, color = ink)
@@ -136,13 +136,13 @@ internal fun MatchupsTab(groups: List<Pair<Double, List<String>>>, name: String,
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
         val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - MATCHUP_CHIPS_INSET)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            DexCard(padding = PaddingValues(horizontal = 12.dp)) {
+            PixelCard(contentPadding = PaddingValues(horizontal = 12.dp), contentGap = 0.dp) {
                 Text("Damage taken by $name", Modifier.fillMaxWidth().heightIn(min = 36.dp), style = t.cardTitle)
                 groups.forEach { (m, types) -> MatchupRow(m, types, symbols) }
                 val neutral = ALL_TYPES.size - groups.sumOf { it.second.size }
                 Text("Neutral (×1) from the other $neutral types. $ABILITY_RULE_NOTE", Modifier.padding(vertical = 8.dp), style = t.body, color = ink)
             }
-            DexCard(padding = PaddingValues(12.dp)) {
+            PixelCard(contentPadding = PaddingValues(12.dp), contentGap = 0.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         BittoImage(BittoPose.Thinking, 56.dp)
