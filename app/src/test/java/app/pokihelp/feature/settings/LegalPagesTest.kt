@@ -30,6 +30,9 @@ class LegalPagesTest {
     /** XML namespace identifiers: never fetched. */
     private val namespaces = setOf("schemas.android.com", "www.w3.org")
 
+    /** Addresses Credits prints as text for Google's license terms (Notices.kt): the app never opens or fetches them. */
+    private val textOnly = setOf("developers.google.com", "developer.android.com")
+
     /** Hosts the app calls (or will call, from another branch) that the policy must name. */
     private val alsoRequired = setOf("championsbattledata.com")
 
@@ -84,10 +87,11 @@ class LegalPagesTest {
         val privacy = doc("PRIVACY")
         val hosts = hostsInCode()
         assertTrue("host scan found nothing: $hosts", "pokepast.es" in hosts && "raw.githubusercontent.com" in hosts)
-        val missing = (hosts + alsoRequired).filter { !names(privacy, it) }
+        val missing = (hosts - textOnly + alsoRequired).filter { !names(privacy, it) }
         assertEquals("PRIVACY.md must name these hosts", emptyList<String>(), missing)
-        // The allowlist only holds hosts that really occur, so it cannot hide a stale entry.
+        // The allowlists only hold hosts that really occur, so they cannot hide a stale entry.
         assertTrue(browserOnly.all { it in hosts })
+        assertTrue(textOnly.all { it in hosts })
     }
 
     @Test fun aStringLiteralCannotHideALaterHost() {
