@@ -275,9 +275,62 @@ class OtherWaysTest {
             println("OtherWays timing $g $h: ${times.min()} ms (runs $times, $calcs trial calcs), rows=${w?.rows?.map { "${it.change.label}:${it.cost}" }}, nearMiss=${w?.nearMiss}")
             assertTrue("$g $h took ${times.min()} ms", times.min() < 1500)
         }
-        // The owner's question: the default Garchomp can't OHKO Incineroar; what would?
-        val ko = otherWays(data, base, ReverseGoal.KO, 1, reverseCalc(data, base, ReverseGoal.KO, 1))
-        println("OtherWays default KO 1: base plans=${reverseCalc(data, base, ReverseGoal.KO, 1).plans}, rows=${ko?.rows?.map { "${it.change.label}:${it.plan}" }}, nearMiss=${ko?.nearMiss}")
-        assertFalse(ko == null)
+    }
+
+    @Test fun theOwnersCaseNoItemOhkosOnlySwordsDanceDoes() {
+        // Default Doubles calc: Adamant Life Orb Garchomp's Earthquake into Intimidate Sitrus 32/32 Impish Incineroar, one hit.
+        val r = reverseCalc(data, base, ReverseGoal.KO, 1)
+        assertTrue(r.plans.isEmpty())
+        // The engine: no calc item gets a sure OHKO at any Atk SP (spread x0.75 and Intimidate each stop Choice Band).
+        calcItems(data).forEach { assertNull(it.id, powerToKo(data, base.copy(attacker = base.attacker.copy(item = it.id)), 1, Nature.ADAMANT)) }
+        val w = otherWays(data, base, ReverseGoal.KO, 1, r)!!
+        assertTrue(w.rows.none { it.change is WayChange.HeldItem || it.change is WayChange.ItemAndAbility })
+        val sd = w.rows.single()
+        assertEquals(WayChange.Setup("swordsdance", "Swords Dance", Stat.ATK, 2), sd.change)
+        assertEquals(Nature.ADAMANT, sd.plan.nature)
+        assertEquals(25, sd.plan.sp.atk)
+        assertEquals(powerToKo(data, base.copy(attacker = base.attacker.copy(boost = 2)), 1, Nature.ADAMANT), sd.plan.sp)
+    }
+
+    @Test fun aDefenderSetupRowIsRealButItsUseIsOff() {
+        // Default calc, Hardy Incineroar, two Earthquakes: Bulk Up (+1 Def) is a way, computed with the engine's defender stage.
+        val typical = base.copy(defender = base.defender.copy(nature = Nature.HARDY))
+        val w = ways(typical, ReverseGoal.SURVIVE, 2)!!
+        val bulk = w.rows.single { it.change is WayChange.Setup }
+        assertEquals(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), bulk.change)
+        assertEquals("needs a turn", bulk.note)
+        assertEquals(bulkToSurvive(data, typical, 2, bulk.plan.nature, mapOf(Stat.DEF to 1)), bulk.plan.sp)
+        assertEquals(0.0, koWithin(data, typical.copy(defender = typical.defender.copy(nature = bulk.plan.nature, sp = bulk.plan.sp)), 2, mapOf(Stat.DEF to 1)), 0.0)
+        // The calc has no defender stage, so Use would leave a calc that doesn't survive: it is off and changes nothing.
+        assertEquals("The calc has no defender stages", wayUseBlocked(w, bulk))
+        assertEquals(typical, applyWay(data, typical, w, bulk))
+        assertNull(wayUseBlocked(w, w.rows.first { it.change is WayChange.HeldItem }))
+    }
+
+    @Test fun aHarmfulItemCollapsesIntoOneNoItemRow() {
+        // Iron Ball grounds a Flying Corviknight, so Earthquake hits it. Any item the engine ignores only drops the Iron Ball:
+        // one "No item" row, not a Leftovers or Rocky Helmet row each.
+        val corv = withSpecies(hard.defender, species("corviknight"), data).copy(item = "ironball", nature = Nature.IMPISH, sp = Stats.ZERO)
+        val grounded = hard.copy(defender = corv)
+        val w = ways(grounded, ReverseGoal.SURVIVE, 1)!!
+        val items = w.rows.filter { it.change is WayChange.HeldItem }
+        assertEquals(listOf(WayChange.HeldItem(null, "No item")), items.map { it.change })
+        assertEquals(0, items.single().cost)
+        assertNull(items.single().note)
+        assertNull(w.item("leftovers"))
+        assertNull(w.item("airballoon")) // a balloon on a Flying type adds nothing either
+        val used = applyWay(data, grounded, w, items.single())
+        assertNull(used.defender.item)
+        assertEquals(0.0, koWithin(data, used, 1), 0.0)
+    }
+
+    @Test fun theSetupLabelSaysWhatTheStepperReallyGains() {
+        val chomp = species("garchomp")
+        fun setup(boost: Int) = setupFor(data, hard, CalcSide.ATTACKER, hard.attacker.copy(boost = boost), chomp.learnset, Stat.ATK, "roughskin")
+        assertEquals(2, setup(0)!!.stages)
+        assertEquals(2, setup(-2)!!.stages)
+        assertEquals("After Swords Dance (+1 Atk)", setup(5)!!.label)
+        assertNull(setup(6))
+        assertNull(setupFor(data, hard, CalcSide.ATTACKER, hard.attacker, chomp.learnset, Stat.ATK, "contrary"))
     }
 }

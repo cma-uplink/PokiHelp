@@ -41,11 +41,15 @@ import app.pokihelp.core.domain.Stat
 /**
  * Reverse's Other ways (spec 2026-12-22), under the answer. Each row is two lines that never wrap: the change with its Use, then
  * the plan line and note across the card's width. Too long for the line, the text shrinks to the caption size, then ends in "…";
- * the whole row is its content description. Nothing when there is no row and no near miss.
+ * the whole row is the label's content description, read once; Use says only "Use" and the change. With nothing to show, one
+ * short line keeps the card's place, as [OtherWaysPending] does while the sweep runs, so the controls below never jump.
  */
 @Composable
 internal fun OtherWaysCard(ways: OtherWays, base: Stats, maxSpPerStat: Int, onUse: (OtherWay) -> Unit, modifier: Modifier = Modifier) {
-    if (ways.rows.isEmpty() && ways.nearMiss == null) return
+    if (ways.rows.isEmpty() && ways.nearMiss == null) {
+        OneLineCard(OTHER_WAYS_NONE, modifier)
+        return
+    }
     var all by rememberSaveable(ways) { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     SectionCard("Other ways", modifier) {
@@ -57,7 +61,11 @@ internal fun OtherWaysCard(ways: OtherWays, base: Stats, maxSpPerStat: Int, onUs
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FitLine(way.change.label, MaterialTheme.pokiType.cardTitle, Modifier.weight(1f).clearAndSetSemantics { contentDescription = whole })
-                    PixelButton("Use", { onUse(way) }, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Use: $whole")
+                    val blocked = wayUseBlocked(ways, way)
+                    PixelButton(
+                        "Use", { onUse(way) }, style = PixelButtonStyle.Secondary, maxLines = 1, spokenText = "Use ${way.change.label}",
+                        enabled = blocked == null, disabledReason = blocked,
+                    )
                 }
                 // Already read out with the change above.
                 FitLine(wayPlanLine(way, ways, base, maxSpPerStat), MaterialTheme.pokiType.body, Modifier.fillMaxWidth().clearAndSetSemantics {}, muted)
@@ -66,6 +74,23 @@ internal fun OtherWaysCard(ways: OtherWays, base: Stats, maxSpPerStat: Int, onUs
         showAllLabel(ways.rows)?.let { label ->
             PixelButton(if (all) "Show fewer" else label, { all = !all }, Modifier.padding(top = 4.dp), style = PixelButtonStyle.Secondary, maxLines = 1)
         }
+    }
+}
+
+/** What the card says when no other single change beats the current setup. */
+const val OTHER_WAYS_NONE = "No other single change does better"
+
+/** What the card says while the sweep runs. */
+const val OTHER_WAYS_PENDING = "Checking other ways…"
+
+/** The card's place while the sweep runs: the title and one line, the same height as [OTHER_WAYS_NONE]. */
+@Composable
+internal fun OtherWaysPending(modifier: Modifier = Modifier) = OneLineCard(OTHER_WAYS_PENDING, modifier)
+
+@Composable
+private fun OneLineCard(text: String, modifier: Modifier) {
+    SectionCard("Other ways", modifier) {
+        FitLine(text, MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

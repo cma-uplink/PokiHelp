@@ -232,8 +232,7 @@ class CalcViewModel(
     /** Any ability can be tried; one Champions lacks is flagged on the result card. Picking Intimidate switches it on. */
     override fun onAbility(side: CalcSide, id: String) {
         if (id !in data.abilitiesById) return
-        editSide(side) { it.copy(ability = id, abilityOn = false, intimidate = id == "intimidate") }
-        edit { withSetter(it, data, side) }
+        edit { withAbility(it, data, side, id) }
     }
     override fun onMessage(text: String) { _messages.trySend(text) }
     override fun shareText(): String? = _state.value?.let { calcShareText(it, data) }
@@ -336,7 +335,7 @@ class CalcViewModel(
 
     override fun onApplyWay(ways: OtherWays, way: OtherWay) {
         val r = data.rules
-        if (Stat.entries.any { way.plan.sp[it] !in 0..r.maxSpPerStat } || way.plan.sp.total > r.maxSpTotal) return
+        if (Stat.entries.any { way.plan.sp[it] !in 0..r.maxSpPerStat } || way.plan.sp.total > r.maxSpTotal || wayUseBlocked(ways, way) != null) return
         edit { applyWay(data, it, ways, way) }
     }
 

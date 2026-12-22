@@ -513,7 +513,7 @@ class CalcViewModelTest {
         assertEquals(32, vm.state.value!!.maxSpPerStat)
     }
 
-    @Test fun applyWaySetsTheItemAndTheBuildAndTheSweepRunsOffTheMainThread() = runTest(dispatcher) {
+    @Test fun applyWaySetsTheItemAndTheBuild() = runTest(dispatcher) {
         val vm = vm()
         runCurrent()
         val inputs = vm.state.value!!.inputs
@@ -527,5 +527,23 @@ class CalcViewModelTest {
         assertEquals(Stats(2, 20, 0, 0, 0, 32), attacker.sp)
         vm.onApplyWay(ways, band.copy(change = WayChange.HeldItem("lifeorb", "Life Orb"), plan = SpPlan(Nature.JOLLY, Stats(40, 0, 0, 0, 0, 0)))) // over the cap: ignored
         assertEquals("choiceband", vm.state.value!!.inputs.attacker.item)
+        // A defender's setup row can't be applied: nothing changes.
+        val defending = OtherWays(CalcSide.DEFENDER, ReverseGoal.SURVIVE, Stat.DEF, emptyList(), null)
+        val before = vm.state.value!!.inputs
+        vm.onApplyWay(defending, OtherWay(WayChange.Setup("bulkup", "Bulk Up", Stat.DEF, 1), SpPlan(Nature.IMPISH, Stats(10, 0, 10, 0, 0, 0)), 20, "needs a turn"))
+        assertEquals(before, vm.state.value!!.inputs)
+    }
+
+    @Test fun abilityPickerSetsIntimidateAndTheSetterField() = runTest(dispatcher) {
+        val vm = vm()
+        runCurrent()
+        vm.onAbility(CalcSide.DEFENDER, "blaze")
+        assertFalse(vm.state.value!!.inputs.defender.intimidate)
+        vm.onAbility(CalcSide.DEFENDER, "intimidate")
+        assertTrue(vm.state.value!!.inputs.defender.intimidate)
+        val expected = withAbility(vm.state.value!!.inputs, data, CalcSide.DEFENDER, "drought")
+        vm.onAbility(CalcSide.DEFENDER, "drought")
+        assertEquals(Weather.SUN, vm.state.value!!.inputs.field.weather)
+        assertEquals(expected.defender.ability, vm.state.value!!.inputs.defender.ability)
     }
 }

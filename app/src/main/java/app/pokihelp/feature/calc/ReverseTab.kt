@@ -109,9 +109,14 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         // The answer first (frame 24), then the two choices that ask it.
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
-        others?.let { ways ->
-            val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
-            OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+        // The card keeps its place while the sweep runs, so the controls below don't move under the thumb.
+        val ways = others
+        when {
+            ways != null -> {
+                val searched = if (ways.side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
+                OtherWaysCard(ways, searched.baseStats, state.maxSpPerStat, { actions.onApplyWay(ways, it) })
+            }
+            r == null || otherWaysApply(r.goal, state.inputs.attacker.moveId.orEmpty(), r) -> OtherWaysPending()
         }
         SectionCard("Reverse calc") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -15,7 +15,8 @@ sealed interface WayChange {
     /** "Choice Band", "Multiscale (ability)", "After Swords Dance (+2 Atk)", "Choice Band + Tough Claws (ability)". */
     val label: String
 
-    data class HeldItem(val id: String, val name: String) : WayChange {
+    /** [id] null: "No item", standing for every item that only takes the current one away (none of them does anything itself). */
+    data class HeldItem(val id: String?, val name: String) : WayChange {
         override val label: String get() = name
     }
 
@@ -96,7 +97,8 @@ internal fun setupStage(moveId: String, stat: Stat, weather: Weather): Int {
 }
 
 /** The trade-off notes the spec lists, and only those. */
-internal fun itemNote(id: String): String? = when {
+internal fun itemNote(id: String?): String? = when {
+    id == null -> null
     id == "choiceband" || id == "choicespecs" || id == "choicescarf" -> "locks you into one move"
     id == "assaultvest" -> "no status moves"
     id == "lifeorb" -> "loses 10% HP per attack"
@@ -126,8 +128,11 @@ private fun kindRank(change: WayChange): Int = when (change) {
     is WayChange.ItemAndAbility -> 3
 }
 
+/** "No item" before a named item that does no better: dropping the current item is the plainer reading. */
+private fun namedItem(change: WayChange): Boolean = change is WayChange.HeldItem && change.id != null
+
 /** Fewest SP first; ties go to single changes, items before abilities before setup, then by name. */
-internal val WAY_ORDER: Comparator<OtherWay> = compareBy({ it.cost }, { kindRank(it.change) }, { it.change.label })
+internal val WAY_ORDER: Comparator<OtherWay> = compareBy({ it.cost }, { kindRank(it.change) }, { namedItem(it.change) }, { it.change.label })
 
 /** The rows on screen: the first [OTHER_WAYS_SHOWN], or all of them once "Show all" is tapped. */
 fun shownWays(rows: List<OtherWay>, all: Boolean): List<OtherWay> = if (all) rows else rows.take(OTHER_WAYS_SHOWN)
@@ -158,10 +163,7 @@ internal data class Trial(val inputs: CalcInputs, val defenderBoosts: Map<Stat, 
  */
 internal fun withChange(data: GameData, inputs: CalcInputs, which: CalcSide, change: WayChange): Trial = when (change) {
     is WayChange.HeldItem -> Trial(withLegalStatuses(withSide(inputs, which) { it.copy(item = change.id) }, data))
-    is WayChange.NewAbility -> {
-        val set = withSide(inputs, which) { it.copy(ability = change.id, abilityOn = false, intimidate = change.id == "intimidate") }
-        Trial(withLegalStatuses(withSetter(set, data, which), data))
-    }
+    is WayChange.NewAbility -> Trial(withLegalStatuses(withAbility(inputs, data, which, change.id), data))
     is WayChange.Setup ->
         if (which == CalcSide.ATTACKER) Trial(withSide(inputs, which) { it.copy(boost = (it.boost + change.stages).coerceIn(-6, 6)) })
         else Trial(inputs, mapOf(change.stat to change.stages))
@@ -171,9 +173,21 @@ internal fun withChange(data: GameData, inputs: CalcInputs, which: CalcSide, cha
     }
 }
 
-/** What Use does for [way]: its change on the searched side, then its nature and SP. A defender's setup has no stage control: SP and nature only. */
+/** Why Use is off on [way], or null when it can be used: the calc has no defender stage, so a defender's setup can't be applied. */
+fun wayUseBlocked(ways: OtherWays, way: OtherWay): String? =
+    if (way.change is WayChange.Setup && ways.side == CalcSide.DEFENDER) "The calc has no defender stages" else null
+
+/** What Use does for [way]: its change on the searched side, then its nature and SP. Nothing for a row whose Use is off ([wayUseBlocked]). */
 fun applyWay(data: GameData, inputs: CalcInputs, ways: OtherWays, way: OtherWay): CalcInputs =
-    withSide(withChange(data, inputs, ways.side, way.change).inputs, ways.side) { it.copy(nature = way.plan.nature, sp = way.plan.sp) }
+    if (wayUseBlocked(ways, way) != null) inputs
+    else withSide(withChange(data, inputs, ways.side, way.change).inputs, ways.side) { it.copy(nature = way.plan.nature, sp = way.plan.sp) }
+
+/**
+ * Whether Other ways has anything to try for this answer: not when SP can't matter (Foul Play's KO, which uses the target's
+ * Attack) or when the goal is met with no SP to save (an immune target).
+ */
+fun otherWaysApply(goal: ReverseGoal, moveId: String, base: ReverseResult): Boolean =
+    !(goal == ReverseGoal.KO && moveId in TARGET_ATTACK) && !(base.alreadyMet && base.plans.isEmpty())
 
 /** The result as the KO program reads it, minus the notes and accuracy (which it ignores): equal means the change did nothing. */
 private fun MoveDamage.bare(): MoveDamage = copy(
@@ -192,12 +206,8 @@ private fun MoveDamage.bare(): MoveDamage = copy(
  */
 fun otherWays(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, base: ReverseResult, checkCancel: () -> Unit = {}): OtherWays? {
     val move = data.movesById.getValue(inputs.attacker.moveId!!)
-    val stat = when {
-        goal == ReverseGoal.SURVIVE -> defenseStat(move)
-        move.id in TARGET_ATTACK -> return null
-        else -> offenseStat(move)
-    }
-    if (base.alreadyMet && base.plans.isEmpty()) return null
+    if (!otherWaysApply(goal, move.id, base)) return null
+    val stat = if (goal == ReverseGoal.SURVIVE) defenseStat(move) else offenseStat(move)
     val which = if (goal == ReverseGoal.SURVIVE) CalcSide.DEFENDER else CalcSide.ATTACKER
     val side = sideOf(inputs, which)
     val species = data.speciesById.getValue(side.speciesId)
@@ -238,13 +248,17 @@ fun otherWays(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, 
     val setup = setupFor(data, inputs, which, side, species.learnset, stat, current)
 
     // (change, trial) for every change the engine says does something.
+    fun printOf(c: WayChange, t: Trial) = prints.getOrPut(c) { print(t) }
     fun tryAll(changes: List<WayChange>) = changes.mapNotNull { c ->
         val t = withChange(data, inputs, which, c)
-        val p = print(t)
-        prints[c] = p
-        (c to t).takeIf { p != basePrint }
+        (c to t).takeIf { printOf(c, t) != basePrint }
     }
-    val changed = tryAll(items + abilities + listOfNotNull(setup))
+    // An item that leaves the same result as holding nothing does nothing itself: it only drops the current item (a harmful
+    // Iron Ball, a Scarf before a Gyro Ball). Those collapse into one "No item" row instead of a row per item.
+    val noItem = WayChange.HeldItem(null, "No item").takeIf { items.isNotEmpty() && side.item != null }
+    val bareItems = noItem?.let { n -> printOf(n, withChange(data, inputs, which, n)) }
+    val ownItems = items.filter { c -> bareItems == null || printOf(c, withChange(data, inputs, which, c)) != bareItems }
+    val changed = tryAll(listOfNotNull(noItem) + ownItems + abilities + listOfNotNull(setup))
     val searched = HashMap<Any, SpPlan?>()
     fun rowsOf(tried: List<Pair<WayChange, Trial>>): List<OtherWay> {
         if (toBeat == 0) return emptyList() // nothing costs less than no SP
@@ -254,7 +268,12 @@ fun otherWays(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, 
             if (toBeat != null && n >= toBeat) null else OtherWay(c, plan, n, wayNote(c))
         }
     }
-    val singles = rowsOf(changed).sortedWith(WAY_ORDER)
+    // A named item must beat "No item": one that only matches it (a Focus Sash on a Pokémon Earthquake can't touch once its Iron
+    // Ball is gone) works by dropping the current item, not by its own effect.
+    val singles = rowsOf(changed).let { found ->
+        val dropOnly = found.firstOrNull { it.change == noItem }?.cost
+        found.filter { dropOnly == null || !namedItem(it.change) || it.cost < dropOnly }
+    }.sortedWith(WAY_ORDER)
     var pairsTried = emptyList<Pair<WayChange, Trial>>()
     // Pairs only when nothing reaches the goal now: then any single change that reached it would have beaten the current setup.
     val rows = if (singles.isNotEmpty() || toBeat != null) singles else {
@@ -267,7 +286,7 @@ fun otherWays(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, 
         val near = HashMap<Any, Closest>()
         (changed + pairsTried).map { (c, t) -> c to near.getOrPut(shareKey(c, t)) { closestOf(data, t.inputs, goal, hits, stat, boosting, t.defenderBoosts, checkCancel) } }
             .filter { it.second.rank < here }
-            .minWithOrNull(compareBy({ it.second.rank }, { kindRank(it.first) }, { it.first.label }))
+            .minWithOrNull(compareBy({ it.second.rank }, { kindRank(it.first) }, { namedItem(it.first) }, { it.first.label }))
             ?.let { (c, closest) -> "${c.label} · ${closest.text}" }
     }
     return OtherWays(which, goal, stat, rows, nearMiss)
@@ -275,15 +294,17 @@ fun otherWays(data: GameData, inputs: CalcInputs, goal: ReverseGoal, hits: Int, 
 
 /**
  * The side's best setup move for [stat] from its learnset: the most stages, ties to [SETUP_MOVES] order. Simple doubles the
- * stages; Contrary would lower the stat, so none. Null when no move raises [stat] or the attacker's stepper is already at +6.
+ * stages; Contrary would lower the stat, so none. An attacker's stages stop at +6. Null when no move raises [stat] or nothing is left to add.
  */
-private fun setupFor(data: GameData, inputs: CalcInputs, which: CalcSide, side: Side, learnset: List<String>, stat: Stat, ability: String): WayChange.Setup? {
+internal fun setupFor(data: GameData, inputs: CalcInputs, which: CalcSide, side: Side, learnset: List<String>, stat: Stat, ability: String): WayChange.Setup? {
     if (ability == "contrary") return null
     val weather = battleField(data, inputs).weather
     val (id, n) = SETUP_MOVES.keys.filter { it in learnset && it in data.movesById }
         .map { it to setupStage(it, stat, weather) }.filter { it.second > 0 }
         .maxByOrNull { it.second } ?: return null // maxBy keeps the first of equals: table order
-    val stages = if (ability == "simple") 2 * n else n
-    if (which == CalcSide.ATTACKER && side.boost >= 6) return null
+    val raw = if (ability == "simple") 2 * n else n
+    // The attacker's stepper stops at +6: the label says what the move really adds from here.
+    val stages = if (which == CalcSide.ATTACKER) minOf(raw, 6 - side.boost) else raw
+    if (stages <= 0) return null
     return WayChange.Setup(id, data.movesById.getValue(id).name, stat, stages)
 }
