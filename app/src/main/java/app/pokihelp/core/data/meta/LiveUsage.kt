@@ -6,7 +6,17 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.feature.teams.threatSide
 
 /**
- * The threat list and where it comes from: [ids] most used first, their sets in [format]. [label] names the source
+ * The usage data maths should read for one format, and its source: the live ladder's ranks with their most common sets
+ * ([liveUsage]; [updated] is the day the site built them, "2026-12-22"), else the Smogon file's format ([updated] null).
+ * [label] names the source: [BATTLE_DATA_NAME], or the usage file's own label ("Smogon", or "Sample" for the sample file).
+ * [format] is null when there is no usage for the format at all. Read it through MetaRepository.bestUsage.
+ */
+data class BestUsage(val format: UsageFormat?, val label: String?, val updated: String? = null) {
+    val live: Boolean get() = updated != null
+}
+
+/**
+ * The threat list, built on [BestUsage], and where it comes from: [ids] most used first, their sets in [format]. [label] names the source
  * ([BATTLE_DATA_NAME] or the Smogon file's label; null for the sample order). [updated] is the day the site built live
  * ladder data ("2026-12-22"); null for Smogon or the samples.
  */
@@ -20,22 +30,21 @@ fun liveThreatIds(format: UsageFormat, data: GameData, n: Int = TOP_THREATS): Li
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).map { it.id }.filter { it in data.speciesById }.distinct().take(n)
 
 /**
- * The live threat list, or null while any of the top [n] still lacks its sets: one list never mixes ladder and Smogon foes,
- * so the caller shows the Smogon list until all of them arrive. [smogon] is the Smogon file's format, read only for spreads
- * ([liveThreatMon]).
+ * Live usage for maths, or null while any of the top [n] still lacks its sets: a consumer then reads the Smogon file whole, so
+ * one list never mixes ladder and Smogon entries. Every species with sets gets its paired spread ([liveSetMon]); [smogon] is
+ * the Smogon file's format, read only for the spread fallback. Ranks stay rank-only (UsageFormat.rankOnly, usage 0.0).
  */
-fun liveThreats(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int = TOP_THREATS): TopThreats? {
+fun liveUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int = TOP_THREATS): BestUsage? {
     val l = live ?: return null
     val ids = liveThreatIds(l.format, data, n).ifEmpty { return null }
     val byId = l.format.pokemon.associateBy { it.id }
     if (ids.any { byId[it]?.let(::hasSets) != true }) return null
-    val wanted = ids.toSet()
-    val format = l.format.copy(pokemon = l.format.pokemon.map { m -> if (m.id in wanted) liveThreatMon(m, smogon?.pokemon?.firstOrNull { it.id == m.id }, data) else m })
-    return TopThreats(ids, format, BATTLE_DATA_NAME, l.updated)
+    val format = l.format.copy(pokemon = l.format.pokemon.map { m -> if (hasSets(m)) liveSetMon(m, smogon?.pokemon?.firstOrNull { it.id == m.id }, data) else m })
+    return BestUsage(format, BATTLE_DATA_NAME, l.updated)
 }
 
 /**
- * [mon]'s live set for the threat maths, with one spread in [UsageMon.spreads] for [topSet] to read. The API lists natures and
+ * [mon]'s live set for maths, with one spread in [UsageMon.spreads] for [topSet] to read. The API lists natures and
  * SP spreads apart and never says which go together, so this pairs the most common SP spread with the most common nature: a
  * guess, used only here and never stored or shown as observed. The share it carries is the smaller of the two, an upper bound.
  *
@@ -43,7 +52,7 @@ fun liveThreats(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: In
  * the species' Smogon set, when it has any; else to the app's default threat spread ([threatSide]: a + nature and 32 SP on the
  * better attacking stat, 32 Speed, 2 HP).
  */
-fun liveThreatMon(mon: UsageMon, smogon: UsageMon?, data: GameData): UsageMon {
+fun liveSetMon(mon: UsageMon, smogon: UsageMon?, data: GameData): UsageMon {
     val nature = mon.natures.maxByOrNull { it.p }?.let { n -> Nature.entries.firstOrNull { it.name.equals(n.id, ignoreCase = true) }?.let { it to n.p } }
     val sp = mon.statPoints.maxByOrNull { it.p }
     val paired = if (nature != null && sp != null) SpreadShare("${nature.first.name}:${sp.sp.joinToString("/")}", minOf(nature.second, sp.p)) else null

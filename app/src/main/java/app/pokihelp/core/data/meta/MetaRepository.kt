@@ -186,36 +186,51 @@ class MetaRepository(
     val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }
 
     /**
-     * The threat list: the live ladder's top [TOP_THREATS] once every one of them has its sets ([liveThreats]), else the
-     * Smogon list as [threatIds] gives it, under the Smogon file's label (null for the sample file). Never a request.
+     * The usage maths should read for [doubles], for any consumer: live ranks with their most common sets once the top [n]
+     * all have sets ([liveUsage]), else the Smogon file's format under its label. Never a request: a screen that needs live sets
+     * calls [loadLiveSets] when it opens (or [cachedBestUsage] where it must not fetch), then reads this again on [liveChanges].
      */
-    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository): TopThreats {
+    fun bestUsage(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): BestUsage {
         val file = usage.value
         val format = if (doubles) file?.doubles else file?.singles
-        liveThreats(liveNow(doubles), format, data)?.let { return it }
-        return TopThreats(threatIds(doubles, data, samples), format, file?.takeIf { it.label != SAMPLE_LABEL && format != null }?.label)
+        return liveUsage(liveNow(doubles), format, data, n) ?: BestUsage(format, file?.label)
     }
 
-    /** The live top [TOP_THREATS] whose sets are not held yet; empty when live ranks are not shown. */
-    private fun setsMissing(doubles: Boolean, data: GameData): List<String> {
+    /** The live top [n] whose sets are not held yet; empty when live ranks are not shown. */
+    private fun setsMissing(doubles: Boolean, data: GameData, n: Int): List<String> {
         val f = liveNow(doubles)?.format ?: return emptyList()
         val byId = f.pokemon.associateBy { it.id }
-        return liveThreatIds(f, data).filter { byId[it]?.let(::hasSets) != true }
+        return liveThreatIds(f, data, n).filter { byId[it]?.let(::hasSets) != true }
     }
 
     /**
-     * Asks for the sets of the live top [TOP_THREATS] that have none yet, when live ranks are shown. A threat surface calls this
-     * when it opens; BattleDataSource's daily cache and back-off decide whether each request goes out, and sets already held
-     * are not asked for again in this process.
+     * Asks for the sets of the live top [n] that have none yet, when live ranks are shown. A screen calls this when the user
+     * opens it, never in the background; BattleDataSource's daily cache, 4-at-once limit and back-off decide whether each
+     * request goes out, and sets already held are not asked for again in this process.
      */
-    suspend fun loadLiveThreats(doubles: Boolean, data: GameData) {
-        setsMissing(doubles, data).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
+    suspend fun loadLiveSets(doubles: Boolean, data: GameData, n: Int = TOP_THREATS) {
+        setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
     }
 
-    /** For Home's grade: the live threat list from sets already cached, with no request; null when they are not all there. */
-    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData): TopThreats? {
-        setsMissing(doubles, data).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it, fetch = false) }
-        return liveThreats(liveNow(doubles), usage.value?.let { if (doubles) it.doubles else it.singles }, data)
+    /** [bestUsage] after taking live sets from the cache alone: never a request (Home's grade at app start). */
+    suspend fun cachedBestUsage(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): BestUsage {
+        setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it, fetch = false) }
+        return bestUsage(doubles, data, n)
+    }
+
+    /**
+     * The threat list, on [bestUsage]: the live ladder's top [TOP_THREATS] when live, else the Smogon list as [threatIds] gives
+     * it, under the Smogon file's label (null for the sample file). Never a request.
+     */
+    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository): TopThreats = threatsOf(bestUsage(doubles, data), doubles, data, samples)
+
+    /** For Home's grade: the live threat list from sets already cached, with no request; null when it is not live. */
+    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData): TopThreats? =
+        cachedBestUsage(doubles, data).takeIf { it.live }?.let { threatsOf(it, doubles, data, null) }
+
+    private fun threatsOf(best: BestUsage, doubles: Boolean, data: GameData, samples: SampleRepository?): TopThreats = when {
+        best.live -> TopThreats(liveThreatIds(best.format!!, data), best.format, best.label, best.updated)
+        else -> TopThreats(samples?.let { threatIds(doubles, data, it) }.orEmpty(), best.format, best.label.takeIf { it != SAMPLE_LABEL && best.format != null })
     }
 
     /** The Smogon threat list ([topThreats] without live data): usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */

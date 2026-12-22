@@ -23,7 +23,7 @@ package app.pokihelp.core.data.meta
  *   held_item      -> items; otherItems = 1 - their sum
  *   move           -> moves
  *   stat_alignment -> natures (ids "jolly"); stat_points -> statPoints (HP/Atk/Def/SpA/SpD/Spe). The API lists them apart, so
- *                     they stay apart here; only the threat list pairs the most common of each (LiveThreats.kt)
+ *                     they stay apart here; only maths pairs the most common of each (LiveUsage.kt)
  *   Not used, so spreads and teammates stay empty (no made-up values):
  *   teammate       has no share, and Share.p cannot be null
  *   spreads        a SpreadShare needs a nature and SP together, which the API never gives

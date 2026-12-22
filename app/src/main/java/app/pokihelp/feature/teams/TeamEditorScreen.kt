@@ -78,7 +78,7 @@ fun TeamEditorScreen(
                     // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
                     topFoes = { doubles -> meta.topThreats(doubles, newestData, container.samples).asFoes() },
                     foesRefresh = combine(meta.usage, meta.liveChanges) { u, l -> u to l },
-                    loadThreats = { doubles -> meta.loadLiveThreats(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    loadThreats = { doubles -> meta.loadLiveSets(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },

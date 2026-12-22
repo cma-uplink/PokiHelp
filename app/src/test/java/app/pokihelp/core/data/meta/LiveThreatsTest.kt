@@ -80,7 +80,7 @@ class LiveThreatsTest {
     @Test fun liveThreatsComeFromLadderRanks() = runBlocking {
         val r = repo()
         r.refreshLive(true)
-        r.loadLiveThreats(true, data)
+        r.loadLiveSets(true, data)
         val t = r.topThreats(true, data, samples)
         assertEquals(ladder.filter { it in data.speciesById }.take(TOP_THREATS), t.ids)
         assertEquals(TOP_THREATS, t.ids.size)
@@ -94,7 +94,7 @@ class LiveThreatsTest {
     @Test fun liveThreatSetUsesMostCommonChoices() = runBlocking {
         val r = repo()
         r.refreshLive(true)
-        r.loadLiveThreats(true, data)
+        r.loadLiveSets(true, data)
         val stored = r.liveNow(true)!!.format.pokemon.first { it.id == "garchomp" }
         assertEquals(Share("jolly", 0.375), stored.natures.first()) // held apart, as the API lists them
         assertEquals(SpShare(listOf(2, 32, 0, 0, 0, 32), 0.325), stored.statPoints.first())
@@ -114,27 +114,27 @@ class LiveThreatsTest {
         fun natureAndSp(m: UsageMon) = app.pokihelp.core.data.meta.topSet(m, data)!!.let { it.nature to it.sp }
         // Natures but no SP rows, or SP rows but no natures: the species' Smogon spread.
         val natureOnly = chomp.copy(natures = listOf(Share("modest", 0.6)))
-        assertEquals(Nature.JOLLY to Stats(0, 32, 2, 0, 0, 32), natureAndSp(liveThreatMon(natureOnly, smogonChomp, data)))
+        assertEquals(Nature.JOLLY to Stats(0, 32, 2, 0, 0, 32), natureAndSp(liveSetMon(natureOnly, smogonChomp, data)))
         val spOnly = chomp.copy(statPoints = listOf(SpShare(listOf(2, 0, 0, 32, 0, 32), 0.5)))
-        assertEquals(Nature.JOLLY to Stats(0, 32, 2, 0, 0, 32), natureAndSp(liveThreatMon(spOnly, smogonChomp, data)))
+        assertEquals(Nature.JOLLY to Stats(0, 32, 2, 0, 0, 32), natureAndSp(liveSetMon(spOnly, smogonChomp, data)))
         // No Smogon set either: the app's default threat spread (a + nature and 32 SP on the better attack, 32 Speed, 2 HP).
-        assertEquals(Nature.ADAMANT to Stats(2, 32, 0, 0, 0, 32), natureAndSp(liveThreatMon(natureOnly, null, data)))
+        assertEquals(Nature.ADAMANT to Stats(2, 32, 0, 0, 0, 32), natureAndSp(liveSetMon(natureOnly, null, data)))
         // Both present: the most common of each, paired.
         val both = chomp.copy(natures = listOf(Share("adamant", 0.2), Share("modest", 0.6)), statPoints = listOf(SpShare(listOf(2, 0, 0, 32, 0, 32), 0.5)))
-        assertEquals(Nature.MODEST to Stats(2, 0, 0, 32, 0, 32), natureAndSp(liveThreatMon(both, smogonChomp, data)))
+        assertEquals(Nature.MODEST to Stats(2, 0, 0, 32, 0, 32), natureAndSp(liveSetMon(both, smogonChomp, data)))
     }
 
     @Test fun staleOrOfflineUsesSmogonThreats() = runBlocking {
         online = false
         val offline = repo(tmp.root.resolve("offline"))
         assertFalse(offline.refreshLive(true))
-        offline.loadLiveThreats(true, data)
+        offline.loadLiveSets(true, data)
         assertSmogon(offline.topThreats(true, data, samples))
         assertEquals(0, battleRequests())
         online = true
         val r = repo()
         r.refreshLive(true)
-        r.loadLiveThreats(true, data)
+        r.loadLiveSets(true, data)
         assertTrue(r.topThreats(true, data, samples).updated != null)
         clock = builtAt + 8 * 24 * 3_600_000L // the site built it over 7 days ago
         assertSmogon(r.topThreats(true, data, samples))
@@ -144,28 +144,29 @@ class LiveThreatsTest {
         failing = setOf("heatran") // one of the top 20 never answers
         val r = repo()
         r.refreshLive(true)
-        r.loadLiveThreats(true, data)
+        r.loadLiveSets(true, data)
         assertTrue(r.liveNow(true)!!.format.pokemon.any { it.moves.isNotEmpty() }) // some live sets did arrive
         assertSmogon(r.topThreats(true, data, samples)) // still the whole Smogon list, under its label
         // With every set there, every foe and every set is the ladder's.
         val all = r.liveNow(true)!!.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { it.copy(moves = listOf(Share("protect", 0.5))) })) }
-        val t = liveThreats(all, smogonFormat, data)!!
-        assertEquals(ladder.filter { it in data.speciesById }.take(TOP_THREATS), t.ids)
-        assertTrue(t.format!!.format.startsWith("championsbattledata"))
-        assertTrue(t.ids.all { id -> t.format.pokemon.first { it.id == id }.rank == ladder.filter { it in data.speciesById }.indexOf(id) + 1 })
+        val u = liveUsage(all, smogonFormat, data)!!
+        val ids = liveThreatIds(u.format!!, data)
+        assertEquals(ladder.filter { it in data.speciesById }.take(TOP_THREATS), ids)
+        assertTrue(u.format.format.startsWith("championsbattledata"))
+        assertTrue(ids.all { id -> u.format.pokemon.first { it.id == id }.rank == ladder.filter { it in data.speciesById }.indexOf(id) + 1 })
     }
 
     @Test fun threatsFetchDetailsOncePerSpeciesPerDay() = runBlocking {
         val r = repo()
         r.refreshLive(true)
-        repeat(2) { r.loadLiveThreats(true, data) } // the Threats tab opened twice
-        repeat(3) { r.loadLiveThreats(true, data); r.cachedLiveThreats(true, data) } // three teams graded, on their pages and on Home
+        repeat(2) { r.loadLiveSets(true, data) } // the Threats tab opened twice
+        repeat(3) { r.loadLiveSets(true, data); r.cachedLiveThreats(true, data) } // three teams graded, on their pages and on Home
         assertEquals(TOP_THREATS, battleRequests())
         assertEquals(TOP_THREATS, fetched.filter { "/battle/" in it }.distinct().size)
         // The app restarts the same day: the cache on disk answers.
         val again = repo()
         again.refreshLive(true)
-        again.loadLiveThreats(true, data)
+        again.loadLiveSets(true, data)
         assertEquals(TOP_THREATS, battleRequests())
         assertTrue(again.topThreats(true, data, samples).updated != null)
     }
@@ -178,7 +179,7 @@ class LiveThreatsTest {
         assertSmogon(r.topThreats(true, data, samples))
         assertEquals(0, fetched.size)
         // Sets a threat surface cached earlier today serve Home after a restart, still without a request.
-        r.loadLiveThreats(true, data)
+        r.loadLiveSets(true, data)
         val restarted = repo()
         restarted.refreshLive(true)
         fetched.clear()
@@ -186,6 +187,34 @@ class LiveThreatsTest {
         assertEquals("2026-12-22", home.updated)
         assertEquals(TOP_THREATS, home.ids.size)
         assertEquals(0, fetched.size)
+    }
+
+    @Test fun bestUsageIsLiveWithItsSetsElseSmogon() = runBlocking {
+        val r = repo()
+        assertEquals(BestUsage(smogonFormat, "Smogon"), r.bestUsage(true, data)) // no live ranks yet
+        r.refreshLive(true)
+        assertEquals(BestUsage(smogonFormat, "Smogon"), r.bestUsage(true, data)) // ranks, but no sets yet: never mixed
+        fetched.clear()
+        assertEquals(BestUsage(smogonFormat, "Smogon"), r.cachedBestUsage(true, data)) // nothing cached, and no request
+        assertEquals(0, fetched.size)
+        r.loadLiveSets(true, data)
+        val best = r.bestUsage(true, data)
+        assertTrue(best.live)
+        assertEquals(BATTLE_DATA_NAME, best.label)
+        assertEquals("2026-12-22", best.updated)
+        assertTrue(best.format!!.rankOnly)
+        // Every species with sets carries its paired spread, ready for topSet: the same sets for every consumer.
+        val chomp = best.format.pokemon.first { it.id == "garchomp" }
+        assertEquals(listOf("JOLLY:2/32/0/0/0/32"), chomp.spreads.map { it.spread })
+        assertEquals(Nature.JOLLY, topSet(chomp, data)!!.nature)
+        assertEquals(best, r.cachedBestUsage(true, data))
+        // The sample file keeps its label, so consumers can still say "Sample".
+        val sample = MetaRepository(
+            bundled = { n -> if (n == "usage.json") GameJson.encodeToString(UsageFile.serializer(), MetaFixtures.usageFile(label = SAMPLE_LABEL, doubles = smogonFormat)) else throw FileNotFoundException(n) },
+            dir = tmp.root.resolve("meta-sample"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock },
+        ).apply { load() }
+        assertEquals(BestUsage(smogonFormat, SAMPLE_LABEL), sample.bestUsage(true, data))
+        assertNull(sample.topThreats(true, data, samples).label) // the threat list still reads the sample file as "no real usage"
     }
 
     @Test fun againstLabelNamesSource() {

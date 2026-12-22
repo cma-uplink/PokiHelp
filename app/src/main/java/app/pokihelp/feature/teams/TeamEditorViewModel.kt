@@ -160,7 +160,7 @@ class TeamEditorViewModel(
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
     private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
     foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file, live sets arriving) re-reads topFoes
-    /** MetaRepository.loadLiveThreats: the live top list's sets, asked once per format while the page shows the top list. */
+    /** MetaRepository.loadLiveSets: the live top list's sets, asked once per format while the page shows the top list. */
     private val loadThreats: suspend (doubles: Boolean) -> Unit = {},
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
