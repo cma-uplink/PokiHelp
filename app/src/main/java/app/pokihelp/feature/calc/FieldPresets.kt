@@ -13,6 +13,9 @@ enum class FieldPreset(val label: String) {
     TAILWIND("Tailwind"), TRICK_ROOM("Trick Room"), SCREENS("Screens"),
 }
 
+/** What the closed Field card shows: no terrains (they sit in the open card, and the summary still names an active one). */
+val COLLAPSED_PRESETS: List<FieldPreset> = FieldPreset.entries.filter { it !in setOf(FieldPreset.ELECTRIC, FieldPreset.GRASSY, FieldPreset.PSYCHIC, FieldPreset.MISTY) }
+
 /** The preset's glyph, shown before its word. */
 val FieldPreset.icon: ImageVector get() = when (this) {
     FieldPreset.TAILWIND -> FieldIcons.tailwind
