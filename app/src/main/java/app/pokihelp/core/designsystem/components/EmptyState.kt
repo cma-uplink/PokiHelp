@@ -23,16 +23,18 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.mascot.BubbleLine
 import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
 import app.pokihelp.core.designsystem.mascot.MascotCue
 import app.pokihelp.core.designsystem.mascot.MascotPlayer
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.MascotSetting
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * Handoff EmptyState: mascot pose + label title + body + one button. The mascot plays its pose and answers taps like a corner spot,
- * then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
+ * Handoff EmptyState: mascot pose + label title + body + one button. The mascot plays its pose and answers taps like a corner spot
+ * (the tip shows under the art), then rests on its pose with the 2dp bob and blink (still under reduced motion). Under the Off setting it keeps the bob and blink but
  * takes no taps; pro mode hides it.
  */
 @Composable
@@ -46,10 +48,15 @@ private fun BittoArt(pose: BittoPose) {
     @OptIn(ExperimentalLayoutApi::class) val tight = !isRoomyWindow() && WindowInsets.isImeVisible
     val setting = LocalMascotSetting.current
     val off = setting == MascotSetting.OFF
-    MascotPlayer(
-        MascotCue(pose, null), MascotScreen.EMPTY, if (tight) Dense.emptyArtTight else Dense.emptyArt,
-        if (off) MascotSetting.QUIET else setting, rest = pose, taps = !off,
-    )
+    val state = rememberMascotState(MascotScreen.EMPTY)
+    // One child of the spaced column, so the closed bubble adds no gap.
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        MascotPlayer(
+            MascotCue(pose, null), state, if (tight) Dense.emptyArtTight else Dense.emptyArt,
+            if (off) MascotSetting.QUIET else setting, rest = pose, taps = !off,
+        )
+        BubbleLine(state, alignEnd = false)
+    }
 }
 
 @Composable

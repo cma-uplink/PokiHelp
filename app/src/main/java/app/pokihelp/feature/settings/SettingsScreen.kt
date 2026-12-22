@@ -154,6 +154,7 @@ fun SettingsContent(
         item {
             Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Mascot", style = MaterialTheme.typography.bodyLarge)
+                Text(MASCOT_ROW_SUBTITLE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SegmentedControl(mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, Modifier.fillMaxWidth())
             }
         }
@@ -192,8 +193,10 @@ fun SettingsContent(
     }
 }
 
-/** In [MascotSetting] order. */
-private val mascotLabels = listOf("Lively", "Quiet", "Off")
+/** In [MascotSetting] order: the row picks `MascotSetting.entries[index]`. */
+internal val mascotLabels = listOf("Lively", "Quiet", "Off")
+
+internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)

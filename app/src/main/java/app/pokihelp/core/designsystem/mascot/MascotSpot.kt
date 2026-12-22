@@ -1,6 +1,9 @@
 package app.pokihelp.core.designsystem.mascot
 
 import android.os.SystemClock
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -26,26 +30,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.LocalPokiFeedback
 import app.pokihelp.core.designsystem.LocalProMode
@@ -73,13 +70,55 @@ val LocalMascotSetting = staticCompositionLocalOf { MascotSetting.LIVELY }
 val MascotSpotSize: Dp = 48.dp
 
 /**
- * The mascot in a screen's corner: shows [cue]'s mood (a reaction plays three loops, then settles to Idle with the blink and bob),
- * says [cue]'s line under Lively, and answers taps with a tip for [screen]. Renders nothing under Off or in pro mode.
+ * What one mascot is doing: its bubble, its tap plays and the clocks behind them. A screen holds one with [rememberMascotState] and
+ * passes it to both [MascotSpot] and [MascotBubbleLine], so the bubble sits in the screen's own layout and never covers anything.
+ */
+@Stable
+class MascotState internal constructor(internal val screen: MascotScreen) {
+    internal val cueClock = MascotCueClock()
+    private val counter = TapCounter()
+    private val gate = MascotLineGate()
+    private var lastSaid: String? = null
+
+    /** The bubble's text while it shows. */
+    var bubble: String? by mutableStateOf(null)
+        private set
+    internal var bubbleId by mutableIntStateOf(0)
+        private set
+    internal var act by mutableStateOf<MascotAct?>(null)
+    internal var actStart by mutableLongStateOf(0L)
+        private set
+
+    private fun say(text: String) { bubble = text; lastSaid = text; bubbleId++ }
+    internal fun close() { bubble = null }
+    private fun play(a: MascotAct, at: Long) { act = a; actStart = at }
+
+    /** A tap: a flash and a tip, or the dizzy play on the seventh quick tap. No flash under reduced motion. */
+    internal fun tap(nowMs: Long, reduced: Boolean) {
+        if (counter.tap(nowMs)) return play(MascotAct.DIZZY, nowMs)
+        if (!reduced) play(MascotAct.FLASH, nowMs)
+        say(MascotLines.tip(screen, Random.Default, lastSaid))
+    }
+
+    internal fun longPress(nowMs: Long) = play(MascotAct.PET, nowMs)
+
+    /** A cue this player saw while composed; under Lively a new mood with a moment says its line. */
+    internal fun see(cue: MascotCue, lively: Boolean) {
+        gate.onCue(cue, lively)?.let { say(MascotLines.line(it, Random.Default, lastSaid)) }
+    }
+}
+
+@Composable
+fun rememberMascotState(screen: MascotScreen): MascotState = remember(screen) { MascotState(screen) }
+
+/**
+ * The mascot in a screen's corner: shows [cue]'s mood (a reaction plays three loops, then settles to Idle with the blink and bob)
+ * and answers taps. Its words show in [MascotBubbleLine] with the same [state]. Renders nothing under Off or in pro mode.
  */
 @Composable
-fun MascotSpot(cue: MascotCue, screen: MascotScreen, modifier: Modifier = Modifier) {
+fun MascotSpot(cue: MascotCue, state: MascotState, modifier: Modifier = Modifier) {
     if (!mascotSpotShown()) return
-    MascotPlayer(cue, screen, MascotSpotSize, LocalMascotSetting.current, modifier)
+    MascotPlayer(cue, state, MascotSpotSize, LocalMascotSetting.current, modifier)
 }
 
 /** False under the Off setting or in pro mode, when [MascotSpot] draws nothing: a screen can then skip the room it keeps for it. */
@@ -87,37 +126,57 @@ fun MascotSpot(cue: MascotCue, screen: MascotScreen, modifier: Modifier = Modifi
 fun mascotSpotShown(): Boolean = LocalMascotSetting.current != MascotSetting.OFF && !LocalProMode.current
 
 /**
+ * The mascot's speech bubble, for the host's own column directly under the row that holds the spot. It takes no room while
+ * closed, grows open, points its tail at the spot's end side, and closes after 4 s or on a tap on itself. TalkBack reads it politely.
+ */
+@Composable
+fun MascotBubbleLine(state: MascotState, modifier: Modifier = Modifier) {
+    if (!mascotSpotShown()) return
+    BubbleLine(state, alignEnd = true, modifier)
+}
+
+/**
  * Draws and plays the mascot at [size]. [rest] is the pose it settles on (an empty state keeps its own pose); [taps] off leaves it
- * still to the touch, as empty states are under Off.
+ * still to the touch, as empty states are under Off. Decorative to TalkBack: the bubble line speaks.
  */
 @Composable
 internal fun MascotPlayer(
-    cue: MascotCue, screen: MascotScreen, size: Dp, setting: MascotSetting, modifier: Modifier = Modifier,
+    cue: MascotCue, state: MascotState, size: Dp, setting: MascotSetting, modifier: Modifier = Modifier,
     rest: BittoPose = BittoPose.Idle, taps: Boolean = true,
 ) {
     val reduced = rememberReducedMotion()
-    val started = isLifecycleStarted()
     val feedback by rememberUpdatedState(LocalPokiFeedback.current)
-    val cueClock = remember { MascotCueClock() }
-    val counter = remember { TapCounter() }
+    val reducedNow by rememberUpdatedState(reduced)
+    val lively = setting == MascotSetting.LIVELY
+    LaunchedEffect(cue, lively) { state.see(cue, lively) }
+    LaunchedEffect(state.bubbleId) { if (state.bubble != null) { delay(MASCOT_BUBBLE_MS); state.close() } }
+    Box(
+        modifier.size(size).clearAndSetSemantics {}
+            .then(if (!taps) Modifier else Modifier.pointerInput(state) {
+                detectTapGestures(
+                    onTap = { feedback(Feedback.Tap); state.tap(SystemClock.uptimeMillis(), reducedNow) },
+                    onLongPress = { feedback(Feedback.Tap); state.longPress(SystemClock.uptimeMillis()) },
+                )
+            }),
+        contentAlignment = Alignment.Center,
+    ) {
+        MascotArt(state, cue.mood, size, setting, reduced, rest)
+    }
+}
+
+/** The art and its clock. The 160 ms tick lives here, so each frame recomposes only this, not the spot's gestures or semantics. */
+@Composable
+private fun MascotArt(state: MascotState, mood: BittoPose, size: Dp, setting: MascotSetting, reduced: Boolean, rest: BittoPose) {
+    val started = isLifecycleStarted()
     var now by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     // Read every composition: the clock keeps the old start for the same mood, so stepping inputs never replays a reaction.
-    val start = cueClock.onCue(cue.mood, SystemClock.uptimeMillis())
-    var act by remember { mutableStateOf<MascotAct?>(null) }
-    var actStart by remember { mutableLongStateOf(0L) }
-    var bubble by remember { mutableStateOf<String?>(null) }
-    var bubbleId by remember { mutableIntStateOf(0) }
-    var lastSaid by remember { mutableStateOf<String?>(null) }
-
-    fun say(text: String) { bubble = text; lastSaid = text; bubbleId++ }
-    fun play(a: MascotAct, at: Long) { act = a; actStart = at; now = at }
-
-    if (setting == MascotSetting.LIVELY) LaunchedEffect(start) { cue.moment?.let { say(MascotLines.line(it, Random.Default, lastSaid)) } }
-    if (bubble != null) LaunchedEffect(bubbleId) { delay(MASCOT_BUBBLE_MS); bubble = null }
-    act?.let { a -> LaunchedEffect(a, actStart) { delay(a.durationMs); act = null } }
+    val start = state.cueClock.onCue(mood, SystemClock.uptimeMillis())
+    val act = state.act
+    val actStart = state.actStart
+    act?.let { a -> LaunchedEffect(a, actStart) { delay(a.durationMs); state.act = null } }
 
     val actFrame = act?.frameAt(now - actStart, reduced)
-    val playing = mascotPlaying(cue.mood, now - start, setting, reduced)
+    val playing = mascotPlaying(mood, now - start, setting, reduced)
     val ticking = started && !reduced && (playing || act != null)
     if (ticking) LaunchedEffect(start, actStart) {
         while (true) {
@@ -126,7 +185,7 @@ internal fun MascotPlayer(
         }
     }
 
-    val shown = actFrame ?: mascotFrameAt(cue.mood, now - start, setting, reduced, rest)
+    val shown = actFrame ?: mascotFrameAt(mood, now - start, setting, reduced, rest)
     val resting = actFrame == null && !playing
     val up = rememberBobUp(resting && !reduced)
     var blink by remember { mutableStateOf(false) }
@@ -141,25 +200,9 @@ internal fun MascotPlayer(
         }
     }
     val hop = act == MascotAct.FLASH && !reduced
-    val stars = act == MascotAct.DIZZY
-    val spoken = mascotSpoken(bubble)
     val starColor = MaterialTheme.pokiColors.warning
-
-    Box(
-        modifier.size(size)
-            .clearAndSetSemantics { spoken?.let { contentDescription = it; liveRegion = LiveRegionMode.Polite } }
-            .then(if (!taps) Modifier else Modifier.pointerInput(screen) {
-                detectTapGestures(
-                    onTap = {
-                        val t = SystemClock.uptimeMillis()
-                        feedback(Feedback.Tap)
-                        if (counter.tap(t)) play(MascotAct.DIZZY, t) else { play(MascotAct.FLASH, t); say(MascotLines.tip(screen, Random.Default, lastSaid)) }
-                    },
-                    onLongPress = { val t = SystemClock.uptimeMillis(); feedback(Feedback.Tap); play(MascotAct.PET, t) },
-                )
-            }),
-        contentAlignment = Alignment.Center,
-    ) {
+    // Clipped, so the hop and bob never draw over text above the spot.
+    Box(Modifier.size(size).clipToBounds(), contentAlignment = Alignment.Center) {
         BittoImage(
             shown.pose, size,
             Modifier.graphicsLayer {
@@ -168,8 +211,7 @@ internal fun MascotPlayer(
             },
             shut = blink && blinking, frame = shown.frame,
         )
-        if (stars) Canvas(Modifier.size(size)) { drawStars(if (reduced) 0 else actFrame?.frame ?: 0, starColor) }
-        bubble?.let { text -> MascotBubble(text) { bubble = null } }
+        if (act == MascotAct.DIZZY) Canvas(Modifier.size(size)) { drawStars(if (reduced) 0 else actFrame?.frame ?: 0, starColor) }
     }
 }
 
@@ -188,54 +230,44 @@ private fun DrawScope.drawStars(step: Int, color: Color) {
     }
 }
 
-/** A pixel-bordered card with a tail toward the mascot, above it when there is room. Tapping it closes it; TalkBack hears the spot. */
+/** The bubble in the host's layout: [alignEnd] under a corner spot, else centred under the art. Only its own bounds take taps. */
 @Composable
-private fun MascotBubble(text: String, onClose: () -> Unit) {
-    var below by remember { mutableStateOf(false) }
-    var tailX by remember { mutableIntStateOf(0) }
-    val gap = with(LocalDensity.current) { Spacing.xs.roundToPx() }
-    val position = remember(gap) {
-        BubblePosition(gap) { b, x -> if (below != b) below = b; if (tailX != x) tailX = x }
-    }
+internal fun BubbleLine(state: MascotState, alignEnd: Boolean, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val spoken = mascotSpoken(state.bubble)
     val fill = MaterialTheme.colorScheme.surfaceContainerHigh
     val edge = MaterialTheme.colorScheme.outline
-    Popup(position, onDismissRequest = onClose, properties = PopupProperties(focusable = false)) {
-        Column(Modifier.width(IntrinsicSize.Max).clearAndSetSemantics {}.pointerInput(Unit) { detectTapGestures { onClose() } }) {
-            if (below) Tail(up = true, tailX, fill, edge)
-            Box(Modifier.widthIn(max = BUBBLE_MAX_DP.dp).pixelSurface(PixelShapes.c4, fill, shadowOffset = 0.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
-                Text(text, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurface)
+    Box(
+        modifier.fillMaxWidth().animateContentSize(if (reduced) snap() else spring()),
+        contentAlignment = if (alignEnd) Alignment.TopEnd else Alignment.TopCenter,
+    ) {
+        if (spoken != null) Column(
+            Modifier.widthIn(max = BUBBLE_MAX_DP.dp).width(IntrinsicSize.Max)
+                .clearAndSetSemantics { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }
+                .pointerInput(state) { detectTapGestures { state.close() } },
+        ) {
+            Tail(alignEnd, fill, edge)
+            Box(Modifier.fillMaxWidth().pixelSurface(PixelShapes.c4, fill, shadowOffset = 0.dp).padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+                Text(spoken, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurface)
             }
-            if (!below) Tail(up = false, tailX, fill, edge)
         }
     }
 }
 
-private const val BUBBLE_MAX_DP = 240
+private const val BUBBLE_MAX_DP = 320
 
-/** A stepped pixel triangle, [up] pointing up, centred [centerX] px from the bubble's left edge. */
+/** A stepped pixel triangle pointing up at the mascot, widest next to the card. */
 @Composable
-private fun Tail(up: Boolean, centerX: Int, fill: Color, edge: Color) {
+private fun Tail(alignEnd: Boolean, fill: Color, edge: Color) {
     Canvas(Modifier.fillMaxWidth().height(Spacing.sm)) {
         val px = 1.dp.snapPx(density).coerceAtLeast(1f)
         val rows = (size.height / px).toInt()
-        val mid = centerX.toFloat().coerceIn((rows + 1) * px, maxOf((rows + 1) * px, size.width - (rows + 1) * px))
+        val mid = bubbleTailX(size.width, MascotSpotSize.toPx(), alignEnd).roundToInt().toFloat()
         for (r in 0 until rows) {
-            val half = (rows - r) // widest next to the card
-            val y = if (up) size.height - (r + 1) * px else r * px
-            val left = mid - half * px
-            drawRect(edge, Offset(left - px, y), Size((half * 2 + 2) * px, px))
-            if (half > 0) drawRect(fill, Offset(left, y), Size(half * 2 * px, px))
+            val y = r * px // the tip is the top row
+            val left = mid - r * px
+            drawRect(edge, Offset(left - px, y), Size((r * 2 + 2) * px, px))
+            if (r > 0) drawRect(fill, Offset(left, y), Size(r * 2 * px, px))
         }
-    }
-}
-
-/** Above the anchor, right edges lined up, kept inside the window; below when there is no room above. */
-private class BubblePosition(private val gap: Int, private val placed: (below: Boolean, tailX: Int) -> Unit) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = (anchorBounds.right - popupContentSize.width).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
-        val above = anchorBounds.top - gap - popupContentSize.height
-        val below = above < 0
-        placed(below, anchorBounds.center.x - x)
-        return IntOffset(x, if (below) anchorBounds.bottom + gap else above)
     }
 }

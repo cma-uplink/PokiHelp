@@ -88,6 +88,42 @@ class MascotTimelineTest {
         assertNull(MascotAct.DIZZY.frameAt(BittoPose.Confused.frames * 160L, reduced = false))
     }
 
+    @Test fun quietBeatsReducedMotion() {
+        for (setting in listOf(MascotSetting.QUIET, MascotSetting.OFF)) for (pose in BittoPose.entries) {
+            assertEquals("$setting $pose", idle, mascotFrameAt(pose, 0, setting, reduced = true))
+        }
+    }
+
+    @Test fun noFlashUnderReducedMotion() {
+        for (ms in listOf(0L, 80L, 159L)) assertNull(MascotAct.FLASH.frameAt(ms, reduced = true))
+        assertEquals(MascotFrame(BittoPose.Happy, 0), MascotAct.PET.frameAt(160, reduced = true))
+    }
+
+    @Test fun autoLineOnlyForCueChangesSeenWhileComposed() {
+        val ko = MascotCue(BittoPose.Cheering, MascotMoment.CALC_KO)
+        val walled = MascotCue(BittoPose.Proud, MascotMoment.CALC_WALLED)
+        val quiet = MascotCue(BittoPose.Idle, null)
+        // The first cue a player sees started before it: a tab return, a restored calc or a list item coming back.
+        val gate = MascotLineGate()
+        assertNull(gate.onCue(ko, lively = true))
+        assertNull("same mood again", gate.onCue(ko, lively = true))
+        assertEquals(MascotMoment.CALC_WALLED, gate.onCue(walled, lively = true))
+        assertNull("no moment, no line", gate.onCue(quiet, lively = true))
+        assertEquals(MascotMoment.CALC_KO, gate.onCue(ko, lively = true))
+        // A change under Quiet says nothing, and switching to Lively later doesn't say the stale line.
+        val switched = MascotLineGate()
+        assertNull(switched.onCue(ko, lively = false))
+        assertNull(switched.onCue(walled, lively = false))
+        assertNull(switched.onCue(walled, lively = true))
+        assertEquals(MascotMoment.CALC_KO, switched.onCue(ko, lively = true))
+    }
+
+    @Test fun theTailPointsAtTheSpot() {
+        assertEquals(176f, bubbleTailX(widthPx = 200f, spotPx = 48f, alignEnd = true))
+        assertEquals(100f, bubbleTailX(widthPx = 200f, spotPx = 48f, alignEnd = false))
+        assertEquals("a bubble narrower than the spot centres it", 20f, bubbleTailX(widthPx = 40f, spotPx = 48f, alignEnd = true))
+    }
+
     @Test fun timingValuesMatchThePlan() {
         assertEquals(160L, MASCOT_FRAME_MS)
         assertEquals(4_000L, MASCOT_BUBBLE_MS)

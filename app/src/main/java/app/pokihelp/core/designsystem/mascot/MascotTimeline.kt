@@ -66,13 +66,34 @@ enum class MascotAct(val pose: BittoPose, val durationMs: Long) {
     PET(BittoPose.Happy, BittoPose.Happy.frames * MASCOT_FRAME_MS),
     DIZZY(BittoPose.Confused, BittoPose.Confused.frames * MASCOT_FRAME_MS);
 
-    /** The frame [elapsedMs] in, null once over. The flash is the still frame; reduced motion holds the still frame too. */
+    /** The frame [elapsedMs] in, null once over. The flash is the still frame, and none under reduced motion (it would flicker). */
     fun frameAt(elapsedMs: Long, reduced: Boolean): MascotFrame? {
         val t = elapsedMs.coerceAtLeast(0)
-        if (t >= durationMs) return null
+        if (t >= durationMs || (reduced && this == FLASH)) return null
         return MascotFrame(pose, if (reduced || this == FLASH) 0 else ((t / MASCOT_FRAME_MS) % pose.frames).toInt())
     }
 }
+
+/**
+ * Decides when the mascot says a cue's line by itself: only for a mood change this player saw while composed, under Lively. The
+ * first cue it sees started before it (a tab return, a restored calc, a list item coming back), so it says nothing for that one.
+ */
+class MascotLineGate {
+    private var seen: BittoPose? = null
+    private var any = false
+
+    /** The moment to speak about now, or null. */
+    fun onCue(cue: MascotCue, lively: Boolean): MascotMoment? {
+        val changed = any && cue.mood != seen
+        any = true
+        seen = cue.mood
+        return if (changed && lively) cue.moment else null
+    }
+}
+
+/** Where the bubble's tail points, in px from its left edge: under the spot at the row's end, or the middle under centred art. */
+fun bubbleTailX(widthPx: Float, spotPx: Float, alignEnd: Boolean): Float =
+    if (alignEnd && widthPx >= spotPx) widthPx - spotPx / 2 else widthPx / 2
 
 /** What TalkBack hears from the mascot: only a showing bubble's text; otherwise it is decorative and silent. */
 fun mascotSpoken(bubble: String?): String? = bubble
