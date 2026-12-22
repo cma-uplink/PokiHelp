@@ -1,0 +1,71 @@
+package app.pokihelp.feature.teams
+
+import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.LiveRankings
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.hasSets
+import app.pokihelp.core.data.meta.liveSetMon
+import app.pokihelp.core.data.meta.liveSpreadPaired
+import app.pokihelp.core.data.meta.parseSpread
+import app.pokihelp.core.domain.brain.SlotUsage
+import app.pokihelp.feature.meta.liveHeaderText
+import app.pokihelp.feature.pro.monthText
+import app.pokihelp.feature.pro.shortSource
+import app.pokihelp.feature.pro.usageSourceText
+import app.pokihelp.feature.teams.page.MostUsed
+import app.pokihelp.feature.teams.page.mostUsed
+
+/** One species' usage row and where it comes from: [updated] is the live build day ("2026-12-22"), null for Smogon or the sample file. */
+internal data class UsageRow(val mon: UsageMon, val live: Boolean, val updated: String?, val label: String, val format: UsageFormat)
+
+/**
+ * The first of [ids] (form order: a Mega's own row, then its base) with live sets, else the first with a row in the Smogon format
+ * for [doubles], else null. Live beats Smogon, then form order. [live] is MetaRepository.liveNow, so it is already null when stale.
+ * A row is one source: it never mixes the two.
+ */
+internal fun usageRow(ids: List<String>, live: LiveRankings?, usage: UsageFile?, doubles: Boolean): UsageRow? {
+    live?.let { l ->
+        for (id in ids) l.format.pokemon.firstOrNull { it.id == id }?.takeIf(::hasSets)?.let { return UsageRow(it, true, l.updated, "", l.format) }
+    }
+    val format = usage?.let { if (doubles) it.doubles else it.singles } ?: return null
+    for (id in ids) usageMon(format, id)?.let { return UsageRow(it, false, null, usage.label, format) }
+    return null
+}
+
+/** [speciesId]'s own row only (no form fallback), as [SlotUsage]; null with no row. */
+fun slotUsageOf(speciesId: String, live: LiveRankings?, usage: UsageFile?, doubles: Boolean, data: GameData): SlotUsage? {
+    val species = data.speciesById[speciesId] ?: return null
+    val row = usageRow(listOf(speciesId), live, usage, doubles) ?: return null
+    val legality = if (species.isMega) data.speciesById[megaTeamForm(data, species)] ?: species else species
+    val used = mostUsed(row.mon, data, legality, live = row.live)
+    val spreads = when {
+        !row.live -> used.spreads
+        liveSpreadPaired(row.mon, data) -> liveSetMon(row.mon, null, data).spreads.mapNotNull { parseSpread(it.spread, data.rules) }
+        else -> emptyList()
+    }
+    return SlotUsage(
+        used.moves, used.abilities, used.items, used.natures, spreads, row.live, sourceOf(row), pairingGuessed = row.live && spreads.isNotEmpty(),
+    )
+}
+
+private fun sourceOf(row: UsageRow): String = when {
+    row.live -> liveHeaderText(row.updated!!)
+    row.label == SAMPLE_LABEL -> SAMPLE_LABEL
+    else -> shortSource(usageSourceText(row.label, row.format))
+}
+
+/**
+ * [mostUsedFor] from [live] (MetaRepository.liveNow) when it holds this Pokémon's sets, under the live credit in full
+ * ([liveHeaderText]); else from the Smogon [usage] under its own short label. The Pokémon's battle form (its Mega when it holds
+ * the stone) is read first, then its species. Each slot names the source of its own numbers.
+ */
+internal fun mostUsedFor(slot: TeamSlot, live: LiveRankings?, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val row = usageRow(listOfNotNull(battleSpecies(data, slot)?.id, species.id).distinct(), live, usage, doubles) ?: return null
+    val text = if (row.live) liveHeaderText(row.updated!!) else if (row.label == SAMPLE_LABEL) SAMPLE_LABEL else "${row.label}, ${monthText(row.format.month)}"
+    return mostUsed(row.mon, data, species, live = row.live) to text
+}
