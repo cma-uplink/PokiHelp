@@ -681,8 +681,10 @@ class BuildAdvisor(
         val whole = placeScorer(slot, -1, needs) ?: return emptyList()
         fun rank(m: Move) = if (m.category == "Status") maxOf(alone(m, false).value, whole(m, false).value) else alone(m, false).value
         val candidates = learnable(species).filter { it.id !in slot.moves }
+        // Setup moves skip the cut: next to the set's own Swords Dance each ranks 0, yet in that very place it scores.
         val shortlist = if (candidates.size <= pool) candidates
         else candidates.map { it to rank(it) }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(pool).map { it.first }
+            .let { top -> top + candidates.filter { MoveKind.SETUP in MoveKinds.of(it) && it !in top } }
         return (0 until MOVES_PER_SLOT).map { place ->
             val u = placeScorer(slot, place, needs) ?: return emptyList()
             val old = placedMove(slot, place)?.let { u(it, false).value } ?: 0.0
@@ -829,7 +831,7 @@ const val SWAP_MIN_GAIN = 10.0
 const val MAX_SWAPS = 2
 /** Options shown per move place (spec B 14). */
 const val PLACE_OPTIONS = 3
-/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit); the shown 3 are picked from them. */
+/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit), plus every setup move; the shown 3 are picked from them. */
 const val OPTION_POOL = 30
 /**
  * A move on every set gains 120 (started at 40). Under about 105, Farigiraf's real set loses Helping Hand (62% of sets, table

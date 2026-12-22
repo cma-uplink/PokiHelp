@@ -92,6 +92,15 @@ class EditNotRebuildTest {
         }
     }
 
+    @Test fun aSetupPlaceStillOffersAnotherSetupMove() { // next to Swords Dance every other setup move ranks 0, yet in its place it scores
+        val b = brain(doubles = false)
+        val slot = mon("talonflame", "swordsdance", "overheat", "bravebird", "upperhand")
+        val needs = b.builds.needs(emptyList())
+        fun setupAtPlace0(pool: Int) = b.builds.placeOptions(slot, needs, pool)[0].options.map { it.moveId }.filter { MoveKind.SETUP in MoveKinds.of(data.movesById.getValue(it)) }
+        assertTrue(setupAtPlace0(Int.MAX_VALUE).toString(), setupAtPlace0(Int.MAX_VALUE).isNotEmpty())
+        assertEquals(setupAtPlace0(Int.MAX_VALUE), setupAtPlace0(OPTION_POOL))
+    }
+
     @Test fun aSwapShowsItsGainAndAPopularDropNamesItsShare() { // the plan's gain and popular-move tests, on a set that must swap (they can pass empty)
         val b = usageBrain()
         val team = six(mon("talonflame", "bravebird", "tailwind", "protect", "willowisp"), mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect"))
