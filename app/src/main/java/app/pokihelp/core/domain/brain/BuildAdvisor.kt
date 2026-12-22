@@ -83,17 +83,36 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val form = battleSpecies(data, slot)!!
         val moves = learnable(species)
         val firstAbility = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot).first
-        val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
+        val trTeam = trTeam(form, needs)
         // A Mega holder battles with the Mega's ability, not the one chooseAbility keeps on the slot.
-        val picks = pickMoves(form, battleAbility(slot.copy(ability = firstAbility), form), moves, needs, trTeam)
-        val (ability, abilityReasons) = chooseAbility(species, form, picks.mapTo(HashSet()) { it.move.id }, needs, slot)
-        val attacks = picks.map { it.move }.filter { it.isAttack() }
+        val picks = pickMoves(form, battleAbility(slot.copy(ability = firstAbility), form), moves, needs, trTeam, current = slot.moves.filterNotNullTo(HashSet()))
+        return completeBuild(slot, picks.map { it.move }, needs).copy(picks = picks)
+    }
+
+    /**
+     * Ability, nature and SP for exactly [moves] on [slot] (the set the user ends up with, not the raw proposal). A slow
+     * member is a Trick Room member only when someone sets Trick Room: a teammate, or these moves.
+     */
+    fun completeBuild(slot: TeamSlot, moves: List<Move>, needs: TeamNeeds): Proposal {
+        val species = data.speciesById.getValue(slot.speciesId!!)
+        val form = battleSpecies(data, slot)!!
+        val (ability, abilityReasons) = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot)
+        val attacks = moves.filter { it.isAttack() }
         val support = attacks.size < 2
-        val trMember = trTeam && form.baseStats.spe <= SLOW_BASE_SPEED
-        val (nature, natureReasons) = chooseNature(form, picks.map { it.move }, attacks, support, trMember, needs)
+        val trMember = (needs.trSetter || moves.any { it.id == "trickroom" }) && form.baseStats.spe <= SLOW_BASE_SPEED
+        val (nature, natureReasons) = chooseNature(form, moves, attacks, support, trMember, needs)
         val (sp, spReasons, target) = chooseSp(form, nature, attacks, support, trMember, needs)
-        val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { picks.getOrNull(it)?.move?.id })
-        return Proposal(built, picks, abilityReasons, natureReasons, spReasons, target)
+        val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { moves.getOrNull(it)?.id })
+        return Proposal(built, moves.map { Pick(it, 0.0, emptyList()) }, abilityReasons, natureReasons, spReasons, target)
+    }
+
+    /** A team that plays under Trick Room: a teammate sets it, or two or more slow members with this one. */
+    private fun trTeam(form: Species, needs: TeamNeeds) = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
+
+    /** Most threats outspeed this form even at full Speed SP: priority is worth more. */
+    private fun slowerThanThreats(form: Species): Boolean {
+        val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
+        return threats.count { it.speed > speed32 } * 2 > threats.size
     }
 
     /**
@@ -113,26 +132,29 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         return slot.copy(moves = moves)
     }
 
-    /** Greedy: four picks, each re-scored against the picks so far; at least 2 attacks (1 for a support). [start]: moves already chosen. */
-    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList()): List<Pick> {
+    /**
+     * Greedy: four picks, each re-scored against the picks so far; at least 2 attacks (1 for a support). [start]: moves already
+     * chosen. [current]: the move ids on the slot now (its own Trick Room is worth keeping).
+     */
+    fun pickMoves(form: Species, ability: String?, moves: List<Move>, needs: TeamNeeds, trTeam: Boolean, start: List<Move> = emptyList(), current: Set<String> = emptySet()): List<Pick> {
         val picks = ArrayList<Pick>(4)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
-        start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower) }
+        start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current) }
         repeat(4 - picks.size) {
             val support = (form.baseStats.atk < 90 && form.baseStats.spa < 90) || picks.any { it.move.id in REDIRECT_MOVES || it.move.id == "trickroom" }
             val mustAttack = (if (support) 1 else 2) - picks.count { it.move.isAttack() } >= 4 - picks.size
             val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) }
-                .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false) }.filter { it.value > 0 }
+                .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false, current) }.filter { it.value > 0 }
                 .minWithOrNull(compareBy<Pick>({ -it.value }, { it.move.id })) ?: return picks
-            picks += utility(best.move, picks, form, ability, needs, trTeam, slower)
+            picks += utility(best.move, picks, form, ability, needs, trTeam, slower, current = current)
         }
         return picks
     }
 
     /** A move's utility against [picks] (spec 5.6); status moves from the table, damaging ones from power and team fit. */
-    fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true): Pick {
-        val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam) else null
+    fun utility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, trTeam: Boolean, slower: Boolean, explain: Boolean = true, current: Set<String> = emptySet()): Pick {
+        val table = if (move.category == "Status" || move.id in tableDamaging) statusValue(move, picks, form, needs, trTeam, current) else null
         if (move.category == "Status" || move.id == FAKE_OUT) return table ?: Pick(move, 5.0, listOf(reason(move, "Support move")))
         val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
         return if (table != null && table.value > dmg.value) table else dmg
@@ -221,7 +243,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
     }
 
     /** Spec 5.6 status table, Doubles / Singles; null for moves it does not list. */
-    private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean): Pick? {
+    private fun statusValue(move: Move, picks: List<Pick>, form: Species, needs: TeamNeeds, trTeam: Boolean, current: Set<String>): Pick? {
         val ids = picks.map { it.move.id }
         fun v(d: Double, s: Double, text: String) = Pick(move, if (doubles) d else s, listOf(reason(move, text)))
         fun v(both: Double, text: String) = v(both, both, text)
@@ -235,6 +257,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
                 else -> v(35.0, "Backs up your speed control")
             }
             "trickroom" -> when {
+                "trickroom" in current -> v(OWN_TRICK_ROOM_DOUBLES, OWN_TRICK_ROOM_SINGLES, "Its own Trick Room: keep it")
                 !doubles -> v(25.0, "Slower Pokémon move first")
                 trTeam && !needs.trSetter -> v(66.0, "Sets Trick Room for your slow team")
                 needs.trSetter -> v(40.0, "A second Trick Room setter")
@@ -400,11 +423,13 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val defStat = if (needs.physicalThreats >= 3 || b.def <= b.spd) Stat.DEF else Stat.SPD
         val other = if (defStat == Stat.DEF) Stat.SPD else Stat.DEF
         for (st in listOf(Stat.HP, defStat, other)) sp = withSp(sp, st, per, per, total)
-        val bulk = listOf(Stat.HP, defStat, other).filter { sp[it] > 0 }.joinToString(", ") { "${label(it)} ${sp[it]} SP" }
+        // A bulk stat that got less than a full share only took what was left: it is named as such, not as a bulk choice.
+        val bulk = listOf(Stat.HP, defStat, other).filter { sp[it] >= per }.joinToString(", ") { "${label(it)} ${sp[it]} SP" }
         if (bulk.isNotEmpty()) {
             val why = if (defStat == Stat.DEF) "takes physical hits better" else "takes special hits better"
             reasons += Reason("sp:bulk", "$bulk: $why", 0.0, Tone.GOOD)
         }
+        listOf(Stat.HP, defStat, other).filter { sp[it] in 1 until per }.forEach { reasons += Reason("sp:left", "${sp[it]} left over (${label(it)})", 0.0, Tone.INFO) }
         return Triple(sp, reasons, target)
     }
 
@@ -419,11 +444,14 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     /**
      * Where each of [incoming] (move ids not on the slot) goes: a free move slot first, else the current move with the
-     * lowest utility that is not being kept. Moves already on the slot are not in the map.
+     * lowest utility that is not being kept. Moves already on the slot are not in the map. Places in [locked] and role
+     * moves with no [roleClash] are never offered, so a move with nowhere to go is not in the map either.
      */
-    fun replaceIndices(slot: TeamSlot, incoming: List<String>, keep: Set<String>, needs: TeamNeeds): Map<String, Int> {
-        val free = slot.moves.indices.filter { i -> slot.moves[i]?.let(data.movesById::get) == null }.toMutableList()
-        val replaceable = slot.moves.indices.filter { i -> slot.moves[i]?.let(data.movesById::get)?.let { it.id !in keep } == true }
+    fun replaceIndices(slot: TeamSlot, incoming: List<String>, keep: Set<String>, needs: TeamNeeds, locked: Set<Int> = emptySet()): Map<String, Int> {
+        val free = slot.moves.indices.filter { i -> i !in locked && slot.moves[i]?.let(data.movesById::get) == null }.toMutableList()
+        val replaceable = slot.moves.indices.filter { i ->
+            i !in locked && slot.moves[i]?.let(data.movesById::get)?.let { it.id !in keep && !(MoveKinds.isRoleMove(it, doubles) && roleClash(it, needs) == null) } == true
+        }
             .sortedWith(compareBy({ valueOnSlot(slot, data.movesById.getValue(slot.moves[it]!!), needs) }, { it })).toMutableList()
         val out = LinkedHashMap<String, Int>()
         for (id in incoming) {
@@ -433,11 +461,34 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         return out
     }
 
+    /** Why a role move may give up its place on this team, or null: then the tips keep it. */
+    fun roleClash(move: Move, needs: TeamNeeds): String? = if (move.id == "tailwind" && needs.trSetter) "clashes with your Trick Room" else null
+
+    /**
+     * What swapping [incoming] into [place] gains: both moves scored against the slot's other moves, so a second move of a
+     * type the slot already covers gains nothing for its coverage.
+     */
+    fun swapGain(slot: TeamSlot, incoming: Move, place: Int, needs: TeamNeeds): Double {
+        val form = battleSpecies(data, slot) ?: return 0.0
+        val ctx = slot.moves.withIndex().filter { it.index != place }.mapNotNull { it.value?.let(data.movesById::get) }.map { Pick(it, 0.0, emptyList()) }
+        val ability = battleAbility(slot, form)
+        val trTeam = trTeam(form, needs)
+        val slower = slowerThanThreats(form)
+        val current = slot.moves.filterNotNullTo(HashSet())
+        fun u(m: Move) = utility(m, ctx, form, ability, needs, trTeam, slower, explain = false, current).value
+        val old = slot.moves.getOrNull(place)?.let(data.movesById::get)
+        return u(incoming) - (old?.let(::u) ?: 0.0)
+    }
+
     private fun label(s: Stat) = when (s) { Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"; Stat.SPA -> "Sp. Atk"; Stat.SPD -> "Sp. Def"; Stat.SPE -> "Speed" }
 }
 
-/** Spec 5.6 build advice for [index]: the proposed build in this team, its changes and the items for it. */
-internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int): BuildAdvice {
+/**
+ * Spec 5.6 build advice for [index]: the proposed build in this team, the swaps worth making and the items for it. A
+ * proposed move takes a place only when it is free or the move there gains less than [SWAP_MIN_GAIN]; places in [keep]
+ * and role moves stay. Ability, nature, SP and items are for the set the user ends up with.
+ */
+internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, keep: Set<Int> = emptySet()): BuildAdvice {
     val s = slots.getOrNull(index)
     if (s?.speciesId == null || s.speciesId !in data.speciesById) {
         return BuildAdvice(emptyList(), emptyList(), null, emptyList(), Nature.HARDY, emptyList(), Stats.ZERO, emptyList(), null, ItemAdvice(emptyList(), null))
@@ -446,19 +497,44 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int): Bu
     val needs = builds.needs(others)
     val p = builds.propose(s, others, needs)
     val ids = p.picks.map { it.move.id }
-    val where = builds.replaceIndices(s, ids, ids.toSet(), needs)
-    val moves = p.picks.map { MoveSuggestion(it.move.id, it.value, it.reasons, where[it.move.id]) }
-    val proposedSlots = slots.toMutableList().also { it[index] = p.slot }
+    val work = s.moves.toMutableList()
+    val changes = ArrayList<MoveSuggestion>()
+    for (pick in p.picks) {
+        val id = pick.move.id
+        if (id in work) continue
+        val place = builds.replaceIndices(s.copy(moves = work), listOf(id), ids.toSet(), needs, locked = keep)[id] ?: continue
+        val old = work[place]?.let(data.movesById::get)
+        var lead: Reason? = null
+        if (old != null) {
+            if (builds.swapGain(s.copy(moves = work), pick.move, place, needs) < SWAP_MIN_GAIN) continue
+            lead = builds.roleClash(old, needs)?.let { Reason("move:$id", "Replaces ${old.name}: $it", 0.0, Tone.GOOD) }
+        }
+        work[place] = id
+        changes += MoveSuggestion(id, pick.value, listOfNotNull(lead) + pick.reasons, place)
+    }
+    val placed = changes.associate { it.moveId to it.replaceIndex }
+    val moves = p.picks.map { MoveSuggestion(it.move.id, it.value, it.reasons, placed[it.move.id]) }
+    val final = builds.completeBuild(s.copy(moves = work), work.mapNotNull { it?.let(data.movesById::get) }, needs)
+    val finalSlot = final.slot.copy(moves = work)
+    val finalSlots = slots.toMutableList().also { it[index] = finalSlot }
     return BuildAdvice(
-        moves = moves, changes = moves.filter { it.moveId !in s.moves },
-        ability = p.slot.ability, abilityReasons = p.abilityReasons,
-        nature = p.slot.nature, natureReasons = p.natureReasons,
-        sp = p.slot.sp, spReasons = p.spReasons,
-        speedTarget = p.speedTarget, items = itemsFor(proposedSlots, index),
+        moves = moves, changes = changes,
+        ability = final.slot.ability, abilityReasons = final.abilityReasons,
+        nature = final.slot.nature, natureReasons = final.natureReasons,
+        sp = final.slot.sp, spReasons = final.spReasons,
+        speedTarget = final.speedTarget, items = itemsFor(finalSlots, index),
         sources = listOf("Threats: ${threatSource.line}"),
     )
 }
 
+/**
+ * A proposed move replaces a filled place only when it beats the old move by this much, both scored against the slot's
+ * other moves. 10 blocks sideways swaps like Ice Beam for Dragon Pulse on Clawitzer (+3.1). Plan 2 owns the value.
+ */
+const val SWAP_MIN_GAIN = 10.0
+/** The slot's own Trick Room: as much as a Doubles team's only setter (66); in Singles as much as healing itself (45). */
+const val OWN_TRICK_ROOM_DOUBLES = 66.0
+const val OWN_TRICK_ROOM_SINGLES = 45.0
 /** A Doubles move that also hits the partner loses 30%: the partner takes the hit, but it still hits both foes. */
 const val ALLY_HIT_FACTOR = 0.7
 /** Recoil costs 15%: the user loses HP it needs later. Rock Head takes no recoil, so it pays nothing. */

@@ -40,7 +40,8 @@ class ItemAdvisor(
         val team = others + m
         val attacks = m.coverage.count { it.id != FAKE_OUT }
         val attacker = attacks >= 2
-        val trMember = m.slow && (needs.trSetter || Role.TRICK_ROOM in m.roles || needs.slowOthers + 1 >= 2)
+        // A Trick Room member needs a setter: itself or a teammate. Slow teammates alone set nothing.
+        val trMember = m.slow && (needs.trSetter || Role.TRICK_ROOM in m.roles)
 
         val before = scorer.typePenalty(team)
         for (mega in megaForms(m)) {

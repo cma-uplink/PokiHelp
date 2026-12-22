@@ -118,7 +118,7 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         return items.advice(values, heldBy, limit, s.item?.takeIf { s in ownedBuildSlots })
     }
 
-    override fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice = adviseBuild(slots, slot)
+    override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseBuild(slots, slot, keep)
 
     override fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit): WeaknessDetail =
         WeaknessAdvisor(this).detail(slots, type, checkCancel)

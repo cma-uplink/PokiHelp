@@ -84,6 +84,8 @@ class WeaknessAdvisor(private val brain: DefaultTeamBrain) {
                 .filter { it.second > 0 }.minWithOrNull(compareBy({ -it.second }, { -it.third }, { it.first.id }))
                 ?.let { (mv, n, _) ->
                     val where = brain.builds.replaceIndices(m.slot, listOf(mv.id), emptySet(), needs)
+                    // No place for it (no free place and every move a role move): drop the fix, never offer it with nowhere to go.
+                    if (where[mv.id] == null && m.slot.moves.none { it == null }) return@let null
                     Triple(n, i, Fix.AddMove(i, mv.id, where[mv.id], Reason("fix:move:${mv.id}:${m.id}", "${m.name} learns ${mv.name}: hits $n $type threat${if (n == 1) "" else "s"} super-effectively", 0.0, Tone.GOOD)))
                 }
         }.sortedWith(compareBy({ -it.first }, { it.second })).take(3).map { it.third }

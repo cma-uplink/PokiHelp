@@ -213,11 +213,22 @@ fun tipsHeadline(count: Int, name: String): String = when (count) {
     else -> "$count tips for $name's job on this team"
 }
 
-/** "Use all": moves already in [best] keep their place; the other places take the rest of [best] in pick order. */
-fun movesWith(current: List<String?>, best: List<String>): List<String?> {
-    val keep = current.map { it?.takeIf { m -> m in best } }
-    val rest = ArrayDeque(best.filter { it !in keep })
-    return List(MOVES_PER_SLOT) { i -> keep.getOrNull(i) ?: rest.removeFirstOrNull() }
+/**
+ * "Use all": [changes] in order, each into its own place. A move already on the slot is never written twice, a place takes
+ * at most one change, and a place in [keep] is never written: its change goes to the first empty unkept place, or nowhere.
+ */
+fun useAll(current: List<String?>, changes: List<MoveSuggestion>, keep: Set<Int> = emptySet()): List<String?> {
+    val out = MutableList(maxOf(MOVES_PER_SLOT, current.size)) { current.getOrNull(it) }
+    val taken = HashSet<Int>()
+    for (c in changes) {
+        if (c.moveId in out) continue
+        val aimed = c.replaceIndex?.takeIf { it in out.indices }
+        if (aimed != null && aimed in taken) continue
+        val place = aimed?.takeIf { it !in keep } ?: out.indices.firstOrNull { out[it] == null && it !in keep } ?: continue
+        out[place] = c.moveId
+        taken += place
+    }
+    return out
 }
 
 /** "HP 2 · Atk 32 · Spe 32", stats with no SP left out. */

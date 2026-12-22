@@ -183,7 +183,8 @@ interface TeamBrain {
     fun fillGaps(slots: List<TeamSlot>, role: Role? = null, limit: Int = 5, checkCancel: () -> Unit = {}): GapFill
     fun bestSix(options: BestSixOptions = BestSixOptions(), checkCancel: () -> Unit = {}, onProgress: (Float) -> Unit = {}): BestTeam
     fun itemsFor(slots: List<TeamSlot>, slot: Int, limit: Int = 3): ItemAdvice
-    fun buildFor(slots: List<TeamSlot>, slot: Int): BuildAdvice
+    /** [keep]: move places (0-3) the user locked; tips never change them. */
+    fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int> = emptySet()): BuildAdvice
     fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit = {}): WeaknessDetail
     /** [opponents]: up to 6 slots; a slot with no moves gets the sample build when the species is in a meta team, else a proposed build. */
     fun bringFour(slots: List<TeamSlot>, opponents: List<TeamSlot>, checkCancel: () -> Unit = {}): BringPlan
