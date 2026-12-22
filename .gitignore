@@ -9,3 +9,6 @@ node_modules/
 data-pipeline/.cache/
 .claude/
 .kotlin/
+
+# Screen mock-ups with game art stay local, not in the public repo (copy kept in ../PokiHelp-design).
+design/**/*.png
