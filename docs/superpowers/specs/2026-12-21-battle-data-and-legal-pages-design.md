@@ -1,7 +1,7 @@
 # Live ladder data and legal pages
 
 **Date:** 2026-12-21
-**Status:** proposed (owner chose: fetch Pokémon Champions Battle Data in the app; add Terms and Privacy pages)
+**Status:** approved 2026-12-21. The owner chose option A (live data), the wider disclaimer, a rights-holder contact line and simple Terms and Privacy pages, as its own small plan after the licensing work. Posture B is confirmed. "Pokémon" stays out of the app name, and "for Pokémon Champions (unofficial)" is used only as a description.
 
 ## Intent
 
