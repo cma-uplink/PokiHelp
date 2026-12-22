@@ -5,6 +5,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.ThreatHit
@@ -108,12 +109,15 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
     }
 }
 
+/** The tag on the Threats card: "Sample" only when the threats truly are sample (or unknown), else the real source's short name. */
+fun threatsTagLabel(t: BrainThreats?): String = if (t == null || t.isSample) "Sample" else t.short
+
 /** What the weakness screen shows. */
 sealed interface WeaknessUi {
     data object Loading : WeaknessUi
     data class Problem(val title: String, val body: String) : WeaknessUi
     /** [hasMeta]: false when no sample teams could be read; the threats card then says so. */
-    data class Ready(val team: Team, val detail: WeaknessDetail, val chips: List<String>, val hasMeta: Boolean) : WeaknessUi
+    data class Ready(val team: Team, val detail: WeaknessDetail, val chips: List<String>, val hasMeta: Boolean, val threats: BrainThreats? = null) : WeaknessUi
 }
 
 /** Spec 7.3 edge cases, in order; null means "analyse [type] for [team]". */

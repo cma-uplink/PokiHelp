@@ -7,6 +7,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.TeamBrain
+import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -53,8 +54,9 @@ class WeaknessViewModel(
             if (t == null) return@mapLatest WeaknessUi.Loading
             weaknessProblem(t.first, t.second, ty) ?: try {
                 withContext(work) {
+                    val src = brain.context.threatSource()
                     val detail = brain.weakness(t.first!!.slots, ty!!) { ensureActive() }
-                    WeaknessUi.Ready(t.first!!, detail, chipTypes(detail, canonical!!, ty), brain.context.metaTeams.isNotEmpty())
+                    WeaknessUi.Ready(t.first!!, detail, chipTypes(detail, canonical!!, ty), brain.context.metaTeams.isNotEmpty() || src.slots.isNotEmpty(), src)
                 }
             } catch (e: CancellationException) {
                 throw e

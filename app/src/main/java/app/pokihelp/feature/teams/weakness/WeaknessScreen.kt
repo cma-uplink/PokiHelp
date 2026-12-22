@@ -132,9 +132,9 @@ internal fun WeaknessContent(
         SectionCard("Your team") {
             s.detail.members.forEach { m -> MemberRow(data, m, onOpenPokemon) }
         }
-        SectionCard("Threats", trailing = { SampleTag() }) {
+        SectionCard("Threats", trailing = { SampleTag(label = threatsTagLabel(s.threats)) }) {
             when {
-                !s.hasMeta -> Body("No sample teams to check.")
+                !s.hasMeta -> Body(if (s.threats?.isSample == false) "No threat usage to check yet." else "No sample teams to check.")
                 s.detail.threats.isEmpty() -> Body("No threat carries a $type move.")
                 else -> s.detail.threats.forEach { ThreatBlock(data, s, it, onOpenPokemon) }
             }
