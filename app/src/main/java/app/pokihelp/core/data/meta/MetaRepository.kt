@@ -93,6 +93,8 @@ class MetaRepository(
     private val checkLock = Mutex() // launch check and the Meta tab's Check now must not interleave file writes (held for writes only)
 
     val usage: StateFlow<UsageFile?> = usageSlot.state.asStateFlow()
+    /** The monthly Smogon file's stamp (generatedAt), for the "new meta" greeting on Home. Not display data: shown usage comes from [shownUsage]. */
+    val usageStamp: Flow<String?> = usage.map { it?.generatedAt }
     val tournaments: StateFlow<TournamentFile?> = tournamentSlot.state.asStateFlow()
     val regulations: StateFlow<RegulationFile?> = regulationSlot.state.asStateFlow()
     val effects: StateFlow<EffectFile?> = effectSlot.state.asStateFlow()

@@ -178,6 +178,13 @@ class LiveUsageScreensTest {
         }
     }
 
+    @Test fun usageStampIsNotASmogonDisplayRead() {
+        val count = { s: String -> Regex("""meta\.usage\b""").findAll(s).count() }
+        assertEquals(0, count("container.meta.usageStamp"))
+        assertEquals(1, count("container.meta.usage"))
+        assertEquals(1, count("container.meta.usage.map { it }"))
+    }
+
     @Test fun calcStillUsesSmogon() = runBlocking {
         assertTrue("usageFile = container.meta.usage" in src("feature/calc/CalcScreen.kt"))
         assertTrue("container.meta.usageFor(" in src("feature/replay/ReplayScreen.kt"))

@@ -200,7 +200,7 @@ private fun rememberHomeMascot(): MascotCue {
     val hour = remember { LocalTime.now().hour }
     var newData by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) {
-        combine(container.meta.usage.map { it?.generatedAt }, container.meta.loaded) { stamp, loaded -> stamp to loaded }.distinctUntilChanged()
+        combine(container.meta.usageStamp, container.meta.loaded) { stamp, loaded -> stamp to loaded }.distinctUntilChanged()
             .collect { (stamp, loaded) ->
                 val seen = prefs.lastSeenMetaStamp.first()
                 val fresh = homeNewData(loaded, stamp, seen) ?: return@collect
