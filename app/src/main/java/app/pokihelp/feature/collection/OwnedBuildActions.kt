@@ -1,6 +1,6 @@
 package app.pokihelp.feature.collection
 
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth

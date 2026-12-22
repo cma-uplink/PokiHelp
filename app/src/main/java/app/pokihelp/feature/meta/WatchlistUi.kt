@@ -51,8 +51,8 @@ import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.PercentText
 import app.pokihelp.feature.pro.TrendWord
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.ActionRow
@@ -141,7 +141,7 @@ private fun WatchCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     if (rankOnly) Text(usageValueText(c.threat.mon, rankOnly = true), style = MaterialTheme.pokiType.numberDense) else PercentText(c.threat.mon.usage)
                     trend?.let { TrendWord(it.kind, it.delta, places = it.places) } // falling threats say so too
-                    if (isNew) StatusTag("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
+                    if (isNew) StatusBadge("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
                 }
             }
         }
@@ -149,7 +149,7 @@ private fun WatchCard(
             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            StatusTag(answer, if (tone == StatusTone.BAD) PixelIcons.cross else PixelIcons.warn, tone, Modifier.weight(1f, fill = false))
+            StatusBadge(answer, if (tone == StatusTone.BAD) PixelIcons.cross else PixelIcons.warn, tone, Modifier.weight(1f, fill = false))
             PixelButton("Find fixes", onFixes, style = PixelButtonStyle.Secondary, shorter = listOf("Fixes"), spokenText = "Fixes for ${c.threat.label}")
         }
     }

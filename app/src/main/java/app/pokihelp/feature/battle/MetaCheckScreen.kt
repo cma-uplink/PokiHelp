@@ -44,8 +44,8 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.MatchVerdict
 import app.pokihelp.core.domain.brain.MetaMatchup
 import app.pokihelp.core.domain.brain.Reason
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -109,7 +109,7 @@ private fun MatchupCard(data: GameData, m: MetaMatchup, modifier: Modifier, onPl
             Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
                 // Real teams are named at the top of the screen; sample ones say so on every card.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
-                    StatusTag(m.verdict.label, icon, tone)
+                    StatusBadge(m.verdict.label, icon, tone)
                     if (LocalMetaSource.current.isSample) SampleTag()
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

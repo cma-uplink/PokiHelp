@@ -68,7 +68,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.ownedBuildActions
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.ItemField
 import app.pokihelp.feature.teams.ItemSheet
 import app.pokihelp.feature.teams.MoveSheet
@@ -77,7 +77,7 @@ import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY

@@ -67,6 +67,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
 /** The app's stepped text box: [label] is what TalkBack hears, [placeholder] shows while empty. */
 @Composable
@@ -241,7 +243,7 @@ internal fun StartFreshButton(what: String, removes: String, onStartFresh: suspe
     PixelButton("Start fresh", { asking = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, spokenText = "Start fresh: $what")
     if (failed) Text("That didn't work. Nothing was changed.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.error)
     if (asking) ActionSheet("Start fresh: $what?", listOf(
-        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.") {
+        SheetAction("Yes, start fresh", PixelIcons.cross, "This removes $removes from the app. A copy of the damaged file is kept in the app's storage. If you have a backup, restore it after this.", null, destructive = true) {
             scope.launch { failed = !onStartFresh() }
         },
         SheetAction("No, leave it", PixelIcons.check, "Nothing changes.") {},

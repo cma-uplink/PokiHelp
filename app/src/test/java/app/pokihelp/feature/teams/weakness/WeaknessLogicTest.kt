@@ -12,7 +12,7 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.StubTeamBrain
 import app.pokihelp.core.domain.brain.Suggestion
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.teamOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull

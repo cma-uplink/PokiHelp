@@ -92,8 +92,8 @@ import app.pokihelp.core.domain.pro.abilityShares
 import app.pokihelp.core.domain.pro.itemShares
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.teams.ItemTile
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.megaTeamForm
@@ -419,7 +419,7 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     val check: @Composable () -> Unit = { PixelIcon(PixelIcons.check, null) }
     fun sure(i: Int, p: Double) = if (i == 0) confidenceOf(p) else null // only the top guess says how sure it is
     fun sureWord(i: Int, p: Double) = if (i == 0) topWord(p) else null
-    if (opp.misfit) StatusTag(MISFIT_TEXT, PixelIcons.warn, StatusTone.WARN)
+    if (opp.misfit) StatusBadge(MISFIT_TEXT, PixelIcons.warn, StatusTone.WARN)
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
     if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     SubHeading("Item")

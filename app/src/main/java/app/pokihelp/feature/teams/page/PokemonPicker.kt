@@ -75,15 +75,15 @@ import app.pokihelp.feature.dex.filterChipLabel
 import app.pokihelp.feature.dex.asButton
 import app.pokihelp.feature.meta.regulationNote
 import app.pokihelp.feature.pro.monthText
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.brainui.Load
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.SampleTag
 import app.pokihelp.feature.teams.brainui.UNAVAILABLE
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -299,7 +299,7 @@ private fun TournamentInfo(order: PickSort, load: Load<TournamentOrder?>, double
             val o = load.value
             if (o == null) { InfoText("Add a Pokémon to your team first. Then this shows who plays beside it."); return }
             InfoText(o.basis)
-            if (o.few) StatusTag("Few teams", PixelIcons.warn, StatusTone.WARN)
+            if (o.few) StatusBadge("Few teams", PixelIcons.warn, StatusTone.WARN)
             SourceNote(tournamentSource(teams), TEAM_LIST_SOURCE_NOTE)
         }
         load == Load.Failed -> InfoText("${order.label} can't be worked out right now. Sorted by number.")

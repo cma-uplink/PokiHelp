@@ -6,6 +6,7 @@ import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,9 +22,9 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.depthForShadow
 import app.pokihelp.core.designsystem.pixelSurface
-import app.pokihelp.core.designsystem.slabRampFor
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.koChanceBand
 import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.koBandOf
 import app.pokihelp.core.designsystem.pokiType
@@ -37,6 +38,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 
+/** The band that colours a badge: a chance takes [koChanceBand], every other kind its [koBandOf]. */
+internal fun koBadgeBand(kind: VerdictKind, hits: Int?): KoBand = if (kind == VerdictKind.CHANCE) koChanceBand(hits) else koBandOf(kind, hits)
+
 private val SURE_KO = setOf(VerdictKind.OHKO, VerdictKind.GUARANTEED)
 
 /** True when the verdict turns into a guaranteed KO (chance 1.0) from another kind; never for the first verdict shown. */
@@ -44,7 +48,7 @@ internal fun koBecameSure(previous: VerdictKind?, now: VerdictKind): Boolean =
     previous != null && previous !in SURE_KO && now in SURE_KO
 
 /**
- * Red OHKO + warn, yellow nHKO / % chance + clock, green Safe + shield (handoff §1). Text from badgeText(). [compact]: 12sp label,
+ * Flat c2 badge: red OHKO + warn, amber nHKO + clock, green Safe + shield; a % chance is a card with the band on border and glyph (handoff §1). Text from badgeText(). [compact]: 12sp label,
  * slim padding (summary cards). [announceKo]: fire Success when the verdict becomes a guaranteed KO (the live Calc card only).
  * [hits]: how many uses the KO takes, to tell a 2HKO from a 3HKO+ in colour; null counts as two. Colours come from the KO scale.
  */
@@ -60,22 +64,26 @@ fun KoVerdictBadge(text: String, kind: VerdictKind, modifier: Modifier = Modifie
         }
     }
     val c = MaterialTheme.colorScheme
-    val ext = MaterialTheme.pokiColors
-    val step = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits))
-    val bg = step.fill
-    val fg = step.ink
-    val icon = when (kind) {
-        VerdictKind.OHKO -> PixelIcons.warn
-        VerdictKind.GUARANTEED, VerdictKind.CHANCE -> PixelIcons.clock
-        VerdictKind.SURVIVES -> PixelIcons.shield
+    // A chance is a quiet card with the band's colour on the border and glyph only; a sure KO or Safe fills with the band.
+    val chance = kind == VerdictKind.CHANCE
+    val band = koBadgeBand(kind, hits)
+    val step = MaterialTheme.scales.ko.getValue(band)
+    val bg = if (chance) MaterialTheme.pokiColors.cardFill else step.fill
+    val fg = if (chance) c.onSurface else step.ink
+    val edge = if (chance) step.band else c.outline
+    val icon = when (band) {
+        KoBand.OHKO -> PixelIcons.warn
+        KoBand.TWO_HKO, KoBand.THREE_PLUS -> PixelIcons.clock
+        KoBand.SURVIVES -> PixelIcons.shield
     }
     Row(
-        modifier.semantics(mergeDescendants = true) { contentDescription = text }.pixelSurface(
-            shape = PixelShapes.c2, fill = bg, borderColor = c.outline, depth = depthForShadow(2.dp), ramp = slabRampFor(bg),
-        ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        // The badge swaps at once when the verdict changes: no stamp animation.
+        modifier.semantics(mergeDescendants = true) { contentDescription = text }.heightIn(min = if (compact) 24.dp else 28.dp)
+            .pixelSurface(shape = PixelShapes.c2, fill = bg, borderColor = edge)
+            .padding(horizontal = if (compact) 6.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 6.dp),
     ) {
-        PixelImage(icon, 16.dp, null, tint = fg)
+        PixelImage(icon, 16.dp, null, tint = if (chance) step.band else fg)
         Text(text.uppercase(), style = MaterialTheme.pokiType.label.let { if (compact) it.scaledBy(12f / LabelSp) else it }, color = fg, maxLines = 1)
     }
 }

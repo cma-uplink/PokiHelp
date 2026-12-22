@@ -65,9 +65,9 @@ import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.speed.usageTag
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.copyText
 import app.pokihelp.feature.teams.share.ShareIcons
 import kotlinx.coroutines.launch

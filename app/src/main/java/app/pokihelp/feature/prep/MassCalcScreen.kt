@@ -65,7 +65,7 @@ import app.pokihelp.feature.meta.usageValueText
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.feature.speed.Order
-import app.pokihelp.feature.teams.StatusTag
+import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.SpeedOutcome
 import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -191,9 +191,9 @@ private fun MassRowCard(data: GameData, row: MassRow, theirs: Boolean, modifier:
                 // "Faster 154-113" beside the badge where it fits, else the numbers under the word, on every card alike.
                 val roomy = this@BoxWithConstraints.maxWidth >= 290.dp * minOf(LocalDensity.current.fontScale, ChromeMaxFontScale)
                 val speed = speedWord(row.speed)
-                if (roomy) StatusTag(speed, icon, tone)
+                if (roomy) StatusBadge(speed, icon, tone)
                 else Column(horizontalAlignment = Alignment.End) {
-                    StatusTag(speed.substringBeforeLast(' '), icon, tone)
+                    StatusBadge(speed.substringBeforeLast(' '), icon, tone)
                     Text(speed.substringAfterLast(' '), style = MaterialTheme.pokiType.numberDense)
                 }
             } }

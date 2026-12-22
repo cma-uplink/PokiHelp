@@ -72,6 +72,8 @@ import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 
 /** What a TeamCard needs: empty slots show as silhouettes. */
 data class TeamListItem(val id: String, val name: String, val members: List<TeamMember>, val folder: String? = null)
@@ -218,13 +220,13 @@ fun TeamsContent(
             SheetAction("Rename", ShareIcons.rename) { onRename(t.id) },
             SheetAction("Duplicate", PixelIcons.copy) { onDuplicate(t.id) },
             SheetAction("Move to folder", ShareIcons.folder) { onMove(t.id) },
-            SheetAction("Delete", PixelIcons.cross, "You can undo it right after.") { onDelete(t.id) },
+            SheetAction("Delete", PixelIcons.cross, "You can undo it right after.", null, destructive = true) { onDelete(t.id) },
         )) { teamOptions = null }
     }
     folderOptions?.let { f ->
         ActionSheet("Folder $f", listOf(
             SheetAction("Rename folder", ShareIcons.rename) { onRenameFolder(f) },
-            SheetAction("Delete folder", PixelIcons.cross, "Its teams move to No folder. You can undo it right after.") { onDeleteFolder(f) },
+            SheetAction("Delete folder", PixelIcons.cross, "Its teams move to No folder. You can undo it right after.", null, destructive = true) { onDeleteFolder(f) },
         )) { folderOptions = null }
     }
     // Icon + words: some saved teams were written by another app version; they stay on disk untouched.

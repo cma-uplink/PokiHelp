@@ -2,9 +2,9 @@ package app.pokihelp.feature.battle
 
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.domain.displayName
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.data.meta.theirBuildsLine
 import app.pokihelp.core.data.meta.LocalMetaSource
@@ -73,8 +73,8 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.domain.brain.BringPlan
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.calc.SpeciesPickerSheet
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonLine
 import app.pokihelp.feature.teams.brainui.ReasonList
@@ -245,7 +245,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
-                    StatusTag(tag.text, icon, tag.tone)
+                    StatusBadge(tag.text, icon, tag.tone)
                 }
             }
         }

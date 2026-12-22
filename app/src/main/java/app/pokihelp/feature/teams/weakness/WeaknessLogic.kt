@@ -10,7 +10,7 @@ import app.pokihelp.core.domain.brain.MemberExposure
 import app.pokihelp.core.domain.brain.ThreatHit
 import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.calc.formatRange
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.slotWithMove
 import java.util.Locale

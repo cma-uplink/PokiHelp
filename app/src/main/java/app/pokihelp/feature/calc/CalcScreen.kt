@@ -71,8 +71,8 @@ import app.pokihelp.feature.promode.ProItemTable
 import app.pokihelp.feature.promode.ProResultCard
 import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
-import app.pokihelp.feature.teams.ActionSheet
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.ActionSheet
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.channels.ReceiveChannel
 

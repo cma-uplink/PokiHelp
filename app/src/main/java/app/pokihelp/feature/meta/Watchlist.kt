@@ -21,7 +21,7 @@ import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.speed.orderOf
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.bestHit
 import app.pokihelp.feature.teams.matchupOf

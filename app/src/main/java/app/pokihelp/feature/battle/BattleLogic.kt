@@ -16,7 +16,7 @@ import app.pokihelp.core.domain.brain.PICK_DOUBLES
 import app.pokihelp.core.domain.brain.PICK_SINGLES
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.feature.teams.Matchup
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusTone
 
 fun pickCount(doubles: Boolean) = if (doubles) PICK_DOUBLES else PICK_SINGLES
 fun leadCount(doubles: Boolean) = if (doubles) LEAD_DOUBLES else LEAD_SINGLES

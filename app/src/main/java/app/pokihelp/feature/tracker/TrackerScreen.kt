@@ -102,8 +102,8 @@ import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.promode.ProSwitchBar
 import app.pokihelp.feature.ranked.RANKED_READY
 import app.pokihelp.feature.teams.PixelTextBox
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.brainui.ReasonList
 import app.pokihelp.feature.teams.brainui.SampleTag
@@ -540,7 +540,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair
             val asList = battleAsList(width, LocalDensity.current.fontScale)
             Column(verticalArrangement = Arrangement.spacedBy(BLOCK_GAP)) {
                 MonGrid(data, st, width, asList) { openMine = it.mine; openMon = it.index }
-                st.opp?.forEach { (j, o) -> if (o.misfit) StatusTag("${name(data, s.oppPreview[j])}: $MISFIT_TEXT", PixelIcons.warn, StatusTone.WARN) }
+                st.opp?.forEach { (j, o) -> if (o.misfit) StatusBadge("${name(data, s.oppPreview[j])}: $MISFIT_TEXT", PixelIcons.warn, StatusTone.WARN) }
                 LiveCard(data, st, live, usage, width, asList)
             }
         }

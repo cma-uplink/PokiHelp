@@ -6,7 +6,7 @@ import app.pokihelp.feature.battle.BATTLE_READY
 import app.pokihelp.feature.export.SHEET_READY
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.feature.ranked.RANKED_READY
-import app.pokihelp.feature.teams.SheetAction
+import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.history.HISTORY_READY
 import app.pokihelp.feature.teams.share.ShareIcons
 import app.pokihelp.feature.tracker.TRACKER_READY
@@ -16,17 +16,18 @@ enum class TeamMenuPick { REDO, RENAME, SHARE, NOTES, HISTORY, TOOLS, FOLDER, PR
 
 /** The bar's one menu. Undo has its own button beside it. */
 internal fun teamMenu(canRedo: Boolean, note: String, folder: String?, onPick: (TeamMenuPick) -> Unit): List<SheetAction> {
-    fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, detail: String?, pick: TeamMenuPick) = SheetAction(label, icon, detail) { onPick(pick) }
+    fun row(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, detail: String?, pick: TeamMenuPick, opensList: Boolean = false, destructive: Boolean = false) =
+        SheetAction(label, icon, detail, null, opensList, destructive) { onPick(pick) }
     return listOfNotNull(
         if (canRedo) row("Redo", PixelIcons.refresh, "Bring back what you undid", TeamMenuPick.REDO) else null,
         row("Rename", ShareIcons.rename, null, TeamMenuPick.RENAME),
         row("Share", ShareIcons.share, "Text, picture or QR code", TeamMenuPick.SHARE),
         row("Notes", PixelIcons.news, note.lineSequence().firstOrNull { it.isNotBlank() }?.take(60) ?: "Game plan, leads, what to bring", TeamMenuPick.NOTES),
         if (HISTORY_READY) row("History", PixelIcons.clock, "Earlier versions of this team", TeamMenuPick.HISTORY) else null,
-        row("Tools", PixelIcons.bolt, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS),
+        row("Tools", PixelIcons.bolt, "Battle plan, Meta check, Team sheet, Track a battle", TeamMenuPick.TOOLS, opensList = true),
         row("Move to folder", ShareIcons.folder, folder ?: "No folder", TeamMenuPick.FOLDER),
         if (SHEET_READY) row("Print", PixelIcons.card, "The team sheet or a cheat sheet", TeamMenuPick.PRINT) else null,
-        row("Delete", PixelIcons.cross, "You can undo it right after", TeamMenuPick.DELETE),
+        row("Delete", PixelIcons.cross, "You can undo it right after", TeamMenuPick.DELETE, destructive = true),
     )
 }
 
@@ -42,5 +43,5 @@ internal fun toolsMenu(teamId: String, onPlan: () -> Unit, onMetaCheck: () -> Un
 internal fun slotMenu(teamId: String, slot: Int, onOpen: (String) -> Unit, onRemove: () -> Unit): List<SheetAction> = listOfNotNull(
     if (PREP_READY) SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpen(Routes.optimizer(teamId, slot)) } else null,
     if (PREP_READY) SheetAction("Vs the meta", IconMeaning.VsMeta, "This Pokémon against the top threats") { onOpen(Routes.massCalc(teamId, slot)) } else null,
-    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", onRemove),
+    SheetAction("Remove", PixelIcons.cross, "You can undo it right after", null, destructive = true, onClick = onRemove),
 )

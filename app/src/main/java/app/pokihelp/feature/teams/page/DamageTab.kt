@@ -59,17 +59,17 @@ import app.pokihelp.feature.calc.formatRange
 import app.pokihelp.feature.calc.hpLeftText
 import app.pokihelp.feature.calc.hpSegments
 import app.pokihelp.feature.calc.withSp
-import app.pokihelp.feature.teams.ActionSheet
+import app.pokihelp.core.designsystem.components.ActionSheet
 import app.pokihelp.feature.teams.Matchup
 import app.pokihelp.feature.teams.NoteRow
 import app.pokihelp.feature.teams.PickerField
-import app.pokihelp.feature.teams.SheetAction
-import app.pokihelp.feature.teams.StatusTag
-import app.pokihelp.feature.teams.StatusTone
+import app.pokihelp.core.designsystem.components.SheetAction
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
 import app.pokihelp.feature.teams.buildEditorState
-import app.pokihelp.feature.teams.choiceAction
+import app.pokihelp.core.designsystem.components.choiceAction
 import app.pokihelp.feature.teams.slotWithMove
 import app.pokihelp.feature.tracker.hitsText
 
@@ -120,7 +120,7 @@ internal fun DamageTab(
                 else -> PixelIcons.cross to StatusTone.BAD
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { StatusTag(verdictWord(duel), icon, tone) }
+                Box(Modifier.weight(1f)) { StatusBadge(verdictWord(duel), icon, tone) }
                 UpdatingText(updating)
             }
             Text(duelSentence(duel), style = t.body)
