@@ -69,7 +69,10 @@ class ScoringTest {
     @Test fun megaHolderScoresWithTheMegaAbility() { val b = brain()
         val mega = mon("blastoise", "waterpulse", "icebeam", item = "blastoisinite"); val n = b.builds.needs(emptyList())
         assertEquals(20.25, b.builds.valueOnSlot(mega, move("waterpulse"), n) - b.builds.valueOnSlot(mega.copy(item = null), move("waterpulse"), n), 1e-9) // 0.45 × (135 − 90)
-        b.buildFor(six(mega), 0).moves.filter { move(it.moveId).has("pulse") }.forEach { m -> assertTrue(m.moveId, m.reasons.any { it.text == "Mega Launcher ×1.5" }) } }
+        // The proposal must score with Mega Launcher too: at least one pulse move, each with the boost line (no vacuous pass).
+        val pulses = b.buildFor(six(mega), 0).moves.filter { move(it.moveId).has("pulse") }
+        assertTrue("Blastoise-Mega proposes no pulse move", pulses.isNotEmpty())
+        pulses.forEach { m -> assertTrue(m.moveId, m.reasons.any { it.text == "Mega Launcher ×1.5" }) } }
 
     // Carry-overs from review.
 
