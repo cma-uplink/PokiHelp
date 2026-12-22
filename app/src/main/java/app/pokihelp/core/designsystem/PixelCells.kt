@@ -15,7 +15,7 @@ internal fun contrastRatio(a: Color, b: Color): Float {
     return (hi + 0.05f) / (lo + 0.05f)
 }
 
-/** Dither cell side in dp for the backdrop and the detail hero (HD spec H2 ruling 9); drawn at the nearest whole pixel. */
+/** Dither cell side in dp for the detail hero bands (HD spec H2 ruling 9); drawn at the nearest whole pixel. */
 internal const val SCENERY_CELL_DP = 1f
 
 /** Rows in one dithered join: 8 rows of 1dp cells, 8dp. */
