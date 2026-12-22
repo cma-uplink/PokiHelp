@@ -63,11 +63,11 @@ class HomeViewModelTest {
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
-        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, liveMovers: suspend (Boolean) -> app.pokihelp.core.data.meta.LiveMovers? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
-            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, usage = usage, tournaments = tournaments, shown = shown,
+            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, liveMovers = liveMovers, usage = usage, tournaments = tournaments, shown = shown,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
@@ -205,6 +205,23 @@ class HomeViewModelTest {
         page(vm)
         assertEquals("Top 1 · Smogon, Nov 2026", vm.page.value!!.glances.values.single().source)
         assertNull(vm.page.value!!.glances.values.single().sourceUrl)
+    }
+
+    /** Set merges re-emit the shown usage many times a day; the snapshot file is read again only for a new format or live day. */
+    @Test fun liveMoversAreReadOncePerLiveDay() = runTest(dispatcher) {
+        var reads = 0
+        val shown = MutableStateFlow<app.pokihelp.core.data.meta.ShownUsage?>(app.pokihelp.core.data.meta.ShownUsage(null, live = true, updated = "2026-12-22"))
+        val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), liveMovers = { reads++; null }, shown = { shown })
+        page(vm)
+        assertEquals(1, reads)
+        repeat(5) { i ->
+            shown.value = app.pokihelp.core.data.meta.ShownUsage(MetaFixtures.format(MetaFixtures.mon("garchomp", 1, 0.0, null), MetaFixtures.mon("mon$i", 2, 0.0, null)), live = true, updated = "2026-12-22")
+            advanceTimeBy(1_000); runCurrent()
+        }
+        assertEquals(1, reads)
+        shown.value = app.pokihelp.core.data.meta.ShownUsage(null, live = true, updated = "2026-12-23") // a new live day
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(2, reads)
     }
 
     @Test fun liveThreatsAreReadOnceAfterTheDebounce() = runTest(dispatcher) {

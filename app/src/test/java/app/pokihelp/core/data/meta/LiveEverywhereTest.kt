@@ -54,7 +54,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -372,8 +371,7 @@ class LiveEverywhereTest {
         val r = repo()
         r.refreshLive(true)
         val vm = CalcViewModel(data, flowOf(app.pokihelp.core.data.BattleFormat.DOUBLES), usage = r.bestUsageFlow(data, 50), loadSets = { d -> r.loadLiveSets(d, data, 50) }, work = Dispatchers.Unconfined)
-        val until = System.currentTimeMillis() + 5_000
-        while (vm.state.value?.usage?.live != true) { assertTrue("timed out", System.currentTimeMillis() < until); Thread.sleep(10) }
+        withTimeout(5_000) { vm.state.first { it?.usage?.live == true } }
         repeat(3) { r.loadLiveSets(true, data, 50) } // the calc and the Speed tool opened again
         r.loadLiveSets(true, data) // a team page: its 20 are already held
         assertEquals(50, battleRequests())
@@ -413,6 +411,6 @@ class LiveEverywhereTest {
             assertEquals(Nature.ADAMANT, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), best).build!!.nature)
             assertTrue(metaNow(data, smogon, null, true, null, movers = r.liveMovers(true))?.movers.orEmpty().none { it.mover!!.places })
         }
-        assertNotNull(stale.liveNow(true) ?: Unit)
+        assertNull(stale.liveNow(true)) // over 7 days old: not shown
     }
 }

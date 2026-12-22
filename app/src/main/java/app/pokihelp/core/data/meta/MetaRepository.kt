@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -213,10 +214,11 @@ class MetaRepository(
 
     /**
      * [bestUsagePair], read again whenever the usage file, live ranks or live sets change. Never a request: a screen that wants
-     * live sets also calls [loadLiveSets] when it opens.
+     * live sets also calls [loadLiveSets] when it opens. Worked out off the main thread (it pairs a spread for every live
+     * species). Live data ageing past 7 days is noticed at the next change, not on the hour.
      */
     fun bestUsageFlow(data: GameData, n: Int = TOP_THREATS): Flow<BestUsagePair> =
-        combine(usage, liveChanges) { _, _ -> bestUsagePair(data, n) }.distinctUntilChanged()
+        combine(usage, liveChanges) { _, _ -> bestUsagePair(data, n) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** The live top [n] whose sets are not held yet; empty when live ranks are not shown. */
     private fun setsMissing(doubles: Boolean, data: GameData, n: Int): List<String> {
