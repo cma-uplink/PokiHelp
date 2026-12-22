@@ -238,7 +238,8 @@ fun useAll(current: List<String?>, changes: List<MoveSuggestion>, keep: Set<Int>
 /** "HP 2 · Atk 32 · Spe 32"; a no-break space keeps each stat with its number when the line wraps. */
 fun spreadText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" · ") { "${it.short}\u00A0${sp[it]}" }.ifEmpty { "No Stat Points" }
 
-data class ItemRow(val id: String, val name: String, val reasons: List<Reason>)
+/** [usage]: the item's share of sets when it came from usage; null means the app's pick. */
+data class ItemRow(val id: String, val name: String, val reasons: List<Reason>, val usage: Double? = null)
 
 /** Mega Stone id to the team forms that can use it (Meowstic's stone serves both of its forms). */
 fun megaStoneUsers(data: GameData): Map<String, Set<String>> =
@@ -254,7 +255,7 @@ fun suggestedItemRows(advice: ItemAdvice, slots: List<TeamSlot>, index: Int, dat
     return advice.suggested.asSequence()
         .filter { it.takenBySlot == null && it.itemId !in held && it.itemId in data.itemsById && it.itemId !in data.notInChampionsItems }
         .filter { s -> stones[s.itemId]?.let { species in it } ?: true }
-        .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons) }.toList()
+        .take(3).map { ItemRow(it.itemId, data.itemName(it.itemId), it.reasons, it.usage) }.toList()
 }
 
 /** "Choice Scarf would fit better, but Garchomp holds it (Item Clause)." */

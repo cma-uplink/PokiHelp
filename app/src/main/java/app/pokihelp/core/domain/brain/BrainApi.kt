@@ -95,8 +95,11 @@ data class BestTeam(
     val evaluated: Int,          // teams scored, for the progress line
 )
 
-/** [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. */
-data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null)
+/**
+ * [takenBySlot]: another slot holds this item (Item Clause); such items are never in `suggested`. [usage]: its share of sets when
+ * it came from usage; null means the app's pick.
+ */
+data class ItemSuggestion(val itemId: String, val value: Double, val reasons: List<Reason>, val takenBySlot: Int? = null, val usage: Double? = null)
 
 /** Up to `limit` free items, best first; [betterButTaken]: a higher-valued item another slot holds, or null. */
 data class ItemAdvice(val suggested: List<ItemSuggestion>, val betterButTaken: ItemSuggestion?)

@@ -7,6 +7,10 @@ import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.teams.megaTeamForm
 
+/** A usage item is worth 20 plus 10 per share of sets: above every rule item (0-10, a Mega Stone up to about 12), most used first. */
+const val USAGE_ITEM_BASE = 20.0
+const val USAGE_ITEM_SHARE_WEIGHT = 10.0
+
 /**
  * Item values (spec 5.7): each evaluator gives 0-10 and a reason for a member in its team. Items missing from the data, in
  * `notInChampionsItems` or not listed here are never suggested. [memberOf] builds (cached) member facts for a slot.
@@ -28,9 +32,23 @@ class ItemAdvisor(
 
     /**
      * Every suggestible item for [bare] (its build without an item) among [others], unsorted. [otherMega]: another slot
-     * holds a Mega Stone.
+     * holds a Mega Stone. [usage]: what players run on it; each of its items in the data and in Champions ranks above every
+     * rule item, with its share, and keeps the rule's reasons after its own.
      */
-    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean): List<ItemSuggestion> {
+    fun values(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean, usage: SlotUsage? = null): List<ItemSuggestion> {
+        val rules = ruleValues(bare, others, needs, otherMega)
+        if (usage == null) return rules
+        val ruleReasons = rules.groupBy({ it.itemId }, { it.reasons })
+        val used = usage.items.filter { (item, _) -> item.id in data.itemsById && item.id !in data.notInChampionsItems }.distinctBy { it.first.id }.map { (item, share) ->
+            val own = Reason("usage:item", "On ${Math.round(share * 100)}% of sets", 0.0, Tone.GOOD)
+            ItemSuggestion(item.id, USAGE_ITEM_BASE + USAGE_ITEM_SHARE_WEIGHT * share, listOf(own) + ruleReasons[item.id].orEmpty().flatten(), usage = share)
+        }
+        val usedIds = used.mapTo(HashSet()) { it.itemId }
+        return used + rules.filter { it.itemId !in usedIds }
+    }
+
+    /** The rule-based items (spec 5.7), each 0-10 with its reasons. */
+    private fun ruleValues(bare: Member, others: List<Member>, needs: TeamNeeds, otherMega: Boolean): List<ItemSuggestion> {
         val out = ArrayList<ItemSuggestion>()
         fun add(id: String, value: Double, vararg texts: String) {
             if (value <= 0 || id !in data.itemsById || id in data.notInChampionsItems) return

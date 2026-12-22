@@ -115,7 +115,9 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
         val otherMembers = membersOf(others)
         val heldBy = slots.withIndex().filter { it.index != slot }.mapNotNull { (i, o) -> o.item?.let { it to i } }.toMap()
         val otherMega = otherMembers.any { it.isMega }
-        val values = items.values(bare, otherMembers, builds.needs(otherMembers), otherMega)
+        // The battle form's own row first (a Mega's), else its species' row: the same row as the popular set.
+        val usage = battleSpecies(data, s)?.let { context.usageFor(it.id) } ?: s.speciesId?.let { context.usageFor(it) }
+        val values = items.values(bare, otherMembers, builds.needs(otherMembers), otherMega, usage)
         return items.advice(values, heldBy, limit, s.item?.takeIf { s in ownedBuildSlots })
     }
 
