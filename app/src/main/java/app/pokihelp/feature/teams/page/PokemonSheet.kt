@@ -76,6 +76,7 @@ import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.itemsForSlot
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -182,6 +183,7 @@ internal fun PokemonSheetContent(
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
         view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
+        view.stoneNote?.let { NoteRow(it) }
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
         // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
@@ -232,7 +234,7 @@ internal fun PokemonSheetContent(
     val close = { picker = null }
     when (picker) {
         Picker.ITEM -> ItemSheet(
-            state.items, slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
+            itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
             suggested = { if (EDITOR_BRAIN_READY && data != null) SuggestedItems(data, state, index) { actions.onItem(index, it); close() } },
         )
         Picker.NATURE -> NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)

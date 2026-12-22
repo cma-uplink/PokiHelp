@@ -50,7 +50,11 @@ import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.brainui.BrainMessage
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.megaInfo
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
@@ -82,6 +86,8 @@ internal fun SummaryTab(
         settled = TeamTab.SUMMARY !in analysis.pending && TeamTab.DEFENSE !in analysis.pending && analysis.defense != null,
     )
     if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
+    // Its own row, never in Left to do: two Megas are legal and cost no grade.
+    data?.let { megaInfo(it, state.team.slots) }?.let { PixelCard { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) } }
     TodoCard(part.todo, data, state, actions, nav, onEdit)
 }
 

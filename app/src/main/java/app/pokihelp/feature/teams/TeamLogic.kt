@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Stat
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.isCalcItem
 import app.pokihelp.feature.calc.Side
@@ -47,6 +48,26 @@ fun battleSpecies(data: GameData, slot: TeamSlot): Species? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     return data.species.firstOrNull { it.isMega && it.megaItem == slot.item && megaTeamForm(data, it) == species.id } ?: species
 }
+
+/** The Mega Stones that are [species]' own: one for each Mega whose team form it is (Charizard has two, Garchomp two). */
+fun ownStones(data: GameData, species: Species): Set<String> =
+    data.species.filter { it.isMega && it.megaItem != null && megaTeamForm(data, it) == species.id }.mapTo(HashSet()) { it.megaItem!! }
+
+/** Why [slot]'s Mega Stone does nothing (it belongs to another Pokémon), or null when it is fine or not a stone. */
+fun unusableStoneNote(data: GameData, slot: TeamSlot): String? {
+    val species = slot.speciesId?.let(data.speciesById::get) ?: return null
+    val stone = slot.item ?: return null
+    val mega = data.species.firstOrNull { it.isMega && it.megaItem == stone } ?: return null
+    if (battleSpecies(data, slot)?.isMega == true) return null
+    val owner = data.speciesById[megaTeamForm(data, mega)] ?: return null
+    return "${displayName(species)} can't use ${data.itemsById[stone]?.name ?: stone}: it is ${displayName(owner)}'s Mega Stone."
+}
+
+const val MEGA_INFO = "Only one can Mega Evolve per battle"
+
+/** [MEGA_INFO] when two or more of [slots] battle as a Mega: legal and free, so an info line and never a problem. */
+fun megaInfo(data: GameData, slots: List<TeamSlot>): String? =
+    MEGA_INFO.takeIf { slots.count { battleSpecies(data, it)?.isMega == true } >= 2 }
 
 /**
  * The form a team holds for [mega]: the form its battleOnly names (Floette-Eternal, Meowstic-F, Tatsugiri-Droopy), else its

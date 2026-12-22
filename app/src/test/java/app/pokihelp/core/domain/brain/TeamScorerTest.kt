@@ -80,12 +80,10 @@ class TeamScorerTest {
         assertEquals(4.0, part(unused, Part.FIELD).points, 1e-9)
     }
 
-    @Test fun aSecondMegaStoneIsPenalised() {
+    @Test fun aSecondMegaStoneCostsNothing() {
         val s = b.score(six(mon("charizard", "heatwave", item = "charizarditey"), mon("tyranitar", "rockslide", item = "tyranitarite")))
-        val mega = part(s, Part.MEGA)
-        assertEquals(-4.0, mega.points, 0.0)
-        assertEquals(0.0, mega.max, 0.0)
-        assertEquals("Only one Pokémon can Mega Evolve per battle: Tyranitarite on Tyranitar is wasted", mega.reasons.single().text)
+        assertTrue(s.parts.none { it.part == Part.MEGA })
+        assertTrue(s.parts.flatMap { it.reasons }.none { "Mega Evolve" in it.text })
         assertTrue(b.score(six(mon("charizard", "heatwave", item = "charizarditey"))).parts.none { it.part == Part.MEGA })
     }
 

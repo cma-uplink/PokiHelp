@@ -66,6 +66,8 @@ data class SlotView(
     val learnable: List<Move> = emptyList(),
     val form: Species? = null, // what it battles as: the Mega its stone makes, else the species
     val megaAbility: Ability? = null, // the Mega's own ability while [form] is a Mega
+    val stones: Set<String> = emptySet(), // the Mega Stones its species can use: the only ones its item list offers
+    val stoneNote: String? = null, // why the held stone does nothing, when it belongs to another Pokémon
 )
 
 data class TeamEditorUiState(
@@ -102,6 +104,8 @@ fun buildEditorState(
             learnable = species?.let { learnableMoves(data, it) }.orEmpty(),
             form = form,
             megaAbility = form?.takeIf { it.isMega }?.abilities?.slot0?.let { data.abilitiesById[it] ?: Ability(it, it, "") },
+            stones = species?.let { ownStones(data, it) }.orEmpty(),
+            stoneNote = unusableStoneNote(data, s),
         )
     }
     return TeamEditorUiState(
