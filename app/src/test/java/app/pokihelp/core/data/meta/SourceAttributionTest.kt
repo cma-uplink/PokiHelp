@@ -12,6 +12,7 @@ class SourceAttributionTest {
         assertTrue(label, "Dec 21" in label)
         assertEquals("Battle data provided by Pokémon Champions Battle Data", BATTLE_DATA_CREDIT) // verbatim, from their API rules
         assertEquals("https://championsbattledata.com/", BATTLE_DATA_SITE)
+        assertEquals("Open their site", BATTLE_DATA_LINK_LABEL)
     }
 
     @Test fun fallbackNamesSmogon() {

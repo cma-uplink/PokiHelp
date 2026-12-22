@@ -81,11 +81,14 @@ const val UNUSABLE_MESSAGE = "This team uses something this app's data doesn't h
 /** How long a cold start may show the skeleton before "no data" counts as a real failure (the bundled files load in well under it). */
 const val LOAD_GRACE_MS = 3_000L
 
-/** Spec 8.2 snackbar words for Check now. */
-fun checkMessage(r: UpdateResult): String = when (r) {
-    UpdateResult.UPDATED -> "Updated meta data"
-    UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT -> "Meta data is up to date"
+/**
+ * Spec 8.2 snackbar words for Check now. [r] is the monthly files' result. Under [live] ranks it never says "up to date" for
+ * them: they are asked for again, but load at most once a day, so the check may not have changed them.
+ */
+fun checkMessage(r: UpdateResult, live: Boolean = false): String = when (r) {
     UpdateResult.FAILED -> "Couldn't check. Try again later."
+    UpdateResult.UPDATED -> if (live) "Updated the monthly files. Live ranks refresh once a day." else "Updated meta data"
+    UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT -> if (live) "Monthly files are up to date. Live ranks refresh once a day." else "Meta data is up to date"
 }
 
 /** [shown]: MetaRepository.shownUsage for [doubles]; only live data changes anything, as the Usage tab's [MetaState.live]. */
@@ -174,6 +177,8 @@ class MetaViewModel(
     private val work: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
     /** MetaRepository.shownUsage: what the Usage tab lists (live ladder ranks when usable). */
     private val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
+    /** MetaRepository.refreshLive: Check now asks for live ranks again too (BattleDataSource's once-a-day limit still applies). */
+    private val refreshLive: suspend (doubles: Boolean) -> Unit = {},
 ) : ViewModel() {
     // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
     private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
@@ -230,14 +235,17 @@ class MetaViewModel(
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    /** Check now: both files, ignoring the 6 h wait; one tap at a time. */
+    /** Check now: both files, ignoring the 6 h wait, and the live ranks when they are shown; one tap at a time. */
     fun onCheck() {
         if (_checking.value) return
         _checking.value = true
+        val live = state.value?.live != null
+        val doubles = state.value?.doubles
         viewModelScope.launch {
             val r = try { check(true) } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateResult.FAILED }
+            if (live && doubles != null) try { refreshLive(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
             _checking.value = false
-            _messages.tryEmit(MetaMessage(checkMessage(r)))
+            _messages.tryEmit(MetaMessage(checkMessage(r, live)))
         }
     }
 

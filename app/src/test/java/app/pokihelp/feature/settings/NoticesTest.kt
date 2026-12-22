@@ -66,7 +66,9 @@ class NoticesTest {
     @Test fun creditsListBattleData() {
         val credits = File("src/main/java/app/pokihelp/feature/settings/CreditsSection.kt").readText()
         assertTrue("BATTLE_DATA_CREDIT" in credits)
-        assertTrue("https://championsbattledata.com/" in credits)
+        assertTrue("BATTLE_DATA_SITE" in credits) // https://championsbattledata.com/, pinned in SourceAttributionTest
+        assertTrue("championsbattledata.com" !in credits) // one copy of the address, not two
+        assertTrue("BATTLE_DATA_LINK_LABEL" in credits) // TalkBack hears "Open their site", not the whole address
     }
 
     @Test fun noFontCreditsLeft() {

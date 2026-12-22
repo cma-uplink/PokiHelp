@@ -1,8 +1,18 @@
 package app.pokihelp.feature.meta
 
 import app.pokihelp.RealData
+import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Fetcher
 import app.pokihelp.core.data.GameJson
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.core.data.UpdateResult
+import app.pokihelp.core.data.meta.sourceLabel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import java.awt.Font
+import java.awt.font.FontRenderContext
 import app.pokihelp.core.data.meta.BATTLE_DATA_BASE
 import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
@@ -72,7 +82,73 @@ class LiveUsageScreensTest {
         assertEquals(listOf("garchomp", "incineroar", "pelipper"), s.rows.map { it.id })
         assertEquals(listOf("incineroar"), s.movers.falling.map { it.id })
         assertNull(buildMetaState(data, smogon, null, doubles = true, shown = ShownUsage(smogon.doubles, live = false, updated = null)).live)
-        assertEquals(BATTLE_DATA_CREDIT + " · updated 22 Dec 2026", liveSourceShorts("2026-12-22").first())
+    }
+
+    @Test fun liveHeaderShowsTheVerbatimCredit() {
+        assertEquals(sourceLabel(true, dateText("2026-12-22")), liveHeaderText("2026-12-22"))
+        assertEquals("Battle data provided by Pokémon Champions Battle Data · updated 22 Dec 2026", liveHeaderText("2026-12-22"))
+        // No short form: the Meta tab's closed header is the credit itself, wrapped.
+        assertFalse("liveSourceShorts" in src("feature/meta/MetaLogic.kt") || "liveSourceShorts" in src("feature/meta/MetaScreen.kt"))
+    }
+
+    /** The credit's caption face (Roboto Medium 12sp) on the phone; the closed header gives it the whole content width. */
+    private val captionFont = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Medium.ttf"))
+    private val frc = FontRenderContext(null, true, true)
+
+    /** Lines [text] takes when wrapped at spaces in [roomDp], at [scale]; 2% is added for rendering differences. */
+    private fun lines(text: String, roomDp: Float, scale: Float): Int {
+        val font = captionFont.deriveFont(12f * scale)
+        fun w(s: String) = font.getStringBounds(s, frc).width.toFloat() * 1.02f
+        var count = 1
+        var line = ""
+        for (word in text.split(' ')) {
+            val next = if (line.isEmpty()) word else "$line $word"
+            if (w(next) <= roomDp || line.isEmpty()) line = next else { count++; line = word }
+        }
+        return count
+    }
+
+    @Test fun liveCreditFitsTwoLinesOnASmallPhone() {
+        val credit = liveHeaderText("2026-12-22")
+        assertTrue(lines(credit, 328f, 1.3f) <= 2) // 360dp phone less the 16dp screen padding each side, text at 1.3x
+        assertTrue(lines(credit, 328f, 1f) <= 2)
+        assertTrue(lines(credit, 379f, 1.3f) <= 2) // 411dp phone
+    }
+
+    @Test fun movingTabsWithLiveRanksOnlySaysTheMonthlyNumbersAreMissing() {
+        val liveOnly = buildMetaState(data, null, null, doubles = true, shown = live)
+        assertEquals(MetaBody.USAGE, metaBody(liveOnly, 0))
+        assertEquals(MetaBody.NO_MONTHLY, metaBody(liveOnly, 1))
+        assertEquals(MetaBody.NO_MONTHLY, metaBody(liveOnly, 3))
+        assertEquals(MetaBody.TEAMS, metaBody(liveOnly, 2))
+        val nothing = buildMetaState(data, null, null, doubles = true)
+        assertEquals(MetaBody.LOAD_PROBLEM, metaBody(nothing, 1))
+        assertEquals(MetaBody.LOAD_PROBLEM, metaBody(nothing, 0))
+        val both = buildMetaState(data, smogon, null, doubles = true, shown = live)
+        assertEquals(listOf(MetaBody.USAGE, MetaBody.MOVERS, MetaBody.TEAMS, MetaBody.WATCHLIST), (0..3).map { metaBody(both, it) })
+        assertEquals(MetaBody.LOADING, metaBody(null, 0))
+    }
+
+    @Test fun checkNowIsHonestAboutLiveRanks() = runBlocking {
+        assertEquals("Meta data is up to date", checkMessage(UpdateResult.UP_TO_DATE, live = false))
+        for (r in listOf(UpdateResult.UP_TO_DATE, UpdateResult.SKIPPED_RECENT, UpdateResult.UPDATED)) {
+            val text = checkMessage(r, live = true)
+            assertFalse(text, "Meta data is up to date" in text)
+            assertTrue(text, "Live ranks refresh once a day." in text)
+        }
+        // Check now under live ranks also asks for them again, within Task 1's limits.
+        val refreshed = mutableListOf<Boolean>()
+        val vm = MetaViewModel(
+            data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
+            shown = { flowOf(live) }, refreshLive = { refreshed += it },
+        )
+        val collecting = launch(Dispatchers.Unconfined) { vm.state.collect { } }
+        val message = async(Dispatchers.Unconfined) { vm.messages.first() }
+        vm.onCheck()
+        assertEquals(checkMessage(UpdateResult.UP_TO_DATE, live = true), message.await().text)
+        assertEquals(listOf(true), refreshed)
+        collecting.cancel()
     }
 
     @Test fun moversHiddenForLiveRankOnly() {
@@ -94,6 +170,8 @@ class LiveUsageScreensTest {
             assertTrue("$path must show shownUsage", "meta::shownUsage" in text || "meta.shownUsage(" in text)
             // One Smogon read stays per screen, for maths that needs sets and shares (Watchlist duels, Home's threat
             // glance, the Pokémon page's fallback sets); a second one would be a display read that skips live data.
+            // This count can't tell a display read from a maths read: the behaviour tests (metaUsageTabListsLiveRanks,
+            // moversHiddenForLiveRankOnly, detailShowsSmogonUntilLiveSetsArrive) are the real check.
             val smogonReads = Regex("""meta\.usage\b""").findAll(text).count()
             assertTrue("$path reads the Smogon file $smogonReads times", smogonReads <= 1)
         }
@@ -138,7 +216,8 @@ class LiveUsageScreensTest {
         val r = repo()
         r.refreshLive(true)
         val meta = r.shownUsage(true).map { DetailMeta(true, smogon, null, null, it) }
-        fun open() = DetailViewModel(data, "garchomp", meta, flowOf(emptySet()), { _, _ -> true }, initialTab = DetailTab.USAGE, liveDetails = r::liveDetails)
+        val asked = CopyOnWriteArrayList<Collection<String>>()
+        fun open() = DetailViewModel(data, "garchomp", meta, flowOf(emptySet()), { _, _ -> true }, initialTab = DetailTab.USAGE, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) })
         val first = open()
         waitFor("live sets") { first.state.value.usage?.rankOnly == true }
         val chomp = first.state.value.usage!!
@@ -147,8 +226,30 @@ class LiveUsageScreensTest {
         assertEquals("protect", chomp.entry.moves.first().id)
         val second = open()
         waitFor("the second page") { second.state.value.usage?.rankOnly == true }
-        Thread.sleep(100) // room for a stray second request
+        // The second page finds the sets in memory and never asks; the ask is made at once on the main thread, so no wait is needed.
+        assertEquals(listOf(listOf("garchomp")), asked.toList())
         assertEquals(1, fetched.count { "/battle/" in it })
+    }
+
+    @Test fun switchingTabsWhileSetsLoadAsksOnce() = runBlocking {
+        val now = builtAt + 3_600_000L
+        val hanging = CopyOnWriteArrayList<String>()
+        // Rankings answer; a species' sets never do, so every tab switch happens while the first ask is still open.
+        val src = BattleDataSource(Fetcher { url -> hanging += url; if ("/battle/" in url) awaitCancellation() else served[url] }, tmp.newFolder("hanging"), { now }, { data })
+        val r = MetaRepository(
+            bundled = { n -> if (n == "usage.json") GameJson.encodeToString(UsageFile.serializer(), smogon) else throw FileNotFoundException(n) },
+            dir = tmp.root.resolve("meta2"), fetcher = { null }, baseUrl = "https://example.test/data", now = { now }, live = src,
+        ).apply { load() }
+        r.refreshLive(true)
+        val asked = CopyOnWriteArrayList<Collection<String>>()
+        val vm = DetailViewModel(data, "garchomp", r.shownUsage(true).map { DetailMeta(true, smogon, null, null, it) }, flowOf(emptySet()), { _, _ -> true }, liveDetails = { d, ids -> asked += ids; r.liveDetails(d, ids) })
+        assertTrue(asked.isEmpty()) // the Stats tab never asks
+        repeat(2) { vm.onTab(DetailTab.USAGE); vm.onTab(DetailTab.STATS) }
+        vm.onTab(DetailTab.USAGE)
+        waitFor("the request") { hanging.any { "/battle/" in it } }
+        assertEquals(listOf(listOf("garchomp")), asked.toList())
+        assertEquals(1, hanging.count { "/battle/" in it })
+        assertEquals("Smogon", vm.state.value.usage!!.label) // the Smogon sets show while live ones load
     }
 
     @Test fun detailShowsSmogonUntilLiveSetsArrive() {

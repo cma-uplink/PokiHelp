@@ -30,8 +30,15 @@ class LegalPagesTest {
     /** XML namespace identifiers: never fetched. */
     private val namespaces = setOf("schemas.android.com", "www.w3.org")
 
-    /** Addresses Credits prints as text for Google's license terms (Notices.kt): the app never opens or fetches them. */
-    private val textOnly = setOf("developers.google.com", "developer.android.com")
+    /**
+     * The exact addresses Credits prints as text for Google's license terms (Notices.kt): the app never opens or fetches them.
+     * Only these URLs are skipped, so anything else on the same hosts still has to be in the policy.
+     */
+    private val textOnly = setOf("https://developers.google.com/ml-kit/terms", "https://developer.android.com/studio/terms.html")
+    private val textOnlyUrls = textOnly.map { Regex(Regex.escape(it) + "(?![A-Za-z0-9/._~%?#=&-])") }
+
+    /** Hosts in one string literal, less the [textOnly] addresses (each matched whole, never as a prefix of a longer URL). */
+    private fun literalHosts(literal: String) = hostsIn(textOnlyUrls.fold(literal) { s, u -> u.replace(s, " ") })
 
     /** Hosts the app calls (or will call, from another branch) that the policy must name. */
     private val alsoRequired = setOf("championsbattledata.com")
@@ -77,7 +84,7 @@ class LegalPagesTest {
         val kotlin = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList() + File("build.gradle.kts")
         val xml = File("src/main/res").walkTopDown().filter { it.extension == "xml" }.toList() + File("src/main/AndroidManifest.xml")
         assertTrue("wrong working directory", kotlin.size > 100 && xml.size > 10)
-        return kotlin.flatMap { f -> stringLiterals(f.readText()).flatMap(::hostsIn) }.toSet() +
+        return kotlin.flatMap { f -> stringLiterals(f.readText()).flatMap(::literalHosts) }.toSet() +
             xml.flatMap { f -> hostsIn(f.readText().replace(Regex("(?s)<!--.*?-->"), "")) }.toSet() - namespaces
     }
 
@@ -87,11 +94,20 @@ class LegalPagesTest {
         val privacy = doc("PRIVACY")
         val hosts = hostsInCode()
         assertTrue("host scan found nothing: $hosts", "pokepast.es" in hosts && "raw.githubusercontent.com" in hosts)
-        val missing = (hosts - textOnly + alsoRequired).filter { !names(privacy, it) }
+        val missing = (hosts + alsoRequired).filter { !names(privacy, it) }
         assertEquals("PRIVACY.md must name these hosts", emptyList<String>(), missing)
-        // The allowlists only hold hosts that really occur, so they cannot hide a stale entry.
+        // The allowlists only hold hosts and addresses that really occur, so they cannot hide a stale entry.
         assertTrue(browserOnly.all { it in hosts })
-        assertTrue(textOnly.all { it in hosts })
+        val notices = stringLiterals(File("src/main/java/app/pokihelp/feature/settings/Notices.kt").readText())
+        assertTrue(textOnly.all { it in notices })
+    }
+
+    @Test fun textOnlyCoversOnlyTheExactTermsUrls() {
+        assertEquals(emptySet<String>(), literalHosts("Terms: https://developer.android.com/studio/terms.html"))
+        assertEquals(emptySet<String>(), literalHosts("https://developers.google.com/ml-kit/terms"))
+        assertEquals(setOf("developer.android.com"), literalHosts("https://developer.android.com/studio/terms.html/more"))
+        assertEquals(setOf("developers.google.com"), literalHosts("https://developers.google.com/ml-kit/terms-of-use"))
+        assertEquals(setOf("developer.android.com"), literalHosts("https://developer.android.com/other"))
     }
 
     @Test fun aStringLiteralCannotHideALaterHost() {

@@ -2,6 +2,8 @@ package app.pokihelp.feature.settings
 
 import app.pokihelp.AppIdentity
 import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
+import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,16 +59,16 @@ internal fun LazyListScope.creditsItems() {
         }
     }
     item { Text(SPRITE_CREDIT, Modifier.padding(horizontal = screenPadding()), style = MaterialTheme.typography.bodyMedium) }
-    item { CreditLink(BATTLE_DATA_CREDIT, "https://championsbattledata.com/") }
+    item { CreditLink(BATTLE_DATA_CREDIT, BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL) }
     item { LicenseRows() }
 }
 
 /** A credit with its site: their API rules ask for a link, so the whole 48dp row opens it in the browser. */
 @Composable
-private fun CreditLink(credit: String, url: String) {
+private fun CreditLink(credit: String, url: String, clickLabel: String) {
     val uri = LocalUriHandler.current
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open $url") { runCatching { uri.openUri(url) } }
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = clickLabel) { runCatching { uri.openUri(url) } }
             .padding(horizontal = screenPadding()),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {

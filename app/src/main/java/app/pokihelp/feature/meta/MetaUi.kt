@@ -249,6 +249,50 @@ fun MetaHeader(
     }
 }
 
+/**
+ * The header over live ladder data. [credit] shows in full without a tap, wrapped (it has no short form: their API rules ask
+ * for it), and the whole line opens [url] ([linkLabel] for TalkBack). It spans the width with nothing beside it, so it fits
+ * two lines on a 360dp phone at 1.3x text (LiveUsageScreensTest). Under it, a toggle opens the [notes] and the check.
+ */
+@Composable
+fun LiveSourceHeader(
+    credit: String, url: String, linkLabel: String, notes: List<String>, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
+) {
+    var open by rememberSaveable(credit) { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    val link = safeLink(url)
+    val c = MaterialTheme.colorScheme
+    val body = MaterialTheme.pokiType.body
+    Column(modifier) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .then(if (link != null) Modifier.clickable(role = Role.Button, onClickLabel = linkLabel) { runCatching { uri.openUri(link) } } else Modifier),
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(credit, style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
+                .semantics(mergeDescendants = true) { stateDescription = if (open) "Details shown" else "Details hidden" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PixelIcon(PixelIcons.info, null, size = Dense.glyph, tint = c.onSurfaceVariant)
+            Text(
+                if (checking) "Checking…" else "About this data", Modifier.weight(1f).semantics { if (checking) contentDescription = "Checking for new meta data" },
+                style = body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            PixelIcon(if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, null, size = Dense.glyph, tint = c.onSurfaceVariant)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = Rhythm.item), verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
+            notes.forEach { Text(it, style = body, color = c.onSurfaceVariant) }
+            PixelButton(
+                if (checking) "Checking" else "Check now", onCheck, style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh, enabled = !checking,
+                spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
+            )
+        }
+        DashedDivider()
+    }
+}
+
 /** A tournament team as one row: placing and record, then six 32dp sprites; [onCopy] adds a 48dp copy button at the end. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

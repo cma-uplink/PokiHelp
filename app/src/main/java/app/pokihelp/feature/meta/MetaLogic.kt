@@ -8,7 +8,6 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TourTeam
@@ -99,8 +98,8 @@ fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regu
 /** [shortSourceText], then without the regulation for a narrow line (the details still say it). */
 fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shortSourceText(label, f), "$label · ${monthText(f.month)}")
 
-/** Live ladder data's header: the full credit first, then the source's name and day for a narrow line; [updated] "2026-12-22". */
-fun liveSourceShorts(updated: String): List<String> = listOf(sourceLabel(live = true, updated = dateText(updated)), "$BATTLE_DATA_NAME · ${dateText(updated)}")
+/** Live ladder data's header, always in full (their API rules ask for this credit, so it has no short form); [updated] "2026-12-22". */
+fun liveHeaderText(updated: String): String = sourceLabel(live = true, updated = dateText(updated))
 
 /** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
 enum class UsageRowStyle {

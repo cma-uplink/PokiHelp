@@ -50,7 +50,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -108,6 +108,7 @@ fun MetaScreen(
                     container.teamSaver.pending, container.brainHub.brains(data), container.meta::checkForUpdate, container.teams::update,
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
                     shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
+                    refreshLive = container.meta::refreshLive,
                 )
             }
         },
@@ -141,15 +142,16 @@ fun MetaScreen(
                 val fontScale = LocalDensity.current.fontScale
                 val listRows = usageRowPlan(content.value, fontScale)
                 val cardRows = usageRowPlan((content - narrowPad(Dense.cardPad, Dense.cardPadNarrow) * 2).value, fontScale)
-                when {
-                    s == null -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
-                    tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
+                when (metaBody(s, tab)) {
+                    MetaBody.LOADING -> SkeletonBlock(Modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
+                    MetaBody.TEAMS -> TeamsTab(s!!, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
                         scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
                     }
-                    s.format == null && (tab != 0 || s.live == null) -> LoadProblem(lists[tab], checking, vm::onCheck)
-                    tab == 0 -> UsageTab(s, lists[0], listRows, checking, vm::onCheck, openUsage)
-                    tab == 1 -> MoversTab(s, lists[1], cardRows, checking, vm::onCheck, openUsage)
-                    else -> WatchlistTab(vm, s, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
+                    MetaBody.LOAD_PROBLEM -> LoadProblem(lists[tab], checking, vm::onCheck)
+                    MetaBody.NO_MONTHLY -> NoMonthly(lists[tab])
+                    MetaBody.USAGE -> UsageTab(s!!, lists[0], listRows, checking, vm::onCheck, openUsage)
+                    MetaBody.MOVERS -> MoversTab(s!!, lists[1], cardRows, checking, vm::onCheck, openUsage)
+                    MetaBody.WATCHLIST -> WatchlistTab(vm, s!!, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
                 }
             }
         }
@@ -178,14 +180,31 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
     )
 }
 
-/** The Usage tab's header over live ladder ranks: the credit their API rules ask for, the day, and their site. */
+/** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
 @Composable
-private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) {
-    val shorts = liveSourceShorts(live.updated)
-    MetaHeader(
-        BATTLE_DATA_NAME, shorts, shorts.first(), BATTLE_DATA_SITE, null, // the credit already says the day
-        listOf(RANK_ONLY_NOTE), checking, onCheck, Capped,
-    )
+private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) =
+    LiveSourceHeader(liveHeaderText(live.updated), BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL, listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
+
+/** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
+enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
+
+fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
+    s == null -> MetaBody.LOADING
+    tab == 2 -> MetaBody.TEAMS
+    s.format == null && s.live == null -> MetaBody.LOAD_PROBLEM
+    tab == 0 -> MetaBody.USAGE
+    // Live ranks but no monthly file for this format: Movers and the Watchlist need its shares and sets, not a connection.
+    s.format == null -> MetaBody.NO_MONTHLY
+    tab == 1 -> MetaBody.MOVERS
+    else -> MetaBody.WATCHLIST
+}
+
+const val NO_MONTHLY_TITLE = "No monthly numbers for this format"
+const val NO_MONTHLY_BODY = "Movers and the Watchlist use Smogon's monthly numbers, which this format doesn't have yet. The Usage tab shows the live ranks."
+
+@Composable
+private fun NoMonthly(list: LazyListState) = MetaList(list) {
+    item { EmptyState(BittoPose.Sleeping, NO_MONTHLY_TITLE, NO_MONTHLY_BODY, Capped) }
 }
 
 @Composable
