@@ -1,113 +1,213 @@
 package app.pokihelp.core.designsystem.art
 
-import app.pokihelp.core.designsystem.art.CelShape.Companion.box
-import app.pokihelp.core.designsystem.art.CelShape.Companion.limb
-import app.pokihelp.core.designsystem.art.CelShape.Companion.oval
-import app.pokihelp.core.designsystem.art.CelShape.Companion.poly
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
 /**
- * Spec §3–4: writes the launcher icon and splash vectors from the parts that draw the in-app Bitto, so they can
- * never drift from him. One viewport unit is one art pixel. Output is deterministic (grid order, fixed formatting).
+ * Writes the launcher icon and splash vectors from the owner's Lantern glow icon (docs/brand/src/icons.txt, `@icon lantern-glow`),
+ * so they can never drift from the chosen art. Output is deterministic (grid order, fixed formatting).
  */
 internal object IconXml {
-    /**
-     * 108dp adaptive-icon canvas at 1dp per unit. His head, the antenna and the 14 sit inside the 66dp circle every mask keeps; the
-     * arms and legs run on below it, so no mask shows where he ends.
-     */
+    /** 108dp adaptive-icon canvas at 1dp per unit; one grid cell is [CELL] units, so the 36-cell grids cover it edge to edge. */
     const val ICON_VIEWPORT = 108
     const val ICON_UNIT_DP = 1
-    const val ICON_X = 6
-    const val ICON_Y = 17
-    /** Idle with both arms down and the antenna pulled in. */
-    private val iconStance = Stance(FacePose.Wink, tipX = 57f, tipY = 10f)
-    val icon: Pixels by lazy { solid(bittoPixels(iconStance, Bitto.FULL)) }
-    val splashArt: Pixels by lazy { solid(bittoPixels(stance(BittoPose.Idle), Bitto.FULL)) }
+    const val CELL = 3
 
-    /** The themed icon's own plainer drawing of [icon]: a solid head and body, with his face and the 14 in two windows. */
-    val mono: Pixels by lazy {
-        val head = box(25f, 14f, 71f, 46f, cut = 8f) or box(20f, 25f, 23.5f, 38f, round = 1.5f) or box(72.5f, 24f, 76f, 37f, round = 1.5f) or
-            oval(57f, 10f, 4f) or limb(51f, 16f, 56f, 11f, 1.5f)
-        val visor = box(29f, 22f, 67f, 42f, cut = 6f)
-        val face = box(34f, 26f, 42f, 37f, round = 3f) or limb(52f, 33f, 55f, 29.5f, 1.1f) or limb(55f, 29.5f, 58f, 29.5f, 1.1f) or
-            limb(58f, 29.5f, 61f, 33f, 1.1f) or limb(45f, 38f, 49f, 38f, 1f) or limb(49f, 38f, 51.5f, 35.5f, 1f)
-        val body = poly(22f, 59f, 22f, 55f, 26f, 49f, 31f, 48f, 63f, 48f, 68f, 49f, 72f, 55f, 72f, 59f, 62f, 59f, 60f, 96f, 34f, 96f, 32f, 59f) or
-            limb(25f, 64f, 20f, 74f, 4f) or limb(69f, 64f, 74f, 74f, 4f)
-        val window = box(35f, 52.5f, 59f, 69.5f, cut = 2f)
-        Array(Bitto.FULL) { y ->
-            IntArray(Bitto.FULL) { x ->
-                fun CelShape.has() = d(x + .5f, y + .5f) < 0f
-                val digit = FOURTEEN.getOrNull(y - 55)?.getOrNull(x - 38)?.let { it != '.' } ?: false
-                if (face.has() || digit || (head.has() && !visor.has()) || (body.has() && !window.has())) -1 else 0
-            }
+    /** The 66dp safe zone every mask keeps, in viewport units. */
+    const val SAFE_MIN = 21
+    const val SAFE_MAX = 87
+
+    /** 288dp Android 12 splash canvas at 1.5dp per unit, inside the 192dp circle; the lantern sits centred at [SPLASH_CELL] units a cell. */
+    const val SPLASH_VIEWPORT = 192
+    const val SPLASH_DP = 288
+    const val SPLASH_CELL = 4
+
+    /** The concept's palette. K is the line; on a dark page the splash swaps its outer K for the light rim [RIM]. */
+    private val PALETTE = mapOf(
+        'K' to 0x2A1F35, 'A' to 0x00566F, 'B' to 0x0A6C83, 'J' to 0x16829A, 'M' to 0x24305C,
+        'G' to 0xFFC83D, 'Y' to 0xFFE38A, 'C' to 0xFFF8E6, 'O' to 0xC99418, 'N' to 0x3A4C88,
+    )
+    private const val RIM = 0x8A8FC4
+
+    /** Teal glow rings, full bleed. */
+    val BG = listOf(
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAABBBBBBBBAAAAAAAAAAAAAA",
+        "AAAAAAAAAAABBBBBBBBBBBBBBAAAAAAAAAAA",
+        "AAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAA",
+        "AAAAAAAABBBBBBBBBBBBBBBBBBBBAAAAAAAA",
+        "AAAAAAABBBBBBBBBBBBBBBBBBBBBBAAAAAAA",
+        "AAAAAABBBBBBBBJJJJJJJJBBBBBBBBAAAAAA",
+        "AAAAAABBBBBBJJJJJJJJJJJJBBBBBBAAAAAA",
+        "AAAAABBBBBBJJJJJJJJJJJJJJBBBBBBAAAAA",
+        "AAAABBBBBBJJJJJJJJJJJJJJJJBBBBBBAAAA",
+        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
+        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAABBBBBJJJJJJJJJJJJJJJJJJJJBBBBBAAA",
+        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
+        "AAAABBBBBJJJJJJJJJJJJJJJJJJBBBBBAAAA",
+        "AAAABBBBBBJJJJJJJJJJJJJJJJBBBBBBAAAA",
+        "AAAAABBBBBBJJJJJJJJJJJJJJBBBBBBAAAAA",
+        "AAAAAABBBBBBJJJJJJJJJJJJBBBBBBAAAAAA",
+        "AAAAAABBBBBBBBJJJJJJJJBBBBBBBBAAAAAA",
+        "AAAAAAABBBBBBBBBBBBBBBBBBBBBBAAAAAAA",
+        "AAAAAAAABBBBBBBBBBBBBBBBBBBBAAAAAAAA",
+        "AAAAAAAAAABBBBBBBBBBBBBBBBAAAAAAAAAA",
+        "AAAAAAAAAAABBBBBBBBBBBBBBAAAAAAAAAAA",
+        "AAAAAAAAAAAAAABBBBBBBBAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    )
+
+    /** The chunky lantern: navy roof and base, gold glass with a cream flame, a dark-gold side. */
+    val FG = listOf(
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "................KKKK................",
+        "...............KKKKKK...............",
+        ".............KKKNNNNKKK.............",
+        "............KNNNNNNNNNNK............",
+        "...........KNNNNNNNNNNNNK...........",
+        "..........KNMMMMMMMMMMMMMK..........",
+        "...........KKKKKKKKKKKKKOK..........",
+        "...........KGGKGGGGGKGGKOK..........",
+        "...........KYGKGGYGGKYGKOK..........",
+        "...........KYGKGYYGGKYGKOK..........",
+        "...........KYGKYYYYGKGGKOK..........",
+        "...........KGGKYCCYGKGGKOK..........",
+        "...........KGGKYCCYGKGGKOK..........",
+        "...........KGGKYCYYGKGGKOK..........",
+        "...........KGGKGYYGGKGGKOK..........",
+        "...........KGGKGGGGGKGGKOK..........",
+        "...........KGGKGGGGGKGGKK...........",
+        "..........KNNNNNNNNNNNNNNK..........",
+        "..........KNNNNNNNNNNNNNNK..........",
+        "...........KMMMMMMMMMMMMK...........",
+        "............KKKKKKKKKKKK............",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+    )
+
+    /** The themed icon's own plainer drawing: one colour, with the glass and the bars cut out. */
+    val MONO = listOf(
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "................MMMM................",
+        ".............MMMMMMMMMM.............",
+        "............MMMMMMMMMMMM............",
+        "...........MMMMMMMMMMMMMM...........",
+        "........................M...........",
+        "............MM.MMMMM.MM.M...........",
+        ".............M.MM.MM..M.M...........",
+        ".............M.M..MM..M.M...........",
+        ".............M.....M.MM.M...........",
+        "............MM.....M.MM.M...........",
+        "............MM.....M.MM.M...........",
+        "............MM.....M.MM.M...........",
+        "............MM.M..MM.MM.M...........",
+        "............MM.MMMMM.MM.M...........",
+        "............MM.MMMMM.MM.............",
+        "...........MMMMMMMMMMMMMM...........",
+        "...........MMMMMMMMMMMMMM...........",
+        "............MMMMMMMMMMMM............",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+        "....................................",
+    )
+
+    /** [grid] as pixels, one per cell. */
+    fun cells(grid: List<String>): Pixels = Array(grid.size) { y -> IntArray(grid[y].length) { x -> PALETTE[grid[y][x]]?.let { it or SOLID } ?: 0 } }
+
+    /** [px] with every line pixel that touches the outside turned to the light rim, as the mascot's renderer does on dark pages. */
+    fun rimmed(px: Pixels): Pixels = Array(px.size) { y ->
+        IntArray(px[y].size) { x ->
+            fun clear(i: Int, j: Int) = px.getOrNull(j)?.getOrNull(i)?.let { it == 0 } ?: true
+            val c = px[y][x]
+            if (c == (PALETTE.getValue('K') or SOLID) && (clear(x - 1, y) || clear(x + 1, y) || clear(x, y - 1) || clear(x, y + 1))) RIM or SOLID else c
         }
     }
 
-    /** Without the see-through floor shadow. */
-    private fun solid(px: Pixels): Pixels = Array(px.size) { y -> IntArray(px.size) { x -> px[y][x].takeIf { it ushr 24 == 255 } ?: 0 } }
+    /** Where the splash lantern goes: its drawn cells centred on the canvas. */
+    val splashOrigin: Pair<Int, Int> by lazy {
+        val b = cells(FG).bounds()!!
+        val c = SPLASH_VIEWPORT / 2
+        (c - (b[0] + b[2] + 1) * SPLASH_CELL / 2) to (c - (b[1] + b[3] + 1) * SPLASH_CELL / 2)
+    }
 
-    /** The gold background keeps its own 54-unit grid at 2dp: it is not Bitto art and must not change. */
-    const val BG_VIEWPORT = 54
-    const val BG_UNIT_DP = 2
+    private const val SOLID = 0xFF shl 24
+    private const val HEADER =
+        "Generated by IconXmlTest from the Lantern glow icon. Do not edit: run ./gradlew testDebugUnitTest -PregenIcons to regenerate."
 
-    /** 288dp Android 12 splash canvas at 1.5dp per unit (Bitto 144dp, inside the 192dp circle); no icon background. */
-    const val SPLASH_VIEWPORT = 192
-    const val SPLASH_DP = 288
-    const val SPLASH_ORIGIN = (SPLASH_VIEWPORT - Bitto.FULL) / 2
+    private class P(val color: String, val data: String)
 
-    private const val GOLD = "#FFC83D"
-    private const val INK = "#1C1428"
+    fun foreground(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(FG), CELL, 0, 0))
 
-    /** Header of the Bitto files. The background keeps [BG_HEADER] so its file stays byte-identical. */
-    private const val BITTO_HEADER =
-        "Generated by IconXmlTest from Bitto's parts. Do not edit: run ./gradlew testDebugUnitTest -PregenIcons to regenerate."
-    private const val BG_HEADER = "Generated by IconXmlTest from Bitto.idle. Do not edit: delete this file and run the unit tests to regenerate."
-
-    private class P(val color: String, val data: String, val alpha: String? = null)
-
-    fun foreground(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(icon, ICON_X, ICON_Y))
-
-    fun splash(): String = vector(SPLASH_DP, SPLASH_VIEWPORT, paths(splashArt, SPLASH_ORIGIN, SPLASH_ORIGIN))
+    fun background(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, paths(cells(BG), CELL, 0, 0))
 
     /** One colour; the system recolours it from alpha. */
-    fun monochrome(): String =
-        vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(mono, ICON_X, ICON_Y) { it != 0 })))
+    fun monochrome(): String = vector(ICON_VIEWPORT * ICON_UNIT_DP, ICON_VIEWPORT, listOf(P("#FFFFFF", runs(cells(MONO), CELL, 0, 0) { it != 0 })))
 
-    /** Gold, full bleed, with a 2dp ink grid at 10% every 12dp, symmetric about the centre (lines centred on 3 + 6n). */
-    fun background(): String {
-        val lines = buildString {
-            for (n in 0 until BG_VIEWPORT / 6) {
-                val a = "${6 * n + 2}.5"
-                append("M$a,0h1v${BG_VIEWPORT}h-1z")
-                append("M0,${a}h${BG_VIEWPORT}v1h-${BG_VIEWPORT}z")
-            }
-        }
-        val full = "M0,0h${BG_VIEWPORT}v${BG_VIEWPORT}h-${BG_VIEWPORT}z"
-        return vector(BG_VIEWPORT * BG_UNIT_DP, BG_VIEWPORT, listOf(P(GOLD, full), P(INK, lines, alpha = "0.1")), BG_HEADER)
+    fun splash(dark: Boolean = false): String {
+        val (ox, oy) = splashOrigin
+        return vector(SPLASH_DP, SPLASH_VIEWPORT, paths(if (dark) rimmed(cells(FG)) else cells(FG), SPLASH_CELL, ox, oy))
     }
 
     /** One path per colour, in the order the colours first appear. */
-    private fun paths(px: Pixels, ox: Int, oy: Int): List<P> =
-        px.flatMap { it.toList() }.filter { it != 0 }.distinct().map { c -> P("#%06X".format(c and 0xFFFFFF), runs(px, ox, oy) { it == c }) }
+    private fun paths(px: Pixels, cell: Int, ox: Int, oy: Int): List<P> =
+        px.flatMap { it.toList() }.filter { it != 0 }.distinct().map { c -> P("#%06X".format(c and 0xFFFFFF), runs(px, cell, ox, oy) { it == c }) }
 
-    /** Horizontal runs of [take] pixels as closed 1-unit-tall rects, moved by ([ox], [oy]) units; the viewport cuts off the rest. */
-    private fun runs(px: Pixels, ox: Int, oy: Int, take: (Int) -> Boolean): String = buildString {
+    /** Horizontal runs of [take] pixels as closed rects [cell] units tall, moved by ([ox], [oy]) units. */
+    private fun runs(px: Pixels, cell: Int, ox: Int, oy: Int, take: (Int) -> Boolean): String = buildString {
         px.forEachIndexed { y, row ->
             var x = 0
             while (x < row.size) {
                 if (!take(row[x])) { x++; continue }
                 val start = x
                 while (x < row.size && take(row[x])) x++
-                append("M${ox + start},${oy + y}h${x - start}v1h-${x - start}z")
+                val w = (x - start) * cell
+                append("M${ox + start * cell},${oy + y * cell}h${w}v${cell}h-${w}z")
             }
         }
     }
 
-    private fun vector(sizeDp: Int, viewport: Int, paths: List<P>, header: String = BITTO_HEADER): String = buildString {
+    private fun vector(sizeDp: Int, viewport: Int, paths: List<P>): String = buildString {
         append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
-        append("<!-- $header -->\n")
+        append("<!-- $HEADER -->\n")
         append("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n")
         append("    android:width=\"${sizeDp}dp\"\n")
         append("    android:height=\"${sizeDp}dp\"\n")
@@ -116,7 +216,6 @@ internal object IconXml {
         for (p in paths) {
             append("    <path\n")
             append("        android:fillColor=\"${p.color}\"\n")
-            if (p.alpha != null) append("        android:fillAlpha=\"${p.alpha}\"\n")
             append("        android:pathData=\"${p.data}\" />\n")
         }
         append("</vector>\n")
