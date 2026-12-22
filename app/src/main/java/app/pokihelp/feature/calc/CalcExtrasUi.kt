@@ -147,7 +147,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
             style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle, enabled = reason == null,
             spokenText = "Fill the $who's top meta set" + (state.meta?.let { ", ${it.source}" } ?: ""),
         )
-        PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true })
+        PixelIconButton(PixelIcons.copy, "Showdown text for the $who", { menu = true }, boxed = false)
     }
     if (menu) ActionSheet(
         "Showdown set",
@@ -276,11 +276,14 @@ internal fun SpreadCard(
         val roles = if (oneTarget) emptyList() else listOfNotNull(Partner.FOE2, Partner.ALLY.takeIf { state.hitsAlly })
         fun label(role: Partner) = if (role == Partner.FOE2) "Foe 2" else "Ally"
         roles.forEach { role -> lines.firstOrNull { it.role == label(role) }?.let { SpreadRow(it, { onPick(role) }, { onRemove(role) }) } }
-        // The Pokémon not picked yet share one wrapping row of buttons.
+        // The Pokémon not picked yet share one row of equal-width buttons; a lone one keeps its own width.
         val missing = roles.filter { r -> lines.none { it.role == label(r) } }
-        if (missing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        if (missing.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             missing.forEach { role ->
-                PixelButton(if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally")
+                PixelButton(
+                    if (role == Partner.FOE2) "Add foe 2" else "Add ally", { onPick(role) }, if (missing.size > 1) Modifier.weight(1f) else Modifier,
+                    style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = if (role == Partner.FOE2) "Add foe 2" else "Add your ally",
+                )
             }
         }
     }
@@ -337,7 +340,7 @@ internal fun MetaSpeedRow(state: CalcUiState) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
+internal fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () -> Unit) {
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
