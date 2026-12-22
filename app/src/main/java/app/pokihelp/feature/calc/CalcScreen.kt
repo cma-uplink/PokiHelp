@@ -2,6 +2,8 @@ package app.pokihelp.feature.calc
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -236,8 +238,12 @@ fun CalcContent(
                 }
             }
         }
-        // Wraps its content (never fillMaxHeight), on an opaque strip so the page never shows through.
-        if (showPin && pin.verdict) Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        // Wraps its content (never fillMaxHeight), on an opaque strip so the page never shows through. A drag that starts on it
+        // still scrolls the page: the strip sits over the scrolling column and would otherwise take the gesture.
+        if (showPin && pin.verdict) Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                .scrollable(scroll, Orientation.Vertical, reverseDirection = true),
+        ) {
             PinnedVerdict(
                 state,
                 { scope.launch { if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0, tween(Motion.glideMs)) } },
