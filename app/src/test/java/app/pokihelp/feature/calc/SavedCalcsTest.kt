@@ -54,4 +54,10 @@ class SavedCalcsTest {
         assertEquals("Adamant \u00b7 Life Orb \u2192 Impish \u00b7 Sitrus Berry", rows.single().subtitle)
         assertEquals(emptyList<SavedCalcRow>(), savedRows(null, data))
     }
+
+    @Test fun rowsCarryTheAttackerSprite() {
+        val row = savedRows(SavedCalcList(listOf(entry("a"))), data).single()
+        assertEquals(data.speciesById.getValue("garchomp").spriteId, row.spriteId)
+        assertEquals("dragon", row.type)
+    }
 }

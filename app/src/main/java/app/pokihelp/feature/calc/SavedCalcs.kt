@@ -21,7 +21,10 @@ data class SavedCalcList(val entries: List<SavedCalc> = emptyList(), val unreada
 enum class SaveOutcome { SAVED, DUPLICATE, FULL }
 
 /** A row on the Saved tab. */
-data class SavedCalcRow(val id: String, val title: String, val subtitle: String, val inputs: CalcInputs)
+data class SavedCalcRow(
+    val id: String, val title: String, val subtitle: String, val inputs: CalcInputs,
+    val spriteId: String? = null, val type: String = "normal", // the attacker's sprite and first type, for the row's sprite slot
+)
 
 // Own Json, as LastCalc: defaults are written so a later change of a default never changes what a saved calc means.
 private val savedJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -58,7 +61,10 @@ fun pushHistory(list: SavedCalcList, entry: SavedCalc): SavedCalcList =
 
 /** Rows for the entries whose ids the data still has (ids only, cheap); the rest stay stored but hidden. */
 fun savedRows(list: SavedCalcList?, data: GameData): List<SavedCalcRow> = list?.entries.orEmpty().mapNotNull { e ->
-    withKnownIds(e.inputs, data)?.let { SavedCalcRow(e.id, calcTitle(it, data), calcSubtitle(it, data), it) }
+    withKnownIds(e.inputs, data)?.let {
+        val attacker = data.speciesById.getValue(it.attacker.speciesId)
+        SavedCalcRow(e.id, calcTitle(it, data), calcSubtitle(it, data), it, attacker.spriteId, attacker.types.firstOrNull()?.lowercase() ?: "normal")
+    }
 }
 
 /** "Garchomp Earthquake vs Incineroar". */

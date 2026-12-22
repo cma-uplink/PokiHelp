@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import org.junit.Test
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -132,5 +133,22 @@ class ReverseCalcTest {
         assertEquals("No effect.", reverseStatus(none.copy(stat = null, immune = true), "Earthquake", 32, 66))
         assertEquals("Already survives. The fewest SP that still do:", reverseStatus(none.copy(alreadyMet = true), "Earthquake", 32, 66))
         assertEquals("Fewest SP to KO:", reverseStatus(none.copy(goal = ReverseGoal.KO, plans = listOf(SpPlan(Nature.ADAMANT, Stats.ZERO))), "Earthquake", 32, 66))
+    }
+
+    @Test fun reverseBadgesSayMetNotYetOrNotPossible() {
+        val base = ReverseResult(ReverseGoal.SURVIVE, 1, Stat.DEF, emptyList(), alreadyMet = false, immune = false)
+        assertEquals(ReverseBadge.SURVIVES, reverseBadge(base.copy(alreadyMet = true)))
+        assertEquals(ReverseBadge.KOS, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = Stat.ATK, alreadyMet = true)))
+        assertEquals(ReverseBadge.NOT_YET, reverseBadge(base.copy(plans = listOf(SpPlan(Nature.IMPISH, Stats.ZERO)))))
+        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base))
+        assertEquals(ReverseBadge.SURVIVES, reverseBadge(base.copy(stat = null, immune = true)))
+        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = null, immune = true)))
+        assertEquals(ReverseBadge.NOT_POSSIBLE, reverseBadge(base.copy(goal = ReverseGoal.KO, stat = null)))
+        assertEquals(listOf("Survives", "KOs", "Not yet", "Not possible"), ReverseBadge.entries.map { it.text })
+    }
+
+    @Test fun onlyTheFirstPlanIsGold() {
+        assertEquals(PixelButtonStyle.Primary, planUseStyle(0))
+        assertEquals(PixelButtonStyle.Secondary, planUseStyle(1))
     }
 }

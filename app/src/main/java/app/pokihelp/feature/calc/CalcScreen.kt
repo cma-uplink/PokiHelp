@@ -1,14 +1,27 @@
 package app.pokihelp.feature.calc
 
-import app.pokihelp.core.designsystem.components.HelpInTopBar
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import app.pokihelp.core.designsystem.Motion
+import app.pokihelp.core.designsystem.rememberReducedMotion
+import app.pokihelp.core.domain.displayName
+import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
 import app.pokihelp.core.designsystem.pokiExpandEnter
 import app.pokihelp.core.designsystem.pokiExpandExit
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import app.pokihelp.core.designsystem.components.PixelButtonStyle
 
-import app.pokihelp.core.designsystem.components.PixelButton
 
 
 
@@ -16,20 +29,13 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.screenPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import app.pokihelp.core.designsystem.components.PixelFilterChip
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -59,9 +65,6 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.core.domain.META_SPEED_TOP
-import app.pokihelp.core.designsystem.components.appIconVector
-import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
@@ -71,8 +74,6 @@ import app.pokihelp.feature.promode.ProItemTable
 import app.pokihelp.feature.promode.ProResultCard
 import app.pokihelp.feature.promode.ProStatsTable
 import app.pokihelp.feature.promode.ProSwitchBar
-import app.pokihelp.core.designsystem.components.ActionSheet
-import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.ui.Routes
 import kotlinx.coroutines.channels.ReceiveChannel
 
@@ -127,7 +128,7 @@ fun CalcScreen(
         CalcContent(
             // Pro mode: Tiers opens the way the switch bar does, so Calc and Tiers stay separate tools with their own state.
             it, vm, Modifier.weight(1f), onSpeedTiers = if (LocalProMode.current) ({ onProGo(Routes.SPEED) }) else onSpeedTiers, onCounters = onCounters, saved = saved, history = history,
-            proTools = if (PREP_READY) ({ CalcProTools(onOpenTool) }) else null,
+            onOpenTool = onOpenTool, prepReady = PREP_READY,
             onOpenOptimizer = if (PREP_READY) ({ onOpenTool(Routes.optimizer()) }) else null,
             onDeleteSaved = { row ->
                 vm.deleteSaved(row.id) { entry, index ->
@@ -142,47 +143,20 @@ fun CalcScreen(
     }
 }
 
-/** The pro prep tools, behind one button: three wide buttons in a row would crowd the calc (house rule). */
-@Composable
-private fun CalcProTools(onOpenTool: (String) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.padding(horizontal = screenPadding())) {
-        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.AllTools), spokenText = "Pro tools: optimize, vs the meta, KO odds")
-    }
-    if (open) ActionSheet(
-        "Pro tools",
-        listOf(
-            SheetAction("Optimize SP", IconMeaning.Optimizer, "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
-            SheetAction("Vs the meta", IconMeaning.VsMeta, "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
-            SheetAction("KO odds", IconMeaning.KoOdds, "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
-        ),
-    ) { open = false }
-}
-
-/** Spec ruling 2. Stat tiers and Counters open their own screens; the others are tabs here. */
-// "Reverse", not "Reverse calc": Damage, Reverse and Saved must fit beside "?" on a phone (it was clipped to "Sa…").
-enum class CalcTool(val label: String) { DAMAGE("Damage"), REVERSE("Reverse"), SAVED("Saved"), TIERS("Stat tiers"), COUNTERS("Counters") }
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ToolsRow(selected: CalcTool, onSelect: (CalcTool) -> Unit) {
-    HelpInTopBar(helpFor(selected)) // the top bar's "?"; the tab row ends with its last chip
-    // Density pass: one scrolling row, like the Field presets (was a FlowRow that took two rows on phones). The tabs that stay
-    // here (Damage, Reverse, Saved) come first, so the selected chip is always in view.
-    Row(Modifier.fillMaxWidth().padding(end = screenPadding()), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = screenPadding(), end = Spacing.sm),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CalcTool.entries.forEach { t ->
-                // Labels only (spec F5): the icons doubled other meanings, and the selected tab shows by fill and border, not a check.
-                PixelFilterChip(t.label, t == selected, { onSelect(t) })
-            }
-        }
-    }
-}
-
 private enum class Picker { ATTACKER, DEFENDER, MOVE, FOE2, ALLY }
+
+/** What the overlay at the top of the Damage tab shows: the short verdict, and under it the side switch. */
+internal data class PinState(val verdict: Boolean, val switch: Boolean)
+
+/**
+ * Edges are in scroll-content pixels. The verdict pins once the whole hero has left the top; the switch pins under it once the
+ * in-flow switch would sit behind the pinned verdict. Pro never pins (Q30).
+ */
+internal fun pinState(scrollPx: Int, heroBottomPx: Int, switchTopPx: Int, pinnedVerdictPx: Int, pro: Boolean): PinState {
+    if (pro) return PinState(false, false)
+    val verdict = scrollPx >= heroBottomPx
+    return PinState(verdict, verdict && scrollPx + pinnedVerdictPx >= switchTopPx)
+}
 
 @Composable
 fun CalcContent(
@@ -196,75 +170,89 @@ fun CalcContent(
     history: List<SavedCalcRow> = emptyList(),
     onDeleteSaved: (SavedCalcRow) -> Unit = {},
     initialTool: CalcTool = CalcTool.DAMAGE,
-    proTools: (@Composable () -> Unit)? = null, // under the tools row; null hides it
+    initialSide: CalcSide = CalcSide.ATTACKER,
+    onOpenTool: (String) -> Unit = {},           // a pro tool's route
+    prepReady: Boolean = PREP_READY,             // the prep tools (Optimize SP, Vs the meta, KO odds) show in the Pro tools sheet
     onOpenOptimizer: (() -> Unit)? = null,       // Reverse calc's "Open Spread optimizer"; null hides it
 ) {
     var picker by rememberSaveable { mutableStateOf<Picker?>(null) }
     var tool by rememberSaveable { mutableStateOf(initialTool) }
+    var side by rememberSaveable { mutableStateOf(initialSide) }
     val card = Modifier.padding(horizontal = screenPadding())
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val pro = LocalProMode.current // spec 8.10: result as one row with the rolls, a stats table, the item strip as a table
+    val reduced = rememberReducedMotion()
     // A new tool starts at its top, not wherever the last one was scrolled to.
     fun open(t: CalcTool) {
         if (t != tool) scope.launch { scroll.scrollTo(0) }
         tool = t
     }
-    Column(
-        modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(if (pro) Spacing.sm else Spacing.md),
-    ) {
-        ToolsRow(tool) { t ->
-            when (t) {
-                CalcTool.TIERS -> onSpeedTiers()
-                CalcTool.COUNTERS -> onCounters()
-                else -> open(t)
+    var proOpen by rememberSaveable { mutableStateOf(false) }
+    // Edges of the hero and the in-flow switch, in the scrolling column's own pixels; far away until they are placed.
+    var heroBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    var switchTop by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    // Seeded at the pinned verdict's usual height (80 dp minimum + 4 dp top) so the switch doesn't jump on its first layout.
+    val density = LocalDensity.current
+    var verdictPx by remember { mutableIntStateOf(with(density) { 84.dp.roundToPx() }) }
+    val pin by remember(pro) { derivedStateOf { pinState(scroll.value, heroBottom, switchTop, verdictPx, pro) } }
+    val showPin = tool == CalcTool.DAMAGE && !pro
+    val onSelectSide: (CalcSide) -> Unit = { side = it }
+    val onChangePokemon: (CalcSide) -> Unit = { picker = if (it == CalcSide.ATTACKER) Picker.ATTACKER else Picker.DEFENDER }
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            ToolsRow(tool, ::open, { proOpen = true }, prepReady)
+            when (tool) {
+                CalcTool.REVERSE -> ReverseTab(state, actions, card, onOpenOptimizer)
+                CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
+                else -> {
+                    // The hero card carries its own credit line (HeroSource) under it.
+                    val hero = card.onPlaced { heroBottom = it.positionInParent().y.roundToInt() + it.size.height }
+                    if (pro) {
+                        ProResultCard(state, card)
+                        ProStatsTable(state, card)
+                        HeroSource(state, card)
+                    } else ResultCard(state, hero)
+                    SideSwitch(
+                        state, side, onSelectSide, onChangePokemon, actions::onSwap,
+                        card.onPlaced { switchTop = it.positionInParent().y.roundToInt() },
+                    )
+                    CompareCard(state, actions, card)
+                    SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card)
+                    val swapsCaption = itemSwapsCaption(side, displayName(state.attacker.species), state.move.name)
+                    if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, swapsCaption) { actions.onItem(CalcSide.ATTACKER, it) }
+                    else ItemSwapTable(
+                        state.itemStrip, state.inputs.attacker.item, swapsCaption,
+                        { actions.onItem(CalcSide.ATTACKER, it) }, card,
+                    )
+                    SpreadCard(
+                        state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) },
+                        { actions.onField(withOneTarget(state.inputs.field, it)) }, card,
+                    )
+                    FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
+                    CalcActionRow(state, actions, saved, card)
+                    CalcFootnote(card)
+                }
             }
         }
-        proTools?.invoke()
-        when (tool) {
-            CalcTool.REVERSE -> ReverseTab(state, actions, card, onOpenOptimizer)
-            CalcTool.SAVED -> SavedTab(saved, history, { actions.onLoad(it.inputs); open(CalcTool.DAMAGE) }, onDeleteSaved, actions::onClearHistory, card)
-            else -> {
-                CompareCard(state, actions, card)
-                if (pro) {
-                    ProResultCard(state, card)
-                    ProStatsTable(state, card)
-                } else ResultCard(state, card)
-                SpreadCard(
-                    state, { picker = if (it == Partner.FOE2) Picker.FOE2 else Picker.ALLY }, { actions.onPartner(it, null) },
-                    { actions.onField(withOneTarget(state.inputs.field, it)) }, card,
-                )
-                if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
-                else ItemStrip(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
-                Column(card, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    AttackerCard(state, actions, onPickSpecies = { picker = Picker.ATTACKER }, onPickMove = { picker = Picker.MOVE })
-                    SwapButton(state.canSwap, actions::onSwap)
-                    DefenderCard(state, actions, onPickSpecies = { picker = Picker.DEFENDER })
-                }
-                FieldPanel(state.inputs, actions, card, initiallyOpen = fieldOpen)
-                // Density pass: both at their own width (were two half-screen tiles), Save stays the primary look.
-                Row(card, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    // On: the selected look (gold, check); a tap closes Compare.
-                    val comparing = state.inputs.compare != null
-                    PixelButton(
-                        "Compare", actions::onCompare, Modifier.semantics { selected = comparing },
-                        style = if (comparing) PixelButtonStyle.Primary else PixelButtonStyle.Secondary,
-                        icon = if (comparing) PixelIcons.check else PixelIcons.compare,
-                    )
-                    // A lasting sign that this calc is saved (the snackbar goes): "Saved" with a filled star until an input changes.
-                    val savedNow = isSaved(saved, state.inputs)
-                    PixelButton(
-                        if (savedNow) "Saved" else "Save", actions::onSave, Modifier.semantics { selected = savedNow },
-                        style = if (savedNow) PixelButtonStyle.Secondary else PixelButtonStyle.Primary,
-                        icon = if (savedNow) PixelIcons.starFilled else PixelIcons.star,
-                    )
-                    ShareCalcButton(actions)
-                }
-                CalcFootnote(card)
-            }
+        // Wraps its content (never fillMaxHeight), on an opaque strip so the page never shows through. A drag that starts on it
+        // still scrolls the page: the strip sits over the scrolling column and would otherwise take the gesture.
+        if (showPin && pin.verdict) Column(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                .scrollable(scroll, Orientation.Vertical, reverseDirection = true),
+        ) {
+            PinnedVerdict(
+                state,
+                { scope.launch { if (reduced) scroll.scrollTo(0) else scroll.animateScrollTo(0, tween(Motion.glideMs)) } },
+                Modifier.onSizeChanged { verdictPx = it.height }.padding(start = screenPadding(), end = screenPadding(), top = 4.dp),
+            )
+            if (pin.switch) SideSwitch(state, side, onSelectSide, onChangePokemon, actions::onSwap, Modifier.padding(horizontal = screenPadding(), vertical = 4.dp))
         }
     }
+    if (proOpen) ProToolsSheet(prepReady, { target -> proOpen = false; routeProTool(target, onSpeedTiers, onCounters, onOpenTool) }) { proOpen = false }
     when (picker) {
         Picker.ATTACKER -> SpeciesPickerSheet(state.attackerRoster, { actions.onSpecies(CalcSide.ATTACKER, it); picker = null }, { picker = null })
         Picker.DEFENDER -> SpeciesPickerSheet(state.roster, { actions.onSpecies(CalcSide.DEFENDER, it); picker = null }, { picker = null })
@@ -291,6 +279,8 @@ private fun CalcFootnote(modifier: Modifier = Modifier) {
     PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
 @Preview(showBackground = true, heightDp = 2800, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcDark() =
     PokiHelpTheme(darkTheme = true) { Surface { CalcContent(previewCalcState, object : CalcActions {}) } }
+@Preview(showBackground = true, heightDp = 2800) @Composable private fun CalcScrolledLight() =
+    PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialSide = CalcSide.DEFENDER) } }
 @Preview(showBackground = true, heightDp = 1200) @Composable private fun CalcReverseLight() =
     PokiHelpTheme(darkTheme = false) { Surface { CalcContent(previewCalcState, object : CalcActions {}, initialTool = CalcTool.REVERSE) } }
 @Preview(showBackground = true, heightDp = 1200, backgroundColor = 0xFF1B1B1F) @Composable private fun CalcSavedDark() =

@@ -55,4 +55,8 @@ class FieldPresetsTest {
         assertNotNull(FieldIcons.ability("friendguard"))
         FieldKey.entries.filter { it != FieldKey.WEATHER && it != FieldKey.TERRAIN }.forEach { assertNotNull("$it", fieldIcon(it)) }
     }
+
+    @Test fun closedFieldShowsWeatherTailwindTrickRoomAndScreens() {
+        assertEquals(listOf(FieldPreset.SUN, FieldPreset.RAIN, FieldPreset.SAND, FieldPreset.SNOW, FieldPreset.TAILWIND, FieldPreset.TRICK_ROOM, FieldPreset.SCREENS), COLLAPSED_PRESETS)
+    }
 }
