@@ -20,7 +20,7 @@ class CalcLayoutTest {
     @Test fun oldCardsAreGoneAndNothingReadsTheLadderTag() {
         val calc = File("src/main/java/app/pokihelp/feature/calc")
         val all = calc.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
-        for (gone in listOf("fun AttackerCard(", "fun DefenderCard(", "fun SwapButton(", "fun ItemStrip(", "fun MetaSpeedRow(")) assertFalse(gone, gone in all)
+        for (gone in listOf("fun AttackerCard(", "fun DefenderCard(", "fun SwapButton(", "fun ItemStrip(", "fun MetaSpeedRow(", "fun AllSpSection(", "fun MoreConditions(")) assertFalse(gone, gone in all)
         assertFalse("usageTag" in all)
     }
 }
