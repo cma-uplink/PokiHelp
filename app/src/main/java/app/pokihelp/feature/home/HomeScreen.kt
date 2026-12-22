@@ -67,7 +67,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
@@ -87,7 +87,6 @@ import app.pokihelp.core.designsystem.components.SpriteDisc
 import app.pokihelp.core.designsystem.components.TeamMember
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.components.TypeChipFlow
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.isRoomyWindow
@@ -122,6 +121,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import app.pokihelp.core.designsystem.AppIconSize
 
 /** Collects the view model; [searchRequests] emits when the top-bar search icon is tapped. [onOpen] takes a route, a tab's included. */
 @Composable
@@ -274,7 +274,7 @@ private fun LazyListScope.home(
     page.meta?.let { m ->
         item(key = "meta") {
             Column(h) {
-                LinkHeader("Meta now", AppIcons[IconMeaning.Meta], "Open Meta", { onOpen(Routes.META) })
+                LinkHeader("Meta now", IconMeaning.Meta, "Open Meta", { onOpen(Routes.META) })
                 // A mover's page opens on its Usage tab, as from the Meta tab.
                 MetaNowCard(m, data, writing, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) }, { onOpen(Routes.tournament(it)) }, onCopy)
             }
@@ -283,7 +283,7 @@ private fun LazyListScope.home(
     page.season?.let { s ->
         item(key = "season") {
             Column(h) {
-                LinkHeader("My season", AppIcons[IconMeaning.Seasons], "Open Season goals", { onOpen(Routes.SEASONS) })
+                LinkHeader("My season", IconMeaning.Seasons, "Open Season goals", { onOpen(Routes.SEASONS) })
                 SeasonCard(s, { onOpen(Routes.SEASONS) })
             }
         }
@@ -314,7 +314,7 @@ private fun LazyListScope.search(
         SectionCard("Tools · ${foundTools.size}", h) {
             foundTools.forEach { t ->
                 ResultRow({ used { onOpen(t.route) } }) {
-                    VoxelIcon(t.icon, null)
+                    AppIcon(t.icon, null, size = AppIconSize.menu)
                     NamedDesc(t.name, t.line, Modifier.weight(1f))
                 }
             }
@@ -324,7 +324,7 @@ private fun LazyListScope.search(
         SectionCard("Teams · ${foundTeams.size}", h) {
             foundTeams.forEach { t ->
                 ResultRow({ used { onOpen(Routes.team(t.id)) } }) {
-                    VoxelIcon(AppIcons[IconMeaning.Teams], null)
+                    AppIcon(IconMeaning.Teams, null, size = AppIconSize.menu)
                     Text(breakAfterHyphen(t.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 }
             }

@@ -15,12 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import app.pokihelp.core.designsystem.PokiHelpTheme
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.IconMeaning
 
 /** Section header in the eyebrow style (caps) on a PixelCard. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -28,7 +29,7 @@ import app.pokihelp.core.designsystem.Spacing
 fun SectionCard(
     title: String?,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: IconMeaning? = null,
     trailing: (@Composable () -> Unit)? = null,
     hero: Boolean = false,
     band: Color = Color.Unspecified,
@@ -45,7 +46,7 @@ fun SectionCard(
                     Modifier.semantics(mergeDescendants = true) { heading() },
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
-                    if (icon != null) VoxelIcon(icon, null)
+                    if (icon != null) AppIcon(icon, null, size = AppIconSize.tile)
                     title.uppercase().let { caps -> PixelText(caps, Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow(caps), maxLines = Int.MAX_VALUE, spokenText = title) }
                 }
                 trailing?.invoke()

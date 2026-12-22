@@ -86,12 +86,11 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.LocalProMode
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -103,7 +102,6 @@ import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TeamMember
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.firstFitting
 import app.pokihelp.core.designsystem.components.nameWords
@@ -129,6 +127,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import app.pokihelp.core.designsystem.components.appIconVector
+import app.pokihelp.core.designsystem.AppIconSize
 
 internal fun UpdateState.shownRelease(): AppRelease? = (this as? UpdateState.Available)?.release
 
@@ -142,7 +142,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)) {
         Column(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xs, bottom = Spacing.md)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                VoxelIcon(AppIcons[IconMeaning.App], null)
+                AppIcon(IconMeaning.App, null, size = AppIconSize.menu)
                 Text("${AppIdentity.APP_NAME} ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
                 IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
@@ -321,14 +321,14 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
     },
 ) {
     PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
-    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
+    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
 }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
 @Composable
 private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
-    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(AppIcons[IconMeaning.Teams], null) } },
+    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { AppIcon(IconMeaning.Teams, null, size = AppIconSize.menu) } },
     name = "All teams", sub = "$total saved", pages = pages, pips = pips,
     members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } },
     lines = { rest.take(MAX_ATTENTION).forEach { t -> LinkLine(t.item.name, null) { onOpen(Routes.team(t.id)) } } },
@@ -361,10 +361,10 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
             Text("See its grade, weak spots and what to fix.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = AppIcons[IconMeaning.Add], enabled = enabled)
+    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = appIconVector(IconMeaning.Add), enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
+        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.BestSix))
     }
 }
 
@@ -383,8 +383,8 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
             when (pick.kind) {
-                PickUpKind.BATTLE -> PixelImage(AppIcons[IconMeaning.Tracker], Dense.voxel, null)
-                PickUpKind.CALC -> VoxelIcon(AppIcons[IconMeaning.Calc], null)
+                PickUpKind.BATTLE -> AppIcon(IconMeaning.Tracker, null, size = AppIconSize.menu)
+                PickUpKind.CALC -> AppIcon(IconMeaning.Calc, null, size = AppIconSize.menu)
                 PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.inline, contentDescription = null) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -399,16 +399,16 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
 }
 
 /** One Tools tile; [short] is the label where the full one is too wide for its tile. */
-class HomeTool(val label: String, val short: String, val spoken: String, val icon: ImageVector, val route: String)
+class HomeTool(val label: String, val short: String, val spoken: String, val icon: IconMeaning, val route: String)
 
 /** Two rows of three. All tools is the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
-    HomeTool("Calc", "Calc", "Damage calc", AppIcons[IconMeaning.Calc], Routes.CALC),
-    HomeTool("Stat tiers", "Tiers", "Stat tiers", AppIcons[IconMeaning.StatTiers], Routes.SPEED),
-    HomeTool("Type chart", "Types", "Type chart", AppIcons[IconMeaning.TypeChart], Routes.TYPE_CHART),
-    HomeTool("Battle tracker", "Tracker", "Battle tracker", AppIcons[IconMeaning.Tracker], Routes.tracker()),
-    HomeTool("Counters", "Counters", "Counters", AppIcons[IconMeaning.Counters], Routes.counters()),
-    HomeTool("All tools", "All tools", "All tools", AppIcons[IconMeaning.AllTools], Routes.PRO),
+    HomeTool("Calc", "Calc", "Damage calc", IconMeaning.Calc, Routes.CALC),
+    HomeTool("Stat tiers", "Tiers", "Stat tiers", IconMeaning.StatTiers, Routes.SPEED),
+    HomeTool("Type chart", "Types", "Type chart", IconMeaning.TypeChart, Routes.TYPE_CHART),
+    HomeTool("Battle tracker", "Tracker", "Battle tracker", IconMeaning.Tracker, Routes.tracker()),
+    HomeTool("Counters", "Counters", "Counters", IconMeaning.Counters, Routes.counters()),
+    HomeTool("All tools", "All tools", "All tools", IconMeaning.AllTools, Routes.PRO),
 )
 private const val TOOLS_PER_ROW = 3
 /** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */
@@ -443,7 +443,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
                                 Modifier.align(Alignment.Center).padding(horizontal = TOOL_SIDE - 1.dp, vertical = Spacing.sm),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                             ) {
-                                PixelImage(tool.icon, Dense.voxel, null)
+                                AppIcon(tool.icon, null, size = AppIconSize.tile)
                                 Text(label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
                             }
                         }
@@ -456,7 +456,7 @@ fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: Li
 
 /** A section's heading that also opens its screen; 48dp, whose air is the gap above and below. */
 @Composable
-fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () -> Unit) = SectionHeader(
+fun LinkHeader(text: String, icon: IconMeaning, openLabel: String, onOpen: () -> Unit) = SectionHeader(
     text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 

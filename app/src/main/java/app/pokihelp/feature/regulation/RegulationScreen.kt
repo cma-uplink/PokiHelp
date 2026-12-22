@@ -3,7 +3,6 @@ package app.pokihelp.feature.regulation
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.ui.semantics.heading
@@ -26,13 +25,15 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.components.AppIcon
 
 @Composable
 fun RegulationScreen(regulation: String, rules: Rules, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(screenPadding()), verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
         Row(Modifier.semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            VoxelIcon(VoxelIcons.regulation, null)
+            AppIcon(IconMeaning.Regulation, null, size = AppIconSize.header)
             Text(regulation, style = MaterialTheme.pokiType.title)
         }
         SectionCard("Schedule") {

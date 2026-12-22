@@ -42,9 +42,24 @@ class ArtPreviewTest {
     /** Every registry icon (spec F5) at one display size, so the controller can check that no two look alike. */
     @Test fun registrySheets() {
         for ((name, bg, _) in themes) {
-            val cells = AppIcons.all.map { (m, v) -> m.name to v.pixels().scaled(192 / v.viewportWidth.toInt()) }
+            val dark = name == "dark"
+            val navs = listOf(IconMeaning.Home, IconMeaning.Dex, IconMeaning.Calc, IconMeaning.Teams, IconMeaning.Meta)
+            val cells = IconMeaning.entries.map { m -> AppIcons.get(m, dark).let { v -> m.name to v.pixels().scaled(192 / v.viewportWidth.toInt()) } } +
+                navs.flatMap { m -> listOf(true, false).map { lit -> WardekoIcons.nav(m, lit).let { v -> "${m.name} ${if (lit) "lit" else "unlit"}" to v.pixels().scaled(192 / v.viewportWidth.toInt()) } } }
             assertTrue(ArtPreview.sheet("app-icons-$name.png", cells, bg, columns = 8).exists())
         }
+    }
+
+    /** One contact sheet of the redesign icons: every grid on the light page and on the dark page, then the five bottom-bar icons lit and unlit. */
+    @Test fun wardekoContactSheet() {
+        val light = PokiLightColors.background.toArgb(); val dark = PokiDarkColors.background.toArgb()
+        fun cell(v: ImageVector, bg: Int): Pixels = v.pixels().scaled(8).let { px -> Array(px.size + 16) { y -> IntArray(px[0].size + 16) { x -> px.getOrNull(y - 8)?.getOrNull(x - 8)?.takeIf { it != 0 } ?: bg } } }
+        val navs = listOf("nav-home", "nav-dex", "nav-calc", "nav-teams", "nav-meta")
+        val cells = WardekoIcons.grids.keys.map { "$it light" to cell(WardekoIcons.vector(it, IconColouring.Light), light) } +
+            WardekoIcons.grids.keys.map { "$it dark" to cell(WardekoIcons.vector(it, IconColouring.Dark), dark) } +
+            navs.map { "$it lit" to cell(WardekoIcons.vector(it, IconColouring.Dark), dark) } +
+            navs.map { "$it unlit" to cell(WardekoIcons.vector(it, IconColouring.Unlit), dark) }
+        assertTrue(ArtPreview.sheet("wardeko-icons.png", cells, light, columns = 8).exists())
     }
 
     /** The status marks on the fills they sit on (light and dark theme), as the 16dp box draws them on the check phone (x2 to see). */

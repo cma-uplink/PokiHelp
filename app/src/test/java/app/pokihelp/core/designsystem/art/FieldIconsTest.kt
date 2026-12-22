@@ -47,7 +47,7 @@ class FieldIconsTest {
         fun cell(px: Pixels) = sideBySide(sideBySide(on(px, light), on(px.scaled(4), light)), sideBySide(on(px, dark), on(px.scaled(4), dark)))
         val cells = FieldIcons.all.map { (n, v) -> n to cell(v.pixels()) } +
             listOf("choicescarf", "leftovers").map { "item $it" to cell(ItemIcons.forItem(it).pixels()) } +
-            listOf("home", "calc", "meta").map { "nav $it" to cell(VoxelIcons.all.getValue(it).pixels()) } +
+            listOf("home", "calc", "meta").map { "nav $it" to cell(WardekoIcons.vector("nav-$it", IconColouring.Light).pixels()) } +
             listOf("grass", "electric", "psychic", "fairy", "ice", "water").map { "type $it" to cell(TypeIcons.paint(it, 32)) }
         assertTrue(ArtPreview.sheet("field-icons.png", cells, 0xFF808080.toInt(), columns = 4).exists())
     }

@@ -30,7 +30,7 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -133,7 +133,7 @@ fun SettingsContent(
                 StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
             }
         } }
-        section("Appearance", AppIcons[IconMeaning.Appearance])
+        section("Appearance", IconMeaning.Appearance)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
@@ -163,32 +163,32 @@ fun SettingsContent(
         if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Data", AppIcons[IconMeaning.GameData])
+        section("Data", IconMeaning.GameData)
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PixelButton(
                     if (checkingData) "Checking…" else "Check data", onCheckData, style = PixelButtonStyle.Secondary,
-                    icon = AppIcons[IconMeaning.Update], enabled = !checkingData, spokenText = if (checkingData) "Checking…" else "Check for data update",
+                    icon = appIconVector(IconMeaning.Update), enabled = !checkingData, spokenText = if (checkingData) "Checking…" else "Check for data update",
                 )
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("About", AppIcons[IconMeaning.App])
+        section("About", IconMeaning.App)
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp) }
         item { ReportProblemRow(versionName, onMessage) }
         item { LegalRow("Terms", "Plain-language terms of use", onOpenTerms) }
         item { LegalRow("Privacy", "What the app sends, and to whom", onOpenPrivacy) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Alerts, backup", AppIcons[IconMeaning.Backup])
+        section("Alerts, backup", IconMeaning.Backup)
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Credits and licenses", AppIcons[IconMeaning.Credits])
+        section("Credits and licenses", IconMeaning.Credits)
         creditsItems()
     }
 }
@@ -198,7 +198,7 @@ internal val mascotLabels = listOf("Lively", "Quiet", "Off")
 
 internal const val MASCOT_ROW_SUBTITLE = "Quiet: blinks only, tips on tap"
 
-private fun LazyListScope.section(title: String, icon: ImageVector) = item {
+private fun LazyListScope.section(title: String, icon: IconMeaning) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)
 }
 

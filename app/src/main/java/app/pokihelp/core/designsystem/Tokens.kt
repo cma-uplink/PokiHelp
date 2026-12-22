@@ -31,12 +31,19 @@ object Dense {
     val iconTile = 36.dp
     val glyph = 16.dp
     val glyphButton = 24.dp
-    val voxel = 28.dp
     /** Two whole steps of Bitto's 96-pixel art on a 420dpi phone. */
     val emptyArt = 74.dp
     val emptyArtTight = 48.dp
     val searchHeight = 48.dp
     val topBar = 56.dp
+}
+
+/** The redesign's icon sizes on a 16-px grid (c-tools "Sizes"): page header 2x, menu row 1.75x, tile 1.5x, button 1.25x. */
+object AppIconSize {
+    val header = 32.dp
+    val menu = 28.dp
+    val tile = 24.dp
+    val button = 20.dp
 }
 
 /** The three sprite sizes: beside text, in a list row, as a card's hero. */

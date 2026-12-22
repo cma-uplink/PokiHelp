@@ -10,11 +10,9 @@ import app.pokihelp.feature.teams.SheetAction
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.art.IconMeaning
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
-import app.pokihelp.core.designsystem.components.VoxelIcon
 
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
@@ -116,6 +114,7 @@ import app.pokihelp.core.designsystem.components.TypePickerSheet
 import app.pokihelp.core.domain.QueryFilter
 import app.pokihelp.feature.teams.ItemTile
 import app.pokihelp.feature.teams.megaTypesByItem
+import app.pokihelp.core.designsystem.components.AppIcon
 
 private val SORTS = listOf(DexSort.NUMBER to "No.", DexSort.NAME to "Name", DexSort.BST to "BST", DexSort.SPEED to "Speed")
 private val SORT_SPOKEN = listOf("Dex number", "Name", "Base stat total", "Speed")
@@ -216,7 +215,7 @@ fun DexContent(
     val header: @Composable (Boolean) -> Unit = { tight ->
         // Compact header: voxel identity beside the search field, tight vertical gaps, one-row sort and a scrolling chip row.
         Row(Modifier.padding(start = pad, end = pad, top = Spacing.sm, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (!tight) VoxelIcon(VoxelIcons.dex, null) // the tab bar already shows it
+            if (!tight) AppIcon(IconMeaning.Dex, null) // the tab bar already shows it
             PixelSearchBar(
                 f.query, onQuery, "Search ${f.tab.label.lowercase()}", Modifier.weight(1f), onSearch = { onSearchUsed(f.query) },
                 focusRequester = focus, onFocusChange = { focused = it },
@@ -285,7 +284,7 @@ fun DexContent(
                 // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
                 if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
                     BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
-                    action = { PixelButton("My Pokémon", onOpenCollection, icon = AppIcons[IconMeaning.Collection], spokenText = "Open My Pokémon") },
+                    action = { PixelButton("My Pokémon", onOpenCollection, icon = appIconVector(IconMeaning.Collection), spokenText = "Open My Pokémon") },
                 ) else if (pokemonTab && f.favouritesOnly && favourites.isEmpty()) EmptyState(
                     BittoPose.Searching, "No favourites yet", "Tap the star on a Pokémon's page to keep it here.",
                     action = { PixelButton("Show all", onFavouritesOnly, spokenText = "Show all Pokémon") },
@@ -338,7 +337,7 @@ fun DexContent(
             SheetAction("Ability", PixelIcons.plus, "Pokémon that can have it") { sheet = FilterKind.ABILITY },
             if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.cross else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
             SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.cross else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
-            if (WEAKNESS_READY) SheetAction("By matchup", AppIcons[IconMeaning.Matchup], "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
+            if (WEAKNESS_READY) SheetAction("By matchup", IconMeaning.Matchup, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
         FilterKind.STAT -> StatFilterSheet(onAddFilter, { sheet = null }, filters.filter(FilterGroup.STAT::has), onRemoveFilter, clearGroup(FilterGroup.STAT))

@@ -1,6 +1,5 @@
 package app.pokihelp.feature.pro
 
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
@@ -24,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,10 +33,10 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.PixelImage
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -116,9 +114,6 @@ val ProTool.meaning: IconMeaning get() = when (this) {
     ProTool.DRILLS -> IconMeaning.Train
 }
 
-/** The tool's icon, from the registry: the same picture in All tools, Home, search and the tool's own title. */
-val ProTool.icon: ImageVector get() = AppIcons[meaning]
-
 /** All tools, route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */
 @Composable
 fun ProHubScreen(data: GameData, onOpen: (String) -> Unit) {
@@ -141,7 +136,7 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
                 SectionHeader(s.title)
                 PixelCard {
                     s.tools.forEach { tool ->
-                        ProToolRow(tool.icon, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
+                        ProToolRow(tool.meaning, tool.title, tool.line) { tool.route?.let(onOpen) ?: run { pickTeam = true } }
                     }
                 }
             }
@@ -156,14 +151,14 @@ fun ProHubContent(sections: List<ProSection>, teams: List<Team>, onOpen: (String
 
 /** A whole-row 48dp button: glyph, title, one line (wraps by words), chevron. Shared with the team editor's Pro tools card. */
 @Composable
-internal fun ProToolRow(icon: ImageVector, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ProToolRow(icon: IconMeaning, title: String, line: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.rowMin).clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}.padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
-        PixelImage(icon, Dense.glyphButton, null)
+        AppIcon(icon, null, size = AppIconSize.tile)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.pokiType.cardTitle)
             Text(line, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)

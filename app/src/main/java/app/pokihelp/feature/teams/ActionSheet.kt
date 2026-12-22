@@ -22,14 +22,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
 
 /** One row of an [ActionSheet]: icon, label and an optional one-line explanation; [selected] when the rows are choices. */
-class SheetAction(val label: String, val icon: ImageVector, val detail: String?, val selected: Boolean?, val onClick: () -> Unit) {
+class SheetAction(val label: String, val icon: ImageVector, val detail: String?, val selected: Boolean?, val onClick: () -> Unit, val meaning: IconMeaning? = null) {
     constructor(label: String, icon: ImageVector, detail: String? = null, onClick: () -> Unit) : this(label, icon, detail, null, onClick)
+    /** A registry icon: [icon] holds its light colouring for tests; the sheet draws the current theme's from [meaning]. */
+    constructor(label: String, meaning: IconMeaning, detail: String? = null, onClick: () -> Unit) : this(label, AppIcons.get(meaning, false), detail, null, onClick, meaning)
 }
 
 /** A row of a pick-one sheet: a check and the selected state on the current choice, else [icon]. */
@@ -48,7 +54,7 @@ internal fun ActionSheet(title: String, actions: List<SheetAction>, onDismiss: (
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { a.selected?.let { selected = it } }.clickable(role = Role.Button) { onDismiss(); a.onClick() }.padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                PixelIcon(a.icon, null)
+                if (a.meaning != null) AppIcon(a.meaning, null, size = AppIconSize.menu) else PixelIcon(a.icon, null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(a.label, style = MaterialTheme.pokiType.cardTitle)
                     a.detail?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }

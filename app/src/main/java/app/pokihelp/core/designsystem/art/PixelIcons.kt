@@ -239,8 +239,8 @@ object PixelIcons {
         listOf(starFilled, calc, compare, swap, refresh, restore, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
     }
 
-    /** The coloured glyphs and every voxel: a registry voxel in a button or sheet row keeps its colours instead of a flat tint. */
-    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon } || VoxelIcons.all.values.any { it === icon }
+    /** The coloured glyphs and every Wardeko icon: a registry icon in a button or sheet row keeps its colours instead of a flat tint. */
+    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon } || WardekoIcons.all.any { it === icon }
 
     /** Shaded greys: [PixelIcon] multiplies these by the tint (keeping their light and shade) instead of filling them flat. */
     internal val shaded: List<ImageVector> by lazy { listOf(arrowUp, arrowDown) }

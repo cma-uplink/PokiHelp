@@ -21,7 +21,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -29,10 +28,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.designsystem.AppIconSize
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.SafeBarsInsets
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
 
@@ -43,13 +44,13 @@ fun pickTitleStyleIndex(availablePx: Int, widthsPx: List<Int>): Int =
 /** [help] adds an unboxed "?" before the [actions]; [titleEnd] sits right after the title. M3 TopAppBar restyled: 56dp, background, no elevation, optional voxel title icon, Inter 600 title as written (19sp, stepping down to 16sp). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: ImageVector? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun PixelTopAppBar(title: String?, modifier: Modifier = Modifier, titleIcon: IconMeaning? = null, navigationIcon: (@Composable () -> Unit)? = null, help: HelpTopic? = null, titleEnd: (@Composable () -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     TopAppBar(
         title = {
             // M3 puts the title 16dp in; in a narrow window the content starts earlier, so the title moves with it.
             if (title != null) Row(Modifier.offset(x = if (navigationIcon == null) screenPadding() - 16.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                if (titleIcon != null) VoxelIcon(titleIcon, null)
+                if (titleIcon != null) AppIcon(titleIcon, null, size = AppIconSize.header)
                 val measurer = rememberTextMeasurer()
                 val styles = MaterialTheme.pokiType.titleSteps
                 val widths = remember(title, styles, measurer) { styles.map { measurer.measure(title, it).size.width } }

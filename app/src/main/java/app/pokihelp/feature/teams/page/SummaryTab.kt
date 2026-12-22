@@ -30,11 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -42,7 +40,6 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SpriteSlot
-import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiColors
@@ -59,6 +56,9 @@ import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
 import app.pokihelp.feature.teams.brainui.SuggestPokemonButton
 import app.pokihelp.feature.teams.brainui.rememberEditorBrain
+import app.pokihelp.core.designsystem.art.IconMeaning
+import app.pokihelp.core.designsystem.AppIconSize
+import app.pokihelp.core.designsystem.components.AppIcon
 
 /**
  * What the other tabs found, the grade, what the team brings and what is left to do. A headline opens its tab ([onTab]); a line
@@ -96,7 +96,7 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${h.tab.label}", onClick = onOpen),
     horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
 ) {
-    VoxelIcon(when (h.tab) { TeamTab.DEFENSE -> VoxelIcons.shield; TeamTab.OFFENSE -> VoxelIcons.types; else -> VoxelIcons.meta }, null)
+    AppIcon(when (h.tab) { TeamTab.DEFENSE -> IconMeaning.Counters; TeamTab.OFFENSE -> IconMeaning.TypeChart; else -> IconMeaning.Meta }, null, size = AppIconSize.menu)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Text(h.tab.label, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)

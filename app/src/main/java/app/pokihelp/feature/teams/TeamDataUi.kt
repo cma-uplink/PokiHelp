@@ -50,7 +50,6 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
-import app.pokihelp.core.designsystem.art.AppIcons
 import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -218,7 +217,7 @@ internal fun backupSheetActions(onBackup: (() -> Unit)?, onRestore: (() -> Unit)
     onBackup?.let {
         SheetAction("Back up", PixelIcons.download, "Save your teams, versions, My Pokémon, matches (with opponent names and notes), seasons, saved calcs, favorites and settings to a file.", it)
     },
-    onRestore?.let { SheetAction("Restore", AppIcons[IconMeaning.Restore], "Bring them back from a backup file. What you saved on this phone stays.", it) },
+    onRestore?.let { SheetAction("Restore", IconMeaning.Restore, "Bring them back from a backup file. What you saved on this phone stays.", it) },
 )
 
 /** Under "Teams couldn't be read": everything else can still be backed up and restored, and the teams can start over. */
