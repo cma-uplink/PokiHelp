@@ -103,7 +103,11 @@ private fun SideTile(
     val dense = LocalDenseTokens.current.rowMin
     val minHeight = if (dense < 48.dp) dense else 60.dp
     PixelSurface(
-        modifier.heightIn(min = minHeight).semantics { this.selected = selected; onClick(label) { tap(); true } },
+        modifier.heightIn(min = minHeight).semantics {
+            // The open tile is a Button whose spoken text says "selected"; a selected flag on a Button would read as "checked".
+            if (!selected) this.selected = false
+            onClick(label) { tap(); true }
+        },
         shape = PixelShapes.c6, color = if (selected) MaterialTheme.pokiColors.raisedFill else c.background,
         // A selected Tab exposes no click to TalkBack, so the open side is a Button: its tap changes the Pokémon.
         border = if (selected) c.outline else c.outlineVariant, onClick = tap, role = if (selected) Role.Button else Role.Tab,
