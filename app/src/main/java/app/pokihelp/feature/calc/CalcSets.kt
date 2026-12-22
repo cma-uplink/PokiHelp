@@ -72,8 +72,8 @@ private object TopSetMemo {
     }
 }
 
-/** "Showdown ladder, Nov 2026", or "Sample" for the bundled sample file. */
-fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "Showdown ladder, ${monthText(month)}"
+/** "Smogon, Nov 2026" (the file's own label, as the other screens name it), or "Sample" for the bundled sample file. */
+fun metaSourceText(label: String, month: String): String = if (label == SAMPLE_LABEL) SAMPLE_LABEL else "$label, ${monthText(month)}"
 
 /** Where the calc's meta sets come from: "Pokémon Champions Battle Data, updated 22 Dec 2026" when live, else [metaSourceText]. */
 fun metaSourceText(b: BestUsage): String =

@@ -76,7 +76,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
@@ -444,9 +443,9 @@ internal fun pinConfigParts(kind: StatKind, pin: PinConfig, rush: Weather? = nul
 private val SpeedUiState.pinRush: Weather?
     get() = inputs.weather.takeIf { inputs.kind == StatKind.SPE && pinned != null && weatherRush(pinned, it) }
 
-/** "Outspeeds 71% of top 50", with "· Sample" on sample data. */
+/** "Outspeeds 71% of top 50 · Ladder": the source in a word (usageTag); the Adjust sheet has the full source line. */
 private val SpeedUiState.metaLine: String?
-    get() = meta?.let { metaSpeedText(it, inputs.trickRoom) + if (usage?.label == SAMPLE_LABEL) " · Sample" else "" }
+    get() = meta?.let { metaSpeedText(it, inputs.trickRoom) + usageTag(usage)?.let { t -> " · $t" }.orEmpty() }
 
 /** The rank slot, the sprite and the name block's start: shared by every row kind so the columns line up. */
 @Composable

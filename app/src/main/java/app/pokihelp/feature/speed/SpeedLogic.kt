@@ -215,6 +215,16 @@ data class SpeedUiState(
     val meta: MetaSpeedShare? = null, val usage: BestUsage? = null, val doubles: Boolean = true,
 )
 
+/**
+ * The source of a meta speed line in one word, for a row with no room for the source line: "Ladder" (live), the usage file's
+ * label ("Smogon", "Sample"), or null with no usage. The full source line, credit and link sit one tap away.
+ */
+fun usageTag(b: BestUsage?): String? = when {
+    b?.format == null -> null
+    b.live -> "Ladder"
+    else -> b.label
+}
+
 /** "Outspeeds 71% of top 50, ties 2"; in Trick Room the slower side moves first, so it counts the faster ones. Ties are their own count. */
 fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
     val n = if (trickRoom) m.outspedBy.size else m.outspeeds.size

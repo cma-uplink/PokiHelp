@@ -64,6 +64,7 @@ import app.pokihelp.core.domain.MetaSpeedEntry
 import app.pokihelp.core.domain.MetaSpeedShare
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.feature.meta.BestSourceLine
+import app.pokihelp.feature.speed.usageTag
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.SheetAction
@@ -326,7 +327,8 @@ internal fun MetaSpeedRow(state: CalcUiState) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
         PixelIcon(PixelIcons.meta, null)
-        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        // The source in a word (usageTag); the sheet behind the tap has the full source line, credit and link.
+        Text("${metaSpeedText(m, state.inputs.trickRoom)} · ${state.attackerSpeed} Speed" + usageTag(state.usage)?.let { " · $it" }.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         PixelIcon(PixelIcons.chevronRight, null)
     }
     if (open) MetaSpeedSheet(state, m) { open = false }

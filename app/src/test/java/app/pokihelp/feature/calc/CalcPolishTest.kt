@@ -66,7 +66,7 @@ class CalcPolishTest {
         assertEquals("charizardmegay", set.speciesId)
         assertEquals(species("charizardmegay").megaItem, set.item)
         val s = buildState(d, data, usage = usage.asBestPair())
-        assertEquals("Showdown ladder, Nov 2026", s.meta!!.source)
+        assertEquals("Smogon, Nov 2026", s.meta!!.source) // named as the other screens name the Smogon file
         assertNotNull(s.meta.attacker)
         assertEquals("Sample", metaSourceText("Sample", "2026-11"))
         assertNull(buildState(d, data).meta)
