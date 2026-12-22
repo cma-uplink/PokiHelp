@@ -142,6 +142,8 @@ fun HomeScreen(
                         container.brainHub.brains(data), { doubles -> container.meta.threatIds(doubles, data, container.samples) },
                         container.meta.usage, container.meta.tournaments, container.matches.state, container.seasons.state, container.teams::update,
                         shown = container.meta::shownUsage,
+                        // Sets a threat surface already cached only: Home never asks for them at app start.
+                        liveThreats = { doubles -> container.meta.cachedLiveThreats(doubles, data) },
                     ),
                 )
             }

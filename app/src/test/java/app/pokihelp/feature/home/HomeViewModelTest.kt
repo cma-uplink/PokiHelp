@@ -39,6 +39,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.TopThreats
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -59,11 +61,11 @@ class HomeViewModelTest {
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
-        threats: (Boolean) -> List<String> = { listOf("garchomp") }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
-            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, usage = usage, tournaments = tournaments,
+            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, usage = usage, tournaments = tournaments,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
@@ -184,6 +186,12 @@ class HomeViewModelTest {
         runCurrent(); format.value = BattleFormat.SINGLES // changed back before it settles
         advanceTimeBy(1_000); runCurrent()
         assertEquals("No answer to Incineroar", first())
+    }
+
+    @Test fun cachedLiveThreatsReplaceTheSmogonOnesOnHome() = runTest(dispatcher) {
+        val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, liveThreats = { TopThreats(listOf("kingambit"), null, BATTLE_DATA_NAME, "2026-12-22") })
+        page(vm)
+        assertEquals("No answer to Kingambit", vm.page.value!!.glances.values.single().attention.first().text)
     }
 
     @Test fun aDeletedTeamLeavesWithItsGlance() = runTest(dispatcher) {

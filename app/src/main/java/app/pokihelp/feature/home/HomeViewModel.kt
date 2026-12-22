@@ -10,6 +10,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.TopThreats
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -32,6 +33,7 @@ import app.pokihelp.feature.search.searchTools
 import app.pokihelp.feature.teams.TeamListItem
 import app.pokihelp.feature.teams.teamListItems
 import app.pokihelp.feature.tracker.TrackerLoad
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,8 +112,10 @@ class HomeSources(
     val matches: Flow<MatchLogState> = flowOf(MatchLogState(emptyList())),
     val seasons: Flow<SeasonsState> = flowOf(SeasonsState(emptyList())),
     val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
-    /** MetaRepository.shownUsage, for Meta now; [usage] stays the Smogon file for the glances' threat sets. */
+    /** MetaRepository.shownUsage, for Meta now; [usage] stays the Smogon file for the glances' threat sets unless [liveThreats] answers. */
     val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
+    /** MetaRepository.cachedLiveThreats: the live threat list from cached sets only (never a request); null keeps [threatIds] and [usage]. */
+    val liveThreats: suspend (doubles: Boolean) -> TopThreats? = { null },
 )
 
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
@@ -148,14 +152,19 @@ class HomeViewModel(
     private val usage: Flow<UsageFile?> = combine(from.usage, flow { emit(false); delay(LOAD_GRACE_MS); emit(true) }) { u, late -> u to (u != null || late) }
         .filter { it.second }.map { it.first }.distinctUntilChanged()
 
+    // The live data paired with its format, so a toggle never shows the other format's ranks for a frame. The glances read it
+    // too: live sets a threat surface cached make them look again.
+    private val shown = doubles.flatMapLatest { d -> from.shown(d).catch { emit(null) }.map { d to it } }
+
     private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?)
     /** Glances for one set of inputs ([key]: brain, format, threats). Other inputs get a cache of their own, so a cancelled run's last write never reaches them. */
     private class GlanceCache(val key: List<Any>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
     @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
-    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, doubles, usage) { t, brain, d, u ->
-        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, from.threatIds(d), if (d) u?.doubles else u?.singles)
+    private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, shown, usage) { t, brain, (d, _), u ->
+        val live = try { from.liveThreats(d) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, live?.ids ?: from.threatIds(d), if (live != null) live.format else if (d) u?.doubles else u?.singles)
     }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
         val key = listOfNotNull(i.brain, i.doubles, i.threats, i.usage)
         val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }
@@ -168,8 +177,6 @@ class HomeViewModel(
         }
     }.catch { }
 
-    // The live data paired with its format, so a toggle never shows the other format's ranks for a frame.
-    private val shown = doubles.flatMapLatest { d -> from.shown(d).catch { emit(null) }.map { d to it } }
     private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, (d, sh) -> metaNow(data, u, t, d, sh) }.catch { emit(null) }
 
     /** The phone's day and time zone, read again on each [onResume]. */
