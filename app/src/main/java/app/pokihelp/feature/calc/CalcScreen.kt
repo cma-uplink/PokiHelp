@@ -220,9 +220,10 @@ fun CalcContent(
                     )
                     CompareCard(state, actions, card)
                     SidePanel(state, actions, side, onPickMove = { picker = Picker.MOVE }, modifier = card)
-                    if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item) { actions.onItem(CalcSide.ATTACKER, it) }
+                    val swapsCaption = itemSwapsCaption(side, displayName(state.attacker.species), state.move.name)
+                    if (pro) ProItemTable(state.itemStrip, state.inputs.attacker.item, swapsCaption) { actions.onItem(CalcSide.ATTACKER, it) }
                     else ItemSwapTable(
-                        state.itemStrip, state.inputs.attacker.item, itemSwapsCaption(side, displayName(state.attacker.species), state.move.name),
+                        state.itemStrip, state.inputs.attacker.item, swapsCaption,
                         { actions.onItem(CalcSide.ATTACKER, it) }, card,
                     )
                     SpreadCard(

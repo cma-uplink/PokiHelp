@@ -178,17 +178,21 @@ private fun RowScope.Cell(text: String, style: androidx.compose.ui.text.TextStyl
 
 /** The "same hit, different item" strip as a table (spec 8.10): one 48dp row per item, name and verdict left, range right. */
 @Composable
-internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect: (String?) -> Unit) {
+internal fun ProItemTable(options: List<ItemOption>, selected: String?, caption: String?, onSelect: (String?) -> Unit) {
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
         SectionHeader("Other items")
+        // Says whose item it is when the defender's panel is open, as the non-Pro "Item swaps" card does.
+        caption?.let {
+            Text(it, Modifier.padding(bottom = 2.dp), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
+        }
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, o ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)
                 val on = o.id == selected
                 PickedRowFrame(on, { onSelect(o.id) }, Modifier.padding(vertical = 2.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = Spacing.sm), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
                         // The check marks the held item (never colour alone); an empty slot keeps the names aligned.
                         if (on) PixelIcon(PixelIcons.check, null, tint = c.primary) else Spacer(Modifier.size(16.dp))
                         Column(Modifier.weight(1f)) {
