@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import app.pokihelp.core.designsystem.Motion
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import app.pokihelp.core.domain.displayName
@@ -189,7 +190,9 @@ fun CalcContent(
     // Edges of the hero and the in-flow switch, in the scrolling column's own pixels; far away until they are placed.
     var heroBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
     var switchTop by remember { mutableIntStateOf(Int.MAX_VALUE) }
-    var verdictPx by remember { mutableIntStateOf(0) }
+    // Seeded at the pinned verdict's usual height (80 dp minimum + 4 dp top) so the switch doesn't jump on its first layout.
+    val density = LocalDensity.current
+    var verdictPx by remember { mutableIntStateOf(with(density) { 84.dp.roundToPx() }) }
     val pin by remember(pro) { derivedStateOf { pinState(scroll.value, heroBottom, switchTop, verdictPx, pro) } }
     val showPin = tool == CalcTool.DAMAGE && !pro
     val onSelectSide: (CalcSide) -> Unit = { side = it }
