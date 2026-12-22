@@ -131,10 +131,11 @@ private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId:
         items = items,
         moves = shares("move") { it in data.movesById },
         otherItems = (1 - items.sumOf { it.p }).coerceIn(0.0, 1.0),
-        natures = shares("stat_alignment") { it in NATURE_IDS },
-        statPoints = byCategory["stat_points"].orEmpty().mapNotNull { row -> row.pct?.let { p -> row.sp()?.let { SpShare(it, p / 100) } } },
+        // A nature or SP row with a share outside 0..100% is dropped alone: the moves, items and abilities still hold.
+        natures = shares("stat_alignment") { it in NATURE_IDS }.filter { it.p in 0.0..1.0 },
+        statPoints = byCategory["stat_points"].orEmpty().mapNotNull { row -> row.pct?.let { p -> row.sp()?.let { SpShare(it, p / 100) } } }.filter { it.p in 0.0..1.0 },
     )
-    val all = (mon.abilities + mon.items + mon.moves + mon.natures).map { it.p } + mon.statPoints.map { it.p }
+    val all = (mon.abilities + mon.items + mon.moves).map { it.p }
     return mon.takeIf { all.all { it in 0.0..1.0 } && (mon.moves.isNotEmpty() || mon.items.isNotEmpty() || mon.abilities.isNotEmpty()) }
 }
 

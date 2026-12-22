@@ -285,4 +285,15 @@ class LiveThreatsTest {
         assertTrue(r.loadLiveSets(true, data)) // all held: true, and nothing more is asked
         assertEquals(TOP_THREATS, battleRequests())
     }
+
+    @Test fun outOfRangeNatureRowsAreDroppedNotTheSpecies() = runBlocking {
+        val broken = garchomp.replace("\"percentage_value\": 37.5", "\"percentage_value\": 137.5") // Jolly over 100%
+        assertTrue(broken != garchomp)
+        val src = BattleDataSource({ url -> if (url.endsWith("/rankings?format=Doubles")) rankings else broken }, tmp.root.resolve("broken"), { clock }, { data })
+        src.liveRankings(true)
+        val chomp = src.details(true, "garchomp")!!
+        assertFalse(chomp.natures.any { it.id == "jolly" })
+        assertEquals("adamant", chomp.natures.first().id)
+        assertEquals("protect", chomp.moves.first().id)
+    }
 }
