@@ -186,7 +186,7 @@ class MetaRepository(
     fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }
 
     /**
-     * Live movers for [doubles]: rank changes over the last 7 days from the phone's own snapshots, while live ranks are shown;
+     * Live movers for [doubles]: rank changes since the newest of the phone's own snapshots at least 7 days old, while live ranks are shown;
      * null until a snapshot 7 days old exists, so the movers stay on Smogon. Reads local files only, never a request.
      */
     suspend fun liveMovers(doubles: Boolean): LiveMovers? {

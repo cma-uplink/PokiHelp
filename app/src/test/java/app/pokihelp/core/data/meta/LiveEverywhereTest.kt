@@ -209,13 +209,44 @@ class LiveEverywhereTest {
         assertEquals(listOf("2026-11-01"), snaps.days(true))
         for (i in 1..40L) snaps.record(true, day(start.plusDays(i)))
         val days = snaps.days(true)
-        assertEquals(31, days.size) // the newest day and 30 before it
-        assertEquals(start.plusDays(10).toString(), days.first())
+        assertEquals(30, days.size) // at most 30 days: the newest and the 29 before it
+        assertEquals(start.plusDays(11).toString(), days.first())
         assertEquals(start.plusDays(40).toString(), days.last())
         assertTrue(snaps.days(false).isEmpty()) // per format
         // Ids and ranks only, inside the given (no-backup) folder.
         assertTrue(dir.walk().filter { it.isFile }.all { it.readText().none { c -> c == '%' } })
         assertEquals(mapOf("garchomp" to 1, "incineroar" to 2), snaps.all(true).last().ranks)
+    }
+
+    /** Review M2: a garbled line or file is skipped (never "every species is new"), and the next day's record repairs the file. */
+    @Test fun corruptSnapshotsAreSkipped() = runBlocking {
+        val dir = tmp.newFolder("corrupt")
+        val file = File(dir, "ranks-doubles.txt")
+        val good = (1..20).joinToString(",") { "mon$it:$it" }
+        val half = (1..10).joinToString(",") { "mon$it:$it" } + "," + (11..20).joinToString(",") { "mon$it" }
+        file.writeText("2026-12-10 $good\n2026-12-11 \n2026-12-12 $half\n2026-12-13 ,:,x:y\nnot a day $good\n\u0000\u0001junk\n")
+        val snaps = RankSnapshots(dir)
+        assertEquals(listOf("2026-12-10"), snaps.days(true))
+        assertEquals(20, snaps.all(true).single().ranks.size)
+        snaps.record(true, LiveRankings(format(mon("garchomp", 1, 0.0, null)).copy(rankOnly = true), "2026-12-14", 0L))
+        assertEquals(listOf("2026-12-10", "2026-12-14"), snaps.days(true))
+        assertEquals(2, file.readLines().size) // the bad lines are gone from the file
+        // A wholly broken file: no snapshots, so the surfaces keep the Smogon movers.
+        File(dir, "ranks-singles.txt").writeBytes(ByteArray(64) { (it * 37).toByte() })
+        assertTrue(snaps.all(false).isEmpty())
+        assertNull(liveMovers(liveRanks("garchomp", "pelipper"), snaps.all(false)))
+    }
+
+    /** Review M3: species the app learns about in a data update are not read as everyone below them falling. */
+    @Test fun liveMoversIgnoreNewlyKnownSpecies() {
+        val base = RankSnapshot("2026-12-15", mapOf("garchomp" to 1, "pelipper" to 2, "rillaboom" to 3, "incineroar" to 4, "sneasler" to 5))
+        // Three species the app did not know then now rank above them; Sneasler really climbed past the other four.
+        val now = liveRanks("kingambit", "amoonguss", "dragonite", "sneasler", "garchomp", "pelipper", "rillaboom", "incineroar")
+        val m = liveMovers(now, listOf(base))!!
+        assertTrue(m.rows.none { it.kind == Mover.FALLING })
+        assertEquals(listOf("sneasler"), m.rows.filter { it.kind == Mover.RISING }.map { it.mon.id })
+        assertEquals(4.0, m.rows.first { it.mon.id == "sneasler" }.delta, 0.0)
+        assertEquals(setOf("kingambit", "amoonguss", "dragonite"), m.rows.filter { it.kind == Mover.NEW }.map { it.mon.id }.toSet())
     }
 
     private fun liveRanks(vararg ids: String, day: String = "2026-12-22") =
@@ -267,8 +298,10 @@ class LiveEverywhereTest {
     }
 
     @Test fun passiveSurfacesDoNotFetch() = runBlocking {
-        val r = repo(snapshots = RankSnapshots(tmp.newFolder("snaps")))
+        val snaps = RankSnapshots(tmp.newFolder("snaps"))
+        val r = repo(snapshots = snaps)
         r.refreshLive(true)
+        assertEquals(listOf("2026-12-22"), snaps.days(true)) // refreshLive keeps the day's ranks
         fetched.clear()
         r.bestUsage(true, data, 50)
         r.cachedBestUsage(true, data, 50)

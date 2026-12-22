@@ -17,13 +17,15 @@ data class LiveMovers(val since: String, val updated: String, val rows: List<Mov
 
 /** Live movers need a snapshot at least this many days older than the live data. */
 const val LIVE_MOVER_DAYS = 7L
-/** Snapshots older than this many days before the newest one are deleted. */
+/** At most this many days of snapshots are kept, the newest day included. */
 const val SNAPSHOT_KEEP_DAYS = 30L
 /** A move counts from this many places. */
 private const val MIN_PLACES = 2
 /** Only the top of the ladder moves: risers and new entries must be in it now, fallers must have been in it. */
 private const val MOVER_TOP = 50
 private const val MOVERS_PER_KIND = 10
+/** A snapshot line counts only when at least this part of its id:rank pairs read cleanly. */
+private const val MIN_GOOD_PAIRS = 0.9
 
 /**
  * The live ladder has no history, so the phone keeps its own: one compact snapshot of ids and ranks per format per day, for at
@@ -36,15 +38,16 @@ class RankSnapshots(private val dir: File) {
 
     private fun file(doubles: Boolean) = File(dir, if (doubles) "ranks-doubles.txt" else "ranks-singles.txt")
 
-    /** Keeps [live]'s ranks as its day's snapshot, once per day, and deletes snapshots more than 30 days older. Never throws. */
+    /** Keeps [live]'s ranks as its day's snapshot, once per day, and keeps at most 30 days in all. Never throws. */
     suspend fun record(doubles: Boolean, live: LiveRankings) = lock.withLock {
         io {
             val day = LocalDate.parse(live.updated)
-            val kept = read(doubles).filter { it.day != live.updated }
-            if (kept.size != read(doubles).size) return@io // already kept today
+            val kept = read(doubles) // garbled lines are already dropped, so this rewrite repairs the file
+            if (kept.any { it.day == live.updated }) return@io // already kept today
             val ranks = live.format.pokemon.sortedBy { it.rank }.associate { it.id to it.rank }
             val newest = (kept.map { LocalDate.parse(it.day) } + day).max()
-            val all = (kept + RankSnapshot(live.updated, ranks)).filter { !LocalDate.parse(it.day).isBefore(newest.minusDays(SNAPSHOT_KEEP_DAYS)) }.sortedBy { it.day }
+            // The newest day and the 29 before it: 30 days at most.
+            val all = (kept + RankSnapshot(live.updated, ranks)).filter { LocalDate.parse(it.day).isAfter(newest.minusDays(SNAPSHOT_KEEP_DAYS)) }.sortedBy { it.day }
             dir.mkdirs()
             val tmp = File(dir, file(doubles).name + ".tmp")
             tmp.writeText(all.joinToString("") { s -> s.day + " " + s.ranks.entries.joinToString(",") { "${it.key}:${it.value}" } + "\n" })
@@ -64,7 +67,10 @@ class RankSnapshots(private val dir: File) {
         return f.readLines().mapNotNull { line ->
             val (day, body) = line.split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
             runCatching { LocalDate.parse(day) }.getOrNull() ?: return@mapNotNull null
-            val ranks = body.split(',').mapNotNull { e -> e.split(':').takeIf { it.size == 2 }?.let { (id, r) -> r.toIntOrNull()?.let { id to it } } }.toMap()
+            val pairs = body.split(',')
+            val ranks = pairs.mapNotNull { e -> e.split(':').takeIf { it.size == 2 && it[0].isNotBlank() }?.let { (id, r) -> r.toIntOrNull()?.takeIf { it > 0 }?.let { id to it } } }.toMap()
+            // A garbled line is skipped: read as a ladder, it would make every species look new.
+            if (ranks.isEmpty() || ranks.size < pairs.size * MIN_GOOD_PAIRS) return@mapNotNull null
             RankSnapshot(day, ranks)
         }.sortedBy { it.day }
     }
@@ -81,9 +87,13 @@ fun liveMovers(current: LiveRankings, snapshots: List<RankSnapshot>): LiveMovers
     val today = runCatching { LocalDate.parse(current.updated) }.getOrNull() ?: return null
     val base = snapshots.filter { s -> runCatching { !LocalDate.parse(s.day).isAfter(today.minusDays(LIVE_MOVER_DAYS)) }.getOrDefault(false) }
         .maxByOrNull { it.day } ?: return null
+    // Ranks are numbered over the ids the app knew that day, so a data update that adds species would push everyone below them
+    // down. Places are compared among the species both days list instead.
+    val nowPlace = current.format.pokemon.filter { it.id in base.ranks }.sortedBy { it.rank }.mapIndexed { i, m -> m.id to i + 1 }.toMap()
+    val thenPlace = base.ranks.entries.filter { it.key in nowPlace }.sortedBy { it.value }.mapIndexed { i, e -> e.key to i + 1 }.toMap()
     val moved = current.format.pokemon.mapNotNull { m ->
         val old = base.ranks[m.id] ?: return@mapNotNull if (m.rank <= MOVER_TOP) MoverRow(m, Mover.NEW, 0.0, places = true) else null
-        val places = old - m.rank
+        val places = thenPlace.getValue(m.id) - nowPlace.getValue(m.id)
         when {
             places >= MIN_PLACES && m.rank <= MOVER_TOP -> MoverRow(m, Mover.RISING, places.toDouble(), places = true)
             places <= -MIN_PLACES && old <= MOVER_TOP -> MoverRow(m, Mover.FALLING, places.toDouble(), places = true)
