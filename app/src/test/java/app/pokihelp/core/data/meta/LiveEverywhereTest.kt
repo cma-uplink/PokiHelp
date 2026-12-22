@@ -30,11 +30,24 @@ import app.pokihelp.feature.meta.watchCandidates
 import app.pokihelp.feature.teams.CounterChoice
 import app.pokihelp.feature.teams.buildCounterState
 import app.pokihelp.releaseMain
+import androidx.lifecycle.ViewModelStore
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.feature.teams.CounterViewModel
+import app.pokihelp.feature.teams.MOST_USED_SET
+import app.pokihelp.feature.teams.counterSetLoader
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -180,8 +193,32 @@ class LiveEverywhereTest {
         assertEquals(BATTLE_DATA_NAME, s.sourceLabel)
         assertEquals(credit, s.sourceText)
         assertEquals(BATTLE_DATA_SITE, s.sourceUrl)
+        assertEquals(LIVE_SET_NOTE, s.setNote) // the ladder's choices, never "Most used set"
         val outside = buildCounterState(data, CounterChoice(ladder.last(), null), emptyList(), true, emptyList(), best)
         assertFalse(outside.fromUsage) // a rank alone: the default build
+        // Ladder rows with no natures: the nature and SP are a typical build, and the note says so.
+        val bare = best.format!!.pokemon.first { it.id == "garchomp" }.copy(natures = emptyList())
+        val guessed = best.copy(format = best.format!!.copy(pokemon = listOf(liveSetMon(bare, null, data))))
+        assertEquals(LIVE_GUESS_NOTE, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), guessed).setNote)
+        assertEquals(MOST_USED_SET, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), smogon.asBest(true)).setNote)
+    }
+
+    /** Review I1: a Counter left before live ranks arrive never fetches once they do; the wait ends with the screen. */
+    @Test fun counterLeftBeforeRanksNeverFetches() = runBlocking {
+        val r = repo() // no live ranks yet: offline, stale, or a cold start before the rankings answer
+        val app = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        fun counter() = CounterViewModel(data, flowOf(TeamsState(emptyList())), flowOf(BattleFormat.DOUBLES), r.bestUsageFlow(data), "garchomp", null, counterSetLoader(r, app, data))
+        val page = ViewModelStore()
+        page.put("counter", counter())
+        page.clear() // the user leaves Counter
+        r.refreshLive(true) // hours later, the next foreground brings the ranks
+        delay(500)
+        assertEquals(0, battleRequests())
+        // An open Counter does ask, so the check above could see a request.
+        val open = ViewModelStore().apply { put("counter", counter()) }
+        withTimeout(5_000) { while (battleRequests() == 0) delay(10) }
+        open.clear()
+        app.cancel()
     }
 
     @Test fun drillsAndCheatSheetUseBestUsage() = runBlocking {
