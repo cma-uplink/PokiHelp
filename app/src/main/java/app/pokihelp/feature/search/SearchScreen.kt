@@ -66,7 +66,6 @@ import app.pokihelp.feature.dex.MoveSheet
 import app.pokihelp.feature.dex.legalLearners
 import app.pokihelp.feature.dex.previewDetailData
 import app.pokihelp.feature.dex.rememberRecentSearches
-import app.pokihelp.feature.home.RecentPokemon
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.ui.LocalAppContainer
 import app.pokihelp.ui.Routes
@@ -107,7 +106,7 @@ fun SearchScreen(data: GameData, onOpen: (String) -> Unit, onOpenDexSearch: (Str
     )
     moveId?.let { id ->
         data.movesById[id]?.let { m ->
-            PixelBottomSheet({ moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpen = { pid -> moveId = null; onOpen(Routes.pokemon(pid)) }) }
+            PixelBottomSheet({ moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpen = { pid -> moveId = null; recents.add(state.query); onOpen(Routes.pokemon(pid)) }) }
         }
     }
 }
