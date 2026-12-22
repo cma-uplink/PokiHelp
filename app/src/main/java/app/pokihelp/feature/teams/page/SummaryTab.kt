@@ -181,7 +181,8 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
         PixelDivider()
         val species = state.slots.getOrNull(slot)?.species
         if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)
+            val look = slotLook(state.slots[slot])
+            SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, contentDescription = null)
             Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
         Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }
