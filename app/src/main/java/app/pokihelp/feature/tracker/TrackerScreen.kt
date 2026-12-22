@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -78,7 +79,12 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
+import app.pokihelp.core.designsystem.components.CardKind
 import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelText
+import app.pokihelp.core.designsystem.art.BittoImage
+import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -241,20 +247,41 @@ private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Un
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, onEnd: () -> Unit) {
-    SectionCard("Battle in progress") {
-        val vs = s.oppPreview.filterNotNull().joinToString(", ") { name(data, it) }
-        Text(listOfNotNull(s.teamName.ifBlank { null }, vs.ifEmpty { null }?.let { "vs $it" }).joinToString(" "), style = MaterialTheme.pokiType.body)
-        Text(
-            (if (s.bestOf3) "Game ${s.gameNumber} · " else "") + if (s.stage == TrackerStage.BATTLE) "Turn ${s.game.turns.size}" else "Team preview",
-            style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            PixelButton("Resume", onResume, Modifier.weight(1f))
-            PixelButton("End", onEnd, Modifier.weight(1f), style = PixelButtonStyle.Secondary, spokenText = "End this battle without saving")
+    PixelCard(kind = CardKind.Hero, band = MaterialTheme.pokiColors.value) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    PixelText("BATTLE IN PROGRESS", style = MaterialTheme.pokiType.eyebrowNow, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE, spokenText = "Battle in progress")
+                    Text(resumeHeading(s), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
+                }
+                BittoImage(BittoPose.Thinking, 48.dp) // an image: still under reduced motion
+            }
+            Text(resumeLine(data, s), style = MaterialTheme.pokiType.body)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                // Their sprites never show shiny; the line above already says who they are.
+                s.oppPreview.filterNotNull().mapNotNull(data.speciesById::get).forEach { sp ->
+                    SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
+                }
+            }
+            Row(Modifier.height(IntrinsicSize.Min).padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                PixelButton("Resume", onResume, Modifier.weight(1f).fillMaxHeight())
+                PixelButton("End", onEnd, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary, spokenText = "End this battle without saving")
+            }
         }
     }
+}
+
+/** The turn is the heading: "Turn 3", "Game 2 · Turn 3" or "Team preview". */
+internal fun resumeHeading(s: TrackerSession): String =
+    (if (s.bestOf3) "Game ${s.gameNumber} · " else "") + if (s.stage == TrackerStage.BATTLE) "Turn ${s.game.turns.size}" else "Team preview"
+
+/** "Team vs A, B, C, D": blank parts dropped. */
+internal fun resumeLine(data: GameData, s: TrackerSession): String {
+    val vs = s.oppPreview.filterNotNull().joinToString(", ") { name(data, it) }
+    return listOfNotNull(s.teamName.ifBlank { null }, vs.ifEmpty { null }?.let { "vs $it" }).joinToString(" ")
 }
 
 /** "Pick your lead" for one, "Pick their 2 leads" for more: the Start battle reason names the count only when it is plural. */
@@ -548,6 +575,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair
         }
     }
     IdeasCard(data, st, ideasOpen, ideas, vm::onIdeas)
+    // Not gold, and last on the page.
     PixelButton("End game", { vm.onEndHandled(); ending = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary)
     if (openMon >= 0) MonSheet(data, st, Ref(openMine, openMon), vm) { openMon = -1 }
     if (fieldOpen) FieldSheet(st.read, vm::log) { fieldOpen = false }

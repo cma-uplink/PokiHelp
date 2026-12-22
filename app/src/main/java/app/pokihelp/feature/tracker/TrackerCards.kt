@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -19,7 +21,9 @@ import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -32,7 +36,10 @@ import kotlinx.coroutines.delay
 
 internal const val UPDATING = "Updating for your latest log…"
 
-/** What the advisor can't do (spec 8.4, PT2 report): always on screen, collapsed or not. */
+/** The one line the card keeps; the whole note is in the info sheet. */
+const val ADVISOR_SHORT = "Ideas, not a simulator: a one-turn guess with a fixed foe model."
+
+/** What the advisor can't do (spec 8.4, PT2 report): one line on the card, all of it behind the info button. */
 const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed foe model. Each foe stays in, uses its strongest likely move " +
     "on the target it hurts most, and Protects 1 time in 4 when it can. In this model foes never switch or use status moves, " +
     "and most abilities are not counted."
@@ -60,8 +67,12 @@ private const val USAGE_WAIT_MS = 3_000L
 /** Turn ideas (spec 6.4, 8.4): collapsed by default; the advisor's limits are always shown. */
 @Composable
 internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
-    SectionCard("Turn ideas") {
-        HonestyNote(ADVISOR_NOTE)
+    var how by rememberSaveable { mutableStateOf(false) }
+    if (how) PixelBottomSheet({ how = false }, title = "How turn ideas work") {
+        Text(ADVISOR_NOTE, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.pokiType.body)
+    }
+    SectionCard("Turn ideas", trailing = { PixelIconButton(PixelIcons.info, "How turn ideas work", { how = true }) }) {
+        Text(ADVISOR_SHORT, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PixelButton(
             if (open) "Hide ideas" else "Show ideas", { onOpen(!open) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary,
             icon = if (open) PixelIcons.chevronUp else PixelIcons.chevronDown, shorter = listOf(if (open) "Hide" else "Show"), spokenText = if (open) "Hide turn ideas" else "Show turn ideas",
