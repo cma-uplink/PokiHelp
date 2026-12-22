@@ -113,6 +113,19 @@ class EditNotRebuildTest {
         assertTrue(c.reasons.any { it.text == "Tailwind is on ${Math.round(share * 100)}% of sets" })
     }
 
+    @Test fun aSwapNeverRepeatsItsGainLabel() { // seen on the phone: "+70: On 68% of sets" then "On 68% of sets" for Helping Hand
+        val team = six(mon("farigiraf", "trickroom", "lowkick", "doublehit", "protect", item = "sitrusberry", ability = "armortail"),
+            mon("clawitzer", "surf", "icebeam", "sludgebomb", "flashcannon", item = "lifeorb", ability = "megalauncher"),
+            mon("incineroar", "fakeout", "flareblitz", "partingshot", "protect", ability = "intimidate"),
+            mon("sinistcha", "matchagotcha", "ragepowder", "trickroom", "protect", ability = "hospitality"))
+        val swaps = (0..1).flatMap { usageBrain().buildFor(team, it).changes }.filter { it.gain != null }
+        assertTrue(swaps.isNotEmpty())
+        swaps.forEach { c ->
+            val label = c.reasons.first { it.text.startsWith("+") }.text.substringAfter(": ")
+            assertTrue("${c.moveId}: ${c.reasons.map { it.text }}", c.reasons.none { it.text == label })
+        }
+    }
+
     @Test fun aFillOverADeadMoveSaysWhy() {
         val c = brain().buildFor(six(mon("garchomp", "earthquake", "nosuchmove", "protect", "dragonclaw")), 0).changes.single { it.replaceIndex == 1 }
         assertEquals("Replaces nosuchmove: not a move in the game data", c.reasons.first().text)

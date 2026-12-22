@@ -765,9 +765,11 @@ private fun DefaultTeamBrain.swapSuggestion(c: SwapCandidate, now: TeamSlot, nee
     val score = builds.placeScorer(now, c.place, needs)!!
     val incoming = score(c.pick.move, true)
     val lead = builds.roleClash(c.old, needs)?.let { Reason("move:$id", "Replaces ${c.old.name}: $it", 0.0, Tone.GOOD) }
-    val gain = Reason("gain:$id", "+${c.gain.roundToInt()}: ${builds.gainLabel(incoming, score(c.old, true))}", c.gain, Tone.GOOD)
+    val label = builds.gainLabel(incoming, score(c.old, true))
+    val gain = Reason("gain:$id", "+${c.gain.roundToInt()}: $label", c.gain, Tone.GOOD)
     val popular = if (c.popular) Reason("usage:${c.old.id}", "${c.old.name} is on ${Math.round(shares.getValue(c.old.id) * 100)}% of sets", 0.0, Tone.INFO) else null
-    return MoveSuggestion(id, c.pick.value, listOfNotNull(lead, gain, popular) + c.pick.reasons, c.place, c.gain, incoming.parts)
+    // The gain line already names its label ("+70: On 68% of sets"), so the same reason isn't listed twice.
+    return MoveSuggestion(id, c.pick.value, listOfNotNull(lead, gain, popular) + c.pick.reasons.filter { it.text != label }, c.place, c.gain, incoming.parts)
 }
 
 /**
