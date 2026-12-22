@@ -39,6 +39,19 @@ class ScalesTest {
         }
     }
 
+    /** The hero's band sits on the hero fill (surfaceContainer), not the card fill: every outcome reads there as a graphic. */
+    @Test fun koBandReadsOnTheHeroFill() {
+        for (dark in themes) {
+            val hero = (if (dark) PokiDarkColors else PokiLightColors).surfaceContainer
+            val s = koScale(dark)
+            s.forEach { (k, v) -> assertTrue("$k dark=$dark ${contrast(v.band, hero)}", contrast(v.band, hero) >= 3.0) }
+            assertTrue("OHKO strongest dark=$dark", contrast(s.getValue(KoBand.OHKO).band, hero) > contrast(s.getValue(KoBand.TWO_HKO).band, hero))
+            val order = listOf(KoBand.OHKO, KoBand.TWO_HKO, KoBand.THREE_PLUS).map { saturation(s.getValue(it).band) }
+            assertTrue("band order dark=$dark $order", order[0] >= order[1] && order[1] >= order[2])
+            assertEquals(4, s.values.map { it.band }.toSet().size)
+        }
+    }
+
     @Test fun everyStepReads() {
         for (dark in themes) {
             val all = koScale(dark).values + multiplierScale(dark).values + speedScale(dark).values

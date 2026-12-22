@@ -106,7 +106,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     val min = countUp(r.minPercent)
     val max = countUp(r.maxPercent)
     // Hero card: tonal fill, no gold; the leading band is the KO scale colour for the verdict (same mapping as the badge).
-    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).fill
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(state.verdict.kind, state.ko?.hits)).band
     PixelCard(modifier, kind = CardKind.Hero, band = band) {
         val compact = LocalWidthClass.current == WidthClass.Compact
         // The toggle row's own 48dp touch height supplies the bottom space.
@@ -213,7 +213,6 @@ internal fun HpRollBar(r: MoveDamage, sitrus: Boolean) {
             }
             if (sitrus) drawLine(tick, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = 2.dp.toPx())
         }
-        // The second label drops below when there is no room, so words never break mid-word.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Body-size labels so both usually share one line; the second still drops below rather than breaking a word.
             val label = MaterialTheme.pokiType.body

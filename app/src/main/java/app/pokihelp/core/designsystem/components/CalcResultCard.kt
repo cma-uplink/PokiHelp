@@ -69,7 +69,7 @@ fun HpBar(hpLeft: Float, rollEnd: Float, sitrusTick: Boolean, contentDescription
     }
 }
 
-/** Calc result hero card (flat, KO-coloured leading band): label headline, verdict badge, Departure Mono 44 %, JetBrains Mono rolls line, HP bar, legend. */
+/** Calc result hero card (flat, KO-coloured leading band): label headline, verdict badge, JetBrains Mono hero %, JetBrains Mono rolls line, HP bar, legend. */
 @Composable
 fun CalcResultCard(
     headline: String, badge: String, kind: VerdictKind, percent: String, percentDescription: String,
@@ -79,7 +79,7 @@ fun CalcResultCard(
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.pokiType
     // Band colour is the KO scale step for the verdict, the same mapping the badge uses.
-    val band = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits)).fill
+    val band = MaterialTheme.scales.ko.getValue(koBandOf(kind, hits)).band
     PixelCard(modifier, kind = CardKind.Hero, band = band) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(headline, Modifier.weight(1f).semantics { heading(); contentDescription = headline }, style = t.label, color = c.onSurface)

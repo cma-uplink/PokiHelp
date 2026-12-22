@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -137,23 +138,29 @@ fun PixelCard(
         modifier.fillMaxWidth(), shape = PixelShapes.c6, color = fill, contentColor = c.onSurface,
         border = edge, shadow = look.shadow, depth = look.depth, onClick = onClick, edge = true, glow = selected,
     ) {
-        val bandMod = if (look.bandWidth > 0.dp && band != Color.Unspecified) {
+        val banded = look.bandWidth > 0.dp && band != Color.Unspecified
+        val bandMod = if (banded) {
             // Drawn from the leading edge so RTL mirrors it; the extra start padding keeps content clear of the band.
             // Clipped to the card shape and inset by the ink border, so the band sits inside the outline, not over it.
             Modifier.drawBehind {
                 val w = look.bandWidth.toPx()
                 val b = PixelLines.outline.toPx()
                 clipPath(PixelShapes.c6.path(size, density, inset = b)) {
-                    drawRect(band, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - b - w else b, b), size = Size(w, size.height - 2 * b))
+                    val r = bandRect(size, w, b, layoutDirection == LayoutDirection.Rtl)
+                    drawRect(band, topLeft = r.topLeft, size = r.size)
                 }
             }
         } else Modifier
         Column(
-            Modifier.fillMaxWidth().then(bandMod).padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)).then(if (look.bandWidth > 0.dp) Modifier.padding(start = look.bandWidth) else Modifier),
+            Modifier.fillMaxWidth().then(bandMod).padding(narrowPad(Dense.cardPad, Dense.cardPadNarrow)).then(if (banded) Modifier.padding(start = look.bandWidth) else Modifier),
             verticalArrangement = Arrangement.spacedBy(LocalDenseTokens.current.cardGap), content = content,
         )
     }
 }
+/** The hero band inside a [size] card: [width] wide on the leading edge, inset by the [border] on its three outer sides. */
+internal fun bandRect(size: Size, width: Float, border: Float, rtl: Boolean): Rect =
+    Rect(Offset(if (rtl) size.width - border - width else border, border), Size(width, size.height - 2 * border))
+
 @Composable
 internal fun PixelCardSamples() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
     PixelCard { Text("Card · rest", style = MaterialTheme.pokiType.cardTitle) }

@@ -9,9 +9,12 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** One step of a named scale: the fill and the ink that reads on it (4.5:1, tested). */
+/**
+ * One step of a named scale: the fill and the ink that reads on it (4.5:1, tested). [band] is the hero card's leading band,
+ * which sits on `surfaceContainer`, not the card fill, so it gets its own shade where the fill would vanish there (3:1, tested).
+ */
 @Immutable
-data class ScaleStep(val fill: Color, val ink: Color)
+data class ScaleStep(val fill: Color, val ink: Color, val band: Color = fill)
 
 /** How soon a damage line KOs. Red is strongest, then amber, then a quiet sand; Safe is green. */
 enum class KoBand { OHKO, TWO_HKO, THREE_PLUS, SURVIVES }
@@ -39,20 +42,20 @@ fun koBandOf(kind: VerdictKind, hits: Int? = null): KoBand = when (kind) {
     VerdictKind.GUARANTEED, VerdictKind.CHANCE -> if ((hits ?: 2) <= 2) KoBand.TWO_HKO else KoBand.THREE_PLUS
 }
 
-private fun step(fill: Long, ink: Long) = ScaleStep(Color(fill), Color(ink))
+private fun step(fill: Long, ink: Long, band: Long = fill) = ScaleStep(Color(fill), Color(ink), Color(band))
 
 // Strongest step is the most saturated and the one that stands out most from the card, in both themes.
 private val LightKo = mapOf(
     KoBand.OHKO to step(0xFFB42318, 0xFFFFF9EC),
-    KoBand.TWO_HKO to step(0xFFE9C46A, 0xFF3A2900),
-    KoBand.THREE_PLUS to step(0xFFF1E6C8, 0xFF3A2900),
-    KoBand.SURVIVES to step(0xFFB6EBC1, 0xFF08300F),
+    KoBand.TWO_HKO to step(0xFFE9C46A, 0xFF3A2900, band = 0xFF9E6A1A),
+    KoBand.THREE_PLUS to step(0xFFF1E6C8, 0xFF3A2900, band = 0xFF8A7A55),
+    KoBand.SURVIVES to step(0xFFB6EBC1, 0xFF08300F, band = 0xFF2E7D44),
 )
 private val DarkKo = mapOf(
     KoBand.OHKO to step(0xFFFF7466, 0xFF2B0402),
-    KoBand.TWO_HKO to step(0xFF57440B, 0xFFFFEFB5),
-    KoBand.THREE_PLUS to step(0xFF4A4224, 0xFFF2EAC8),
-    KoBand.SURVIVES to step(0xFF17502A, 0xFFCFF7D7),
+    KoBand.TWO_HKO to step(0xFF57440B, 0xFFFFEFB5, band = 0xFFB0842C),
+    KoBand.THREE_PLUS to step(0xFF4A4224, 0xFFF2EAC8, band = 0xFF8C7E4E),
+    KoBand.SURVIVES to step(0xFF17502A, 0xFFCFF7D7, band = 0xFF3F9A57),
 )
 
 private val LightMultiplier = mapOf(
