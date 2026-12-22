@@ -12,14 +12,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
-import app.pokihelp.core.designsystem.components.PixelIconButton
-import app.pokihelp.core.designsystem.components.SectionCard
+import app.pokihelp.core.designsystem.components.CardHeader
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.PixelDivider
+import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.SpriteSlot
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.pokihelp.core.designsystem.LocalDenseTokens
+import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.components.realName
 
@@ -30,16 +42,29 @@ internal fun SavedTab(
     onClearHistory: () -> Unit, modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionCard("Saved") {
+        PixelCard {
+            CardHeader("Saved")
             if (saved.isEmpty()) Hint("Tap Save on the Damage tab to keep a calc here.")
-            saved.forEach { row -> SavedRow(row, onOpen) { PixelIconButton(PixelIcons.cross, "Delete saved calc ${row.title}", { onDelete(row) }) } }
+            saved.forEachIndexed { i, row ->
+                if (i > 0) PixelDivider()
+                SavedRow(row, onOpen) {
+                    // A 48dp target; the cross reads as delete by its error colour and its spoken label.
+                    Box(
+                        Modifier.size(48.dp).clickable(role = Role.Button) { onDelete(row) }.semantics { contentDescription = "Delete saved calc ${row.title}" },
+                        contentAlignment = Alignment.Center,
+                    ) { PixelIcon(PixelIcons.cross, null, tint = MaterialTheme.colorScheme.error) }
+                }
+            }
         }
-        SectionCard(
-            "Recent",
-            trailing = if (history.isEmpty()) null else ({ PixelButton("Clear recent", onClearHistory, style = PixelButtonStyle.Secondary) }),
-        ) {
+        PixelCard {
+            CardHeader("Recent") {
+                if (history.isNotEmpty()) PixelButton("Clear recent", onClearHistory, style = PixelButtonStyle.Secondary, size = PixelButtonSize.Compact)
+            }
             if (history.isEmpty()) Hint("Calcs you finish on the Damage tab appear here.")
-            history.forEach { row -> SavedRow(row, onOpen, trailing = null) }
+            history.forEachIndexed { i, row ->
+                if (i > 0) PixelDivider()
+                SavedRow(row, onOpen, trailing = null)
+            }
         }
     }
 }
@@ -49,13 +74,17 @@ private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bod
 
 @Composable
 private fun SavedRow(row: SavedCalcRow, onOpen: (SavedCalcRow) -> Unit, trailing: (@Composable () -> Unit)?) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Column(
-            Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }.padding(vertical = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = (if (LocalProMode.current) LocalDenseTokens.current.spriteRowMin else 64.dp)).clickable(role = Role.Button, onClickLabel = "Open on the Damage tab") { onOpen(row) }
+                .padding(vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(breakAfterHyphen(row.title), Modifier.realName(row.title), style = MaterialTheme.typography.bodyLarge)
-            Text(row.subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SpriteSlot(row.spriteId, row.type, 40.dp, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(breakAfterHyphen(row.title), Modifier.realName(row.title), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.Medium)
+                Text(row.subtitle, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         trailing?.invoke()
     }
