@@ -110,12 +110,27 @@ const val DRILLS_READY = true
 /**
  * One run of drills, its questions frozen when it starts (a later meta update or brain change never swaps a question under
  * an answer). [picks] are the answers so far; question [at] is answered when picks.size > at; done when at == size.
- * [day]: the UTC day the run started, which a daily score is saved under.
+ * [day]: the UTC day the run started, which a daily score is saved under. [source]: the usage its drills were drawn from.
  */
 @Serializable
 data class DrillRun(
     val mode: DrillMode, val daily: Boolean, val day: Long, val drills: List<Drill>, val picks: List<Int> = emptyList(), val at: Int = 0,
+    val source: RunSource? = null,
 )
+
+/** A usage source as the drills label shows it ([text]: bestSourceText); [regulation] is null for live data, which has none to compare. */
+@Serializable
+data class RunSource(val label: String, val text: String, val url: String? = null, val regulation: String? = null)
+
+/** [best] as a run's source; null with no usage, where the label says default builds. */
+fun runSourceOf(best: BestUsage?): RunSource? {
+    val f = best?.format ?: return null
+    val label = best.label ?: return null
+    return RunSource(label, bestSourceText(best) ?: return null, best.url, f.regulation.takeIf { !best.live })
+}
+
+/** The source the label names: a run's own (its questions were drawn from it), else what the next run would use. */
+fun drillLabelSource(run: DrillRun?, best: BestUsage?): RunSource? = if (run != null) run.source else runSourceOf(best)
 
 private val RunSaver = listSaver<DrillRun?, String>(
     save = { r -> listOfNotNull(r?.let { GameJson.encodeToString(DrillRun.serializer(), it) }) },
@@ -192,6 +207,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
             val seed = if (daily) dailySeed(today, m) else Random.nextLong()
             val mine = leadTeam.takeIf { !daily && m == DrillMode.LEAD } // the daily uses shared data only
             val u = usage
+            val source = runSourceOf(best)
             val t = tournaments
             building?.cancel()
             building = scope.launch {
@@ -201,7 +217,7 @@ fun DrillsScreen(data: GameData, mode: String?) {
                     val brain = if (m == DrillMode.LEAD) BrainFactory.create(BrainContext(data, doubles, emptyList(), emptyList())) else null
                     drillSet(data, u, t, brain, m, seed, mine = mine)
                 }
-                run = DrillRun(m, daily, today, list)
+                run = DrillRun(m, daily, today, list, source = source)
                 building = null
             }
         },
@@ -258,17 +274,17 @@ fun DrillsContent(
                     modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
                 }
             }
-            DataLabel(current, best, tournaments, data.regulation)
-            val best = scores.best[current]
+            DataLabel(current, drillLabelSource(run, best), tournaments, data.regulation)
+            val top = scores.best[current] // the best score, not the usage
             val drills = run?.drills
             when {
                 building -> SkeletonBlock(Modifier.fillMaxWidth().height(240.dp))
-                run == null || drills == null -> StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                run == null || drills == null -> StartCard(current, top, scores.today[current], teams, leadTeam, onTeam, onStart)
                 drills.isEmpty() -> {
                     HonestyNote(if (current == DrillMode.LEAD) "Lead drills need tournament teams of six." else "Not enough usage data for this drill yet.")
-                    StartCard(current, best, scores.today[current], teams, leadTeam, onTeam, onStart)
+                    StartCard(current, top, scores.today[current], teams, leadTeam, onTeam, onStart)
                 }
-                run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, best) { onStart(false) }
+                run.at >= drills.size -> EndCard(scoreOf(drills, run.picks), drills.size, top) { onStart(false) }
                 else -> QuestionCard(data, drills[run.at], run.at, drills.size, run.picks.getOrNull(run.at), onPick, onNext)
             }
         }
@@ -278,7 +294,7 @@ fun DrillsContent(
 /** Where the Pokémon come from: the usage source, or Sample; LEAD: the tournament source and the brain note. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DataLabel(mode: DrillMode, best: BestUsage?, tournaments: TournamentFile?, regulation: String) {
+private fun DataLabel(mode: DrillMode, source: RunSource?, tournaments: TournamentFile?, regulation: String) {
     @Composable
     fun Labelled(label: String, source: String, url: String?, dataRegulation: String? = null) {
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
@@ -293,7 +309,7 @@ private fun DataLabel(mode: DrillMode, best: BestUsage?, tournaments: Tournament
             tournaments?.let { Labelled(it.label, it.source, it.sourceUrl) }
             HonestyNote(LEAD_NOTE)
         }
-        best?.format != null && best.label != null -> Labelled(best.label, bestSourceText(best)!!, best.url, best.format.regulation.takeIf { !best.live })
+        source != null -> Labelled(source.label, source.text, source.url, source.regulation)
         else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
     }
     if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")

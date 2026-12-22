@@ -237,6 +237,7 @@ fun metaSpeedText(m: MetaSpeedShare, trickRoom: Boolean): String {
  * [MetaSpeed]'s top list, with [weather] doubling each meta Pokémon whose most used ability doubles Speed in it (Swift Swim
  * in Rain...), so the pin's own weather ability is matched on their side. Tailwind is not applied: it doubles everyone.
  */
+@androidx.annotation.VisibleForTesting // the app reads bestUsage's format (the overload below); tests build a usage file
 fun metaSpeedIn(speed: Int, weather: Weather, doubles: Boolean, data: GameData, usage: UsageFile?): MetaSpeedShare? =
     metaSpeedIn(speed, weather, data, if (doubles) usage?.doubles else usage?.singles)
 
