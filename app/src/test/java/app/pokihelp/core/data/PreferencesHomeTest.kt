@@ -29,6 +29,17 @@ class PreferencesHomeTest {
         assertEquals(listOf("garchomp", "incineroar"), p.recentSpecies.first())
     }
 
+    @Test fun shinySpeciesAreSavedBackedUpAndMerged() = runBlocking {
+        val p = Preferences(MemoryPrefsStore())
+        assertEquals(emptySet<String>(), p.shinySpecies.first())
+        p.setShinySpecies("garchomp", true)
+        assertEquals(setOf("garchomp"), p.backup()!!.shinySpecies)
+        assertEquals(1, p.restore(emptySet(), emptyMap(), setOf("golurk"))!!.shiny)
+        assertEquals(setOf("garchomp", "golurk"), p.shinySpecies.first())
+        p.setShinySpecies("garchomp", false)
+        assertEquals(setOf("golurk"), p.shinySpecies.first())
+    }
+
     @Test fun lastCalcStartsEmptyAndPersists() = runBlocking {
         val p = Preferences(MemoryPrefsStore())
         assertNull(p.lastCalc.first())

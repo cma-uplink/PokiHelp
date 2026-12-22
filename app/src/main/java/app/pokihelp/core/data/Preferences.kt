@@ -31,12 +31,12 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 val Context.settingsDataStore: DataStore<Prefs> by preferencesDataStore(name = "settings")
 
 /** What a backup takes from the settings file; [savedCalcs] as stored. */
-data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?)
+data class SettingsBackup(val settings: Map<String, String>, val favorites: Set<String>, val savedCalcs: String?, val shinySpecies: Set<String> = emptySet())
 
 enum class SettingsDamage { NONE, SAVED_CALCS, WHOLE_FILE }
 
 /** What a restore added to the settings file. */
-data class SettingsAdded(val favorites: Int, val settings: Int)
+data class SettingsAdded(val favorites: Int, val settings: Int, val shiny: Int = 0)
 
 class Preferences(private val store: DataStore<Prefs>, private val file: StoreFile? = null, private val io: CoroutineDispatcher = Dispatchers.Default) {
     /** A file that can't be read shows the defaults instead of crashing; nothing is written over it (edits fail the same way). */
@@ -51,6 +51,7 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     private val mascotKey = stringPreferencesKey("mascot")
     private val lastSeenMetaKey = stringPreferencesKey("last_seen_meta_stamp")
     private val favoritesKey = stringSetPreferencesKey("favorite_species")
+    private val shinyKey = stringSetPreferencesKey("shiny_species")
     private val recentKey = stringPreferencesKey("recent_species")
     private val lastCalcKey = stringPreferencesKey("last_calc")
     private val savedCalcsKey = stringPreferencesKey("saved_calcs")
@@ -76,6 +77,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
 
     /** Favourite Pokémon by base-form id (spec 6.4: favourites are ID sets in DataStore). */
     val favoriteSpecies: Flow<Set<String>> = data.map { it[favoritesKey] ?: emptySet() }.distinctUntilChanged()
+
+    /** Dex rows the user keeps shiny, by the id the row shows (a Mega's own row has its own mark). */
+    val shinySpecies: Flow<Set<String>> = data.map { it[shinyKey] ?: emptySet() }.distinctUntilChanged()
 
     /** Recently opened Pokémon ids (form included), most recent first, at most 10. */
     val recentSpecies: Flow<List<String>> = data.map { splitIds(it[recentKey]) }.distinctUntilChanged()
@@ -129,6 +133,11 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     val lastSeenMetaStamp: Flow<String?> = data.map { it[lastSeenMetaKey] }.distinctUntilChanged()
     suspend fun setLastSeenMetaStamp(v: String) = edit { it[lastSeenMetaKey] = v }
 
+    suspend fun setShinySpecies(id: String, on: Boolean) = edit { p ->
+        val now = p[shinyKey] ?: emptySet()
+        p[shinyKey] = if (on) now + id else now - id
+    }
+
     suspend fun setFavorite(id: String, on: Boolean) = edit { p ->
         val now = p[favoritesKey] ?: emptySet()
         p[favoritesKey] = if (on) now + id else now - id
@@ -166,23 +175,27 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */
     suspend fun backup(): SettingsBackup? = try {
         val p = store.data.first()
-        SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey])
+        SettingsBackup((textSettings.keys + switchSettings).mapNotNull { k -> p[k]?.let { k.name to it.toString() } }.toMap(), p[favoritesKey].orEmpty(), p[savedCalcsKey], p[shinyKey].orEmpty())
     } catch (e: IOException) {
         null
     }
 
     /** Adds [favorites], and takes each of [settings] this phone hasn't set itself. Null when not saved. */
-    suspend fun restore(favorites: Set<String>, settings: Map<String, String>): SettingsAdded? {
+    suspend fun restore(favorites: Set<String>, settings: Map<String, String>, shinySpecies: Set<String> = emptySet()): SettingsAdded? {
         var n = 0
+        var shiny = 0
         var set = 0
         val ok = edit { p ->
             val now = p[favoritesKey].orEmpty()
             n = (favorites - now).size
             if (n > 0) p[favoritesKey] = now + favorites
+            val shinyNow = p[shinyKey].orEmpty()
+            shiny = (shinySpecies - shinyNow).size
+            if (shiny > 0) p[shinyKey] = shinyNow + shinySpecies
             textSettings.forEach { (k, values) -> settings[k.name]?.takeIf { it in values }?.let { if (p[k] == null) { p[k] = it; set++ } } }
             switchSettings.forEach { k -> settings[k.name]?.toBooleanStrictOrNull()?.let { if (p[k] == null) { p[k] = it; set++ } } }
         }
-        return if (ok) SettingsAdded(n, set) else null
+        return if (ok) SettingsAdded(n, set, shiny) else null
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

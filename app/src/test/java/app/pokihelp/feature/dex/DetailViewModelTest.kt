@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import app.pokihelp.releaseMain
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -46,6 +47,28 @@ class DetailViewModelTest {
     })
 
     private fun atk(vm: DetailViewModel) = vm.state.value.stats.first { it.stat == Stat.ATK }
+
+    @Test fun shinyIsRememberedPerSpecies() = runTest(dispatcher) {
+        val shiny = MutableStateFlow(setOf("garchomp"))
+        val saved = mutableListOf<Pair<String, Boolean>>()
+        val v = DetailViewModel(data, "garchomp", meta, favorites, { _, _ -> true }, shinySpecies = shiny, setShiny = { id, on -> saved += id to on })
+        advanceUntilIdle()
+        assertTrue(v.state.value.inputs.shiny)
+        v.onShiny(false)
+        advanceUntilIdle()
+        assertEquals(listOf("garchomp" to false), saved)
+        assertFalse(v.state.value.inputs.shiny)
+        shiny.value = setOf("garchomp", "garchompmega")
+        advanceUntilIdle()
+        v.onForm("garchompmega")
+        assertTrue(v.state.value.inputs.shiny)
+        v.onForm("garchomp")
+        assertTrue(v.state.value.inputs.shiny)
+        shiny.value = setOf("garchomp")
+        advanceUntilIdle()
+        v.onForm("garchompmega")
+        assertFalse(v.state.value.inputs.shiny)
+    }
 
     @Test fun opensOnZeroSpNeutralStats() {
         val s = vm().state.value
