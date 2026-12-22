@@ -131,6 +131,8 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.ProvidePokiFeedback
 import app.pokihelp.core.designsystem.ProvideReducedMotion
+import app.pokihelp.core.designsystem.mascot.LocalMascotSetting
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.core.designsystem.rememberChipSounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -328,6 +330,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     val hapticsPref by prefs.haptics.collectAsStateWithLifecycle(true)
     val soundsPref by prefs.sounds.collectAsStateWithLifecycle(false)
     val proModePref by prefs.proMode.collectAsStateWithLifecycle(false)
+    val mascotPref by prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val proMode = PRO_MODE_READY && proModePref
     val metaSource by container.meta.metaSource.collectAsStateWithLifecycle()
     val dark = when (themeMode) {
@@ -406,6 +409,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     CompositionLocalProvider(
         LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
+        LocalMascotSetting provides mascotPref,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {

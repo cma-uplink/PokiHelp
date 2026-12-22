@@ -9,6 +9,7 @@ import app.pokihelp.core.data.ThemeMode
 import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.sprites.SpriteProgress
 import app.pokihelp.core.data.update.UpdateController
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,7 @@ class SettingsViewModel(
     fun setReducedMotion(v: Boolean) = save { prefs.setReducedMotion(v) }
     fun setHaptics(v: Boolean) = save { prefs.setHaptics(v) }
     fun setSounds(v: Boolean) = save { prefs.setSounds(v) }
+    fun setMascot(v: MascotSetting) = save { prefs.setMascot(v) }
     fun setFormat(v: BattleFormat) = save { prefs.setFormat(v) }
     fun setProMode(v: Boolean) = save { prefs.setProMode(v) }
     fun setShowdownName(v: String) = save { prefs.setShowdownName(v) }

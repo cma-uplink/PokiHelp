@@ -34,7 +34,7 @@ object MascotLines {
         ),
         MascotScreen.TEAM to listOf(
             "Suggest picks a Pokémon for an empty slot.",
-            "Tips for this slot can fix a build in one tap.",
+            "Tips for this slot spot what a build is missing.",
             "Score details explains the team grade.",
             "Left to do lists what the team still misses.",
         ),
@@ -50,7 +50,7 @@ object MascotLines {
             "Paste team brings in a Showdown team.",
             "Meta now shows what's popular.",
             "The type chart is one tap away.",
-            "Season goals live right here on Home.",
+            "The My season card opens your season goals.",
         ),
         MascotScreen.EMPTY to listOf(
             "Your teams stay on this phone.",

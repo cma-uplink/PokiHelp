@@ -86,6 +86,15 @@ class MascotRulesTest {
         assertTrue("That one stings. Next one." in MascotLines.all.getValue(MascotMoment.LOSS))
     }
 
+    @Test fun tipsSayWhatTheScreensDo() {
+        val home = MascotLines.tips.getValue(MascotScreen.HOME)
+        assertTrue(home.toString(), home.any { "My season card" in it })
+        assertTrue(home.none { "right here" in it })
+        val team = MascotLines.tips.getValue(MascotScreen.TEAM)
+        assertTrue(team.toString(), team.none { "one tap" in it || "fix a build" in it })
+        assertTrue(team.toString(), team.any { "spot what a build is missing" in it })
+    }
+
     @Test fun mascotSettingDefaultsToLively() {
         assertEquals(MascotSetting.LIVELY, MascotSetting.parse(null))
         assertEquals(MascotSetting.LIVELY, MascotSetting.parse("LOUD"))

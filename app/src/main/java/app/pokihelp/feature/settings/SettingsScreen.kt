@@ -5,6 +5,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.runtime.rememberCoroutineScope
 import app.pokihelp.core.data.SettingsDamage
+import app.pokihelp.core.designsystem.mascot.MascotSetting
 import app.pokihelp.feature.teams.StartFreshButton
 import kotlinx.coroutines.launch
 import app.pokihelp.feature.teams.copyText
@@ -81,6 +82,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
     val haptics by vm.prefs.haptics.collectAsStateWithLifecycle(true)
     val sounds by vm.prefs.sounds.collectAsStateWithLifecycle(false)
+    val mascot by vm.prefs.mascot.collectAsStateWithLifecycle(MascotSetting.LIVELY)
     val checking by vm.checking.collectAsStateWithLifecycle()
     val update by vm.updates.state.collectAsStateWithLifecycle()
     val pictures by vm.offlinePictures.collectAsStateWithLifecycle()
@@ -100,6 +102,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
         onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
+        mascot = mascot, onMascot = vm::setMascot,
     )
 }
 
@@ -118,6 +121,7 @@ fun SettingsContent(
     onMessage: (String) -> Unit = {},
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
     onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
+    mascot: MascotSetting = MascotSetting.LIVELY, onMascot: (MascotSetting) -> Unit = {},
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         settingsFreshRemoves(damage)?.let { removes -> item {
@@ -147,6 +151,12 @@ fun SettingsContent(
         }
         item { SwitchRow("Haptics", "Short taps when you press, switch or pick", haptics, onHaptics) }
         item { SwitchRow("Sounds", "8-bit blips. Follows silent mode", sounds, onSounds) }
+        item {
+            Column(Modifier.padding(horizontal = screenPadding(), vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Mascot", style = MaterialTheme.typography.bodyLarge)
+                SegmentedControl(mascotLabels, mascot.ordinal, { onMascot(MascotSetting.entries[it]) }, Modifier.fillMaxWidth())
+            }
+        }
         item { OfflinePicturesRow(pictures, onDownloadPictures) }
         if (PRO_MODE_READY) item { SwitchRow("Pro mode", "Denser screens with more numbers. Text and buttons keep their size.", proMode, onProMode) }
         if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
@@ -181,6 +191,9 @@ fun SettingsContent(
         creditsItems()
     }
 }
+
+/** In [MascotSetting] order. */
+private val mascotLabels = listOf("Lively", "Quiet", "Off")
 
 private fun LazyListScope.section(title: String, icon: ImageVector) = item {
     SectionHeader(title, Modifier.padding(start = screenPadding(), end = screenPadding(), top = Rhythm.block), icon = icon)

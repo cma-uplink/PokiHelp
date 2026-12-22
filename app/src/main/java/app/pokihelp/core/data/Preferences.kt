@@ -153,7 +153,9 @@ class Preferences(private val store: DataStore<Prefs>, private val file: StoreFi
     suspend fun startFresh(): Boolean = file?.startFresh(store, savedCalcsKey, ::readable) ?: false
 
     /** The settings a backup carries, with the values each may have. */
-    private val textSettings = mapOf(formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name })
+    private val textSettings = mapOf(
+        formatKey to BattleFormat.entries.map { it.name }, themeKey to ThemeMode.entries.map { it.name }, mascotKey to MascotSetting.entries.map { it.name },
+    )
     private val switchSettings = listOf(reducedMotionKey, hapticsKey, soundsKey, proModeKey)
 
     /** Null when the file can't be read. Only settings the user changed; the Showdown name is left out, as it stays on the phone. */

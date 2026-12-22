@@ -6,6 +6,7 @@ import app.pokihelp.feature.teams.decodeBackup
 import app.pokihelp.feature.teams.share.decodeTeamCode
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,13 +15,24 @@ class AppIdentityTest {
     private val string = Regex(""""(?:[^"\\]++|\\.)*+"""")
     private val name = Regex("(?<![A-Za-z])Wardeko(?![A-Za-z])")
 
+    private fun hardcoded(line: String) = string.findAll(line.substringBefore(" //")).any { name.containsMatchIn(it.value) } && !line.trimStart().startsWith("*")
+    private val scanned = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "AppIdentity.kt" }
+
     @Test fun noHardcodedAppName() {
-        val hits = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "AppIdentity.kt" }
-            .flatMap { f -> f.readLines().withIndex().filter { (_, l) -> string.findAll(l.substringBefore(" //")).any { name.containsMatchIn(it.value) } && !l.trimStart().startsWith("*") }
+        val hits = scanned
+            .flatMap { f -> f.readLines().withIndex().filter { (_, l) -> hardcoded(l) }
                 .map { (i, l) -> "${f.path}:${i + 1}: ${l.trim()}" } }.toList()
         assertTrue("hardcoded name:\n${hits.joinToString("\n")}", hits.isEmpty())
         val xml = File("src/main/res/values/strings.xml").readText()
         assertEquals(AppIdentity.APP_NAME, Regex("""<string name="app_name">([^<]*)</string>""").find(xml)!!.groupValues[1])
+    }
+
+    // What the mascot says is user-visible too: a line naming it must read AppIdentity.MASCOT_NAME.
+    @Test fun theGuardCoversMascotLines() {
+        assertTrue(scanned.any { it.invariantSeparatorsPath.endsWith("core/designsystem/mascot/MascotLines.kt") })
+        assertTrue(hardcoded("""        MascotMoment.HELLO to listOf("Hello, trainer.", "Wardeko's here. Ready to scout?"),"""))
+        assertTrue(hardcoded("""            "Wardeko keeps a tip for every screen.","""))
+        assertFalse(hardcoded("""        MascotMoment.HELLO to listOf("${'$'}{AppIdentity.MASCOT_NAME}'s here. Ready to scout?"),"""))
     }
 
     @Test fun appNameIsTheChosenOne() {

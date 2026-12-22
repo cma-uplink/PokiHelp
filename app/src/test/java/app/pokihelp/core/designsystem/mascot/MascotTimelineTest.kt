@@ -1,0 +1,97 @@
+package app.pokihelp.core.designsystem.mascot
+
+import app.pokihelp.core.designsystem.art.BittoPose
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MascotTimelineTest {
+    private val idle = MascotFrame(BittoPose.Idle, 0)
+
+    @Test fun reactionPlaysThreeLoopsThenSettles() {
+        val n = BittoPose.Cheering.frames
+        fun at(ms: Long) = mascotFrameAt(BittoPose.Cheering, ms, MascotSetting.LIVELY, reduced = false)
+        assertEquals(MascotFrame(BittoPose.Cheering, 0), at(0))
+        assertEquals(MascotFrame(BittoPose.Cheering, 1 % n), at(160))
+        assertEquals(MascotFrame(BittoPose.Cheering, n - 1), at(3L * n * 160 - 1))
+        for (ms in listOf(3L * n * 160, 3L * n * 160 + 1, 60_000L)) assertEquals("at $ms", idle, at(ms))
+    }
+
+    @Test fun quietNeverPlaysReactions() {
+        for (pose in BittoPose.entries) for (ms in listOf(0L, 160L, 999L, 60_000L)) {
+            assertEquals("$pose at $ms", idle, mascotFrameAt(pose, ms, MascotSetting.QUIET, reduced = false))
+        }
+    }
+
+    @Test fun reducedMotionHoldsOneFrame() {
+        for (pose in BittoPose.entries) for (ms in listOf(0L, 160L, 320L, 60_000L)) {
+            assertEquals("$pose at $ms", MascotFrame(pose, 0), mascotFrameAt(pose, ms, MascotSetting.LIVELY, reduced = true))
+        }
+    }
+
+    @Test fun anEmptyStatePlaysItsPoseThenRestsOnIt() {
+        val pose = BittoPose.Offline
+        fun at(ms: Long, setting: MascotSetting = MascotSetting.LIVELY) = mascotFrameAt(pose, ms, setting, reduced = false, rest = pose)
+        assertEquals(MascotFrame(pose, 1), at(160))
+        assertEquals(MascotFrame(pose, 0), at(3L * pose.frames * 160))
+        assertEquals(MascotFrame(pose, 0), at(160, MascotSetting.QUIET))
+    }
+
+    @Test fun idleIsAtRest() {
+        for (ms in listOf(0L, 160L, 320L)) assertEquals(idle, mascotFrameAt(BittoPose.Idle, ms, MascotSetting.LIVELY, reduced = false))
+        assertFalse(mascotPlaying(BittoPose.Idle, 0, MascotSetting.LIVELY, reduced = false))
+    }
+
+    @Test fun theTickerStopsOnceSettled() {
+        val end = 3L * BittoPose.Cheering.frames * 160
+        assertTrue(mascotPlaying(BittoPose.Cheering, end - 1, MascotSetting.LIVELY, reduced = false))
+        assertFalse(mascotPlaying(BittoPose.Cheering, end, MascotSetting.LIVELY, reduced = false))
+        assertFalse(mascotPlaying(BittoPose.Cheering, 0, MascotSetting.LIVELY, reduced = true))
+        assertFalse(mascotPlaying(BittoPose.Cheering, 0, MascotSetting.QUIET, reduced = false))
+    }
+
+    @Test fun sameMoodDoesNotReplay() {
+        val clock = MascotCueClock()
+        assertEquals(100L, clock.onCue(BittoPose.Cheering, 100))
+        assertEquals(100L, clock.onCue(BittoPose.Cheering, 900))
+        assertEquals(100L, clock.onCue(BittoPose.Cheering, 5_000))
+        assertEquals(6_000L, clock.onCue(BittoPose.Worried, 6_000))
+        assertEquals(7_000L, clock.onCue(BittoPose.Cheering, 7_000))
+    }
+
+    @Test fun dizzyNeedsSevenFastTaps() {
+        val fast = TapCounter()
+        assertEquals(listOf(false, false, false, false, false, false, true), (0 until 7).map { fast.tap(it * 400L) })
+        assertFalse("it resets after triggering", fast.tap(2_800))
+
+        val six = TapCounter()
+        assertTrue((0 until 6).none { six.tap(it * 400L) })
+
+        val slow = TapCounter()
+        assertTrue((0 until 7).none { slow.tap(it * 3_500L / 6) })
+    }
+
+    @Test fun onlyBubblesSpeak() {
+        assertNull(mascotSpoken(null))
+        assertEquals("Hi", mascotSpoken("Hi"))
+    }
+
+    @Test fun tapPlaysAreShort() {
+        assertEquals(MascotFrame(BittoPose.Surprised, 0), MascotAct.FLASH.frameAt(159, reduced = false))
+        assertNull(MascotAct.FLASH.frameAt(160, reduced = false))
+        val happy = BittoPose.Happy.frames
+        assertEquals(MascotFrame(BittoPose.Happy, 1), MascotAct.PET.frameAt(160, reduced = false))
+        assertNull("one loop", MascotAct.PET.frameAt(happy * 160L, reduced = false))
+        assertEquals(MascotFrame(BittoPose.Confused, 0), MascotAct.DIZZY.frameAt(160, reduced = true))
+        assertNull(MascotAct.DIZZY.frameAt(BittoPose.Confused.frames * 160L, reduced = false))
+    }
+
+    @Test fun timingValuesMatchThePlan() {
+        assertEquals(160L, MASCOT_FRAME_MS)
+        assertEquals(4_000L, MASCOT_BUBBLE_MS)
+        assertEquals(3_000L, TapCounter().window)
+        assertEquals(7, TapCounter().needed)
+    }
+}
