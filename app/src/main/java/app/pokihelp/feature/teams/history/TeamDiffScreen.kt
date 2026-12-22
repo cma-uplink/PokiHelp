@@ -109,7 +109,7 @@ fun TeamDiffContent(state: DiffUi.Ready, score: ScoreChange?, data: GameData?, l
         state.diff.slots.forEach { slot ->
             PixelCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, contentDescription = null) }
+                    data?.speciesById?.get(slot.speciesId)?.let { SpriteSlot(it.spriteId, it.types.first(), Sprites.row, shiny = slot.shiny, contentDescription = null) }
                     Text(breakAfterHyphen(slot.name), Modifier.weight(1f).realName(slot.name), style = MaterialTheme.pokiType.cardTitle)
                 }
                 slot.changes.forEach { ChangeLine(it) }

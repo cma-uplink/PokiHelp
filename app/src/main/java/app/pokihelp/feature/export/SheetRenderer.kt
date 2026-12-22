@@ -59,7 +59,7 @@ private fun spriteArt(store: SpriteStore, set: SpriteSet, id: String): SpriteArt
     val file = runCatching { store.file(set, id) }.getOrNull()?.takeIf { it.isFile } ?: return null
     val src = runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() ?: return null
     val crop = opaqueBounds(src) ?: return null.also { src.recycle() }
-    val pixel = set == SpriteSet.Gen5
+    val pixel = set == SpriteSet.Gen5 || set == SpriteSet.Gen5Shiny
     val k = if (pixel) maxOf(1, SPRITE_UPSCALE_PX / maxOf(crop.width(), crop.height())) else 1
     // createBitmap hands back the source itself when nothing changes, so only spare copies are recycled.
     val cut = Bitmap.createBitmap(src, crop.left, crop.top, crop.width(), crop.height())
@@ -70,9 +70,13 @@ private fun spriteArt(store: SpriteStore, set: SpriteSet, id: String): SpriteArt
 }
 
 /** Offline sprites only (spec 8.8): the saved gen5 file, else the saved HOME file (also when gen5 won't decode), else none. */
-fun loadSheetSprites(store: SpriteStore, ids: List<String>): Map<String, SpriteArt> = ids.distinct().mapNotNull { id ->
-    (spriteArt(store, SpriteSet.Gen5, id) ?: spriteArt(store, SpriteSet.Home, id))?.let { id to it }
+fun loadSheetSprites(store: SpriteStore, ids: List<String>, shinyIds: Set<String> = emptySet()): Map<String, SpriteArt> = ids.distinct().mapNotNull { id ->
+    val (pixel, home) = sheetSpriteSets(id in shinyIds)
+    (spriteArt(store, pixel, id) ?: spriteArt(store, home, id))?.let { id to it }
 }.toMap()
+
+/** A shiny slot reads the shiny folders (gen5 first, then HOME); everyone else the plain ones. */
+internal fun sheetSpriteSets(shiny: Boolean): List<SpriteSet> = if (shiny) listOf(SpriteSet.Gen5Shiny, SpriteSet.HomeShiny) else listOf(SpriteSet.Gen5, SpriteSet.Home)
 
 /** Frees the sprites' memory; they must not be drawn afterwards. */
 fun recycleSprites(sprites: Map<String, SpriteArt>) = sprites.values.forEach { it.bitmap.recycle() }

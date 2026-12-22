@@ -275,7 +275,7 @@ private fun TeamPage(
                 val slot = floor((maxWidth - gap * (TEAM_SIZE - 1)).value / TEAM_SIZE).dp.coerceAtMost(72.dp)
                 // Six reach both edges of the card.
                 Row(Modifier.fillMaxWidth().height(slot), horizontalArrangement = if (members.size >= TEAM_SIZE) Arrangement.SpaceBetween else Arrangement.spacedBy(gap)) {
-                    members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
+                    members.take(TEAM_SIZE).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
                 }
             }
         }

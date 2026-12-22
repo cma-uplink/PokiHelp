@@ -118,7 +118,10 @@ private fun buildDoc(context: Context, store: SpriteStore, data: GameData, input
     val fonts = SheetFonts(context)
     val pages = sheetPages(content, fonts.measure)
     check()
-    val sprites = loadSheetSprites(store, content.members.map { it.spriteId })
+    val sprites = loadSheetSprites(
+        store, content.members.map { it.spriteId },
+        inputs.team.slots.filter { it.shiny }.mapNotNull { s -> s.speciesId?.let(data.speciesById::get)?.spriteId }.toSet(),
+    )
     try {
         check()
         return SheetDoc(inputs, content.teamName, pages, fonts, sprites, renderSheetBitmap(pages[0], fonts, sprites))

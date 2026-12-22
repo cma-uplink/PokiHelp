@@ -17,7 +17,7 @@ import kotlin.math.ceil
 data class CardMember(
     val name: String, val spriteId: String, val type: String,
     val itemId: String?, val itemMegaTypes: List<String>?, val itemName: String,
-    val ability: String, val nature: String, val moves: List<String>,
+    val ability: String, val nature: String, val moves: List<String>, val shiny: Boolean = false,
 )
 
 fun cardMembers(team: Team, data: GameData): List<CardMember> {
@@ -30,7 +30,7 @@ fun cardMembers(team: Team, data: GameData): List<CardMember> {
             itemName = slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item",
             ability = slot.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability",
             nature = "${slot.nature.displayName} Nature",
-            moves = slot.moves.filterNotNull().map { data.movesById[it]?.name ?: it },
+            moves = slot.moves.filterNotNull().map { data.movesById[it]?.name ?: it }, shiny = slot.shiny,
         )
     }
 }

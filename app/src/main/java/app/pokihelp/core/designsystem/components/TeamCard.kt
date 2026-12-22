@@ -35,7 +35,7 @@ import kotlin.math.floor
 import app.pokihelp.core.designsystem.Feedback
 import app.pokihelp.core.designsystem.rememberFeedback
 
-data class TeamMember(val spriteId: String?, val primaryType: String, val name: String)
+data class TeamMember(val spriteId: String?, val primaryType: String, val name: String, val shiny: Boolean = false)
 
 /** Card with the team name (Inter 600 15), score (Departure Mono 18) and six sprite slots. */
 @Composable
@@ -74,7 +74,7 @@ fun TeamCard(
             // Square slots: whole dp, at most 48, so six always fit (card interior is about 300dp on a 360dp phone).
             val slot = floor((maxWidth.value - 5 * 6) / 6).dp.coerceAtMost(48.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                members.take(6).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, contentDescription = null) }
+                members.take(6).forEach { SpriteSlot(it.spriteId, it.primaryType, slot, shiny = it.shiny, contentDescription = null) }
             }
         }
     }
