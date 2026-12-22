@@ -96,6 +96,9 @@ class ReplayViewModel(
     val messages: Flow<ReplayMessage> = _messages.receiveAsFlow()
     private var job: Job? = null
     private var refineJob: Job? = null
+    // The side and team last asked for: a pick still being worked out is not in state yet, and must not be lost.
+    private var wantSide: Int? = null
+    private var wantTeam: Team? = null
     private var lastId: String? = null
     private var json: String? = null
     private var saving = false
@@ -117,7 +120,9 @@ class ReplayViewModel(
                     val name = showdownName()
                     val parsed = withContext(work) { parseReplay(f.text, data) }?.takeIf { it.id == replayBareId(id) }
                     json = f.text
-                    ready(parsed?.players?.let { sideOf(name, it) }, null)?.also { sets = parsed } ?: ReplayState.Problem(NOT_FOUND)
+                    val side = parsed?.players?.let { sideOf(name, it) }
+                    wantSide = side; wantTeam = null
+                    ready(side, null)?.also { sets = parsed } ?: ReplayState.Problem(NOT_FOUND)
                 }
             }
             // After the review shows: the refined read may replace this job, so nothing runs after it.
@@ -131,17 +136,18 @@ class ReplayViewModel(
         refineJob = viewModelScope.launch {
             try { loadSets(doubles, ids) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
             val s = state.value as? ReplayState.Ready ?: return@launch
-            if (withContext(work) { usage(doubles) } != s.usage) redo(s.review.mySide, s.team)
+            if (withContext(work) { usage(doubles) } != s.usage) redo(wantSide, wantTeam)
         }
     }
 
     fun retry() { lastId?.let { read("replay.pokemonshowdown.com/$it") } }
 
-    fun pickSide(side: Int?) = redo(side, (state.value as? ReplayState.Ready)?.team)
-    fun linkTeam(team: Team?) = redo((state.value as? ReplayState.Ready)?.review?.mySide, team)
+    fun pickSide(side: Int?) = redo(side, wantTeam)
+    fun linkTeam(team: Team?) = redo(wantSide, team)
 
     private fun redo(side: Int?, team: Team?) {
         if (state.value !is ReplayState.Ready) return
+        wantSide = side; wantTeam = team
         job?.cancel()
         job = viewModelScope.launch { ready(side, team)?.let { _state.value = it } }
     }

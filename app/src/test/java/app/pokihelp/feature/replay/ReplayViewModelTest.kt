@@ -201,6 +201,30 @@ class ReplayViewModelTest {
         assertEquals(6, refined.sets.size)
     }
 
+    /** Re-review N2: live sets landing while a side pick is still being worked out keep the pick, not the side shown before it. */
+    @Test fun theRefineKeepsASidePickStillInProgress() {
+        val work = kotlinx.coroutines.test.StandardTestDispatcher(dispatcher.scheduler)
+        val smogon = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon")
+        val live = app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, app.pokihelp.core.data.meta.BATTLE_DATA_NAME, "2026-12-22", app.pokihelp.core.data.meta.BATTLE_DATA_SITE)
+        var current = smogon
+        val gate = CompletableDeferred<Unit>()
+        val v = ReplayViewModel(RealData.data, { PasteFetch.Text(json) }, { _ -> current }, { "alice" }, { true }, { "new-id" }, work, loadSets = { _, _ -> gate.await() })
+        v.read(link)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, (v.state.value as ReplayState.Ready).review.mySide)
+        current = live
+        gate.complete(Unit) // the sets land: the refine's read of the usage waits its turn on the work dispatcher
+        v.pickSide(1) // picked meanwhile: still being worked out, so state shows side 0 when the refine looks
+        dispatcher.scheduler.advanceUntilIdle()
+        val s = v.state.value as ReplayState.Ready
+        assertEquals(1, s.review.mySide)
+        assertEquals(live, s.usage)
+        v.pickSide(0)
+        v.linkTeam(null) // a link right after a pick keeps that pick
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, (v.state.value as ReplayState.Ready).review.mySide)
+    }
+
     @Test fun aFailedSetLoadKeepsTheReview() {
         val v = ReplayViewModel(
             RealData.data, { PasteFetch.Text(json) }, { _ -> app.pokihelp.core.data.meta.BestUsage(ProFixtures.usage, "Smogon") }, { "alice" }, { true }, { "new-id" }, dispatcher,

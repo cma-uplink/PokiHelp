@@ -318,7 +318,7 @@ class LiveEverywhereTest {
                 "sheet" to sheetContent(Team("t", "Mine", listOf(TeamSlot("garchomp"))), data, true, best, MassCalcs.create(), false, true, "", "").cheat?.source,
                 "source line" to bestSourceText(best),
             )
-            assertEquals("Showdown ladder, Nov 2026", surfaces["calc"])
+            assertEquals("Smogon, Nov 2026", surfaces["calc"])
             assertEquals("Smogon", surfaces["counter"])
             for (k in listOf("sheet", "source line")) assertTrue(k, surfaces[k]!!.startsWith("Smogon · "))
             assertEquals(listOf("pelipper", "garchomp"), itemUsers(best.format!!, "lifeorb", data).map { it.species.id })
