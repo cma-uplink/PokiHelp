@@ -72,13 +72,49 @@ class EditNotRebuildTest {
         assertTrue(a.changes.any { it.replaceIndex == 1 })
     }
 
-    @Test fun usageAndSwapGainAgreeOnUsage() { // M-4: the place replaceIndices picks and the gain shown read the same usage
-        val b = usageBrain(); val slot = reviewTeam1[4]; val needs = b.builds.needs(b.membersOf(reviewTeam1.filterIndexed { i, _ -> i != 4 }))
+    @Test fun usageAndSwapGainAgreeOnUsage() { // M-4: valueOnSlot (which place goes) and swapGain (the gain shown) add the same usage points
+        val b = usageBrain(); val f = brain(); val slot = reviewTeam1[4]
+        val needs = b.builds.needs(b.membersOf(reviewTeam1.filterIndexed { i, _ -> i != 4 }))
         val u = b.context.usageFor("pelipper")!!
-        val move = u.moves.first { it.first.id !in slot.moves }.first
-        val withUsage = b.builds.swapGain(slot, move, 3, needs)
-        val fixed = brain().builds.swapGain(slot, move, 3, needs)
-        assertTrue("$withUsage vs $fixed", withUsage != fixed)
+        fun share(id: String) = u.moves.firstOrNull { it.first.id == id }?.second ?: 0.0
+        val incoming = u.moves.first { it.first.id !in slot.moves && it.first.category != "Status" }.first
+        val old = data.movesById.getValue(slot.moves[3]!!)
+        assertTrue(share(incoming.id) > 0 && share(old.id) > 0)
+        assertEquals(USAGE_WEIGHT * (share(incoming.id) - share(old.id)), b.builds.swapGain(slot, incoming, 3, needs) - f.builds.swapGain(slot, incoming, 3, needs), 1e-6)
+        assertEquals(USAGE_WEIGHT * share(old.id), b.builds.valueOnSlot(slot, old, needs) - f.builds.valueOnSlot(slot, old, needs), 1e-6)
+    }
+
+    @Test fun optionsWithTheCapMatchOptionsWithout() { // the pool cut never drops one of the shown 3 (a same-type upgrade, a setup move)
+        for (b in listOf(brain(), usageBrain())) reviewTeam1.indices.forEach { i ->
+            val needs = b.builds.needs(b.membersOf(reviewTeam1.filterIndexed { j, _ -> j != i }))
+            fun top(pool: Int) = b.builds.placeOptions(reviewTeam1[i], needs, pool).map { p -> p.options.map { it.moveId } }
+            assertEquals("slot $i", top(Int.MAX_VALUE), top(OPTION_POOL))
+        }
+    }
+
+    @Test fun aSwapShowsItsGainAndAPopularDropNamesItsShare() { // the plan's gain and popular-move tests, on a set that must swap (they can pass empty)
+        val b = usageBrain()
+        val team = six(mon("talonflame", "bravebird", "tailwind", "protect", "willowisp"), mon("hatterene", "trickroom", "dazzlinggleam", "psychic", "protect"))
+        val c = b.buildFor(team, 0).changes.single { it.replaceIndex == 1 }
+        val share = b.context.usageFor("talonflame")!!.moves.single { it.first.id == "tailwind" }.second
+        assertTrue(share >= POPULAR_SHARE)
+        assertTrue("${c.gain}", c.gain!! >= 2 * SWAP_MIN_GAIN)
+        assertTrue(c.reasons.map { it.text }.toString(), c.reasons.any { Regex("""^\+\d+: .+""").matches(it.text) })
+        assertTrue(c.reasons.any { it.text == "Tailwind is on ${Math.round(share * 100)}% of sets" })
+    }
+
+    @Test fun aFillOverADeadMoveSaysWhy() {
+        val c = brain().buildFor(six(mon("garchomp", "earthquake", "nosuchmove", "protect", "dragonclaw")), 0).changes.single { it.replaceIndex == 1 }
+        assertEquals("Replaces nosuchmove: not a move in the game data", c.reasons.first().text)
+        assertEquals(null, c.gain)
+        val knockOff = usageBrain().buildFor(reviewTeam1, 0).changes.single { it.replaceIndex == 2 } // Incineroar can't learn Knock Off here
+        assertEquals("Replaces Knock Off: Incineroar can't learn it", knockOff.reasons.first().text)
+    }
+
+    @Test fun adviceNamesTheUsageItRead() { // the card's footer source while the popular set loads
+        assertEquals(usageBrain().context.usageFor("incineroar")!!.source, usageBrain().buildFor(reviewTeam1, 0).usage?.source)
+        assertEquals(null, usageBrain().rebuildFor(reviewTeam1, 0).usage) // the fixed scorer reads none
+        assertEquals(null, brain().buildFor(reviewTeam1, 0).usage)
     }
 
     @Test fun usageTipsForAFullTeamStayFast() { // M-5: a usage brain on the review team, every slot, within buildFor's 60 ms (BrainPropertyTest)

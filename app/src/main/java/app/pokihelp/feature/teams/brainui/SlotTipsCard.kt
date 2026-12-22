@@ -216,7 +216,7 @@ private fun PlaceOptionsRow(p: PlaceOptions, data: GameData, species: Species, s
     val t = MaterialTheme.pokiType
     var open by rememberSaveable(index, p.place) { mutableStateOf(false) }
     val current = p.current?.let { data.movesById[it]?.name ?: it } ?: "Empty place"
-    val label = if (open) "Hide options" else "Show ${p.options.size} options"
+    val label = if (open) "Hide options" else if (p.options.size == 1) "Show 1 option" else "Show ${p.options.size} options"
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .semantics(mergeDescendants = true) { stateDescription = if (open) "Expanded" else "Collapsed" }
@@ -255,7 +255,8 @@ private fun OptionRow(o: MoveSuggestion, place: Int, data: GameData, species: Sp
 private fun TipsFooter(advice: BuildAdvice, popular: PopularSet?, tournament: TournamentSets?, vm: EditorBrainViewModel) {
     val t = MaterialTheme.pokiType
     val threats by remember(vm) { vm.threats() }.collectAsStateWithLifecycle(null)
-    val usage = popular?.usage
+    // The advice's own usage until the popular set loads (or if it fails): usage numbers in the tips never show without their source.
+    val usage = popular?.usage ?: advice.usage
     val rows = tipsSourceRows(advice.sources, usage, tournament, threats?.isSample == true)
     val credit = threats?.liveUpdated?.let { sourceLabel(live = true, updated = dateText(it)) } ?: usage?.takeIf { it.live }?.source
     if (rows.isEmpty() && credit == null) return

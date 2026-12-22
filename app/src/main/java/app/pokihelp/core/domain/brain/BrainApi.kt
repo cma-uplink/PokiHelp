@@ -135,6 +135,7 @@ data class BuildAdvice(
     val sources: List<String> = emptyList(), // where the numbers behind the advice come from, e.g. "Threats: Smogon · Reg M-C · Nov 2026"
     val options: List<PlaceOptions> = emptyList(), // top 3 per move place 0..3
     val fullProposal: Boolean = false, // the set had at most 1 move: the whole proposal went in around the kept places
+    val usage: SlotUsage? = null, // the usage the advice read (null on the fixed scorer): the footer names it even before the popular set loads
 )
 
 enum class CheckKind(val label: String) {

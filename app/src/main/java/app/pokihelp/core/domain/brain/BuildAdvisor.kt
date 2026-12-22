@@ -12,6 +12,7 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.withSp
@@ -652,10 +653,13 @@ class BuildAdvisor(
     /** The move in [place] when it is a real one; null for an open place ([isOpenPlace]). */
     private fun placedMove(slot: TeamSlot, place: Int): Move? = if (isOpenPlace(slot, place)) null else data.movesById[slot.moves[place]]
 
-    /** Scores a move (explained or not) for [place] of [slot], against the slot's other real moves; null without a battle form. */
-    internal fun placeScorer(slot: TeamSlot, place: Int, needs: TeamNeeds): ((Move, Boolean) -> Pick)? {
+    /**
+     * Scores a move (explained or not) for [place] of [slot], against the slot's other real moves; null without a battle form.
+     * [context] false scores it alone (as [valueOnSlot] does), with the slot's usage and Trick Room reading all the same.
+     */
+    internal fun placeScorer(slot: TeamSlot, place: Int, needs: TeamNeeds, context: Boolean = true): ((Move, Boolean) -> Pick)? {
         val form = battleSpecies(data, slot) ?: return null
-        val ctx = slot.moves.indices.filter { it != place }.mapNotNull { placedMove(slot, it) }.map { Pick(it, 0.0, emptyList()) }
+        val ctx = if (!context) emptyList() else slot.moves.indices.filter { it != place }.mapNotNull { placedMove(slot, it) }.map { Pick(it, 0.0, emptyList()) }
         val ability = battleAbility(slot, form)
         val usage = usageOf(slot)
         val trTeam = slotTrTeam(slot, form, needs, usage)
@@ -667,17 +671,22 @@ class BuildAdvisor(
     /**
      * The [PLACE_OPTIONS] best moves for each place 0..3 of [slot], by [swapGain]: never a move already on the slot. Each has its
      * gain (it may be negative), its reasons and its score parts. The pool is scored unexplained; only the shown ones explain.
-     * Only the [OPTION_POOL] best moves next to the whole set are scored per place, so options cost less than a second proposal.
+     * Only the [pool] best moves are scored per place, so options cost less than a second proposal. The pool ranks each move alone,
+     * never against the set: next to the set a same-type upgrade (High Horsepower for Earthquake's place) loses 35 for the very
+     * move it would replace. A status move also counts its value next to the whole set, since setup needs the set's attacks.
      */
-    fun placeOptions(slot: TeamSlot, needs: TeamNeeds): List<PlaceOptions> {
+    fun placeOptions(slot: TeamSlot, needs: TeamNeeds, pool: Int = OPTION_POOL): List<PlaceOptions> {
         val species = data.speciesById[slot.speciesId] ?: return emptyList()
+        val alone = placeScorer(slot, -1, needs, context = false) ?: return emptyList()
         val whole = placeScorer(slot, -1, needs) ?: return emptyList()
-        val pool = learnable(species).filter { it.id !in slot.moves }.map { it to whole(it, false).value }
-            .sortedWith(compareBy({ -it.second }, { it.first.id })).take(OPTION_POOL).map { it.first }
+        fun rank(m: Move) = if (m.category == "Status") maxOf(alone(m, false).value, whole(m, false).value) else alone(m, false).value
+        val candidates = learnable(species).filter { it.id !in slot.moves }
+        val shortlist = if (candidates.size <= pool) candidates
+        else candidates.map { it to rank(it) }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(pool).map { it.first }
         return (0 until MOVES_PER_SLOT).map { place ->
             val u = placeScorer(slot, place, needs) ?: return emptyList()
             val old = placedMove(slot, place)?.let { u(it, false).value } ?: 0.0
-            val top = pool.map { it to u(it, false).value }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(PLACE_OPTIONS)
+            val top = shortlist.map { it to u(it, false).value }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(PLACE_OPTIONS)
             PlaceOptions(place, slot.moves.getOrNull(place), top.map { (m, _) ->
                 val p = u(m, true)
                 MoveSuggestion(m.id, p.value, p.reasons, place, p.value - old, p.parts)
@@ -716,8 +725,13 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, kee
         if (id in work) continue
         val place = builds.replaceIndices(s.copy(moves = work), listOf(id), ids, needs, locked = keep)[id] ?: continue
         if (full || builds.isOpenPlace(s.copy(moves = work), place)) {
+            // A fill over an old import's dead move says why that move goes.
+            val dead = work[place]?.takeIf { builds.isOpenPlace(s.copy(moves = work), place) }?.let { old ->
+                val why = if (old in data.movesById) "${displayName(data, s.speciesId)} can't learn it" else "not a move in the game data"
+                Reason("move:$id", "Replaces ${data.movesById[old]?.name ?: old}: $why", 0.0, Tone.INFO)
+            }
             work[place] = id
-            placed[id] = MoveSuggestion(id, pick.value, pick.reasons, place, parts = pick.parts)
+            placed[id] = MoveSuggestion(id, pick.value, listOfNotNull(dead) + pick.reasons, place, parts = pick.parts)
         } else swaps += pick
     }
     val shares = builds.usageOf(s)?.moves?.associate { it.first.id to it.second }.orEmpty()
@@ -796,7 +810,7 @@ private fun DefaultTeamBrain.finishBuild(
         sp = final.slot.sp, spReasons = final.spReasons,
         speedTarget = final.speedTarget, items = itemsFor(finalSlots, index),
         sources = listOf("Threats: ${threatSource.line}"),
-        options = options, fullProposal = full,
+        options = options, fullProposal = full, usage = advisor.usageOf(s),
     )
 }
 
@@ -815,7 +829,7 @@ const val SWAP_MIN_GAIN = 10.0
 const val MAX_SWAPS = 2
 /** Options shown per move place (spec B 14). */
 const val PLACE_OPTIONS = 3
-/** Moves scored per place for the options: the 30 best next to the whole set (Task 10's speed limit); the shown 3 are picked from them. */
+/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit); the shown 3 are picked from them. */
 const val OPTION_POOL = 30
 /**
  * A move on every set gains 120 (started at 40). Under about 105, Farigiraf's real set loses Helping Hand (62% of sets, table
