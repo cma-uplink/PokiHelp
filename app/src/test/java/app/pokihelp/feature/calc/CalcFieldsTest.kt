@@ -35,4 +35,12 @@ class CalcFieldsTest {
         assertTrue(sideTileStacked(163f, 40f, 69f, 80f))
         assertTrue(sideTileStacked(138f, 32f, 69f, 55f))
     }
+
+    // Item swap rows: 360 dp at 1.3x leaves about 272 dp; "Choice Band" ~100, a range ~110, "Guaranteed 3HKO" ~122.
+    @Test fun itemSwapVerdictMovesUnderTheRangeWhenTheRowIsFull() {
+        assertTrue(swapRowStacked(272f, 100f, 110f, 122f))
+        assertFalse(swapRowStacked(347f, 85f, 85f, 100f))
+        assertFalse(swapRowStacked(300f, 100f, 84f, 100f))
+        assertTrue(swapRowStacked(300f, 100f, 85f, 100f))
+    }
 }

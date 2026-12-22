@@ -2,6 +2,7 @@ package app.pokihelp.feature.calc
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -70,6 +72,10 @@ internal fun PickedRowFrame(selected: Boolean, onClick: () -> Unit, modifier: Mo
 internal fun itemSwapsCaption(side: CalcSide, attacker: String, move: String): String? =
     if (side == CalcSide.DEFENDER) "For $attacker's $move" else null
 
+/** The verdict moves under the range when the longest name, the range and the verdict can't share one [rowDp] line. */
+internal fun swapRowStacked(rowDp: Float, nameDp: Float, rangeDp: Float, verdictDp: Float, gapDp: Float = 8f): Boolean =
+    nameDp + gapDp + rangeDp + gapDp + verdictDp > rowDp
+
 /** The attacker's item swaps as a table: name, damage range, verdict. Nothing for a Mega (it holds its stone). */
 @Composable
 internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption: String?, onSelect: (String?) -> Unit, modifier: Modifier = Modifier) {
@@ -82,19 +88,39 @@ internal fun ItemSwapTable(options: List<ItemOption>, selected: String?, caption
             caption?.let {
                 Text(it, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant)
             }
-            options.forEach { o ->
-                val on = o.id == selected
-                PickedRowFrame(on, { onSelect(o.id) }) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(o.name, Modifier.weight(1f), style = MaterialTheme.pokiType.body, fontWeight = if (on) FontWeight.SemiBold else null)
-                        Text(
-                            formatRange(o.minPercent, o.maxPercent), style = MaterialTheme.pokiType.numberDense.copy(letterSpacing = (-0.02).em), softWrap = false,
-                        )
-                        // A least width that grows with the text size, so the verdicts line up and wrap only when text is large.
-                        Text(
-                            o.verdict, Modifier.widthIn(min = (100 * fontScale).dp),
-                            style = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal), color = c.onSurfaceVariant, textAlign = TextAlign.End,
-                        )
+            val nameStyle = MaterialTheme.pokiType.body
+            val rangeStyle = MaterialTheme.pokiType.numberDense.copy(letterSpacing = (-0.02).em)
+            val verdictStyle = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            // A least width that grows with the text size, so the verdicts line up.
+            val verdictMin = 100 * fontScale
+            // Measured, not left to the Row: an unweighted verdict took its full width and squeezed names to a letter a line.
+            BoxWithConstraints {
+                val stacked = swapRowStacked(
+                    maxWidth.value - 16f - 8f,
+                    options.maxOf { measurer.widthDp(it.name, nameStyle.copy(fontWeight = FontWeight.SemiBold), density) },
+                    options.maxOf { measurer.widthDp(formatRange(it.minPercent, it.maxPercent), rangeStyle, density) },
+                    maxOf(verdictMin, options.maxOf { measurer.widthDp(it.verdict, verdictStyle, density) }),
+                )
+                Column {
+                    options.forEach { o ->
+                        val on = o.id == selected
+                        PickedRowFrame(on, { onSelect(o.id) }) {
+                            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FitText(o.name, nameStyle, Modifier.weight(1f), fontWeight = if (on) FontWeight.SemiBold else null)
+                                val range: @Composable () -> Unit = { Text(formatRange(o.minPercent, o.maxPercent), style = rangeStyle, softWrap = false) }
+                                if (stacked) {
+                                    Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.End) {
+                                        range()
+                                        Text(o.verdict, style = verdictStyle, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                                    }
+                                } else {
+                                    range()
+                                    Text(o.verdict, Modifier.widthIn(min = verdictMin.dp), style = verdictStyle, color = c.onSurfaceVariant, textAlign = TextAlign.End)
+                                }
+                            }
+                        }
                     }
                 }
             }
