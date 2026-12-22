@@ -200,4 +200,12 @@ class AdvisorTest {
         assertEquals("On your saved build", a.suggested.first().reasons.first().text)
         assertFalse(b.itemsFor(six(build), 0).suggested.first().reasons.first().text == "On your saved build")
     }
+
+    @Test fun duelsCountAbilities() {
+        val chomp = memberFacts(data, mon("garchomp", "earthquake", nature = Nature.ADAMANT, sp = Stats(2, 32, 0, 0, 0, 32)))!!
+        val rotom = memberFacts(data, mon("rotomwash", "hydropump"))!! // Levitate
+        assertNull(bestDuelHit(data, chomp, rotom, doubles = false))
+        assertEquals("levitate", rotom.defender.ability)
+        assertEquals("megalauncher", memberFacts(data, mon("clawitzer", "waterpulse"))!!.attacker.ability)
+    }
 }
