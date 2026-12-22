@@ -264,19 +264,6 @@ private fun CategoryDisc(category: String) {
 }
 
 @Composable
-private fun CategoryChip(category: String) {
-    Surface(shape = MaterialTheme.shapes.extraSmall, color = categoryColor(category), contentColor = MoveCategoryColors.OnTile) {
-        Row(
-            Modifier.heightIn(min = 28.dp).padding(horizontal = Spacing.md),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            PixelIcon(categoryIcon(category), null, tint = MoveCategoryColors.OnTile)
-            Text(category, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
 private fun HiddenChip(text: String) {
     Surface(
         shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -343,16 +330,6 @@ private fun Description(desc: String) {
 }
 
 @Composable
-private fun Fact(label: String, value: String, modifier: Modifier, isNumber: Boolean = false) {
-    Surface(modifier, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(12.dp).semantics(mergeDescendants = true) {}) {
-            Text(label, style = MaterialTheme.typography.labelMedium.forLabel(label), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = if (isNumber) MaterialTheme.typography.titleMedium.merge(NumberStyle) else MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
 private fun CountHeading(label: String, count: Int) {
     Row(
         Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) { heading() },
@@ -383,37 +360,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
 internal fun MoveSheet(move: Move, data: GameData, species: Species, onDismiss: () -> Unit) {
     val learners = remember(move.id, data) { moveLearners(data, move.id) }
     val notes = remember(move.id, species.id, data) { listOfNotNull(spreadNote(move.target), calcSupportNote(data, species, move)) }
-    PixelBottomSheet(onDismiss) { MoveSheetBody(move, notes, learners) }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun MoveSheetBody(move: Move, notes: List<String>, learners: List<Species>) {
-    LazyColumn(
-        Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item { SheetKicker("MOVE") }
-        item { Text(move.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall) }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TypeChip(move.type); CategoryChip(move.category) } }
-        item {
-            FlowRow(
-                Modifier.fillMaxWidth(), maxItemsInEachRow = 3,
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(
-                    "Power" to powerText(move), "Accuracy" to accuracyText(move), "PP" to "${move.pp}",
-                    "Priority" to priorityText(move.priority),
-                ).forEach { (k, v) -> Fact(k, v, Modifier.weight(1f), isNumber = true) }
-                Fact("Target", targetLabel(move.target), Modifier.weight(1f))
-            }
-        }
-        item { Description(move.desc) }
-        items(notes) { InfoCallout(it) }
-        item { CountHeading("Learned by ·", learners.size) }
-        items(learners, key = { it.id }) { SpeciesLine(it, null) }
-    }
+    PixelBottomSheet(onDismiss) { MoveSheetContent(move, learners, onOpen = null, notes = notes, onClose = onDismiss) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -455,20 +402,15 @@ private val previewActions = object : DetailActions {}
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun MovesUpcomingDark() =
     PokiHelpTheme(darkTheme = true) { Surface { LazyColumn { movesTab(previewDetailState(DetailTab.MOVES, "zeraoramega"), previewActions, PREVIEW_COLS) {} } } }
 @Preview(showBackground = true) @Composable private fun AbilitiesLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
+    Surface { previewDetailState(DetailTab.STATS).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 @Preview(showBackground = true, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitiesDark() = PokiHelpTheme(darkTheme = true) {
-    Surface { previewDetailState(DetailTab.ABILITIES).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
+    Surface { previewDetailState(DetailTab.STATS).let { AbilitiesTab(it.abilities, it.megaNotes) {} } }
 }
 
-private val previewEq get() = previewDetailData.movesById.getValue("earthquake")
 private val previewRoughSkin get() = previewDetailData.abilitiesById.getValue("roughskin").desc
 private val previewChomp get() = previewDetailData.speciesById.getValue("garchomp")
 
-@Preview(showBackground = true, heightDp = 800) @Composable private fun MoveSheetLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
-@Preview(showBackground = true, heightDp = 800, backgroundColor = 0xFF1B1B1F) @Composable private fun MoveSheetDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { MoveSheetBody(previewEq, listOfNotNull(spreadNote("allAdjacent")), listOf(previewChomp)) } }
 @Preview(showBackground = true, heightDp = 600) @Composable private fun AbilitySheetLight() =
     PokiHelpTheme(darkTheme = false) { Surface { AbilitySheetBody("Rough Skin", previewRoughSkin, "Garchomp", listOf(previewChomp to AbilitySlot.HIDDEN)) } }
 @Preview(showBackground = true, heightDp = 600, backgroundColor = 0xFF1B1B1F) @Composable private fun AbilitySheetDark() =
