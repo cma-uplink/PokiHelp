@@ -4,6 +4,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.multiplier
+import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.inWords
 import app.pokihelp.feature.teams.slotWithSpecies
 import app.pokihelp.feature.teams.teamRoster
@@ -119,6 +120,14 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     }
 
     override fun buildFor(slots: List<TeamSlot>, slot: Int, keep: Set<Int>): BuildAdvice = adviseBuild(slots, slot, keep)
+
+    override fun popularFor(slots: List<TeamSlot>, slot: Int): PopularSet? {
+        val s = slots.getOrNull(slot) ?: return null
+        val species = s.speciesId?.let(data.speciesById::get) ?: return null
+        val form = battleSpecies(data, s) ?: return null
+        val usage = context.usageFor(form.id) ?: context.usageFor(species.id) ?: return null
+        return popularSet(s, form, usage, data, doubles, threats.map { it.types }, ::mult)
+    }
 
     override fun weakness(slots: List<TeamSlot>, type: String, checkCancel: () -> Unit): WeaknessDetail =
         WeaknessAdvisor(this).detail(slots, type, checkCancel)

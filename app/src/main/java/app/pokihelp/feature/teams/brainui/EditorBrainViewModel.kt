@@ -13,6 +13,7 @@ import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.BuildAdvice
 import app.pokihelp.core.domain.brain.GapFill
 import app.pokihelp.core.domain.brain.ItemAdvice
+import app.pokihelp.core.domain.brain.PopularSet
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.feature.teams.TeamEditorUiState
@@ -73,6 +74,9 @@ class EditorBrainViewModel(
     fun threats(): Flow<BrainThreats> = inputs.map { (brain, _) -> brain.context.threatSource() }.distinctUntilChanged()
 
     fun items(index: Int): Flow<Load<ItemAdvice>> = results { b, s -> b.itemsFor(s, index) }
+
+    /** What players run on slot [index]'s Pokémon, next to its set; null with no usage for it. */
+    fun popular(index: Int): Flow<Load<PopularSet?>> = results { b, s -> b.popularFor(s, index) }
 
     fun gaps(): Flow<Load<GapFill>> = results { b, s -> b.fillGaps(s) { ensureActive() } }
 
