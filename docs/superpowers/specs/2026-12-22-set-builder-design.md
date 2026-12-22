@@ -55,6 +55,13 @@ Plus tests for the owner's two examples.
   - The credit stays verbatim: `Battle data provided by Pokémon Champions Battle Data`, linked to `https://championsbattledata.com/`.
   - Limitless and "Sample" labels stay where true.
 - **Owner Q1 = (a): per-card source.** Each Pokémon's tips card uses live Battle Data for that species when it has any, else the Smogon row for that species. One card stays one source, named with its date ("Battle Data · Doubles · updated 22 Dec 2026" / "Smogon · Reg M-C · Nov 2026"). `mostUsedFor` already works this way per slot. Team-wide lists (threats, top 12) keep the whole-list rule.
+- **Owner decision (builder check): the Team page downloads live sets when a Pokémon's sheet opens.**
+  - Opening a member's sheet calls `MetaRepository.loadLiveSetsOf(doubles, [battle form id, base id])` for that one species, the same way Counter and Replay do.
+  - At most once per species per day (the repository's own cache and back-off). Only while the sheet is open.
+  - Offline or failed: the card falls back per Q1, silently.
+  - This intentionally changes the "Team page stays passive" rule. `LiveEverywhereTest.passiveSurfacesDoNotFetch` is updated on purpose, in the one task that adds the fetch: the sheet becomes a named on-open fetcher, and the rest of the Team page stays passive. Name it in that commit body.
+  - `mostUsedFor` becomes truly per species: live when that species has live sets, whatever the rest of the top 12 holds.
+  - A species absent from the live ranking has no live sets to fetch. It uses Smogon, else the card says "No usage data for this Pokémon yet" and the tips use the fixed scorer.
 - **Tournament sets** (Limitless) are always their own list, labelled with event count and dates.
 - **Legal:** the fan-app disclaimer stays word for word. Sprites come from the existing source only; no redrawn sprites.
 - **Branch:** work happens on branch `redesign` (this track's branches come off it). No push, merge to main, tag, release or version change.
@@ -164,6 +171,11 @@ The owner chose all items, which is approach 2.
   - partner effects: Telepathy, Armor Tail, Friend Guard.
 - **`MoveKinds`** (new): tags for protect, speed control (Trick Room, Tailwind, Icy Wind…), redirect, Fake Out, Helping Hand, stat drop, status, field/terrain setter, pivot and priority. They come from data where flags allow, and from a short list otherwise. They replace the scattered lists in `BrainTables`.
 - **`SlotUsage`** (new): the usage view for one species in one format, picked per Q1. It holds moves, abilities, items, natures and spreads with %, plus the source and date. It is built from the code behind `mostUsedFor`, so the chips and the tips use one function.
+- **Shared interface signatures.** All plans use exactly these. Owners: plan 1 creates `AbilityEffects` and `MoveKinds`; plan 2 creates `SlotUsage` and `SlotRole`.
+  - `object AbilityEffects { fun powerMultiplier(abilityId: String?, move: Move, user: Species): Double; fun boostLabel(abilityId: String?, move: Move): String? /* "Mega Launcher ×1.5" or null */; fun typeAfterAbility(abilityId: String?, move: Move): String; fun partnerImmuneTo(abilityId: String?, moveType: String): Boolean }` in `core/domain/brain/AbilityEffects.kt`.
+  - `enum class MoveKind { PROTECT, SPEED_CONTROL, TRICK_ROOM, TAILWIND, REDIRECT, FAKE_OUT, HELPING_HAND, STAT_DROP, STATUS, TERRAIN, WEATHER, PIVOT, PRIORITY, SETUP, RECOVERY, IMPRISON }` and `object MoveKinds { fun of(move: Move): Set<MoveKind>; fun isRoleMove(move: Move, doubles: Boolean): Boolean }` in `core/domain/brain/MoveKinds.kt`.
+  - `data class SlotUsage(val moves: List<Pair<Move, Double>>, val abilities: List<Pair<Ability, Double>>, val items: List<Pair<Item, Double>>, val natures: List<Pair<Nature, Double>>, val spreads: List<Pair<Nature, Stats>>, val live: Boolean, val source: String /* full label with date */, val pairingGuessed: Boolean)` in `core/domain/brain/SlotUsage.kt`. It is passed to the brain through `BrainContext` as `usageFor: (speciesId: String) -> SlotUsage?`, with null meaning no usage.
+  - `enum class SlotRole { TRICK_ROOM_SETTER, TAILWIND_SETTER, FAKE_OUT, REDIRECT, SUPPORT, SETUP, PHYSICAL, SPECIAL, MIXED }`, with `fun roleOf(slot moves, species, usage: SlotUsage?, doubles: Boolean): Set<SlotRole>`, in `core/domain/brain/SlotRole.kt`.
 - **`SlotRole`** (new): the job read from the set and usage. Values: Trick Room setter, Tailwind setter, Fake Out, redirect, Helping Hand support, setup, physical attacker, special attacker, mixed.
 
 ### A. Quick fixes
@@ -269,7 +281,16 @@ All F items use the shared pieces above (`AbilityEffects`, `MoveKinds`, `SlotUsa
 - Mega: Golurk + Golurkite shows Golurk-Mega's sprite, types, ability and stats. "Open calc" carries the Mega and all 4 moves.
 - Shiny survives save, backup and Showdown round-trip.
 - Old saved teams without `shiny` or locks still load.
-- The existing guards stay green and unchanged (`TeamPageLogicTest`, `LiveThreatsTest`, `LiveEverywhereTest`, `NoticesTest`, etc.).
+- The existing guards stay green and unchanged (`TeamPageLogicTest`, `LiveThreatsTest`, `LiveEverywhereTest`, `NoticesTest`, etc.), except `LiveEverywhereTest.passiveSurfacesDoNotFetch`, changed on purpose in plan 2 for the on-open fetch.
+
+## Plans and order
+- **Plan 1, scoring and threats** (A 1–5, C 15–17, plus `AbilityEffects` and `MoveKinds`): `core/domain/brain/*`, `MemberFacts`, `Duel`, `MetaTeamsSource`, and the tips text where labels change.
+- **Plan 2, usage-driven tips** (B 6–14, plus `SlotUsage`, `SlotRole`, the on-open fetch and per-species `mostUsedFor`). It consumes plan 1's interfaces and starts after plan 1's `AbilityEffects`/`MoveKinds` task is merged.
+- **Plan 3, Mega and shiny** (D 18–21, E 22–23): editor view model, sheet header, team cards, calc hand-off, `TeamSlot`, owned, Dex prefs, backup, Showdown text, sprite call sites.
+- **`TeamSlot` owner is plan 3.** It adds `shiny: Boolean = false` and `keep: Set<Int> = emptySet()` (kept move places, 0-3) as the last fields, with persistence, backup and history.
+  - Plan 1's brain API takes `keep: Set<Int>` as a parameter, never reading `TeamSlot` fields that don't exist yet.
+  - Plan 2 wires the Keep toggles and passes `slot.keep`.
+- Plans 1 and 3 run in parallel from the start. At most 3 builders at once.
 
 ## Left to the builder
 - Exact score weights and thresholds: the usage weight, the swap threshold, and the spread penalty size. Pick values that make the tests above pass and that keep today's good picks. Document the values in code comments.
