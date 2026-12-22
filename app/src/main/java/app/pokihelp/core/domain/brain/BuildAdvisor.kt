@@ -107,21 +107,26 @@ class BuildAdvisor(
     }
 
     /**
-     * Ability, nature and SP for exactly [moves] on [slot] (the set the user ends up with, not the raw proposal). A slow
-     * member is a Trick Room member only when someone sets Trick Room: a teammate, or these moves.
+     * Ability, nature and SP for exactly [moves] on [slot] (the set the user ends up with, not the raw proposal), by the slot's
+     * roles ([roleOf]; usage fills a short set). A slow member is a Trick Room member only when someone sets Trick Room: a
+     * teammate, or this slot.
      */
     fun completeBuild(slot: TeamSlot, moves: List<Move>, needs: TeamNeeds): Proposal {
         val species = data.speciesById.getValue(slot.speciesId!!)
         val form = battleSpecies(data, slot)!!
         val (ability, abilityReasons) = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot)
         val attacks = moves.filter { it.isAttack() }
-        val support = attacks.size < 2
-        val trMember = (needs.trSetter || moves.any { it.id == "trickroom" }) && form.baseStats.spe <= SLOW_BASE_SPEED
-        val (nature, natureReasons) = chooseNature(form, moves, attacks, support, trMember, needs)
-        val (sp, spReasons, target) = chooseSp(form, nature, attacks, support, trMember, needs)
+        val usage = usageOf(slot)
+        val roles = roleOf(moves, form, usage, doubles)
+        val trMember = trTeamBy(roles, needs) && form.baseStats.spe <= SLOW_BASE_SPEED
+        val (nature, natureReasons) = chooseNature(form, moves, attacks, roles, trMember, needs, usage)
+        val (sp, spReasons, target) = chooseSp(form, nature, attacks, roles, trMember, needs, usage)
         val built = slot.copy(ability = ability, nature = nature, sp = sp, moves = List(4) { moves.getOrNull(it)?.id })
         return Proposal(built, moves.map { Pick(it, 0.0, emptyList()) }, abilityReasons, natureReasons, spReasons, target)
     }
+
+    /** A team that sets Trick Room: a teammate, or this slot ([roles] read from its moves). Slow teammates alone set nothing. */
+    private fun trTeamBy(roles: Set<SlotRole>, needs: TeamNeeds) = needs.trSetter || SlotRole.TRICK_ROOM_SETTER in roles
 
     /** A team that plays under Trick Room: a teammate sets it, or two or more slow members with this one. */
     private fun trTeam(form: Species, needs: TeamNeeds) = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
@@ -142,8 +147,9 @@ class BuildAdvisor(
         val form = battleSpecies(data, slot)!!
         val kept = slot.moves.mapNotNull { it?.let(data.movesById::get) }
         val needs = needs(others)
-        val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
-        val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept, usage = usageOf(slot)).drop(kept.size).map { it.move.id }
+        val usage = usageOf(slot)
+        val trTeam = trTeamBy(roleOf(kept, form, usage, doubles), needs)
+        val added = pickMoves(form, battleAbility(slot, form), learnable(species), needs, trTeam, kept, usage = usage).drop(kept.size).map { it.move.id }
         val moves = slot.moves.toMutableList()
         places.zip(added).forEach { (i, id) -> moves[i] = id }
         return slot.copy(moves = moves)
@@ -159,7 +165,7 @@ class BuildAdvisor(
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         start.forEach { picks += utility(it, picks, form, ability, needs, trTeam, slower, current = current, usage = usage) }
         repeat(4 - picks.size) {
-            val support = (form.baseStats.atk < 90 && form.baseStats.spa < 90) || picks.any { it.move.id in REDIRECT_MOVES || it.move.id == "trickroom" }
+            val support = roleOf(picks.map { it.move }, form, usage, doubles).any { it in BULKY_ROLES }
             val mustAttack = (if (support) 1 else 2) - picks.count { it.move.isAttack() } >= 4 - picks.size
             val best = moves.asSequence().filter { m -> picks.none { it.move.id == m.id } && (!mustAttack || m.isAttack()) }
                 .map { utility(it, picks, form, ability, needs, trTeam, slower, explain = false, current, usage) }.filter { it.value > 0 }
@@ -402,28 +408,40 @@ class BuildAdvisor(
 
     private fun nature(plus: Stat?, minus: Stat?) = Nature.entries.first { it.plus == plus && it.minus == minus }
 
-    /** Spec 5.6 nature rules; [attacks] excludes Fake Out, [moves] is every pick. */
-    fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Pair<Nature, List<Reason>> {
+    /** The old entry point: [support] reads as the Support role, with no usage. */
+    fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Pair<Nature, List<Reason>> =
+        chooseNature(form, moves, attacks, if (support) setOf(SlotRole.SUPPORT) else emptySet(), trMember, needs, null)
+
+    /**
+     * Nature by role (spec 12); [attacks] excludes Fake Out, [moves] is every pick. In order: the first usage spread that fits,
+     * Trick Room's −Speed natures, bulk for [BULKY_ROLES], then attackers. A Trick Room setter never takes +Speed.
+     */
+    fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Pair<Nature, List<Reason>> {
+        usageSpread(usage, roles, trMember)?.let { (i, spread) -> return spread.first to listOf(spreadReason(usage!!, i)) }
         val b = form.baseStats
         val phys = attacks.count(::usesAtk)
         val spec = attacks.count { it.category == "Special" }
         val mixed = phys >= 2 && spec >= 2
         val physical = if (phys != spec) phys > spec else b.atk >= b.spa
+        val bulky = roles.any { it in BULKY_ROLES }
         fun r(text: String, tone: Tone = Tone.GOOD) = Reason("nature", text, 0.0, tone)
         if (trMember) {
             val n = when {
-                support -> if (b.def <= b.spd) Nature.RELAXED else Nature.SASSY
+                bulky -> if (b.def <= b.spd) Nature.RELAXED else Nature.SASSY
                 physical -> Nature.BRAVE
                 else -> Nature.QUIET
             }
             return n to listOf(r("Trick Room: slower moves first"))
         }
-        if (support) {
-            val plus = if (needs.physicalThreats >= 3) Stat.DEF else Stat.SPD
-            val noPhysical = moves.none { it.category == "Physical" }
-            val n = nature(plus, if (noPhysical) Stat.ATK else Stat.SPA)
-            val why = if (plus == Stat.DEF) "most threats ($threatTag) hit physically" else "takes special hits better"
-            return n to listOf(r("Support: more ${if (plus == Stat.DEF) "Defense" else "Sp. Def"}, $why"))
+        if (bulky) {
+            val plus = bulkStat(form, needs)
+            val n = nature(plus, if (moves.none(::usesAtk)) Stat.ATK else Stat.SPA)
+            val why = when {
+                needs.physicalThreats * 2 > threats.size -> "most threats ($threatTag) hit physically"
+                needs.physicalThreats * 2 < threats.size -> "most threats ($threatTag) hit specially"
+                else -> "its weaker side"
+            }
+            return n to listOf(r("Support: more ${label(plus)}, $why"))
         }
         if (mixed) {
             val n = if (b.atk >= b.spa) Nature.LONELY else Nature.MILD
@@ -443,17 +461,28 @@ class BuildAdvisor(
         }
     }
 
-    /** Spec 5.6 SP: Speed to the fastest reachable threat (0 for Trick Room), 32 in the main attack, the rest to bulk. */
-    fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Triple<Stats, List<Reason>, SpeedTarget?> {
+    /** The old entry point: [support] reads as the Support role, with no usage. */
+    fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Triple<Stats, List<Reason>, SpeedTarget?> =
+        chooseSp(form, nature, attacks, if (support) setOf(SlotRole.SUPPORT) else emptySet(), trMember, needs, null)
+
+    /**
+     * SP by role (spec 12): the usage spread's own SP when [nature] came from it; else Speed only to outspeed a named threat
+     * (0 for Trick Room and its setter), 32 in the main attack unless bulky, the rest to HP and the defences.
+     */
+    fun chooseSp(form: Species, nature: Nature, attacks: List<Move>, roles: Set<SlotRole>, trMember: Boolean, needs: TeamNeeds, usage: SlotUsage?): Triple<Stats, List<Reason>, SpeedTarget?> {
+        usageSpread(usage, roles, trMember)?.takeIf { it.second.first == nature }?.let { (i, spread) -> return Triple(spread.second, listOf(spreadReason(usage!!, i)), null) }
         val per = data.rules.maxSpPerStat
         val total = data.rules.maxSpTotal
         val b = form.baseStats
+        val bulky = roles.any { it in BULKY_ROLES }
         fun speedAt(sp: Int) = statsAt50(b, Stats(0, 0, 0, 0, 0, sp), nature, per).spe
         val reasons = mutableListOf<Reason>()
         var target: SpeedTarget? = null
         var spe = 0
         if (trMember) {
             reasons += Reason("sp:speed", "Trick Room: no Speed SP", 0.0, Tone.GOOD)
+        } else if (SlotRole.TRICK_ROOM_SETTER in roles) {
+            reasons += Reason("sp:speed", "Sets Trick Room: no Speed SP", 0.0, Tone.GOOD)
         } else {
             val faster = threats.filter { it.speed > speedAt(0) }.sortedBy { it.speed }
             val reach = faster.filter { it.speed < speedAt(per) }
@@ -463,20 +492,25 @@ class BuildAdvisor(
                 target = SpeedTarget(t.id, t.speed, speedAt(spe), spe)
                 reasons += Reason("sp:speed", "Speed $spe SP: ${speedAt(spe)} Speed, outspeeds ${t.name} (${t.speed})", 0.0, Tone.GOOD)
             } else {
-                val gain = threats.count { it.speed < speedAt(per) } > threats.count { it.speed < speedAt(0) }
-                spe = if (gain) per else 0
+                // No named Pokémon to reach: Speed SP would buy nothing the tips can name, so they go to bulk.
                 val wall = faster.firstOrNull()
                 reasons += Reason("sp:speed", if (wall != null) "Can't outspeed ${wall.name} even at $per SP: SP go to bulk" else "Already outspeeds every threat ($threatTag): SP go to bulk", 0.0, Tone.INFO)
             }
         }
         var sp = withSp(Stats.ZERO, Stat.SPE, spe, per, total)
-        if (!support) {
+        if (!bulky) {
             val phys = attacks.count(::usesAtk)
             val spec = attacks.count { it.category == "Special" }
             val main = if (phys > spec || phys == spec && b.atk >= b.spa) Stat.ATK else Stat.SPA
             sp = withSp(sp, main, per, per, total)
         }
-        val defStat = if (needs.physicalThreats >= 3 || b.def <= b.spd) Stat.DEF else Stat.SPD
+        // Bulk follows the nature's defence (the threats' side, or Trick Room's lower base defence); attackers keep the old rule.
+        val defStat = when {
+            bulky && (nature.plus == Stat.DEF || nature.plus == Stat.SPD) -> nature.plus
+            bulky -> bulkStat(form, needs)
+            needs.physicalThreats >= 3 || b.def <= b.spd -> Stat.DEF
+            else -> Stat.SPD
+        }
         val other = if (defStat == Stat.DEF) Stat.SPD else Stat.DEF
         for (st in listOf(Stat.HP, defStat, other)) sp = withSp(sp, st, per, per, total)
         // A bulk stat that got less than a full share only took what was left: it is named as such, not as a bulk choice.
@@ -492,10 +526,36 @@ class BuildAdvisor(
     /** Context-free utility of [move] on [slot] among the team behind [needs]: ranks which current move to give up. */
     fun valueOnSlot(slot: TeamSlot, move: Move, needs: TeamNeeds): Double {
         val form = battleSpecies(data, slot) ?: return 0.0
-        val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
+        val usage = usageOf(slot)
+        val trTeam = trTeamBy(roleOf(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage, doubles), needs)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
-        return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usageOf(slot)).value
+        return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usage).value
+    }
+
+    /**
+     * The first usage spread (index, spread) a build can take: never +Speed for a Trick Room setter or member, never −Speed
+     * unless [trMember]. A Trick Room member also skips spreads with Speed SP: they would undo Trick Room.
+     */
+    private fun usageSpread(usage: SlotUsage?, roles: Set<SlotRole>, trMember: Boolean): Pair<Int, Pair<Nature, Stats>>? {
+        val tr = trMember || SlotRole.TRICK_ROOM_SETTER in roles
+        val i = usage?.spreads?.indexOfFirst { (n, sp) -> !(tr && n.plus == Stat.SPE) && (trMember || n.minus != Stat.SPE) && (!trMember || sp.spe == 0) } ?: -1
+        return if (i < 0) null else i to usage!!.spreads[i]
+    }
+
+    /** A usage spread's reason: its share of sets, or for the live ladder's nature + SP pairing, the app's guess. */
+    private fun spreadReason(usage: SlotUsage, i: Int): Reason = when {
+        usage.pairingGuessed -> Reason("guess:spread", "Most common nature with the most common Stat Points (paired by the app)", tone = Tone.INFO)
+        else -> usage.spreadShares.getOrNull(i)?.let { Reason("usage:spread", "Most used spread: ${Math.round(it * 100)}% of sets", 0.0, Tone.GOOD) }
+            ?: Reason("usage:spread", "Most used spread", 0.0, Tone.GOOD)
+    }
+
+    /** The defence bulk raises: Defense when more than half the threats hit physically, Sp. Def when fewer; on a tie the lower base defence. */
+    private fun bulkStat(form: Species, needs: TeamNeeds): Stat = when {
+        needs.physicalThreats * 2 > threats.size -> Stat.DEF
+        needs.physicalThreats * 2 < threats.size -> Stat.SPD
+        form.baseStats.def <= form.baseStats.spd -> Stat.DEF
+        else -> Stat.SPD
     }
 
     /**
@@ -582,6 +642,9 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, kee
         sources = listOf("Threats: ${threatSource.line}"),
     )
 }
+
+/** Roles that build for bulk: HP and a defence, no attack SP. */
+private val BULKY_ROLES = setOf(SlotRole.SUPPORT, SlotRole.TRICK_ROOM_SETTER, SlotRole.TAILWIND_SETTER, SlotRole.REDIRECT)
 
 /**
  * A proposed move replaces a filled place only when it beats the old move by this much, both scored against the slot's

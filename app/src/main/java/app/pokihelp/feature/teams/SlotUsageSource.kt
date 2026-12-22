@@ -47,8 +47,11 @@ fun slotUsageOf(speciesId: String, live: LiveRankings?, usage: UsageFile?, doubl
         liveSpreadPaired(row.mon, data) -> liveSetMon(row.mon, null, data).spreads.mapNotNull { parseSpread(it.spread, data.rules) }
         else -> emptyList()
     }
+    // The same order as mostUsed's spreads: most used first, unreadable ones skipped.
+    val spreadShares = if (row.live) emptyList() else row.mon.spreads.sortedByDescending { it.p }.filter { parseSpread(it.spread, data.rules) != null }.map { it.p }
     return SlotUsage(
         used.moves, used.abilities, used.items, used.natures, spreads, row.live, sourceOf(row), pairingGuessed = row.live && spreads.isNotEmpty(),
+        spreadShares = spreadShares,
     )
 }
 
