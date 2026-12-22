@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.RealData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TeamSlot
@@ -217,4 +218,8 @@ class EditorBrainLogicTest {
         val redirect = listOf(PartScore(Part.REDIRECTION, 0.0, 3.0, listOf(Reason("redirect:none", "No redirection", -3.0, Tone.BAD))))
         assertEquals(null, weakestWhy(TeamScore(70.0, redirect, null, 6)))
     }
+
+    @Test fun gradeLinesNameTheThreatSource() {
+        assertEquals("Graded against Limitless top 8, 2–21 Dec.", gradedAgainst(BrainThreats(emptyList(), "Limitless top 8", "Limitless top 8, 2–21 Dec", false)))
+        assertEquals("Threats, Smogon top 12", brainThreatsLabel(BrainThreats(emptyList(), "Smogon top 12", "Smogon · Reg M-D · Nov 2026", false))) }
 }

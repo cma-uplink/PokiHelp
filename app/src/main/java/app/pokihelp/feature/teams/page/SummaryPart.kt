@@ -1,13 +1,15 @@
 package app.pokihelp.feature.teams.page
 
 import app.pokihelp.core.data.TEAM_SIZE
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.brain.TeamScore
+import app.pokihelp.core.domain.brain.threatSource
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.ThreatLevel
 import kotlinx.coroutines.CancellationException
 
 /** [score]: the grade, null when the brain is unavailable or still on its way ([brainPending]). The three headlines come from the other tabs' parts ([headlines]), so they always agree. */
-data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false)
+data class SummaryPart(val score: TeamScore?, val jobs: List<Job>, val todo: List<Todo>, val brainPending: Boolean = false, val threats: BrainThreats? = null)
 
 fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     val jobs = teamJobs(input.data, input.slots, input.doubles)
@@ -20,7 +22,7 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     } catch (e: Exception) {
         null // the grade is unavailable; what the team brings and what is left still show
     }
-    return SummaryPart(score, jobs, todo, input.brainPending)
+    return SummaryPart(score, jobs, todo, input.brainPending, input.brain?.context?.threatSource())
 }
 
 /** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */

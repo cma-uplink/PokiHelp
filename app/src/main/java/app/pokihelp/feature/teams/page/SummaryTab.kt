@@ -80,6 +80,7 @@ internal fun SummaryTab(
     if (EDITOR_BRAIN_READY) GradeCard(
         part.score, part.todo.size, part.brainPending, bigWeakness(analysis.defense),
         settled = TeamTab.SUMMARY !in analysis.pending && TeamTab.DEFENSE !in analysis.pending && analysis.defense != null,
+        threats = part.threats,
     )
     if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
     TodoCard(part.todo, data, state, actions, nav, onEdit)

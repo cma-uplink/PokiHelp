@@ -6,6 +6,7 @@ import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.brain.BuildAdvice
@@ -87,12 +88,16 @@ fun weakestWhy(score: TeamScore): Reason? {
 }
 
 /** "Graded against 12 tournament teams": what the grade's threats part is judged by. */
+fun gradedAgainst(t: BrainThreats): String = "Graded against ${t.line}."
+
 fun gradedAgainst(sample: Boolean, teams: Int): String = if (sample) "Graded against sample teams." else "Graded against $teams tournament teams."
 
 /** "Meta threats use sample teams": the Sample tag shows only when that part counts. */
 fun usesSampleThreats(score: TeamScore): Boolean = score.parts.any { it.part == Part.THREATS && it.max > 0 }
 
 /** The brain judges threats by tournament teams, the Threats tab by the most used Pokémon: the name keeps the two apart. */
+fun brainThreatsLabel(t: BrainThreats): String = "Threats, ${t.short}"
+
 fun brainThreatsLabel(sample: Boolean): String = if (sample) "Threats, sample teams" else "Threats, tournament teams"
 
 fun partLine(points: Double, max: Double): String = if (max <= 0.0) "${gainText(points)} penalty" else "${pointsText(points)} of ${pointsText(max)}"

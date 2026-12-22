@@ -1,7 +1,10 @@
 package app.pokihelp.feature.teams.brainui
 
 import app.pokihelp.core.domain.displayName
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,7 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.designsystem.components.ChipSize
+import app.pokihelp.core.designsystem.components.DataSourceLine
+import app.pokihelp.core.designsystem.components.GuessTag
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -64,8 +72,14 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
     val slot = state.team.slots[index]
     val species = state.slots[index].species ?: return
     val t = MaterialTheme.pokiType
+    // Every tip is the app's reading of the team, never a fact from a source: one Guess line says so.
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        GuessTag()
+        Text("Tips are the app's reading of this team.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (tips.count == 0) {
         ReasonLine(Reason("fits", "This build already fits its job.", tone = Tone.GOOD))
+        TipsFooter(advice, vm)
         return
     }
     if (tips.moves.isNotEmpty()) {
@@ -111,6 +125,21 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
             ReasonList(advice.spReasons, max = 3)
         }) { Text(spreadText(sp), style = t.numberDense) }
     }
+    TipsFooter(advice, vm)
+}
+
+/** Where the numbers behind the tips come from; Battle Data's verbatim credit and link when its ranks were used. */
+@Composable
+private fun TipsFooter(advice: BuildAdvice, vm: EditorBrainViewModel) {
+    val t = MaterialTheme.pokiType
+    val threats by remember(vm) { vm.threats() }.collectAsStateWithLifecycle(null)
+    val live = threats?.liveUpdated
+    if (advice.sources.isEmpty() && live == null) return
+    PixelDivider()
+    if (live != null) {
+        Text("Threats: ${threats?.short}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        DataSourceLine(sourceLabel(live = true, updated = dateText(live)), null, null, url = BATTLE_DATA_SITE)
+    } else advice.sources.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable

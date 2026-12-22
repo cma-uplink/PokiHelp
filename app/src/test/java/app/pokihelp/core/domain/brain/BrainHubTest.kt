@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.RealData
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.CollectionState
@@ -76,5 +77,21 @@ class BrainHubTest {
         assertTrue(c.doubles)
         assertEquals(emptyList<MetaTeam>(), c.metaTeams)
         assertFalse(c.owned.isNotEmpty())
+    }
+
+    @Test fun threatsFollowTheFormat() = runBlocking {
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.SINGLES), flowOf(meta)) { _, doubles -> flowOf(BrainThreats(emptyList(), "T-$doubles", "", false)) }
+        assertEquals("T-false", hub.brains(data).first().context.threats!!.short)
+    }
+
+    @Test fun aNewThreatSourceGivesANewBrain() = runBlocking {
+        val source = MutableStateFlow(BrainThreats(emptyList(), "Limitless top 8", "", false))
+        val hub = BrainHub(flowOf(CollectionState(emptyList())), flowOf(BattleFormat.DOUBLES), flowOf(meta)) { _, _ -> source }
+        val two = async { hub.brains(data).take(2).toList() }
+        while (source.subscriptionCount.value == 0) yield()
+        source.value = BrainThreats(emptyList(), "Battle Data top 12", "", false, liveUpdated = "2026-12-22")
+        val (first, second) = two.await()
+        assertEquals("Limitless top 8", first.context.threats!!.short)
+        assertEquals("Battle Data top 12", second.context.threats!!.short)
     }
 }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
@@ -63,7 +64,7 @@ const val EDITOR_BRAIN_READY = true
  * brain is still loading. [bigWeakness]: the Defense headline warns. [settled]: the grade and the weak spots are both this team's.
  */
 @Composable
-fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true) = PixelCard {
+fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boolean = false, settled: Boolean = true, threats: BrainThreats? = null) = PixelCard {
     // The grade and the weak spots arrive apart: the mascot reacts to them together, never to a passing mood in between.
     // Taps only: an automatic bubble would push the cards below while the user works through fixes.
     val mascot = rememberMascotState(MascotScreen.TEAM, autoLines = false) // here, not in the grade row, so it outlives the wait for settled data
@@ -72,7 +73,8 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boole
     val ready = settled && score != null
     val cue = mascotHeldCue(latest, ready, held.value)
     if (ready) SideEffect { held.value = latest } // written after the composition commits, never from a discarded one
-    val sample = score != null && usesSampleThreats(score)
+    val counts = score != null && usesSampleThreats(score) // the threats part counts toward the grade
+    val sample = counts && (threats?.isSample ?: true)
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         PixelText("Team grade", Modifier.weight(1f).semantics { heading() }, maxLines = Int.MAX_VALUE)
         if (sample) SampleTag()
@@ -80,24 +82,26 @@ fun GradeCard(score: TeamScore?, left: Int, pending: Boolean, bigWeakness: Boole
     if (score == null && pending) BrainLoading()
     else if (score == null) BrainUnavailable()
     else {
-        GradeBlock(gradeView(score), partHighlights(score, partName()) + listOfNotNull(weakestWhy(score)), cue, mascot)
+        GradeBlock(gradeView(score), partHighlights(score, partName(threats)) + listOfNotNull(weakestWhy(score)), cue, mascot)
         if (left > 0 && score.grade != null) Text("Not final: $left ${if (left == 1) "thing is" else "things are"} left to do.", style = MaterialTheme.pokiType.body)
-        if (sample) Text(LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ScoreDetails(score)
+        if (counts) Text(threats?.let { gradedAgainst(it) } ?: LocalMetaSource.current.let { gradedAgainst(it.isSample, it.teams) }, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ScoreDetails(score, threats)
     }
 }
 
 /** The brain's threats by their own name ([brainThreatsLabel]); every other part by its label. */
 @Composable
-private fun partName(): (Part) -> String = LocalMetaSource.current.isSample.let { sample -> { if (it == Part.THREATS) brainThreatsLabel(sample) else it.label } }
+private fun partName(threats: BrainThreats?): (Part) -> String = LocalMetaSource.current.isSample.let { sample ->
+    { if (it == Part.THREATS) (threats?.let(::brainThreatsLabel) ?: brainThreatsLabel(sample)) else it.label }
+}
 
 /** Collapsed by default: per part "Type balance 12 of 18", a block bar and its reasons. */
 @Composable
-private fun ScoreDetails(score: TeamScore) {
+private fun ScoreDetails(score: TeamScore, threats: BrainThreats?) {
     var open by rememberSaveable { mutableStateOf(false) }
     PixelDivider()
     ExpandHeader("Score details", null, open) { open = !open }
-    val name = partName()
+    val name = partName(threats)
     if (open) score.parts.forEach { p ->
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

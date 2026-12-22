@@ -2,7 +2,7 @@ package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.Species
-import app.pokihelp.core.data.sample.metaThreats
+import app.pokihelp.core.data.meta.BrainThreats
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.feature.teams.inWords
 import app.pokihelp.feature.teams.slotWithSpecies
@@ -28,13 +28,14 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     }
     private val proposals = HashMap<String, TeamSlot>()
 
-    /** Distinct sample species, first build seen, count then first appearance (spec 4.3). */
-    internal val allThreats: List<TeamSlot> by lazy { metaThreats(context.metaTeams).filter { it.speciesId in data.speciesById } }
+    /** The format's threats and their source: usage ranks, or the distinct species of whole teams, first build seen, count then first appearance (spec 4.3). */
+    internal val threatSource: BrainThreats by lazy { context.threatSource() }
+    internal val allThreats: List<TeamSlot> by lazy { threatSource.slots.filter { it.speciesId in data.speciesById } }
     /** The first [SCORED_THREATS], as members; their duels decide the Meta threats part. */
     internal val threats: List<Member> by lazy { allThreats.take(SCORED_THREATS).mapNotNull { memberFacts(data, it) } }
     internal val scorer by lazy { TeamScorer(data, doubles, threats) }
-    internal val builds by lazy { BuildAdvisor(data, doubles, threats) }
-    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member) }
+    internal val builds by lazy { BuildAdvisor(data, doubles, threats, threatSource.short) }
+    internal val items by lazy { ItemAdvisor(data, doubles, threats, scorer, ::member, threatSource.short) }
     internal val roster: List<Species> by lazy { teamRoster(data).sortedBy { it.id } }
     private val rosterIds by lazy { roster.mapTo(HashSet()) { it.id } }
     internal val ownedIds: Set<String> by lazy { context.owned.mapTo(HashSet()) { it.speciesId } }
@@ -147,7 +148,7 @@ class DefaultTeamBrain(override val context: BrainContext) : TeamBrain {
     internal fun highlights(m: Member): List<Reason> = buildList {
         if (threats.isNotEmpty()) {
             val wins = m.cells.count { it >= 1.0 }
-            if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} sample threats", wins.toDouble(), Tone.GOOD))
+            if (wins > 0) add(Reason("solo:threats", "Beats $wins of ${threats.size} threats (${threatSource.short})", wins.toDouble(), Tone.GOOD))
         }
         val roles = listOf(Role.FAKE_OUT, Role.INTIMIDATE, Role.REDIRECTION, Role.TAILWIND, Role.TRICK_ROOM).filter { it in m.roles }
         if (roles.isNotEmpty()) add(Reason("solo:roles", "Brings ${roles.joinToString(" and ") { it.label }}", 0.0, Tone.GOOD))

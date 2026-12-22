@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import app.pokihelp.core.data.meta.BrainThreats
 import org.junit.Test
 import java.io.File
 
@@ -128,5 +129,14 @@ class WeaknessLogicTest {
         assertEquals("Add Pokémon to your team first.", weaknessProblem(teamOf(), false, "Ground")?.body)
         assertNull(weaknessProblem(team, false, "Ground"))
         assertNotNull(knownTypes(listOf("ground")).singleOrNull())
+    }
+
+    @Test fun aRealThreatSourceNeverShowsTheSampleTag() {
+        fun t(short: String, sample: Boolean) = BrainThreats(emptyList(), short, short, sample)
+        assertEquals("Battle Data top 12", threatsTagLabel(t("Battle Data top 12", false)))
+        assertEquals("Limitless top 8", threatsTagLabel(t("Limitless top 8", false)))
+        assertEquals("Smogon top 12", threatsTagLabel(t("Smogon top 12", false)))
+        assertEquals("Sample", threatsTagLabel(t("Sample", true)))
+        assertEquals("Sample", threatsTagLabel(null))
     }
 }

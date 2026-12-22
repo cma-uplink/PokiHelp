@@ -51,7 +51,7 @@ data class Proposal(
 )
 
 /** Proposed builds (spec 5.6): greedy moves by utility, then ability, nature and Stat Points for the team's needs. */
-class BuildAdvisor(private val data: GameData, private val doubles: Boolean, private val threats: List<Member>) {
+class BuildAdvisor(private val data: GameData, private val doubles: Boolean, private val threats: List<Member>, private val threatTag: String = "Sample") {
     private val chart = data.typeChart
     private fun mult(type: String, defending: List<String>) = multiplier(chart, type, defending)
     private val typeIdx = ALL_TYPES.withIndex().associate { it.value to it.index }
@@ -163,7 +163,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val hit = threatSeOf(move.type) and earlierThreats.inv()
         if (hit != 0) {
             u += minOf(12.0, 4.0 * Integer.bitCount(hit))
-            texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} (Sample) super-effectively")
+            texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} ($threatTag) super-effectively")
         }
         if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes") }
         if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit") }
@@ -290,7 +290,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             val plus = if (needs.physicalThreats >= 3) Stat.DEF else Stat.SPD
             val noPhysical = moves.none { it.category == "Physical" }
             val n = nature(plus, if (noPhysical) Stat.ATK else Stat.SPA)
-            val why = if (plus == Stat.DEF) "most sample threats hit physically" else "takes special hits better"
+            val why = if (plus == Stat.DEF) "most threats ($threatTag) hit physically" else "takes special hits better"
             return n to listOf(r("Support: more ${if (plus == Stat.DEF) "Defense" else "Sp. Def"}, $why"))
         }
         if (mixed) {
@@ -305,7 +305,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val gained = threats.filter { it.speed in plain until fast }.sortedByDescending { it.speed }
         val tailwind = r("Speed targets are without Tailwind", Tone.INFO)
         return if (gained.isNotEmpty()) {
-            plusN to listOf(r("${plusN.displayName} reaches $fast Speed: outspeeds ${gained.take(2).joinToString(" and ") { it.name }} (Sample), which ${neutralN.displayName} can't"), tailwind)
+            plusN to listOf(r("${plusN.displayName} reaches $fast Speed: outspeeds ${gained.take(2).joinToString(" and ") { it.name }} ($threatTag), which ${neutralN.displayName} can't"), tailwind)
         } else {
             neutralN to listOf(r("Nothing extra to outspeed with ${plusN.displayName}, so take the power"), tailwind)
         }
@@ -334,7 +334,7 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
                 val gain = threats.count { it.speed < speedAt(per) } > threats.count { it.speed < speedAt(0) }
                 spe = if (gain) per else 0
                 val wall = faster.firstOrNull()
-                reasons += Reason("sp:speed", if (wall != null) "Can't outspeed ${wall.name} even at $per SP: SP go to bulk" else "Already outspeeds every sample threat: SP go to bulk", 0.0, Tone.INFO)
+                reasons += Reason("sp:speed", if (wall != null) "Can't outspeed ${wall.name} even at $per SP: SP go to bulk" else "Already outspeeds every threat ($threatTag): SP go to bulk", 0.0, Tone.INFO)
             }
         }
         var sp = withSp(Stats.ZERO, Stat.SPE, spe, per, total)
@@ -401,6 +401,7 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int): Bu
         nature = p.slot.nature, natureReasons = p.natureReasons,
         sp = p.slot.sp, spReasons = p.spReasons,
         speedTarget = p.speedTarget, items = itemsFor(proposedSlots, index),
+        sources = listOf("Threats: ${threatSource.line}"),
     )
 }
 

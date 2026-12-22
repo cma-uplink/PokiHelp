@@ -184,7 +184,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         val threats = brain.threats
         val answers = threats.indices.map { k -> ctx.ms.sumOf { it.cells.getOrElse(k) { 0.0 } } }
         val open = threats.indices.filter { answerLevel(answers[it]) < 1.0 }.sortedWith(compareBy({ answers[it] }, { it }))
-        if (open.isEmpty()) return CheckItem(CheckKind.THREATS, CheckStatus.DONE, "Every sample threat has 2 or more answers", emptyList())
+        if (open.isEmpty()) return CheckItem(CheckKind.THREATS, CheckStatus.DONE, "Every threat (${brain.threatSource.short}) has 2 or more answers", emptyList())
         val fixes = open.take(3).map { Fix.OpenCounters(threats[it].id, Reason("fix:counters:${threats[it].id}", "See counters for ${threats[it].name}", 0.0, Tone.INFO)) }
         val none = open.filter { answers[it] <= 0.0 }
         return if (none.isNotEmpty()) CheckItem(CheckKind.THREATS, CheckStatus.MISSING, "No answer to ${none.take(3).joinToString(", ") { threats[it].name }}", fixes)
