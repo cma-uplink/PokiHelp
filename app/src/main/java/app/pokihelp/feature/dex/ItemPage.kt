@@ -91,7 +91,7 @@ fun ItemPage(data: GameData, itemId: String, onOpenPokemon: (String) -> Unit, mo
     // Null until read: a Singles player must never see a frame of Doubles numbers.
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // Live sets once the top 20 are held, else the Smogon file; opening the page asks for them.
-    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = true)
     ItemContent(data, itemId, best?.takeIf { realUsage(it) != null }, onOpenPokemon, modifier)
 }
 

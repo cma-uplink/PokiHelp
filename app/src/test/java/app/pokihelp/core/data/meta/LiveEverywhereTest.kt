@@ -350,8 +350,18 @@ class LiveEverywhereTest {
         r.liveMovers(true)
         assertEquals(0, fetched.size)
         // Home and the search filters never ask for sets; only screens the user opens do.
-        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt"))
-            assertFalse(path, "loadLiveSets" in File("src/main/java/app/pokihelp/$path").readText())
+        fun src(path: String) = File("src/main/java/app/pokihelp/$path").readText()
+        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt", "feature/teams/page/PokemonPicker.kt"))
+            assertFalse(path, Regex("""loadLiveSets|loadWhenRanked""").containsMatchIn(src(path)))
+        // rememberBestUsage fetches only when asked, so a passive surface that leaves fetch out never fetches.
+        assertTrue(Regex("""fun rememberBestUsage\([^)]*fetch: Boolean = false\)""").containsMatchIn(src("feature/meta/BestUsageUi.kt")))
+        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt", "feature/teams/TeamEditorScreen.kt", "feature/teams/page/PokemonPicker.kt")) {
+            val calls = Regex("""rememberBestUsage\([^\n]*""").findAll(src(path)).map { it.value }.toList()
+            assertTrue("$path fetches through rememberBestUsage", calls.none { "fetch = true" in it || "fetch=true" in it })
+        }
+        // A wait for live ranks never runs in the app's scope (review I1): it must end when its screen goes.
+        val waitsInApp = Regex("""appScope\.launch\s*\{\s*loadWhenRanked""")
+        File("src/main/java/app/pokihelp").walk().filter { it.extension == "kt" }.forEach { f -> assertFalse(f.path, waitsInApp.containsMatchIn(f.readText())) }
     }
 
     @Test fun top50LoadsAtMostOncePerSpeciesPerDay() = runBlocking {

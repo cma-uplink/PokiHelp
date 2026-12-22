@@ -205,6 +205,13 @@ class LiveUsageScreensTest {
             assertFalse("$path reads the Smogon file for maths", Regex("""meta\.usage\b|meta\.usageFor\(|rememberUsage\(""").containsMatchIn(text))
             assertFalse("$path shows ranks where it needs sets", "shownUsage" in text)
         }
+        // Screens that keep one Smogon read for another reason (the Watchlist's file version and Usage tab, the team page's
+        // per-slot fallback, Home's glance fallback) still take their sets from bestUsage.
+        val looser = mapOf(
+            "feature/meta/MetaScreen.kt" to "bestUsageFlow", "feature/meta/MetaViewModel.kt" to "watchUsage",
+            "feature/teams/TeamEditorScreen.kt" to "rememberBestUsage", "feature/home/HomeScreen.kt" to "cachedLiveThreats", "feature/home/HomeViewModel.kt" to "liveThreats",
+        )
+        for ((path, read) in looser) assertTrue("$path must read bestUsage ($read)", read in src(path))
         val r = repo()
         r.refreshLive(true)
         assertTrue(r.shownUsage(true).first().live)
