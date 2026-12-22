@@ -48,6 +48,17 @@ class StatusArtTest {
         assertTrue("side under the face", below != 0 && below != ink && below !in faces)
     }
 
+    /** Spec F5: the check, cross, info and stat arrows are flat pixel marks: their ramp and an ink ring, no side under them. */
+    @Test fun actionMarksAreFlat() {
+        val flat = mapOf(
+            "check" to VoxelIcons.GREEN, "cross" to VoxelIcons.RED, "info" to VoxelIcons.BLUE, "arrowUp" to StatusArt.SHADE, "arrowDown" to StatusArt.SHADE,
+        )
+        for (n in listOf(16, 24, 32)) flat.forEach { (name, r) ->
+            val allowed = listOf(VoxelIcons.INK, r.h, r.m, r.l, VoxelIcons.CRT).map { it.toArgb() }.toSet()
+            assertEquals("$name@$n: colours beyond the ramp", emptySet<Int>(), StatusArt.all(n).getValue(name).pixels().colours() - allowed)
+        }
+    }
+
     /** The shapes themselves are mirror-exact about the face box's centre (the side and the light make the art lopsided). */
     @Test fun faceMasksAreMirrored() {
         for (n in listOf(16, 24, 32)) {

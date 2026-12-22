@@ -156,9 +156,17 @@ object PixelIcons {
         b("download", ".....#.....", ".....#.....", ".....#.....", ".....#.....", "..#..#..#..", "...#.#.#...",
             "....###....", ".....#.....", "...........", "#.........#", "#.........#", "###########")
     }
+    private val refreshLines = listOf(
+        "....#####.#..", "..##.....##..", ".#......###..", ".#...........", "#............", "#............",
+        "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####....",
+    )
     val refresh by lazy {
-        c("refresh", bold(listOf("....#####.#..", "..##.....##..", ".#......###..", ".#...........", "#............", "#............",
-            "#...........#", "#...........#", ".#.........#.", ".#.........#.", "..##.....##..", "....#####....")), VoxelIcons.GREEN)
+        c("refresh", bold(refreshLines), VoxelIcons.GREEN)
+    }
+    /** Restore: the refresh ring turned back (anticlockwise) around two clock hands, in blue, so it never reads as "check again". */
+    val restore by lazy {
+        val hands = setOf(6 to 4, 6 to 5, 6 to 6, 5 to 6, 4 to 6) // after the mirror, so the long hand points up and the short one left
+        c("restore", bold(refreshLines.map { it.reversed() }.mapIndexed { y, row -> String(CharArray(row.length) { x -> if (x to y in hands) '#' else row[x] }) }), VoxelIcons.BLUE)
     }
     val eyeOff by lazy {
         val lens = outlineShape(13, 11) { x, y -> abs(y - 5.0) <= 3.6 * (1 - ((x - 6.0) / 6.5).pow(2)) }
@@ -231,7 +239,7 @@ object PixelIcons {
 
     /** Action glyphs with their own colour: [PixelIcon] skips the tint for these (keeping only its alpha). */
     internal val coloured: List<ImageVector> by lazy {
-        listOf(starFilled, calc, compare, swap, refresh, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
+        listOf(starFilled, calc, compare, swap, refresh, restore, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
     }
 
     internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon }
@@ -248,7 +256,7 @@ object PixelIcons {
             "settings" to settings, "back" to back, "starFilled" to starFilled, "star" to star, "compare" to compare,
             "swap" to swap, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,
-            "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
+            "chevronRight" to chevronRight, "chevronUp" to chevronUp, "arrowUp" to arrowUp, "arrowDown" to arrowDown, "download" to download, "refresh" to refresh, "restore" to restore, "eyeOff" to eyeOff, "plus" to plus, "minus" to minus, "sparkle" to sparkle, "warn" to warn,
             "user" to user, "news" to news, "trophy" to trophy, "flame" to flame, "cloudOff" to cloudOff,
             "copy" to copy, "calendar" to calendar, "card" to card, "shield" to shield, "clock" to clock, "bars" to bars,
             "warnDouble" to warnDouble, "shieldDouble" to shieldDouble, "immune" to immune,

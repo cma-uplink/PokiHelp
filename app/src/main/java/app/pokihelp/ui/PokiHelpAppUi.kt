@@ -136,7 +136,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.PokiNavAccents
 import androidx.compose.ui.graphics.Color
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -294,11 +295,11 @@ val LocalAppContainer = compositionLocalOf<AppContainer> { error("AppContainer n
 private class Tab(val route: String, val label: String, val voxelIcon: ImageVector, val accent: Color, val title: String, val scene: BackdropScene)
 
 private val tabs = listOf(
-    Tab(Routes.HOME, "Home", VoxelIcons.home, PokiNavAccents.home, "Home", BackdropScene.Meadow),
-    Tab(Routes.DEX, "Dex", VoxelIcons.dex, PokiNavAccents.dex, "Dex", BackdropScene.Lab),
-    Tab(Routes.CALC, "Calc", VoxelIcons.calc, PokiNavAccents.calc, "Calc", BackdropScene.Arena),
-    Tab(Routes.TEAMS, "Teams", VoxelIcons.teams, PokiNavAccents.teams, "Teams", BackdropScene.Camp),
-    Tab(Routes.META, "Meta", VoxelIcons.meta, PokiNavAccents.meta, "Meta", BackdropScene.Stadium),
+    Tab(Routes.HOME, "Home", AppIcons[IconMeaning.Home], PokiNavAccents.home, "Home", BackdropScene.Meadow),
+    Tab(Routes.DEX, "Dex", AppIcons[IconMeaning.Dex], PokiNavAccents.dex, "Dex", BackdropScene.Lab),
+    Tab(Routes.CALC, "Calc", AppIcons[IconMeaning.Calc], PokiNavAccents.calc, "Calc", BackdropScene.Arena),
+    Tab(Routes.TEAMS, "Teams", AppIcons[IconMeaning.Teams], PokiNavAccents.teams, "Teams", BackdropScene.Camp),
+    Tab(Routes.META, "Meta", AppIcons[IconMeaning.Meta], PokiNavAccents.meta, "Meta", BackdropScene.Stadium),
 )
 
 /** Spec §1: the five tabs have a scene; sub-screens and Pokémon detail keep the plain page. */
@@ -435,43 +436,43 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
                         foldTitles = tabs.map { it.title },
                     ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
-                        val (subTitle, subIcon) = when (route) {
-                            Routes.SETTINGS -> "Settings" to VoxelIcons.settings
-                            Routes.SPEED -> "Stat tiers" to VoxelIcons.tiers
-                            Routes.COUNTERS -> "Counters" to VoxelIcons.shield
-                            Routes.TYPE_CHART -> "Type chart" to VoxelIcons.types
-                            Routes.COMPARE -> "Compare" to VoxelIcons.dex
-                            Routes.COLLECTION -> "My Pokémon" to VoxelIcons.dex
-                            Routes.COLLECTION_ADD -> "Add Pokémon" to VoxelIcons.dex
-                            Routes.OWNED_BUILD -> "Build" to VoxelIcons.teams
-                            Routes.BEST_SIX -> "Best 6" to VoxelIcons.teams
-                            Routes.WEAKNESS -> "Weakness" to VoxelIcons.shield
-                            Routes.MATCH_FINDER -> "Find by matchup" to VoxelIcons.types
-                            Routes.PLANNER -> "Battle plan" to VoxelIcons.meta
-                            Routes.META_CHECK -> "Meta check" to VoxelIcons.meta
-                            Routes.TEAM_HISTORY -> "History" to VoxelIcons.teams
-                            Routes.TEAM_DIFF -> "Compare versions" to VoxelIcons.teams
-                            Routes.PRO -> "All tools" to VoxelIcons.calc
-                            Routes.TOURNAMENT -> "Tournament" to VoxelIcons.meta
-                            Routes.OPTIMIZER -> "Spread optimizer" to VoxelIcons.tiers
-                            Routes.MASS_CALC -> "Vs the meta" to VoxelIcons.calc
-                            Routes.KO_ODDS -> "KO odds" to VoxelIcons.calc
-                            Routes.TRACKER -> "Battle tracker" to VoxelIcons.teams
-                            Routes.REPLAY -> "Replay review" to VoxelIcons.meta
-                            Routes.MATCHES -> "Match log" to VoxelIcons.teams
-                            Routes.MATCH_EDIT -> "Match" to VoxelIcons.teams
-                            Routes.MATCH_STATS -> "Match stats" to VoxelIcons.meta
-                            Routes.SEASONS -> "Season goals" to VoxelIcons.meta
-                            Routes.DRILLS -> "Train" to VoxelIcons.tiers
-                            Routes.TEAM_SHEET -> "Team sheet" to VoxelIcons.teams
-                            Routes.ABILITY -> "Ability" to VoxelIcons.dex
-                            Routes.ITEM -> "Item" to VoxelIcons.dex
-                            Routes.MOVE -> "Move" to VoxelIcons.dex
-                            else -> "Regulation" to VoxelIcons.regulation
+                        val subTitle = when (route) {
+                            Routes.SETTINGS -> "Settings"
+                            Routes.SPEED -> "Stat tiers"
+                            Routes.COUNTERS -> "Counters"
+                            Routes.TYPE_CHART -> "Type chart"
+                            Routes.COMPARE -> "Compare"
+                            Routes.COLLECTION -> "My Pokémon"
+                            Routes.COLLECTION_ADD -> "Add Pokémon"
+                            Routes.OWNED_BUILD -> "Build"
+                            Routes.BEST_SIX -> "Best 6"
+                            Routes.WEAKNESS -> "Weakness"
+                            Routes.MATCH_FINDER -> "Find by matchup"
+                            Routes.PLANNER -> "Battle plan"
+                            Routes.META_CHECK -> "Meta check"
+                            Routes.TEAM_HISTORY -> "History"
+                            Routes.TEAM_DIFF -> "Compare versions"
+                            Routes.PRO -> "All tools"
+                            Routes.TOURNAMENT -> "Tournament"
+                            Routes.OPTIMIZER -> "Spread optimizer"
+                            Routes.MASS_CALC -> "Vs the meta"
+                            Routes.KO_ODDS -> "KO odds"
+                            Routes.TRACKER -> "Battle tracker"
+                            Routes.REPLAY -> "Replay review"
+                            Routes.MATCHES -> "Match log"
+                            Routes.MATCH_EDIT -> "Match"
+                            Routes.MATCH_STATS -> "Match stats"
+                            Routes.SEASONS -> "Season goals"
+                            Routes.DRILLS -> "Train"
+                            Routes.TEAM_SHEET -> "Team sheet"
+                            Routes.ABILITY -> "Ability"
+                            Routes.ITEM -> "Item"
+                            Routes.MOVE -> "Move"
+                            else -> "Regulation"
                         }
                         // Through the back dispatcher, so a screen's BackHandler (e.g. a discard prompt) sees the arrow too.
                         val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-                        SubTopBar(subTitle, subIcon) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
+                        SubTopBar(subTitle, titleIconFor(route)) { backDispatcher?.onBackPressed() ?: nav.popBackStack() }
                     }
                 },
                 bottomBar = {
@@ -917,7 +918,7 @@ private fun BattleSetup(format: BattleFormat, regulation: String?, onFormat: (Ba
                     Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = Rhythm.block, vertical = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Rhythm.block),
                 ) {
-                    VoxelIcon(VoxelIcons.regulation, null)
+                    VoxelIcon(AppIcons[IconMeaning.Regulation], null)
                     Text("$regulation rules and schedule", Modifier.weight(1f), style = t.bodyLarge)
                     PixelIcon(PixelIcons.chevronRight, null)
                 }
@@ -937,8 +938,35 @@ private suspend fun offerUndoDelete(snackbar: SnackbarHostState, removed: Remove
     }
 }
 
+/**
+ * The sub-screen title's icon (spec F5): a tool or place shows its own icon from [AppIcons]; a detail page, or a page inside
+ * another screen, shows none, so no icon stands for two things.
+ */
+internal fun titleIconFor(route: String?): ImageVector? = when (route) {
+    Routes.SETTINGS -> IconMeaning.Settings
+    Routes.REGULATION -> IconMeaning.Regulation
+    Routes.PRO -> IconMeaning.AllTools
+    Routes.SPEED -> IconMeaning.StatTiers
+    Routes.COUNTERS -> IconMeaning.Counters
+    Routes.TYPE_CHART -> IconMeaning.TypeChart
+    Routes.COLLECTION, Routes.COLLECTION_ADD, Routes.OWNED_BUILD -> IconMeaning.Collection
+    Routes.BEST_SIX -> IconMeaning.BestSix
+    Routes.MATCH_FINDER -> IconMeaning.Matchup
+    Routes.OPTIMIZER -> IconMeaning.Optimizer
+    Routes.MASS_CALC -> IconMeaning.VsMeta
+    Routes.KO_ODDS -> IconMeaning.KoOdds
+    Routes.TRACKER -> IconMeaning.Tracker
+    Routes.REPLAY -> IconMeaning.Replay
+    Routes.MATCHES, Routes.MATCH_EDIT -> IconMeaning.MatchLog
+    Routes.MATCH_STATS -> IconMeaning.MatchStats
+    Routes.SEASONS -> IconMeaning.Seasons
+    Routes.DRILLS -> IconMeaning.Train
+    Routes.TEAM_SHEET -> IconMeaning.TeamSheet
+    else -> null
+}?.let { AppIcons[it] }
+
 @Composable
-private fun SubTopBar(title: String, icon: ImageVector, onBack: () -> Unit) {
+private fun SubTopBar(title: String, icon: ImageVector?, onBack: () -> Unit) {
     PixelTopAppBar(title, titleIcon = icon, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
 }
 

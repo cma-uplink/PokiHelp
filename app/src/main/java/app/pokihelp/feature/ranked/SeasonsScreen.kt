@@ -288,7 +288,7 @@ fun SeasonsContent(
             edit(sh.seasonId) { it.copy(ratings = it.ratings + RatingPoint(System.currentTimeMillis(), v)) }; sheet = null
         }) { sheet = null }
         is AddGoal -> if (sh.kind == null) ActionSheet("Add goal", GoalKind.entries.map { k ->
-            SheetAction(k.label, if (k == GoalKind.RANK) PixelIcons.starFilled else ProIcons.target, goalDetail(k)) { sheet = AddGoal(sh.seasonId, k) }
+            SheetAction(k.label, if (k == GoalKind.RANK) PixelIcons.starFilled else PixelIcons.trophy, goalDetail(k)) { sheet = AddGoal(sh.seasonId, k) }
         }) { sheet = null }
         else if (sh.kind == GoalKind.RANK) TextSheet("Reach rank", "Rank, as the game shows it", { text ->
             edit(sh.seasonId) { it.copy(goals = it.goals + Goal(UUID.randomUUID().toString(), GoalKind.RANK, label = text)) }; sheet = null

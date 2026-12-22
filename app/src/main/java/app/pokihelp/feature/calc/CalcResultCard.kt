@@ -83,7 +83,6 @@ import app.pokihelp.core.domain.damage.MoveDamage
 import app.pokihelp.core.domain.damage.badgeText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 
 /** Counts up from 0 on first show, then glides between results (handoff: 600ms). Static in previews. */
 @Composable
@@ -241,7 +240,7 @@ internal fun ItemStrip(options: List<ItemOption>, selected: String?, onSelect: (
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column {
-        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()), icon = VoxelIcons.bag)
+        SectionHeader("Same hit, different item", Modifier.padding(horizontal = screenPadding()))
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = screenPadding()),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),

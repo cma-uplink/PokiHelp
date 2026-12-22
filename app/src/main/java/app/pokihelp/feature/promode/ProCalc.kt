@@ -195,7 +195,7 @@ internal fun ProItemTable(options: List<ItemOption>, selected: String?, onSelect
     if (options.isEmpty()) return // a Mega holds its stone
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = screenPadding())) {
-        SectionHeader("Same hit, different item", icon = VoxelIcons.bag)
+        SectionHeader("Same hit, different item")
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             options.forEachIndexed { i, o ->
                 if (i > 0) HorizontalDivider(color = c.outlineVariant)

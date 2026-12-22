@@ -64,9 +64,10 @@ import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -221,7 +222,7 @@ private fun LazyListScope.home(
     page.meta?.let { m ->
         item(key = "meta") {
             Column(h) {
-                LinkHeader("Meta now", VoxelIcons.meta, "Open Meta", { onOpen(Routes.META) })
+                LinkHeader("Meta now", AppIcons[IconMeaning.Meta], "Open Meta", { onOpen(Routes.META) })
                 // A mover's page opens on its Usage tab, as from the Meta tab.
                 MetaNowCard(m, data, writing, { id -> DetailTabRequest.request(id, DetailTab.USAGE); onOpen(Routes.pokemon(id)) }, { onOpen(Routes.tournament(it)) }, onCopy)
             }
@@ -230,7 +231,7 @@ private fun LazyListScope.home(
     page.season?.let { s ->
         item(key = "season") {
             Column(h) {
-                LinkHeader("My season", VoxelIcons.calendar, "Open Season goals", { onOpen(Routes.SEASONS) })
+                LinkHeader("My season", AppIcons[IconMeaning.Seasons], "Open Season goals", { onOpen(Routes.SEASONS) })
                 SeasonCard(s, { onOpen(Routes.SEASONS) })
             }
         }
@@ -271,7 +272,7 @@ private fun LazyListScope.search(
         SectionCard("Teams · ${foundTeams.size}", h) {
             foundTeams.forEach { t ->
                 ResultRow({ used { onOpen(Routes.team(t.id)) } }) {
-                    VoxelIcon(VoxelIcons.teams, null)
+                    VoxelIcon(AppIcons[IconMeaning.Teams], null)
                     Text(breakAfterHyphen(t.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 }
             }

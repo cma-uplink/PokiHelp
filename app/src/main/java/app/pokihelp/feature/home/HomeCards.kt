@@ -83,12 +83,12 @@ import app.pokihelp.core.designsystem.PokiMotion
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.art.ProIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -137,7 +137,7 @@ fun UpdateCard(update: UpdateState, onDismiss: () -> Unit, modifier: Modifier = 
     Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)) {
         Column(Modifier.padding(start = 14.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                VoxelIcon(VoxelIcons.app, null)
+                VoxelIcon(AppIcons[IconMeaning.App], null)
                 Text("Bitto ${release.versionName} is available", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
                 IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Dismiss", size = Dense.glyphButton) }
             }
@@ -317,7 +317,7 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
 @Composable
 private fun AllTeamsCard(rest: List<HomeTeam>, total: Int, paging: List<CustomAccessibilityAction>, onOpen: (String) -> Unit, pages: Int, pips: @Composable () -> Unit) = TeamPage(
     "All teams, $total saved.", "Open all teams", paging, { onOpen(Routes.TEAMS) },
-    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(VoxelIcons.teams, null) } },
+    tile = { Box(Modifier.size(GRADE_TILE), contentAlignment = Alignment.Center) { VoxelIcon(AppIcons[IconMeaning.Teams], null) } },
     name = "All teams", sub = "$total saved", pages = pages, pips = pips,
     members = rest.mapNotNull { t -> t.item.members.firstOrNull { it.spriteId != null } },
     lines = { rest.take(MAX_ATTENTION).forEach { t -> LinkLine(t.item.name, null) { onOpen(Routes.team(t.id)) } } },
@@ -350,7 +350,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
             Text("See its grade, weak spots and what to fix.", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = PixelIcons.plus, enabled = enabled)
+    PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = AppIcons[IconMeaning.Add], enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
         PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
@@ -372,8 +372,8 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
             horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
         ) {
             when (pick.kind) {
-                PickUpKind.BATTLE -> PixelImage(ProIcons.tracker, Dense.voxel, null)
-                PickUpKind.CALC -> VoxelIcon(VoxelIcons.calc, null)
+                PickUpKind.BATTLE -> PixelImage(AppIcons[IconMeaning.Tracker], Dense.voxel, null)
+                PickUpKind.CALC -> VoxelIcon(AppIcons[IconMeaning.Calc], null)
                 PickUpKind.POKEMON -> pick.species?.let { SpriteSlot(it.spriteId, it.types.first(), 32.dp, contentDescription = null) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -392,12 +392,12 @@ class HomeTool(val label: String, val short: String, val spoken: String, val ico
 
 /** Two rows of three. All tools is the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
-    HomeTool("Calc", "Calc", "Damage calc", VoxelIcons.calc, Routes.CALC),
-    HomeTool("Stat tiers", "Tiers", "Stat tiers", VoxelIcons.tiers, Routes.SPEED),
-    HomeTool("Type chart", "Types", "Type chart", VoxelIcons.types, Routes.TYPE_CHART),
-    HomeTool("Battle tracker", "Tracker", "Battle tracker", ProIcons.tracker, Routes.tracker()),
-    HomeTool("Counters", "Counters", "Counters", VoxelIcons.shield, Routes.counters()),
-    HomeTool("All tools", "All tools", "All tools", VoxelIcons.settings, Routes.PRO),
+    HomeTool("Calc", "Calc", "Damage calc", AppIcons[IconMeaning.Calc], Routes.CALC),
+    HomeTool("Stat tiers", "Tiers", "Stat tiers", AppIcons[IconMeaning.StatTiers], Routes.SPEED),
+    HomeTool("Type chart", "Types", "Type chart", AppIcons[IconMeaning.TypeChart], Routes.TYPE_CHART),
+    HomeTool("Battle tracker", "Tracker", "Battle tracker", AppIcons[IconMeaning.Tracker], Routes.tracker()),
+    HomeTool("Counters", "Counters", "Counters", AppIcons[IconMeaning.Counters], Routes.counters()),
+    HomeTool("All tools", "All tools", "All tools", AppIcons[IconMeaning.AllTools], Routes.PRO),
 )
 private const val TOOLS_PER_ROW = 3
 /** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */

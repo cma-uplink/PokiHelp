@@ -41,6 +41,14 @@ class ArtPreviewTest {
         assertTrue(ArtPreview.sheet("icons-device-420dpi.png", device, bg).exists())
     }
 
+    /** Every registry icon (spec F5) at one display size, so the controller can check that no two look alike. */
+    @Test fun registrySheets() {
+        for ((name, bg, _) in themes) {
+            val cells = AppIcons.all.map { (m, v) -> m.name to v.pixels().scaled(192 / v.viewportWidth.toInt()) }
+            assertTrue(ArtPreview.sheet("app-icons-$name.png", cells, bg, columns = 8).exists())
+        }
+    }
+
     /** The status marks on the fills they sit on (light and dark theme), as the 16dp box draws them on the check phone (x2 to see). */
     @Test fun statusMarkSheets() {
         val marks = listOf("warn", "warnDouble", "shield", "shieldDouble", "immune", "check", "cross", "info")

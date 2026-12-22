@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.CompositionLocalProvider
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 
@@ -247,7 +246,7 @@ fun TeamsContent(
         val foldered = groups.any { it.folder != null }
         groups.forEach { g -> item(span = { GridItemSpan(maxLineSpan) }, key = g.folder?.let { "folder:$it" } ?: "no-folder") {
             if (foldered) FolderHeader(g.folder, g.items.size) { folderOptions = it }
-            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section), icon = VoxelIcons.teams)
+            else SectionHeader("My teams", Modifier.padding(top = Rhythm.section))
         }
         itemsIndexed(g.items, key = { _, t -> t.id }) { i, t ->
             TeamCard(t.name, null, t.members, Modifier.padding(top = if (i < perRow) 0.dp else Rhythm.block), onClick = { onOpen(t.id) }) {

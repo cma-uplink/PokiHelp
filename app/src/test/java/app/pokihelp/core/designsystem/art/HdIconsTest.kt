@@ -73,7 +73,7 @@ class HdIconsTest {
         mapOf(
             "starFilled" to VoxelIcons.GOLD, "calc" to VoxelIcons.GOLD, "compare" to VoxelIcons.BLUE, "swap" to VoxelIcons.BLUE,
             "refresh" to VoxelIcons.GREEN, "copy" to VoxelIcons.PURPLE, "cross" to VoxelIcons.RED, "plus" to VoxelIcons.GREEN,
-            "minus" to VoxelIcons.RED, "info" to VoxelIcons.BLUE,
+            "minus" to VoxelIcons.RED, "info" to VoxelIcons.BLUE, "restore" to VoxelIcons.BLUE,
         ).forEach { (n, r) -> checkColoured(n, r) }
         listOf("starFilled", "swap", "plus", "minus").forEach(::assertMirrored)
         listOf("swap", "plus", "minus").forEach(::assertFlippedY)

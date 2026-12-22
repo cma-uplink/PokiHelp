@@ -34,10 +34,10 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.art.ProIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionHeader
@@ -95,23 +95,28 @@ fun proHubSections(flags: ProFlags = ProFlags()): List<ProSection> = listOf(
     ProSection("Practice", listOfNotNull(ProTool.DRILLS.takeIf { flags.drills })),
 ).filter { it.tools.isNotEmpty() }
 
-internal val ProTool.icon: ImageVector get() = when (this) {
-    ProTool.CALC -> VoxelIcons.calc
-    ProTool.SPEED -> VoxelIcons.tiers
-    ProTool.TYPE_CHART, ProTool.MATCHUP -> VoxelIcons.types
-    ProTool.COUNTERS -> VoxelIcons.shield
-    ProTool.BEST_SIX -> VoxelIcons.teams
-    ProTool.MY_POKEMON -> VoxelIcons.dex
-    ProTool.TRACKER -> ProIcons.tracker
-    ProTool.REPLAY -> ProIcons.replay
-    ProTool.OPTIMIZER -> ProIcons.optimize
-    ProTool.MASS_CALC -> ProIcons.target
-    ProTool.KO_ODDS -> ProIcons.target
-    ProTool.TEAM_SHEET -> ProIcons.sheet
-    ProTool.MATCH_LOG -> ProIcons.matchLog
-    ProTool.SEASONS -> ProIcons.trophy
-    ProTool.DRILLS -> ProIcons.drill
+/** What the tool's icon stands for: each tool has its own, and only the damage calc shares its tab's (it is the Calc tab). */
+val ProTool.meaning: IconMeaning get() = when (this) {
+    ProTool.CALC -> IconMeaning.Calc
+    ProTool.SPEED -> IconMeaning.StatTiers
+    ProTool.TYPE_CHART -> IconMeaning.TypeChart
+    ProTool.COUNTERS -> IconMeaning.Counters
+    ProTool.BEST_SIX -> IconMeaning.BestSix
+    ProTool.MY_POKEMON -> IconMeaning.Collection
+    ProTool.MATCHUP -> IconMeaning.Matchup
+    ProTool.TRACKER -> IconMeaning.Tracker
+    ProTool.REPLAY -> IconMeaning.Replay
+    ProTool.OPTIMIZER -> IconMeaning.Optimizer
+    ProTool.MASS_CALC -> IconMeaning.VsMeta
+    ProTool.KO_ODDS -> IconMeaning.KoOdds
+    ProTool.TEAM_SHEET -> IconMeaning.TeamSheet
+    ProTool.MATCH_LOG -> IconMeaning.MatchLog
+    ProTool.SEASONS -> IconMeaning.Seasons
+    ProTool.DRILLS -> IconMeaning.Train
 }
+
+/** The tool's icon, from the registry: the same picture in All tools, Home, search and the tool's own title. */
+val ProTool.icon: ImageVector get() = AppIcons[meaning]
 
 /** All tools, route PRO. [onOpen] gets a route (a tab route such as Teams is the shell's to switch to). */
 @Composable

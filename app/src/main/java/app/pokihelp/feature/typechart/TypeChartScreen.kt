@@ -66,7 +66,6 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.DashedDivider
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -167,7 +166,7 @@ fun TypeChartContent(
         }
         item(key = "matrix-title") {
             Column(Modifier.padding(top = Rhythm.section)) {
-                SectionHeader("Full chart", icon = VoxelIcons.types)
+                SectionHeader("Full chart")
                 Text(
                     "Rows attack, columns defend. Tap a cell, row or column to trace it.",
                     style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,

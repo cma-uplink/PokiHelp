@@ -3,7 +3,8 @@ package app.pokihelp.feature.search
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.domain.normalizeForSearch
 import app.pokihelp.core.domain.rankByName
 import app.pokihelp.core.domain.search
@@ -17,11 +18,11 @@ data class SearchTool(val name: String, val line: String, val route: String, val
 
 /** Every tool screen that is live in this build: the ones outside the All tools hub, then the hub's own rows. */
 fun searchTools(): List<SearchTool> = listOf(
-    SearchTool("Teams", "Build and edit your teams", Routes.TEAMS, VoxelIcons.teams, "team builder"),
-    SearchTool("Meta", "Usage and tournaments", Routes.META, VoxelIcons.meta, "usage tournaments"),
-    SearchTool("Regulation", "Rules and the legal list", Routes.REGULATION, VoxelIcons.regulation, "rules"),
-    SearchTool("Settings", "Theme, format and data", Routes.SETTINGS, VoxelIcons.settings, "report problem bug"),
-    SearchTool("All tools", "Every tool in one list", Routes.PRO, VoxelIcons.calc, "pro tools"),
+    SearchTool("Teams", "Build and edit your teams", Routes.TEAMS, AppIcons[IconMeaning.Teams], "team builder"),
+    SearchTool("Meta", "Usage and tournaments", Routes.META, AppIcons[IconMeaning.Meta], "usage tournaments"),
+    SearchTool("Regulation", "Rules and the legal list", Routes.REGULATION, AppIcons[IconMeaning.Regulation], "rules"),
+    SearchTool("Settings", "Theme, format and data", Routes.SETTINGS, AppIcons[IconMeaning.Settings], "report problem bug"),
+    SearchTool("All tools", "Every tool in one list", Routes.PRO, AppIcons[IconMeaning.AllTools], "pro tools"),
 ) + proHubSections().flatMap { it.tools }.mapNotNull { t -> t.route?.let { SearchTool(t.title, t.line, it, t.icon, t.words) } }
 
 /** Tools whose name or extra words match [query], best first. */

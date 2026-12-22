@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.LocalProMode
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.PixelShapes
-import app.pokihelp.core.designsystem.art.ProIcons
-import app.pokihelp.core.designsystem.art.VoxelIcons
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.VoxelIcon
 import app.pokihelp.core.designsystem.components.segmentsFitSideBySide
@@ -56,9 +56,9 @@ fun proSwitchIndex(current: String, tools: List<ProSwitchTool>): Int =
     tools.indexOfFirst { it.route.substringBefore('?') == current.substringBefore('?') }
 
 private fun iconOf(route: String): ImageVector = when (route) {
-    Routes.CALC -> VoxelIcons.calc
-    Routes.SPEED -> VoxelIcons.tiers
-    else -> ProIcons.tracker
+    Routes.CALC -> AppIcons[IconMeaning.Calc]
+    Routes.SPEED -> AppIcons[IconMeaning.StatTiers]
+    else -> AppIcons[IconMeaning.Tracker]
 }
 
 private val TARGET = 48.dp

@@ -28,6 +28,8 @@ import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.PixelShapes
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.WidthClass
@@ -66,7 +68,6 @@ import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import androidx.compose.ui.graphics.vector.ImageVector
-import app.pokihelp.core.designsystem.art.VoxelIcons
 import app.pokihelp.core.designsystem.components.PixelSwitch
 import app.pokihelp.core.designsystem.rememberFeedback
 import app.pokihelp.core.designsystem.toggleFeedback
@@ -126,7 +127,7 @@ fun SettingsContent(
                 StartFreshButton(if (damage == SettingsDamage.SAVED_CALCS) "saved calcs" else "settings", removes, onStartFresh)
             }
         } }
-        section("Appearance", VoxelIcons.theme)
+        section("Appearance", AppIcons[IconMeaning.Appearance])
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge)
@@ -149,30 +150,30 @@ fun SettingsContent(
         if (REPLAY_READY && showdownName != null) item { ShowdownNameRow(showdownName, onShowdownName) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Data", VoxelIcons.data)
+        section("Data", AppIcons[IconMeaning.GameData])
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Data version", style = MaterialTheme.typography.bodyLarge)
                 Text(dataText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PixelButton(
                     if (checkingData) "Checking…" else "Check for data update", onCheckData, style = PixelButtonStyle.Secondary,
-                    icon = PixelIcons.refresh, enabled = !checkingData, shorter = if (checkingData) emptyList() else listOf("Check data", "Check"),
+                    icon = AppIcons[IconMeaning.Update], enabled = !checkingData, shorter = if (checkingData) emptyList() else listOf("Check data", "Check"),
                 )
             }
         }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("About", VoxelIcons.app)
+        section("About", AppIcons[IconMeaning.App])
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp) }
         item { ReportProblemRow(versionName, onMessage) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Notifications and backup", VoxelIcons.backup)
+        section("Notifications and backup", AppIcons[IconMeaning.Backup])
         item { DisabledRow("Notifications", "Regulation and data alerts") }
         item { DisabledRow("Backup & sync", "Keep your teams across devices") }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
-        section("Credits and licenses", VoxelIcons.credits)
+        section("Credits and licenses", AppIcons[IconMeaning.Credits])
         item {
             Column(Modifier.padding(horizontal = screenPadding()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Pokémon Showdown data (MIT)")

@@ -8,9 +8,10 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The 2.5D status marks (weak, resists, immune, check, cross, info) and the shaded stat arrows. Each mark is drawn from its
- * geometry on every grid (16, 24 and 32), so each tier is its own drawing, never an upscale. A face is lit from the top left,
- * extruded down and to the right into a darker side, and ringed in ink so it reads on every fill, light or dark.
+ * The 2.5D status marks (weak, resists, immune), the flat check, cross and info, and the flat shaded stat arrows. Each mark is
+ * drawn from its geometry on every grid (16, 24 and 32), so each tier is its own drawing, never an upscale. A face is lit from
+ * the top left and ringed in ink so it reads on every fill, light or dark; a 2.5D mark is also extruded down and to the right
+ * into a darker side. The check, cross, info and arrows stay flat, like the other pixel glyphs (spec F5).
  */
 internal object StatusArt {
     /** One shape of a mark, back to front. [splitAt]: the face right of this x is a shade darker (a faceted shield). */
@@ -33,12 +34,12 @@ internal object StatusArt {
      * The face box (inclusive) on an [n] grid: room for the ink ring, the side below and the side's half step right, and on
      * the 32 grid the 1px clear margin of the HD icons.
      */
-    class Box(n: Int) {
+    class Box(n: Int, d: Int = depth(n)) {
         private val margin = if (n >= 32) 1 else 0
         val x0 = margin + 1
         val y0 = margin + 1
-        val x1 = n - 2 - margin - (depth(n) + 1) / 2
-        val y1 = n - 2 - margin - depth(n)
+        val x1 = n - 2 - margin - (d + 1) / 2
+        val y1 = n - 2 - margin - d
         val w = x1 - x0 + 1
         val h = y1 - y0 + 1
         val cx = (x0 + x1) / 2.0
@@ -48,9 +49,8 @@ internal object StatusArt {
     }
 
     /** The colours of an [n] grid, row by row (null = clear). */
-    internal fun paint(n: Int, layers: List<Layer>): List<List<Color?>> {
-        val d = depth(n)
-        val b = Box(n) // faces stay in the box, so the side and the ink ring always fit
+    internal fun paint(n: Int, layers: List<Layer>, d: Int = depth(n)): List<List<Color?>> {
+        val b = Box(n, d) // faces stay in the box, so the side and the ink ring always fit
         val top = Array(n) { y -> IntArray(n) { x -> if (x in b.x0..b.x1 && y in b.y0..b.y1) layers.indexOfLast { it.mask(x, y) } else -1 } }
         fun lay(x: Int, y: Int) = if (x in 0 until n && y in 0 until n) top[y][x] else -1
         // A clear pixel up to d steps below (and half a step right of) a face is that face's side.
@@ -63,7 +63,7 @@ internal object StatusArt {
                 val i = lay(x, y)
                 val s = if (i < 0) side[y][x] else null
                 when {
-                    i >= 0 -> face(layers[i], i, x, y, ::lay)
+                    i >= 0 -> face(layers[i], i, x, y, ::lay, flat = d == 0)
                     s != null -> layers[s.first].ramp.l.let { l ->
                         if (s.second == d || !body(x, y + 1) || !body(x - 1, y) || !body(x + 1, y)) l.times(0.62f) else l.times(0.8f)
                     }
@@ -74,11 +74,11 @@ internal object StatusArt {
         }
     }
 
-    private fun face(layer: Layer, i: Int, x: Int, y: Int, lay: (Int, Int) -> Int): Color {
+    private fun face(layer: Layer, i: Int, x: Int, y: Int, lay: (Int, Int) -> Int, flat: Boolean): Color {
         // A front shape is parted from the one behind by an ink line.
         if (listOf(lay(x - 1, y), lay(x + 1, y), lay(x, y - 1), lay(x, y + 1)).any { it > i }) return VoxelIcons.INK
         layer.detail(x, y)?.let { return it }
-        val above = if (lay(x, y - 1) == i) layer.detail(x, y - 1) else null
+        val above = if (!flat && lay(x, y - 1) == i) layer.detail(x, y - 1) else null // a flat symbol has no lip or shadow
         val r = layer.ramp
         return when {
             above == VoxelIcons.INK -> r.h // the lit lower lip of an engraved symbol
@@ -90,8 +90,8 @@ internal object StatusArt {
         }
     }
 
-    private fun icon(name: String, n: Int, vararg layers: Layer): ImageVector =
-        VoxelArt.fromColours(name + when (n) { 16 -> ""; 24 -> "-mid"; else -> "-hd" }, paint(n, layers.toList()))
+    private fun icon(name: String, n: Int, vararg layers: Layer, flat: Boolean = false): ImageVector =
+        VoxelArt.fromColours(name + when (n) { 16 -> ""; 24 -> "-mid"; else -> "-hd" }, paint(n, layers.toList(), if (flat) 0 else depth(n)))
 
     // ---- Geometry (pixel centres on the n grid) ----
 
@@ -173,9 +173,9 @@ internal object StatusArt {
         return icon("immune", n, Layer(shield(b), VoxelIcons.PURPLE, splitAt = b.cx, detail = { x, y -> if (sign(x, y)) VoxelIcons.CRT else null }))
     }
 
-    /** A thick green tick; its stroke ends stay [t] inside the box, so they keep their round ends. */
+    /** A thick green tick, flat; its stroke ends stay [t] inside the box, so they keep their round ends. */
     fun check(n: Int): ImageVector {
-        val b = Box(n)
+        val b = Box(n, 0)
         val t = max(1.6, n / 9.0)
         fun x(f: Double) = b.x0 + t + f * (b.w - 1 - 2 * t)
         fun y(f: Double) = b.y0 + t + f * (b.h - 1 - 2 * t)
@@ -184,27 +184,27 @@ internal object StatusArt {
         val ex = x(1.0); val ey = y(0.0)
         return icon("check", n, Layer({ x, y ->
             segDist(x.toDouble(), y.toDouble(), ax, ay, mx, my) <= t || segDist(x.toDouble(), y.toDouble(), mx, my, ex, ey) <= t
-        }, VoxelIcons.GREEN))
+        }, VoxelIcons.GREEN), flat = true)
     }
 
-    /** A thick red X. */
+    /** A thick red X, flat. */
     fun cross(n: Int): ImageVector {
-        val b = Box(n)
+        val b = Box(n, 0)
         val t = max(1.6, n / 9.0)
         val l = b.x0 + t; val r = b.x1 - t; val tp = b.y0 + t; val bt = b.y1 - t
         return icon("cross", n, Layer({ x, y ->
             segDist(x.toDouble(), y.toDouble(), l, tp, r, bt) <= t || segDist(x.toDouble(), y.toDouble(), r, tp, l, bt) <= t
-        }, VoxelIcons.RED))
+        }, VoxelIcons.RED), flat = true)
     }
 
-    /** A blue disc with a raised cream "i". */
+    /** A flat blue disc with a cream "i". */
     fun info(n: Int): ImageVector {
-        val b = Box(n)
+        val b = Box(n, 0)
         val cy = (b.y0 + b.y1) / 2.0; val r = b.h / 2.0
         val sw = b.bar(if (n < 32) 2 else 4)
         val dot = b.y0 + b.h * 0.2
         val i = { x: Int, y: Int -> abs(x - b.cx) < sw / 2.0 && (y >= dot && y < dot + sw || y >= b.y0 + b.h * 0.38 && y <= b.y0 + b.h * 0.80) }
-        return icon("info", n, Layer({ x, y -> hypot(x - b.cx, y - cy) <= r - 0.3 }, VoxelIcons.BLUE, detail = { x, y -> if (i(x, y)) VoxelIcons.CRT else null }))
+        return icon("info", n, Layer({ x, y -> hypot(x - b.cx, y - cy) <= r - 0.3 }, VoxelIcons.BLUE, detail = { x, y -> if (i(x, y)) VoxelIcons.CRT else null }), flat = true)
     }
 
     /** Solid up arrow: a head half the box tall and 84% of its width over a shaft 36% of its width. */
@@ -216,13 +216,13 @@ internal object StatusArt {
         }
     }
 
-    /** Stat raise mark in [SHADE] greys, tinted by callers. */
-    fun arrowUp(n: Int): ImageVector = icon("arrow-up", n, Layer(arrowUpMask(Box(n)), SHADE))
+    /** Stat raise mark in flat [SHADE] greys, tinted by callers. */
+    fun arrowUp(n: Int): ImageVector = icon("arrow-up", n, Layer(arrowUpMask(Box(n, 0)), SHADE), flat = true)
 
-    /** Stat lower mark: the up arrow's face turned over (the side still falls below it). */
-    fun arrowDown(n: Int): ImageVector = Box(n).let { b ->
+    /** Stat lower mark: the up arrow's face turned over, flat like it. */
+    fun arrowDown(n: Int): ImageVector = Box(n, 0).let { b ->
         val up = arrowUpMask(b)
-        icon("arrow-down", n, Layer({ x, y -> up(x, b.y0 + b.y1 - y) }, SHADE))
+        icon("arrow-down", n, Layer({ x, y -> up(x, b.y0 + b.y1 - y) }, SHADE), flat = true)
     }
 
     /** The marks that have a twin on every grid, by contract name. */
