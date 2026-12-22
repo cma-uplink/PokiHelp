@@ -273,22 +273,10 @@ fun liveSetsWanted(meta: DetailMeta, species: Species, tab: DetailTab): String? 
  */
 fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     liveRanked(meta, species)?.takeIf { it.second.hasSets() }?.let { (shown, m) ->
-        val f = shown.format!!
-        return UsageView(
-            formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
-            source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
-            updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
-            entry = usageEntry(f, m, meta, data), tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly,
-        )
+        return liveView(meta, species, data, shown, usageEntry(shown.format!!, m, meta, data), notInLiveList = false)
     }
     meta.shown?.takeIf { it.live && it.format != null && liveRanked(meta, species) == null }?.let { shown ->
-        val f = shown.format!!
-        return UsageView(
-            formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
-            source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
-            updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
-            entry = null, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly, notInLiveList = true,
-        )
+        return liveView(meta, species, data, shown, entry = null, notInLiveList = true)
     }
     val file = meta.usage ?: return null
     val f = (if (meta.doubles) file.doubles else file.singles) ?: return null
@@ -297,6 +285,17 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
         entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null,
+    )
+}
+
+/** The live credit, source line, date and regulation note, in one place for both live views. */
+private fun liveView(meta: DetailMeta, species: Species, data: GameData, shown: ShownUsage, entry: UsageEntry?, notInLiveList: Boolean): UsageView {
+    val f = shown.format!!
+    return UsageView(
+        formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
+        source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
+        updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
+        entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly, notInLiveList = notInLiveList,
     )
 }
 

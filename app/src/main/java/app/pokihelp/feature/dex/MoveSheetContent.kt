@@ -34,6 +34,7 @@ import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.displayName
 
@@ -108,7 +109,7 @@ internal fun MoveSheetContent(
                     },
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Learned by", style = t.eyebrow)
+                    Text("Learned by", style = t.eyebrowNow)
                     Text("${learners.size}", style = t.numberDense, color = ink)
                 }
                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)

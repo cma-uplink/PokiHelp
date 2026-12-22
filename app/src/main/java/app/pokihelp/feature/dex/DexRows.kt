@@ -29,6 +29,7 @@ import app.pokihelp.core.designsystem.components.MoveListHeader
 import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PokemonListRow
 import app.pokihelp.core.designsystem.components.RowSize
+import app.pokihelp.core.designsystem.components.rememberDexNumberCellWidth
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.domain.DexSort
 import app.pokihelp.core.domain.displayName
@@ -43,18 +44,17 @@ internal fun dexValueHead(sort: DexSort): String = if (sort == DexSort.SPEED) "S
 internal fun dexHeadsPinned(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, headsIndex: Int): Boolean =
     firstVisibleIndex > headsIndex || (firstVisibleIndex == headsIndex && firstVisibleOffsetPx > 0)
 
-/** Sprite, gap and number cell: where the name starts. */
-private val NUMBER_END = Sprites.row + 8.dp + 34.dp
 
 /** Column heads over the Dex lists. Opaque so they can pin over rows; the rows speak their own values. */
 @Composable
 internal fun DexColumnHeads(kind: DexHead, valueHead: String, modifier: Modifier = Modifier) {
     val t = MaterialTheme.pokiType.caption.copy(fontWeight = FontWeight.Normal)
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val numberEnd = Sprites.row + 8.dp + rememberDexNumberCellWidth() // sprite, gap and number cell: where the name starts
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clearAndSetSemantics {}) {
         when (kind) {
             DexHead.POKEMON -> Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("No.", Modifier.width(NUMBER_END), style = t, color = ink, textAlign = TextAlign.End)
+                Text("No.", Modifier.width(numberEnd), style = t, color = ink, textAlign = TextAlign.End)
                 Text("Name", Modifier.weight(1f).padding(start = 8.dp), style = t, color = ink)
                 Text(valueHead, style = t, color = ink, textAlign = TextAlign.End)
             }

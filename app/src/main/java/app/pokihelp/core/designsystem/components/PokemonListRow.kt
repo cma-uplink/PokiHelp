@@ -86,10 +86,12 @@ fun PokemonListRow(
     val density = LocalDensity.current
     val styles = remember(t) { rowStyles(t) }
     // The name gives up this much for the symbols after it.
+    val numberCell = rememberDexNumberCellWidth()
     val symbolsPx = with(density) { symbolsRoomPx(types.size, typeIconSide(ChipSize.Symbol.symbol).roundToPx(), SYMBOL_GAP.roundToPx(), NAME_GAP.roundToPx()) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val stacked = !numberColumn && valueStacks(maxWidth.value, density.fontScale)
         val (style, symbolsBelow) = remember(name, number, trailingValue, trailingLabel, t, density, measurer, constraints.maxWidth, symbolsPx, size, trailingIcon == null, numberColumn) {
+            if (numberColumn) return@remember 1 to false // one line with an ellipsis: nothing to measure
             val m = rowMeasure(name, number, trailingValue, trailingLabel, t, density, measurer, if (trailingIcon == null) 0.dp else TRAILING_ICON, stacked)
             val below = symbolsBelow(m, constraints.maxWidth, density, size.sprite, symbolsPx)
             rowStyleIndex(m, constraints.maxWidth, density, size.sprite, if (below) 0 else symbolsPx) to below
@@ -105,7 +107,7 @@ fun PokemonListRow(
                 if (owned) OwnedBadge(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
             }
             if (numberColumn) {
-                Text(number.toString().padStart(4, '0'), Modifier.width(NUMBER_CELL), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                Text(number.toString().padStart(4, '0'), Modifier.width(numberCell), style = t.numberDense.copy(fontWeight = FontWeight.Normal), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1, softWrap = false)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(NAME_GAP), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, Modifier.weight(1f, fill = false).realName(if (shiny) "$name, shiny" else name), style = styles[1], maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -159,8 +161,19 @@ private fun TrailingValue(value: String, label: String?, icon: ImageVector?, sta
     }
 }
 
-/** The Dex row's number cell. The name there is one line with an ellipsis, so the wrap measuring above is not used. */
-private val NUMBER_CELL = 34.dp
+/** The Dex row's number cell: 34dp, or wider when four digits of the number style need more at this text size. */
+internal fun dexNumberCellWidth(fourDigitsPx: Int, density: Density): Dp = with(density) { maxOf(34.dp, fourDigitsPx.toDp()) }
+
+/** One width for the Dex rows' number cells and the "No." head, measured from the widest number ("0000"). */
+@Composable
+fun rememberDexNumberCellWidth(): Dp {
+    val t = MaterialTheme.pokiType
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(t, measurer, density) {
+        dexNumberCellWidth(measurer.measure("0000", t.numberDense.copy(fontWeight = FontWeight.Normal), softWrap = false, maxLines = 1).size.width, density)
+    }
+}
 
 private val TRAILING_ICON = 16.dp
 private val TRAILING_GAP = 4.dp

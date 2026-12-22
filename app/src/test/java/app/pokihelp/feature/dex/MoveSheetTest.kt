@@ -29,7 +29,9 @@ class MoveSheetTest {
         fun read(f: String) = File("src/main/java/app/pokihelp/feature/dex/$f").readText()
         assertTrue("MoveSheetContent(" in read("DexScreen.kt")); assertTrue("MoveSheetContent(" in read("DetailMoves.kt"))
         // DetailPreviewData keeps a real move description with the same words, so only the sheet files are read.
-        val all = listOf("DexScreen.kt", "DetailMoves.kt", "MoveSheetContent.kt").joinToString("\n") { read(it) }
-        assertFalse("MoveSheetBody" in all); assertFalse("No additional effect." in all)
+        val dir = File("src/main/java/app/pokihelp/feature/dex").listFiles()!!.filter { it.extension == "kt" }
+        assertFalse("MoveSheetBody" in dir.joinToString("\n") { it.readText() })
+        // DetailPreviewData keeps a real move description with the same words.
+        assertFalse("No additional effect." in dir.filter { it.name != "DetailPreviewData.kt" }.joinToString("\n") { it.readText() })
     }
 }

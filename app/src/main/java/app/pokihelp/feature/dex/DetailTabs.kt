@@ -196,7 +196,8 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
         SourceLine(usage.label, usage.source, usage.url)
         // The live source line already says its day.
         HonestyNote(
-            (if (usage.rankOnly) listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
+            (if (usage.notInLiveList) listOfNotNull(usage.regulationNote) // no shares follow, so no note about them
+            else if (usage.rankOnly) listOfNotNull(LIVE_SHARES_NOTE, usage.regulationNote)
             else listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")).joinToString(" "),
         )
         if (e == null) return@Column
