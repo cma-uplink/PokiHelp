@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -75,7 +76,7 @@ fun PixelButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) PixelIcon(icon, null)
-            PixelText(label, maxLines = maxLines, spokenText = spokenText)
+            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = maxLines, spokenText = spokenText)
         }
         if (shorter.isEmpty()) Label(text)
         else {
@@ -83,7 +84,8 @@ fun PixelButton(
             val labelStyle = MaterialTheme.pokiType.label
             val density = LocalDensity.current
             val labels = remember(text, shorter) { listOf(text) + shorter }
-            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle, softWrap = false, maxLines = 1).size.width } }
+            // Each label is measured in the face it will be drawn in (long ones fall back to Inter).
+            val widths = remember(labels, labelStyle, measurer) { labels.map { measurer.measure(it, labelStyle.forLabel(it), softWrap = false, maxLines = 1).size.width } }
             BoxWithConstraints(Modifier.align(Alignment.Center)) {
                 // Room for the words: tile width less the side padding and the icon with its gap.
                 val chromePx = with(density) { (padH * 2 + if (icon != null) Dense.glyph + 8.dp else 0.dp).roundToPx() }

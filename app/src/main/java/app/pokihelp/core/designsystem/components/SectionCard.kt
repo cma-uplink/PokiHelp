@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.components
 
+import app.pokihelp.core.designsystem.eyebrowNow
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -45,7 +46,7 @@ fun SectionCard(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     if (icon != null) VoxelIcon(icon, null)
-                    PixelText(title.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrow, maxLines = Int.MAX_VALUE, spokenText = title)
+                    PixelText(title.uppercase(), Modifier.weight(1f, fill = false), style = MaterialTheme.pokiType.eyebrowNow, maxLines = Int.MAX_VALUE, spokenText = title)
                 }
                 trailing?.invoke()
             }

@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem.components
 
 import app.pokihelp.core.designsystem.PixelLines
 import app.pokihelp.core.designsystem.LabelSp
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.runtime.remember
@@ -68,7 +69,7 @@ internal fun segmentRowSizes(count: Int, cols: Int): List<Int> {
 }
 
 /** Label sizes the segments step down through (sp at font 1.0) before they stack. */
-private val SEGMENT_LABEL_STEPS = listOf(13, 12)
+private val SEGMENT_LABEL_STEPS = listOf(14, 13, 12)
 /** Visible track height; the row (and each segment's target) is 48dp. */
 private val TRACK_VISUAL = 36.dp
 private val TARGET = 48.dp
@@ -104,7 +105,7 @@ fun SegmentedControl(
     // Per style, each label as drawn; only the selected segment shows the check, so only its label is widened by it.
     val widthsPerStyle = remember(options, selected, showCheck, styles, measurer, density) {
         val checkPx = with(density) { (CHECK_ICON + CHECK_GAP).toPx() }
-        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o, st, maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
+        styles.map { st -> options.mapIndexed { i, o -> measurer.measure(o, st.forLabel(o), maxLines = 1).size.width + if (showCheck && i == selected) checkPx else 0f } }
     }
     BoxWithConstraints(modifier) {
         val extra = with(density) { SEGMENT_SLACK.toPx() }
@@ -126,7 +127,7 @@ fun SegmentedControl(
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     if (on && showCheck) PixelIcon(PixelIcons.check, null, tint = fg)
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
-                    PixelText(label, style = labelStyle, color = fg, spokenText = contentDescriptions?.get(i) ?: label)
+                    PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)
                 }
             }
         }

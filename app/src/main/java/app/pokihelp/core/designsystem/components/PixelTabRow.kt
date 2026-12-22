@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
+import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +108,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
                     val h = round(4.dp.toPx())
                     drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
                 }) {
-                    PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp))
+                    PixelText(t, Modifier.align(Alignment.Center).padding(vertical = 4.dp), style = MaterialTheme.pokiType.label.forLabel(t))
                 }
             }
         }
@@ -116,7 +117,7 @@ fun PixelTabRow(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     val style = MaterialTheme.pokiType.label
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
-        val textPx = tabs.map { measurer.measure(it, style, maxLines = 1).size.width.toFloat() }
+        val textPx = tabs.map { measurer.measure(it, style.forLabel(it), maxLines = 1).size.width.toFloat() }
         val natural = textPx.map { with(density) { maxOf(48.dp.toPx(), it + 2 * TAB_PAD.toPx()) } }
         val avail = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY
         val fits = tabsFit(avail, natural, scrollable, with(density) { 16.dp.toPx() })
@@ -152,7 +153,7 @@ private fun PixelTabs(tabs: List<String>, selected: Int, onSelect: (Int) -> Unit
                         drawRect(c.primaryContainer, Offset(0f, size.height - h), Size(round(size.width * wipe), h))
                     },
                 contentAlignment = Alignment.Center,
-            ) { PixelText(t, color = if (on) c.onSurface else c.onSurfaceVariant) }
+            ) { PixelText(t, style = MaterialTheme.pokiType.label.forLabel(t), color = if (on) c.onSurface else c.onSurfaceVariant) }
         }
     }
 }

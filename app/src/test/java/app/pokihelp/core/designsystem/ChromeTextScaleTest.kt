@@ -21,17 +21,34 @@ class ChromeTextScaleTest {
         val d = PokiTypography.Default
         val k = chromeTextScale(1.3f)
         val t = d.withChromeScale(k)
-        assertEquals(13f * k, t.label.fontSize.value, 1e-4f)
+        assertEquals(14f * k, t.label.fontSize.value, 1e-4f)
         assertEquals(16f * k, t.label.lineHeight.value, 1e-4f)
-        assertEquals(12f * k, t.eyebrow.fontSize.value, 1e-4f)
+        assertEquals(d.eyebrow, t.eyebrow) // eyebrow has its own 1.3x rule (eyebrowStyle)
         assertEquals(19f * k, t.title.fontSize.value, 1e-4f)
         assertEquals(24f * k, t.title.lineHeight.value, 1e-4f)
         assertEquals(d.label.letterSpacing, t.label.letterSpacing) // em tracking follows the scaled size by itself
         assertEquals(d.headline, t.headline)
         assertEquals(d.display, t.display)
         assertEquals(d.body, t.body)
-        assertEquals(d.number22, t.number22)
+        assertEquals(d.numberDense, t.numberDense)
         assertEquals(d.cardTitle, t.cardTitle)
         assertSame(d, d.withChromeScale(1f))
+    }
+
+    /** Eyebrows follow the user scale to 1.3x (not the 1.15 chrome cap), so section headers grow with the setting. */
+    @Test fun eyebrowStopsAtOnePointThree() {
+        val e = PokiTypography.Default.eyebrow
+        // Rendered size = sp x fontScale; at 2.0 it is capped at 1.3x the base.
+        assertEquals(e.fontSize.value * 1.3f, eyebrowStyle(2.0f, e).fontSize.value * 2.0f, 0.01f)
+        assertEquals(e.fontSize.value * 1.2f, eyebrowStyle(1.2f, e).fontSize.value * 1.2f, 0.01f)
+        assertEquals(e.fontSize, eyebrowStyle(1.3f, e).fontSize)
+        assertEquals(e.fontSize, eyebrowStyle(1.0f, e).fontSize)
+    }
+
+    @Test fun eyebrowSwitchesFaceAboveChromeCap() {
+        val e = PokiTypography.Default.eyebrow
+        assertEquals(PokiFonts.DepartureMono, eyebrowStyle(1.15f, e).fontFamily)
+        assertEquals(PokiFonts.Inter, eyebrowStyle(1.2f, e).fontFamily)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, eyebrowStyle(1.2f, e).fontWeight)
     }
 }

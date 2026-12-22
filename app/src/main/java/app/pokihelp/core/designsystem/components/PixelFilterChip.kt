@@ -21,6 +21,8 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.Feedback
+import app.pokihelp.core.designsystem.forLabel
+import app.pokihelp.core.designsystem.pokiType
 
 /**
  * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon and
@@ -44,7 +46,7 @@ fun PixelFilterChip(
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selected) PixelIcon(PixelIcons.check, null)
             leading?.invoke()
-            PixelText(label, maxLines = Int.MAX_VALUE)
+            PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = Int.MAX_VALUE)
         }
     }
 }
