@@ -12,7 +12,7 @@ import org.junit.Test
 class TopBarFitTest {
     private val tabs = listOf("Home", "Dex", "Calc", "Teams", "Meta") // Home first, as in the shell
     private fun chrome(scale: Float) = minOf(scale, ChromeMaxFontScale) // chrome text follows the font scale up to 1.15
-    private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.inter(t, sp, chrome(scale))
+    private fun title(t: String, scale: Float, sp: Float = 19f) = AppFonts.roboto(t, sp, chrome(scale))
     private fun label(t: String, scale: Float) = AppFonts.label(t, chrome(scale))
     private fun pad(width: Int) = if (width < 360) 10f else 16f
     // The same builder MainTopBar uses, so a change to its bar list shows here.

@@ -6,43 +6,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.pokihelp.R
 
-@OptIn(ExperimentalTextApi::class)
-private fun variable(res: Int, w: Int) =
-    Font(res, weight = FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-
-object PokiFonts {
+/** Body and numbers use the phone's own fonts (nothing third-party is bundled); only the pixel face is ours. */
+object AppFont {
     val DepartureMono = FontFamily(Font(R.font.departure_mono, FontWeight.Normal))
-    val JetBrainsMono = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.jetbrains_mono, it) })
-    val Inter = FontFamily(listOf(400, 500, 600, 700).map { variable(R.font.inter, it) })
+    val Numbers: FontFamily = FontFamily.Monospace
+    val Body: FontFamily = FontFamily.Default
 }
 
-// Aligned digits. The bundled Inter applies it to digits only: stock Inter also widens spaces, hyphens and punctuation (InterTnumTest).
+// Aligned digits (see NumberStyleTest). The phone's body font keeps tnum on digits; Monospace is fixed-width anyway.
 private const val Tnum = "tnum"
 
 private fun departure(size: Int, lineHeight: Int = size) = TextStyle(
-    fontFamily = PokiFonts.DepartureMono, fontSize = size.sp, lineHeight = lineHeight.sp,
+    fontFamily = AppFont.DepartureMono, fontSize = size.sp, lineHeight = lineHeight.sp,
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
 
 private fun mono(w: Int, size: Int, lh: Int) = TextStyle(
-    fontFamily = PokiFonts.JetBrainsMono, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
+    fontFamily = AppFont.Numbers, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
 
 private fun inter(w: Int, size: Int, lh: Int) = TextStyle(
-    fontFamily = PokiFonts.Inter, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
+    fontFamily = AppFont.Body, fontWeight = FontWeight(w), fontSize = size.sp, lineHeight = lh.sp,
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
 
@@ -99,7 +94,7 @@ const val EyebrowMaxFontScale = 1.3f
 fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
     val scaled = base.scaledBy(chromeTextScale(fontScale, EyebrowMaxFontScale))
     return if (fontScale <= ChromeMaxFontScale) scaled
-    else scaled.copy(fontFamily = PokiFonts.Inter, fontWeight = FontWeight.SemiBold)
+    else scaled.copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold)
 }
 
 /**
@@ -128,7 +123,7 @@ fun fitsPixelLabel(text: String): Boolean {
 
 /** This label style for [text]: unchanged when it fits the pixel font, else Inter 600 at the same size (Inter's own spacing, not the pixel tracking). */
 fun TextStyle.forLabel(text: String): TextStyle =
-    if (fitsPixelLabel(text)) this else copy(fontFamily = PokiFonts.Inter, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
+    if (fitsPixelLabel(text)) this else copy(fontFamily = AppFont.Body, fontWeight = FontWeight.SemiBold, letterSpacing = TextUnit.Unspecified)
 
 /** [PokiTypography.title]'s size at font 1.0; title step-downs are written in sp and divide by this. */
 const val TitleSp = 19f
@@ -154,4 +149,4 @@ fun pokiM3Typography(p: PokiTypography): Typography =
     )
 
 /** JetBrains Mono, tabular, for every stat and number; merged into existing styles for the font only. */
-val NumberStyle = TextStyle(fontFamily = PokiFonts.JetBrainsMono, fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None)
+val NumberStyle = TextStyle(fontFamily = AppFont.Numbers, fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None)

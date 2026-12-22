@@ -12,12 +12,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The usage row's columns at the phone sizes the app supports, with names measured in the app's own Inter. */
+/** The usage row's columns at the phone sizes the app supports, with names measured in the phone's body font (Roboto). */
 class UsageRowFitTest {
-    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/inter.ttf"))
+    private val inter = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/Roboto-Regular.ttf"))
     private val frc = FontRenderContext(null, true, true)
 
-    /** AWT can only draw this variable font's regular weight; its SemiBold instance is at most 5.2% wider on any name, so 6% is added. */
+    /** AWT can only draw the regular weight; its SemiBold instance is at most 5.2% wider on any name, so 6% is added. */
     private fun dp(text: String, scale: Float) = inter.deriveFont(14f * scale).getStringBounds(text, frc).width.toFloat() * 1.06f
 
     /** What the name gets: the row less the rank, sprite, gaps and the value column. */

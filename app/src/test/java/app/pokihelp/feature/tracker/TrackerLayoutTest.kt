@@ -32,8 +32,9 @@ class TrackerLayoutTest {
     private object Fonts {
         private val ctx = FontRenderContext(null, true, true)
         private fun load(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/main/res/font/$file"))
-        val inter = load("inter.ttf")
-        val mono = load("jetbrains_mono.ttf")
+        private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
+        val inter = test("Roboto-Regular.ttf")
+        val mono = test("DroidSansMono.ttf")
         val pixel = load("departure_mono.otf")
         /** [sp]-sized text at [scale], in dp, rounded up as Compose rounds up to whole pixels. */
         fun width(f: Font, text: String, sp: Float, scale: Float) = ceil(f.deriveFont(sp * 10f).getStringBounds(text, ctx).width.toFloat() / 10f * scale * 2.625f) / 2.625f
@@ -46,7 +47,7 @@ class TrackerLayoutTest {
         val cardPad = (if (narrow) Dense.cardPadNarrow else Dense.cardPad).value
         val card = content - 2 * cardPad
         fun body(t: String) = Fonts.width(Fonts.inter, t, type.body.fontSize.value, scale)
-        /** Inter 600; AWT only draws the font's regular weight, so 6% is added (SemiBold is about 5% wider). */
+        /** Body font 600 (Roboto has no static SemiBold); AWT only draws the font's regular weight, so 6% is added (SemiBold is about 5% wider). */
         fun title(t: String) = Fonts.width(Fonts.inter, t, type.cardTitle.fontSize.value, scale) * 1.06f
         fun mono(t: String) = Fonts.width(Fonts.mono, t, type.numberDense.fontSize.value, scale)
         /** Pixel font: chrome, so it stops growing at 1.15; letter spacing 0.01em. */

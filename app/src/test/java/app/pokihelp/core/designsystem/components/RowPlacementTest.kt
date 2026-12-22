@@ -56,12 +56,12 @@ class RowPlacementTest {
         fun px(w: Float) = ceil(w).toInt()
         for (p in RealData.data.species.filter { it.status == "legal" }) {
             val shown = displayName(p)
-            val tr = trailingPx(0, px(AppFonts.jetBrains("${p.baseStats.total}", 14f, scale)), px(AppFonts.label("BST", chrome)), stacked, 4)
+            val tr = trailingPx(0, px(AppFonts.mono("${p.baseStats.total}", 14f, scale)), px(AppFonts.label("BST", chrome)), stacked, 4)
             val sizes = listOf(15f, 14f) // rowStyles: the card title, then 14sp SemiBold
             val m = RowMeasure(
-                full = sizes.map { px(AppFonts.inter(shown, it, scale)) },
-                widest = sizes.map { sp -> nameWords(shown).maxOf { px(AppFonts.inter(it, sp, scale)) } },
-                numberPx = px(AppFonts.jetBrains("${p.num}", 14f, scale)), trailingPx = tr,
+                full = sizes.map { px(AppFonts.roboto(shown, it, scale)) },
+                widest = sizes.map { sp -> nameWords(shown).maxOf { px(AppFonts.roboto(it, sp, scale)) } },
+                numberPx = px(AppFonts.mono("${p.num}", 14f, scale)), trailingPx = tr,
             )
             // The type symbols sit after the name: an 18dp bound each, 4dp apart, and the 8dp gap before them.
             val symbols = symbolsRoomPx(p.types.size, 18, 4, 8)

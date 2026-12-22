@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import app.pokihelp.R
 import app.pokihelp.core.data.sprites.SpriteSet
@@ -26,14 +27,14 @@ private const val SHADE = 0xFFF0F0F0.toInt()
 /** The PNG of page 1: 2 px per point (1190 x 1684), so a sprite pixel at 0.5 pt steps lands on whole pixels. */
 const val SHEET_PX_PER_PT = 2
 
-/** One paint per style: Inter at weight 400 or 600 (a variable font), or Departure Mono. Not shared between threads. */
+/** One paint per style: the phone's sans-serif (regular, or medium for weight 600), or Departure Mono. Not shared between threads. */
 class SheetFonts(context: Context) {
-    private val inter = context.resources.getFont(R.font.inter)
+    private val sans = Typeface.DEFAULT
+    private val sansSemi = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val mono = context.resources.getFont(R.font.departure_mono)
     private val paints = SheetText.entries.associateWith { st ->
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = if (st.mono) mono else inter
-            if (!st.mono) fontVariationSettings = if (st.semi) "'wght' 600" else "'wght' 400"
+            typeface = if (st.mono) mono else if (st.semi) sansSemi else sans
             textSize = st.pt
             color = if (st.muted) MUTED else INK
         }
