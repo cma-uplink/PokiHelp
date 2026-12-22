@@ -15,6 +15,7 @@ import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.pro.MatchLogState
 import app.pokihelp.core.data.update.UpdateController
 import app.pokihelp.core.data.update.UpdateState
@@ -156,23 +157,34 @@ class HomeViewModel(
     // too: live sets a threat surface cached make them look again.
     private val shown = doubles.flatMapLatest { d -> from.shown(d).catch { emit(null) }.map { d to it } }
 
-    private class GlanceInputs(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?)
+    private class GlanceInputs(
+        val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val threats: List<String>, val usage: UsageFormat?, val label: String?, val updated: String?,
+    ) {
+        /** What a glance depends on: the threats' own sets, not the whole format, so a set merged for another species changes nothing. */
+        val key: List<Any?> = listOf(brain, doubles, threats, threats.map { id -> usage?.pokemon?.firstOrNull { it.id == id } }, label, updated)
+    }
+    private class GlanceRaw(val teams: List<HomeTeam>, val brain: TeamBrain, val doubles: Boolean, val usage: UsageFile?)
     /** Glances for one set of inputs ([key]: brain, format, threats). Other inputs get a cache of their own, so a cancelled run's last write never reaches them. */
-    private class GlanceCache(val key: List<Any>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
+    private class GlanceCache(val key: List<Any?>) { val done = ConcurrentHashMap<HomeTeam, TeamGlance>() }
     @Volatile private var glanceCache = GlanceCache(emptyList())
 
     /** The shown teams' glances, one after the other from the first card; a team that did not change is not worked out again. */
     private val glances: Flow<Map<HomeTeam, TeamGlance>> = combine(teams, from.brains, shown, usage) { t, brain, (d, _), u ->
-        val live = try { from.liveThreats(d) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        GlanceInputs((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, live?.ids ?: from.threatIds(d), if (live != null) live.format else if (d) u?.doubles else u?.singles)
-    }.debounce(GLANCE_DEBOUNCE_MS).transformLatest { i ->
-        val key = listOfNotNull(i.brain, i.doubles, i.threats, i.usage)
+        GlanceRaw((t as? HomeTeams.Loaded)?.teams.orEmpty().take(MAX_HOME_TEAMS), brain, d, u)
+    }.debounce(GLANCE_DEBOUNCE_MS).mapLatest { r ->
+        // After the debounce, so a burst of set merges reads the cache once.
+        val live = try { from.liveThreats(r.doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        val u = r.usage
+        if (live != null) GlanceInputs(r.teams, r.brain, r.doubles, live.ids, live.format, live.label, live.updated)
+        else GlanceInputs(r.teams, r.brain, r.doubles, from.threatIds(r.doubles), if (r.doubles) u?.doubles else u?.singles, u?.label?.takeIf { it != SAMPLE_LABEL }, null)
+    }.distinctUntilChanged { a, b -> a.teams == b.teams && a.key == b.key }.transformLatest { i ->
+        val key = i.key
         val cache = glanceCache.takeIf { it.key == key } ?: GlanceCache(key).also { glanceCache = it }
         cache.done.keys.retainAll(i.teams.toSet())
         emit(cache.done.toMap())
         val context = currentCoroutineContext()
         i.teams.filterNot(cache.done::containsKey).forEach { t ->
-            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage)
+            cache.done[t] = teamGlance(Team(t.id, t.item.name, t.slots), data, i.doubles, i.brain, i.threats, { context.ensureActive() }, i.usage, i.label, i.updated)
             emit(cache.done.toMap())
         }
     }.catch { }

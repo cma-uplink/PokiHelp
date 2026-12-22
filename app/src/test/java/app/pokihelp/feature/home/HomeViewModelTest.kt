@@ -61,11 +61,11 @@ class HomeViewModelTest {
         brains: Flow<TeamBrain> = flowOf(BrainFactory.create(BrainContext(RealData.data, true, emptyList(), emptyList()))),
         pending: Flow<Map<String, Team>> = flowOf(emptyMap()), store: MutableStateFlow<TeamsState>? = null,
         format: Flow<BattleFormat> = flowOf(BattleFormat.DOUBLES), matches: List<MatchRecord> = emptyList(), seasons: List<Season> = emptyList(),
-        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
+        threats: (Boolean) -> List<String> = { listOf("garchomp") }, liveThreats: suspend (Boolean) -> TopThreats? = { null }, shown: (Boolean) -> Flow<app.pokihelp.core.data.meta.ShownUsage?> = { flowOf(null) }, today: () -> LocalDate = { LocalDate.parse("2026-12-15") }, zone: () -> ZoneId = { ZoneOffset.UTC },
     ): HomeViewModel {
         val updates = UpdateController(false, { error("unused") }, TestScope(dispatcher))
         val from = HomeSources(
-            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, usage = usage, tournaments = tournaments,
+            store ?: teams, pending, editedAt, recent, lastCalc, format = format, brains = brains, threatIds = threats, liveThreats = liveThreats, usage = usage, tournaments = tournaments, shown = shown,
             matches = flowOf(MatchLogState(matches)), seasons = flowOf(SeasonsState(seasons)),
             save = { change -> store?.let { it.value = TeamsState(change(it.value.teams)) }; store != null },
         )
@@ -192,6 +192,25 @@ class HomeViewModelTest {
         val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, liveThreats = { TopThreats(listOf("kingambit"), null, BATTLE_DATA_NAME, "2026-12-22") })
         page(vm)
         assertEquals("No answer to Kingambit", vm.page.value!!.glances.values.single().attention.first().text)
+        // The glance names where its threats come from.
+        assertEquals("Top 1 · Pokémon Champions Battle Data, updated 22 Dec 2026", vm.page.value!!.glances.values.single().source)
+    }
+
+    @Test fun theSmogonGlanceNamesItsSourceToo() = runTest(dispatcher) {
+        val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, usage = flowOf(MetaFixtures.usageFile()))
+        page(vm)
+        assertEquals("Top 1 · Smogon, Nov 2026", vm.page.value!!.glances.values.single().source)
+    }
+
+    @Test fun liveThreatsAreReadOnceAfterTheDebounce() = runTest(dispatcher) {
+        var reads = 0
+        val shown = MutableStateFlow<app.pokihelp.core.data.meta.ShownUsage?>(null)
+        val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, liveThreats = { reads++; null }, shown = { shown })
+        page(vm)
+        val settled = reads
+        repeat(5) { shown.value = app.pokihelp.core.data.meta.ShownUsage(null, live = true, updated = "2026-12-2$it") } // a burst of set merges
+        advanceTimeBy(1_000); runCurrent()
+        assertEquals(settled + 1, reads) // one read for the burst, after the debounce
     }
 
     @Test fun aDeletedTeamLeavesWithItsGlance() = runTest(dispatcher) {

@@ -23,8 +23,8 @@ fun summaryPart(input: AnalysisInput, checkCancel: () -> Unit): SummaryPart {
     return SummaryPart(score, jobs, todo, input.brainPending)
 }
 
-/** One tab in a word and a sentence. */
-data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String)
+/** One tab in a word and a sentence; [source] says what it was checked against ("Top 20 · Smogon, Nov 2026"). */
+data class Headline(val tab: TeamTab, val word: String, val tone: StatusTone, val text: String, val source: String? = null)
 
 private const val SHOWN = 3 // type names in a headline before "2 more"
 
@@ -69,7 +69,7 @@ internal fun threatsHeadline(part: ThreatsPart, noMoves: Boolean): Headline = wh
     !part.hasTeam -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Add Pokémon to see this.")
     noMoves -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "Pick moves to see this.")
     part.rows.isEmpty() -> Headline(TeamTab.THREATS, "Not yet", StatusTone.NEUTRAL, "There is nothing to check against yet.")
-    part.unanswered > 0 -> Headline(TeamTab.THREATS, "At risk", if (part.unanswered * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, threatHeadline(part) + ".")
-    !part.safe -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, threatHeadline(part) + ".")
-    else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, threatHeadline(part) + ".")
+    part.unanswered > 0 -> Headline(TeamTab.THREATS, "At risk", if (part.unanswered * 4 >= part.rows.size) StatusTone.BAD else StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
+    !part.safe -> Headline(TeamTab.THREATS, "Thin", StatusTone.WARN, threatHeadline(part) + ".", foesLabel(part.foes))
+    else -> Headline(TeamTab.THREATS, "Handled", StatusTone.GOOD, threatHeadline(part) + ".", foesLabel(part.foes))
 }

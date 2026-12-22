@@ -296,4 +296,12 @@ class LiveThreatsTest {
         assertEquals("adamant", chomp.natures.first().id)
         assertEquals("protect", chomp.moves.first().id)
     }
+
+    @Test fun summaryThreatsHeadlineNamesItsSource() {
+        val ids = ladder.filter { it in data.speciesById }.take(3)
+        val live = app.pokihelp.feature.teams.page.Foes.Top(ids, BATTLE_DATA_NAME, format(), updated = "2026-12-22")
+        val slots = listOf(app.pokihelp.core.data.TeamSlot("garchomp", moves = listOf("earthquake", null, null, null)))
+        val part = app.pokihelp.feature.teams.page.threatsPart(app.pokihelp.feature.teams.page.AnalysisInput(data, emptySet(), slots, true, null, live)) {}
+        assertEquals("Top 3 · Pokémon Champions Battle Data, updated 22 Dec 2026", app.pokihelp.feature.teams.page.threatsHeadline(part, noMoves = false).source)
+    }
 }

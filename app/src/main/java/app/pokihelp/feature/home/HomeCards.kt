@@ -311,6 +311,8 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
             }
             else -> glance.attention.forEach { a -> LinkLine(a.text, PixelIcons.warn) { onOpen(a.route) } }
         }
+        // Where the threats it checked come from, as the team page's top list says it.
+        glance?.source?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     },
 ) {
     PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")

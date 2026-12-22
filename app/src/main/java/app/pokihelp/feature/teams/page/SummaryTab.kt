@@ -103,6 +103,7 @@ private fun HeadlineRow(h: Headline, onOpen: () -> Unit) = Row(
             StatusTag(h.word, toneIcon(h.tone), h.tone)
         }
         Muted(h.text)
+        h.source?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     PixelIcon(PixelIcons.chevronRight, null)
 }

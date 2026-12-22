@@ -34,6 +34,7 @@ import app.pokihelp.feature.ranked.winLoss
 import app.pokihelp.feature.teams.ThreatLevel
 import app.pokihelp.feature.teams.page.AnalysisInput
 import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.foesLabel
 import app.pokihelp.feature.teams.page.threatsPart
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.feature.teams.TypeCoverage
@@ -74,7 +75,8 @@ fun recentTeams(teams: List<Team>, editedAt: Map<String, Long>): List<Team> = te
 data class Attention(val text: String, val route: String)
 
 /** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
-data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE)
+/** [source]: where the threats it checked come from ("Top 6 · Smogon, Nov 2026"); null when there were none to check. */
+data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null)
 
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
@@ -98,15 +100,22 @@ fun attentionLines(teamId: String, filled: Int, defense: List<TypeCoverage>, una
 /** How many of the most used Pokémon Home checks a team against: a glance, lighter than the team page's full list. */
 private const val HOME_THREATS = 6
 
-/** The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. CPU work: not for the main thread. */
-fun teamGlance(team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null): TeamGlance {
+/**
+ * The team editor's own numbers for [team]: grade, shared weak spots, and the [threatIds] no member beats. [label] and [updated]
+ * name the threats' source as the team page's top list does (null label: the sample order). CPU work: not for the main thread.
+ */
+fun teamGlance(
+    team: Team, data: GameData, doubles: Boolean, brain: TeamBrain, threatIds: List<String>, checkCancel: () -> Unit = {}, usage: UsageFormat? = null,
+    label: String? = null, updated: String? = null,
+): TeamGlance {
     val filled = team.slots.count { it.speciesId in data.speciesById }
     val threats = threatIds.filter { it in data.speciesById }.take(HOME_THREATS)
     // The Threats tab's own judge, foes and sets ([usage]'s most used), so Home never disagrees with the team page.
     val unanswered = if (filled == 0 || threats.isEmpty()) emptyList()
         else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
     val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE)
+    val source = threats.takeIf { it.isNotEmpty() }?.let { foesLabel(Foes.Top(it, label, usage, updated = updated)) }
+    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source)
 }
 
 enum class PickUpKind { BATTLE, CALC, POKEMON }
