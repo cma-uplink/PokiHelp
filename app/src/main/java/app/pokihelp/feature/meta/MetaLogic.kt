@@ -17,7 +17,9 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.displayName
@@ -111,6 +113,10 @@ fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shor
 
 /** Live ladder data's header, always in full (their API rules ask for this credit, so it has no short form); [updated] "2026-12-22". */
 fun liveHeaderText(updated: String): String = sourceLabel(live = true, updated = dateText(updated))
+
+/** [liveHeaderText] as the credit and the "Doubles · updated 22 Dec 2026" line (no regulation, Q16). */
+fun liveHeaderLines(updated: String, doubles: Boolean): LiveSourceLines =
+    liveSourceLines(liveHeaderText(updated), if (doubles) "Doubles" else "Singles")!!
 
 /** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
 enum class UsageRowStyle {

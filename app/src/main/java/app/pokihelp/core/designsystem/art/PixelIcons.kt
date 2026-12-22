@@ -92,6 +92,10 @@ object PixelIcons {
         b("search", "..#####.....", ".#.....#....", "#.......#...", "#.......#...", "#.......#...", "#.......#...",
             ".#.....#....", "..#####.##..", "........###.", ".........###", "..........##")
     }
+    val externalLink by lazy {
+        b("externalLink", "......######", "..........##", "#####....#.#", "#.......#..#", "#......#...#", "#.....#....#",
+            "#....#......", "#........#..", "#........#..", "#........#..", "#........#..", "##########..")
+    }
     val settings by lazy {
         i("settings", "..##........", "############", "..##........", "............", "........##..",
             "############", "........##..", "............", "....##......", "############", "....##......")
@@ -250,7 +254,7 @@ object PixelIcons {
     /** Every icon by its contract name (camelCase). */
     val all: Map<String, ImageVector> by lazy {
         mapOf(
-            "home" to home, "dex" to dex, "calc" to calc, "teams" to teams, "meta" to meta, "search" to search,
+            "home" to home, "dex" to dex, "calc" to calc, "teams" to teams, "meta" to meta, "search" to search, "externalLink" to externalLink,
             "settings" to settings, "back" to back, "starFilled" to starFilled, "star" to star, "compare" to compare,
             "swap" to swap, "physical" to physical, "special" to special, "status" to status, "check" to check,
             "cross" to cross, "info" to info, "gift" to gift, "bolt" to bolt, "chevronDown" to chevronDown,

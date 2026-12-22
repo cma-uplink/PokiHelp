@@ -16,15 +16,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.LiveSourceLines
+import app.pokihelp.core.data.meta.liveSourceLines
 import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.pokiType
@@ -43,7 +49,34 @@ fun sourceLineText(source: String, dataRegulation: String?, selectedRegulation: 
  * Only the closed, plain source label ("Smogon · Reg M-C") is a caption. A regulation warning and anything opened are text the
  * player has to read, so they keep the 14sp body size.
  */
-internal fun sourceTextIsBody(warn: Boolean, open: Boolean): Boolean = warn || open
+internal fun sourceTextIsBody(warn: Boolean, open: Boolean, live: Boolean = false): Boolean = !live && (warn || open)
+
+/** "Doubles" or "Singles" for the app's battle format; null where a screen is outside it (the live line then shows only the date). */
+val LocalFormatName = staticCompositionLocalOf<String?> { null }
+
+/**
+ * The live source block: the credit (underlined) over the format and date, beside the link glyph. The whole block is one link to
+ * [BATTLE_DATA_SITE]; TalkBack hears both lines and [BATTLE_DATA_LINK_LABEL].
+ */
+@Composable
+internal fun LiveSourceBlock(lines: LiveSourceLines, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    val link = safeLink(BATTLE_DATA_SITE)
+    val uri = LocalUriHandler.current
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .then(if (link != null) Modifier.clickable(role = Role.Button, onClickLabel = BATTLE_DATA_LINK_LABEL) { runCatching { uri.openUri(link) } } else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = "${lines.credit}, ${lines.detail}" }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PixelIcon(PixelIcons.externalLink, null, size = 16.dp, tint = c.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(lines.credit, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant, textDecoration = TextDecoration.Underline)
+            Text(lines.detail, style = MaterialTheme.pokiType.caption, color = c.onSurfaceVariant)
+        }
+    }
+}
 
 /**
  * One caption line for [sourceLineText] with a warning glyph when [warn]. A tap opens the whole text and the [details] (the
@@ -53,8 +86,10 @@ internal fun sourceTextIsBody(warn: Boolean, open: Boolean): Boolean = warn || o
 @Composable
 fun DataSourceLine(
     source: String, dataRegulation: String?, selectedRegulation: String?, modifier: Modifier = Modifier, url: String? = null,
-    collapsed: String? = null, details: List<String> = emptyList(), label: String? = null,
+    collapsed: String? = null, details: List<String> = emptyList(), label: String? = null, format: String? = LocalFormatName.current,
 ) {
+    // Live data is the credit link plus its own second line; the separate "Source" link goes (the block is the link).
+    liveSourceLines(source, format)?.let { LiveSourceBlock(it, modifier); return }
     val (text, warn) = sourceLineText(source, dataRegulation, selectedRegulation)
     val shown = if (warn) text else collapsed ?: text
     val expandable = warn || details.isNotEmpty() || shown != text

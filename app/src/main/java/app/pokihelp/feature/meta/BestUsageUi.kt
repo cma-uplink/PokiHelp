@@ -12,6 +12,8 @@ import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.MetaRepository
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.usageSourceText
@@ -45,7 +47,18 @@ fun bestShortSource(b: BestUsage): String? = when {
 @Composable
 fun BestSourceLine(b: BestUsage, modifier: Modifier = Modifier, selectedRegulation: String? = null) {
     val text = bestSourceText(b) ?: return
-    SourceLine(b.label.orEmpty(), text, b.url, modifier, dataRegulation = if (b.live) null else b.format?.regulation, selectedRegulation = selectedRegulation)
+    SourceLine(
+        b.label.orEmpty(), text, b.url, modifier, dataRegulation = if (b.live) null else b.format?.regulation, selectedRegulation = selectedRegulation,
+        format = formatNameOf(b.format) ?: LocalFormatName.current,
+    )
+}
+
+/** "Doubles" or "Singles" from a usage format's id ("…vgc…" is two-v-two, "…bss…" one-v-one); null when it says neither. */
+internal fun formatNameOf(f: UsageFormat?): String? = when {
+    f == null -> null
+    "bss" in f.format -> "Singles"
+    "vgc" in f.format -> "Doubles"
+    else -> null
 }
 
 /**

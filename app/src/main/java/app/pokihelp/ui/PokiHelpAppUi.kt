@@ -52,6 +52,7 @@ import app.pokihelp.feature.teams.weakness.WeaknessScreen
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalProMode
+import app.pokihelp.core.designsystem.components.LocalFormatName
 import app.pokihelp.core.designsystem.ProDense
 import app.pokihelp.core.designsystem.StandardDense
 import app.pokihelp.feature.calc.CalcInputs
@@ -409,7 +410,7 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     CompositionLocalProvider(
         LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
-        LocalMascotSetting provides mascotPref,
+        LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
     ) {
         PokiHelpTheme(darkTheme = dark) {
           ProvideReducedMotion(reducedMotionPref) { ProvidePokiFeedback(hapticsPref, sound = rememberChipSounds(soundsPref)) { ProvideSkeletonClock {

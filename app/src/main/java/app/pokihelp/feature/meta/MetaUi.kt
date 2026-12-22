@@ -49,7 +49,9 @@ import androidx.compose.ui.text.style.TextDecoration
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.safeLink
+import app.pokihelp.core.data.meta.LiveSourceLines
 import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
@@ -251,24 +253,18 @@ fun MetaHeader(
 
 /**
  * The header over live ladder data. [credit] shows in full without a tap, wrapped (it has no short form: their API rules ask
- * for it), and the whole line opens [url] ([linkLabel] for TalkBack). It spans the width with nothing beside it, so it fits
- * two lines on a 360dp phone at 1.3x text (LiveUsageScreensTest). Under it, a toggle opens the [notes] and the check.
+ * for it), over the format and date line, and the whole block opens their site. It fits two lines plus one on a 360dp phone at
+ * 1.3x text (LiveUsageScreensTest). Under it, a toggle opens the [notes] and the check.
  */
 @Composable
 fun LiveSourceHeader(
-    credit: String, url: String, linkLabel: String, notes: List<String>, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
+    credit: LiveSourceLines, notes: List<String>, checking: Boolean, onCheck: () -> Unit, modifier: Modifier = Modifier,
 ) {
     var open by rememberSaveable(credit) { mutableStateOf(false) }
-    val uri = LocalUriHandler.current
-    val link = safeLink(url)
     val c = MaterialTheme.colorScheme
     val body = MaterialTheme.pokiType.body
     Column(modifier) {
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .then(if (link != null) Modifier.clickable(role = Role.Button, onClickLabel = linkLabel) { runCatching { uri.openUri(link) } } else Modifier),
-            contentAlignment = Alignment.CenterStart,
-        ) { Text(credit, style = MaterialTheme.pokiType.caption, color = c.primary, textDecoration = TextDecoration.Underline) }
+        LiveSourceBlock(credit)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClickLabel = if (open) "Hide source details" else "Show source details") { open = !open }
