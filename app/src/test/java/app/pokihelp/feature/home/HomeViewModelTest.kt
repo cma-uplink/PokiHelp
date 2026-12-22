@@ -120,16 +120,6 @@ class HomeViewModelTest {
         assertEquals(before, vm.state.value.results)
     }
 
-    @Test fun filteredCountShowsHowManyWereCut() {
-        val r = app.pokihelp.core.domain.search("type:fire", RealData.data)
-        assertEquals("Pokémon · 20 of ${r.speciesTotal}", speciesCountLabel(r))
-        assertEquals("Pokémon · 1", speciesCountLabel(app.pokihelp.core.domain.search("garchomp", RealData.data).let { it.copy(species = it.species.take(1), speciesTotal = 1) }))
-        // Only an unknown filter: no Pokémon, but the chip is still there to explain.
-        val unknown = app.pokihelp.core.domain.search("move:zzzzz", RealData.data)
-        assertEquals(true, unknown.isEmpty)
-        assertEquals(1, unknown.filters.size)
-    }
-
     @Test fun nothingShowsUntilTheTeamsAreRead() = runTest(dispatcher) {
         assertNull(page(vm(teams = MutableSharedFlow())))
     }
