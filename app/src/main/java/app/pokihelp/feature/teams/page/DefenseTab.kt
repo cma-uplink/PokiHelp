@@ -80,7 +80,7 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
                     h.multiplier > 0.0 -> "Resists" to PixelIcons.shield
                     else -> "Immune" to PixelIcons.immune
                 }
-                MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "))
+                MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "), LocalSlotShiny.current(h.slot))
             }
             PixelButton("Find fixes", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"), spokenText = "Fixes for ${tile.type}")
         }

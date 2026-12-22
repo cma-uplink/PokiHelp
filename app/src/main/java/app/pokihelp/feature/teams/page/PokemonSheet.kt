@@ -46,7 +46,9 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -141,11 +143,12 @@ internal fun PokemonSheetContent(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, contentDescription = null)
+            SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, shiny = look.shiny, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(look.name), Modifier.realName(look.name), style = t.cardTitle)
                 TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
+            if (own) PixelIconButton(appIconVector(IconMeaning.Shiny), "Shiny", { actions.onShiny(index, !slot.shiny) }, selected = slot.shiny)
             if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

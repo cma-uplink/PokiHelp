@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -220,7 +221,7 @@ private fun OpenTab(
         analysis != null && tab in analysis.failed -> PixelCard { NoteRow("${tab.label} can't be worked out for this team right now. Your team is saved and not affected.") }
         analysis == null || !analysis.has(tab) || (tab == TeamTab.DAMAGE && analysis.damage?.pair?.copy(conditions = pair.conditions) != pair) ->
             repeat(2) { SkeletonBlock(Modifier.fillMaxWidth().height(120.dp)) }
-        else -> when (tab) {
+        else -> CompositionLocalProvider(LocalSlotShiny provides { i -> i != null && state.team.slots.getOrNull(i)?.shiny == true }) { when (tab) {
             TeamTab.SUMMARY -> SummaryTab(analysis, data, state, actions, nav, onEdit, onTab)
             TeamTab.DEFENSE -> DefenseTab(analysis.defense!!, updating, nav.onOpenWeakness)
             TeamTab.OFFENSE -> {
@@ -233,7 +234,7 @@ private fun OpenTab(
             TeamTab.THREATS -> ThreatsTab(analysis.threats!!, updating) { damage.onConditions(Conditions()); damage.onMine(it.best.slot); damage.onFoe(it.foe); onTab(TeamTab.DAMAGE) } // the row's verdict, not older conditions
             TeamTab.SPEED -> SpeedTab(analysis.speed!!, updating, state.rules.level, state.rules.maxSpTotal, speedSwitches, { speedSwitches = it }) { onEdit(it, null) }
             TeamTab.DAMAGE -> DamageTab(analysis.damage!!, updating, state, data, mostUsed, nav, damage)
-        }
+        } }
     }
 }
 

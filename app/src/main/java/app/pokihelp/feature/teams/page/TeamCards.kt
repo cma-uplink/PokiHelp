@@ -175,7 +175,7 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
                 // The held item sits at the sprite's side, as it does in the games, so the name keeps the card's full width.
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.Bottom) {
                     val look = slotLook(v)
-                    SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Dense.listSprite, contentDescription = null)
+                    SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Dense.listSprite, shiny = look?.shiny == true, contentDescription = null)
                     v.slot.item?.let { ItemTile(it, megaTypes[it], size = 24.dp) }
                 }
                 // One line: names are single words, and a word never breaks.
@@ -205,7 +205,7 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
                     shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, onClick = { onOpen(i) },
                 ) {
                     val look = slotLook(v)
-                    if (look != null) SpriteSlot(look.spriteId, look.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), contentDescription = null)
+                    if (look != null) SpriteSlot(look.spriteId, look.types.first(), Dense.listSprite, Modifier.align(Alignment.Center), shiny = look.shiny, contentDescription = null)
                     else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center))
                     // No room for the word here: the cards have it, and TalkBack says "unfinished".
                     if (isUnfinished(v, rules)) PixelIcon(PixelIcons.warn, null, Modifier.align(Alignment.TopEnd), tint = MaterialTheme.pokiColors.warning)

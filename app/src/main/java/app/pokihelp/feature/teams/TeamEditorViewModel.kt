@@ -126,6 +126,8 @@ interface TeamEditorActions {
     fun onClearSlot(slot: Int) {}
     fun onAbility(slot: Int, id: String) {}
     fun onItem(slot: Int, id: String?) {}
+    /** The user's own Pokémon is shiny or not; an empty slot stays as it is. */
+    fun onShiny(slot: Int, on: Boolean) {}
     fun onNature(slot: Int, nature: Nature) {}
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
@@ -407,6 +409,8 @@ class TeamEditorViewModel(
         if (id != null && id !in data.itemsById) return
         editSlot(slot) { it.copy(item = id) }
     }
+
+    override fun onShiny(slot: Int, on: Boolean) = editSlot(slot) { if (it.speciesId == null) it else it.copy(shiny = on) }
 
     override fun onNature(slot: Int, nature: Nature) = editSlot(slot) { it.copy(nature = nature) }
 

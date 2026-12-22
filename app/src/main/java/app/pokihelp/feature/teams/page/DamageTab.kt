@@ -96,10 +96,10 @@ internal fun DamageTab(
     val mine = part.mine
     val conditions = part.pair.conditions
     PixelCard {
-        if (mine == null) Text("Add Pokémon to see their damage.", style = t.body) else Choice("Yours", mine.species) { sheet = DamageSheet.MINE }
+        if (mine == null) Text("Add Pokémon to see their damage.", style = t.body) else Choice("Yours", mine.species, LocalSlotShiny.current(mine.slot)) { sheet = DamageSheet.MINE }
         if (foe == null) Text("There is nobody to check against yet. Pick a team above.", style = t.body)
         else {
-            Choice("Foe", foe.species) { sheet = DamageSheet.FOE }
+            Choice("Foe", foe.species, false) { sheet = DamageSheet.FOE }
             data?.let { Text(setLine(it, foe), style = t.body) }
             part.setNote?.let { Text(it, style = t.body, color = dim) }
             if (data != null) PixelButton(
@@ -192,8 +192,8 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
 }
 
 @Composable
-private fun Choice(label: String, species: Species, onClick: () -> Unit) =
-    PickerField(label, displayName(species), onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null) })
+private fun Choice(label: String, species: Species, shiny: Boolean, onClick: () -> Unit) =
+    PickerField(label, displayName(species), onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null) })
 
 /** "Wins", "Loses", "Speed tie" or "Draw", for your Pokémon. */
 internal fun verdictWord(d: DamageDuel): String = if (d.mineTurns == null && d.theirsTurns == null) "Draw" else d.verdict.matchup.label
