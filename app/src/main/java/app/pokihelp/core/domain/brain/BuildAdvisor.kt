@@ -10,7 +10,7 @@ import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.MULTI_HIT
-import app.pokihelp.core.domain.damage.SPREAD_TARGETS
+import app.pokihelp.core.domain.damage.TARGET_ATTACK
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.withSp
@@ -18,7 +18,10 @@ import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
 
 /** What the rest of the team has and lacks, from the other filled slots (spec 5.6). */
-class TeamNeeds(others: List<Member>, threats: List<Member>, chartTypes: (String, List<String>) -> Double) {
+class TeamNeeds(val others: List<Member>, threats: List<Member>, private val chartTypes: (String, List<String>) -> Double) {
+    /** The first other member a [type] move can't hurt: the type chart gives 0, or its ability takes nothing (Telepathy: every type). */
+    fun immuneAlly(type: String): Member? = others.firstOrNull { chartTypes(type, it.types) == 0.0 || AbilityEffects.partnerImmuneTo(it.ability, type) }
+
     val speedControl = others.any { m -> m.speedSources.any { !it.item } }
     val trSetter = others.any { Role.TRICK_ROOM in it.roles }
     val tailwindOrTrSetter = others.any { Role.TRICK_ROOM in it.roles || Role.TAILWIND in it.roles }
@@ -81,7 +84,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         val moves = learnable(species)
         val firstAbility = chooseAbility(species, form, moves.mapTo(HashSet()) { it.id }, needs, slot).first
         val trTeam = needs.trSetter || needs.slowOthers + (if (form.baseStats.spe <= SLOW_BASE_SPEED) 1 else 0) >= 2
-        val picks = pickMoves(form, firstAbility, moves, needs, trTeam)
+        // A Mega holder battles with the Mega's ability, not the one chooseAbility keeps on the slot.
+        val picks = pickMoves(form, battleAbility(slot.copy(ability = firstAbility), form), moves, needs, trTeam)
         val (ability, abilityReasons) = chooseAbility(species, form, picks.mapTo(HashSet()) { it.move.id }, needs, slot)
         val attacks = picks.map { it.move }.filter { it.isAttack() }
         val support = attacks.size < 2
@@ -136,31 +140,74 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
 
     private fun reason(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.GOOD)
 
+    /** Mean base Attack of the scored threats: the Attack Foul Play borrows (spec A 3). */
+    private val threatAtk: Double = if (threats.isEmpty()) FOUL_PLAY_TYPICAL_ATK.toDouble() else threats.map { it.form.baseStats.atk }.average()
+
+    /**
+     * A damaging move's utility. The type after the ability (-ate, Normalize, Liquid Voice) drives STAB, coverage and the
+     * same-type check; the ability's power rule from [AbilityEffects] multiplies the power. Huge Power and Pure Power double
+     * Foul Play and Body Press too, as in the calc (Damage.kt: the Attack modifiers follow the move's category).
+     */
     fun damageUtility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, slower: Boolean, explain: Boolean = true): Pick {
         val b = form.baseStats
-        val power = if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power
-        val stab = move.type in form.types
-        val stabMod = if (!stab) 1.0 else if (ability == "adaptability") 2.0 else 1.5
-        val stat = when { move.id in DEF_AS_ATTACK -> b.def; move.category == "Physical" -> b.atk; else -> b.spa }
-        val fit = stat.toDouble() / maxOf(b.atk, b.spa, 1)
-        val spread = doubles && move.target in SPREAD_TARGETS
-        val eff = power * stabMod * (move.accuracy ?: 100) / 100.0 * fit * (if (spread) 1.15 else 1.0)
+        val type = AbilityEffects.typeAfterAbility(ability, move)
+        val power = (if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power) *
+            AbilityEffects.powerMultiplier(ability, move, form)
+        val stab = type in form.types
+        val stabMod = if (stab) 1.5 else 1.0
+        val best = maxOf(b.atk, b.spa, 1)
+        val fit = when {
+            move.id in TARGET_ATTACK -> minOf(1.0, threatAtk / best)
+            move.id in DEF_AS_ATTACK -> b.def.toDouble() / best
+            move.category == "Physical" -> b.atk.toDouble() / best
+            else -> b.spa.toDouble() / best
+        }
+        val grounded = "Flying" !in form.types && ability != "levitate"
+        // Checked only for the terrain moves: move choice calls this thousands of times.
+        val terrain = if (move.id !in TERRAIN_MOVES) null
+        else terrainBoost(move, needs.setters + (FIELD_SETTER_ABILITIES[ability]?.let(::setOf) ?: emptySet()), grounded)
+        val immune = if (doubles && move.target == "allAdjacent") needs.immuneAlly(type) else null
+        val spreadText = when {
+            !doubles -> ""
+            move.target == "allAdjacentFoes" -> ", hits both foes"
+            move.target == "allAdjacent" -> if (immune != null) ", hits both foes; ${immune.name} is immune" else ", also hits your partner"
+            else -> ""
+        }
+        val spreadMod = when {
+            !doubles -> 1.0
+            move.target == "allAdjacentFoes" || immune != null || terrain?.second == true -> 1.15
+            move.target == "allAdjacent" -> ALLY_HIT_FACTOR
+            else -> 1.0
+        }
+        val recoil = move.recoil && ability != "rockhead"
+        val eff = power * stabMod * (move.accuracy ?: 100) / 100.0 * fit * spreadMod *
+            (if (recoil) RECOIL_FACTOR else 1.0) * (terrain?.first ?: 1.0)
         var u = minOf(90.0, 0.45 * eff)
-        val texts = if (explain) mutableListOf((if (stab) "STAB ${move.type}" else "${move.type} coverage") + if (spread) ", hits both foes" else "") else null
+        val texts = if (explain) mutableListOf((if (stab) "STAB $type" else "$type coverage") + spreadText) else null
+        if (texts != null) {
+            AbilityEffects.boostLabel(ability, move)?.let(texts::add)
+            if (recoil) texts.add("Recoil: hurts itself")
+            if (terrain != null) {
+                val effect = if (terrain.first == 2.0) "double power" else "×${terrain.first}"
+                val both = if (terrain.second && doubles) ", hits both foes" else ""
+                texts.add("Your team's ${TERRAIN_MOVES.getValue(move.id).label}: $effect$both")
+            }
+        }
         var earlierTypes = 0
         var earlierThreats = 0
         var sameType = false
         for (p in picks) if (p.move.category != "Status") {
-            earlierTypes = earlierTypes or typeSeOf(p.move.type)
-            earlierThreats = earlierThreats or threatSeOf(p.move.type)
-            if (p.move.type == move.type) sameType = true
+            val pType = AbilityEffects.typeAfterAbility(ability, p.move)
+            earlierTypes = earlierTypes or typeSeOf(pType)
+            earlierThreats = earlierThreats or threatSeOf(pType)
+            if (pType == type) sameType = true
         }
-        val gaps = typeSeOf(move.type) and needs.gapMask and earlierTypes.inv()
+        val gaps = typeSeOf(type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
             u += minOf(18.0, 6.0 * Integer.bitCount(gaps))
             texts?.add("Covers ${ALL_TYPES.indices.filter { gaps and (1 shl it) != 0 }.take(3).joinToString(" and ") { ALL_TYPES[it] }}, your team's gaps")
         }
-        val hit = threatSeOf(move.type) and earlierThreats.inv()
+        val hit = threatSeOf(type) and earlierThreats.inv()
         if (hit != 0) {
             u += minOf(12.0, 4.0 * Integer.bitCount(hit))
             texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} ($threatTag) super-effectively")
@@ -263,8 +310,14 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
             "defiant", "competitive" -> 4.0 to "$name: punishes Intimidate"
             "friendguard" -> (if (doubles) 3.0 else 1.0) to "Friend Guard: softens hits on its partner"
             "innerfocus" -> 3.0 to "Inner Focus: no flinch, no Intimidate"
-            in POWER_BONUS -> 5.0 to "$name: stronger attacks"
-            else -> 1.0 to name
+            else -> {
+                AbilityEffects.partnerEffect(id)?.let { job ->
+                    return (if (doubles) 6.0 else 3.0) to "$name: ${job.replaceFirstChar { it.lowercase() }}"
+                }
+                // 3 per boosted move, capped at 10: one boosted move is a small edge, four make the ability the set's engine.
+                val boosted = moveIds.count { m -> data.movesById[m]?.let { AbilityEffects.powerMultiplier(id, it, form) > 1.0 } == true }
+                if (boosted > 0) minOf(10.0, 3.0 * boosted) to "$name boosts $boosted of ${moveIds.size} moves" else 1.0 to name
+            }
         }
     }
 
@@ -273,8 +326,8 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
     /** Spec 5.6 nature rules; [attacks] excludes Fake Out, [moves] is every pick. */
     fun chooseNature(form: Species, moves: List<Move>, attacks: List<Move>, support: Boolean, trMember: Boolean, needs: TeamNeeds): Pair<Nature, List<Reason>> {
         val b = form.baseStats
-        val phys = attacks.count { it.category == "Physical" }
-        val spec = attacks.size - phys
+        val phys = attacks.count(::usesAtk)
+        val spec = attacks.count { it.category == "Special" }
         val mixed = phys >= 2 && spec >= 2
         val physical = if (phys != spec) phys > spec else b.atk >= b.spa
         fun r(text: String, tone: Tone = Tone.GOOD) = Reason("nature", text, 0.0, tone)
@@ -339,8 +392,9 @@ class BuildAdvisor(private val data: GameData, private val doubles: Boolean, pri
         }
         var sp = withSp(Stats.ZERO, Stat.SPE, spe, per, total)
         if (!support) {
-            val phys = attacks.count { it.category == "Physical" } * 2
-            val main = if (phys > attacks.size || phys == attacks.size && b.atk >= b.spa) Stat.ATK else Stat.SPA
+            val phys = attacks.count(::usesAtk)
+            val spec = attacks.count { it.category == "Special" }
+            val main = if (phys > spec || phys == spec && b.atk >= b.spa) Stat.ATK else Stat.SPA
             sp = withSp(sp, main, per, per, total)
         }
         val defStat = if (needs.physicalThreats >= 3 || b.def <= b.spd) Stat.DEF else Stat.SPD
@@ -404,6 +458,31 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int): Bu
         sources = listOf("Threats: ${threatSource.line}"),
     )
 }
+
+/** A Doubles move that also hits the partner loses 30%: the partner takes the hit, but it still hits both foes. */
+const val ALLY_HIT_FACTOR = 0.7
+/** Recoil costs 15%: the user loses HP it needs later. Rock Head takes no recoil, so it pays nothing. */
+const val RECOIL_FACTOR = 0.85
+/** Foul Play's borrowed Attack with no threats to average: a typical attacker's base Attack. */
+const val FOUL_PLAY_TYPICAL_ATK = 100
+
+/** Moves a terrain changes, and the terrain each needs. */
+private val TERRAIN_MOVES = mapOf("expandingforce" to FieldKind.PSYCHIC, "risingvoltage" to FieldKind.ELECTRIC)
+
+/**
+ * What the team's [terrain] does to [move]: (power factor, now hits both foes), or null. Expanding Force needs a grounded user;
+ * Rising Voltage needs a grounded target, so most foes count and the user's own footing doesn't matter.
+ */
+internal fun terrainBoost(move: Move, terrain: Set<FieldKind>, userGrounded: Boolean): Pair<Double, Boolean>? {
+    if (TERRAIN_MOVES[move.id]?.let { it in terrain } != true) return null
+    return when (move.id) {
+        "expandingforce" -> if (userGrounded) 1.5 to true else null
+        else -> 2.0 to false
+    }
+}
+
+/** An attack that runs on the user's Attack: Foul Play (the foe's Attack) and Body Press (Defense) count as neither kind. */
+private fun usesAtk(move: Move) = move.category == "Physical" && move.id !in TARGET_ATTACK && move.id !in DEF_AS_ATTACK
 
 /** Total base power of a multi-hit move at its default hit count; Triple Axel climbs 20, 40, 60 (Showdown: 20 * hit). */
 private fun defaultHitsPower(move: Move): Int {
