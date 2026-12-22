@@ -11,6 +11,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TopThreats
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -117,6 +118,8 @@ class HomeSources(
     val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
     /** MetaRepository.cachedLiveThreats: the live threat list from cached sets only (never a request); null keeps [threatIds] and [usage]. */
     val liveThreats: suspend (doubles: Boolean) -> TopThreats? = { null },
+    /** MetaRepository.liveMovers: rank changes from the phone's own snapshots (local files only, never a request). */
+    val liveMovers: suspend (doubles: Boolean) -> LiveMovers? = { null },
 )
 
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
@@ -189,7 +192,12 @@ class HomeViewModel(
         }
     }.catch { }
 
-    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, (d, sh) -> metaNow(data, u, t, d, sh) }.catch { emit(null) }
+    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, ds -> Triple(u, t, ds) }
+        .mapLatest { (u, t, ds) ->
+            val (d, sh) = ds
+            val movers = if (sh?.live == true) try { from.liveMovers(d) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            metaNow(data, u, t, d, sh, movers)
+        }.catch { emit(null) }
 
     /** The phone's day and time zone, read again on each [onResume]. */
     private val clock = MutableStateFlow(today() to zone())

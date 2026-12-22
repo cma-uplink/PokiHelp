@@ -185,15 +185,24 @@ class LiveUsageScreensTest {
         assertEquals(1, count("container.meta.usage.map { it }"))
     }
 
-    @Test fun calcStillUsesSmogon() = runBlocking {
-        assertTrue("usageFile = container.meta.usage" in src("feature/calc/CalcScreen.kt"))
-        assertTrue("container.meta.usageFor(" in src("feature/replay/ReplayScreen.kt"))
-        for (path in listOf("feature/calc/CalcScreen.kt", "feature/replay/ReplayScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt", "feature/speed/SpeedScreen.kt", "feature/dex/ItemPage.kt"))
-            assertFalse(path, "shownUsage" in src(path))
+    /** Every feature that needs sets reads bestUsage (live once its sets are held, else the Smogon file), never the file directly. */
+    @Test fun featuresWithSetsReadBestUsage() = runBlocking {
+        val migrated = listOf(
+            "feature/calc/CalcScreen.kt", "feature/replay/ReplayScreen.kt", "feature/drills/DrillsScreen.kt", "feature/export/TeamSheetScreen.kt",
+            "feature/speed/SpeedScreen.kt", "feature/dex/ItemPage.kt", "feature/dex/SearchUi.kt", "feature/teams/CounterScreen.kt", "feature/prep/MassCalcScreen.kt",
+            "feature/prep/OptimizerScreen.kt", "feature/tracker/TrackerScreen.kt",
+        )
+        for (path in migrated) {
+            val text = src(path)
+            assertTrue("$path must read bestUsage", Regex("""bestUsage|rememberBestUsage|bestUsageFlow""").containsMatchIn(text))
+            assertFalse("$path reads the Smogon file for maths", Regex("""meta\.usage\b|meta\.usageFor\(|rememberUsage\(""").containsMatchIn(text))
+            assertFalse("$path shows ranks where it needs sets", "shownUsage" in text)
+        }
         val r = repo()
         r.refreshLive(true)
         assertTrue(r.shownUsage(true).first().live)
-        assertEquals(smogon.doubles, r.usageFor(true).first()) // set inference and the calc's meta sets
+        assertEquals(smogon.doubles, r.bestUsage(true, data).format) // ranks without their sets: the Smogon file, whole
+        assertFalse(r.bestUsage(true, data).live)
     }
 
     private val builtAt = Instant.parse("2026-12-22T01:21:37.862Z").toEpochMilli() // the rankings fixture's generatedAt

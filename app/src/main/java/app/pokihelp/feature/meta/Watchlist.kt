@@ -9,6 +9,8 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.threatSets
 import app.pokihelp.core.data.meta.topSet
+import app.pokihelp.feature.teams.usageMon
+import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.domain.brain.Fix
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
@@ -49,12 +51,17 @@ data class WatchRow(val candidate: WatchCandidate, val answers: List<WatchAnswer
     val score: Double get() = answers.sumOf { if (it.matchup == Matchup.WINS) 1.0 else 0.5 }
 }
 
-/** Step 1: rising and new movers plus the top 12 by usage, each once, each as its top set; ids the data lacks are skipped. */
-fun watchCandidates(format: UsageFormat, data: GameData): List<WatchCandidate> {
-    val moved = movers(format).filter { it.kind != Mover.FALLING }
+/**
+ * Step 1: rising and new movers plus the top 12 by usage, each once, each as its top set; ids the data lacks are skipped.
+ * [liveMovers]: live data's own movers (ladder places), whose sets come from [format]; live data has no history otherwise, so
+ * without them a live list is the top 12 alone, and Smogon's movers are never mixed in.
+ */
+fun watchCandidates(format: UsageFormat, data: GameData, liveMovers: List<MoverRow>? = null): List<WatchCandidate> {
+    val moved = (liveMovers ?: movers(format)).filter { it.kind != Mover.FALLING }
     val fromMovers = moved.mapNotNull { r ->
-        val slot = topSet(r.mon, data) ?: return@mapNotNull null
-        WatchCandidate(ThreatSet(r.mon, slot, labelOf(data, slot, r.mon.id)), r.kind, r.delta)
+        val mon = if (liveMovers != null) usageMon(format, r.mon.id) ?: return@mapNotNull null else r.mon // a live rank alone has no set
+        val slot = topSet(mon, data) ?: return@mapNotNull null
+        WatchCandidate(ThreatSet(mon, slot, labelOf(data, slot, r.mon.id)), r.kind, r.delta)
     }
     val top = threatSets(format, data, WATCH_TOP).map { WatchCandidate(it.copy(label = labelOf(data, it.slot, it.mon.id)), null, 0.0) }
     return (fromMovers + top).distinctBy { it.id }
@@ -96,13 +103,13 @@ fun answersTo(
 fun watchlist(candidates: List<WatchCandidate>, answersOf: (WatchCandidate) -> List<WatchAnswer>, checkCancel: () -> Unit = {}): List<WatchRow> =
     candidates.map { checkCancel(); WatchRow(it, answersOf(it)) }
         .filter { it.score <= WATCH_MAX_ANSWERS + 1e-9 }
-        .sortedWith(compareBy({ -it.candidate.delta }, { -it.candidate.threat.mon.usage }, { it.candidate.id }))
+        .sortedWith(compareBy({ -it.candidate.delta }, { -it.candidate.threat.mon.usage }, { it.candidate.threat.mon.rank }, { it.candidate.id }))
         .take(WATCH_MAX)
 
-/** The whole watchlist for a team (spec 6.11 steps 1-3). */
-fun watchlistFor(format: UsageFormat, data: GameData, slots: List<TeamSlot>, doubles: Boolean, checkCancel: () -> Unit = {}): List<WatchRow> {
+/** The whole watchlist for a team (spec 6.11 steps 1-3); [liveMovers] as in [watchCandidates]. */
+fun watchlistFor(format: UsageFormat, data: GameData, slots: List<TeamSlot>, doubles: Boolean, checkCancel: () -> Unit = {}, liveMovers: List<MoverRow>? = null): List<WatchRow> {
     val cache = HashMap<String, Set<String>>() // supported moves per species, worked out once per run
-    return watchlist(watchCandidates(format, data), { answersTo(data, slots, it.threat.slot, doubles) { s -> cache.getOrPut(s.id) { supported(data, s) } } }, checkCancel)
+    return watchlist(watchCandidates(format, data, liveMovers), { answersTo(data, slots, it.threat.slot, doubles) { s -> cache.getOrPut(s.id) { supported(data, s) } } }, checkCancel)
 }
 
 /** The answer line: "No answer" (bad), "1 answer: Rotom-Wash", "Speed tie: Garchomp" or "Speed ties: A, B" (warn). */

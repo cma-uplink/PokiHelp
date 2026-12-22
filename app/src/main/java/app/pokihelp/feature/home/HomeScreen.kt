@@ -144,6 +144,7 @@ fun HomeScreen(
                         shown = container.meta::shownUsage,
                         // Sets a threat surface already cached only: Home never asks for them at app start.
                         liveThreats = { doubles -> container.meta.cachedLiveThreats(doubles, data) },
+                        liveMovers = container.meta::liveMovers,
                     ),
                 )
             }

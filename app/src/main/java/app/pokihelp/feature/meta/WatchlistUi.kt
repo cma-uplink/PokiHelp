@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.Spacing
@@ -54,6 +57,7 @@ import app.pokihelp.feature.teams.TeamPickerRow
 import app.pokihelp.feature.teams.battleSpecies
 import app.pokihelp.feature.teams.brainui.ActionRow
 import app.pokihelp.feature.teams.brainui.ReasonList
+import app.pokihelp.ui.LocalAppContainer
 
 const val WATCH_NOTE = "Rising and popular Pokémon your team has one answer or none to."
 const val WATCH_EMPTY = "Your team has 2 or more answers to every rising threat."
@@ -71,8 +75,13 @@ internal fun WatchlistTab(
     val teams by vm.teamList.collectAsStateWithLifecycle()
     val fixes by vm.fixes.collectAsStateWithLifecycle()
     val perRow = if (LocalWidthClass.current == WidthClass.Expanded) 2 else 1
+    val container = LocalAppContainer.current
+    // The tab was opened: live sets for the top list and for the ladder's risers, which may sit outside it.
+    val risers = remember(s.liveMovers) { s.liveMovers?.sections?.let { it.rising + it.new }?.map { it.id }.orEmpty() }
+    LaunchedEffect(container, data, s.doubles, risers) { loadWhenRanked(container.meta, container.appScope, data, s.doubles, TOP_THREATS, risers) }
+    val liveDay = (watch as? WatchUi.Ready)?.best?.updated
     MetaList(list) {
-        item(key = "header") { UsageHeader(s, checking, vm::onCheck) }
+        item(key = "header") { liveDay?.let { LiveRanksHeader(it, checking, vm::onCheck) } ?: UsageHeader(s, checking, vm::onCheck) }
         when (val w = watch) {
             WatchUi.Loading -> item { SkeletonBlock(Capped.height(160.dp)) }
             WatchUi.NoTeams -> item {
@@ -93,7 +102,9 @@ internal fun WatchlistTab(
                         items(w.rows.chunked(perRow), key = { row -> "w-" + row.first().candidate.id }) { row ->
                             Row(Capped, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 row.forEach { r ->
-                                    WatchCard(r, data, s.format?.let { trendOf(it, r.candidate.threat.mon) }, r.candidate.id in w.newIds, { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f))
+                                    // Live rows take their trend from live history only, never from the Smogon file.
+                                    val trend = if (liveDay != null) w.trends.firstOrNull { it.mon.id == r.candidate.id } else s.format?.let { trendOf(it, r.candidate.threat.mon) }
+                                    WatchCard(r, data, trend, r.candidate.id in w.newIds, { onOpenPokemon(r.candidate.id) }, { vm.onFixes(r, w.team) }, Modifier.weight(1f), rankOnly = w.best?.format?.rankOnly == true)
                                 }
                                 if (row.size < perRow) Spacer(Modifier.weight(1f))
                             }
@@ -111,7 +122,10 @@ internal fun WatchlistTab(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WatchCard(row: WatchRow, data: GameData, trend: app.pokihelp.core.data.meta.MoverRow?, isNew: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier) {
+private fun WatchCard(
+    row: WatchRow, data: GameData, trend: app.pokihelp.core.data.meta.MoverRow?, isNew: Boolean, onOpen: () -> Unit, onFixes: () -> Unit, modifier: Modifier,
+    rankOnly: Boolean = false, // live data: a ladder rank, no share
+) {
     val c = row.candidate
     val species = battleSpecies(data, c.threat.slot)
     val (answer, tone) = answerText(row.answers)
@@ -125,8 +139,8 @@ private fun WatchCard(row: WatchRow, data: GameData, trend: app.pokihelp.core.da
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(c.threat.label), Modifier.realName(c.threat.label), style = MaterialTheme.pokiType.cardTitle)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    PercentText(c.threat.mon.usage)
-                    trend?.let { TrendWord(it.kind, it.delta) } // falling threats say so too
+                    if (rankOnly) Text(usageValueText(c.threat.mon, rankOnly = true), style = MaterialTheme.pokiType.numberDense) else PercentText(c.threat.mon.usage)
+                    trend?.let { TrendWord(it.kind, it.delta, places = it.places) } // falling threats say so too
                     if (isNew) StatusTag("New on list", PixelIcons.sparkle, StatusTone.NEUTRAL)
                 }
             }

@@ -141,7 +141,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
     val value: @Composable () -> Unit = {
         if (row.rankOnly) Text(usageValueText(row.mon, rankOnly = true), style = t.numberDense) else PercentText(row.mon.usage)
-        row.mover?.let { TrendWord(it.kind, it.delta) } // the arrow form is short enough for every style
+        row.mover?.let { TrendWord(it.kind, it.delta, places = it.places) } // the arrow form is short enough for every style
     }
     Row(
         modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)

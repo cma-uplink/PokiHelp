@@ -10,6 +10,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.UsageFormat
@@ -37,7 +38,7 @@ data class UsageRow(val mon: UsageMon, val species: Species, val name: String, v
     /** What TalkBack hears for the whole row: "Rank 1, Sneasler, 41.4 percent, up 5.8 points"; rank-only rows stop after the name. */
     val spoken: String get() = listOfNotNull(
         "Rank ${mon.rank}", name, if (rankOnly) null else percentText(mon.usage).removeSuffix("%").replace("<", "under ") + " percent",
-        mover?.let { trendSpoken(it.kind, it.delta) },
+        mover?.let { trendSpoken(it.kind, it.delta, it.places) },
     ).joinToString(", ")
 }
 
@@ -81,6 +82,16 @@ fun moverSections(rows: List<UsageRow>, format: UsageFormat): MoverSections {
     )
     return MoverSections(of(Mover.RISING), of(Mover.FALLING), of(Mover.NEW))
 }
+
+/** Live movers as the Movers cards' sections, in [liveMovers]' order (biggest moves first); every row is a rank-only ladder row. */
+fun liveMoverSections(movers: LiveMovers, data: GameData): MoverSections {
+    val rows = movers.rows.mapNotNull { r -> data.speciesById[r.mon.id]?.let { UsageRow(r.mon, it, displayName(it), r, rankOnly = true) } }
+    fun of(kind: Mover) = rows.filter { it.mover?.kind == kind }
+    return MoverSections(of(Mover.RISING), of(Mover.FALLING), of(Mover.NEW))
+}
+
+/** "Compared with the ladder on 15 Dec 2026." for live movers; [since] is the snapshot's day. */
+fun liveCompareText(since: String): String = "Compared with the ladder on ${dateText(since)}."
 
 /** "Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet." when the usage regulation is not the app's. */
 fun regulationNote(format: UsageFormat, appRegulation: String): String? = usageRegulationNote(format.regulation, appRegulation)

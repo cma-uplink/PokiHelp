@@ -54,6 +54,7 @@ import app.pokihelp.core.data.meta.BATTLE_DATA_LINK_LABEL
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
+import app.pokihelp.core.data.meta.TOP_THREATS
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalWidthClass
 import app.pokihelp.core.designsystem.MaxContentWidth
@@ -78,6 +79,7 @@ import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.ui.LocalAppContainer
 import java.util.UUID
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 
 /** Gates the Meta tab and the tournament screen (P1, P2). PT5 sets it to true in its last commit. */
 const val META_READY = true
@@ -109,6 +111,8 @@ fun MetaScreen(
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
                     shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
                     refreshLive = container.meta::refreshLive,
+                    liveMovers = container.meta::liveMovers,
+                    watchUsage = { d -> container.meta.bestUsageFlow(data, TOP_THREATS).map { it.of(d) } },
                 )
             }
         },
@@ -182,8 +186,12 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
 
 /** The Usage tab's header over live ladder ranks: the credit their API rules ask for, in full, linked to their site. */
 @Composable
-private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) =
-    LiveSourceHeader(liveHeaderText(live.updated), BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL, listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
+private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) = LiveRanksHeader(live.updated, checking, onCheck)
+
+/** The live credit header for a tab built on live ranks built on [updated] (Usage, live Movers, a live Watchlist). */
+@Composable
+internal fun LiveRanksHeader(updated: String, checking: Boolean, onCheck: () -> Unit) =
+    LiveSourceHeader(liveHeaderText(updated), BATTLE_DATA_SITE, BATTLE_DATA_LINK_LABEL, listOf(RANK_ONLY_NOTE), checking, onCheck, Capped)
 
 /** What a Meta tab shows for [s]; [tab] is the index in [META_TABS]. */
 enum class MetaBody { LOADING, TEAMS, LOAD_PROBLEM, NO_MONTHLY, USAGE, MOVERS, WATCHLIST }
@@ -193,6 +201,7 @@ fun metaBody(s: MetaState?, tab: Int): MetaBody = when {
     tab == 2 -> MetaBody.TEAMS
     s.format == null && s.live == null -> MetaBody.LOAD_PROBLEM
     tab == 0 -> MetaBody.USAGE
+    tab == 1 && s.liveMovers != null -> MetaBody.MOVERS // the phone's own 7 days of live ranks need no monthly file
     // Live ranks but no monthly file for this format: Movers and the Watchlist need its shares and sets, not a connection.
     s.format == null -> MetaBody.NO_MONTHLY
     tab == 1 -> MetaBody.MOVERS
@@ -239,6 +248,7 @@ private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, c
 
 @Composable
 private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    s.liveMovers?.let { return LiveMoversTab(it, list, rowPlan, checking, onCheck, onOpen) }
     val f = s.format!!
     val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
     val m = s.movers
@@ -255,9 +265,31 @@ private fun MoversTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, 
     }
 }
 
-private fun LazyListScope.moverCard(key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit, showRank: Boolean) = item(key = key) {
+/** Movers from live ranks alone: places moved on the ladder since a snapshot at least 7 days old, never Smogon's months. */
+@Composable
+private fun LiveMoversTab(m: LiveMoverState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
+    val sections = m.sections
+    MetaList(list) {
+        item(key = "header") { LiveRanksHeader(m.updated, checking, onCheck) }
+        item(key = "compare") { Body(liveCompareText(m.since), Capped) }
+        if (sections.isEmpty) item(key = "flat") { Body("No big changes on the ladder since then.", Capped) }
+        else {
+            // Rising and Falling go by places moved; New goes by rank and keeps it, as with Smogon's movers.
+            moverCard("rising", "Rising", sections.rising, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
+            moverCard("falling", "Falling", sections.falling, 0.0, rowPlan, onOpen, showRank = false, none = LIVE_NONE)
+            moverCard("new", "New", sections.new, 0.0, rowPlan, onOpen, showRank = true, none = LIVE_NONE)
+        }
+    }
+}
+
+private const val LIVE_NONE = "None since then."
+
+private fun LazyListScope.moverCard(
+    key: String, title: String, rows: List<UsageRow>, top: Double, rowPlan: UsageRowPlan, onOpen: (String) -> Unit, showRank: Boolean,
+    none: String = "None this month.",
+) = item(key = key) {
     SectionCard(title, Capped) {
-        if (rows.isEmpty()) Body("None this month.")
+        if (rows.isEmpty()) Body(none)
         rows.forEach { r -> UsageRowItem(r, top, rowPlan, { onOpen(r.id) }, showRank = showRank) }
     }
 }

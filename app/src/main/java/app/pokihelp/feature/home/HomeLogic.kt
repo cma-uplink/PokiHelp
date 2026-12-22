@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.ShownUsage
+import app.pokihelp.core.data.meta.LiveMovers
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.sourceLabel
@@ -20,6 +21,7 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.meta.buildMetaState
+import app.pokihelp.feature.meta.liveMoverSections
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.shownTeams
 import app.pokihelp.feature.meta.usageRows
@@ -160,19 +162,29 @@ data class MetaNow(
 const val MOVERS_TITLE = "Biggest movers since last month"
 const val LIVE_TOP_TITLE = "Top of the ladder"
 
+/** "Biggest movers since 15 Dec 2026": live movers, compared with the phone's own snapshot from [since]. */
+fun liveMoversTitle(since: String): String = "Biggest movers since ${dateText(since)}"
+
 /**
  * Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. [shown] is
  * MetaRepository.shownUsage: live ladder data replaces the Smogon movers, so one card never mixes the two sources.
+ * [movers]: MetaRepository.liveMovers; with live data shown they are the card's rows (places moved), else its top ranks.
  */
-fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null): MetaNow? {
+fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null, movers: LiveMovers? = null): MetaNow? {
     // The newest tournament whose winning team this app's data can show and copy whole.
     val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
     val live = shown?.takeIf { it.live }
     val liveFormat = live?.format
     if (live != null && liveFormat != null) {
+        val source = sourceLabel(live = true, updated = dateText(live.updated.orEmpty()))
+        val m = movers?.let { liveMoverSections(it, data) }
+        val liveMoved = m?.let { (it.rising + it.falling).sortedByDescending { r -> abs(r.mover!!.delta) } + it.new }.orEmpty().take(MAX_HOME_MOVERS)
+        if (liveMoved.isNotEmpty()) return MetaNow(
+            liveMoved, BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner, tournaments?.label.orEmpty(), liveMoversTitle(movers!!.since),
+        )
         val top = usageRows(liveFormat, data).take(MAX_HOME_MOVERS)
         if (top.isNotEmpty()) return MetaNow(
-            emptyList(), BATTLE_DATA_NAME, sourceLabel(live = true, updated = dateText(live.updated.orEmpty())), BATTLE_DATA_SITE, winner,
+            emptyList(), BATTLE_DATA_NAME, source, BATTLE_DATA_SITE, winner,
             tournaments?.label.orEmpty(), LIVE_TOP_TITLE, top = top,
         )
         return winner?.let { MetaNow(emptyList(), tournaments.label, tournaments.source, tournaments.sourceUrl, it, tournaments.label) }
