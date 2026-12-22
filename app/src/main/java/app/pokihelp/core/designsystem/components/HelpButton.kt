@@ -123,7 +123,7 @@ internal fun HelpSheet(topic: HelpTopic, onDismiss: () -> Unit) = PixelBottomShe
     ) {
         Text(topic.title, Modifier.semantics { heading() }, style = t.title)
         topic.lines.forEach { Text(it, style = t.body) }
-        DashedDivider()
+        PixelDivider()
         Text("Example", style = t.label, color = c.onSurfaceVariant)
         Text(topic.example, style = t.body)
     }

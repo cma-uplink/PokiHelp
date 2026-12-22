@@ -30,7 +30,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -84,9 +84,9 @@ private fun SuggestSheet(
                 } else if (g.owned.isEmpty()) item(key = "nofit") {
                     Text("None of your Pokémon can join this team.", Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.pokiType.body)
                 }
-                items(g.owned) { SuggestionRow(it, data) { onAdd(it) }; DashedDivider() }
+                items(g.owned) { SuggestionRow(it, data) { onAdd(it) }; PixelDivider() }
                 item(key = "h:all") { SectionHeader("Best overall", Modifier.padding(top = Spacing.lg)) }
-                items(g.notOwned) { SuggestionRow(it, data) { onAdd(it) }; DashedDivider() }
+                items(g.notOwned) { SuggestionRow(it, data) { onAdd(it) }; PixelDivider() }
             }
         }
     }

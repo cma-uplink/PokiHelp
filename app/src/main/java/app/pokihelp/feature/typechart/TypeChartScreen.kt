@@ -68,7 +68,7 @@ import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.WidthClass
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelNumber
@@ -244,7 +244,7 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
                 val symbols = groupsShowSymbols(groups.map { it.second }, maxWidth - RESULT_INSET) // the same in every row
                 Column(verticalArrangement = Arrangement.spacedBy(Dense.cardGap)) {
                     groups.forEachIndexed { i, (m, types) ->
-                        if (i > 0) DashedDivider()
+                        if (i > 0) PixelDivider()
                         ResultRow(m, if (attackingMode) attackWord(m) else defendWord(m), types, symbols)
                     }
                 }

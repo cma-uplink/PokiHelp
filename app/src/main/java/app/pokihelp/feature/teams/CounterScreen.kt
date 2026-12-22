@@ -74,7 +74,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.MoveRow
@@ -630,7 +630,7 @@ private fun ColumnScope.UsageItems(state: CounterUiState, megaTypes: Map<String,
             Text(item.name, Modifier.weight(1f), style = MaterialTheme.pokiType.cardTitle)
             Text(shareText(p), style = MaterialTheme.pokiType.numberDense, textAlign = TextAlign.End)
         }
-        DashedDivider()
+        PixelDivider()
     }
 }
 
@@ -686,7 +686,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
             val a: @Composable (Modifier) -> Unit = { m -> Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { ItemColumn(itemA, r) } }
             val bb: @Composable (Modifier) -> Unit = { m -> Column(m, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) { ItemColumn(itemB, b) } }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) { a(Modifier.weight(1f)); bb(Modifier.weight(1f)) }
-            else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { a(Modifier); DashedDivider(); bb(Modifier) }
+            else Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) { a(Modifier); PixelDivider(); bb(Modifier) }
         }
     }
 }

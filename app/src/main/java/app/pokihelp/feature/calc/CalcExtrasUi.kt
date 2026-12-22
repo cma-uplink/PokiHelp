@@ -45,7 +45,7 @@ import app.pokihelp.core.data.Ability
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -221,7 +221,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
             if (showAll) PixelSearchBar(query, { query = it }, "Search other abilities", onClear = { query = "" })
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
-            items(own, key = { it.id }) { AbilityRow(it, it.id == current, legal = true) { onPick(it.id) }; DashedDivider() }
+            items(own, key = { it.id }) { AbilityRow(it, it.id == current, legal = true) { onPick(it.id) }; PixelDivider() }
             if (!showAll) item(key = "all") {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { showAll = true }.padding(horizontal = 8.dp),
@@ -232,7 +232,7 @@ internal fun CalcAbilitySheet(all: List<Ability>, own: List<Ability>, current: S
                 }
             } else {
                 item(key = "header") { SectionHeader("Other abilities", Modifier.padding(top = 16.dp)) }
-                items(others, key = { it.id }) { AbilityRow(it, it.id == current, legal = false) { onPick(it.id) }; DashedDivider() }
+                items(others, key = { it.id }) { AbilityRow(it, it.id == current, legal = false) { onPick(it.id) }; PixelDivider() }
             }
         }
     }

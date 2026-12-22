@@ -85,9 +85,9 @@ fun MoveListHeader(modifier: Modifier = Modifier) {
 @Composable
 internal fun MoveRowSamples() = Column(Modifier.padding(16.dp)) {
     MoveRow("Earthquake", "Ground", "Physical", 100, 100, 10)
-    DashedDivider()
+    PixelDivider()
     MoveRow("Draco Meteor", "Dragon", "Special", 130, 90, 5)
-    DashedDivider()
+    PixelDivider()
     MoveRow("Protect", "Normal", "Status", 0, null, 10)
 }
 

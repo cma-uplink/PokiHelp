@@ -38,7 +38,7 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.pro.MatchResult
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.Sprites
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -178,7 +178,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                 st.opp?.get(w.index)?.belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
                     ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), confidence = if (g.revealed) null else confidenceOf(g.p)) { pickMove(w, g.moveId) }
                 }
-                DashedDivider()
+                PixelDivider()
                 val sp = data.speciesById[s.oppPreview[w.index]]
                 val all = remember(sp) { sp?.learnset.orEmpty().mapNotNull(data.movesById::get).sortedBy { it.name }.map { it.id to it.name } }
                 SearchList("Search all its moves", all) { pickMove(w, it) }
@@ -222,7 +222,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), pct(it.p), { ItemIcon(data, it.value) }, confidenceOf(it.p)) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
-        DashedDivider()
+        PixelDivider()
         val all = remember(data) { data.items.sortedBy { it.name }.map { it.id to it.name } }
         SearchList("Search all items", all) { pick(it) }
     }

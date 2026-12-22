@@ -54,7 +54,7 @@ import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.CollectionIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -159,5 +159,5 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         Box(Modifier.padding(start = Spacing.xs)) { PixelImage(if (on) CollectionIcons.boxChecked else CollectionIcons.box, 24.dp, null) }
         Box(Modifier.weight(1f)) { PokemonListRow(s.num, displayName(s), s.types, s.spriteId, owned = on) }
     }
-    DashedDivider()
+    PixelDivider()
 }

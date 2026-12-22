@@ -50,7 +50,7 @@ import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.safeLink
 import app.pokihelp.core.data.meta.LiveSourceLines
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.LiveSourceBlock
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.StatusBadge
@@ -250,7 +250,7 @@ fun MetaHeader(
                 if (link != null) PixelButton("Source", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open the source: $label")
             }
         }
-        DashedDivider()
+        PixelDivider()
     }
 }
 
@@ -288,7 +288,7 @@ fun LiveSourceHeader(
                 spokenText = if (checking) "Checking for new meta data" else "Check for new meta data",
             )
         }
-        DashedDivider()
+        PixelDivider()
     }
 }
 

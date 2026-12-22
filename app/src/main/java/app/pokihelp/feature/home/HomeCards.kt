@@ -91,7 +91,7 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoImage
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -475,7 +475,7 @@ fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: 
         Column { rows.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = meta.movers.isEmpty()) } }
     }
     meta.winner?.let { (t, team) ->
-        if (rows.isNotEmpty()) DashedDivider()
+        if (rows.isNotEmpty()) PixelDivider()
         Text(
             t.name, Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
             style = MaterialTheme.pokiType.cardTitle,

@@ -45,7 +45,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
@@ -139,7 +139,7 @@ private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usag
                                     }
                                 }
                             } else ms.chunked(columns).forEachIndexed { i, row ->
-                                if (i > 0) DashedDivider()
+                                if (i > 0) PixelDivider()
                                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(CELL_GAP)) {
                                     row.forEachIndexed { k, mu ->
                                         if (k > 0) Box(Modifier.width(PixelLines.outline).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))

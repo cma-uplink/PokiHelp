@@ -33,7 +33,7 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -73,7 +73,7 @@ internal fun SummaryTab(
     UpdatingText(analysis.pending.any { it != TeamTab.SPEED && it != TeamTab.DAMAGE }) // the headlines repeat three other tabs
     PixelCard {
         headlines(analysis).forEachIndexed { i, h ->
-            if (i > 0) DashedDivider()
+            if (i > 0) PixelDivider()
             HeadlineRow(h) { onTab(h.tab) }
         }
     }
@@ -116,7 +116,7 @@ private fun JobsCard(jobs: List<Job>, analysis: TeamAnalysis, data: GameData?, s
         PixelText("What your team brings", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.label.forLabel("What your team brings"), maxLines = Int.MAX_VALUE)
         if (brain != null && data != null) Fixes(fixing, brain, data, state, actions, nav) { fixing = null }
         jobs.forEach { job ->
-            DashedDivider()
+            PixelDivider()
             JobRow(job, job.kind.check?.takeIf { brain != null && data != null && job.status != JobStatus.DONE }?.let { { fixing = it } })
         }
     }
@@ -178,7 +178,7 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
         }
     }
     todo.filter { !it.broken }.groupBy { it.slot }.forEach { (slot, rows) ->
-        DashedDivider()
+        PixelDivider()
         val species = state.slots.getOrNull(slot)?.species
         if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             SpriteSlot(species.spriteId, species.types.first(), Sprites.inline, contentDescription = null)

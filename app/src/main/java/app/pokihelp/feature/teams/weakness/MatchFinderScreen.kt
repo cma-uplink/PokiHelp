@@ -45,7 +45,7 @@ import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PixelCard
@@ -215,7 +215,7 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
                         MultiplierBadge(matchStrength(r, c.mode), small = true)
                         Text(finderReason(r), Modifier.weight(1f), style = t.body, color = muted)
                     }
-                    DashedDivider()
+                    PixelDivider()
                 }
             }
         }

@@ -54,7 +54,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -159,7 +159,7 @@ private fun CollectionContent(
                         s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = true,
                         trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
                     )
-                    DashedDivider()
+                    PixelDivider()
                 }
             } else progressItems(data, progress, picks, vm, onOpenPokemon)
         }
@@ -204,7 +204,7 @@ private fun EntrySheet(
                             PixelButton("Delete", { onDelete(b) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.cross, spokenText = "Delete ${buildName(b, i)}")
                         }
                     }
-                    DashedDivider()
+                    PixelDivider()
                 }
             }
             item(key = "actions") {
@@ -275,7 +275,7 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
             when {
                 picks == null -> SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 picks.isEmpty() -> Text("No picks right now.", style = MaterialTheme.pokiType.body)
-                else -> picks.forEachIndexed { i, s -> if (i > 0) DashedDivider(); PickRow(data, s, vm, onOpenPokemon) }
+                else -> picks.forEachIndexed { i, s -> if (i > 0) PixelDivider(); PickRow(data, s, vm, onOpenPokemon) }
             }
         }
     }

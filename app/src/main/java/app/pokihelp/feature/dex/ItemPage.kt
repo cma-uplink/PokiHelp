@@ -42,7 +42,7 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.PokemonListRow
@@ -134,7 +134,7 @@ fun ItemContent(
                     u.species.num, displayName(u.species), u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
                     trailingValue = shareText(u.share), trailingLabel = "SETS",
                 )
-                DashedDivider()
+                PixelDivider()
             }
         }
     }

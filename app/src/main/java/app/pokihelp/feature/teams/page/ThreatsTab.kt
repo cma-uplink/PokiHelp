@@ -23,7 +23,7 @@ import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -55,7 +55,7 @@ internal fun ThreatsTab(part: ThreatsPart, updating: Boolean, onOpen: (ThreatRow
             part.assumed.forEach { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(ANSWER_RULE, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             part.rows.forEach { row ->
-                DashedDivider()
+                PixelDivider()
                 Threat(row) { onOpen(row) }
             }
         }

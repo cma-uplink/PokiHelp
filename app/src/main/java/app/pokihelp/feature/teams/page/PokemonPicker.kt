@@ -47,7 +47,7 @@ import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -198,7 +198,7 @@ internal fun PokemonPicker(
                     s.num, displayName(s), s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
                     note = n?.notes?.takeIf { it.isNotEmpty() }?.let { r -> { r.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
                 )
-                DashedDivider()
+                PixelDivider()
             }
             if (found.isEmpty()) item(key = "empty") {
                 val onTeam = remember(roster, pool, parsed) { if (parsed.text.isBlank()) null else pickRows(roster - pool.toSet(), emptyMap(), parsed, emptySet(), null).firstOrNull() }

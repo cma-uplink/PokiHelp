@@ -53,7 +53,7 @@ import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.StatusIcon
 import app.pokihelp.core.designsystem.components.ChipSize
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.HelpSheet
 import app.pokihelp.core.designsystem.components.KoVerdictBadge
 import app.pokihelp.core.designsystem.components.PixelIcon
@@ -310,7 +310,7 @@ private fun DiffTable(rows: List<DiffRow>, wide: Boolean) {
             }
         }
         (if (all || !folds) rows else rows.take(COMPARE_ROWS_SHOWN)).forEach { r ->
-            DashedDivider()
+            PixelDivider()
             Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = diffSpoken(r) }, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 if (!wide) Text(r.label, style = body, color = muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = gap, verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top) {

@@ -207,11 +207,11 @@ internal fun rowStyleIndex(m: RowMeasure, rowPx: Int, density: Density, sprite: 
 @Composable
 internal fun PokemonRowSamples() = Column(Modifier.padding(16.dp)) {
     PokemonListRow(445, "Garchomp", listOf("Dragon", "Ground"), null, trailingValue = "600", trailingLabel = "BST", onClick = {})
-    DashedDivider()
+    PixelDivider()
     PokemonListRow(980, "Tatsugiri-Stretchy-Mega", listOf("Dragon", "Water"), null, trailingValue = "575", trailingLabel = "BST", onClick = {})
-    DashedDivider()
+    PixelDivider()
     PokemonListRow(727, "Incineroar", listOf("Fire", "Dark"), null, onClick = {}, owned = true)
-    DashedDivider()
+    PixelDivider()
 }
 
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun RowNarrowLargeText() = PokiHelpTheme(darkTheme = false) { Surface { PokemonRowSamples() } }

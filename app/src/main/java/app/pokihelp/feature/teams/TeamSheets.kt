@@ -51,7 +51,7 @@ import app.pokihelp.core.designsystem.PokiLightColors
 import app.pokihelp.core.designsystem.art.ItemIcons
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.art.PixelImage
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
@@ -114,7 +114,7 @@ private fun <T> PickSheet(
             if (normalizeForSearch(query).isEmpty()) item(key = "picker:top") { Column(content = top) }
             sections.forEach { (header, list) ->
                 if (header != null) item(key = "header:$header") { SectionHeader(header, Modifier.padding(top = 16.dp)) }
-                items(list, key = key) { row(it); DashedDivider() }
+                items(list, key = key) { row(it); PixelDivider() }
             }
         }
     }

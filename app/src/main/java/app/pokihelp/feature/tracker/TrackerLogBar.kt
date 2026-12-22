@@ -30,7 +30,7 @@ import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.art.PixelIconsHd
 import app.pokihelp.core.designsystem.art.TrackerIcons
-import app.pokihelp.core.designsystem.components.DashedDivider
+import app.pokihelp.core.designsystem.components.PixelDivider
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSurface
 import app.pokihelp.core.designsystem.components.PixelText
@@ -76,7 +76,7 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
     val styles = remember(label) { LOG_LABEL_SP.map { label.scaledBy(it / LabelSp) } }
     val measurer = rememberTextMeasurer()
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow), horizontalAlignment = Alignment.CenterHorizontally) {
-        DashedDivider()
+        PixelDivider()
         BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = narrowPad(LOG_PAD, LOG_PAD_NARROW), vertical = LOG_PAD_V)) {
             val density = LocalDensity.current
             val fit = remember(maxWidth, styles, measurer, density) {
