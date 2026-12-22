@@ -143,7 +143,8 @@ fun SegmentedControl(
             Box(fill.heightIn(min = TARGET).selectableGroup(), propagateMinConstraints = true) {
                 Box(Modifier.matchParentSize().padding(vertical = visualInset).then(trackChrome))
                 Row(fill.fillMaxHeight().padding(horizontal = TRACK_BORDER + TRACK_PADDING)) {
-                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight(), visualInset + TRACK_BORDER + TRACK_PADDING) }
+                    // fillMaxHeight is a no-op in a scrolling page (unbounded height), so each segment also takes the 48dp minimum itself.
+                    options.forEachIndexed { i, label -> Segment(i, label, Modifier.weight(1f).fillMaxHeight().heightIn(min = TARGET), visualInset + TRACK_BORDER + TRACK_PADDING) }
                 }
             }
         } else {
