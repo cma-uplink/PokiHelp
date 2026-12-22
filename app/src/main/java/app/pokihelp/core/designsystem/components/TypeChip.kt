@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -80,7 +81,7 @@ fun TypeChip(type: String, modifier: Modifier = Modifier, size: ChipSize = ChipS
     val ext = MaterialTheme.pokiColors
     val outline = MaterialTheme.colorScheme.outline
     Box(
-        modifier.layoutId(CHIP_ID).height(size.height).pixelSurface(
+        modifier.layoutId(CHIP_ID).heightIn(min = size.height).pixelSurface(
             shape = PixelShapes.c2, fill = c.chip, borderColor = outline, depth = SlabDepth.Raised, ramp = SlabRamp(ext.bevelHi, c.accent, outline),
         ).padding(horizontal = chipPad()),
         contentAlignment = Alignment.Center,

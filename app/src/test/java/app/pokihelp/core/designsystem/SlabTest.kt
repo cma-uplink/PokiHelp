@@ -64,6 +64,22 @@ class SlabTest {
         assertEquals(derivedSlabRamp(fill, c.outline, p.bevelHi), slabRampFor(fill, p, c))
     }
 
+    @Test fun pressedAndRestingSurfacesMeasureTheSame() {
+        val rest = slabInsets(raised = true, pressed = false)
+        val down = slabInsets(raised = true, pressed = true)
+        assertEquals(rest.bottom, down.bottom)
+        assertEquals(0.dp, rest.shift); assertEquals(Slab.edge, down.shift)
+        assertEquals(SlabInsets(0.dp, 0.dp), slabInsets(raised = false, pressed = true))
+    }
+
+    @Test fun disabledInkReadsOnTheQuietTile() {
+        for (c in listOf(PokiLightColors, PokiDarkColors)) {
+            val look = disabledLook(c)
+            val r = contrast(look.content, look.fill)
+            assertTrue("disabled ink is $r", r >= 4.5)
+        }
+    }
+
     @Test fun disabledIsAQuietTile() {
         assertEquals(SurfaceLook(Color(0xFFE8DCC2), Color(0xFFC4B48E), Color(0xFF5A4C62)), disabledLook(PokiLightColors))
         assertEquals(SurfaceLook(Color(0xFF282D58), Color(0xFF4A5190), Color(0xFFCACDEB)), disabledLook(PokiDarkColors))

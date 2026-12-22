@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,7 +111,7 @@ private fun TypeTile(type: String, on: Boolean, enabled: Boolean, modifier: Modi
         feedback = Feedback.Select,
     ) {
         Box(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(6.dp, 4.dp), vertical = 4.dp)) {
-            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = tc.onChip, softWrap = false) }
+            SymbolAndName(type, Dense.glyph) { Text(type, style = MaterialTheme.pokiType.label, color = if (enabled) tc.onChip else LocalContentColor.current, softWrap = false) }
         }
         if (on) CheckBadge()
     }

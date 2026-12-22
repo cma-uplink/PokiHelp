@@ -2,6 +2,7 @@ package app.pokihelp.core.designsystem
 
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -58,8 +60,8 @@ fun Modifier.pixelBorder(width: Dp = PixelLines.outline, color: Color, shape: Pi
 
 /**
  * Pixel surface: fill, then (when [depth] is raised and [enabled]) the slab inside the box, then the 1dp border.
- * Pressed, the step turns the line colour and the content moves down by the edge. The content keeps the edge as
- * bottom padding. [pressed] swaps at once, with no animation. A disabled surface has no slab: callers pass its quiet colours.
+ * Pressed, the step turns the line colour and the content moves down by the edge without resizing. The content keeps the edge as
+ * bottom padding, enabled or not. [pressed] swaps at once, with no animation. A disabled surface has no slab: callers pass its quiet colours.
  */
 fun Modifier.pixelSurface(
     shape: PixelCornerShape,
@@ -75,7 +77,11 @@ fun Modifier.pixelSurface(
         drawPath(shape.path(size, density), fill)
         if (slab) drawSlab(shape, ramp, pressed)
         drawBorder(shape, PixelLines.outline, borderColor)
-    }.then(if (slab) Modifier.padding(top = if (pressed) Slab.edge else 0.dp, bottom = Slab.edge) else Modifier)
+    }.then(if (depth == SlabDepth.Raised && ramp != null) {
+        val inset = slabInsets(raised = true, pressed = pressed && enabled)
+        // The press moves the content only; the size stays the same so nothing around it jumps.
+        Modifier.padding(bottom = inset.bottom).offset { IntOffset(0, inset.shift.roundToPx()) }
+    } else Modifier)
 }
 
 /** Convenience: border from the Material roles; the ramp comes from [slabRampFor]. */

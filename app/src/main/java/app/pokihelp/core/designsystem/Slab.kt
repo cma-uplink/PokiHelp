@@ -52,6 +52,12 @@ internal fun slabRampFor(fill: Color, p: PokiExtendedColors, c: ColorScheme): Sl
 /** Existing hard-shadow sizes map onto the slab: any shadow is raised. */
 fun depthForShadow(shadow: Dp): SlabDepth = if (shadow.value > 0f) SlabDepth.Raised else SlabDepth.None
 
+/** Where a raised surface's content sits: [bottom] is the fixed edge padding, [shift] moves it down while pressed. Neither changes the measured size. */
+data class SlabInsets(val bottom: Dp, val shift: Dp)
+
+fun slabInsets(raised: Boolean, pressed: Boolean): SlabInsets =
+    if (!raised) SlabInsets(0.dp, 0.dp) else SlabInsets(Slab.edge, if (pressed) Slab.edge else 0.dp)
+
 /** Fill, border and ink of a surface. */
 data class SurfaceLook(val fill: Color, val border: Color, val content: Color)
 

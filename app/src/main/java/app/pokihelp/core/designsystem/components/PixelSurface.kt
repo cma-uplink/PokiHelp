@@ -167,7 +167,7 @@ fun PixelCard(
     }
 }
 
-/** Where a Hero card's content starts, from the inside of the border: past the 5dp band. */
+/** Where a Hero card's content starts, from the card's outer edge: past the 5dp band. */
 private val HERO_CONTENT_START = 18.dp
 /** The hero band inside a [size] card: [width] wide on the leading edge, inset by the [border] on its three outer sides. */
 internal fun bandRect(size: Size, width: Float, border: Float, rtl: Boolean): Rect =

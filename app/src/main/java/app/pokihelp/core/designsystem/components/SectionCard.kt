@@ -52,7 +52,7 @@ fun CardHeader(title: String, modifier: Modifier = Modifier, actions: @Composabl
 @Composable
 private fun HeaderRow(title: String?, icon: ImageVector?, modifier: Modifier, actions: (@Composable RowScope.() -> Unit)?) {
     FlowRow(
-        modifier.fillMaxWidth().heightIn(min = 40.dp), itemVerticalAlignment = Alignment.CenterVertically,
+        modifier.fillMaxWidth().heightIn(min = 40.dp), itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.Center,
         horizontalArrangement = if (title != null) Arrangement.SpaceBetween else Arrangement.End,
     ) {
         if (title != null) Row(
