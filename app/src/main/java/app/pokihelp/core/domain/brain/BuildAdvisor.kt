@@ -1,6 +1,7 @@
 package app.pokihelp.core.domain.brain
 
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -11,11 +12,13 @@ import app.pokihelp.core.domain.Stat
 import app.pokihelp.core.domain.damage.DEF_AS_ATTACK
 import app.pokihelp.core.domain.damage.MULTI_HIT
 import app.pokihelp.core.domain.damage.TARGET_ATTACK
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.multiplier
 import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.calc.withSp
 import app.pokihelp.feature.teams.abilityIds
 import app.pokihelp.feature.teams.battleSpecies
+import kotlin.math.roundToInt
 
 /** What the rest of the team has and lacks, from the other filled slots (spec 5.6). */
 class TeamNeeds(val others: List<Member>, threats: List<Member>, private val chartTypes: (String, List<String>) -> Double) {
@@ -40,8 +43,8 @@ class TeamNeeds(val others: List<Member>, threats: List<Member>, private val cha
     val spreadThreats = threats.count { it.spreadMoves.isNotEmpty() }
 }
 
-/** One chosen move with its utility (0-100) and why. */
-data class Pick(val move: Move, val value: Double, val reasons: List<Reason>)
+/** One chosen move with its utility (0-100) and why; [parts]: the points each piece added (filled when explained). */
+data class Pick(val move: Move, val value: Double, val reasons: List<Reason>, val parts: List<ScorePart> = emptyList())
 
 /** A full proposed build: the slot (item untouched) and the reasons behind each piece. */
 data class Proposal(
@@ -192,15 +195,21 @@ class BuildAdvisor(
         if (move.category == "Status" || move.id == FAKE_OUT) {
             if (table == null) {
                 // Protect moves are always in the table: null there means a second one, a clash like a 0, so usage can't lift it.
-                if (share == null || move.id in PROTECT_MOVES) return Pick(move, 5.0, listOf(reason(move, "Support move")))
+                if (share == null || move.id in PROTECT_MOVES) return Pick(move, 5.0, listOf(reason(move, "Support move")), if (explain) listOf(ScorePart(ScoreKind.ROLE, 5.0, "Support move")) else emptyList())
                 val points = UNLISTED_STATUS_FROM_USAGE * share
-                return Pick(move, points, listOf(usageReason(move, share, points)))
+                return Pick(move, points, listOf(usageReason(move, share, points)), if (explain) listOf(usagePart(share, points)) else emptyList())
             }
             // A table value of 0 is a clash (Tailwind under Trick Room, setup with nothing to boost): usage never lifts it.
-            return if (table.value == 0.0) table else withUsage(table, share, explain)
+            return if (table.value == 0.0) table.asRole(explain) else withUsage(table.asRole(explain), share, explain)
         }
         val dmg = damageUtility(move, picks, form, ability, needs, slower, explain)
-        return withUsage(if (table != null && table.value > dmg.value) table else dmg, share, explain)
+        return withUsage(if (table != null && table.value > dmg.value) table.asRole(explain) else dmg, share, explain)
+    }
+
+    /** A status-table pick's one score part: its job, worth the whole table value. */
+    private fun Pick.asRole(explain: Boolean): Pick {
+        val text = reasons.firstOrNull()?.text?.takeIf { it.isNotBlank() }
+        return if (!explain || text == null) this else copy(parts = listOf(ScorePart(ScoreKind.ROLE, value, text)))
     }
 
     /**
@@ -214,11 +223,14 @@ class BuildAdvisor(
     private fun withUsage(pick: Pick, share: Double?, explain: Boolean): Pick {
         if (share == null) return pick
         val points = USAGE_WEIGHT * share
-        return Pick(pick.move, pick.value + points, if (explain) pick.reasons + usageReason(pick.move, share, points) else pick.reasons)
+        if (!explain) return Pick(pick.move, pick.value + points, pick.reasons)
+        return Pick(pick.move, pick.value + points, pick.reasons + usageReason(pick.move, share, points), pick.parts + usagePart(share, points))
     }
 
     private fun usageReason(move: Move, share: Double, points: Double) =
         Reason("usage:${move.id}", "On ${Math.round(share * 100)}% of sets", points, Tone.GOOD)
+
+    private fun usagePart(share: Double, points: Double) = ScorePart(ScoreKind.USAGE, points, "On ${Math.round(share * 100)}% of sets")
 
     private fun reason(move: Move, text: String) = Reason("move:${move.id}", text, 0.0, Tone.GOOD)
 
@@ -233,8 +245,8 @@ class BuildAdvisor(
     fun damageUtility(move: Move, picks: List<Pick>, form: Species, ability: String?, needs: TeamNeeds, slower: Boolean, explain: Boolean = true): Pick {
         val b = form.baseStats
         val type = AbilityEffects.typeAfterAbility(ability, move)
-        val power = (if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power) *
-            AbilityEffects.powerMultiplier(ability, move, form)
+        val abilityMult = AbilityEffects.powerMultiplier(ability, move, form)
+        val power = (if (move.power <= 0) VARIABLE_POWER_VALUE else if (move.id in MULTI_HIT) defaultHitsPower(move) else move.power) * abilityMult
         val stab = type in form.types
         val stabMod = if (stab) 1.5 else 1.0
         val best = maxOf(b.atk, b.spa, 1)
@@ -266,6 +278,13 @@ class BuildAdvisor(
             (if (recoil) RECOIL_FACTOR else 1.0) * (terrain?.first ?: 1.0)
         var u = minOf(90.0, 0.45 * eff)
         val texts = if (explain) mutableListOf((if (stab) "STAB $type" else "$type coverage") + spreadText) else null
+        val parts = if (explain) mutableListOf<ScorePart>() else null
+        if (parts != null) {
+            // The base value without the ability's boost; the boost is its own part.
+            val plain = if (abilityMult > 0) minOf(90.0, 0.45 * eff / abilityMult) else u
+            parts += ScorePart(if (stab) ScoreKind.STAB else ScoreKind.COVERAGE, plain, if (stab) "STAB" else "$type coverage")
+            if (u - plain >= 0.5) parts += ScorePart(ScoreKind.ABILITY, u - plain, AbilityEffects.boostLabel(ability, move) ?: (data.abilitiesById[ability]?.name ?: ability.orEmpty()))
+        }
         if (texts != null) {
             AbilityEffects.boostLabel(ability, move)?.let(texts::add)
             if (recoil) texts.add("Recoil: hurts itself")
@@ -286,20 +305,30 @@ class BuildAdvisor(
         }
         val gaps = typeSeOf(type) and needs.gapMask and earlierTypes.inv()
         if (gaps != 0) {
-            u += minOf(18.0, 6.0 * Integer.bitCount(gaps))
-            texts?.add("Covers ${ALL_TYPES.indices.filter { gaps and (1 shl it) != 0 }.take(3).joinToString(" and ") { ALL_TYPES[it] }}, your team's gaps")
+            val points = minOf(18.0, 6.0 * Integer.bitCount(gaps))
+            u += points
+            if (texts != null) {
+                val covers = "Covers ${ALL_TYPES.indices.filter { gaps and (1 shl it) != 0 }.take(3).joinToString(" and ") { ALL_TYPES[it] }}"
+                texts.add("$covers, your team's gaps")
+                parts?.add(ScorePart(ScoreKind.COVERAGE, points, covers))
+            }
         }
         val hit = threatSeOf(type) and earlierThreats.inv()
         if (hit != 0) {
-            u += minOf(12.0, 4.0 * Integer.bitCount(hit))
-            texts?.add("Hits ${threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }} ($threatTag) super-effectively")
+            val points = minOf(12.0, 4.0 * Integer.bitCount(hit))
+            u += points
+            if (texts != null) {
+                val names = threats.indices.filter { hit and (1 shl it) != 0 }.take(2).joinToString(" and ") { threats[it].name }
+                texts.add("Hits $names ($threatTag) super-effectively")
+                parts?.add(ScorePart(ScoreKind.COVERAGE, points, "Hits $names"))
+            }
         }
-        if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes") }
-        if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit") }
+        if (move.priority > 0 && slower) { u += 8; texts?.add("Priority: hits before faster foes"); parts?.add(ScorePart(ScoreKind.ROLE, 8.0, "Priority")) }
+        if (move.id in PIVOT_MOVES) { u += 10; texts?.add("Switches out after the hit"); parts?.add(ScorePart(ScoreKind.ROLE, 10.0, "Switches out")) }
         if (sameType) u -= 35
         val charged = WEATHER_CHARGE_MOVES[move.id]?.let { it in needs.setters || FIELD_SETTER_ABILITIES[ability] == it } == true
         if ((move.id in AWKWARD_MOVES && !charged) || move.priority < 0) u -= AWKWARD_PENALTY
-        return Pick(move, u, texts?.map { reason(move, it) } ?: emptyList())
+        return Pick(move, u, texts?.map { reason(move, it) } ?: emptyList(), parts ?: emptyList())
     }
 
     /** Spec 5.6 status table, Doubles / Singles; null for moves it does not list. */
@@ -533,11 +562,23 @@ class BuildAdvisor(
     fun valueOnSlot(slot: TeamSlot, move: Move, needs: TeamNeeds): Double {
         val form = battleSpecies(data, slot) ?: return 0.0
         val usage = usageOf(slot)
-        // As in fillMoves: propose's slow-team reading, plus the slot's own Trick Room.
-        val trTeam = trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage)
+        val trTeam = slotTrTeam(slot, form, needs, usage)
         val speed32 = statsAt50(form.baseStats, Stats(0, 0, 0, 0, 0, data.rules.maxSpPerStat), Nature.HARDY, data.rules.maxSpPerStat).spe
         val slower = threats.count { it.speed > speed32 } * 2 > threats.size
         return utility(move, emptyList(), form, battleAbility(slot, form), needs, trTeam, slower, usage = usage).value
+    }
+
+    /** As in fillMoves: propose's slow-team reading, plus the slot's own Trick Room. [valueOnSlot] and [swapGain] share it. */
+    private fun slotTrTeam(slot: TeamSlot, form: Species, needs: TeamNeeds, usage: SlotUsage?) =
+        trTeam(form, needs) || SlotRole.TRICK_ROOM_SETTER in realRoles(slot.moves.mapNotNull { it?.let(data.movesById::get) }, form, usage)
+
+    /**
+     * A place a fill may take: empty, a move the data lacks, or one the species can't learn (an old import). Such a place is
+     * never a swap, so it is not counted against [MAX_SWAPS].
+     */
+    fun isOpenPlace(slot: TeamSlot, place: Int): Boolean {
+        val id = slot.moves.getOrNull(place) ?: return true
+        return data.movesById[id] == null || data.speciesById[slot.speciesId]?.learnset?.contains(id) != true
     }
 
     /**
@@ -576,14 +617,16 @@ class BuildAdvisor(
     }
 
     /**
-     * Where each of [incoming] (move ids not on the slot) goes: a free move slot first, else the current move with the
+     * Where each of [incoming] (move ids not on the slot) goes: a free move slot ([isOpenPlace]) first, else the current move with the
      * lowest utility that is not being kept. Moves already on the slot are not in the map. Places in [locked] and role
      * moves with no [roleClash] are never offered, so a move with nowhere to go is not in the map either.
      */
     fun replaceIndices(slot: TeamSlot, incoming: List<String>, keep: Set<String>, needs: TeamNeeds, locked: Set<Int> = emptySet()): Map<String, Int> {
-        val free = slot.moves.indices.filter { i -> i !in locked && slot.moves[i]?.let(data.movesById::get) == null }.toMutableList()
+        // Empty places first, then moves the species can't learn: a Teach fix never overwrites even a dead move while a place is empty.
+        val free = slot.moves.indices.filter { i -> i !in locked && isOpenPlace(slot, i) }.sortedBy { slot.moves[it]?.let(data.movesById::get) != null }.toMutableList()
         val replaceable = slot.moves.indices.filter { i ->
-            i !in locked && slot.moves[i]?.let(data.movesById::get)?.let { it.id !in keep && !(MoveKinds.isRoleMove(it, doubles) && roleClash(it, needs) == null) } == true
+            i !in locked && !isOpenPlace(slot, i) &&
+                data.movesById.getValue(slot.moves[i]!!).let { it.id !in keep && !(MoveKinds.isRoleMove(it, doubles) && roleClash(it, needs) == null) }
         }
             .sortedWith(compareBy({ valueOnSlot(slot, data.movesById.getValue(slot.moves[it]!!), needs) }, { it })).toMutableList()
         val out = LinkedHashMap<String, Int>()
@@ -599,55 +642,165 @@ class BuildAdvisor(
 
     /**
      * What swapping [incoming] into [place] gains: both moves scored against the slot's other moves, so a second move of a
-     * type the slot already covers gains nothing for its coverage.
+     * type the slot already covers gains nothing for its coverage. Usage and the slot's own Trick Room count as in
+     * [valueOnSlot], so the place [replaceIndices] picks and the gain shown for it come from the same score.
      */
     fun swapGain(slot: TeamSlot, incoming: Move, place: Int, needs: TeamNeeds): Double {
-        val form = battleSpecies(data, slot) ?: return 0.0
-        val ctx = slot.moves.withIndex().filter { it.index != place }.mapNotNull { it.value?.let(data.movesById::get) }.map { Pick(it, 0.0, emptyList()) }
+        val u = placeScorer(slot, place, needs) ?: return 0.0
+        return u(incoming, false).value - (placedMove(slot, place)?.let { u(it, false).value } ?: 0.0)
+    }
+
+    /** The move in [place] when it is a real one; null for an open place ([isOpenPlace]). */
+    private fun placedMove(slot: TeamSlot, place: Int): Move? = if (isOpenPlace(slot, place)) null else data.movesById[slot.moves[place]]
+
+    /**
+     * Scores a move (explained or not) for [place] of [slot], against the slot's other real moves; null without a battle form.
+     * [context] false scores it alone (as [valueOnSlot] does), with the slot's usage and Trick Room reading all the same.
+     */
+    internal fun placeScorer(slot: TeamSlot, place: Int, needs: TeamNeeds, context: Boolean = true): ((Move, Boolean) -> Pick)? {
+        val form = battleSpecies(data, slot) ?: return null
+        val ctx = if (!context) emptyList() else slot.moves.indices.filter { it != place }.mapNotNull { placedMove(slot, it) }.map { Pick(it, 0.0, emptyList()) }
         val ability = battleAbility(slot, form)
-        val trTeam = trTeam(form, needs)
+        val usage = usageOf(slot)
+        val trTeam = slotTrTeam(slot, form, needs, usage)
         val slower = slowerThanThreats(form)
         val current = slot.moves.filterNotNullTo(HashSet())
-        fun u(m: Move) = utility(m, ctx, form, ability, needs, trTeam, slower, explain = false, current).value
-        val old = slot.moves.getOrNull(place)?.let(data.movesById::get)
-        return u(incoming) - (old?.let(::u) ?: 0.0)
+        return { m, explain -> utility(m, ctx, form, ability, needs, trTeam, slower, explain, current, usage) }
+    }
+
+    /**
+     * The [PLACE_OPTIONS] best moves for each place 0..3 of [slot], by [swapGain]: never a move already on the slot. Each has its
+     * gain (it may be negative), its reasons and its score parts. The pool is scored unexplained; only the shown ones explain.
+     * Only the [pool] best moves are scored per place, so options cost less than a second proposal. The pool ranks each move alone,
+     * never against the set: next to the set a same-type upgrade (High Horsepower for Earthquake's place) loses 35 for the very
+     * move it would replace. A status move also counts its value next to the whole set, since setup needs the set's attacks.
+     */
+    fun placeOptions(slot: TeamSlot, needs: TeamNeeds, pool: Int = OPTION_POOL): List<PlaceOptions> {
+        val species = data.speciesById[slot.speciesId] ?: return emptyList()
+        val alone = placeScorer(slot, -1, needs, context = false) ?: return emptyList()
+        val whole = placeScorer(slot, -1, needs) ?: return emptyList()
+        fun rank(m: Move) = if (m.category == "Status") maxOf(alone(m, false).value, whole(m, false).value) else alone(m, false).value
+        val candidates = learnable(species).filter { it.id !in slot.moves }
+        val shortlist = if (candidates.size <= pool) candidates
+        else candidates.map { it to rank(it) }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(pool).map { it.first }
+        return (0 until MOVES_PER_SLOT).map { place ->
+            val u = placeScorer(slot, place, needs) ?: return emptyList()
+            val old = placedMove(slot, place)?.let { u(it, false).value } ?: 0.0
+            val top = shortlist.map { it to u(it, false).value }.sortedWith(compareBy({ -it.second }, { it.first.id })).take(PLACE_OPTIONS)
+            PlaceOptions(place, slot.moves.getOrNull(place), top.map { (m, _) ->
+                val p = u(m, true)
+                MoveSuggestion(m.id, p.value, p.reasons, place, p.value - old, p.parts)
+            })
+        }
+    }
+
+    /** The label of the piece [incoming] wins most by against [old] (a label on both counts the difference), for "+18: Mega Launcher ×1.5". */
+    internal fun gainLabel(incoming: Pick, old: Pick?): String {
+        val before = old?.parts.orEmpty().groupBy { it.label }.mapValues { e -> e.value.sumOf { it.points } }
+        return incoming.parts.maxByOrNull { it.points - (before[it.label] ?: 0.0) }?.label ?: "Better fit"
     }
 
     private fun label(s: Stat) = when (s) { Stat.HP -> "HP"; Stat.ATK -> "Attack"; Stat.DEF -> "Defense"; Stat.SPA -> "Sp. Atk"; Stat.SPD -> "Sp. Def"; Stat.SPE -> "Speed" }
 }
 
 /**
- * Spec 5.6 build advice for [index]: the proposed build in this team, the swaps worth making and the items for it. A
- * proposed move takes a place only when it is free or the move there gains less than [SWAP_MIN_GAIN]; places in [keep]
- * and role moves stay. Ability, nature, SP and items are for the set the user ends up with.
+ * Spec 5.6 build advice for [index]: the proposed build in this team, edited into the set the user has (spec B 11). Proposed
+ * moves first fill open places ([BuildAdvisor.isOpenPlace]); then at most [MAX_SWAPS] swaps of filled places, best gain first,
+ * each worth [SWAP_MIN_GAIN] (twice that to drop a move on [POPULAR_SHARE] of sets). A set with at most 1 real move takes the
+ * whole proposal. Places in [keep] and role moves stay. Ability, nature, SP and items are for the set the user ends up with.
  */
 internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, keep: Set<Int> = emptySet()): BuildAdvice {
     val s = slots.getOrNull(index)
-    if (s?.speciesId == null || s.speciesId !in data.speciesById) {
-        return BuildAdvice(emptyList(), emptyList(), null, emptyList(), Nature.HARDY, emptyList(), Stats.ZERO, emptyList(), null, ItemAdvice(emptyList(), null))
-    }
+    if (s?.speciesId == null || s.speciesId !in data.speciesById) return NO_BUILD
     val others = membersOf(slots.filterIndexed { i, _ -> i != index })
     val needs = builds.needs(others)
     val p = builds.propose(s, others, needs)
-    val ids = p.picks.map { it.move.id }
+    val ids = p.picks.mapTo(HashSet()) { it.move.id }
     val work = s.moves.toMutableList()
-    val changes = ArrayList<MoveSuggestion>()
+    val placed = HashMap<String, MoveSuggestion>()
+    val full = s.moves.indices.count { !builds.isOpenPlace(s, it) } <= 1
+    val swaps = ArrayList<Pick>()
     for (pick in p.picks) {
         val id = pick.move.id
         if (id in work) continue
-        val place = builds.replaceIndices(s.copy(moves = work), listOf(id), ids.toSet(), needs, locked = keep)[id] ?: continue
-        val old = work[place]?.let(data.movesById::get)
-        var lead: Reason? = null
-        if (old != null) {
-            if (builds.swapGain(s.copy(moves = work), pick.move, place, needs) < SWAP_MIN_GAIN) continue
-            lead = builds.roleClash(old, needs)?.let { Reason("move:$id", "Replaces ${old.name}: $it", 0.0, Tone.GOOD) }
-        }
-        work[place] = id
-        changes += MoveSuggestion(id, pick.value, listOfNotNull(lead) + pick.reasons, place)
+        val place = builds.replaceIndices(s.copy(moves = work), listOf(id), ids, needs, locked = keep)[id] ?: continue
+        if (full || builds.isOpenPlace(s.copy(moves = work), place)) {
+            // A fill over an old import's dead move says why that move goes.
+            val dead = work[place]?.takeIf { builds.isOpenPlace(s.copy(moves = work), place) }?.let { old ->
+                val why = if (old in data.movesById) "${displayName(data, s.speciesId)} can't learn it" else "not a move in the game data"
+                Reason("move:$id", "Replaces ${data.movesById[old]?.name ?: old}: $why", 0.0, Tone.INFO)
+            }
+            work[place] = id
+            placed[id] = MoveSuggestion(id, pick.value, listOfNotNull(dead) + pick.reasons, place, parts = pick.parts)
+        } else swaps += pick
     }
-    val placed = changes.associate { it.moveId to it.replaceIndex }
-    val moves = p.picks.map { MoveSuggestion(it.move.id, it.value, it.reasons, placed[it.move.id]) }
-    val final = builds.completeBuild(s.copy(moves = work), work.mapNotNull { it?.let(data.movesById::get) }, needs)
+    val shares = builds.usageOf(s)?.moves?.associate { it.first.id to it.second }.orEmpty()
+    var made = 0
+    // Each round rechecks every candidate against the set as it now stands and applies the best.
+    while (made < MAX_SWAPS && swaps.isNotEmpty()) {
+        val now = s.copy(moves = work)
+        val best = swaps.mapNotNull { pick ->
+            val place = builds.replaceIndices(now, listOf(pick.move.id), ids, needs, locked = keep)[pick.move.id] ?: return@mapNotNull null
+            val old = work[place]?.let(data.movesById::get) ?: return@mapNotNull null
+            val gain = builds.swapGain(now, pick.move, place, needs)
+            val popular = (shares[old.id] ?: 0.0) >= POPULAR_SHARE
+            if (gain < if (popular) 2 * SWAP_MIN_GAIN else SWAP_MIN_GAIN) null else SwapCandidate(pick, place, old, gain, popular)
+        }.minWithOrNull(compareBy<SwapCandidate>({ -it.gain }, { p.picks.indexOf(it.pick) })) ?: break
+        swaps -= best.pick
+        placed[best.pick.move.id] = swapSuggestion(best, now, needs, shares)
+        work[best.place] = best.pick.move.id
+        made++
+    }
+    return finishBuild(builds, slots, index, s, needs, p, placed, work, builds.placeOptions(s, needs), full)
+}
+
+/** A proposed move that would replace a filled place, with what it gains. [popular]: the old move is on [POPULAR_SHARE] of sets. */
+private class SwapCandidate(val pick: Pick, val place: Int, val old: Move, val gain: Double, val popular: Boolean)
+
+/** A swap's suggestion: plan 1's role-clash lead, then "+18: Mega Launcher ×1.5", then the dropped move's share when popular. */
+private fun DefaultTeamBrain.swapSuggestion(c: SwapCandidate, now: TeamSlot, needs: TeamNeeds, shares: Map<String, Double>): MoveSuggestion {
+    val id = c.pick.move.id
+    val score = builds.placeScorer(now, c.place, needs)!!
+    val incoming = score(c.pick.move, true)
+    val lead = builds.roleClash(c.old, needs)?.let { Reason("move:$id", "Replaces ${c.old.name}: $it", 0.0, Tone.GOOD) }
+    val gain = Reason("gain:$id", "+${c.gain.roundToInt()}: ${builds.gainLabel(incoming, score(c.old, true))}", c.gain, Tone.GOOD)
+    val popular = if (c.popular) Reason("usage:${c.old.id}", "${c.old.name} is on ${Math.round(shares.getValue(c.old.id) * 100)}% of sets", 0.0, Tone.INFO) else null
+    return MoveSuggestion(id, c.pick.value, listOfNotNull(lead, gain, popular) + c.pick.reasons, c.place, c.gain, incoming.parts)
+}
+
+/**
+ * "Rebuild from scratch" (spec B 11): today's full rebuild on the fixed scorer ([DefaultTeamBrain.fixedBuilds], no usage).
+ * Every proposed move not on the slot takes the place [BuildAdvisor.replaceIndices] gives it, with no gain filter and no cap;
+ * places in [keep] and role moves stay.
+ */
+internal fun DefaultTeamBrain.adviseRebuild(slots: List<TeamSlot>, index: Int, keep: Set<Int> = emptySet()): BuildAdvice {
+    val s = slots.getOrNull(index)
+    if (s?.speciesId == null || s.speciesId !in data.speciesById) return NO_BUILD
+    val others = membersOf(slots.filterIndexed { i, _ -> i != index })
+    val needs = fixedBuilds.needs(others)
+    val p = fixedBuilds.propose(s, others, needs)
+    val ids = p.picks.mapTo(HashSet()) { it.move.id }
+    val work = s.moves.toMutableList()
+    val placed = HashMap<String, MoveSuggestion>()
+    for (pick in p.picks) {
+        val id = pick.move.id
+        if (id in work) continue
+        val place = fixedBuilds.replaceIndices(s.copy(moves = work), listOf(id), ids, needs, locked = keep)[id] ?: continue
+        work[place] = id
+        placed[id] = MoveSuggestion(id, pick.value, pick.reasons, place, parts = pick.parts)
+    }
+    return finishBuild(fixedBuilds, slots, index, s, needs, p, placed, work, emptyList(), full = true)
+}
+
+/** Ability, nature and SP from [advisor]'s completeBuild on the final set [work], its items, and the moves in pick order. */
+private fun DefaultTeamBrain.finishBuild(
+    advisor: BuildAdvisor, slots: List<TeamSlot>, index: Int, s: TeamSlot, needs: TeamNeeds, p: Proposal,
+    placed: Map<String, MoveSuggestion>, work: List<String?>, options: List<PlaceOptions>, full: Boolean,
+): BuildAdvice {
+    // A placed move is the same object in moves and changes: one suggestion, one set of reasons.
+    val moves = p.picks.map { placed[it.move.id] ?: MoveSuggestion(it.move.id, it.value, it.reasons, null, parts = it.parts) }
+    val changes = p.picks.mapNotNull { placed[it.move.id] }
+    val final = advisor.completeBuild(s.copy(moves = work), work.mapNotNull { it?.let(data.movesById::get) }, needs)
     val finalSlot = final.slot.copy(moves = work)
     val finalSlots = slots.toMutableList().also { it[index] = finalSlot }
     return BuildAdvice(
@@ -657,17 +810,27 @@ internal fun DefaultTeamBrain.adviseBuild(slots: List<TeamSlot>, index: Int, kee
         sp = final.slot.sp, spReasons = final.spReasons,
         speedTarget = final.speedTarget, items = itemsFor(finalSlots, index),
         sources = listOf("Threats: ${threatSource.line}"),
+        options = options, fullProposal = full, usage = advisor.usageOf(s),
     )
 }
+
+private val NO_BUILD = BuildAdvice(emptyList(), emptyList(), null, emptyList(), Nature.HARDY, emptyList(), Stats.ZERO, emptyList(), null, ItemAdvice(emptyList(), null))
 
 /** Roles that build for bulk: HP and a defence, no attack SP. */
 private val BULKY_ROLES = setOf(SlotRole.SUPPORT, SlotRole.TRICK_ROOM_SETTER, SlotRole.TAILWIND_SETTER, SlotRole.REDIRECT)
 
 /**
  * A proposed move replaces a filled place only when it beats the old move by this much, both scored against the slot's
- * other moves. 10 blocks sideways swaps like Ice Beam for Dragon Pulse on Clawitzer (+3.1). Plan 2 owns the value.
+ * other moves. 10 blocks sideways swaps like Ice Beam for Dragon Pulse on Clawitzer (+3.1). Plan 2 owns the value: kept at 10
+ * with usage on, where the [MAX_SWAPS] cap and the [POPULAR_SHARE] doubling, not a higher bar, keep a good set as it is.
  */
 const val SWAP_MIN_GAIN = 10.0
+/** At most 2 swaps of filled places per tip (spec B 11): tips edit the set; "Rebuild from scratch" replaces it. Fills don't count. */
+const val MAX_SWAPS = 2
+/** Options shown per move place (spec B 14). */
+const val PLACE_OPTIONS = 3
+/** Moves scored per place for the options: the 30 best, each ranked alone (Task 10's speed limit); the shown 3 are picked from them. */
+const val OPTION_POOL = 30
 /**
  * A move on every set gains 120 (started at 40). Under about 105, Farigiraf's real set loses Helping Hand (62% of sets, table
  * value 30) to Thunderbolt (29%, 64.5) and Trick Room (97%, 10 without a slow team) to Hyper Voice; at 120 the top sets of

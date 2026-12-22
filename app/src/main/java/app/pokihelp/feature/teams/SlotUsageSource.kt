@@ -13,7 +13,6 @@ import app.pokihelp.core.data.meta.liveSpreadPaired
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.domain.brain.SlotUsage
 import app.pokihelp.feature.meta.liveHeaderText
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.shortSource
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.teams.page.MostUsed
@@ -70,12 +69,13 @@ fun usageSourceLabel(live: Boolean, updated: String?, label: String, format: Usa
 
 /**
  * [mostUsedFor] from [live] (MetaRepository.liveNow) when it holds this Pokémon's sets, under the live credit in full
- * ([liveHeaderText]); else from the Smogon [usage] under its own short label. The Pokémon's battle form (its Mega when it holds
+ * ([liveHeaderText]); else from the Smogon [usage] under its own short label ([usageSourceLabel]: "Smogon · Reg M-C · Nov 2026",
+ * as the tips card names it). The Pokémon's battle form (its Mega when it holds
  * the stone) is read first, then its species. Each slot names the source of its own numbers.
  */
 internal fun mostUsedFor(slot: TeamSlot, live: LiveRankings?, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     val row = usageRow(listOfNotNull(battleSpecies(data, slot)?.id, species.id).distinct(), live, usage, doubles) ?: return null
-    val text = if (row.live) liveHeaderText(row.updated!!) else if (row.label == SAMPLE_LABEL) SAMPLE_LABEL else "${row.label}, ${monthText(row.format.month)}"
-    return mostUsed(row.mon, data, species, live = row.live) to text
+    // The tips card on the same sheet names this source the same way, so chips and tips never disagree.
+    return mostUsed(row.mon, data, species, live = row.live) to sourceOf(row)
 }

@@ -70,6 +70,12 @@ class EditorBrainViewModel(
 
     fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index, s[index].keep) }
 
+    /** "Rebuild from scratch": the whole proposal on the fixed scorer, around the kept places. */
+    fun rebuild(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.rebuildFor(s, index, s[index].keep) }
+
+    /** The brain's format: tournament sets show in Doubles only. */
+    fun doubles(): Flow<Boolean> = inputs.map { (brain, _) -> brain.context.doubles }.distinctUntilChanged()
+
     /** Where the brain's threats come from, for the tips footer. */
     fun threats(): Flow<BrainThreats> = inputs.map { (brain, _) -> brain.context.threatSource() }.distinctUntilChanged()
 
