@@ -428,37 +428,9 @@ private fun TextRow(name: String, desc: String, onClick: (() -> Unit)?, notInCha
 private fun DexSheet(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     PixelBottomSheet(onDismiss, content = content)
 
-/** One scrolling list: header, then the Pokémon, so a long description or a big font never hides the learners. */
-@Composable
-private fun SheetList(title: String, listTitle: String, list: List<Species>, onOpen: (String) -> Unit, shiny: Set<String>, header: @Composable () -> Unit) =
-    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-        item(key = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-                header()
-                Text(listTitle, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle)
-                if (list.isEmpty()) Text("No legal Pokémon.", style = MaterialTheme.pokiType.body)
-            }
-        }
-        items(list, key = { it.id }) { s ->
-            PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) }, shiny = s.id in shiny)
-            PixelDivider()
-        }
-    }
-
 @Composable
 internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit, shiny: Set<String> = emptySet()) =
-    SheetList(m.name, "Learned by ${learners.size}", learners, onOpen, shiny) {
-        TypeChipFlow(gap = 8.dp) {
-            TypeChip(m.type, size = ChipSize.Full); MoveCategoryTile(m.category)
-            Text(
-                "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",
-                Modifier.semantics { contentDescription = "Power ${if (m.power > 0) m.power else "none"}, accuracy ${m.accuracy ?: "never misses"}, ${m.pp} PP" },
-                style = MaterialTheme.pokiType.numberDense,
-            )
-        }
-        Text(m.desc.ifBlank { "No additional effect." }, style = MaterialTheme.pokiType.body)
-    }
+    MoveSheetContent(m, learners, onOpen, notes = listOfNotNull(spreadNote(m.target)), shinyIds = shiny)
 
 /** Route MOVE (global search): the move sheet's content as a page. */
 @Composable
