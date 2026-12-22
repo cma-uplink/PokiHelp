@@ -16,6 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -76,10 +81,10 @@ fun LegalContent(blocks: List<LegalBlock>, modifier: Modifier = Modifier) {
                     b.text, Modifier.semantics { heading() }.padding(top = if (b.level > 1) Spacing.sm else 0.dp),
                     style = if (b.level == 1) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                 )
-                is LegalBlock.Paragraph -> Text(b.text, style = MaterialTheme.typography.bodyMedium)
+                is LegalBlock.Paragraph -> LegalText(b.text)
                 is LegalBlock.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text("•", style = MaterialTheme.typography.bodyMedium)
-                    Text(b.text, style = MaterialTheme.typography.bodyMedium)
+                    LegalText(b.text)
                 }
             }
         }
@@ -97,4 +102,23 @@ fun LegalRow(title: String, subtitle: String, onClick: () -> Unit) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+private val LINK = Regex("https://\\S+")
+
+/** Body text; a web address in it is underlined and the whole line opens it in the browser, as other external links do. */
+@Composable
+private fun LegalText(text: String) {
+    val link = LINK.find(text)
+    if (link == null) { Text(text, style = MaterialTheme.typography.bodyMedium); return }
+    val uri = LocalUriHandler.current
+    val shown = buildAnnotatedString {
+        append(text.substring(0, link.range.first))
+        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)) { append(link.value) }
+        append(text.substring(link.range.last + 1))
+    }
+    Text(
+        shown, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${link.value}") { runCatching { uri.openUri(link.value) } },
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }

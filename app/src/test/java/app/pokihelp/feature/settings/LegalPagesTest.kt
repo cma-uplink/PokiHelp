@@ -26,33 +26,84 @@ class LegalPagesTest {
         "play.limitlesstcg.com", // link the user taps; tournaments arrive through our data files
     )
 
+    /** XML namespace identifiers: never fetched. */
+    private val namespaces = setOf("schemas.android.com", "www.w3.org")
+
     /** Hosts the app calls (or will call, from another branch) that the policy must name. */
     private val alsoRequired = setOf("championsbattledata.com")
 
-    private fun withoutComments(s: String) = s.replace(Regex("(?s)/\\*.*?\\*/"), "").replace(Regex("(?<!:)//.*"), "")
+    /**
+     * The text inside string literals of Kotlin [src], with escapes resolved. Comments are skipped only outside strings, so a
+     * literal holding a comment marker cannot hide a later host, and a URL in a comment is not counted.
+     */
+    private fun stringLiterals(src: String): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < src.length) {
+            when {
+                src.startsWith("//", i) -> i = src.indexOf('\n', i).let { if (it < 0) src.length else it }
+                src.startsWith("/*", i) -> i = src.indexOf("*/", i + 2).let { if (it < 0) src.length else it + 2 }
+                src.startsWith("\"\"\"", i) -> {
+                    val end = src.indexOf("\"\"\"", i + 3).let { if (it < 0) src.length else it }
+                    out += src.substring(i + 3, end); i = minOf(src.length, end + 3)
+                }
+                src[i] == '"' -> {
+                    val sb = StringBuilder(); i++
+                    while (i < src.length && src[i] != '"' && src[i] != '\n') {
+                        if (src[i] == '\\' && i + 1 < src.length) i++
+                        sb.append(src[i]); i++
+                    }
+                    out += sb.toString(); i++
+                }
+                src[i] == '\'' -> { // char literal: skip it, including '"' and '\''
+                    i++
+                    if (i < src.length && src[i] == '\\') i++
+                    i += 2
+                }
+                else -> i++
+            }
+        }
+        return out
+    }
+
+    private val url = Regex("https?://([A-Za-z0-9.-]+)")
+    private fun hostsIn(text: String) = url.findAll(text.replace("\\.", ".")).map { it.groupValues[1].trimEnd('.') }.filter { '.' in it }.toSet()
 
     private fun hostsInCode(): Set<String> {
-        val files = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList() + File("build.gradle.kts")
-        assertTrue("wrong working directory", files.size > 100)
-        return files.flatMap { f ->
-            Regex("https://([A-Za-z0-9.-]+)").findAll(withoutComments(f.readText()).replace("\\\\.", ".").replace("\\.", ".")).map { it.groupValues[1].trimEnd('.') }.toList()
-        }.filter { '.' in it }.toSet()
+        val kotlin = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.toList() + File("build.gradle.kts")
+        val xml = File("src/main/res").walkTopDown().filter { it.extension == "xml" }.toList() + File("src/main/AndroidManifest.xml")
+        assertTrue("wrong working directory", kotlin.size > 100 && xml.size > 10)
+        return kotlin.flatMap { f -> stringLiterals(f.readText()).flatMap(::hostsIn) }.toSet() +
+            xml.flatMap { f -> hostsIn(f.readText().replace(Regex("(?s)<!--.*?-->"), "")) }.toSet() - namespaces
     }
+
+    private fun names(doc: String, host: String) = Regex("(?<![A-Za-z0-9.-])${Regex.escape(host)}(?![A-Za-z0-9-])").containsMatchIn(doc)
 
     @Test fun privacyNamesEveryHostTheAppCalls() {
         val privacy = doc("PRIVACY")
         val hosts = hostsInCode()
-        assertTrue("host scan found nothing: $hosts", "pokepast.es" in hosts)
-        val missing = (hosts + alsoRequired).filter { it !in privacy }
+        assertTrue("host scan found nothing: $hosts", "pokepast.es" in hosts && "raw.githubusercontent.com" in hosts)
+        val missing = (hosts + alsoRequired).filter { !names(privacy, it) }
         assertEquals("PRIVACY.md must name these hosts", emptyList<String>(), missing)
         // The allowlist only holds hosts that really occur, so it cannot hide a stale entry.
         assertTrue(browserOnly.all { it in hosts })
     }
 
-    @Test fun commentsAreNotScannedForHosts() {
-        assertEquals("val a = 1 ", withoutComments("val a = 1 // https://x.com"))
-        assertEquals("val a = \"https://x.com\"", withoutComments("val a = \"https://x.com\""))
-        assertEquals("a  b", withoutComments("a /* https://x.com */ b"))
+    @Test fun aStringLiteralCannotHideALaterHost() {
+        val src = "val a = \"*/*\"\nval b = \"a//b\"\nval c = \"https://unlisted.example.com/x\" // https://commented.example.org\n/* https://block.example.net */"
+        assertEquals(listOf("*/*", "a//b", "https://unlisted.example.com/x"), stringLiterals(src))
+        assertEquals(setOf("unlisted.example.com"), stringLiterals(src).flatMap(::hostsIn).toSet())
+    }
+
+    @Test fun rawStringsCharsAndEscapedDotsAreRead() {
+        val src = "val r = \"\"\"http://raw.example.com\"\"\"; val q = '\"'; val x = Regex(\"https://play\\\\.example\\\\.org/a\")"
+        assertEquals(setOf("raw.example.com", "play.example.org"), stringLiterals(src).flatMap(::hostsIn).toSet())
+    }
+
+    @Test fun hostsMatchWholeNotBySuffix() {
+        assertTrue(names("see api.github.com, x", "api.github.com"))
+        assertFalse(names("see api.github.com, x", "github.com"))
+        assertFalse(names("see www.smogon.com", "smogon.com"))
     }
 
     @Test fun pagesCarryAnEffectiveDate() {
