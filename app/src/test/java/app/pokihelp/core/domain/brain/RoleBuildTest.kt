@@ -35,7 +35,6 @@ class RoleBuildTest {
     }
 
     private val all = setOf(0, 1, 2, 3)
-    private fun texts(a: BuildAdvice) = (a.natureReasons + a.spReasons).map { it.text }
 
     @Test fun usageSpreadNeverFightsTheSetsAttacks() { // review I-1: Farigiraf's top spread is Calm (−Atk, 0 Atk SP)
         val a = usageBrain().buildFor(six(mon("farigiraf", "earthquake", "doubleedge", "highhorsepower", "psychicfangs", ability = "armortail")), 0, keep = all)
@@ -55,11 +54,18 @@ class RoleBuildTest {
         assertEquals(timid, built(row(adamant, timid), mon("gengar", "shadowball", "sludgebomb", "dazzlinggleam", "protect"))) // −SpA on a special set
     }
 
-    @Test fun aShortSetWithoutTrickRoomIsNoSetter() { // review I-2: Trick Room is on 97% of Farigiraf sets, not on this one
-        val short = usageBrain().buildFor(six(mon("farigiraf", "psychic", "hypervoice", ability = "armortail")), 0, keep = all)
-        assertTrue(texts(short).toString(), texts(short).none { "Trick Room" in it }); assertNotEquals(Stat.SPE, short.nature.minus)
-        val setter = brain().buildFor(six(mon("farigiraf", "trickroom", "psychic", ability = "armortail")), 0, keep = all)
-        assertEquals(Stat.SPE, setter.nature.minus); assertTrue(texts(setter).contains("Trick Room: no Speed SP"))
+    @Test fun aShortSetWithoutTrickRoomIsNoSetter() { // review I-2: Trick Room on 97% of sets, not on this one
+        // A row with no spreads, so no usage spread can hide the Trick Room reading.
+        val m = data.movesById
+        val row = SlotUsage(listOf(m.getValue("trickroom") to 0.97, m.getValue("helpinghand") to 0.60), emptyList(), emptyList(), emptyList(), emptyList(),
+            live = false, source = "Test", pairingGuessed = false)
+        val adv = BuildAdvisor(data, true, brain().threats, usageFor = { row })
+        fun built(vararg moves: String): Proposal { val slot = mon("farigiraf", *moves, ability = "armortail"); return adv.completeBuild(slot, moves.map(m::getValue), adv.needs(emptyList())) }
+        fun texts(p: Proposal) = (p.natureReasons + p.spReasons).map { it.text }
+        val short = built("psychic", "hypervoice")
+        assertTrue(texts(short).toString(), texts(short).none { "Trick Room" in it }); assertNotEquals(Stat.SPE, short.slot.nature.minus)
+        val setter = built("trickroom", "psychic")
+        assertEquals(Stat.SPE, setter.slot.nature.minus); assertTrue(texts(setter).contains("Trick Room: no Speed SP"))
     }
 
     @Test fun supportGetsBulkAndNoAttackSp() { // Amoonguss is not in the data: Sinistcha is the Rage Powder support
