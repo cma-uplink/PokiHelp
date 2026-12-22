@@ -135,11 +135,12 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     val t = MaterialTheme.pokiType
     val stacked = plan.style == UsageRowStyle.STACKED
     val density = LocalDensity.current
-    val bar = when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
+    // A rank-only row has no share to draw, so no bar: "#3" at the right says it all.
+    val bar = if (row.rankOnly) 0.dp else when (plan.style) { UsageRowStyle.FULL -> 8.dp; UsageRowStyle.COMPACT -> 4.dp; UsageRowStyle.STACKED -> 0.dp }
     // Two name lines and the bar set the height, so a wrapped name never makes its row taller than the others.
     val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
     val value: @Composable () -> Unit = {
-        PercentText(row.mon.usage)
+        if (row.rankOnly) Text(usageValueText(row.mon, rankOnly = true), style = t.numberDense) else PercentText(row.mon.usage)
         row.mover?.let { TrendWord(it.kind, it.delta) } // the arrow form is short enough for every style
     }
     Row(
@@ -147,7 +148,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
             .clearAndSetSemantics { contentDescription = if (showRank) row.spoken else row.spoken.substringAfter(", ") }.padding(vertical = ROW_AIR),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        if (showRank) Text(
+        if (showRank && !row.rankOnly) Text( // a rank-only row's number is already its rank
             "${row.mon.rank}", Modifier.widthIn(min = with(density) { RANK_WIDTH.toDp() }), style = t.numberDense,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End,
         )
@@ -157,7 +158,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
                 glueShortTail(breakAfterHyphen(row.name)), Modifier.realName(row.name), style = t.body, fontWeight = FontWeight.SemiBold,
                 maxLines = if (stacked) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
-            if (!stacked) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
+            if (!stacked && !row.rankOnly) ShareBar(if (scale > 0) row.mon.usage / scale else 0.0, Modifier.padding(top = ROW_AIR), width = 72.dp, height = bar)
             if (stacked) value()
         }
         if (plan.spark) Sparkline(row.mon.trend)

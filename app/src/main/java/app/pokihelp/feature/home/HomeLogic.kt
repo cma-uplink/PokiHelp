@@ -5,8 +5,12 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.core.data.pro.MatchRecord
@@ -15,7 +19,9 @@ import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.feature.calc.CalcInputs
 import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.meta.buildMetaState
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.shownTeams
+import app.pokihelp.feature.meta.usageRows
 import app.pokihelp.feature.pro.usageSourceText
 import app.pokihelp.feature.ranked.GoalProgress
 import app.pokihelp.feature.ranked.Season
@@ -118,21 +124,39 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
 /**
  * The month's biggest [movers] and the newest tournament's winner; either may be missing, never both. The source is the movers', or the winner's without any.
  * [moversTitle] says what the movers are (they are not the most used); [regulationNote] when their usage is from another regulation than the app's.
+ * [top]: with live ladder data, its top ranks instead of movers (it has no history to move), under its own source.
  */
 data class MetaNow(
     val movers: List<UsageRow>, val label: String, val source: String, val sourceUrl: String?, val winner: Pair<Tournament, TourTeam>?, val winnerLabel: String,
-    val moversTitle: String? = null, val regulationNote: String? = null,
-)
+    val moversTitle: String? = null, val regulationNote: String? = null, val top: List<UsageRow> = emptyList(),
+) {
+    /** The usage rows the card lists: the movers, or the live top ranks. */
+    val rows: List<UsageRow> get() = movers.ifEmpty { top }
+}
 
 const val MOVERS_TITLE = "Biggest movers since last month"
+const val LIVE_TOP_TITLE = "Top of the ladder"
 
-/** Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. */
-fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean): MetaNow? {
+/**
+ * Null when there is nothing to show. Tournament teams are Doubles only, so Singles shows the movers alone. [shown] is
+ * MetaRepository.shownUsage: live ladder data replaces the Smogon movers, so one card never mixes the two sources.
+ */
+fun metaNow(data: GameData, usage: UsageFile?, tournaments: TournamentFile?, doubles: Boolean, shown: ShownUsage? = null): MetaNow? {
+    // The newest tournament whose winning team this app's data can show and copy whole.
+    val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
+    val live = shown?.takeIf { it.live }
+    val liveFormat = live?.format
+    if (live != null && liveFormat != null) {
+        val top = usageRows(liveFormat, data).take(MAX_HOME_MOVERS)
+        if (top.isNotEmpty()) return MetaNow(
+            emptyList(), BATTLE_DATA_NAME, sourceLabel(live = true, updated = dateText(live.updated.orEmpty())), BATTLE_DATA_SITE, winner,
+            tournaments?.label.orEmpty(), LIVE_TOP_TITLE, top = top,
+        )
+        return winner?.let { MetaNow(emptyList(), tournaments.label, tournaments.source, tournaments.sourceUrl, it, tournaments.label) }
+    }
     val s = buildMetaState(data, usage, null, doubles)
     val moved = (s.movers.rising + s.movers.falling).sortedByDescending { abs(it.mover!!.delta) }
     val movers = (moved + s.movers.new).take(MAX_HOME_MOVERS)
-    // The newest tournament whose winning team this app's data can show and copy whole.
-    val winner = tournaments?.takeIf { doubles }?.tournaments?.firstNotNullOfOrNull { t -> shownTeams(t, data).firstOrNull { it.placing == 1 }?.let { t to it } }
     if (movers.isEmpty() && winner == null) return null
     val format = s.format.takeIf { movers.isNotEmpty() } // with no movers the source is the tournament's
     return if (format != null) MetaNow(movers, usage!!.label, usageSourceText(usage.label, format), usage.sourceUrl, winner, tournaments?.label.orEmpty(), MOVERS_TITLE, s.regulationNote)

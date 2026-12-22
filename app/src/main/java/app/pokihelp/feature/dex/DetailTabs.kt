@@ -9,6 +9,7 @@ import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.TrendChart
 import androidx.compose.foundation.layout.height
 import app.pokihelp.feature.meta.LADDER_NOTE
+import app.pokihelp.feature.meta.RANK_ONLY_NOTE
 import app.pokihelp.feature.meta.ShareLineRow
 import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.trendPoints
@@ -176,6 +177,8 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
                 if (e == null) {
                     Text("No usage data yet", style = MaterialTheme.typography.titleMedium)
                     Text("$name isn't in the ${usage.formatName} numbers. It may be new in this regulation or rarely used.", style = MaterialTheme.typography.bodyMedium)
+                } else if (usage.rankOnly) { // live ladder data: a rank, never a made-up 0%
+                    Text("#${e.rank} on the ${usage.formatName} ladder", style = MaterialTheme.typography.titleMedium)
                 } else {
                     Text("Used on ${percentText(e.usage)} of ${usage.formatName} teams", style = MaterialTheme.typography.titleMedium)
                     Text(usageSummary(e), style = MaterialTheme.typography.bodyMedium)
@@ -184,7 +187,11 @@ internal fun UsageTab(usage: UsageView?, name: String, loading: Boolean = false)
             }
         }
         SourceLine(usage.label, usage.source, usage.url)
-        HonestyNote(listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.").joinToString(" "))
+        // The live source line already says its day.
+        HonestyNote(
+            (if (usage.rankOnly) listOfNotNull(RANK_ONLY_NOTE, usage.regulationNote)
+            else listOfNotNull(LADDER_NOTE, usage.regulationNote, "Updated ${dateText(usage.updated)}.")).joinToString(" "),
+        )
         if (e == null) return@Column
         SegmentedControl(listOf("Ladder", "Tournament"), source, { source = it }, Modifier.fillMaxWidth())
         if (source == 1) {

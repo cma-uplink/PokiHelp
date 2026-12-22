@@ -8,6 +8,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.TourTeam
@@ -16,6 +17,7 @@ import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.UsageMon
 import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.ordinal
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.domain.displayName
@@ -27,15 +29,21 @@ import app.pokihelp.feature.teams.FOLDER_NAME_MAX_CHARS
 import app.pokihelp.feature.teams.NOTE_MAX_CHARS
 import app.pokihelp.feature.teams.TEAM_NAME_MAX_CHARS
 
-/** One usage entry that resolves in the game data. [mover]: its Movers row when it has one (rising, falling or new). */
-data class UsageRow(val mon: UsageMon, val species: Species, val name: String, val mover: MoverRow?) {
+/**
+ * One usage entry that resolves in the game data. [mover]: its Movers row when it has one (rising, falling or new).
+ * [rankOnly]: the source gives ranks but no shares (live ladder data), so the row shows "#3" and never a made-up 0%.
+ */
+data class UsageRow(val mon: UsageMon, val species: Species, val name: String, val mover: MoverRow?, val rankOnly: Boolean = false) {
     val id: String get() = species.id
-    /** What TalkBack hears for the whole row: "Rank 1, Sneasler, 41.4 percent, up 5.8 points". */
+    /** What TalkBack hears for the whole row: "Rank 1, Sneasler, 41.4 percent, up 5.8 points"; rank-only rows stop after the name. */
     val spoken: String get() = listOfNotNull(
-        "Rank ${mon.rank}", name, percentText(mon.usage).removeSuffix("%").replace("<", "under ") + " percent",
+        "Rank ${mon.rank}", name, if (rankOnly) null else percentText(mon.usage).removeSuffix("%").replace("<", "under ") + " percent",
         mover?.let { trendSpoken(it.kind, it.delta) },
     ).joinToString(", ")
 }
+
+/** A row's number: its share ("12.3%"), or its rank ("#3") when the source has no shares. */
+fun usageValueText(m: UsageMon, rankOnly: Boolean): String = if (rankOnly) "#${m.rank}" else percentText(m.usage)
 
 /** [m]'s trend word with the Movers thresholds but not the Movers top-10 cap, so a small riser still says "Up 0.7". */
 fun trendOf(format: UsageFormat, m: UsageMon): MoverRow? = movers(format.copy(pokemon = listOf(m))).firstOrNull()
@@ -44,7 +52,7 @@ fun trendOf(format: UsageFormat, m: UsageMon): MoverRow? = movers(format.copy(po
 fun usageRows(format: UsageFormat, data: GameData): List<UsageRow> =
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).mapNotNull { m ->
         val sp = data.speciesById[m.id] ?: return@mapNotNull null
-        UsageRow(m, sp, displayName(sp), trendOf(format, m))
+        UsageRow(m, sp, displayName(sp), trendOf(format, m), format.rankOnly)
     }
 
 /** The trend from the first month a Pokémon was used; a later missing month (under the cutoff) counts as 0. Null under two months. */
@@ -90,6 +98,9 @@ fun shortSourceText(label: String, f: UsageFormat): String = "$label · ${f.regu
 
 /** [shortSourceText], then without the regulation for a narrow line (the details still say it). */
 fun usageSourceShorts(label: String, f: UsageFormat): List<String> = listOf(shortSourceText(label, f), "$label · ${monthText(f.month)}")
+
+/** Live ladder data's header: the full credit first, then the source's name and day for a narrow line; [updated] "2026-12-22". */
+fun liveSourceShorts(updated: String): List<String> = listOf(sourceLabel(live = true, updated = dateText(updated)), "$BATTLE_DATA_NAME · ${dateText(updated)}")
 
 /** What a usage row shows; every row of a list uses the same one, so the columns line up and the rows are one height. */
 enum class UsageRowStyle {

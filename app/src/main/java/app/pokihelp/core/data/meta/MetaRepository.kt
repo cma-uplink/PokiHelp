@@ -129,7 +129,12 @@ class MetaRepository(
 
     private val liveRankings = mapOf(true to MutableStateFlow<LiveRankings?>(null), false to MutableStateFlow<LiveRankings?>(null))
 
-    /** Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and [ShownUsage.updated]. */
+    /**
+     * Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and
+     * [ShownUsage.updated]. Only for showing: the Meta usage list, Home's Meta now and the Pokémon page's Usage tab. Maths
+     * stays on the Smogon file ([usage] / [usageFor]): Calc, Drills, TeamSheet, set inference, MetaSpeed weighting,
+     * itemUsers and the threat lists need usage shares and full sets, which live data lacks.
+     */
     fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, l ->
         if (l != null) ShownUsage(l.format, live = true, updated = l.updated) else ShownUsage(if (doubles) f?.doubles else f?.singles, live = false, updated = null)
     }
@@ -153,7 +158,7 @@ class MetaRepository(
         }
     }
 
-    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). No caller yet: screens wire it later. */
+    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). The Pokémon page's Usage tab asks. */
     suspend fun liveDetails(doubles: Boolean, ids: Collection<String>) {
         val source = live ?: return
         val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it) } }.awaitAll() } }

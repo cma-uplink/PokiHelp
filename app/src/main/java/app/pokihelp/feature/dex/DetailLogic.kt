@@ -4,14 +4,21 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.MoverRow
 import app.pokihelp.core.data.meta.RegulationFile
 import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.data.meta.UsageFormat
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.usageRegulationNote
+import app.pokihelp.feature.meta.dateText
 import app.pokihelp.feature.meta.trendOf
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.feature.pro.usageSourceText
@@ -35,8 +42,14 @@ val MOVE_CATEGORIES = listOf("Physical", "Special", "Status")
 /** [value] is the stat now; [zeroSp] is the same stat at 0 SP and neutral nature (the bar's base fill). */
 data class StatRow(val stat: Stat, val value: Int, val zeroSp: Int, val base: Int)
 data class AbilityRow(val id: String, val name: String, val desc: String, val slot: AbilitySlot)
-/** What the Usage tab needs from the meta files, live: the app's format and both files. */
-data class DetailMeta(val doubles: Boolean = true, val usage: UsageFile? = null, val tournaments: TournamentFile? = null, val regulations: RegulationFile? = null)
+/**
+ * What the Usage tab needs from the meta files, live: the app's format and both files. [shown] is MetaRepository.shownUsage
+ * for that format; the Smogon [usage] stays for its sets while live ones load or when they fail.
+ */
+data class DetailMeta(
+    val doubles: Boolean = true, val usage: UsageFile? = null, val tournaments: TournamentFile? = null, val regulations: RegulationFile? = null,
+    val shown: ShownUsage? = null,
+)
 
 /** One option and its share; [spriteId]/[type] for teammates. */
 data class ShareLine(val id: String, val label: String, val p: Double, val spriteId: String? = null, val type: String? = null)
@@ -52,10 +65,13 @@ data class UsageEntry(
     val teammates: List<ShareLine>, val otherItems: Double, val otherSpreads: Double,
 )
 
-/** The Usage tab: where the numbers come from, and this Pokémon's [entry] (null: no numbers for it in this format). */
+/**
+ * The Usage tab: where the numbers come from, and this Pokémon's [entry] (null: no numbers for it in this format).
+ * [rankOnly]: live ladder data, with a rank and set shares but no usage share, trend or history.
+ */
 data class UsageView(
     val formatName: String, val label: String, val source: String, val url: String, val updated: String, val regulationNote: String?,
-    val entry: UsageEntry?, val tour: TourPresence?,
+    val entry: UsageEntry?, val tour: TourPresence?, val rankOnly: Boolean = false,
 )
 
 /**
@@ -223,24 +239,50 @@ fun tourPresence(file: TournamentFile?, species: Species): TourPresence? {
     return TourPresence(hits.size, all.size, hits.map { it.first.id }.distinct().size, best)
 }
 
-/** The Usage tab from the real meta files for the app's format; null when the usage file has no numbers for that format. */
-fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
-    val file = meta.usage ?: return null
-    val f = (if (meta.doubles) file.doubles else file.singles) ?: return null
-    val mon = f.pokemon.firstOrNull { it.id == species.id }
+/** [m]'s numbers in [f]; fields the source lacks (live data has no trend, spreads or teammates) come out empty. */
+private fun usageEntry(f: UsageFormat, m: UsageMon, meta: DetailMeta, data: GameData): UsageEntry {
     fun named(list: List<Share>, name: (String) -> String?) = list.mapNotNull { s -> name(s.id)?.let { ShareLine(s.id, it, s.p) } }
-    val entry = mon?.let { m ->
-        UsageEntry(
-            rank = m.rank, usage = m.usage, prevUsage = m.prevUsage, mover = trendOf(f, m),
-            lead = m.lead, trend = m.trend, months = f.months, regChanges = f.regChanges,
-            items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name ?: meta.regulations?.recordedName(id)?.let { "$it (removed)" } },
-            abilities = named(m.abilities) { data.abilitiesById[it]?.name },
-            moves = named(m.moves) { data.movesById[it]?.name },
-            spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p) },
-            teammates = m.teammates.mapNotNull { s -> data.speciesById[s.id]?.let { ShareLine(s.id, displayName(it), s.p, it.spriteId, it.types.first()) } },
-            otherItems = m.otherItems, otherSpreads = m.otherSpreads,
+    return UsageEntry(
+        rank = m.rank, usage = m.usage, prevUsage = m.prevUsage, mover = trendOf(f, m),
+        lead = m.lead, trend = m.trend, months = f.months, regChanges = f.regChanges,
+        items = named(m.items) { id -> if (id.isEmpty()) "No item" else data.itemsById[id]?.name ?: meta.regulations?.recordedName(id)?.let { "$it (removed)" } },
+        abilities = named(m.abilities) { data.abilitiesById[it]?.name },
+        moves = named(m.moves) { data.movesById[it]?.name },
+        spreads = m.spreads.map { ShareLine(it.spread, spreadText(it.spread), it.p) },
+        teammates = m.teammates.mapNotNull { s -> data.speciesById[s.id]?.let { ShareLine(s.id, displayName(it), s.p, it.spriteId, it.types.first()) } },
+        otherItems = m.otherItems, otherSpreads = m.otherSpreads,
+    )
+}
+
+private fun UsageMon.hasSets() = moves.isNotEmpty() || items.isNotEmpty() || abilities.isNotEmpty()
+
+/** [species]' live entry, with or without its sets; null when live ranks aren't shown or don't list it (a Mega: live data has none). */
+private fun liveRanked(meta: DetailMeta, species: Species): Pair<ShownUsage, UsageMon>? {
+    val shown = meta.shown?.takeIf { it.live } ?: return null
+    return shown.format?.pokemon?.firstOrNull { it.id == species.id }?.let { shown to it }
+}
+
+/** The id to ask live sets for: on the Usage tab, while live ranks are shown and list this species without its sets. */
+fun liveSetsWanted(meta: DetailMeta, species: Species, tab: DetailTab): String? =
+    if (tab != DetailTab.USAGE) null else liveRanked(meta, species)?.second?.takeIf { !it.hasSets() }?.id
+
+/**
+ * The Usage tab for the app's format: live ladder data once this Pokémon's live sets are in, else the Smogon file, under its
+ * own label (also while live sets load or after they failed). Null when the usage file has no numbers for that format.
+ */
+fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
+    liveRanked(meta, species)?.takeIf { it.second.hasSets() }?.let { (shown, m) ->
+        val f = shown.format!!
+        return UsageView(
+            formatName = if (meta.doubles) "Doubles" else "Singles", label = BATTLE_DATA_NAME,
+            source = sourceLabel(live = true, updated = dateText(shown.updated.orEmpty())), url = BATTLE_DATA_SITE,
+            updated = shown.updated.orEmpty(), regulationNote = usageRegulationNote(f.regulation, data.regulation),
+            entry = usageEntry(f, m, meta, data), tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null, rankOnly = f.rankOnly,
         )
     }
+    val file = meta.usage ?: return null
+    val f = (if (meta.doubles) file.doubles else file.singles) ?: return null
+    val entry = f.pokemon.firstOrNull { it.id == species.id }?.let { usageEntry(f, it, meta, data) }
     return UsageView(
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
         updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),

@@ -453,20 +453,22 @@ fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () ->
     text, Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen), icon,
 ) { PixelIcon(PixelIcons.chevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
-/** The month's three biggest movers, then the newest tournament's winning team with a copy button. */
+/** The month's three biggest movers (or, with live ladder data, its top three), then the newest tournament's winning team with a copy button. */
 @Composable
 fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
   PixelCard {
+    val rows = meta.rows
     // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
-    meta.moversTitle?.takeIf { meta.movers.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
-    meta.regulationNote?.takeIf { meta.movers.isNotEmpty() }?.let { HonestyNote(it) }
-    if (meta.movers.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+    meta.moversTitle?.takeIf { rows.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
+    meta.regulationNote?.takeIf { rows.isNotEmpty() }?.let { HonestyNote(it) }
+    if (rows.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
         val style = usageRowStyle(maxWidth.value, LocalDensity.current.fontScale)
-        val top = meta.movers.maxOf { it.mon.usage }
-        Column { meta.movers.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = false) } }
+        val top = rows.maxOf { it.mon.usage }
+        // Movers go by the change, so their usage rank is left out; the live top three go by rank and keep it.
+        Column { rows.forEach { r -> UsageRowItem(r, top, UsageRowPlan(style), { onOpenPokemon(r.id) }, showRank = meta.movers.isEmpty()) } }
     }
     meta.winner?.let { (t, team) ->
-        if (meta.movers.isNotEmpty()) DashedDivider()
+        if (rows.isNotEmpty()) DashedDivider()
         Text(
             t.name, Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open tournament") { onOpenTournament(t.id) }.realName(t.name),
             style = MaterialTheme.pokiType.cardTitle,

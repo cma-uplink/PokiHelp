@@ -74,8 +74,12 @@ import androidx.compose.ui.text.style.TextAlign
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.BattleFormat
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import app.pokihelp.core.designsystem.LocalPokiTypeColors
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelFilterChip
@@ -101,6 +105,7 @@ import app.pokihelp.feature.collection.COLLECTION_READY
 import app.pokihelp.feature.collection.OwnedToggleButton
 
 /** Builds the view model for [speciesId]. An unknown id (for example after a data update) shows a not-found state. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun DetailScreen(
     data: GameData,
@@ -123,13 +128,16 @@ fun DetailScreen(
         key = "detail-$speciesId-${data.dataVersion}",
         factory = viewModelFactory {
             initializer {
-                // The Usage tab follows the top bar's format and the newest meta files.
-                val meta = combine(container.preferences.format.catch { emit(BattleFormat.DOUBLES) }, container.meta.usage, container.meta.tournaments, container.meta.regulations) { f, u, t, r ->
-                    DetailMeta(f == BattleFormat.DOUBLES, u, t, r)
+                // The Usage tab follows the top bar's format, live ladder data when usable, and the newest meta files.
+                val doubles = container.preferences.format.catch { emit(BattleFormat.DOUBLES) }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
+                val meta = doubles.flatMapLatest { d ->
+                    // The Smogon file stays for its sets while live ones load or after they fail.
+                    combine(container.meta.shownUsage(d), container.meta.usage, container.meta.tournaments, container.meta.regulations) { s, u, t, r -> DetailMeta(d, u, t, r, s) }
                 }
                 DetailViewModel(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
                     container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
+                    liveDetails = container.meta::liveDetails,
                 )
             }
         },

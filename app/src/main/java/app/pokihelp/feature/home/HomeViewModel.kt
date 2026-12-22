@@ -9,6 +9,7 @@ import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.TeamsState
+import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -108,6 +110,8 @@ class HomeSources(
     val matches: Flow<MatchLogState> = flowOf(MatchLogState(emptyList())),
     val seasons: Flow<SeasonsState> = flowOf(SeasonsState(emptyList())),
     val save: suspend ((List<Team>) -> List<Team>) -> Boolean,
+    /** MetaRepository.shownUsage, for Meta now; [usage] stays the Smogon file for the glances' threat sets. */
+    val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
 )
 
 /** Glances start this long after their inputs settle: the first frames come first, and a burst of store reads is one run. */
@@ -164,7 +168,9 @@ class HomeViewModel(
         }
     }.catch { }
 
-    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, doubles) { u, t, d -> metaNow(data, u, t, d) }.catch { emit(null) }
+    // The live data paired with its format, so a toggle never shows the other format's ranks for a frame.
+    private val shown = doubles.flatMapLatest { d -> from.shown(d).catch { emit(null) }.map { d to it } }
+    private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, (d, sh) -> metaNow(data, u, t, d, sh) }.catch { emit(null) }
 
     /** The phone's day and time zone, read again on each [onResume]. */
     private val clock = MutableStateFlow(today() to zone())

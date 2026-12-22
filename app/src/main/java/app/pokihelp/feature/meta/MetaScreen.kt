@@ -50,6 +50,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Tournament
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.designsystem.Dense
@@ -82,6 +84,7 @@ const val META_READY = true
 
 val META_TABS = listOf("Usage", "Movers", "Teams", "Watchlist")
 const val LADDER_NOTE = "From Pokémon Showdown ladder battles, not in-game ranked."
+const val RANK_ONLY_NOTE = "This source ranks Pokémon by how often they are used, without percentages."
 const val DOUBLES_ONLY = "Tournament teams are Doubles only."
 const val SINGLES_TEAMS_BODY = "The tournaments listed here are all Doubles, so there are no Singles teams to show."
 const val LOAD_TITLE = "Meta data couldn't load"
@@ -104,6 +107,7 @@ fun MetaScreen(
                     data, container.meta.usage, container.meta.tournaments, container.preferences.format, container.teams.teams,
                     container.teamSaver.pending, container.brainHub.brains(data), container.meta::checkForUpdate, container.teams::update,
                     container.teamEdits::apply, store::seen, store::markSeen, { UUID.randomUUID().toString() },
+                    shown = container.meta::shownUsage, // the Usage tab; the file above stays for Movers and the Watchlist's duels
                 )
             }
         },
@@ -142,7 +146,7 @@ fun MetaScreen(
                     tab == 2 -> TeamsTab(s, data, lists[2], checking, vm::onCheck, writing, vm::onCopy, onOpenTournament) {
                         scope.launch { container.preferences.setFormat(BattleFormat.DOUBLES) }
                     }
-                    s.format == null -> LoadProblem(lists[tab], checking, vm::onCheck)
+                    s.format == null && (tab != 0 || s.live == null) -> LoadProblem(lists[tab], checking, vm::onCheck)
                     tab == 0 -> UsageTab(s, lists[0], listRows, checking, vm::onCheck, openUsage)
                     tab == 1 -> MoversTab(s, lists[1], cardRows, checking, vm::onCheck, openUsage)
                     else -> WatchlistTab(vm, s, data, lists[3], checking, writing, openUsage, onOpenTeam, onOpenCounters)
@@ -174,6 +178,16 @@ internal fun UsageHeader(s: MetaState, checking: Boolean, onCheck: () -> Unit) {
     )
 }
 
+/** The Usage tab's header over live ladder ranks: the credit their API rules ask for, the day, and their site. */
+@Composable
+private fun LiveHeader(live: LiveUsage, checking: Boolean, onCheck: () -> Unit) {
+    val shorts = liveSourceShorts(live.updated)
+    MetaHeader(
+        BATTLE_DATA_NAME, shorts, shorts.first(), BATTLE_DATA_SITE, null, // the credit already says the day
+        listOf(RANK_ONLY_NOTE), checking, onCheck, Capped,
+    )
+}
+
 @Composable
 private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> Unit) = MetaList(list) {
     item {
@@ -186,12 +200,13 @@ private fun LoadProblem(list: LazyListState, checking: Boolean, onCheck: () -> U
 @Composable
 private fun UsageTab(s: MetaState, list: LazyListState, rowPlan: UsageRowPlan, checking: Boolean, onCheck: () -> Unit, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(s.rows, query) { filterRows(s.rows, query) }
-    val top = s.rows.firstOrNull()?.mon?.usage ?: 0.0
+    val rows = s.live?.rows ?: s.rows
+    val shown = remember(rows, query) { filterRows(rows, query) }
+    val top = rows.firstOrNull()?.mon?.usage ?: 0.0
     MetaList(list, gap = 0.dp) { // the rows touch, with a divider between them
-        item(key = "header") { UsageHeader(s, checking, onCheck) }
+        item(key = "header") { s.live?.let { LiveHeader(it, checking, onCheck) } ?: UsageHeader(s, checking, onCheck) }
         item(key = "search") {
-            PixelSearchBar(query, { query = it }, "Search ${s.rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
+            PixelSearchBar(query, { query = it }, "Search ${rows.size} Pokémon", Capped.padding(top = Rhythm.block, bottom = Rhythm.header), onClear = { query = "" })
         }
         if (shown.isEmpty()) item(key = "none") { Body("No Pokémon match \"${query.trim()}\".", Capped) }
         itemsIndexed(shown, key = { _, r -> r.id }) { i, r ->

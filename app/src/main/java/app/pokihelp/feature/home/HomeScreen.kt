@@ -130,6 +130,7 @@ fun HomeScreen(
                         container.preferences.lastCalc, TrackerStore(appContext.trackerDataStore).session, container.preferences.format,
                         container.brainHub.brains(data), { doubles -> container.meta.threatIds(doubles, data, container.samples) },
                         container.meta.usage, container.meta.tournaments, container.matches.state, container.seasons.state, container.teams::update,
+                        shown = container.meta::shownUsage,
                     ),
                 )
             }
