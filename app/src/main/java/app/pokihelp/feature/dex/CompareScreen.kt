@@ -74,7 +74,6 @@ import app.pokihelp.core.designsystem.components.PixelNumber
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.StatBar
-import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.TypeChip
 import app.pokihelp.core.designsystem.isRoomyWindow
 import app.pokihelp.core.designsystem.components.chipSymbolWidth
@@ -262,12 +261,12 @@ private fun StatsCard(a: Species, aName: String, b: Species, bName: String) {
                     Mark(d.winner == CompareSide.A)
                     Num(d.a, numW, d.winner == CompareSide.A, TextAlign.End)
                     Spacer(Modifier.width(Spacing.sm))
-                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max, color = MaterialTheme.scales.statBand(d.a / (if (d.stat == null) 6 else 1))) // grows left
+                    StatBar(d.a, d.a, Modifier.weight(1f).graphicsLayer { scaleX = -1f }, max = max) // grows left
                     Text(
                         d.stat?.short ?: "Total", Modifier.width(labelW), style = MaterialTheme.pokiType.label, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     )
-                    StatBar(d.b, d.b, Modifier.weight(1f), max = max, color = MaterialTheme.scales.statBand(d.b / (if (d.stat == null) 6 else 1)))
+                    StatBar(d.b, d.b, Modifier.weight(1f), max = max)
                     Spacer(Modifier.width(Spacing.sm))
                     Num(d.b, numW, d.winner == CompareSide.B, TextAlign.Start)
                     Mark(d.winner == CompareSide.B)

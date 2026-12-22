@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.PokiMotion
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.math.round
@@ -34,7 +35,7 @@ internal fun progressChunkStart(frame: Int, blocks: Int, chunk: Int = 3): Int = 
 @Composable
 fun PixelProgressBar(
     progress: Float?, modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    color: Color = MaterialTheme.pokiColors.value, trackColor: Color = MaterialTheme.pokiColors.track,
 ) {
     val outline = MaterialTheme.colorScheme.outline
     val reduced = rememberReducedMotion()
@@ -46,7 +47,7 @@ fun PixelProgressBar(
         },
     ) {
         val p = progress ?: 0f
-        drawBlockBar(p, p, color, color, trackColor, outline)
+        drawValueBar(p, p, color, color, trackColor, outline)
         if (progress == null) {
             val b = round(PixelLines.outline.toPx()).coerceAtLeast(1f)
             val block = round(6.dp.toPx())

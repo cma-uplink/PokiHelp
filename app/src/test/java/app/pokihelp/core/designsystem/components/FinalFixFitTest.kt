@@ -4,14 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FinalFixFitTest {
-    // Whole blocks: 6px blocks with 2px gaps on a 78px track (10 fit).
-    @Test fun noFillNoBlocks() = assertEquals(0, wholeBlocks(0f, 78f, 6f, 2f))
-    @Test fun anyFillShowsOneBlock() = assertEquals(1, wholeBlocks(0.5f, 78f, 6f, 2f))
-    @Test fun blockShowsWhenHalfCovered() {
-        assertEquals(1, wholeBlocks(10.9f, 78f, 6f, 2f)) // second block starts at 8, half is 11
-        assertEquals(2, wholeBlocks(11f, 78f, 6f, 2f))
-    }
-    @Test fun fullTrackIsEveryBlock() = assertEquals(10, wholeBlocks(78f, 78f, 6f, 2f))
+    // The value bar fills whole pixels of the track.
+    @Test fun noFillNoBar() = assertEquals(0f, valueBarFill(0f, 78f), 0f)
+    @Test fun anyFillShowsAPixel() = assertEquals(1f, valueBarFill(0.001f, 78f), 0f)
+    @Test fun fillIsWholePixels() = assertEquals(39f, valueBarFill(0.5f, 78f), 0f)
+    @Test fun fillNeverPassesTheTrack() = assertEquals(78f, valueBarFill(1.4f, 78f), 0f)
 
     // Segmented labels step down before stacking.
     @Test fun biggestStyleThatFitsSideBySide() =

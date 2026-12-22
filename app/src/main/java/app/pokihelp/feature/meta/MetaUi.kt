@@ -78,10 +78,11 @@ import app.pokihelp.core.designsystem.components.PixelCard
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
-import app.pokihelp.core.designsystem.components.drawBlockBar
+import app.pokihelp.core.designsystem.components.drawValueBar
 import app.pokihelp.core.designsystem.components.realName
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.feature.pro.HonestyNote
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.feature.pro.PercentText
 import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.TrendWord
@@ -91,9 +92,11 @@ import kotlin.math.round
 @Composable
 fun ShareBar(fraction: Double, modifier: Modifier = Modifier, width: Dp = 56.dp, height: Dp = 8.dp) {
     val c = MaterialTheme.colorScheme
+    val v = MaterialTheme.pokiColors.value
+    val t = MaterialTheme.pokiColors.track
     Canvas(modifier.width(width).height(height)) {
         val f = fraction.toFloat().coerceIn(0f, 1f)
-        drawBlockBar(f, f, c.primary, c.primary, c.surfaceContainerHighest, c.outline)
+        drawValueBar(f, f, v, v, t, c.outline)
     }
 }
 

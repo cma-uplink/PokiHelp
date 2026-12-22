@@ -74,7 +74,6 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SpSlider
 import app.pokihelp.core.designsystem.components.StatBar
-import app.pokihelp.core.designsystem.scales
 import app.pokihelp.core.designsystem.components.UsageBar
 import app.pokihelp.core.designsystem.components.WeaknessGroup
 import app.pokihelp.core.designsystem.components.formatPercent
@@ -152,7 +151,7 @@ private fun StatLine(row: StatRow) {
             "${row.value}", Modifier.widthIn(min = 36.dp), style = MaterialTheme.pokiType.numberDense, fontWeight = FontWeight.Medium,
             color = if (raised) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
         )
-        StatBar(row.zeroSp, row.value, Modifier.weight(1f), color = MaterialTheme.scales.statBand(row.base))
+        StatBar(row.zeroSp, row.value, Modifier.weight(1f))
         Text("${row.base}", Modifier.widthIn(min = 32.dp), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End)
     }
 }
