@@ -141,13 +141,13 @@ fun RecentSearches(recents: List<String>, onPick: (String) -> Unit, onClearAll: 
     }
 }
 
-/** The Dex's "?" sheet: how the chip bar and the typed filters work. */
+/** The Dex's "?" sheet: how Sort, Filters and the typed filters work. */
 val DEX_HELP = HelpTopic(
     "Dex filters",
     listOf(
-        "Type, Stat, Move and Ability each open a small picker. Owned keeps only the Pokémon you marked, Favourites the ones you starred.",
-        "Every filter you add shows as a chip under the search box. Tap a chip to remove it.",
-        "You can also type filters straight into the search box.",
+        "Sort changes the order: number, name, base stat total or Speed.",
+        "Filters adds a type, a stat, a move or an ability, or shows only your Pokémon or favourites. What is on shows as chips under the search box; tap a chip to remove it.",
+        "You can type filters too, like spe>100 or move:trick room.",
     ),
     "Speed at least 100, then Ability Intimidate: fast Pokémon that can have Intimidate. Typed: spe>=100 ability:intimidate",
 )

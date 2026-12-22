@@ -117,10 +117,7 @@ internal fun MoveSheetContent(
             }
         }
         items(learners, key = { it.id }) { s ->
-            Column {
-                PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = onOpen?.let { open -> { open(s.id) } }, shiny = s.id in shinyIds)
-                PixelDivider()
-            }
+            DexPokemonRow(s, valueText = null, valueLabel = null, owned = false, onClick = onOpen?.let { open -> { open(s.id) } }, shiny = s.id in shinyIds)
         }
     }
 }

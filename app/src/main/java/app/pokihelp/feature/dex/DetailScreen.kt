@@ -198,7 +198,6 @@ fun DetailContent(
     val dir = LocalLayoutDirection.current
     val insets = detailSideInsets()
     val rowWidth = minOf(maxWidth - with(density) { (insets.getLeft(density, dir) + insets.getRight(density, dir)).toDp() }, MaxContentWidth)
-    val moveCols = if (state.inputs.tab == DetailTab.MOVES) rememberMoveCols(rowWidth, moveLongWords(state)) else null
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         item { Hero(state, actions, onBack, onOpenInCalc, onCompare, onMessage) { viewer = true } }
         item { SideInsets { DetailTabRow(state.inputs.tab, actions::onTab) } }
@@ -206,7 +205,7 @@ fun DetailContent(
             DetailTab.STATS -> item { SideInsets { StatsTab(state, actions) { id -> onOpenAbility?.invoke(id) ?: run { abilitySheet = id } } } }
             DetailTab.USAGE -> item { SideInsets { UsageTab(state.usage, state.name, state.usageLoading) } }
             DetailTab.MATCHUPS -> item { SideInsets { MatchupsTab(state.matchups, state.name, onOpenCounters) } }
-            DetailTab.MOVES -> movesTab(state, actions, moveCols!!) { moveSheet = it }
+            DetailTab.MOVES -> movesTab(state, actions) { moveSheet = it }
         }
         item { Spacer(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).height(24.dp)) }
     }
