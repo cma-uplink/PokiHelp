@@ -14,6 +14,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.offset
+import app.pokihelp.core.designsystem.rememberPixelPressed
+import app.pokihelp.core.designsystem.slabInsets
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -165,11 +170,20 @@ fun PixelIconButton(
     boxed: Boolean = true,
 ) {
     if (!boxed) { // the design's "Icon, bar": no tile, the glyph centred in the 48dp target
+        val bar = MaterialTheme.colorScheme
+        val interaction = remember { MutableInteractionSource() }
+        val down = pressed || rememberPixelPressed(interaction)
+        // Selected: the gold fill and 2dp ink edge of the boxed tile. Pressed: the glyph drops by the slab edge, as boxed content does.
         Box(
-            modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .semantics { this.contentDescription = contentDescription },
+            modifier.size(48.dp).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { this.contentDescription = contentDescription; this.selected = selected }
+                .then(if (selected) Modifier.background(bar.primaryContainer, PixelShapes.c4) else Modifier),
             contentAlignment = Alignment.Center,
-        ) { PixelIcon(icon, null, size = Dense.glyphButton, tint = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant) }
+        ) {
+            if (selected) SelectedEdge(PixelShapes.c4)
+            val ink = if (!enabled) bar.onSurfaceVariant else if (selected) bar.onPrimaryContainer else LocalContentColor.current
+            Box(Modifier.offset(y = slabInsets(raised = true, pressed = down && enabled).shift)) { PixelIcon(icon, null, size = Dense.glyphButton, tint = ink) }
+        }
         return
     }
     val c = MaterialTheme.colorScheme
