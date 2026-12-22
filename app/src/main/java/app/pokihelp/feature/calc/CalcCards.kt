@@ -145,7 +145,7 @@ internal fun SwapButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifie
     }
 }
 
-/** Title with the switch (and its ON/OFF word) at the end; the description runs full width underneath, never beside the word. */
+/** Title with the switch at the end; the description runs full width underneath, never beside the switch. */
 @Composable
 internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) {
     val fire = rememberFeedback()

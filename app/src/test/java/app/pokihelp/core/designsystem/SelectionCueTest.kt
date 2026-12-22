@@ -15,7 +15,7 @@ class SelectionCueTest {
     }
 
     @Test fun selectedSegmentHasATwoDpEdge() {
-        assertTrue(".background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedBorderColor(), shape = PixelShapes.c2)" in read("core/designsystem/components/SegmentedControl.kt"))
+        assertTrue(".background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = PixelShapes.c2)" in read("core/designsystem/components/SegmentedControl.kt"))
     }
 
     /** 24dp track - 2 x (1dp outline + 3dp gap) = the 16dp knob of spec §4. */

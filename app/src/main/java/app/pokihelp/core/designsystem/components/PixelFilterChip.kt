@@ -26,8 +26,8 @@ import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.designsystem.pokiType
 
 /**
- * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a check icon, a 2dp ink (light) or gold (dark) edge and
- * the night glow. [leading] (an icon, decorative) sits before the label, after the check.
+ * 28dp (or taller when the label wraps) c2 chip inside a 48dp target, 2dp slab depth (Low); selected = gold with a 2dp ink edge and
+ * the night glow. [leading] (an icon, decorative) sits before the label.
  */
 @Composable
 fun PixelFilterChip(
@@ -46,7 +46,6 @@ fun PixelFilterChip(
         if (selected) SelectedEdge(PixelShapes.c2)
         // Long labels wrap at spaces and the tile grows (never an ellipsis).
         Row(Modifier.align(Alignment.Center).padding(horizontal = narrowPad(10.dp, 8.dp), vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (selected) PixelIcon(PixelIcons.check, null)
             leading?.invoke()
             PixelText(label, style = MaterialTheme.pokiType.label.forLabel(label), maxLines = Int.MAX_VALUE)
         }

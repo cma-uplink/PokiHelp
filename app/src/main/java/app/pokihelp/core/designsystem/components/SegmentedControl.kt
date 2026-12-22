@@ -43,12 +43,11 @@ import app.pokihelp.core.designsystem.selectFeedback
 
 private val TRACK_BORDER = PixelLines.outline
 private val TRACK_PADDING = 2.dp
-private val CHECK_GAP = 4.dp // spacedBy gap between check and label
 private val SEGMENT_SLACK = 8.dp // breathing room around a label inside its segment
 
 /**
  * True when every segment (equal width) can show its whole label side by side.
- * [extraPerSegmentPx] is the check icon, gap and inner padding; [trackPaddingPx] the border and padding of the track.
+ * [extraPerSegmentPx] is the inner padding of a segment; [trackPaddingPx] the border and padding of the track.
  */
 internal fun segmentsFitSideBySide(availablePx: Float, labelWidthsPx: List<Float>, extraPerSegmentPx: Float, trackPaddingPx: Float): Boolean {
     if (labelWidthsPx.isEmpty() || availablePx.isInfinite()) return true
@@ -80,7 +79,7 @@ internal fun segmentStyleIndex(availablePx: Float, widthsPerStyle: List<List<Flo
 
 /**
  * Compact segmented control: a 40dp flat track (1dp border, no slab) in a 48dp-tall row, so each segment is a full 48dp
- * target. The selected block has a 2dp ink (light) or gold (dark) edge, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
+ * target. The selected block has a 2dp ink edge, so selection is never colour alone. Labels step 14 -> 13 -> 12sp
  * to stay side by side; only when even 12sp cannot fit do the segments stack in rows (no orphan), so a label is never cut.
  */
 @Composable
@@ -120,8 +119,8 @@ fun SegmentedControl(
         fun Segment(i: Int, label: String, m: Modifier, inset: androidx.compose.ui.unit.Dp) {
             val on = i == selected
             Box(m.selectable(on, role = Role.RadioButton, onClick = { selectFeedback(on)?.let(fire); onSelect(i) }), contentAlignment = Alignment.Center) {
-                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = selectedBorderColor(), shape = PixelShapes.c2))
-                Row(horizontalArrangement = Arrangement.spacedBy(CHECK_GAP), verticalAlignment = Alignment.CenterVertically) {
+                if (on) Box(Modifier.matchParentSize().padding(vertical = inset).background(selectedContainerColor, PixelShapes.c2).pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = PixelShapes.c2))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     val fg = if (on) selectedContentColor else c.onSurfaceVariant
                     // The segment's own description wins when given, so the label text is hidden from TalkBack then.
                     PixelText(label, style = labelStyle.forLabel(label), color = fg, spokenText = contentDescriptions?.get(i) ?: label)

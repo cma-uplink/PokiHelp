@@ -26,15 +26,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.material3.ColorScheme
-import app.pokihelp.core.designsystem.LocalPokiExtendedColors
-import app.pokihelp.core.designsystem.PokiDarkExtended
 import app.pokihelp.core.designsystem.PokiExtendedColors
 import app.pokihelp.core.designsystem.pixelBorder
 import app.pokihelp.core.designsystem.pokiColors
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Dp
+import app.pokihelp.core.designsystem.PixelCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -58,15 +57,10 @@ fun buttonColors(style: PixelButtonStyle, enabled: Boolean, scheme: ColorScheme,
 internal fun buttonSpokenLabel(spoken: String, enabled: Boolean, disabledReason: String?): String =
     if (!enabled && disabledReason != null) "$spoken. $disabledReason" else spoken
 
-/** Ink in light, gold in dark: the 2dp edge of a selected chip, segment or tile. */
+/** The 2dp edge of a gold selection: the ink on gold, so it shows on the fill in both themes. */
 @Composable
-internal fun selectedBorderColor(): Color =
-    if (LocalPokiExtendedColors.current == PokiDarkExtended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-
-/** Draws the 2dp selected edge over the parent tile. */
-@Composable
-internal fun BoxScope.SelectedEdge(shape: app.pokihelp.core.designsystem.PixelCornerShape) {
-    Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = selectedBorderColor(), shape = shape))
+internal fun BoxScope.SelectedEdge(shape: PixelCornerShape) {
+    Box(Modifier.matchParentSize().pixelBorder(width = 2.dp, color = MaterialTheme.colorScheme.onPrimaryContainer, shape = shape))
 }
 
 /** Visible button height; the target stays 48dp. */
@@ -106,7 +100,7 @@ fun PixelButton(
     // The tile stays "enabled" for drawing (no 45% fade); the click is withheld and the semantics say disabled.
     @Composable
     fun Tile(m: Modifier) = PixelSurface(
-        m.then(if (enabled) Modifier else Modifier.semantics { disabled() }),
+        m.then(if (enabled) Modifier else Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }),
         shape = PixelShapes.c4, color = colors.fill, contentColor = colors.ink, border = colors.border,
         shadow = if (enabled) 2.dp else 0.dp, onClick = if (enabled) onClick else null, pressed = pressed && enabled, tileHeight = BUTTON_TILE,
     ) {
@@ -134,11 +128,11 @@ fun PixelButton(
             }
         }
     }
-    // A reason sits under a full-width button (the only kind that has one), so the pair is a column.
-    if (reason == null) Tile(modifier)
+    // A button that can carry a reason is always a column (full width), so it never jumps when it enables.
+    if (disabledReason == null) Tile(modifier)
     else Column(modifier) {
         Tile(Modifier.fillMaxWidth())
-        PixelText(reason, Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "")
+        if (reason != null) PixelText(reason, Modifier.padding(top = Spacing.xs), style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, spokenText = "")
     }
 }
 
