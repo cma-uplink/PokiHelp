@@ -66,8 +66,8 @@ private const val USAGE_WAIT_MS = 3_000L
 
 /** Turn ideas (spec 6.4, 8.4): collapsed by default; the advisor's limits are always shown. */
 @Composable
-internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit) {
-    var how by rememberSaveable { mutableStateOf(false) }
+internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: IdeasState, onOpen: (Boolean) -> Unit, infoOpen: Boolean = false) {
+    var how by rememberSaveable { mutableStateOf(infoOpen) } // infoOpen: for previews
     if (how) PixelBottomSheet({ how = false }, title = "How turn ideas work") {
         Text(ADVISOR_NOTE, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.pokiType.body)
     }

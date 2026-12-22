@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -69,6 +71,7 @@ import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.narrowPad
 import app.pokihelp.core.designsystem.mascot.MascotRow
 import app.pokihelp.core.designsystem.mascot.MascotScreen
 import app.pokihelp.core.designsystem.mascot.mascotRowFits
@@ -89,7 +92,6 @@ import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSurface
-import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SegmentedControl
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
@@ -249,7 +251,7 @@ private fun MessageCard(text: String, onOpen: (() -> Unit)?, onDismiss: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, onEnd: () -> Unit) {
+internal fun ResumeCard(data: GameData, s: TrackerSession, onResume: () -> Unit, onEnd: () -> Unit) {
     PixelCard(kind = CardKind.Hero, band = MaterialTheme.pokiColors.value) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -292,6 +294,19 @@ internal fun SubHeading(text: String) = Text(text, Modifier.semantics { heading(
 
 // ---------- Set up ----------
 
+/** A heading as an eyebrow caption over its card (padding 6 12), like the board's THEIRS and YOURS. */
+@Composable
+private fun StageSection(title: String, trailing: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val caps = title.uppercase()
+            PixelText(caps, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.eyebrowNow(caps), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE, spokenText = title)
+            trailing?.invoke()
+        }
+        PixelCard(content = content)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, vm: TrackerViewModel) {
@@ -300,12 +315,12 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
     val roster = remember(data) { teamRoster(data) }
     val eligible = teams.filter { filledCount(it.slots) >= pickCount(s.doubles) }
     HelpInTopBar(SETUP_HELP)
-    SectionCard("Your team") {
+    StageSection("Your team") {
         SegmentedControl(listOf("Doubles", "Singles"), if (s.doubles) 0 else 1, { vm.onFormat(it == 0) })
         if (eligible.isEmpty()) Text("Make a team with at least ${pickCount(s.doubles)} Pokémon in Teams first.", style = MaterialTheme.pokiType.body)
         else TeamPickerRow(eligible, s.teamId, { id -> eligible.firstOrNull { it.id == id }?.let(vm::onTeam) })
     }
-    SectionCard(
+    StageSection(
         "Their team",
         trailing = if (s.oppPreview.any { it != null }) {
             { PixelButton("Clear", vm::onClearOpponents, style = PixelButtonStyle.Secondary, spokenText = "Clear their team") }
@@ -315,7 +330,7 @@ private fun SetupContent(data: GameData, s: TrackerSession, teams: List<Team>, v
         PixelButton("Paste team", { pasting = true }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, shorter = listOf("Paste"), spokenText = "Paste their team")
         if (s.oppFacts.isNotEmpty()) Text("${s.oppFacts.size} facts from the pasted sheet are marked as seen.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    SectionCard(null) {
+    PixelCard {
         SwitchRow("Best of 3", "What you see carries to the next game.", s.bestOf3, onChange = vm::onBestOf3)
         if (s.bestOf3) PixelTextBox(s.setName, vm::onSetName, "Set name", "Set name (optional)")
     }
@@ -350,14 +365,20 @@ private fun OpponentTiles(data: GameData, preview: List<String?>, onPick: (Int) 
 private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: Dp, onPick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val sp = speciesId?.let(data.speciesById::get)
-    PixelSurface(
-        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
-        shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
+    // The slab is 40dp; the target around it is the whole tile.
+    Box(
+        Modifier.size(size).clickable(role = Role.Button, onClick = onPick)
+            .semantics(mergeDescendants = true) { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
+        contentAlignment = Alignment.Center,
     ) {
-        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), Sprites.row, Modifier.align(Alignment.Center), contentDescription = null)
-        else PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 24.dp)
+        if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), OPP_SLAB, contentDescription = null)
+        else PixelSurface(Modifier.size(OPP_SLAB), shape = PixelShapes.c4, color = c.surfaceContainerHigh, contentColor = c.onSurface, role = null) {
+            PixelIcon(PixelIcons.plus, null, Modifier.align(Alignment.Center), size = 24.dp)
+        }
     }
 }
+
+private val OPP_SLAB = 40.dp
 
 // ---------- Team preview ----------
 
@@ -368,19 +389,20 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: BestUsagePai
     var reading by rememberSaveable { mutableIntStateOf(-1) }
     if (s.gameNumber > 1) EarlierGamesCard(data, st)
     HelpInTopBar(PREVIEW_HELP)
-    SectionCard("Their team") {
+    StageSection("Their team") {
         if (st.error) HonestyNote(ENGINE_ERROR)
         NoUsageNote(usage, s.doubles)
         PickHeader("Tap a name for every guess.", "Lead")
-        s.oppPreview.forEachIndexed { j, id ->
-            val sp = id?.let(data.speciesById::get) ?: return@forEachIndexed
+        val foes = s.oppPreview.mapIndexedNotNull { j, id -> id?.let(data.speciesById::get)?.let { j to it } }
+        foes.forEachIndexed { k, (j, sp) ->
+            if (k > 0) PixelDivider()
             TheirRow(data, sp, st.opp?.get(j), st.read.facts[j], j in s.game.oppLeads, { reading = j }, { vm.onTheirLead(j) })
         }
     }
     SourceRow(usage, s.doubles, data.regulation) // never inside the card
     val pick = pickCount(s.doubles)
     val lead = leadCount(s.doubles)
-    SectionCard("Suggested $pick") {
+    StageSection("Suggested $pick") {
         val p = plan
         when {
             p == null -> PixelProgressBar(null, Modifier.padding(vertical = Spacing.sm))
@@ -392,11 +414,12 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: BestUsagePai
             }
         }
     }
-    SectionCard("Bring and lead") {
+    StageSection("Bring and lead") {
         PickHeader("Bring $pick, lead with $lead.", "Bring", "Lead")
-        s.slots.forEachIndexed { i, slot ->
-            val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        val mine = s.slots.mapIndexedNotNull { i, slot -> slot.speciesId?.let(data.speciesById::get)?.let { Triple(i, slot, it) } }
+        mine.forEachIndexed { k, (i, slot, sp) ->
+            if (k > 0) PixelDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(sp.spriteId, sp.types.first(), Sprites.inline, shiny = slot.shiny, contentDescription = null)
                 Text(breakAfterHyphen(displayName(sp)), Modifier.weight(1f).realName(displayName(sp)), style = MaterialTheme.pokiType.body)
                 Row {
@@ -442,7 +465,7 @@ private val PICK_TILE = 32.dp
 private fun TheirRow(data: GameData, sp: Species, opp: OppRead?, facts: SeenFacts, leads: Boolean, onRead: () -> Unit, onLead: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).heightIn(min = LocalDenseTokens.current.spriteRowMin).clickable(onClickLabel = "Show every guess", role = Role.Button, onClick = onRead),
+            Modifier.weight(1f).heightIn(min = maxOf(48.dp, LocalDenseTokens.current.spriteRowMin)).clickable(onClickLabel = "Show every guess", role = Role.Button, onClick = onRead),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
@@ -484,7 +507,12 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
     val ready = vm.canBattle(s)
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow), horizontalAlignment = Alignment.CenterHorizontally) {
         PixelDivider()
-        Column(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = screenPadding(), vertical = LOG_PAD_V)) {
+        // The log bar's padding: 6 8 12, and the nav bar under it.
+        Column(
+            Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().navigationBarsPadding()
+                .padding(start = narrowPad(LOG_PAD, LOG_PAD_NARROW), end = narrowPad(LOG_PAD, LOG_PAD_NARROW), top = LOG_PAD_V, bottom = LOG_PAD_BOTTOM),
+            verticalArrangement = Arrangement.spacedBy(CELL_GAP),
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
                 PixelIcon(if (ready) PixelIcons.check else PixelIcons.info, null)
                 Text(
@@ -509,7 +537,7 @@ private fun StartBar(s: TrackerSession, vm: TrackerViewModel) {
 @Composable
 private fun EarlierGamesCard(data: GameData, st: TrackerState) {
     val s = st.session
-    SectionCard(if (s.gameNumber == 2) "From game 1" else "From earlier games") {
+    StageSection(if (s.gameNumber == 2) "From game 1" else "From earlier games") {
         st.read.history.forEach { g ->
             val result = s.games.getOrNull(g.number - 1)?.result?.label
             SubHeading("Game ${g.number}" + (result?.let { " · $it" } ?: ""))
@@ -532,11 +560,12 @@ private fun EarlierGamesCard(data: GameData, st: TrackerState) {
 
 @Composable
 private fun GameSavedCard(s: TrackerSession, vm: TrackerViewModel) {
-    SectionCard("Game ${s.gameNumber} saved") {
+    PixelCard(kind = CardKind.Hero, band = MaterialTheme.pokiColors.success) {
+        Text("Game ${s.gameNumber} saved", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.headline)
         Text("Result: ${s.game.result?.label}. What you saw carries to the next game.", style = MaterialTheme.pokiType.body)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (s.gameNumber < 3) PixelButton("Next game", vm::onNextGame, Modifier.weight(1f))
-            PixelButton("End set", vm::onEndSet, Modifier.weight(1f), style = PixelButtonStyle.Secondary)
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (s.gameNumber < 3) PixelButton("Next game", vm::onNextGame, Modifier.weight(1f).fillMaxHeight())
+            PixelButton("End set", vm::onEndSet, Modifier.weight(1f).fillMaxHeight(), style = PixelButtonStyle.Secondary)
         }
     }
 }

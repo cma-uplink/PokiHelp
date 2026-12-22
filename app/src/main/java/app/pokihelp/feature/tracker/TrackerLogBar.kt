@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +84,7 @@ internal fun LogBar(data: GameData, st: TrackerState, vm: TrackerViewModel) {
     val measurer = rememberTextMeasurer()
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow), horizontalAlignment = Alignment.CenterHorizontally) {
         PixelDivider()
-        BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().padding(horizontal = narrowPad(LOG_PAD, LOG_PAD_NARROW), vertical = LOG_PAD_V)) {
+        BoxWithConstraints(Modifier.widthIn(max = MaxContentWidth).fillMaxWidth().navigationBarsPadding().padding(start = narrowPad(LOG_PAD, LOG_PAD_NARROW), end = narrowPad(LOG_PAD, LOG_PAD_NARROW), top = LOG_PAD_V, bottom = LOG_PAD_BOTTOM)) {
             val density = LocalDensity.current
             fun widthOf(text: String, i: Int) = with(density) { measurer.measure(text, styles[i], softWrap = false, maxLines = 1).size.width.toDp().value }
             val nextDp = remember(styles, measurer, density) { nextButtonDp(widthOf("Next", 0)) }
