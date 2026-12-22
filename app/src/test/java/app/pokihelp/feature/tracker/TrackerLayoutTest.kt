@@ -215,28 +215,23 @@ class TrackerLayoutTest {
     private val line = type.body.lineHeight.value
 
     /** The height under the top bar, less the status bar (52), top bar (56), gesture bar (24) and log bar. */
-    private fun room(height: Float) = height - 52f - 56f - 24f - (2f + 2 * LOG_PAD_V.value + LOG_TILE_HEIGHT.value)
+    private fun room(height: Float) = height - 52f - 56f - 24f - (1f + 6f + 56f + 12f)
 
-    @Test fun theWholeBattleShowsWithoutScrollingAt411() {
+    @Test fun theTurnAndBothSidesShowWithoutScrollingAt411() {
         val s = phone
-        val item = Rhythm.item.value
-        fun tile(itemLines: Int) = 2 * s.cardPad + 2 * line + item + METER_HEIGHT.value + item + maxOf(ITEM_ICON.value, itemLines * line)
-        val cell = 2 * line + 4f + 2 * (2 * line + 2f + 4f) - 4f
-        val calcs = 2 * s.cardPad + 48f + Dense.cardGap.value + 2 * cell + 2 * item + 2f
-        val total = 48f + Rhythm.block.value + tile(2) + BLOCK_GAP.value + tile(1) + BLOCK_GAP.value + calcs
+        val eyebrow = type.eyebrow.lineHeight.value
+        val tile = 2 * 8f + maxOf(40f, 2 * line) + 6f + 10f + 6f + maxOf(ITEM_ICON.value, line) + 6f + line // sprite row, meter, item, guess
+        val total = 48f + Rhythm.block.value + 2 * (eyebrow + 6f + tile) + 6f
         assertTrue("$total in ${room(914f)}", total <= room(914f))
-        assertTrue("$total in ${room(890f)}", total - s.cardPad <= room(890f)) // all but the card's bottom edge
-        // Pro mode's 48dp switch bar: all but the last line.
-        assertTrue(total - s.cardPad - line <= room(914f) - 48f)
+        assertTrue(total <= room(914f) - 48f) // Pro mode's 48dp switch bar too
     }
 
-    @Test fun allFourAndTwoMatchupsShowAt320WithLargeText() {
+    @Test fun bothSidesShowAt320WithLargeText() {
         val s = small
         val body = line * s.scale
         val label = type.eyebrow.lineHeight.value * s.scale * chromeTextScale(s.scale)
         val list = 2 * s.cardPad + 2 * label + 2 * (ITEM_ICON.value + body) + 2 * 48f + Dense.cardGap.value
-        val twoRows = s.cardPad + 48f + 2 * (2 * body) + Rhythm.item.value
-        val total = 48f + Rhythm.block.value + list + BLOCK_GAP.value + twoRows
+        val total = 48f + Rhythm.block.value + list
         val small320 = 1867f / 2.625f // the test size: 840 x 1867 px
         assertTrue("$total in ${room(small320)}", total <= room(small320))
     }

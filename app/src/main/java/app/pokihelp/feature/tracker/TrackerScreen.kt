@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
@@ -528,7 +530,7 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair
     var openMon by rememberSaveable(s.id) { mutableIntStateOf(-1) }
     HelpInTopBar(BATTLE_HELP)
     Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column {
                 if (s.bestOf3) Text("Game ${s.gameNumber}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SubHeading("Turn ${st.read.turn}")
@@ -552,17 +554,18 @@ private fun BattleContent(data: GameData, st: TrackerState, usage: BestUsagePair
     if (ending) EndGameSheet(end, vm::onEndGame) { ending = false } // a finished save leaves the battle, and the sheet goes with it
 }
 
-/** The field in one tile: what is up and for how many turns. A tap opens every toggle. */
+/** The field in one button: what is up and for how many turns. A tap opens every toggle. */
 @Composable
 private fun FieldBar(read: TrackerRead, modifier: Modifier, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val text = fieldSummary(read)
     PixelSurface(
-        modifier.semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
-        contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen, tileHeight = 36.dp,
+        modifier.heightIn(min = 48.dp).semantics { contentDescription = "Field: $text. Change it" }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
+        contentColor = c.onSurface, shadow = 2.dp, onClick = onOpen,
     ) {
-        Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 10.dp, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.pokiType.body)
+        Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 12.dp, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Field", Modifier.clearAndSetSemantics {}, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant)
+            Text(text, Modifier.weight(1f).clearAndSetSemantics {}, style = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.Medium))
             PixelIcon(PixelIcons.chevronDown, null, tint = c.onSurfaceVariant)
         }
     }
