@@ -57,7 +57,7 @@ fun MoveRow(name: String, type: String, category: String, power: Int, accuracy: 
         MoveCategoryTile(category)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(breakAfterHyphen(name), Modifier.realName(name), style = t.bodyLarge, fontWeight = FontWeight.SemiBold)
-            TypeChip(type, size = ChipSize.Sm)
+            TypeChip(type, size = ChipSize.Symbol)
         }
         val label = "Power ${if (power > 0) power.toString() else "none"}, accuracy ${accuracy ?: "never misses"}, $pp PP"
         Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

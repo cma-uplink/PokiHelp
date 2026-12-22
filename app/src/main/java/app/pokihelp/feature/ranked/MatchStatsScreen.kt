@@ -1,6 +1,7 @@
 package app.pokihelp.feature.ranked
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
@@ -121,7 +122,7 @@ fun MatchStatsContent(
     val preview = remember(shown) { byTheirPreview(shown) }
     val brought = remember(shown) { byTheirBrought(shown).associateBy { it.key } }
     var allTheirs by rememberSaveable { mutableStateOf(false) }
-    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun name(id: String) = displayName(data, id)
     HelpInTopBar(StatsHelp)
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(

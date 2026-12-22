@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.domain.displayName
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.pokihelp.core.data.CollectionState
@@ -85,7 +86,7 @@ class CollectionViewModel(
         viewModelScope.launch { if (writer.write(change)) onSaved() else _messages.trySend(CollectionMessage(COLLECTION_SAVE_FAILED)) }
     }
 
-    private fun name(id: String) = data.speciesById[id]?.name ?: id
+    private fun name(id: String) = displayName(data, id)
 
     fun add(key: String) = write({ _messages.trySend(CollectionMessage("Added ${name(key)} to My Pokémon")) }) { addOwned(it, key, writer.now) }
 

@@ -41,7 +41,7 @@ class UsageSetsTest {
         assertEquals(Nature.TIMID, slot.nature)
         assertEquals(Stats(2, 0, 0, 32, 0, 32), slot.sp)
         assertEquals(listOf("heatwave", "solarbeam", "protect", "airslash"), slot.moves)
-        assertEquals("Charizard-Mega-Y", threatSets(format(m), data, 5).single().label)
+        assertEquals("Mega Charizard Y", threatSets(format(m), data, 5).single().label)
     }
 
     @Test fun topSetSwapsTheLowestStatusMoveForADamagingOne() {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,8 +106,8 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(species.name), style = t.cardTitle)
-                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    Text(breakAfterHyphen(displayName(species)), style = t.cardTitle)
+                    TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
             }
             PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -143,7 +144,7 @@ internal fun MemberRow(form: Species, note: String?, value: String, icon: ImageV
 ) {
     SpriteSlot(form.spriteId, form.types.first(), Dense.listSprite, contentDescription = null)
     Column(Modifier.weight(1f)) {
-        Text(breakAfterHyphen(form.name), style = MaterialTheme.pokiType.cardTitle)
+        Text(breakAfterHyphen(displayName(form)), style = MaterialTheme.pokiType.cardTitle)
         if (note != null) Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     StatusTag(value, icon, tone, Modifier.widthIn(min = 48.dp))

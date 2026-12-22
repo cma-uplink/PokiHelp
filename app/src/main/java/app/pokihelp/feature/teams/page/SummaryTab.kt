@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -175,9 +176,9 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
         val species = state.slots.getOrNull(slot)?.species
         if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
-            Text(breakAfterHyphen(species.name), Modifier.weight(1f).realName(species.name), style = MaterialTheme.pokiType.cardTitle)
+            Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
-        Column { rows.forEach { t -> TodoRow(t, species?.name) { onEdit(slot, t.field) } } }
+        Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }
     }
     val empty = state.slots.indexOfFirst { it.species == null }
     if (EDITOR_BRAIN_READY && data != null && empty >= 0) SuggestPokemonButton(data, state, empty, actions, nav.onOpenCollection)

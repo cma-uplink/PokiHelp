@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +72,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         SectionCard("Reverse calc") {
             Column(Modifier.selectableGroup()) {
                 REVERSE_QUESTIONS.forEach { (g, h) ->
-                    val q = reverseQuestion(g, h, state.attacker.species.name, state.move.name, state.defender.species.name)
+                    val q = reverseQuestion(g, h, displayName(state.attacker.species), state.move.name, displayName(state.defender.species))
                     val on = g == goal && h == hits
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { goal = g; hits = h },

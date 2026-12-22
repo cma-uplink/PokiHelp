@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -78,7 +79,7 @@ internal fun DefenseTab(part: DefensePart, updating: Boolean, onOpenWeakness: (t
                     h.multiplier > 0.0 -> "Resists" to PixelIcons.shield
                     else -> "Immune" to PixelIcons.immune
                 }
-                MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(h.form.name, "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "))
+                MemberRow(h.form, h.note, "${timesText(h.multiplier)} $word", icon, exposureTone(h.multiplier), listOfNotNull(displayName(h.form), "${timesText(h.multiplier).drop(1)} times damage", word, h.note).joinToString(", "))
             }
             PixelButton("Fixes for ${tile.type}", { opened = null; onOpenWeakness(tile.type) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.search, shorter = listOf("Fixes"))
         }

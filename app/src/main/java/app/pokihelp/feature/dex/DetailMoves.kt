@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -224,11 +225,11 @@ private fun MoveListRow(move: Move, cols: MoveCols, onClick: () -> Unit) {
             // Wraps at spaces and after hyphens; never ellipsized.
             Text(breakAfterHyphen(move.name), Modifier.realName(move.name), style = moveNameStyle())
             if (cols.twoLine) TypeChipFlow(gap = 10.dp, lineGap = 2.dp) {
-                TypeChip(move.type, size = ChipSize.Sm, symbol = false) // the same in every row: the numbers need the line
+                TypeChip(move.type, size = ChipSize.Full, symbol = false) // the same in every row: the numbers need the line
                 InlineStat("PWR", power, powerSpoken, bold = true)
                 InlineStat("ACC", acc, accSpoken)
                 InlineStat("PP", "${move.pp}", "${move.pp} PP")
-            } else TypeChip(move.type, size = ChipSize.Sm)
+            } else TypeChip(move.type, size = ChipSize.Full)
         }
         if (!cols.twoLine) Row {
             NumCell(power, cols.numWidth, powerSpoken, bold = true)
@@ -369,7 +370,7 @@ private fun SpeciesLine(species: Species, trailing: String?) {
         SpriteDisc(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(displayName(species), style = MaterialTheme.typography.titleMedium)
-            TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+            TypeChipFlow(gap = 4.dp) { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
         }
         if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.data.meta.LocalMetaSource
 import androidx.compose.foundation.clickable
@@ -158,7 +159,7 @@ private fun Body(text: String, modifier: Modifier = Modifier) =
 private fun SubTitle(text: String) =
     PixelText(text, Modifier.padding(top = Spacing.xs).semantics { heading() }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = Int.MAX_VALUE)
 
-private fun GameData.name(speciesId: String?) = speciesId?.let { speciesById[it]?.name ?: it }.orEmpty()
+private fun GameData.name(speciesId: String?) = speciesId?.let { displayName(this, it) }.orEmpty()
 
 /** Sprite, name and a tappable row that opens the Pokémon; [content] sits beside the name and drops under it when short of room. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -205,7 +206,7 @@ private fun MemberRow(data: GameData, m: MemberExposure, onOpenPokemon: (String)
 private fun ThreatBlock(data: GameData, s: WeaknessUi.Ready, use: ThreatUse, onOpenPokemon: (String) -> Unit) {
     val threat = use.threat.speciesId?.let(data.speciesById::get)
     val move = data.movesById[use.moveId]?.name ?: use.moveId
-    val title = "${threat?.name ?: use.threat.speciesId.orEmpty()} · $move"
+    val title = "${threat?.let(::displayName) ?: use.threat.speciesId.orEmpty()} · $move"
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val from = if (LocalMetaSource.current.isSample) "${use.metaTeamName} sample team" else use.metaTeamName
         SpeciesRow(threat, title, "$title, from $from", threat?.let { { onOpenPokemon(it.id) } }, sub = from)
@@ -299,7 +300,7 @@ private fun ColumnScope.Fixes(data: GameData, s: WeaknessUi.Ready, onFix: (Fix) 
 @Composable
 private fun ResisterRow(data: GameData, sug: Suggestion, swapOut: String?, onApply: () -> Unit, onOpenPokemon: (String) -> Unit) {
     val sp = data.speciesById[sug.candidate.speciesId]
-    val name = sp?.name ?: sug.candidate.speciesId
+    val name = sp?.let(::displayName) ?: sug.candidate.speciesId
     val gain = gainText(sug.gain)
     val owned = if (sug.candidate.owned) "" else ", not owned"
     FixRow(

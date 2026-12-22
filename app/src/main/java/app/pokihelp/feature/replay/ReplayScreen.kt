@@ -1,6 +1,7 @@
 package app.pokihelp.feature.replay
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -282,7 +283,7 @@ private fun TheirSetCard(set: TheirSet, data: GameData, onOpenPokemon: (String) 
     }
     if (!m.brought) return@PixelCard
     val seen = listOfNotNull(
-        m.megaForm?.let { "Mega: ${data.speciesById[it]?.name ?: it}" },
+        m.megaForm?.let { "Mega: ${displayName(data, it)}" },
         m.item?.let { "Item: ${data.itemsById[it]?.name ?: it}" + if (m.itemGone) " (gone)" else "" },
         m.ability?.let { "Ability: ${data.abilitiesById[it]?.name ?: it}" },
         m.moves.takeIf { it.isNotEmpty() }?.joinToString(", ", "Moves: ") { data.movesById[it]?.name ?: it },

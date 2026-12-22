@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -451,7 +452,8 @@ fun LinkHeader(text: String, icon: ImageVector, openLabel: String, onOpen: () ->
 
 /** The month's three biggest movers, then the newest tournament's winning team with a copy button. */
 @Composable
-fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = PixelCard(modifier) {
+fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: (String) -> Unit, onOpenTournament: (String) -> Unit, onCopy: (Tournament, TourTeam) -> Unit, modifier: Modifier = Modifier) = Column(modifier) {
+  PixelCard {
     // Named, so the list does not read as the most used; a warning like the Meta tab's when the usage is another regulation's.
     meta.moversTitle?.takeIf { meta.movers.isNotEmpty() }?.let { Text(it, style = MaterialTheme.pokiType.cardTitle) }
     meta.regulationNote?.takeIf { meta.movers.isNotEmpty() }?.let { HonestyNote(it) }
@@ -469,6 +471,8 @@ fun MetaNowCard(meta: MetaNow, data: GameData, copying: Boolean, onOpenPokemon: 
         TourTeamRow(t, team, data, { onCopy(t, team) }, copyEnabled = !copying)
         if (meta.winnerLabel == SAMPLE_LABEL && meta.label != SAMPLE_LABEL) SampleTag(label = SAMPLE_LABEL)
     }
+  }
+    // Never inside the card: the source sits right under it.
     SourceLine(meta.label, meta.source, meta.sourceUrl)
 }
 
@@ -524,7 +528,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text("Recent Pokémon", Modifier.padding(horizontal = pad).semantics { heading() }, style = t.cardTitle)
         val (styleIndex, widthPx) = remember(list, styles, density, measurer) {
-            val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(s.name).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
+            val widest = shelfWidest(list.map { s -> styles.map { st -> nameWords(displayName(s)).maxOf { measurer.measure(it, st, softWrap = false, maxLines = 1).size.width } } })
             shelfNameFit(widest, with(density) { SHELF_ITEM_WIDTH.roundToPx() })
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -542,7 +546,7 @@ fun RecentPokemon(list: List<Species>, onOpenPokemon: (String) -> Unit, pad: Dp)
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         SpriteSlot(s.spriteId, s.types.first(), Dense.listSprite, contentDescription = null)
-                        Text(breakAfterHyphen(s.name), Modifier.realName(s.name), style = styles[styleIndex], textAlign = TextAlign.Start)
+                        Text(breakAfterHyphen(displayName(s)), Modifier.realName(displayName(s)), style = styles[styleIndex], textAlign = TextAlign.Start)
                     }
                 }
             }

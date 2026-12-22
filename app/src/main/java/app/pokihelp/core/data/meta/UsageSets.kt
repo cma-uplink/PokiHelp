@@ -1,5 +1,6 @@
 package app.pokihelp.core.data.meta
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Rules
@@ -55,7 +56,7 @@ data class ThreatSet(val mon: UsageMon, val slot: TeamSlot, val label: String) /
 /** The [n] most used entries that resolve in [data], by rank, Megas as their own rows. */
 fun threatSets(format: UsageFormat, data: GameData, n: Int): List<ThreatSet> =
     format.pokemon.sortedWith(compareBy({ it.rank }, { it.id })).asSequence()
-        .mapNotNull { m -> topSet(m, data)?.let { slot -> ThreatSet(m, slot, battleSpecies(data, slot)?.name ?: m.id) } }
+        .mapNotNull { m -> topSet(m, data)?.let { slot -> ThreatSet(m, slot, battleSpecies(data, slot)?.let(::displayName) ?: m.id) } }
         .take(n).toList()
 
 /** A team-preview species and its Mega entries (base first), e.g. charizard -> [charizard, charizardmegax, charizardmegay]. */

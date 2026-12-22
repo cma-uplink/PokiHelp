@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
@@ -103,7 +104,7 @@ internal fun DamageTab(
             part.setNote?.let { Text(it, style = t.body, color = dim) }
             if (data != null) PixelButton(
                 "Change its set", { sheet = DamageSheet.SET }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap,
-                spokenText = "Change ${foe.species.name}'s set",
+                spokenText = "Change ${displayName(foe.species)}'s set",
             )
             if (foe.edited) PixelButton("Undo its changes", { act.onFoeSet(foe.key, null) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.refresh)
         }
@@ -127,17 +128,17 @@ internal fun DamageTab(
             duel.setters?.let { Text("$it.", style = t.body, color = dim) }
             part.assumed.forEach { NoteRow(it) }
         }
-        Attacks("${duel.verdict.species.name} hits", duel.deals)
-        Attacks("${duel.foe.name} hits", duel.takes)
+        Attacks("${displayName(duel.verdict.species)} hits", duel.deals)
+        Attacks("${displayName(duel.foe)} hits", duel.takes)
         duel.calc?.let { PixelButton("Open in calc", { nav.onOpenMatchup(it) }, Modifier.fillMaxWidth(), icon = PixelIcons.calc) }
         Text(DAMAGE_NOTE, style = t.body, color = dim)
     }
 
     val close = { sheet = null }
     when (sheet) {
-        DamageSheet.MINE -> ActionSheet("Pick one of yours", part.members.map { m -> choiceAction(m.species.name, m == mine, PixelIcons.dex) { act.onMine(m.slot) } }, close)
+        DamageSheet.MINE -> ActionSheet("Pick one of yours", part.members.map { m -> choiceAction(displayName(m.species), m == mine, PixelIcons.dex) { act.onMine(m.slot) } }, close)
         DamageSheet.FOE -> ActionSheet(
-            "Pick a foe", part.list.map { f -> choiceAction(f.species.name, f.key == foe?.key, PixelIcons.dex) { act.onFoe(f.key) } } +
+            "Pick a foe", part.list.map { f -> choiceAction(displayName(f.species), f.key == foe?.key, PixelIcons.dex) { act.onFoe(f.key) } } +
                 SheetAction("Any other Pokémon", PixelIcons.search, "Opens Counters, where you can pick and edit it") { nav.onOpenCounters(null) },
             close,
         )
@@ -192,7 +193,7 @@ private fun ConditionsSheet(now: Conditions, setters: String?, doubles: Boolean,
 
 @Composable
 private fun Choice(label: String, species: Species, onClick: () -> Unit) =
-    PickerField(label, species.name, onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null) })
+    PickerField(label, displayName(species), onClick, leading = { SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null) })
 
 /** "Wins", "Loses", "Speed tie" or "Draw", for your Pokémon. */
 internal fun verdictWord(d: DamageDuel): String = if (d.mineTurns == null && d.theirsTurns == null) "Draw" else d.verdict.matchup.label

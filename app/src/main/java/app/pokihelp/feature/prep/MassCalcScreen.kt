@@ -99,6 +99,7 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
         verticalArrangement = Arrangement.spacedBy(Rhythm.block),
     ) {
         item {
+          Column(verticalArrangement = Arrangement.spacedBy(Rhythm.block)) {
             SectionCard("Your Pokémon") {
                 if (start == null) SkeletonBlock(Modifier.fillMaxWidth().height(56.dp))
                 else {
@@ -106,11 +107,12 @@ fun MassCalcScreen(data: GameData, teamId: String?, slot: Int?, onOpenCalc: (Cal
                     Text(movesLine(data, start.set.slot, start.set.team == null), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     skippedMovesLine(data, start.set.slot)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
-                usage?.let { (file, format) ->
-                    SourceLine(file.label, usageSourceText(file.label, format), file.sourceUrl)
-                    vsMetaUsageNote(data, format)?.let { Text(it, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
             }
+            // Never inside a card: the source line sits under it.
+            usage?.let { (file, format) ->
+                SourceLine(file.label, usageSourceText(file.label, format), file.sourceUrl, dataRegulation = format.regulation, selectedRegulation = data.regulation)
+            }
+          }
         }
         item {
             SectionCard(null) {

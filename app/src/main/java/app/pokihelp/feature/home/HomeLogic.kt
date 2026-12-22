@@ -1,5 +1,6 @@
 package app.pokihelp.feature.home
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TEAM_SIZE
@@ -105,13 +106,13 @@ fun pickUp(battle: TrackerSession?, calc: CalcInputs?, lastSpecies: String?, dat
         val where = if (battle.stage == TrackerStage.PREVIEW) "team preview" else "turn ${battle.game.turns.size}"
         return PickUp(PickUpKind.BATTLE, listOf("Continue battle, $where", "Battle, $where"), Routes.tracker())
     }
-    val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.name }
-    val defender = calc?.let { data.speciesById[it.defender.speciesId]?.name }
+    val attacker = calc?.let { data.speciesById[it.attacker.speciesId]?.let(::displayName) }
+    val defender = calc?.let { data.speciesById[it.defender.speciesId]?.let(::displayName) }
     if (attacker != null && defender != null) {
         val move = calc.attacker.moveId?.let { data.movesById[it]?.name }
         return PickUp(PickUpKind.CALC, listOfNotNull(move?.let { "$attacker, $it vs $defender" }, "$attacker vs $defender"), Routes.CALC)
     }
-    return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${it.name}", it.name), Routes.pokemon(it.id), it) }
+    return lastSpecies?.let(data.speciesById::get)?.let { PickUp(PickUpKind.POKEMON, listOf("Back to ${displayName(it)}", displayName(it)), Routes.pokemon(it.id), it) }
 }
 
 /**

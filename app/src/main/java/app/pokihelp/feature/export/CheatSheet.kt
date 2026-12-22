@@ -1,5 +1,6 @@
 package app.pokihelp.feature.export
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
@@ -59,7 +60,7 @@ fun spText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(
 fun sheetMembers(team: Team, data: GameData, full: Boolean): List<SheetMember> = team.slots.mapNotNull { slot ->
     val species = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
     SheetMember(
-        name = species.name, spriteId = species.spriteId,
+        name = displayName(species), spriteId = species.spriteId,
         item = slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item",
         ability = slot.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability",
         moves = slot.moves.filterNotNull().map { data.movesById[it]?.name ?: it },
@@ -76,7 +77,7 @@ fun speedTiers(team: Team, data: GameData, threats: List<ThreatSet>): List<Speed
     fun tier(slot: app.pokihelp.core.data.TeamSlot, mine: Boolean, scarf: Boolean): SpeedTier? {
         val species = battleSpecies(data, slot) ?: return null
         val spe = slotStats(data, slot, species)?.spe ?: return null
-        return SpeedTier(species.name, effectiveSpeed(spe, SpeedMods(scarf = scarf)), effectiveSpeed(spe, SpeedMods(scarf = scarf, tailwind = true)), mine, scarf)
+        return SpeedTier(displayName(species), effectiveSpeed(spe, SpeedMods(scarf = scarf)), effectiveSpeed(spe, SpeedMods(scarf = scarf, tailwind = true)), mine, scarf)
     }
     val mine = team.slots.mapNotNull { tier(it, mine = true, scarf = it.item == SCARF) }
     val theirs = threats.take(SPEED_THREATS).flatMap { t ->
@@ -99,7 +100,7 @@ fun keyCalcs(team: Team, data: GameData, threats: List<ThreatSet>, calc: MassCal
         val rows = calc.run(data, slot, top, MassOptions(doubles)).map { r ->
             KeyCalc(r.threat.label, r.myHit?.let { hitText(data, it) }, r.theirHit?.let { hitText(data, it) })
         }
-        KeyCalcGroup(species.name, rows)
+        KeyCalcGroup(displayName(species), rows)
     }
 }
 

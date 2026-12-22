@@ -1,6 +1,7 @@
 package app.pokihelp.feature.speed
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -47,8 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.wrapContentWidth
-import app.pokihelp.core.designsystem.LabelSp
-import app.pokihelp.core.designsystem.scaledBy
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -148,17 +147,16 @@ private fun nameStyle(): TextStyle = MaterialTheme.pokiType.body.copy(fontWeight
 
 private fun measureWidths(m: TextMeasurer, t: PokiTypography, name: TextStyle, d: Density, youChars: Int, roster: List<Species>, symbolDp: Float): TableWidths = with(d) {
     fun w(s: String, st: TextStyle) = m.measure(s, st, softWrap = false, maxLines = 1).size.width.toDp().value
-    // The widest pair of small type chips in the roster (label at 11sp, 6dp padding each side, a little border slack, 4dp apart):
+    // The widest pair of type chips in the roster (the label, 8dp padding each side, a little border slack, 4dp apart):
     // the name block must hold it on one line, so a row never grows a second chip line.
-    val chip = t.label.scaledBy(11f / LabelSp)
-    val chipW = roster.flatMap { it.types }.distinct().associateWith { w(it.uppercase(), chip) + 12f + 2f }
+    val chipW = roster.flatMap { it.types }.distinct().associateWith { w(it.uppercase(), t.label) + 16f + 2f }
     val pair = roster.maxOfOrNull { s -> s.types.sumOf { chipW.getValue(it).toDouble() }.toFloat() + 4f * (s.types.size - 1) } ?: 0f
     TableWidths(
         rank = w("000", t.numberDense) + 1f,
         col = maxOf(w("0000", t.numberDense), w("32 SP", t.caption)) + 1f,
         you = Dense.glyph.value + 2f + w("+" + "8".repeat(youChars - 1), t.numberDense) + 1f,
-        // A typical long name ("Garchomp-Mega", 13 letters) on one line; longer ones end in a middle "…".
-        nameMin = maxOf(w("Garchomp-Mega", name), pair),
+        // A typical long name ("Mega Garchomp", 13 letters) on one line; longer ones end in a middle "…".
+        nameMin = maxOf(w("Mega Garchomp", name), pair),
         symbolPair = pair + 2 * symbolDp,
     )
 }
@@ -188,7 +186,7 @@ fun SpeedContent(
     val firstRow = state.entries.firstNotNullOfOrNull { (it as? SpeedEntry.Tier)?.row }
     val labels = firstRow?.labels ?: listOf("0 SP", "32 SP", "Max")
     val chars = diffChars(state.entries)
-    val symbolDp = chipSymbolWidth(ChipSize.Sm).value
+    val symbolDp = chipSymbolWidth(ChipSize.Full).value
     val widths = remember(chars, type, density, state.roster, symbolDp) { measureWidths(measurer, type, name, density, chars, state.roster, symbolDp) }
     val pinned = state.pinned != null
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -508,7 +506,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
     RowShell(
         table,
         Modifier.heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra)
-            .combinedClickable(role = Role.Button, onClickLabel = "Open ${s.name}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
+            .combinedClickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}", onLongClickLabel = "Compare as You", onLongClick = { onPin(s.id) }, onClick = { onOpen(s.id) })
             .semantics(mergeDescendants = true) { contentDescription = spoken },
         edge = null,
         rank = { Text("$rank", style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) },
@@ -516,8 +514,8 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
         name = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    // One line; a longer name keeps its start and its form ("Chari…ega-X"), never cut mid-word onto a second line.
-                    Text(s.name, Modifier.weight(1f, fill = false).realName(s.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
+                    // One line; a longer name keeps its start and its form ("Mega C…izard X"), never cut mid-word onto a second line.
+                    Text(displayName(s), Modifier.weight(1f, fill = false).realName(displayName(s)), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
                     if (boosted) BoostMark()
                 }
                 // Always one line: the table keeps the widest chip pair's width for names. In the last-resort narrow layout a pair
@@ -525,7 +523,7 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
                 Row(
                     Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = table.typeSymbols) } }
+                ) { s.types.forEach { TypeChip(it, size = ChipSize.Full, symbol = table.typeSymbols) } }
             }
         },
         cells = {
@@ -559,7 +557,7 @@ internal fun tierSpoken(e: SpeedEntry.Tier, boosted: Boolean): String {
     val values = r.labels.zip(r.shownValues).joinToString(", ") { (l, v) -> "$l $v" }
     val base = if (r.shown != r.raw) " Unmodified ${r.rawValues.last()}." else ""
     val mark = if (boosted) " Doubled by its weather ability." else ""
-    return "${r.species.name}, ${r.species.types.joinToString(" and ")}. ${r.kind.label}: $values.$mark$base"
+    return "${displayName(r.species)}, ${r.species.types.joinToString(" and ")}. ${r.kind.label}: $values.$mark$base"
 }
 
 /**
@@ -614,7 +612,7 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
         return
     }
     val c = MaterialTheme.colorScheme
-    val summary = pinSummary(sp.name, state.inputs.kind, pin, state.pinnedValue, state.pinRush)
+    val summary = pinSummary(displayName(sp), state.inputs.kind, pin, state.pinnedValue, state.pinRush)
     val second = state.metaLine ?: pinConfigParts(state.inputs.kind, pin, state.pinRush).joinToString(" · ")
     RowShell(
         table,
@@ -628,7 +626,7 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
         sprite = { SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null) },
         name = {
             Column {
-                Text(sp.name, Modifier.realName(sp.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
+                Text(displayName(sp), Modifier.realName(displayName(sp)), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
                 if (second.isNotBlank()) Text(second, style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
@@ -639,7 +637,7 @@ private fun PinnedHeader(state: SpeedUiState, table: Table, onAdjust: () -> Unit
             Value(state.pinnedValue, table.w.col, bold = true)
             Spacer(Modifier.width(T_COL_GAP.dp))
             Box(Modifier.width(table.w.you.dp), contentAlignment = Alignment.CenterEnd) {
-                PixelIconButton(PixelIcons.settings, "Adjust ${sp.name}", onAdjust)
+                PixelIconButton(PixelIcons.settings, "Adjust ${displayName(sp)}", onAdjust)
             }
         },
     )
@@ -652,12 +650,12 @@ private fun PinnedMarker(e: SpeedEntry.Pinned, table: Table) {
     RowShell(
         table,
         Modifier.heightIn(min = 32.dp).background(c.surfaceContainerHigh).semantics(mergeDescendants = true) {
-            contentDescription = "Yours here: ${e.species.name}, ${e.kind.label} ${e.value}"
+            contentDescription = "Yours here: ${displayName(e.species)}, ${e.kind.label} ${e.value}"
         },
         edge = c.primary,
         rank = { Text("You", style = MaterialTheme.pokiType.label, color = c.primary, maxLines = 1) },
         sprite = {},
-        name = { Text(e.species.name, Modifier.realName(e.species.name), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis) },
+        name = { Text(displayName(e.species), Modifier.realName(displayName(e.species)), style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis) },
         cells = {
             val before = table.shown.size - 1
             if (before > 0) Spacer(Modifier.width((before * (table.w.col + T_COL_GAP)).dp))
@@ -672,13 +670,13 @@ private fun TeamSpeedRowView(r: TeamSpeedRow, index: Int, onOpen: (String) -> Un
     val s = r.species
     val zebra = if (index % 2 == 1) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra).clickable(role = Role.Button, onClickLabel = "Open ${s.name}") { onOpen(s.id) }
+        Modifier.fillMaxWidth().heightIn(min = LocalDenseTokens.current.spriteRowMin).background(zebra).clickable(role = Role.Button, onClickLabel = "Open ${displayName(s)}") { onOpen(s.id) }
             .semantics(mergeDescendants = true) { contentDescription = teamRowSpoken(r) }.padding(horizontal = T_PAD.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SpriteSlot(s.spriteId, s.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(s.name, Modifier.realName(s.name), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
+            Text(displayName(s), Modifier.realName(displayName(s)), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
             val note = listOfNotNull(r.order?.let { speedVerdict(it) }, "Choice Scarf".takeIf { r.scarf }).joinToString(" · ")
             if (note.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 r.order?.let { PixelIcon(verdictIcon(it), null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -703,8 +701,8 @@ private fun AdjustSheet(state: SpeedUiState, actions: SpeedActions, onPick: () -
     val kind = state.inputs.kind
     PixelBottomSheet(onDismiss) {
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PixelText(sp.name, Modifier.semantics { heading() }, maxLines = 2)
-            Text(pinSummary(sp.name, kind, pin, state.pinnedValue, state.pinRush), style = MaterialTheme.pokiType.numberDense)
+            PixelText(displayName(sp), Modifier.semantics { heading() }, maxLines = 2)
+            Text(pinSummary(displayName(sp), kind, pin, state.pinnedValue, state.pinRush), style = MaterialTheme.pokiType.numberDense)
             if (kind != StatKind.BST) SpSlider("SP", pin.sp, actions::onPinSp)
             if (kind.hasNature) SegmentedControl(SpeedNature.entries.map { it.label }, pin.nature.ordinal, { actions.onPinNature(SpeedNature.entries[it]) }, Modifier.fillMaxWidth())
             val meta = state.meta
@@ -731,7 +729,7 @@ private fun PickerSheet(roster: List<Species>, onPick: (String) -> Unit, onDismi
         PixelSearchBar(query, { query = it }, "Search Pokémon", Modifier.padding(horizontal = 16.dp))
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
             items(shown, key = { it.id }) { s ->
-                PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onPick(s.id) })
+                PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onPick(s.id) })
             }
         }
     }

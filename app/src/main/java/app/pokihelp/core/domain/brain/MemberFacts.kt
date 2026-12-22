@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -40,7 +41,7 @@ class Member(
     var cells: DoubleArray = DoubleArray(0)
         internal set
     val id: String get() = species.id
-    val name: String get() = species.name
+    val name: String get() = displayName(species)
     val types: List<String> get() = form.types
     val moveIds: Set<String> = moves.mapTo(HashSet()) { it.id }
     /** Damaging moves the calc supports (power above 0). */

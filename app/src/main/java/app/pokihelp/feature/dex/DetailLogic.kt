@@ -10,6 +10,8 @@ import app.pokihelp.core.data.meta.Share
 import app.pokihelp.core.data.meta.TourTeam
 import app.pokihelp.core.data.meta.TournamentFile
 import app.pokihelp.core.data.meta.UsageFile
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.meta.trendOf
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.feature.pro.usageSourceText
@@ -123,10 +125,6 @@ fun formGroup(data: GameData, species: Species): List<Species> {
 
 /** "Base", "Mega", "Mega X", "Curly Mega"... */
 fun formLabel(species: Species): String = if (!species.isMega) "Base" else species.forme.orEmpty().replace('-', ' ')
-
-/** "Garchomp-Mega-Z" -> "Mega Garchomp Z"; other names stay as Showdown writes them. */
-fun displayName(species: Species): String =
-    if (!species.isMega) species.name else "Mega " + species.name.split('-').filter { it != "Mega" }.joinToString(" ")
 
 fun dexNumber(num: Int): String = String.format(Locale.ROOT, "#%04d", num)
 
@@ -245,8 +243,7 @@ fun usageView(meta: DetailMeta, species: Species, data: GameData): UsageView? {
     }
     return UsageView(
         formatName = if (meta.doubles) "Doubles" else "Singles", label = file.label, source = usageSourceText(file.label, f), url = file.sourceUrl,
-        updated = file.generatedAt, regulationNote = if (f.regulation.equals(data.regulation, ignoreCase = true)) null else
-            "Usage from ${f.regulation}. Pokémon new in ${data.regulation} have no numbers yet.",
+        updated = file.generatedAt, regulationNote = usageRegulationNote(f.regulation, data.regulation),
         entry = entry, tour = if (meta.doubles) tourPresence(meta.tournaments, species) else null,
     )
 }

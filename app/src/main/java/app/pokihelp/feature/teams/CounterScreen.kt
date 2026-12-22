@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.calc.sideSpeed
 import app.pokihelp.feature.teams.page.judge
 import app.pokihelp.core.designsystem.Rhythm
@@ -389,8 +390,8 @@ fun CounterContent(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SpriteSlot(t.spriteId, t.types.first(), 48.dp, contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(breakAfterHyphen(t.name), Modifier.realName(t.name), style = MaterialTheme.pokiType.cardTitle)
-                    TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                    Text(breakAfterHyphen(displayName(t)), Modifier.realName(displayName(t)), style = MaterialTheme.pokiType.cardTitle)
+                    TypeChipFlow { t.types.forEach { TypeChip(it, size = ChipSize.Full) } }
                 }
                 PixelButton("Change", { sheet = CounterSheet.THREAT }, style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change the threat")
             }
@@ -415,6 +416,10 @@ fun CounterContent(
                 else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; sheet = CounterSheet.MOVE })
             }
             if (state.threatMoves == 0) NoteRow("Give it a damaging move to see what it does to your team.")
+        }
+        // Never inside the card: the source of the most used set sits right under it.
+        if (t != null && build != null && !state.edited && state.fromUsage && state.sourceLabel != null && state.sourceText != null) {
+            SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
         }
         if (state.teams.isEmpty()) {
             EmptyState(BittoPose.NoTeams, "No teams yet", "Build a quick team here to test it now, or make a full team in Teams.") {
@@ -493,7 +498,7 @@ fun CounterContent(
                         val battle = slot?.let { battleSpecies(data, it) }
                         notes = when {
                             slot == null || battle == null -> import.notes.ifEmpty { listOf("No Pokémon found in the text.") }
-                            battle !in state.roster -> listOf("Counters can't use ${battle.name} yet.")
+                            battle !in state.roster -> listOf("Counters can't use ${displayName(battle)} yet.")
                             else -> { actions.onPaste(slot); import.notes }
                         }
                     }
@@ -523,7 +528,6 @@ private fun ColumnScope.BuildSource(state: CounterUiState) {
         state.edited -> Text("Your build. The verdicts below use it.", style = MaterialTheme.pokiType.body, color = muted)
         state.fromUsage -> {
             Text("Most used set", style = MaterialTheme.pokiType.body, color = muted)
-            if (state.sourceLabel != null && state.sourceText != null) SourceLine(state.sourceLabel, state.sourceText, state.sourceUrl)
         }
         else -> Text(DEFAULT_BUILD_NOTE, style = MaterialTheme.pokiType.body, color = muted)
     }
@@ -614,7 +618,7 @@ internal fun CounterRowCard(r: CounterRow, b: CounterRow?, compare: Boolean, ite
                 Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(breakAfterHyphen(r.species.name), Modifier.realName(r.species.name), style = MaterialTheme.pokiType.cardTitle)
+                Text(breakAfterHyphen(displayName(r.species)), Modifier.realName(displayName(r.species)), style = MaterialTheme.pokiType.cardTitle)
                 if (!compare) MatchupTag(r)
             }
         }

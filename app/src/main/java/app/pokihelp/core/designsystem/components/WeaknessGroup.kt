@@ -87,7 +87,7 @@ fun WeaknessGroup(multiplier: Double, types: List<String>, modifier: Modifier = 
             Text(word, style = MaterialTheme.pokiType.label, color = c.onSurfaceVariant)
             if (types.isEmpty()) Text("None", style = MaterialTheme.pokiType.body)
             else TypeChipFlow {
-                types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
+                types.forEach { TypeChip(it, size = ChipSize.Full, symbol = symbols) }
             }
         }
     }

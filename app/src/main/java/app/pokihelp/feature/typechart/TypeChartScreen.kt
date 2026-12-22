@@ -234,7 +234,7 @@ private fun ResultsCard(chart: TypeChart, attackingMode: Boolean, picked: List<S
     PixelCard(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         TypeChipFlow(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, gap = Spacing.sm, lineGap = Spacing.xs) {
             Text(if (attackingMode) "Damage dealt by" else "Damage taken by", style = t.cardTitle)
-            picked.forEach { TypeChip(it, size = ChipSize.Sm) }
+            picked.forEach { TypeChip(it, size = ChipSize.Full) }
         }
         if (picked.isEmpty()) {
             Text(if (attackingMode) "Pick a type to see what it hits hard." else "Pick one or two types to see what hurts them.", style = t.body, color = muted)
@@ -262,7 +262,7 @@ private fun ResultRow(m: Double, word: String, types: List<String>, symbols: Boo
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text("$word · ${types.size}", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         TypeChipFlow {
-            types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = symbols) }
+            types.forEach { TypeChip(it, size = ChipSize.Full, symbol = symbols) }
         }
     }
 }
@@ -279,9 +279,9 @@ private fun MatrixHead(chart: TypeChart, row: Int, col: Int, pan: ScrollState, o
         ) {
             if (row >= 0 && col >= 0) {
                 val m = multiplier(chart, ALL_TYPES[row], listOf(ALL_TYPES[col]))
-                TypeChip(ALL_TYPES[row], size = ChipSize.Sm, symbol = false) // the axes show both symbols; the words need this line
+                TypeChip(ALL_TYPES[row], size = ChipSize.Full, symbol = false) // the axes show both symbols; the words need this line
                 Text("→", style = t.body)
-                TypeChip(ALL_TYPES[col], size = ChipSize.Sm, symbol = false)
+                TypeChip(ALL_TYPES[col], size = ChipSize.Full, symbol = false)
                 MultiplierBadge(m, small = true)
                 Text(attackWord(m), Modifier.weight(1f, fill = false), style = t.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {

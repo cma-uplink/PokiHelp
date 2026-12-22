@@ -1,5 +1,9 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.designsystem.confidenceOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -185,7 +189,7 @@ private fun EmptySide(mine: Boolean) =
 
 /** What TalkBack says for a tile or a row. */
 private fun monSpoken(sp: Species, m: MonNow, mine: Boolean, item: ItemRead?): String = listOfNotNull(
-    sp.name, if (mine) "yours" else "theirs", if (m.fainted) "fainted" else "HP ${hpText(m, mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
+    displayName(sp), if (mine) "yours" else "theirs", if (m.fainted) "fainted" else "HP ${hpText(m, mine)}", item?.let { "item: ${it.name} ${it.note}".trim() },
     m.status.label.takeIf { m.status != Status.NONE }, stagesText(m),
 ).joinToString(", ") + ". Open details"
 
@@ -200,7 +204,7 @@ private fun MonTile(data: GameData, st: TrackerState, r: Ref, nameBeside: Boolea
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = t.cardTitle)
+    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = t.cardTitle)
     PixelCard(modifier, onClick = onOpen) {
         Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }, verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item), verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +273,7 @@ private fun MonRow(data: GameData, st: TrackerState, r: Ref, fit: RowFit, style:
     val m = monNow(st, r)
     val item = itemOf(data, st, r)
     val t = MaterialTheme.pokiType
-    @Composable fun Name() = Text(breakAfterHyphen(sp.name), style = style)
+    @Composable fun Name() = Text(breakAfterHyphen(displayName(sp)), style = style)
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen), contentAlignment = Alignment.CenterStart) {
         Column(Modifier.clearAndSetSemantics { contentDescription = monSpoken(sp, m, r.mine, item) }) {
             if (fit.above) Name()
@@ -323,18 +327,23 @@ private fun TileItem(data: GameData, item: ItemRead) =
         if (item.id != null || item.guessed) ItemIcon(data, item.id)
         Column {
             Text(item.name, style = MaterialTheme.pokiType.body)
-            if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (item.sure != null) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(pct(item.sure), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure))
+            } else if (item.note.isNotEmpty()) Text(item.note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
-/** An item's picture, then its name and note on one line ("Choice Scarf 42% maybe"). */
+/** An item's picture, then its name and note on one line ("Choice Scarf 42%" and its dots). */
 @Composable
 internal fun ItemLine(data: GameData, item: ItemRead) {
     val t = MaterialTheme.pokiType
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.heightIn(min = ITEM_ICON), horizontalArrangement = Arrangement.spacedBy(CELL_GAP), verticalAlignment = Alignment.CenterVertically) {
         if (item.id != null || item.guessed) ItemIcon(data, item.id)
-        Text(buildAnnotatedString { append(item.name); withStyle(SpanStyle(color = dim)) { append(" ${item.note.replace(' ', NBSP)}") } }, style = t.body)
+        val note = if (item.sure != null) pct(item.sure) else item.note
+        Text(buildAnnotatedString { append(item.name); withStyle(SpanStyle(color = dim)) { append(" ${note.replace(' ', NBSP)}") } }, Modifier.weight(1f, fill = false), style = t.body)
+        if (item.sure != null) ConfidenceDots(confidenceOf(item.sure), word = topWord(item.sure))
     }
 }
 
@@ -366,16 +375,16 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
     }
     val canMega = m.megaForm == null && (if (r.mine) st.read.mine else st.read.theirs).none { it.megaForm != null }
     // A 0 still being typed is logged when the sheet goes, as when the field loses focus.
-    LogSheetFrame(sp.name, { vm.commitTyped(); onDismiss() }) {
+    LogSheetFrame(displayName(sp), { vm.commitTyped(); onDismiss() }) {
         if (m.fainted) FaintedWord()
         else {
             SubHeading(if (r.mine) "Your HP" else "Their HP")
-            HpEntry(m.hp, m.maxHp, percent = !r.mine, sp.name, { vm.setHp(r, it) }, { vm.stepHp(r, it) }, { vm.typeHp(r, it) }, vm::commitTyped)
+            HpEntry(m.hp, m.maxHp, percent = !r.mine, displayName(sp), { vm.setHp(r, it) }, { vm.stepHp(r, it) }, { vm.typeHp(r, it) }, vm::commitTyped)
             SubHeading("Status and stages")
             StatusAndStages(sp, m, r, abilityNow(data, st, r, sp), vm)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (canMega) forms.forEach { f ->
-                    PixelButton(if (forms.size == 1) "Mega Evolved" else f.name, { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${f.name}")
+                    PixelButton(if (forms.size == 1) "Mega Evolved" else displayName(f), { vm.log(LoggedEvent.Mega(r, f.id)) }, style = PixelButtonStyle.Secondary, spokenText = "Mega Evolved into ${displayName(f)}")
                 }
                 if (item != null && !m.itemGone && (!r.mine || forms.isEmpty()))
                     PixelButton("Item used up", { vm.log(LoggedEvent.Item(r, seen = false, gone = true)) }, style = PixelButtonStyle.Secondary, spokenText = "Item used up or lost")
@@ -389,13 +398,14 @@ internal fun MonSheet(data: GameData, st: TrackerState, r: Ref, vm: TrackerViewM
     }
 }
 
-/** A table row: picture, label, value at the right edge. */
+/** A table row: picture, label, value at the right edge. [confidence] adds how sure it is, as dots and a word. */
 @Composable
-internal fun FactRow(label: String, value: String, icon: (@Composable () -> Unit)? = null) =
+internal fun FactRow(label: String, value: String, icon: (@Composable () -> Unit)? = null, confidence: Confidence? = null, word: String? = null) =
     Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         icon?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         Text(value, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (confidence != null) ConfidenceDots(confidence, showWord = true, word = word ?: confidence.word)
     }
 
 /**
@@ -407,19 +417,23 @@ internal fun GuessTable(data: GameData, opp: OppRead?, facts: SeenFacts, now: Bo
     if (opp == null) { SkeletonBlock(Modifier.fillMaxWidth().height(160.dp)); return }
     val b = opp.belief
     val check: @Composable () -> Unit = { PixelIcon(PixelIcons.check, null) }
-    fun share(i: Int, p: Double) = if (i == 0) topGuessText(p) else pct(p)
+    fun sure(i: Int, p: Double) = if (i == 0) confidenceOf(p) else null // only the top guess says how sure it is
+    fun sureWord(i: Int, p: Double) = if (i == 0) topWord(p) else null
     if (opp.misfit) StatusTag(MISFIT_TEXT, PixelIcons.warn, StatusTone.WARN)
     if (b.noUsage) HonestyNote(NO_USAGE_TEXT)
     if (opp.hardToRead) HonestyNote(HARD_TO_READ_TEXT)
     SubHeading("Item")
-    if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, i.note, i.id?.let { { ItemIcon(data, it) } }) }
-    else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), share(i, w.p)) { ItemIcon(data, w.value) } }
+    if (facts.itemKnown || gone) itemRead(data, opp.itemShares, facts, gone).let { i -> FactRow(i.name, if (i.sure != null) pct(i.sure) else i.note, i.id?.let { { ItemIcon(data, it) } }, i.sure?.let(::confidenceOf), i.sure?.let(::topWord)) }
+    else shownShares(opp.itemShares).forEachIndexed { i, w -> FactRow(guessItemName(data, w.value), pct(w.p), { ItemIcon(data, w.value) }, sure(i, w.p), sureWord(i, w.p)) }
     SubHeading("Ability")
     if (facts.ability != null) FactRow(abilityName(data, facts.ability), "seen", check)
-    else shownShares(opp.abilityShares).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), share(i, w.p)) }
+    else shownShares(opp.abilityShares).forEachIndexed { i, w -> FactRow(abilityName(data, w.value), pct(w.p), confidence = sure(i, w.p), word = sureWord(i, w.p)) }
     val speed = if (now) opp.speedNow else opp.speedBase
     SubHeading(if (now) "Speed now" else "Speed")
-    FactRow(speedRangeText(speed), speedNote(speed))
+    FactRow(
+        speedRangeText(speed), if (speed.min == speed.max) pct(speed.likelyP) else "Top guess ${speed.likely}: ${pct(speed.likelyP)}",
+        confidence = confidenceOf(speed.likelyP), word = topWord(speed.likelyP),
+    )
     val moves = shownMoves(b)
     if (moves.isNotEmpty()) SubHeading("Moves")
     moves.forEach { g -> FactRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), if (g.revealed) check else null) }
@@ -490,8 +504,8 @@ private fun StatusAndStages(sp: Species, m: MonNow, ref: Ref, ability: String?, 
         }
     }
     statusNote(m.status)?.let { HonestyNote(it) }
-    StageStepper("Speed", m.spe, sp.name) { vm.stepStage(ref, SPE, it) }
-    if (ref.mine) StageStepper("Attack", m.atk, sp.name) { vm.stepStage(ref, ATK, it) }
+    StageStepper("Speed", m.spe, displayName(sp)) { vm.stepStage(ref, SPE, it) }
+    if (ref.mine) StageStepper("Attack", m.atk, displayName(sp)) { vm.stepStage(ref, ATK, it) }
 }
 
 /** "Speed stage", then - value +: the buttons are in the same place on every row. */

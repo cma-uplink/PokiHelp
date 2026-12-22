@@ -1,5 +1,6 @@
 package app.pokihelp.feature.meta
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.widthIn
@@ -149,13 +150,16 @@ fun TournamentScreen(data: GameData, id: String, onOpenTeam: (String) -> Unit, o
 private fun TournamentTop(t: Tournament, label: String, source: String, spNote: Boolean, hiddenNote: String?, modifier: Modifier) {
     val uri = LocalUriHandler.current
     val link = safeLink(t.url)
-    PixelCard(modifier) {
-        Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
-        Body("${tournamentLine(t)} · ${t.regulation}")
+    Column(modifier) {
+        PixelCard {
+            Text(t.name, Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+            Body("${tournamentLine(t)} · ${t.regulation}")
+            if (spNote) Body(SP_NOTE)
+            hiddenNote?.let { Body(it) }
+            if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
+        }
+        // Never inside the card: the source sits right under it.
         SourceLine(label, "$source · ${t.teams.size} top teams", null)
-        if (spNote) Body(SP_NOTE)
-        hiddenNote?.let { Body(it) }
-        if (link != null) PixelButton("Open on Limitless", { runCatching { uri.openUri(link) } }, style = PixelButtonStyle.Secondary, spokenText = "Open ${t.name} on Limitless")
     }
 }
 
@@ -196,7 +200,7 @@ private fun TeamCard(
         if (sets) team.slots.forEach { s ->
             val sp = s.speciesId?.let(data.speciesById::get) ?: return@forEach
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(breakAfterHyphen(sp.name), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
+                Text(breakAfterHyphen(displayName(sp)), style = MaterialTheme.pokiType.body, fontWeight = FontWeight.SemiBold)
                 Body(listOfNotNull(s.item?.let { data.itemsById[it]?.name }, s.ability?.let { data.abilitiesById[it]?.name }, s.nature.displayName).joinToString(" · "))
                 Text(s.moves.filterNotNull().joinToString(" · ") { data.movesById[it]?.name ?: it }, style = MaterialTheme.pokiType.body)
             }
@@ -213,8 +217,8 @@ private fun TeamCard(
 /** A 40dp sprite with its item's art at the corner; one 48dp button that opens the Pokémon page. */
 @Composable
 private fun SpriteWithItem(sp: Species, item: String?, megaTypes: Map<String, List<String>>, onClick: () -> Unit) {
-    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${sp.name}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
-        .semantics(mergeDescendants = true) { contentDescription = sp.name }) {
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClickLabel = "Open ${displayName(sp)}", onClick = onClick).padding(end = 8.dp, bottom = 6.dp)
+        .semantics(mergeDescendants = true) { contentDescription = displayName(sp) }) {
         SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
         if (item != null) ItemTile(item, megaTypes[item], Modifier.align(Alignment.BottomEnd).offset(6.dp, 6.dp), size = 20.dp)
     }

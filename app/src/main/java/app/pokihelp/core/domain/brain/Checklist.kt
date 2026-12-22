@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.brain
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.ALL_TYPES
@@ -63,7 +64,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
         if (empty >= 0) {
             val (owned, notOwned) = filler.rank(ctx.slots, empty, keep, 1, pass2 = 3)
             return (owned + notOwned).filter { it.gain > 0 }.take(2).map {
-                Fix.AddPokemon(it, null, Reason("fix:add:${it.candidate.speciesId}", "Add ${data.speciesById[it.candidate.speciesId]?.name}: ${role.label}", it.gain, Tone.GOOD))
+                Fix.AddPokemon(it, null, Reason("fix:add:${it.candidate.speciesId}", "Add ${data.speciesById[it.candidate.speciesId]?.let(::displayName)}: ${role.label}", it.gain, Tone.GOOD))
             }
         }
         val best = ctx.filled.mapNotNull { s ->
@@ -71,7 +72,7 @@ class Checklist(private val brain: DefaultTeamBrain) {
             (owned + notOwned).maxByOrNull { it.gain }?.let { s to it }
         }.filter { it.second.gain > 0 }.minWithOrNull(compareBy({ -it.second.gain }, { it.first.index })) ?: return emptyList()
         val (out, sug) = best
-        val name = data.speciesById[sug.candidate.speciesId]?.name
+        val name = data.speciesById[sug.candidate.speciesId]?.let(::displayName)
         return listOf(Fix.AddPokemon(sug, out.index, Reason("fix:swap:${sug.candidate.speciesId}", "Swap ${out.m.name} for $name: ${role.label}", sug.gain, Tone.GOOD)))
     }
 

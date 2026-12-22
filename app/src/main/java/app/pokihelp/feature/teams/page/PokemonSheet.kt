@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -135,13 +136,13 @@ internal fun PokemonSheetContent(
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
-                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Sm) } }
+                Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
+                TypeChipFlow { species.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
-            if (own) PixelIconButton(ShareIcons.more, "More for ${species.name}", { picker = Picker.MORE })
+            if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${species.name}")
+            if (own) PixelButton("Change", onChange, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.swap, spokenText = "Change ${displayName(species)}")
             PixelButton("Open in calc", { onDismiss(); nav.onOpenInCalc(slot) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calc, shorter = listOf("Calc"))
             if (own) UndoButton(canUndo, actions::onUndo) // the bar's own is behind this sheet; here it leaves the name its room
         }
@@ -225,7 +226,7 @@ internal fun PokemonSheetContent(
         Picker.REPLACE -> ActionSheet("Replace which move?", view.moves.mapIndexed { i, m ->
             SheetAction(m?.name ?: "Move ${i + 1}", PixelIcons.swap) { actions.onMove(index, i, replacement) }
         }, close)
-        Picker.MORE -> ActionSheet(species.name, builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
+        Picker.MORE -> ActionSheet(displayName(species), builds + slotMenu(state.team.id, index, nav.onOpenTool, onRemove), close)
         null -> {}
     }
 }

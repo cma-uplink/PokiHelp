@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.weakness
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Team
@@ -67,7 +68,7 @@ data class Applied(val team: Team, val message: String)
  */
 fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
     val slots = team.slots
-    fun name(i: Int) = slots.getOrNull(i)?.speciesId?.let { data.speciesById[it]?.name ?: it }
+    fun name(i: Int) = slots.getOrNull(i)?.speciesId?.let { displayName(data, it) }
     fun with(i: Int, slot: TeamSlot) = team.copy(slots = slots.mapIndexed { j, s -> if (j == i) slot else s })
     fun heldElsewhere(i: Int, item: String) = slots.withIndex().any { (j, s) -> j != i && s.item == item }
     return when (fix) {
@@ -81,7 +82,7 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
                 item = incoming.item?.takeUnless { heldElsewhere(i, it) },
                 moves = List(MOVES_PER_SLOT) { incoming.moves.getOrNull(it) },
             )
-            Applied(with(i, slot), name(i)?.let { "Swapped $it for ${sp.name}" } ?: "Added ${sp.name}")
+            Applied(with(i, slot), name(i)?.let { "Swapped $it for ${displayName(sp)}" } ?: "Added ${displayName(sp)}")
         }
         is Fix.SetItem -> {
             val s = slots.getOrNull(fix.slot)?.takeIf { it.speciesId != null && it.item != fix.itemId } ?: return null
@@ -95,13 +96,13 @@ fun applyFix(data: GameData, team: Team, fix: Fix): Applied? {
             val move = data.movesById[fix.moveId]?.takeIf { it.id !in s.moves } ?: return null
             val index = fix.replaceIndex ?: s.moves.indexOfFirst { it == null }.takeIf { it >= 0 } ?: return null
             if (index !in 0 until MOVES_PER_SLOT) return null
-            Applied(with(fix.slot, slotWithMove(s, index, move.id)), "Taught ${move.name} to ${sp.name}")
+            Applied(with(fix.slot, slotWithMove(s, index, move.id)), "Taught ${move.name} to ${displayName(sp)}")
         }
         is Fix.SetAbility -> {
             val s = slots.getOrNull(fix.slot)?.takeIf { it.ability != fix.abilityId } ?: return null
             val sp = s.speciesId?.let(data.speciesById::get)?.takeIf { fix.abilityId in abilityIds(it) } ?: return null
             val ability = data.abilitiesById[fix.abilityId]?.name ?: fix.abilityId
-            Applied(with(fix.slot, s.copy(ability = fix.abilityId)), "${sp.name} now has $ability")
+            Applied(with(fix.slot, s.copy(ability = fix.abilityId)), "${displayName(sp)} now has $ability")
         }
         is Fix.OpenWeakness, is Fix.OpenCounters -> null
     }

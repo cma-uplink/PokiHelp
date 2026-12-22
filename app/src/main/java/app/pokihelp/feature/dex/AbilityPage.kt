@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ fun AbilityPage(data: GameData, abilityId: String, onOpenPokemon: (String) -> Un
         }
         items(holders, key = { it.first.id }) { (s, slot) ->
             PokemonListRow(
-                s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
+                s.num, displayName(s), s.types, s.spriteId, onClick = { onOpenPokemon(s.id) },
                 trailingValue = if (slot == AbilitySlot.HIDDEN) slot.label else null,
                 trailingIcon = if (slot == AbilitySlot.HIDDEN) PixelIcons.eyeOff else null,
             )

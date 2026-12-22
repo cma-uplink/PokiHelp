@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Species
@@ -122,6 +123,6 @@ fun calcShareText(state: CalcUiState, data: GameData): String {
     }.joinToString("") { " $it" }
     fun p(x: Double) = String.format(Locale.ROOT, "%.1f", x).removeSuffix(".0")
     return "$boost$aStat${ability(state.attacker).trim().let { if (it.isEmpty()) "" else "$it " }}${aItem.trim().let { if (it.isEmpty()) "" else "$it " }}" +
-        "${state.attacker.species.name} ${state.move.name} vs. $dStats${ability(state.defender)}$dItem ${state.defender.species.name}$field: " +
+        "${displayName(state.attacker.species)} ${state.move.name} vs. $dStats${ability(state.defender)}$dItem ${displayName(state.defender.species)}$field: " +
         "${r.min}-${r.max} (${p(r.minPercent)} - ${p(r.maxPercent)}%) -- ${state.verdict.text}"
 }

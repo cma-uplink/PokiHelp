@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -136,7 +137,7 @@ private fun fieldWords(f: Field): String =
 
 /** The goal before it is checked: "Survive Garchomp Earthquake · 2 hits · always". */
 fun goalLabel(data: GameData, goal: Goal): String {
-    fun name(id: String) = data.speciesById[id]?.name ?: id
+    fun name(id: String) = displayName(data, id)
     fun move(id: String?) = id?.let { data.movesById[it]?.name ?: it } ?: "?"
     fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
     return when (goal) {

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -93,7 +94,7 @@ private fun IncomingContent(s: IncomingState, question: String, action: String, 
                 s.pokemon.forEach { sp ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                         SpriteSlot(sp.spriteId, sp.types.first(), 40.dp, contentDescription = null)
-                        Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = t.body)
+                        Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = t.body)
                     }
                 }
             }

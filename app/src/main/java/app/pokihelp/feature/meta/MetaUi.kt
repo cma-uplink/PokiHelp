@@ -138,7 +138,7 @@ fun UsageRowItem(row: UsageRow, scale: Double, plan: UsageRowPlan, onClick: () -
     val tallest = with(density) { (t.body.lineHeight * 2).toDp() } + bar + ROW_AIR * 3
     val value: @Composable () -> Unit = {
         PercentText(row.mon.usage)
-        row.mover?.let { if (plan.style == UsageRowStyle.COMPACT) TrendShort(it.kind, it.delta) else TrendWord(it.kind, it.delta) }
+        row.mover?.let { TrendWord(it.kind, it.delta) } // the arrow form is short enough for every style
     }
     Row(
         modifier.fillMaxWidth().heightIn(min = maxOf(dense.spriteRowMin, tallest)).clickable(role = Role.Button, onClick = onClick)
@@ -178,13 +178,6 @@ private val ROW_AIR = 2.dp
 /** Two digits and "Down 0.6" in the 14sp table style (0.6em a character). */
 private val RANK_WIDTH = 17.sp
 private val TREND_WIDTH = 67.5.sp
-
-/** [TrendWord] for tight columns: the arrow and the signed points. */
-@Composable
-private fun TrendShort(kind: Mover, delta: Double) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-    PixelImage(when (kind) { Mover.RISING -> ProIcons.trendUp; Mover.FALLING -> ProIcons.trendDown; Mover.NEW -> ProIcons.newMark }, 16.dp, null)
-    Text(trendShort(kind, delta), style = MaterialTheme.pokiType.numberDense)
-}
 
 /** One option and its share: an optional sprite, the name (wraps by words), a bar and the percent. */
 @Composable

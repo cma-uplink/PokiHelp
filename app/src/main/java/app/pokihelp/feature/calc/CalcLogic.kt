@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Ability
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Item
@@ -543,7 +544,7 @@ fun buildState(
     )
     val aSpeed = sideSpeed(data, inputs, a, inputs.tailwind)
     val notLegal = listOf(a to aSpecies, d to dSpecies).filter { (side, sp) -> side.ability != null && side.ability !in speciesAbilities(sp) && side.ability !in data.notInChampionsAbilities }
-        .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${sp.name}" }
+        .map { (side, sp) -> "${abilityById(data, side.ability!!).name}: not legal on ${displayName(sp)}" }
     val format = if (doubles) usage?.doubles else usage?.singles
     return CalcUiState(
         inputs = inputs,

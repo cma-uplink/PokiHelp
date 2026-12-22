@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -109,13 +110,13 @@ fun ItemContent(
             item(key = "usersHead") {
                 Column(Modifier.padding(top = Rhythm.section - Spacing.md, bottom = Spacing.xs)) {
                     SectionHeader(if (users.isEmpty()) "Top users" else "Top users · ${users.size}")
-                    SourceLine(label, usageSourceText(label, usage), sourceUrl)
+                    SourceLine(label, usageSourceText(label, usage), sourceUrl, dataRegulation = usage.regulation, selectedRegulation = data.regulation)
                     if (users.isEmpty()) Text("No top users yet.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(users, key = { it.species.id }) { u ->
                 PokemonListRow(
-                    u.species.num, u.species.name, u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
+                    u.species.num, displayName(u.species), u.species.types, u.species.spriteId, onClick = { onOpenPokemon(u.species.id) },
                     trailingValue = shareText(u.share), trailingLabel = "SETS",
                 )
                 DashedDivider()

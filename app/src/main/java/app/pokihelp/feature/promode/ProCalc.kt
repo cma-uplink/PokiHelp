@@ -1,5 +1,6 @@
 package app.pokihelp.feature.promode
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,7 @@ internal fun ProResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
     ) {
         Column(Modifier.padding(narrowPad(dense.cardPad, dense.cardPadNarrow)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
+                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
                 Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
             )
             // The range keeps its normal headline size (pro mode never shrinks text); the row is laid out around it.
@@ -147,8 +148,8 @@ internal fun ProStatsTable(state: CalcUiState, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val rows = listOf(
-        Triple(state.attacker.species.name, state.attacker.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = true)),
-        Triple(state.defender.species.name, state.defender.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = false)),
+        Triple(displayName(state.attacker.species), state.attacker.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = true)),
+        Triple(displayName(state.defender.species), state.defender.stats, statsInPlay(state.move.id, offenseStat(state.move), defenseStat(state.move), attacker = false)),
     )
     val cellGap = Spacing.xs
     val (namePx, cellPx) = remember(rows.map { it.first }, t, measurer, density) {

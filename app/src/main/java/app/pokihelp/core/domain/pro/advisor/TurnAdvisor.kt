@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.pro.advisor
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.Tone
@@ -90,7 +91,7 @@ class TurnAdvisor(private val ctx: BattleContext, private val checkCancel: () ->
     private val share = foes.minOfOrNull { it.share } ?: 1.0
     private val dists = IdentityHashMap<MoveDamage, Attack>()
     private fun dist(d: MoveDamage) = dists.getOrPut(d) { useDist(d) }
-    private fun name(id: String?) = id?.let { data.speciesById[it]?.name ?: it } ?: "?"
+    private fun name(id: String?) = id?.let { displayName(data, it) } ?: "?"
     private fun myName(m: Me) = name(m.mon.slot.speciesId)
     private fun foeName(f: Foe) = name(f.mon.speciesId)
     private fun foeAt(pos: Int) = foes.firstOrNull { it.pos == pos }

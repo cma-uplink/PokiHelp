@@ -18,7 +18,8 @@ import app.pokihelp.core.data.meta.movers
 import app.pokihelp.core.data.meta.ordinal
 import app.pokihelp.core.data.meta.usableMetaTeam
 import app.pokihelp.core.data.sample.MetaTeam
-import app.pokihelp.feature.dex.displayName
+import app.pokihelp.core.domain.displayName
+import app.pokihelp.core.domain.usageRegulationNote
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.pro.percentText
 import app.pokihelp.feature.pro.trendSpoken
@@ -75,9 +76,7 @@ fun moverSections(rows: List<UsageRow>, format: UsageFormat): MoverSections {
 }
 
 /** "Usage from Reg M-C. Pokémon new in Reg M-D have no numbers yet." when the usage regulation is not the app's. */
-fun regulationNote(format: UsageFormat, appRegulation: String): String? =
-    if (format.regulation.equals(appRegulation, ignoreCase = true)) null
-    else "Usage from ${format.regulation}. Pokémon new in $appRegulation have no numbers yet."
+fun regulationNote(format: UsageFormat, appRegulation: String): String? = usageRegulationNote(format.regulation, appRegulation)
 
 /** Movers compare with last month; when last month was another regulation, say so. */
 fun compareNote(format: UsageFormat): String? =
@@ -115,13 +114,6 @@ fun usageRowStyle(contentDp: Float, fontScale: Float): UsageRowStyle = when {
 
 /** A FULL row has room for a sparkline too (48dp and its gap). */
 fun usageRowSpark(contentDp: Float, fontScale: Float): Boolean = contentDp >= 84 + 209 * fontScale + 56
-
-/** "+5.8", "−0.6" or "New": the trend where the word does not fit; TalkBack still hears "up 5.8 points". */
-fun trendShort(kind: Mover, delta: Double): String = when (kind) {
-    Mover.RISING -> "+" + trendText(kind, delta).substringAfter(' ')
-    Mover.FALLING -> "\u2212" + trendText(kind, delta).substringAfter(' ')
-    Mover.NEW -> trendText(kind, delta)
-}
 
 /** "2026-12-14" -> "14 Dec 2026"; also takes an ISO time ("2026-12-15T09:45:36Z"). Anything else as it is. */
 fun dateText(date: String): String {

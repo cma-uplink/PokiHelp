@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,9 +44,9 @@ fun SlotTipsCard(data: GameData, state: TeamEditorUiState, index: Int, actions: 
     val tips = (load as? Load.Ready)?.value?.let { slotTips(it, slot) }
     PixelCard {
         val summary = when (load) {
-            Load.Loading -> "Checking ${species.name}'s job…"
+            Load.Loading -> "Checking ${displayName(species)}'s job…"
             Load.Failed -> UNAVAILABLE
-            is Load.Ready -> tipsHeadline(tips!!.count, species.name)
+            is Load.Ready -> tipsHeadline(tips!!.count, displayName(species))
         }
         ExpandHeader("Tips for this slot", summary, open) { open = !open }
         BrainMessage(vm, message)
@@ -82,7 +83,7 @@ private fun TipsBody(advice: BuildAdvice, tips: SlotTips, data: GameData, state:
             }) {
                 TypeChipFlow(gap = Spacing.sm, lineGap = Spacing.xs) {
                     Text(move.name, style = t.cardTitle)
-                    TypeChip(move.type, size = ChipSize.Sm)
+                    TypeChip(move.type, size = ChipSize.Full)
                 }
             }
         }

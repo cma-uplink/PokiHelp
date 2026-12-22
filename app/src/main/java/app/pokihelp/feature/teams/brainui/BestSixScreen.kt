@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,7 +176,7 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
             SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                     if (!pick.candidate.owned) NotOwnedTag()
                 }
                 pick.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -205,7 +206,7 @@ private fun MemberPickSheet(mode: PickMode, team: BestTeam, data: GameData, onDi
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ids.forEach { id ->
                     val on = id in chosen
-                    PixelFilterChip(data.speciesById[id]?.name ?: id, on, { chosen = if (on) chosen - id else chosen + id })
+                    PixelFilterChip(displayName(data, id), on, { chosen = if (on) chosen - id else chosen + id })
                 }
             }
             PixelButton("Build again", { onBuild(chosen.toSet()) }, Modifier.fillMaxWidth(), enabled = chosen.isNotEmpty(), icon = PixelIcons.sparkle)

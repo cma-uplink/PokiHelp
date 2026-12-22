@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +115,7 @@ internal fun TeamCards(slots: List<SlotView>, rules: Rules, megaTypes: Map<Strin
     val swap by rememberUpdatedState(onSwap)
     val haptics = LocalHapticFeedback.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val nameStyle = cardNameStyle(slots.mapNotNull { it.species?.name }, with(LocalDensity.current) { ((maxWidth - Rhythm.item * (COLUMNS - 1)) / COLUMNS - CARD_PAD * 2).roundToPx() })
+        val nameStyle = cardNameStyle(slots.mapNotNull { it.species?.let(::displayName) }, with(LocalDensity.current) { ((maxWidth - Rhythm.item * (COLUMNS - 1)) / COLUMNS - CARD_PAD * 2).roundToPx() })
         Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
             slots.indices.chunked(COLUMNS).forEach { row ->
                 Row(
@@ -151,7 +152,7 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
     val c = MaterialTheme.colorScheme
     val species = v.species
     val unfinished = isUnfinished(v, rules)
-    val words = cardWords(index, species?.name, v.itemName.takeIf { v.slot.item != null }, unfinished)
+    val words = cardWords(index, species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, unfinished)
     PixelSurface(
         Modifier.fillMaxWidth().fillMaxHeight().clearAndSetSemantics {
             contentDescription = words
@@ -177,7 +178,7 @@ private fun SlotCard(index: Int, v: SlotView, rules: Rules, megaTypes: Map<Strin
                     v.slot.item?.let { ItemTile(it, megaTypes[it], size = 24.dp) }
                 }
                 // One line: names are single words, and a word never breaks.
-                Text(species.name, style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(displayName(species), style = nameStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 if (unfinished) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     PixelIcon(PixelIcons.warn, null, tint = MaterialTheme.pokiColors.warning)
                     Text("To do", style = MaterialTheme.pokiType.body, color = c.onSurfaceVariant, maxLines = 1, softWrap = false)
@@ -197,7 +198,7 @@ internal fun TeamStrip(slots: List<SlotView>, rules: Rules, onOpen: (Int) -> Uni
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             slots.forEachIndexed { i, v ->
-                val words = cardWords(i, v.species?.name, v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules))
+                val words = cardWords(i, v.species?.let(::displayName), v.itemName.takeIf { v.slot.item != null }, isUnfinished(v, rules))
                 PixelSurface(
                     Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics { contentDescription = words; role = Role.Button; onClick { onOpen(i); true } },
                     shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, onClick = { onOpen(i) },

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.damage.Terrain
 import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
@@ -122,7 +123,7 @@ private fun damageDuel(
 fun assumedAbilities(data: GameData, slots: List<TeamSlot>): List<String> = slots.mapNotNull { slot ->
     val form = battleSpecies(data, slot)?.takeIf { slot.ability == null && !it.isMega } ?: return@mapNotNull null
     val ability = assumedAbility(form).takeIf { it in MODELLED_ABILITIES && it != "intimidate" } ?: return@mapNotNull null
-    "${form.name} has no ability yet. Counted as ${data.abilitiesById[ability]?.name ?: ability}."
+    "${displayName(form)} has no ability yet. Counted as ${data.abilitiesById[ability]?.name ?: ability}."
 }
 
 private fun hits(n: Int) = if (n == 1) "1 hit" else "$n hits"
@@ -130,8 +131,8 @@ private fun turns(n: Int) = if (n == 1) "1 turn" else "$n turns"
 
 /** Who wins and why, in a sentence that names both: "Garchomp wins: likely KO in 1 turn, Sneasler needs 2." */
 fun duelSentence(d: DamageDuel): String {
-    val me = d.verdict.species.name
-    val foe = d.foe.name
+    val me = displayName(d.verdict.species)
+    val foe = displayName(d.foe)
     val (m, t) = d.mineTurns to d.theirsTurns
     if (m == null && t == null) return "Neither gets a likely KO in $MAX_HITS turns."
     if (d.verdict.matchup == Matchup.SPEED_TIE) return "Speed tie: whoever moves first wins, with a likely KO in ${turns(m ?: t!!)}."
@@ -147,8 +148,8 @@ fun duelSentence(d: DamageDuel): String {
 
 /** "Sneasler is faster: 172 to 169 Speed." and, when priority turns that round, the move that does. */
 fun speedSentence(d: DamageDuel): String {
-    val me = d.verdict.species.name
-    val foe = d.foe.name
+    val me = displayName(d.verdict.species)
+    val foe = displayName(d.foe)
     val speed = when {
         d.mySpeed == d.foeSpeed -> "Speed tie at ${d.mySpeed}."
         d.mySpeed > d.foeSpeed -> "$me is faster: ${d.mySpeed} to ${d.foeSpeed} Speed."

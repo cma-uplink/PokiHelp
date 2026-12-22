@@ -1,5 +1,6 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.Confidence
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.domain.Nature
@@ -254,11 +255,11 @@ class TrackerLogicTest {
     }
 
     @Test fun whoMovesFirstIsNamedFromTheLikelierSide() {
-        assertEquals(FirstRead("You first", "100%", "very likely"), firstRead(0.0))
-        assertEquals(FirstRead("Foe first", "92%", "very likely"), firstRead(0.92))
-        assertEquals(FirstRead("Foe first", "64%", "likely"), firstRead(0.64))
-        assertEquals(FirstRead("Even", "50%", ""), firstRead(0.5)) // "Even 50% maybe" says nothing
-        assertEquals(FirstRead("You first", "51%", "maybe"), firstRead(0.49))
+        assertEquals(FirstRead("You first", "100%", Confidence.VERY_LIKELY), firstRead(0.0))
+        assertEquals(FirstRead("Foe first", "92%", Confidence.VERY_LIKELY), firstRead(0.92))
+        assertEquals(FirstRead("Foe first", "64%", Confidence.LIKELY), firstRead(0.64))
+        assertEquals(FirstRead("Even", "50%", null), firstRead(0.5)) // "Even 50% maybe" says nothing
+        assertEquals(FirstRead("You first", "51%", Confidence.MAYBE), firstRead(0.49))
     }
 
     @Test fun damageKeepsTheWiderRangeInSight() {
@@ -353,7 +354,7 @@ class TrackerLogicTest {
     @Test fun theItemShownIsSeenGoneOrAGuess() {
         val b = DefaultSetInference(data, ProFixtures.usage).prior("garchomp")
         val top = b.itemShares().first()
-        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true), itemRead(data, b, SeenFacts()))
+        assertEquals(ItemRead(top.value, guessItemName(data, top.value), topGuessText(top.p), guessed = true, sure = top.p), itemRead(data, b, SeenFacts()))
         assertEquals(ItemRead("choicescarf", "Choice Scarf", "seen"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true)))
         assertEquals(ItemRead("choicescarf", "Choice Scarf", "gone now"), itemRead(data, b, SeenFacts("choicescarf", itemKnown = true), gone = true))
         assertEquals(ItemRead(null, "No item", "seen"), itemRead(data, b, SeenFacts(null, itemKnown = true)))

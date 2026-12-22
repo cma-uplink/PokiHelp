@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -97,7 +98,7 @@ private fun SpriteViewerContent(data: GameData, species: Species, openShiny: Boo
                     IconButton(onDismiss, shape = PixelShapes.c4) { PixelIcon(PixelIcons.cross, "Close", size = Dense.glyphButton, tint = c.onSurface) }
                 }
                 TypeChipFlow(Modifier.fillMaxWidth().padding(start = Spacing.sm)) {
-                    form.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+                    form.types.forEach { TypeChip(it, size = ChipSize.Full) }
                     if (form.isUpcoming) NotInChampionsNote()
                 }
                 SpriteSlot(form.spriteId, form.types.first(), tile, shiny = shiny, contentDescription = if (shiny) "$name, shiny" else name, uncropped = true)

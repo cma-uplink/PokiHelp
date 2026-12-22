@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -101,7 +102,7 @@ internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
             SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Text(breakAfterHyphen(species.name), Modifier.realName(species.name), style = t.cardTitle)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)
                     if (!s.candidate.owned) NotOwnedTag()
                 }
                 s.candidate.buildLabel?.let { Text(it, style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -109,6 +110,6 @@ internal fun SuggestionRow(s: Suggestion, data: GameData, onAdd: () -> Unit) {
             Text(gainText(s.gain), style = t.numberDense)
         }
         ReasonList(s.reasons, max = 3)
-        PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${species.name}, ${gainText(s.gain)} points")
+        PixelButton("Add", onAdd, style = PixelButtonStyle.Secondary, icon = PixelIcons.plus, spokenText = "Add ${displayName(species)}, ${gainText(s.gain)} points")
     }
 }

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.dex
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.widthIn
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.background
@@ -197,7 +198,7 @@ private fun Side(s: Species, name: String, end: Boolean, onChange: () -> Unit, m
             textAlign = if (end) TextAlign.End else TextAlign.Start,
         )
         TypeChipFlow(gap = Spacing.xs, lineGap = Spacing.xs, align = align) {
-            s.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+            s.types.forEach { TypeChip(it, size = ChipSize.Full) }
         }
     }
 }
@@ -394,7 +395,7 @@ private fun Legend(ability: Boolean) {
 private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, bName: String) {
     val symbols = isRoomyWindow()
     // Chip width: the widest type name in the table plus the small chip's padding and border, and the symbols where there is room.
-    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Sm) else 0.dp
+    val chipW = widest(table.rows.map { it.type.uppercase() }.ifEmpty { listOf("") }, MaterialTheme.pokiType.label) + 16.dp + if (symbols) chipSymbolWidth(ChipSize.Full) else 0.dp
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         // Breathing room so the sprites don't sit on the first row's cells.
         Row(Modifier.padding(bottom = Spacing.sm).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -410,7 +411,7 @@ private fun Matrix(table: MatchupTable, a: Species, aName: String, b: Species, b
                 },
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Sm, symbol = symbols) }
+                Box(Modifier.widthIn(min = chipW)) { TypeChip(r.type, size = ChipSize.Full, symbol = symbols) }
                 Cell(r.a, r.aAbility != null, Modifier.weight(1f))
                 Cell(r.b, r.bAbility != null, Modifier.weight(1f))
             }

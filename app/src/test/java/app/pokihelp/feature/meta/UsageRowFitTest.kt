@@ -3,7 +3,7 @@ package app.pokihelp.feature.meta
 import app.pokihelp.RealData
 import app.pokihelp.core.data.meta.Mover
 import app.pokihelp.core.designsystem.components.nameWords
-import app.pokihelp.feature.dex.displayName
+import app.pokihelp.core.domain.displayName
 import java.awt.Font
 import java.awt.font.FontRenderContext
 import java.io.File
@@ -51,11 +51,5 @@ class UsageRowFitTest {
         assertEquals(shorts[0], pickSource(shorts, listOf(230, 160), 256))
         assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 200))
         assertEquals(shorts[1], pickSource(shorts, listOf(230, 160), 100)) // ends in an ellipsis
-    }
-
-    @Test fun shortTrendKeepsTheDirection() {
-        assertEquals("+5.8", trendShort(Mover.RISING, 0.058))
-        assertEquals("\u22120.6", trendShort(Mover.FALLING, -0.006))
-        assertEquals("New", trendShort(Mover.NEW, 0.02))
     }
 }

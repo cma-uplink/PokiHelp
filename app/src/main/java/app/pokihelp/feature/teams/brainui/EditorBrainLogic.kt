@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.brainui
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.MOVES_PER_SLOT
 import app.pokihelp.core.data.Stats
@@ -109,7 +110,7 @@ fun fixButton(fix: Fix): String = when (fix) {
     is Fix.OpenWeakness, is Fix.OpenCounters -> "Open"
 }
 
-private fun GameData.speciesName(id: String?) = id?.let { speciesById[it]?.name ?: it }
+private fun GameData.speciesName(id: String?) = id?.let { displayName(this, it) }
 private fun GameData.moveName(id: String) = movesById[id]?.name ?: id
 private fun GameData.itemName(id: String) = itemsById[id]?.name ?: id
 private fun GameData.abilityName(id: String) = abilitiesById[id]?.name ?: id
@@ -147,20 +148,20 @@ fun applyFix(fix: Fix, slots: List<TeamSlot>, data: GameData, actions: TeamEdito
             if (fix.moveId !in species.learnset || fix.moveId !in data.movesById) return STALE_FIX
             val index = moveTarget(slot, fix.moveId, fix.replaceIndex) ?: return STALE_FIX
             actions.onMove(fix.slot, index, fix.moveId)
-            return "Added ${data.moveName(fix.moveId)} to ${species.name}"
+            return "Added ${data.moveName(fix.moveId)} to ${displayName(species)}"
         }
         is Fix.SetAbility -> {
             val species = slots.getOrNull(fix.slot)?.speciesId?.let(data.speciesById::get) ?: return STALE_FIX
             if (fix.abilityId !in abilityIds(species)) return STALE_FIX
             actions.onAbility(fix.slot, fix.abilityId)
-            return "${species.name} now has ${data.abilityName(fix.abilityId)}"
+            return "${displayName(species)} now has ${data.abilityName(fix.abilityId)}"
         }
         is Fix.SetItem -> {
             val species = slots.getOrNull(fix.slot)?.speciesId?.let(data.speciesById::get) ?: return STALE_FIX
             val heldElsewhere = slots.withIndex().any { (i, s) -> i != fix.slot && s.item == fix.itemId }
             if (fix.itemId !in data.itemsById || fix.itemId in data.notInChampionsItems || heldElsewhere) return STALE_FIX
             actions.onItem(fix.slot, fix.itemId)
-            return "Gave ${data.itemName(fix.itemId)} to ${species.name}"
+            return "Gave ${data.itemName(fix.itemId)} to ${displayName(species)}"
         }
         is Fix.AddPokemon -> {
             val target = fix.replaceSlot ?: slots.indexOfFirst { it.speciesId == null }.takeIf { it >= 0 } ?: return STALE_FIX

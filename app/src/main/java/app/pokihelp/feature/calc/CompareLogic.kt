@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -359,7 +360,7 @@ fun spokenKo(text: String): String {
 
 /** A column as one spoken sentence. */
 fun compareSummary(c: CompareColumn, defender: String): String =
-    "${c.label}, ${if (c.label == "A") "pinned" else "now"}: ${c.species.name}, ${c.move.name}, ${c.move.type} type, ${c.itemName}. " +
+    "${c.label}, ${if (c.label == "A") "pinned" else "now"}: ${displayName(c.species)}, ${c.move.name}, ${c.move.type} type, ${c.itemName}. " +
         if (c.immune) "No effect on $defender." else "${c.range.replace("–", " to ")} of $defender's HP, ${if (c.ko == null) "no knockout" else spokenKo(c.badge)}."
 
 /** A difference row as one spoken sentence: "Nature. A: Adamant, raises Atk, lowers SpA. B: Jolly, ...". */

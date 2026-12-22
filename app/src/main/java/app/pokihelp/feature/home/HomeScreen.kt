@@ -89,7 +89,7 @@ import app.pokihelp.core.domain.SearchResults
 import app.pokihelp.core.domain.removeToken
 import app.pokihelp.feature.dex.DetailTab
 import app.pokihelp.feature.dex.DetailTabRequest
-import app.pokihelp.feature.dex.displayName
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.dex.RecentSearches
 import app.pokihelp.feature.dex.SearchFilterChips
 import app.pokihelp.feature.dex.previewDetailData
@@ -322,7 +322,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                         // The name the rest of the app shows ("Mega Charizard X"), not the data's "Charizard-Mega-X".
                         val name = displayName(s)
                         Text(breakAfterHyphen(name), Modifier.sharedPokemon("name-${s.id}", text = true).realName(name), style = MaterialTheme.typography.bodyLarge)
-                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Sm, symbol = isRoomyWindow()) } }
+                        TypeChipFlow { s.types.forEach { TypeChip(it, size = ChipSize.Full, symbol = isRoomyWindow()) } }
                         if (s.isUpcoming) NotInChampionsNote()
                     }
                 }
@@ -341,7 +341,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchGroups(
                     Column(Modifier.weight(1f).padding(vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(m.name, style = MaterialTheme.typography.bodyLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            TypeChip(m.type, size = ChipSize.Sm, symbol = isRoomyWindow())
+                            TypeChip(m.type, size = ChipSize.Full, symbol = isRoomyWindow())
                             Text(m.category, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

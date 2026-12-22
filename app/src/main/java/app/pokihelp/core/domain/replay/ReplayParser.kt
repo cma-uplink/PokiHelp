@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.replay
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.domain.brain.Tone
@@ -175,7 +176,7 @@ private class LogReader(val meta: ReplayMeta, val data: GameData) {
     }
 
     // ---- names -------------------------------------------------------------------------------------------------------
-    fun speciesName(m: Mon) = m.form?.name ?: m.rawName
+    fun speciesName(m: Mon) = m.form?.let(::displayName) ?: m.rawName
     /** [n] with "your" / "their" (or the side) when both sides have this species. */
     fun name(m: Mon, n: String = speciesName(m)): String {
         if ((m.species?.id ?: m.rawName) !in ambiguous) return n
@@ -431,7 +432,7 @@ private class LogReader(val meta: ReplayMeta, val data: GameData) {
     fun mega(m: Mon, stone: String) {
         if (stone in data.itemsById) { m.item = stone }
         if (m.mega == null) m.mega = data.species.firstOrNull { it.isMega && it.megaItem == stone }
-        val text = "${title(m, m.species?.name ?: m.rawName)} Mega Evolved"
+        val text = "${title(m, m.species?.let(::displayName) ?: m.rawName)} Mega Evolved"
         event(text, EventKind.MEGA)
         moment(text, Tone.INFO)
     }
@@ -634,7 +635,7 @@ private class LogReader(val meta: ReplayMeta, val data: GameData) {
             uploadedAt = meta.uploadedAt, winner = if (tie) null else win,
             mons = ordered.map { m ->
                 ReplayMon(m.side, m.species?.id, m.nick, m.brought, m.led, m.moves.toList(), m.item, m.itemGone, m.ability, m.mega?.id,
-                    m.fainted, m.hp, m.fromSheet, m.species?.name ?: m.rawName)
+                    m.fainted, m.hp, m.fromSheet, m.species?.let(::displayName) ?: m.rawName)
             },
             turns = turns.map { it.toList() }, moments = sorted, speedFacts = speedFacts, openSheets = sheets,
             notChampions = !meta.formatId.startsWith("gen9champions"), format = meta.format, mySide = mySide,

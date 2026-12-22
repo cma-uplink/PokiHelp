@@ -1,6 +1,7 @@
 package app.pokihelp.feature.calc
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -187,7 +188,7 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
         listOf(v.a, v.b).maxOf { measurer.measure(breakAfterHyphen(text(it)), style, constraints = Constraints(maxWidth = available)).lineCount }
     val name = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
     val body = MaterialTheme.pokiType.body
-    val nameLines = lines(name, px) { it.species.name }
+    val nameLines = lines(name, px) { displayName(it.species) }
     val moveLines = lines(body, px) { it.move.name }
     val itemLines = lines(body, itemPx) { it.itemName }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Rhythm.block)) {
@@ -202,10 +203,10 @@ private fun CompareSides(v: CompareView, full: Boolean, width: Dp) {
                         Text(sideWord(side.label), style = body, color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = false)
                     }
                 }
-                WholeWords(side.species.name, name, minLines = nameLines)
+                WholeWords(displayName(side.species), name, minLines = nameLines)
                 if (full) {
                     WholeWords(side.move.name, body, minLines = moveLines)
-                    TypeChip(side.move.type, size = ChipSize.Sm)
+                    TypeChip(side.move.type, size = ChipSize.Full)
                     Spacer(Modifier.height(0.dp)) // 8dp, so the chip's shadow stays clear of the item tile
                     Row(horizontalArrangement = Arrangement.spacedBy(ITEM_GAP), verticalAlignment = Alignment.CenterVertically) {
                         side.itemId?.let { ItemTile(it, side.species.types.takeIf { side.species.isMega }, size = ITEM_TILE) } ?: Spacer(Modifier.height(ITEM_TILE))
@@ -332,7 +333,7 @@ private fun DiffCellView(cell: DiffCell, modifier: Modifier = Modifier) {
             cell.status?.takeIf { it != Status.NONE }?.let { StatusIcon(it) }
             WholeWords(cell.text, MaterialTheme.pokiType.body, Modifier.weight(1f))
         }
-        cell.moveType?.let { TypeChip(it, size = ChipSize.Sm) }
+        cell.moveType?.let { TypeChip(it, size = ChipSize.Full) }
         cell.nature?.let { NatureArrows(it) }
     }
 }

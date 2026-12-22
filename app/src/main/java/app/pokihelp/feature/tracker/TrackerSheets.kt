@@ -1,5 +1,8 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.ConfidenceDots
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -97,12 +100,12 @@ private fun WhoRows(data: GameData, s: TrackerSession, refs: List<Ref>, onPick: 
 @Composable
 private fun RefRow(data: GameData, s: TrackerSession, r: Ref, note: String? = null, onClick: () -> Unit) {
     val sp = (if (r.mine) s.slots.getOrNull(r.index)?.speciesId else s.oppPreview.getOrNull(r.index))?.let(data.speciesById::get)
-    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = null) }, onClick)
+    ChoiceRow(refName(data, s, r), note, { SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", 32.dp, contentDescription = null) }, onClick = onClick)
 }
 
 /** A 48dp tappable row: a picture, a name and a short note ("seen", "80%"). */
 @Composable
-private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> Unit)? = null, confidence: Confidence? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
@@ -110,6 +113,7 @@ private fun ChoiceRow(label: String, note: String?, picture: (@Composable () -> 
         picture?.invoke()
         Text(label, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
         note?.let { Text(it, style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (confidence != null) ConfidenceDots(confidence, showWord = true)
     }
 }
 
@@ -171,7 +175,7 @@ internal fun MoveSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
                 s.slots[w.index].moves.filterNotNull().forEach { id -> ChoiceRow(moveName(data, id), null) { pickMove(w, id) } }
             } else {
                 st.opp?.get(w.index)?.belief?.moves.orEmpty().sortedWith(compareBy({ !it.revealed }, { -it.p })).filter { it.revealed || it.p >= 0.05 }.forEach { g ->
-                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else guess(g.p)) { pickMove(w, g.moveId) }
+                    ChoiceRow(moveName(data, g.moveId), if (g.revealed) "seen" else pct(g.p), confidence = if (g.revealed) null else confidenceOf(g.p)) { pickMove(w, g.moveId) }
                 }
                 DashedDivider()
                 val sp = data.speciesById[s.oppPreview[w.index]]
@@ -214,7 +218,7 @@ internal fun ItemSheet(data: GameData, st: TrackerState, log: (LoggedEvent) -> U
         }
         PixelFilterChip("It's gone now (used up or knocked off)", gone, { gone = !gone })
         fun pick(id: String?) { log(LoggedEvent.Item(w, id, gone = gone)); onDismiss() }
-        st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), guess(it.p), { ItemIcon(data, it.value) }) { pick(it.value) } }
+        st.opp?.get(w.index)?.itemShares.orEmpty().filter { it.value != null && it.p >= 0.01 }.forEach { ChoiceRow(guessItemName(data, it.value), pct(it.p), { ItemIcon(data, it.value) }, confidenceOf(it.p)) { pick(it.value) } }
         ChoiceRow("No item", null) { pick(null) }
         ChoiceRow("Gone, but I didn't see which", null) { log(LoggedEvent.Item(w, seen = false, gone = true)); onDismiss() }
         DashedDivider()

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.widthIn
@@ -133,7 +134,7 @@ fun metaSetReason(meta: MetaSets?, set: Side?, name: String): String? = when {
 internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    val reason = metaSetReason(state.meta, set, view.species.name)
+    val reason = metaSetReason(state.meta, set, displayName(view.species))
     val who = if (side == CalcSide.ATTACKER) "attacker" else "defender"
     var menu by rememberSaveable(side) { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
@@ -166,7 +167,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
                 if (text.isBlank()) actions.onMessage("This set can't be written as Showdown text")
                 else scope.launch {
                     val ok = try { copyText(clipboard, "Showdown set", text); true } catch (e: Exception) { false }
-                    actions.onMessage(if (ok) "Copied ${view.species.name}'s set" else "Couldn't copy to the clipboard")
+                    actions.onMessage(if (ok) "Copied ${displayName(view.species)}'s set" else "Couldn't copy to the clipboard")
                 }
             },
         ),
@@ -178,7 +179,7 @@ internal fun SideTools(state: CalcUiState, side: CalcSide, actions: CalcActions)
 internal fun MetaSetNote(state: CalcUiState, side: CalcSide) {
     val view = if (side == CalcSide.ATTACKER) state.attacker else state.defender
     val set = if (side == CalcSide.ATTACKER) state.meta?.attacker else state.meta?.defender
-    metaSetReason(state.meta, set, view.species.name)?.let {
+    metaSetReason(state.meta, set, displayName(view.species))?.let {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -296,7 +297,7 @@ private fun SpreadRow(line: SpreadLine, onChange: () -> Unit, onRemove: () -> Un
                 SpriteDisc(line.species.spriteId, line.species.types.first(), 32.dp, contentDescription = null)
                 Column {
                     Text(line.role, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(breakAfterHyphen(line.species.name), Modifier.realName(line.species.name), style = MaterialTheme.typography.bodyLarge)
+                    Text(breakAfterHyphen(displayName(line.species)), Modifier.realName(displayName(line.species)), style = MaterialTheme.typography.bodyLarge)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -338,9 +339,10 @@ private fun MetaSpeedSheet(state: CalcUiState, m: MetaSpeedShare, onDismiss: () 
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item {
-                Text("${state.attacker.species.name}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                Text("${displayName(state.attacker.species)}: ${state.attackerSpeed} Speed", Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 Text(metaSpeedText(m, state.inputs.trickRoom) + ". Each uses its most used nature and Speed SP, with no boosts.", style = MaterialTheme.pokiType.body)
                 val u = state.usage
+                // This sheet has no game data, so it cannot compare regulations: the line just names the source.
                 if (u != null && f != null) SourceLine(u.label, usageSourceText(u.label, f), u.sourceUrl, Modifier.padding(top = Spacing.sm))
             }
             listOf("Slower" to m.outspeeds, "Speed tie" to m.ties, "Faster" to m.outspedBy).forEach { (title, list) ->

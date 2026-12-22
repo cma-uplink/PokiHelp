@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,7 +154,7 @@ private fun CollectionContent(
                 items(rows, key = { it.second.speciesId }) { (s, e) ->
                     val n = e.builds.size
                     PokemonListRow(
-                        s.num, s.name, s.types, s.spriteId, onClick = { open = s.id }, owned = true,
+                        s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = true,
                         trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
                     )
                     DashedDivider()
@@ -188,7 +189,7 @@ private fun EntrySheet(
             item(key = "title") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SpriteSlot(species.spriteId, species.types.first(), 48.dp, contentDescription = null)
-                    Text(breakAfterHyphen(species.name), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
                 }
                 if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
             }
@@ -218,7 +219,7 @@ private fun EntrySheet(
             }
         }
     }
-    if (confirm) RemoveSheet(species.name, entry.builds.size, onRemove) { confirm = false }
+    if (confirm) RemoveSheet(displayName(species), entry.builds.size, onRemove) { confirm = false }
 }
 
 /** A build as text: name, item, ability and nature, then its moves on wrapped lines. */
@@ -297,10 +298,10 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
 @Composable
 private fun PickRow(data: GameData, pick: Suggestion, vm: CollectionViewModel, onOpenPokemon: (String) -> Unit) {
     val s = data.speciesById[pick.candidate.speciesId] ?: return
-    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${s.name}: add to My Pokémon", stackUnder = WIDE_ACTION_ROW, below = {
+    ActionRow("I have it", { vm.add(s.id) }, Modifier.padding(vertical = Spacing.xs), spokenButton = "I have ${displayName(s)}: add to My Pokémon", stackUnder = WIDE_ACTION_ROW, below = {
         ReasonList(pick.reasons, max = 2)
     }) {
-        PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
+        PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpenPokemon(s.id) })
     }
 }
 
@@ -322,7 +323,7 @@ private fun ByTypeCard(rows: List<TypeCount>) {
         )
         if (expanded) rows.forEach { r ->
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                TypeChip(r.type, size = ChipSize.Sm)
+                TypeChip(r.type, size = ChipSize.Full)
                 Text("${r.owned} of ${r.total}", style = MaterialTheme.pokiType.numberDense)
             }
         }

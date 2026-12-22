@@ -1,6 +1,7 @@
 package app.pokihelp.feature.dex
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -302,10 +303,10 @@ fun DexContent(
                 items(species, key = { it.id }) { s ->
                     Column {
                         PokemonListRow(
-                            s.num, s.name, s.types, s.spriteId, onClick = { openFromList(s.id) },
+                            s.num, displayName(s), s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
-                            owned = ownedKey(s) in owned, shortNumbers = true,
+                            owned = ownedKey(s) in owned,
                         )
                         DashedDivider()
                     }
@@ -438,7 +439,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
             }
         }
         items(list, key = { it.id }) { s ->
-            PokemonListRow(s.num, s.name, s.types, s.spriteId, onClick = { onOpen(s.id) })
+            PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) })
             DashedDivider()
         }
     }
@@ -447,7 +448,7 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
 internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) =
     SheetList(m.name, "Learned by ${learners.size}", learners, onOpen) {
         TypeChipFlow(gap = 8.dp) {
-            TypeChip(m.type, size = ChipSize.Md); MoveCategoryTile(m.category)
+            TypeChip(m.type, size = ChipSize.Full); MoveCategoryTile(m.category)
             Text(
                 "Power ${if (m.power > 0) m.power else "—"} · Acc ${m.accuracy ?: "—"} · PP ${m.pp}",
                 Modifier.semantics { contentDescription = "Power ${if (m.power > 0) m.power else "none"}, accuracy ${m.accuracy ?: "never misses"}, ${m.pp} PP" },

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -188,7 +189,7 @@ private fun SpeciesRow(view: SideView, side: Side, statLine: String, onClick: ()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SpriteDisc(view.species.spriteId, view.species.types.first(), 40.dp, contentDescription = null)
             Column {
-                Text(breakAfterHyphen(view.species.name), Modifier.realName(view.species.name), style = MaterialTheme.typography.titleMedium)
+                Text(breakAfterHyphen(displayName(view.species)), Modifier.realName(displayName(view.species)), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${view.itemName} · ${side.nature.displayName}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -217,7 +218,7 @@ private fun MoveRow(move: Move, doubles: Boolean, onClick: () -> Unit) {
             // One line when it fits: name, type chip, BP. Each piece is whole, so a narrow row wraps between them, never mid-word.
             TypeChipFlow(Modifier.weight(1f).padding(vertical = Spacing.xs), gap = Spacing.sm, lineGap = 2.dp) {
                 Text(move.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                TypeChip(move.type, size = ChipSize.Sm)
+                TypeChip(move.type, size = ChipSize.Full)
                 Text(moveLine(move, doubles = doubles), style = MaterialTheme.pokiType.numberDense, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PixelIcon(PixelIcons.chevronDown, "Change move")

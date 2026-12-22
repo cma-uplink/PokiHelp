@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.Confidence
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.confidenceOf
 import app.pokihelp.core.data.pro.MatchRecord
@@ -41,7 +43,7 @@ fun sureWord(p: Double): String = confidenceOf(p).word
 /** "46% (maybe)". */
 fun guess(p: Double): String = "${pct(p)} (${sureWord(p)})"
 
-fun name(data: GameData, speciesId: String?): String = speciesId?.let { data.speciesById[it]?.name ?: it } ?: ""
+fun name(data: GameData, speciesId: String?): String = speciesId?.let { displayName(data, it) } ?: ""
 fun moveName(data: GameData, id: String): String = data.movesById[id]?.name ?: id
 fun abilityName(data: GameData, id: String): String = data.abilitiesById[id]?.name ?: id
 
@@ -67,7 +69,7 @@ fun topGuessText(p: Double): String = "${pct(p)} ${topWord(p)}"
  * What a tile or row shows for an item: [id] for its picture (null = none), [name], and [note]: "seen", "gone now" or "42% maybe".
  * [guessed]: a guess, not something seen.
  */
-data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false) {
+data class ItemRead(val id: String?, val name: String, val note: String, val guessed: Boolean = false, val sure: Double? = null) {
     /** A guess's percent alone, for a narrow column: "42%". */
     val percent: String? get() = if (guessed) note.substringBefore(' ') else null
 }
@@ -78,7 +80,7 @@ fun itemRead(data: GameData, belief: Belief, facts: SeenFacts, gone: Boolean = f
 fun itemRead(data: GameData, shares: List<Weighted<String?>>, facts: SeenFacts, gone: Boolean = false): ItemRead = when {
     facts.itemKnown -> ItemRead(facts.item, if (facts.item == null) "No item" else guessItemName(data, facts.item), if (gone) "gone now" else "seen")
     gone -> ItemRead(null, "Item gone", "not seen")
-    else -> shares.first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true) }
+    else -> shares.first().let { ItemRead(it.value, guessItemName(data, it.value), topGuessText(it.p), guessed = true, sure = it.p) }
 }
 
 /** The guesses worth listing: 5% or more, at most [max], always the first. */
@@ -119,14 +121,17 @@ fun hitsText(fewest: Int, most: Int): String = when {
 }
 
 /** Who moves first, named from the likelier side: "You first", "92%", "very likely"; a coin flip names neither. */
-data class FirstRead(val who: String, val percent: String, val word: String)
+data class FirstRead(val who: String, val percent: String, val confidence: Confidence?) {
+    /** The confidence in words ("very likely"); empty for a coin flip. */
+    val word: String get() = confidence?.word.orEmpty()
+}
 
 fun firstRead(theyFirst: Double): FirstRead {
     val mine = 1 - theyFirst
     return when {
-        pct(mine) == "50%" -> FirstRead("Even", "50%", "")
-        mine > 0.5 -> FirstRead("You first", pct(mine), sureWord(mine))
-        else -> FirstRead("Foe first", pct(theyFirst), sureWord(theyFirst))
+        pct(mine) == "50%" -> FirstRead("Even", "50%", null)
+        mine > 0.5 -> FirstRead("You first", pct(mine), confidenceOf(mine))
+        else -> FirstRead("Foe first", pct(theyFirst), confidenceOf(theyFirst))
     }
 }
 
@@ -262,7 +267,7 @@ fun pasteTheirTeam(text: String, data: GameData): PasteResult {
         notes += n.filterNot { it.endsWith(NO_ABILITY_NOTE) }
         val sp = slot?.speciesId?.let(data.speciesById::get) ?: continue
         if (preview.size == 6) { notes += "Only the first six Pokémon were kept."; break }
-        if (preview.any { data.speciesById[it]?.num == sp.num }) { notes += "Skipped a second ${sp.name} (Species Clause)."; continue }
+        if (preview.any { data.speciesById[it]?.num == sp.num }) { notes += "Skipped a second ${displayName(sp)} (Species Clause)."; continue }
         val ref = Ref(false, preview.size)
         preview += sp.id
         slot.item?.let { facts += LoggedEvent.Item(ref, it) }

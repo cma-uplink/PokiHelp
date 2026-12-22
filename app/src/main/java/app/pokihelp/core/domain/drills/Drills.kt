@@ -1,5 +1,6 @@
 package app.pokihelp.core.domain.drills
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -85,7 +86,7 @@ private fun pool(data: GameData, usage: UsageFormat?): List<DrillMon> {
     if (usage == null) return teamRoster(data).sortedBy { it.id }.mapNotNull { s ->
         val move = defaultMoveId(data, s) ?: return@mapNotNull null
         val side = threatSide(data, s)
-        DrillMon(s.name, TeamSlot(s.id, s.abilities.slot0, null, side.nature, side.sp, listOf(move, null, null, null)), s, null, emptySet(), move)
+        DrillMon(displayName(s), TeamSlot(s.id, s.abilities.slot0, null, side.nature, side.sp, listOf(move, null, null, null)), s, null, emptySet(), move)
     }
     return threatSets(usage, data, DRILL_POOL).mapNotNull { t ->
         val form = battleSpecies(data, t.slot) ?: return@mapNotNull null

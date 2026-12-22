@@ -1,6 +1,7 @@
 package app.pokihelp.feature.teams.weakness
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.Dense
+import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.PixelShapes
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
@@ -202,10 +204,10 @@ private fun MatchFinderContent(s: FinderUi, vm: MatchFinderViewModel, onOpenPoke
             stickyHeader(key = "group-${g.multiplier}") { GroupHeader(g) }
             items(g.rows, key = { it.species.id }) { r ->
                 Column {
-                    PokemonListRow(r.species.num, r.species.name, r.species.types, r.species.spriteId, onClick = { onOpenPokemon(r.species.id) }, owned = r.owned)
-                    // Under the text column (sprite + the row's 10dp gap), so it reads as part of the row.
+                    PokemonListRow(r.species.num, displayName(r.species), r.species.types, r.species.spriteId, onClick = { onOpenPokemon(r.species.id) }, owned = r.owned)
+                    // Under the text column (the row's 32dp sprite + its 10dp gap), so it reads as part of the row.
                     Row(
-                        Modifier.padding(start = Dense.listSprite + Spacing.md, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
+                        Modifier.padding(start = Sprites.inline + 10.dp, bottom = Spacing.sm).semantics(mergeDescendants = true) {},
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
                     ) {
                         MultiplierBadge(matchStrength(r, c.mode), small = true)

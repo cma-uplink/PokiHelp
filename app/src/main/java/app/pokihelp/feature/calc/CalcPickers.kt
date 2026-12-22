@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,9 +53,9 @@ internal fun SpeciesPickerSheet(roster: List<Species>, onPick: (String) -> Unit,
         }
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
             items(shown, key = { it.id }) { s ->
-                // The Dex list's compact row (density pass): 40dp sprite, small chips, 56dp min.
+                // The Dex list's row: 32dp sprite, type symbols after the name, 48dp min.
                 PokemonListRow(
-                    s.num, s.name, s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
+                    s.num, displayName(s), s.types, s.spriteId, Modifier.padding(horizontal = 16.dp), onClick = { onPick(s.id) },
                     note = if (s.isUpcoming) ({ NotInChampionsNote() }) else null, // Compare lists upcoming forms
                 )
             }
@@ -80,7 +81,7 @@ internal fun MovePickerSheet(moves: List<MoveOption>, onPick: (String) -> Unit, 
                 ) {
                     val symbol = isRoomyWindow()
                     // A fixed width keeps the names aligned.
-                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Sm) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Sm, symbol = symbol) }
+                    Box(Modifier.widthIn(min = 80.dp + if (symbol) chipSymbolWidth(ChipSize.Full) else 0.dp)) { TypeChip(o.move.type, size = ChipSize.Full, symbol = symbol) }
                     Column(Modifier.weight(1f)) {
                         Text(o.move.name, style = MaterialTheme.typography.titleMedium)
                         Text(

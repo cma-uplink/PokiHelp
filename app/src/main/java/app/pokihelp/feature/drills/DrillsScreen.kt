@@ -1,6 +1,7 @@
 package app.pokihelp.feature.drills
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.feature.teams.teamLabel
 import app.pokihelp.feature.teams.PickerField
@@ -253,7 +254,7 @@ fun DrillsContent(
                     modes.forEach { m -> PixelFilterChip(m.label, m == current, { onMode(m) }) }
                 }
             }
-            DataLabel(current, usageFile, usage, tournaments)
+            DataLabel(current, usageFile, usage, tournaments, data.regulation)
             val best = scores.best[current]
             val drills = run?.drills
             when {
@@ -273,11 +274,11 @@ fun DrillsContent(
 /** Where the Pokémon come from: the usage source, or Sample; LEAD: the tournament source and the brain note. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?) {
+private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat?, tournaments: TournamentFile?, regulation: String) {
     @Composable
-    fun Labelled(label: String, source: String, url: String?) {
+    fun Labelled(label: String, source: String, url: String?, dataRegulation: String? = null) {
         // SourceLine's Sample tag reads the brain's meta label; these numbers carry their own.
-        if (label != SAMPLE_LABEL) SourceLine(label, source, url)
+        if (label != SAMPLE_LABEL) SourceLine(label, source, url, dataRegulation = dataRegulation, selectedRegulation = regulation)
         else FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             StatusTag(SAMPLE_LABEL, PixelIcons.info, StatusTone.NEUTRAL)
             Text(source, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -288,7 +289,7 @@ private fun DataLabel(mode: DrillMode, usageFile: UsageFile?, usage: UsageFormat
             tournaments?.let { Labelled(it.label, it.source, it.sourceUrl) }
             HonestyNote(LEAD_NOTE)
         }
-        usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl)
+        usageFile != null && usage != null -> Labelled(usageFile.label, usageSourceText(usageFile.label, usage), usageFile.sourceUrl, usage.regulation)
         else -> Labelled(SAMPLE_LABEL, "No usage data: default builds.", null)
     }
     if (mode == DrillMode.OHKO) HonestyNote("Damage is the calc's: abilities it doesn't model are left out, and Pokémon with Sturdy or a Focus Sash are not drawn.")
@@ -341,7 +342,7 @@ private fun QuestionCard(data: GameData, drill: Drill, at: Int, size: Int, pick:
         fun Sprites(ids: List<String>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ids.forEach { id ->
                 val sp = data.speciesById[id] ?: return@forEach
-                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) 32.dp else 48.dp, contentDescription = sp.name)
+                SpriteSlot(sp.spriteId, sp.types.first(), if (drill.mode == DrillMode.LEAD) 32.dp else 48.dp, contentDescription = displayName(sp))
             }
         }
         if (drill.mode == DrillMode.LEAD && drill.sprites.size == 12) {

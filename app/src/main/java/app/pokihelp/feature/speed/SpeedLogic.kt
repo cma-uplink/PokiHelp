@@ -1,5 +1,6 @@
 package app.pokihelp.feature.speed
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.Stats
@@ -142,7 +143,7 @@ data class TeamSpeedRow(val species: Species, val speed: Int, val scarf: Boolean
 
 /** What TalkBack reads for a team row: name, Speed, Scarf, verdict. */
 fun teamRowSpoken(r: TeamSpeedRow): String =
-    "${r.species.name}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
+    "${displayName(r.species)}. Speed ${r.speed}" + (if (r.scarf) ", Choice Scarf" else "") + "." + (r.order?.let { " ${speedVerdict(it)}." } ?: "")
 
 /**
  * Each member's Speed from its saved build (SP clamped to the rules, nature, Choice Scarf when held; the Mega's base Speed when it

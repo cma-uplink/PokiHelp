@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Move
 import app.pokihelp.core.data.Species
@@ -47,7 +48,7 @@ data class OffensePart(val types: List<OffenseTile>, val guessed: List<String> =
 fun offensePart(input: AnalysisInput): OffensePart {
     val members = input.slots.mapIndexedNotNull { i, s -> memberFacts(input.data, s)?.let { Attacker(input.data, i, it, input.doubles) } }
     val tiles = ALL_TYPES.map { t -> OffenseTile(t, members.map { it.reach(t) }.sortedByDescending { it.multiplier ?: -1.0 }) }
-    return OffensePart(tiles.sortedWith(compareBy({ !it.gap }, { if (it.gap) it.best else 0.0 })), members.filter { it.noMoves }.map { it.m.form.name })
+    return OffensePart(tiles.sortedWith(compareBy({ !it.gap }, { if (it.gap) it.best else 0.0 })), members.filter { it.noMoves }.map { displayName(it.m.form) })
 }
 
 /** A plain target of [types]: only the type matters here. It holds an item, so Poltergeist works. */

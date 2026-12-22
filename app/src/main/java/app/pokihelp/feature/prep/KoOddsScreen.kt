@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -211,7 +212,7 @@ fun KoOddsScreen(data: GameData) {
                 PixelFilterChip("Sand", st.sand, { st.sand = !st.sand; st.field = withSand(st.field, st.sand) }, leading = { FieldIcon(FieldIcons.sand) })
             }
             if (st.sand && runCatching { !takesSandChip(defenderBattler(data, defender)) }.getOrDefault(false)) {
-                Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.name ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Sand doesn't hurt ${data.speciesById[defender.speciesId]?.let(::displayName) ?: "this Pokémon"}.", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         SectionCard("Result") {
@@ -283,7 +284,7 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(species.spriteId, species.types.first(), 32.dp, contentDescription = null)
                 Column(Modifier.weight(1f)) {
-                    Text(breakAfterHyphen(species.name), style = MaterialTheme.pokiType.cardTitle)
+                    Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
                     Text(
                         "${String.format(Locale.ROOT, "%d%%", Math.round(h.accuracy * 100))} accuracy · ${critWord(h.critRate)}",
                         style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -291,8 +292,8 @@ private fun TurnHits(data: GameData, hits: List<OddsHit>, onMove: (Int) -> Unit,
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
-                PixelButton(move, { onMove(i) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown, spokenText = "Change ${species.name}'s move, $move")
-                if (hits.size > 1) PixelIconButton(PixelIcons.cross, "Remove ${species.name} $move", { onRemove(i) })
+                PixelButton(move, { onMove(i) }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown, spokenText = "Change ${displayName(species)}'s move, $move")
+                if (hits.size > 1) PixelIconButton(PixelIcons.cross, "Remove ${displayName(species)} $move", { onRemove(i) })
             }
         }
     }

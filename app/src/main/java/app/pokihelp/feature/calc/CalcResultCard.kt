@@ -1,5 +1,6 @@
 package app.pokihelp.feature.calc
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.LabelSp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -110,7 +111,7 @@ internal fun ResultCard(state: CalcUiState, modifier: Modifier = Modifier) {
         // The toggle row's own 48dp touch height supplies the bottom space.
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                headline(state.attacker.species.name, state.move.name, state.defender.species.name),
+                headline(displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
                 Modifier.semantics { heading() },
                 style = MaterialTheme.typography.labelMedium.scaledBy(12f / LabelSp),
             )

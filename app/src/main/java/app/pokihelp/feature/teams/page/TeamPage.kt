@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -153,7 +154,7 @@ fun TeamPage(
                 val removed = state.slots[at]
                 close()
                 actions.onClearSlot(at)
-                onRemoved("Removed ${removed.species?.name}") { actions.onPutBack(at, removed.slot) }
+                onRemoved("Removed ${removed.species?.let(::displayName)}") { actions.onPutBack(at, removed.slot) }
             },
             onDismiss = close, field = field, canUndo = canUndo,
         )

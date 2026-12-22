@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.art.FieldIcon
 import app.pokihelp.core.designsystem.art.FieldIcons
 import app.pokihelp.core.designsystem.art.ItemIcons
@@ -249,7 +250,7 @@ fun OptimizerScreen(data: GameData, teamId: String?, slot: Int?, onUseInCalc: ((
             (species.baseSpecies?.let(data.speciesById::get)?.learnset.orEmpty())
         val kept = st.goals.filter { it !is Goal.Ko || it.moveId in learns }
         val dropped = st.goals.size - kept.size
-        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${species.name} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
+        st.notice = if (dropped > 0) "Removed $dropped KO goal${if (dropped > 1) "s" else ""}: ${displayName(species)} doesn't learn ${if (dropped > 1) "those moves" else "that move"}." else null
         st.goals = kept
         st.order = defaultLeftoverOrder(species.baseStats)
         st.changed()
@@ -314,7 +315,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
             val mods = SpeedMods(tailwind = tailwind, scarf = scarf)
             when (speedFrom) {
                 0 -> threat?.let { t -> threatSpeed(data, t)?.let { Goal.Outspeed(it, t.label, mods, trickRoom, must) } }
-                1 -> speciesId?.let { id -> Goal.Outspeed(maxSpeed(data, id), "max Speed ${data.speciesById.getValue(id).name}", mods, trickRoom, must) }
+                1 -> speciesId?.let { id -> Goal.Outspeed(maxSpeed(data, id), "max Speed ${displayName(data, id)}", mods, trickRoom, must) }
                 else -> Goal.Outspeed(number, "Speed $number", mods, trickRoom, must)
             }
         }
@@ -331,7 +332,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                 if (threats.isNotEmpty()) SegmentedControl(listOf("Top threats", "Custom"), if (custom) 1 else 0, { customPick = it == 1; theirMove = null })
                 if (!custom) ThreatChips(threats, threatId) { threatId = it; theirMove = null }
                 else {
-                    PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         Preset.entries.forEach { p -> PixelFilterChip(p.label, preset == p, { preset = p; theirMove = null }) }
                     }
@@ -350,7 +351,7 @@ private fun AddGoalSheet(data: GameData, me: Side, doubles: Boolean, threats: Li
                     if (threats.isEmpty()) speedFrom - 1 else speedFrom, { speedPick = if (threats.isEmpty()) it + 1 else it })
                 when (speedFrom) {
                     0 -> ThreatChips(threats, threatId, speed = { threatSpeed(data, it) }) { threatId = it }
-                    1 -> PixelButton(speciesId?.let { data.speciesById[it]?.name } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
+                    1 -> PixelButton(speciesId?.let { data.speciesById[it]?.let(::displayName) } ?: "Choose Pokémon", { sheet = "species" }, style = PixelButtonStyle.Secondary, icon = PixelIcons.chevronDown)
                     else -> {
                         PixelSlider(number, { number = it.coerceAtLeast(1) }, 400, "Target Speed", "$number")
                         Stepper("Target Speed", number, { number = (number + it).coerceIn(1, 400) }, range = 1..400, signed = false)

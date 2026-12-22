@@ -1,5 +1,6 @@
 package app.pokihelp.feature.collection
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.Rhythm
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +148,7 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin)
             .toggleable(on, role = Role.Checkbox, onValueChange = { onToggle() })
             .clearAndSetSemantics {
-                contentDescription = "${s.name}, ${s.types.joinToString(" ")}"
+                contentDescription = "${displayName(s)}, ${s.types.joinToString(" ")}"
                 role = Role.Checkbox
                 toggleableState = ToggleableState(on)
                 stateDescription = if (on) "Have it" else "Don't have it"
@@ -155,7 +156,7 @@ private fun TickRow(s: Species, on: Boolean, onToggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.padding(start = Spacing.xs)) { PixelImage(if (on) CollectionIcons.boxChecked else CollectionIcons.box, 24.dp, null) }
-        Box(Modifier.weight(1f)) { PokemonListRow(s.num, s.name, s.types, s.spriteId, owned = on) }
+        Box(Modifier.weight(1f)) { PokemonListRow(s.num, displayName(s), s.types, s.spriteId, owned = on) }
     }
     DashedDivider()
 }

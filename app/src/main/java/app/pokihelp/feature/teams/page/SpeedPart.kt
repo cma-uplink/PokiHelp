@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.domain.damage.isGrounded
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
@@ -47,7 +48,7 @@ data class SpeedPart(val foes: Foes, val members: List<SpeedMember>, val lines: 
  */
 data class TurnOne(val weather: Weather, val terrain: Terrain, val setters: List<Pair<Species, String>>, val notes: List<String>) : java.io.Serializable {
     /** "Turn 1: Rillaboom sets Grassy Terrain, Torkoal sets Sun", or null when nobody sets anything. */
-    val line: String? get() = setters.takeIf { it.isNotEmpty() }?.let { s -> "Turn 1: " + s.joinToString(", ") { (sp, what) -> "${sp.name} sets $what" } }
+    val line: String? get() = setters.takeIf { it.isNotEmpty() }?.let { s -> "Turn 1: " + s.joinToString(", ") { (sp, what) -> "${displayName(sp)} sets $what" } }
 
     companion object { val NONE = TurnOne(Weather.NONE, Terrain.NONE, emptyList(), emptyList()) }
 }
@@ -63,7 +64,7 @@ fun turnOne(lines: List<SpeedLine>): TurnOne {
     val firstMega = lines.groupBy { it.slot != null }.mapValues { (_, side) -> side.firstOrNull { it.species.isMega } }
     fun setsField(l: SpeedLine) = l.battler.ability in WEATHER_SETTERS || l.battler.ability in TERRAIN_SETTERS
     val megaNotes = lines.filter { it.species.isMega && firstMega[it.slot != null] !== it && setsField(it) }
-        .map { "Only one Pokémon a side can Mega Evolve: ${firstMega.getValue(it.slot != null)!!.species.name} does, so ${it.species.name}'s ability isn't counted." }
+        .map { "Only one Pokémon a side can Mega Evolve: ${displayName(firstMega.getValue(it.slot != null)!!.species)} does, so ${displayName(it.species)}'s ability isn't counted." }
     val setters = lines.filter { setsField(it) && (!it.species.isMega || firstMega[it.slot != null] === it) }
     if (setters.isEmpty()) return if (megaNotes.isEmpty()) TurnOne.NONE else TurnOne(Weather.NONE, Terrain.NONE, emptyList(), megaNotes)
     val plain = Field()
@@ -78,9 +79,9 @@ fun turnOne(lines: List<SpeedLine>): TurnOne {
         if (by == null || all.size < 2) return null
         val tied = !by.species.isMega && all.any { it !== by && !it.species.isMega && finalSpeed(it.battler, false, plain) == finalSpeed(by.battler, false, plain) }
         val kindWord = if (kind === WEATHER_SETTERS) "weather" else "terrain"
-        if (tied) return "${all.joinToString(" and ") { it.species.name }} set $kindWord at the same Speed: a speed tie, so either may stay."
-        val why = if (by.species.isMega) "${by.species.name} sets it after Mega Evolution" else "${by.species.name} is the slowest setter"
-        return "${all.joinToString(" and ") { it.species.name }} ${if (all.size == 2) "both" else "all"} set ${if (kind === WEATHER_SETTERS) "weather" else "terrain"}: $why, so $what stays."
+        if (tied) return "${all.joinToString(" and ") { displayName(it.species) }} set $kindWord at the same Speed: a speed tie, so either may stay."
+        val why = if (by.species.isMega) "${displayName(by.species)} sets it after Mega Evolution" else "${displayName(by.species)} is the slowest setter"
+        return "${all.joinToString(" and ") { displayName(it.species) }} ${if (all.size == 2) "both" else "all"} set ${if (kind === WEATHER_SETTERS) "weather" else "terrain"}: $why, so $what stays."
     }
     return TurnOne(
         weather, terrain,
@@ -181,5 +182,5 @@ fun movesBeforeText(rows: List<SpeedRow>, slot: Int, trickRoom: Boolean): String
 
 /** What TalkBack reads for a row. */
 fun speedRowSpoken(r: SpeedRow): String =
-    (listOf(r.line.species.name, if (r.line.slot != null) "yours" else "foe", "Speed ${r.speed}") + r.details).joinToString(", ") +
+    (listOf(displayName(r.line.species), if (r.line.slot != null) "yours" else "foe", "Speed ${r.speed}") + r.details).joinToString(", ") +
         if (r.tiedWith.isEmpty()) "" else ". Speed tie with ${r.tiedWith.joinToString(" and ") { it.name }}"

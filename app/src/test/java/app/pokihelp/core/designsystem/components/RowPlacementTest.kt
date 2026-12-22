@@ -2,8 +2,10 @@ package app.pokihelp.core.designsystem.components
 
 import androidx.compose.ui.unit.Density
 import app.pokihelp.RealData
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.designsystem.AppFonts
 import app.pokihelp.core.designsystem.ChromeMaxFontScale
+import app.pokihelp.core.designsystem.Sprites
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +22,12 @@ class RowPlacementTest {
     @Test fun twoLinesInTheBiggestStyleWhenNoStyleFits() = assertEquals(0, rowStyleIndex(m(), 267, d))
     @Test fun smallestStyleWhenAWordIsTight() = assertEquals(1, rowStyleIndex(m(), 200, d))
     @Test fun noValueLeavesItsRoomToTheName() = assertEquals(0, rowStyleIndex(m(trailing = 0), 238, d))
+
+    @Test fun symbolRoomCountsTheGapBeforeThemAndOnlyTheGapsBetween() {
+        assertEquals(0, symbolsRoomPx(0, 18, 4, 8))
+        assertEquals(8 + 18, symbolsRoomPx(1, 18, 4, 8))
+        assertEquals(8 + 2 * 18 + 4, symbolsRoomPx(2, 18, 4, 8))
+    }
 
     @Test fun valueColumnWidths() {
         assertEquals(0, trailingPx(16, null, 20, stacked = true, gapPx = 4))
@@ -39,61 +47,28 @@ class RowPlacementTest {
     }
 
     /**
-     * Every Dex row at 320dp/1.3 through the row's own geometry: the style it picks keeps every name word whole, and the type
-     * chips fit the text column on one line. Widths come from the app's fonts (px = dp at density 1).
+     * Every Dex row at 320dp/1.3 through the row's own geometry: the style it picks keeps every name word whole beside the
+     * type symbols. Widths come from the app's fonts (px = dp at density 1).
      */
     @Test fun dexRowsKeepTheirColumnsAtTheSmallestSize() {
         val scale = 1.3f; val chrome = minOf(scale, ChromeMaxFontScale); val row = 300 // 320dp less 10dp a side
         val stacked = valueStacks(row.toFloat(), scale)
         fun px(w: Float) = ceil(w).toInt()
         for (p in RealData.data.species.filter { it.status == "legal" }) {
+            val shown = displayName(p)
             val tr = trailingPx(0, px(AppFonts.jetBrains("${p.baseStats.total}", 14f, scale)), px(AppFonts.departure("BST", 13f, chrome)), stacked, 4)
             val sizes = listOf(15f, 14f) // rowStyles: the card title, then 14sp SemiBold
             val m = RowMeasure(
-                full = sizes.map { px(AppFonts.inter(p.name, it, scale)) },
-                widest = sizes.map { sp -> nameWords(p.name).maxOf { px(AppFonts.inter(it, sp, scale)) } },
+                full = sizes.map { px(AppFonts.inter(shown, it, scale)) },
+                widest = sizes.map { sp -> nameWords(shown).maxOf { px(AppFonts.inter(it, sp, scale)) } },
                 numberPx = px(AppFonts.jetBrains("${p.num}", 14f, scale)), trailingPx = tr,
             )
-            val style = rowStyleIndex(m, row, d)
-            assertTrue("${p.name}: a word breaks", m.widest[style] <= rowNamePx(row, m, d))
-            // Chip: the label, 4dp padding a side (narrow), a 1dp border, and room for a type glyph: an upper bound.
-            val chips = p.types.sumOf { px(AppFonts.departure(it.uppercase(), 11f, chrome)) + 10 + 18 } + 6 * (p.types.size - 1)
-            assertTrue("${p.name} chips $chips", chips <= rowTextPx(row, tr, d))
+            // The type symbols sit after the name: an 18dp bound each, 4dp apart, and the 8dp gap before them.
+            val symbols = symbolsRoomPx(p.types.size, 18, 4, 8)
+            // Where a word would not fit beside them, the symbols go under the name and leave it the whole line.
+            val beside = if (symbolsBelow(m, row, d, Sprites.inline, symbols)) 0 else symbols
+            val style = rowStyleIndex(m, row, d, Sprites.inline, beside)
+            assertTrue("${shown}: a word breaks", m.widest[style] <= rowNamePx(row, m, d, Sprites.inline, beside))
         }
-    }
-
-    @Test fun symbolsShowOnlyWhenTheWidestPairFitsBesideTheWidestValue() {
-        // 300 less 50 for the sprite, 26 for the value and a 10 gap leaves 214.
-        assertTrue(rowShowsSymbols(300, valuePx = 26, widestPairPx = 214, d))
-        assertFalse(rowShowsSymbols(300, valuePx = 26, widestPairPx = 215, d))
-    }
-
-    /** Two of the longest type names with symbols at [scale] (px = dp); [symbol] is the art and its gap. */
-    private fun pair(scale: Float, pad: Int, symbol: Int) = pairPx(11f * minOf(scale, ChromeMaxFontScale) * LABEL_LETTER_EM, pad, symbol, 6)
-
-    /** The room kept for a list's value is never less than any value the app shows there, in either arrangement. */
-    @Test fun valueRoomCoversEveryValue() {
-        for (scale in listOf(1f, 1.15f, 1.3f, 2f)) for (stacked in listOf(true, false)) {
-            val chrome = minOf(scale, ChromeMaxFontScale)
-            fun w(value: String, label: String?, icon: Int = 0) = trailingPx(
-                icon, ceil(AppFonts.jetBrains(value, 14f, scale)).toInt(), label?.let { ceil(AppFonts.departure(it, 13f, chrome)).toInt() }, stacked, 4,
-            )
-            for ((v, l) in listOf("780" to "BST", "200" to "SPE")) assertTrue("$v $l at $scale", w(v, l) <= valueRoom(true, stacked, scale).value + 1)
-            for ((v, l) in listOf("12.3%" to "SETS", "No build" to null, "12" to "builds")) {
-                assertTrue("$v $l at $scale", w(v, l) <= valueRoom(false, stacked, scale).value + 1)
-            }
-            assertTrue("Hidden at $scale", w("Hidden", null, icon = 16) <= valueRoom(false, stacked, scale).value + 1)
-        }
-    }
-
-    /** What the Dex shows at the sizes we design for: symbols everywhere, because the value column leaves room for them. */
-    @Test fun theDexShowsSymbolsAtEveryDesignSize() {
-        // Row width, font scale, chip padding: 320dp, 360dp and 411dp phones. 19dp is the widest art plus its gap.
-        for ((row, scale, pad) in listOf(Triple(300, 1.3f, 4), Triple(300, 1f, 4), Triple(328, 1f, 6), Triple(328, 1.3f, 6), Triple(379, 1f, 6), Triple(379, 1.3f, 6))) {
-            val room = ceil(valueRoom(true, valueStacks(row.toFloat(), scale), scale).value).toInt()
-            assertTrue("$row at $scale", rowShowsSymbols(row, room, pair(scale, pad, 19), d))
-        }
-        // A list of words ("No build", "Hidden") at 320dp with large text has no room: the symbols go, the layout stays.
-        assertFalse(rowShowsSymbols(300, ceil(valueRoom(false, true, 1.3f).value).toInt(), pair(1.3f, 4, 15), d))
     }
 }

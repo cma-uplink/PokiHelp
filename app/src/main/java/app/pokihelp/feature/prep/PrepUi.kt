@@ -1,5 +1,6 @@
 package app.pokihelp.feature.prep
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,9 +78,9 @@ internal fun SetHeader(data: GameData, side: Side, source: String, onChange: (()
     val title: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             SpriteSlot(species.spriteId, species.types.first(), 40.dp, contentDescription = null)
-            Text(breakAfterHyphen(species.name), style = MaterialTheme.pokiType.cardTitle)
+            Text(breakAfterHyphen(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
     }
-    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${species.name}", stackUnder = 200.dp, below = body) { title() }
+    if (onChange != null) ActionRow("Change", onChange, spokenButton = "Change ${displayName(species)}", stackUnder = 200.dp, below = body) { title() }
     else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { title(); body() }
 }

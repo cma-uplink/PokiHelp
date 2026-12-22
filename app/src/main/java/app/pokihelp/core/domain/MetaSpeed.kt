@@ -37,7 +37,7 @@ object MetaSpeed {
             val (nature, sp) = mon.spreads.sortedByDescending { it.p }.firstNotNullOfOrNull { parseSpread(it.spread, data.rules) }
                 ?: (Nature.HARDY to Stats.ZERO)
             val spe = statsAt50(species.baseStats, Stats.ZERO.copy(spe = sp.spe), nature, data.rules.maxSpPerStat).spe
-            MetaSpeedEntry(species.id, species.name, spe, mon.usage, species.spriteId, species.types.first())
+            MetaSpeedEntry(species.id, displayName(species), spe, mon.usage, species.spriteId, species.types.first())
         }.take(top).toList()
         if (entries.isEmpty()) return null
         val faster = entries.filter { speed > it.speed }

@@ -1,6 +1,7 @@
 package app.pokihelp.feature.tracker
 
 import app.pokihelp.core.designsystem.components.HelpInTopBar
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -286,7 +287,7 @@ private fun OpponentTile(data: GameData, index: Int, speciesId: String?, size: D
     val c = MaterialTheme.colorScheme
     val sp = speciesId?.let(data.speciesById::get)
     PixelSurface(
-        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
+        Modifier.size(size).semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, onClick = onPick,
     ) {
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
@@ -311,8 +312,8 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             val sp = id?.let(data.speciesById::get) ?: return@forEachIndexed
             TheirRow(data, sp, st.opp?.get(j), st.read.facts[j], j in s.game.oppLeads, { reading = j }, { vm.onTheirLead(j) })
         }
-        SourceRow(usage, s.doubles)
     }
+    SourceRow(usage, s.doubles, data.regulation) // never inside the card
     val pick = pickCount(s.doubles)
     val lead = leadCount(s.doubles)
     SectionCard("Suggested $pick") {
@@ -333,17 +334,17 @@ private fun PreviewContent(data: GameData, st: TrackerState, usage: UsageFile?, 
             val sp = slot.speciesId?.let(data.speciesById::get) ?: return@forEachIndexed
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 SpriteSlot(sp.spriteId, sp.types.first(), 32.dp, contentDescription = null)
-                Text(breakAfterHyphen(sp.name), Modifier.weight(1f).realName(sp.name), style = MaterialTheme.pokiType.body)
+                Text(breakAfterHyphen(displayName(sp)), Modifier.weight(1f).realName(displayName(sp)), style = MaterialTheme.pokiType.body)
                 Row {
-                    PickBox(i in s.game.myBrought, "Bring ${sp.name}") { vm.onToggleBring(i) }
-                    PickBox(i in s.game.myLeads, "Lead with ${sp.name}") { vm.onToggleLead(i) }
+                    PickBox(i in s.game.myBrought, "Bring ${displayName(sp)}") { vm.onToggleBring(i) }
+                    PickBox(i in s.game.myLeads, "Lead with ${displayName(sp)}") { vm.onToggleLead(i) }
                 }
             }
         }
     }
     if (s.gameNumber == 1) PixelButton("Back to set up", vm::onBackToSetup, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, shorter = listOf("Back"))
     s.oppPreview.getOrNull(reading)?.let(data.speciesById::get)?.let { sp ->
-        LogSheetFrame(sp.name, { reading = -1 }) {
+        LogSheetFrame(displayName(sp), { reading = -1 }) {
             GuessTable(data, st.opp?.get(reading), st.read.facts[reading], now = false)
             PixelButton("Open in the Dex", { reading = -1; onOpenPokemon(sp.id) }, Modifier.fillMaxWidth(), style = PixelButtonStyle.Secondary, icon = PixelIcons.dex)
         }
@@ -382,11 +383,11 @@ private fun TheirRow(data: GameData, sp: Species, opp: OppRead?, facts: SeenFact
         ) {
             SpriteSlot(sp.spriteId, sp.types.first(), LocalDenseTokens.current.listSprite, contentDescription = null)
             Column(Modifier.weight(1f)) {
-                Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.pokiType.cardTitle)
+                Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.pokiType.cardTitle)
                 if (opp == null) SkeletonBlock(Modifier.fillMaxWidth().height(ITEM_ICON)) else ItemLine(data, itemRead(data, opp.itemShares, facts))
             }
         }
-        PickBox(leads, "They lead with ${sp.name}", onLead)
+        PickBox(leads, "They lead with ${displayName(sp)}", onLead)
     }
 }
 

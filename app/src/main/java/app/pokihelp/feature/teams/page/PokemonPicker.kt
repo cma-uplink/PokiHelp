@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.page
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -194,7 +195,7 @@ internal fun PokemonPicker(
             items(rows, key = { it.id }) { s ->
                 val n = numbers[s.id]
                 PokemonListRow(
-                    s.num, s.name, s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
+                    s.num, displayName(s), s.types, s.spriteId, trailingValue = n?.value, onClick = { onPick(s.id) }, owned = s.id in owned,
                     note = n?.notes?.takeIf { it.isNotEmpty() }?.let { r -> { r.take(reasonsShown).forEach { ReasonLine(it, Modifier.padding(top = Spacing.xs)) } } } ?: if (counted != null && n == null) ({ Text(missingNote(order), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant) }) else null,
                 )
                 DashedDivider()
@@ -204,8 +205,8 @@ internal fun PokemonPicker(
                 EmptyState(
                     BittoPose.NoResults, "No Pokémon here",
                     when {
-                        onTeam != null && slots.any { it.speciesId == onTeam.id } -> "${onTeam.name} is already on your team (Species Clause)."
-                        onTeam != null -> "Your team already has a form of ${onTeam.name} (Species Clause)."
+                        onTeam != null && slots.any { it.speciesId == onTeam.id } -> "${displayName(onTeam)} is already on your team (Species Clause)."
+                        onTeam != null -> "Your team already has a form of ${displayName(onTeam)} (Species Clause)."
                         mine && owned.isEmpty() -> "You haven't marked any Pokémon in My Pokémon yet."
                         else -> "Check the spelling, or show all to clear the filters."
                     },

@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.share
 
+import app.pokihelp.core.domain.displayName
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,7 +24,7 @@ fun cardMembers(team: Team, data: GameData): List<CardMember> {
     return team.slots.mapNotNull { slot ->
         val sp = slot.speciesId?.let(data.speciesById::get) ?: return@mapNotNull null
         CardMember(
-            name = sp.name, spriteId = sp.spriteId, type = sp.types.first(),
+            name = displayName(sp), spriteId = sp.spriteId, type = sp.types.first(),
             itemId = slot.item, itemMegaTypes = slot.item?.let(mega::get),
             itemName = slot.item?.let { data.itemsById[it]?.name ?: it } ?: "No item",
             ability = slot.ability?.let { data.abilitiesById[it]?.name ?: it } ?: "No ability",

@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.components.ConfidenceDots
+import app.pokihelp.core.designsystem.Confidence
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +88,14 @@ private fun pairForms(data: GameData, live: LiveState, mu: LiveMatchup): Pair<Sp
 
 /** Live calcs (spec 6.2, 8.4): both best hits for every pair, as cells under the tiles or ([asList]) as a table. Open by default. */
 @Composable
-internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) {
+internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    LiveSection(data, st, live, usage, width, asList)
+    // Always there, closed or not (the tiles and turn ideas show percents too), and never inside the card.
+    SourceRow(usage, st.session.doubles, data.regulation)
+}
+
+@Composable
+private fun LiveSection(data: GameData, st: TrackerState, live: LiveState?, usage: UsageFile?, width: Dp, asList: Boolean) {
     var open by rememberSaveable { mutableStateOf(true) }
     var shown by rememberSaveable { mutableStateOf<Int?>(null) }
     val t = MaterialTheme.pokiType
@@ -145,8 +154,6 @@ internal fun LiveCard(data: GameData, st: TrackerState, live: LiveState?, usage:
                 }
             }
         }
-        // Always there, closed or not: the tiles and turn ideas show percents too.
-        SourceRow(usage, st.session.doubles)
     }
 }
 
@@ -228,7 +235,7 @@ private fun MatchupCell(data: GameData, live: LiveState, mu: LiveMatchup, stale:
                 PairSprites(data, live, mu)
                 Column {
                     Text("${first.who.replace(' ', NBSP)} ${first.percent}", style = t.body)
-                    if (first.word.isNotEmpty()) Text(first.word.replace(' ', NBSP), style = t.body, color = dim)
+                    if (first.confidence != null) ConfidenceDots(first.confidence)
                 }
             }
             Hit("You", mu.myBest)
@@ -290,7 +297,7 @@ private fun MatchupSheet(data: GameData, live: LiveState, mu: LiveMatchup, stale
             }
         }
         SubHeading("Who moves first")
-        firstRead(mu.theyFirstChance).let { FactRow(it.who, "${it.percent} ${it.word}".trim()) }
+        firstRead(mu.theyFirstChance).let { FactRow(it.who, it.percent, confidence = it.confidence) }
         HonestyNote("If both use the moves above; it counts every set they might run.")
         HonestyNote(
             "Damage and KO chance come from their $TOP_SETS likeliest sets" + (mu.theirBest ?: mu.myBest)?.share?.takeIf { it < 0.95 }?.let { ", about ${pct(it)} of what they might run" }.orEmpty() +

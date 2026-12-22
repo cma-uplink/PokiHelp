@@ -1,5 +1,6 @@
 package app.pokihelp.feature.battle
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.teams.choiceAction
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.feature.teams.ActionSheet
@@ -178,7 +179,7 @@ private fun OpponentTile(data: GameData, index: Int, slot: TeamSlot, width: Dp, 
                 onLongClick = if (sp == null) null else onClear,
                 onClick = onPick,
             )
-            .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.name ?: "empty, choose"}" },
+            .semantics { contentDescription = "Their slot ${index + 1}, ${sp?.let(::displayName) ?: "empty, choose"}" },
         shape = PixelShapes.c4, color = c.surfaceContainerLowest, contentColor = c.onSurface, shadow = 2.dp, pressed = pressed,
     ) {
         if (sp != null) SpriteSlot(sp.spriteId, sp.types.first(), 48.dp, Modifier.align(Alignment.Center), contentDescription = null)
@@ -195,7 +196,7 @@ private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+            Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
             ReasonList(reasons, max = 2)
         }
     }
@@ -241,7 +242,7 @@ private fun AnswersCard(data: GameData, plan: BringPlan, mine: List<TeamSlot>, s
                     Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(breakAfterHyphen(sp.name), Modifier.realName(sp.name), style = MaterialTheme.typography.titleMedium)
+                    Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
                     StatusTag(tag.text, icon, tag.tone)
                 }
             }

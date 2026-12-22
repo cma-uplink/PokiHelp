@@ -313,7 +313,7 @@ private val HERO_SPRITE = 80.dp
 @Composable
 private fun HeroTags(state: DetailUiState, actions: DetailActions, c: TypeColor) =
     TypeChipFlow(lineGap = 0.dp) {
-        state.species.types.forEach { TypeChip(it, size = ChipSize.Sm) }
+        state.species.types.forEach { TypeChip(it, size = ChipSize.Full) }
         StatusBadge(state.species.isUpcoming)
         if (state.species.isUpcoming) NotInChampionsNote()
         ShinyToggle(state, actions, c)

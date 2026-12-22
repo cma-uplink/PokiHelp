@@ -1,5 +1,7 @@
 package app.pokihelp.feature.tracker
 
+import app.pokihelp.core.designsystem.confidenceOf
+import app.pokihelp.core.designsystem.components.ConfidenceDots
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,9 +39,10 @@ const val ADVISOR_NOTE = "Ideas, not a simulator: a one-turn guess with a fixed 
 
 /** The screen's one source line (spec 8.0): the shared compact row, or the Sample tag. */
 @Composable
-internal fun SourceRow(usage: UsageFile?, doubles: Boolean) {
+internal fun SourceRow(usage: UsageFile?, doubles: Boolean, appRegulation: String) {
     val (label, text) = usageSource(usage, doubles) ?: return
-    SourceLine(label, text, usage?.sourceUrl)
+    val format = usage?.let { if (doubles) it.doubles else it.singles }
+    SourceLine(label, text, usage?.sourceUrl, dataRegulation = format?.regulation, selectedRegulation = appRegulation)
 }
 
 /** Beside the numbers they qualify: what a status does that the engine leaves out. */
@@ -86,7 +89,8 @@ internal fun IdeasCard(data: GameData, st: TrackerState, open: Boolean, ideas: I
                 Text("${k + 1}. " + actionsLine(data, idea.actions, mine, theirs, bench), style = MaterialTheme.pokiType.cardTitle)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     RiskTag(idea.risk)
-                    Text("One of yours faints first: ${guess(idea.lossChance)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("One of yours faints first: ${pct(idea.lossChance)}", Modifier.weight(1f), style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ConfidenceDots(confidenceOf(idea.lossChance), showWord = true)
                 }
                 ReasonList(idea.reasons, max = 3)
             }

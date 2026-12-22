@@ -14,7 +14,7 @@ import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.brain.TeamBrain
 import app.pokihelp.core.domain.brain.WeaknessDetail
 import app.pokihelp.feature.calc.moveOptions
-import app.pokihelp.feature.dex.displayName
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.feature.speed.SpeedMods
 import app.pokihelp.feature.speed.effectiveSpeed
 import app.pokihelp.feature.speed.orderOf
@@ -149,7 +149,7 @@ fun watchFixes(brain: TeamBrain, data: GameData, slots: List<TeamSlot>, threat: 
 }
 
 private fun fixesOf(data: GameData, slots: List<TeamSlot>, d: WeaknessDetail): List<WatchFix> {
-    fun name(id: String?) = id?.let { data.speciesById[it]?.name ?: it }.orEmpty()
+    fun name(id: String?) = id?.let { displayName(data, it) }.orEmpty()
     fun member(i: Int) = name(slots.getOrNull(i)?.speciesId)
     val why = Reason("weakness:${d.type}", "Takes ${d.type} hits well")
     val swapOut = if (slots.any { it.speciesId == null }) null else mostExposed(d.members)

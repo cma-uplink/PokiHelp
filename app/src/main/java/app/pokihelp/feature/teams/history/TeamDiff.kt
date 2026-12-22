@@ -1,5 +1,6 @@
 package app.pokihelp.feature.teams.history
 
+import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
@@ -41,7 +42,7 @@ fun diffTeams(a: Team, b: Team, data: GameData): TeamDiff {
     return TeamDiff(team, slots, unchanged)
 }
 
-private fun speciesName(id: String, data: GameData) = data.speciesById[id]?.name ?: id
+private fun speciesName(id: String, data: GameData) = displayName(data, id)
 
 private fun slotChanges(x: TeamSlot, y: TeamSlot, data: GameData): List<Change> {
     val (s, t) = x.speciesId to y.speciesId
