@@ -8,6 +8,8 @@ import app.pokihelp.feature.teams.SheetAction
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.VoxelIcons
 
 import app.pokihelp.core.designsystem.components.VoxelIcon
@@ -282,7 +284,7 @@ fun DexContent(
                 // Spec 6.3: the Owned filter with nothing marked points at My Pokémon instead of "Nothing found".
                 if (pokemonTab && f.ownedOnly && owned.isEmpty()) EmptyState(
                     BittoPose.Searching, "No Pokémon marked", "You haven't marked any Pokémon yet.",
-                    action = { PixelButton("Open My Pokémon", onOpenCollection, icon = PixelIcons.dex) },
+                    action = { PixelButton("Open My Pokémon", onOpenCollection, icon = AppIcons[IconMeaning.Collection]) },
                 ) else if (pokemonTab && f.favouritesOnly && favourites.isEmpty()) EmptyState(
                     BittoPose.Searching, "No favourites yet", "Tap the star on a Pokémon's page to keep it here.",
                     action = { PixelButton("Show all Pokémon", onFavouritesOnly) },
@@ -335,7 +337,7 @@ fun DexContent(
             SheetAction("Ability", PixelIcons.plus, "Pokémon that can have it") { sheet = FilterKind.ABILITY },
             if (COLLECTION_READY) SheetAction(if (f.ownedOnly) "Show all Pokémon" else "Owned only", if (f.ownedOnly) PixelIcons.cross else PixelIcons.check, "The ones you marked in My Pokémon") { onOwnedOnly() } else null,
             SheetAction(if (f.favouritesOnly) "Show all, not only favourites" else "Favourites only", if (f.favouritesOnly) PixelIcons.cross else PixelIcons.star, "The ones you starred") { onFavouritesOnly() },
-            if (WEAKNESS_READY) SheetAction("By matchup", PixelIcons.shield, "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
+            if (WEAKNESS_READY) SheetAction("By matchup", AppIcons[IconMeaning.Matchup], "Pokémon that answer types you pick") { onOpenMatchFinder() } else null,
         )) { if (sheet == FilterKind.ALL) sheet = null }
         FilterKind.TYPE -> TypePickerSheet(if (pokemonTab) f.pokemonTypes.toSet() else f.moveTypes, if (pokemonTab) MAX_POKEMON_TYPES else ALL_TYPES.size) { onTypes(it); sheet = null }
         FilterKind.STAT -> StatFilterSheet(onAddFilter, { sheet = null }, filters.filter(FilterGroup.STAT::has), onRemoveFilter, clearGroup(FilterGroup.STAT))

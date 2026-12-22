@@ -1,5 +1,6 @@
 package app.pokihelp.core.designsystem.art
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.pokihelp.feature.pro.ProTool
 import app.pokihelp.feature.pro.icon
 import app.pokihelp.ui.Routes
@@ -10,21 +11,31 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Collections
+import java.util.IdentityHashMap
 
 /** Spec F5: one icon per meaning, and every tool its own icon. */
 class AppIconsTest {
     @Test fun everyMeaningHasAnIcon() = assertEquals(IconMeaning.entries.toSet(), AppIcons.all.keys)
 
-    @Test fun oneIconPerMeaning() {
-        val shared = AppIcons.all.entries.groupBy({ System.identityHashCode(it.value) }, { it.key }).values.filter { it.size > 1 }
-        assertEquals("meanings sharing one icon", emptyList<List<IconMeaning>>(), shared)
+    /** Keys grouped by the very same icon object (identity, not equality), keeping only the groups that share one. */
+    private fun <K> sharing(pairs: List<Pair<K, ImageVector>>): List<List<K>> {
+        val groups = IdentityHashMap<ImageVector, MutableList<K>>()
+        pairs.forEach { (k, v) -> groups.getOrPut(v) { mutableListOf() }.add(k) }
+        return groups.values.filter { it.size > 1 }
     }
 
+    @Test fun oneIconPerMeaning() =
+        assertEquals("meanings sharing one icon", emptyList<List<IconMeaning>>(), sharing(AppIcons.all.toList()))
+
     @Test fun everyToolHasItsOwnIcon() {
-        val shared = ProTool.entries.groupBy({ System.identityHashCode(it.icon) }, { it }).values.filter { it.size > 1 }
-        assertEquals("tools sharing one icon", emptyList<List<ProTool>>(), shared)
-        assertEquals(ProTool.entries.size, ProTool.entries.map { it.icon }.toSet().size)
+        assertEquals("tools sharing one icon", emptyList<List<ProTool>>(), sharing(ProTool.entries.map { it to it.icon }))
+        val icons = Collections.newSetFromMap(IdentityHashMap<ImageVector, Boolean>()).apply { ProTool.entries.forEach { add(it.icon) } }
+        assertEquals(ProTool.entries.size, icons.size)
     }
+
+    /** Registry voxels drawn in a button or a sheet row keep their colours: PixelIcon tints only one-colour glyphs. */
+    @Test fun voxelsKeepTheirColoursAsGlyphs() = VoxelIcons.all.forEach { (n, v) -> assertTrue(n, PixelIcons.isColoured(v)) }
 
     @Test fun toolsDontBorrowTabIcons() {
         val tabs = listOf(VoxelIcons.home, VoxelIcons.dex, VoxelIcons.calc, VoxelIcons.teams, VoxelIcons.meta)

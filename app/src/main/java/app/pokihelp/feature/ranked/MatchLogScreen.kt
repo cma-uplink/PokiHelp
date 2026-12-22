@@ -64,9 +64,10 @@ import app.pokihelp.core.designsystem.LocalDenseTokens
 import app.pokihelp.core.designsystem.MaxContentWidth
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
-import app.pokihelp.core.designsystem.art.ProIcons
 import app.pokihelp.core.designsystem.components.EmptyState
 import app.pokihelp.core.designsystem.components.HelpButton
 import app.pokihelp.core.designsystem.components.HelpTopic
@@ -249,11 +250,11 @@ fun MatchLogContent(
                     if (chips.isNotEmpty()) MatchTeamRow(chips, team, onTeam)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Add match", onAdd, Modifier.weight(1f), icon = PixelIcons.plus, shorter = listOf("Add"))
-                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.bars)
+                        PixelButton("Stats", onStats, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.MatchStats])
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PixelButton("Season goals", onSeasons, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.calendar, shorter = listOf("Season"))
-                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = ProIcons.tracker, shorter = listOf("Track"))
+                        if (onTrack != null) PixelButton("Track a battle", onTrack, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Tracker], shorter = listOf("Track"))
                     }
                 }
             }

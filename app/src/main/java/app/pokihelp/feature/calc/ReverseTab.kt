@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
@@ -84,7 +86,7 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         }
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
-        onOpenOptimizer?.let { PixelButton("Open Spread optimizer", it, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars) }
+        onOpenOptimizer?.let { PixelButton("Open Spread optimizer", it, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.Optimizer]) }
     }
 }
 

@@ -131,6 +131,9 @@ class HdIconsTest {
         assertTrue("rim ${width[0]} vs widest ${width.max()}", width[0] <= 20 && width.max() == px[0].size)
     }
 
+    /** Restore is the refresh arrow turned back (anticlockwise), nothing added inside, so it reads at 16dp. */
+    @Test fun restoreIsRefreshTurnedBack() = assertTrue(silhouette("restore").sameAs(silhouette("refresh").mirrorX()))
+
     /** Up is down flipped, right is down turned on its side: one chevron. */
     @Test fun chevronsShareOneShape() {
         val down = hd("chevronDown").pixels().crop()

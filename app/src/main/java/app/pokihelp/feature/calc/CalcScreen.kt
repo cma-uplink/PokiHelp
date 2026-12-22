@@ -55,6 +55,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.designsystem.PokiHelpTheme
 import app.pokihelp.ui.LocalAppContainer
+import app.pokihelp.core.designsystem.art.AppIcons
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.feature.prep.PREP_READY
 import app.pokihelp.core.designsystem.components.HelpButton
@@ -135,14 +137,14 @@ fun CalcScreen(
 private fun CalcProTools(onOpenTool: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Row(Modifier.padding(horizontal = screenPadding())) {
-        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = PixelIcons.bars, spokenText = "Pro tools: optimize, vs the meta, KO odds")
+        PixelButton("Pro tools", { open = true }, style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.AllTools], spokenText = "Pro tools: optimize, vs the meta, KO odds")
     }
     if (open) ActionSheet(
         "Pro tools",
         listOf(
-            SheetAction("Optimize SP", PixelIcons.bars, "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
-            SheetAction("Vs the meta", PixelIcons.meta, "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
-            SheetAction("KO odds", PixelIcons.calc, "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
+            SheetAction("Optimize SP", AppIcons[IconMeaning.Optimizer], "Stat Points that meet your goals") { onOpenTool(Routes.optimizer()) },
+            SheetAction("Vs the meta", AppIcons[IconMeaning.VsMeta], "This attacker against the top threats") { onOpenTool(Routes.massCalc()) },
+            SheetAction("KO odds", AppIcons[IconMeaning.KoOdds], "KO chances over two turns") { onOpenTool(Routes.KO_ODDS) },
         ),
     ) { open = false }
 }

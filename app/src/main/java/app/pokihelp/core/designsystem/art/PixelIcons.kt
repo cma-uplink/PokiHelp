@@ -163,11 +163,8 @@ object PixelIcons {
     val refresh by lazy {
         c("refresh", bold(refreshLines), VoxelIcons.GREEN)
     }
-    /** Restore: the refresh ring turned back (anticlockwise) around two clock hands, in blue, so it never reads as "check again". */
-    val restore by lazy {
-        val hands = setOf(6 to 4, 6 to 5, 6 to 6, 5 to 6, 4 to 6) // after the mirror, so the long hand points up and the short one left
-        c("restore", bold(refreshLines.map { it.reversed() }.mapIndexed { y, row -> String(CharArray(row.length) { x -> if (x to y in hands) '#' else row[x] }) }), VoxelIcons.BLUE)
-    }
+    /** Restore: the refresh arrow turned back (anticlockwise) and blue, so it never reads as "check again". */
+    val restore by lazy { c("restore", bold(refreshLines.map { it.reversed() }), VoxelIcons.BLUE) }
     val eyeOff by lazy {
         val lens = outlineShape(13, 11) { x, y -> abs(y - 5.0) <= 3.6 * (1 - ((x - 6.0) / 6.5).pow(2)) }
         val pupil = shape(13, 11) { x, y -> hypot(x - 6.0, y - 5.0) <= 1.6 }
@@ -242,7 +239,8 @@ object PixelIcons {
         listOf(starFilled, calc, compare, swap, refresh, restore, copy, cross, plus, minus, info, check, warn, warnDouble, shield, shieldDouble, immune)
     }
 
-    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon }
+    /** The coloured glyphs and every voxel: a registry voxel in a button or sheet row keeps its colours instead of a flat tint. */
+    internal fun isColoured(icon: ImageVector): Boolean = coloured.any { it === icon } || VoxelIcons.all.values.any { it === icon }
 
     /** Shaded greys: [PixelIcon] multiplies these by the tint (keeping their light and shade) instead of filling them flat. */
     internal val shaded: List<ImageVector> by lazy { listOf(arrowUp, arrowDown) }

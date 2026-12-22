@@ -150,11 +150,8 @@ internal object PixelIconsHd {
     }
     val refresh by lazy { c("refresh", refreshMask, VoxelIcons.GREEN) }
 
-    /** Blue anticlockwise ring (the refresh ring mirrored) around two 4px clock hands, 1px of ink inside the ring. */
-    val restore by lazy {
-        val hands = shape(30, 30) { x, y -> (x in 13..16 && y in 8..16) || (y in 13..16 && x in 9..16) }
-        c("restore", refreshMask.mapIndexed { y, row -> String(CharArray(30) { x -> if (row[29 - x] == '#' || hands[y][x] == '#') '#' else '.' }) }, VoxelIcons.BLUE)
-    }
+    /** Blue anticlockwise arrow: the refresh ring mirrored, nothing inside, so it reads at 16dp. */
+    val restore by lazy { c("restore", refreshMask.map { it.reversed() }, VoxelIcons.BLUE) }
 
     /** Two purple sheets: a solid front sheet and a 4px frame of the sheet behind, 2px clear between them. */
     val copy by lazy {

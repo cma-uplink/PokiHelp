@@ -310,7 +310,7 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
     },
 ) {
     PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")
-    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+    PixelButton("Best 6", { onOpen(Routes.BEST_SIX) }, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
 }
 
 /** The page after the last team shown: the first Pokémon of the next ones, two of them by name, and the whole list. */
@@ -353,7 +353,7 @@ fun FirstTeamCard(onNew: () -> Unit, onPaste: () -> Unit, onBestSix: () -> Unit,
     PixelButton("New team", onNew, Modifier.fillMaxWidth(), icon = AppIcons[IconMeaning.Add], enabled = enabled)
     Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
         PixelButton("Paste", onPaste, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
-        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
+        PixelButton("Best 6", onBestSix, Modifier.weight(1f), style = PixelButtonStyle.Secondary, icon = AppIcons[IconMeaning.BestSix])
     }
 }
 
