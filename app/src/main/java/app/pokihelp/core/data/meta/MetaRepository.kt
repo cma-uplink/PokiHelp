@@ -139,8 +139,8 @@ class MetaRepository(
     /**
      * Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and
      * [ShownUsage.updated]. Only for showing: the Meta usage list, Home's Meta now and the Pokémon page's Usage tab. Maths
-     * stays on the Smogon file ([usage] / [usageFor]): Calc, Drills, TeamSheet, set inference, MetaSpeed weighting,
-     * itemUsers and the threat lists need usage shares and full sets, which live data lacks.
+     * stays on the Smogon file ([usage] / [usageFor]): Calc, Drills, TeamSheet, set inference, MetaSpeed weighting and
+     * itemUsers need usage shares and full sets, which live data lacks. The team page's threat list reads [topThreats].
      */
     fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, all ->
         val l = all?.takeIf { it.usableAt(now()) } // held data can pass 7 days inside one long-lived process
@@ -167,16 +167,58 @@ class MetaRepository(
         return fresh != null
     }
 
-    /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). The Pokémon page's Usage tab asks. */
-    suspend fun liveDetails(doubles: Boolean, ids: Collection<String>) {
+    /**
+     * Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). The
+     * Pokémon page's Usage tab and the team page's threat list ask. [fetch] false takes only what is cached, with no request.
+     */
+    suspend fun liveDetails(doubles: Boolean, ids: Collection<String>, fetch: Boolean = true) {
         val source = live ?: return
-        val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it) } }.awaitAll() } }
+        val got = withContext(Dispatchers.IO) { coroutineScope { ids.distinct().map { async { source.details(doubles, it, fetch) } }.awaitAll() } }
             .filterNotNull().associateBy { it.id }
         if (got.isEmpty()) return
         liveRankings.getValue(doubles).update { l -> l?.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> got[m.id]?.copy(rank = m.rank) ?: m })) }
     }
 
-    /** The team page's top foes: usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
+    /** Live rankings for [doubles] while still fit to show (built under 7 days ago), with the sets merged so far; null otherwise. */
+    fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }
+
+    /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
+    val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }
+
+    /**
+     * The threat list: the live ladder's top [TOP_THREATS] once every one of them has its sets ([liveThreats]), else the
+     * Smogon list as [threatIds] gives it, under the Smogon file's label (null for the sample file). Never a request.
+     */
+    fun topThreats(doubles: Boolean, data: GameData, samples: SampleRepository): TopThreats {
+        val file = usage.value
+        val format = if (doubles) file?.doubles else file?.singles
+        liveThreats(liveNow(doubles), format, data)?.let { return it }
+        return TopThreats(threatIds(doubles, data, samples), format, file?.takeIf { it.label != SAMPLE_LABEL && format != null }?.label)
+    }
+
+    /** The live top [TOP_THREATS] whose sets are not held yet; empty when live ranks are not shown. */
+    private fun setsMissing(doubles: Boolean, data: GameData): List<String> {
+        val f = liveNow(doubles)?.format ?: return emptyList()
+        val byId = f.pokemon.associateBy { it.id }
+        return liveThreatIds(f, data).filter { byId[it]?.let(::hasSets) != true }
+    }
+
+    /**
+     * Asks for the sets of the live top [TOP_THREATS] that have none yet, when live ranks are shown. A threat surface calls this
+     * when it opens; BattleDataSource's daily cache and back-off decide whether each request goes out, and sets already held
+     * are not asked for again in this process.
+     */
+    suspend fun loadLiveThreats(doubles: Boolean, data: GameData) {
+        setsMissing(doubles, data).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
+    }
+
+    /** For Home's grade: the live threat list from sets already cached, with no request; null when they are not all there. */
+    suspend fun cachedLiveThreats(doubles: Boolean, data: GameData): TopThreats? {
+        setsMissing(doubles, data).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it, fetch = false) }
+        return liveThreats(liveNow(doubles), usage.value?.let { if (doubles) it.doubles else it.singles }, data)
+    }
+
+    /** The Smogon threat list ([topThreats] without live data): usage ids by rank (the first [TOP_THREATS], ids in [data]) when the usage file is not "Sample"; else the brain's sample order. */
     fun threatIds(doubles: Boolean, data: GameData, samples: SampleRepository): List<String> {
         val f = usage.value?.takeIf { it.label != SAMPLE_LABEL }
         val format = if (doubles) f?.doubles else f?.singles

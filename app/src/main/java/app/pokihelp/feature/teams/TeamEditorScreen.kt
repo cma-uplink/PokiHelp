@@ -39,7 +39,7 @@ import app.pokihelp.feature.battle.savedTeams
 import app.pokihelp.feature.teams.page.DamageActions
 import app.pokihelp.feature.teams.page.FoeChoices
 import app.pokihelp.feature.teams.page.FoeImport
-import app.pokihelp.feature.teams.page.Foes
+import app.pokihelp.feature.teams.page.asFoes
 import app.pokihelp.feature.teams.page.MostUsed
 import app.pokihelp.feature.teams.page.PickerSources
 import app.pokihelp.feature.teams.page.TeamBar
@@ -52,6 +52,7 @@ import app.pokihelp.feature.teams.page.mostUsed
 import app.pokihelp.feature.teams.share.TeamEditorWithShare
 import app.pokihelp.feature.teams.share.startTeamScan
 import app.pokihelp.ui.LocalAppContainer
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -74,12 +75,10 @@ fun TeamEditorScreen(
                 val meta = container.meta
                 TeamEditorViewModel(
                     newestData, container.teams, container.teamSaver, teamId, container.preferences.format, container.teamHistory, container.teamEdits.edits,
-                    // Real usage ranks once loaded, else the sample order; a broken sample file only leaves the list empty.
-                    topFoes = { doubles ->
-                        val usage = meta.usage.value
-                        Foes.Top(meta.threatIds(doubles, newestData, container.samples), realUsageLabel(usage, doubles), if (doubles) usage?.doubles else usage?.singles)
-                    },
-                    foesRefresh = meta.usage, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
+                    // Live ladder ranks once all their sets are in, else Smogon's ranks, else the sample order; a broken sample file only leaves the list empty.
+                    topFoes = { doubles -> meta.topThreats(doubles, newestData, container.samples).asFoes() },
+                    foesRefresh = combine(meta.usage, meta.liveChanges) { u, l -> u to l },
+                    loadThreats = { doubles -> meta.loadLiveThreats(doubles, newestData) }, brains = container.brainHub.brains(newestData), tabs = SavedTabs(container.preferences), appScope = container.appScope,
                 )
             }
         },
@@ -159,10 +158,6 @@ fun TeamEditorScreen(
 }
 
 internal const val TEAM_FULL = "Your team is full now, so it was not put back. Remove a Pokémon first, or use Undo at the top."
-
-/** The usage file's name when it has real numbers for the format; null for the sample file, which the threat list then doesn't use. */
-internal fun realUsageLabel(usage: UsageFile?, doubles: Boolean): String? =
-    usage?.takeIf { it.label != SAMPLE_LABEL && (if (doubles) it.doubles else it.singles) != null }?.label
 
 /** What players run on [slot]'s Pokémon (its Mega's own numbers when it holds the stone) and where that comes from, or null. Sample numbers keep their label. */
 internal fun mostUsedFor(slot: TeamSlot, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {

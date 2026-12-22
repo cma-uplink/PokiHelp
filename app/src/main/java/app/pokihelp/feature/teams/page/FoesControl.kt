@@ -13,10 +13,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.LocalMetaSource
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
+import app.pokihelp.core.data.meta.sourceLabel
 import app.pokihelp.core.data.sample.MetaTeam
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.teams.ActionSheet
 import app.pokihelp.feature.teams.IncomingSheet
@@ -38,11 +43,22 @@ class FoeChoices(
     val onScan: () -> Unit = {},
 )
 
-/** "Top 20 · Smogon, Nov 2026", "Top 20 · Sample", or the team's name. */
+/** "Top 20 · Pokémon Champions Battle Data, updated 22 Dec 2026", "Top 20 · Smogon, Nov 2026", "Top 20 · Sample", or the team's name. */
 internal fun foesLabel(foes: Foes): String = when (foes) {
-    is Foes.Top -> "Top ${foes.ids.size} · " + (foes.label?.let { l -> l + foes.usage?.let { ", ${monthText(it.month)}" }.orEmpty() } ?: SAMPLE_LABEL)
+    is Foes.Top -> "Top ${foes.ids.size} · " + when {
+        foes.updated != null -> "$BATTLE_DATA_NAME, updated ${dateText(foes.updated)}"
+        else -> foes.label?.let { l -> l + foes.usage?.let { ", ${monthText(it.month)}" }.orEmpty() } ?: SAMPLE_LABEL
+    }
     is Foes.Team -> foes.name
 }
+
+/** Where a top foe's set comes from, under its Damage card: the ladder's most common choices, or the Smogon file's most used set. */
+internal fun topSetNote(top: Foes.Top): String =
+    if (top.updated != null) LIVE_SET_NOTE else "Most used set: " + (top.label?.let { "$it, ${monthText(top.usage!!.month)}" } ?: SAMPLE_LABEL)
+
+/** A live threat's set: the most common moves, item, ability, SP spread and nature, each on its own (the API never pairs them). */
+const val LIVE_SET_NOTE = "Most common choices on the ladder"
+
 
 /** A team's Pokémon in words, for a list of teams. */
 internal fun teamNames(data: GameData, slots: List<TeamSlot>): String = slots.mapNotNull { battleSpecies(data, it)?.name }.joinToString(", ")
@@ -61,6 +77,8 @@ internal fun FoesControl(data: GameData, foes: Foes, tournament: List<MetaTeam>,
         }
     }
     PickerField("Against", foesLabel(foes), { sheet = FoeSheet.SOURCE }, Modifier.fillMaxWidth())
+    // Live ladder foes carry the credit their API rules ask for, in full and linked.
+    (foes as? Foes.Top)?.updated?.let { SourceLine(BATTLE_DATA_NAME, sourceLabel(live = true, updated = dateText(it)), BATTLE_DATA_SITE) }
     val close = { sheet = null }
     when (sheet) {
         FoeSheet.SOURCE -> ActionSheet("Check against", listOfNotNull(

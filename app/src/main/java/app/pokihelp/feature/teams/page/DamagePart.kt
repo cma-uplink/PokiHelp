@@ -6,7 +6,6 @@ import app.pokihelp.feature.teams.assumedAbility
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
-import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.domain.damage.Field
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.pro.MANY_HITS
@@ -19,7 +18,6 @@ import app.pokihelp.feature.calc.abilityOf
 import app.pokihelp.feature.calc.blockedReason
 import app.pokihelp.feature.calc.defaultAbility
 import app.pokihelp.feature.calc.sideSpeed
-import app.pokihelp.feature.pro.monthText
 import app.pokihelp.feature.speed.Order
 import app.pokihelp.feature.teams.DEFAULT_BUILD_NOTE
 import app.pokihelp.feature.teams.Hit
@@ -72,7 +70,7 @@ fun damagePart(input: AnalysisInput, cache: AnalysisCache = AnalysisCache(), che
         foe == null -> null
         foe.edited -> "Your changes to its set"
         input.foes is Foes.Team -> null // its own set
-        foe.fromUsage -> "Most used set: " + ((input.foes as Foes.Top).label?.let { "$it, ${monthText(input.foes.usage!!.month)}" } ?: SAMPLE_LABEL)
+        foe.fromUsage -> topSetNote(input.foes as Foes.Top)
         else -> DEFAULT_BUILD_NOTE
     }
     val duel = if (member == null || foe == null) null

@@ -159,7 +159,9 @@ class TeamEditorViewModel(
     private val history: TeamHistoryRecorder = NoTeamHistory,
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
     private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
-    foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file) re-reads topFoes
+    foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file, live sets arriving) re-reads topFoes
+    /** MetaRepository.loadLiveThreats: the live top list's sets, asked once per format while the page shows the top list. */
+    private val loadThreats: suspend (doubles: Boolean) -> Unit = {},
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
@@ -180,6 +182,7 @@ class TeamEditorViewModel(
     val tab: StateFlow<TeamTab> = _tab.asStateFlow()
     private val foeTeam = MutableStateFlow<Foes.Team?>(null)
     private val foeEdits = MutableStateFlow<Map<String, TeamSlot>>(emptyMap())
+    private val threatsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Boolean>() // formats whose live sets were asked for
     private val _pair = MutableStateFlow(DamagePair())
     /** What Damage was asked to show. It is kept here, so quick choices add up and the member follows its card. */
     val pair: StateFlow<DamagePair> = _pair.asStateFlow()
@@ -189,7 +192,10 @@ class TeamEditorViewModel(
         combine(
             _state.map { (it as? TeamEditorScreenState.Ready)?.ui?.team?.slots }.filterNotNull().distinctUntilChanged(),
             combine(format.catch { emit(BattleFormat.DOUBLES) }, foesRefresh.catch { emit(Unit) }, foeTeam, foeEdits) { f, _, team, edits ->
-                (f == BattleFormat.DOUBLES).let { doubles -> doubles to (team ?: topFoes(doubles)).withEdits(edits) }
+                (f == BattleFormat.DOUBLES).let { doubles ->
+                    if (team == null) askThreats(doubles)
+                    doubles to (team ?: topFoes(doubles)).withEdits(edits)
+                }
             }.flowOn(work), // the sample list may be read from a file
             // Off the main thread, and nobody waits for it: until the first brain comes the grade is "on its way".
             brains.catch { emit(null) }.map { it to false }.onStart { emit(null to true) }.flowOn(work),
@@ -197,6 +203,17 @@ class TeamEditorViewModel(
         ) { slots, (doubles, foes), (brain, pending), pair -> AnalysisInput(data, rosterIds, slots, doubles, brain, foes, pair, pending) }.distinctUntilChanged(),
         _tab,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Asks for the live top list's sets once per format for this page, outside the analysis so a tab switch or an edit never
+     * cancels or repeats it; the answer comes back through foesRefresh.
+     */
+    private fun askThreats(doubles: Boolean) {
+        if (!threatsAsked.add(doubles)) return
+        (appScope ?: viewModelScope).launch {
+            try { loadThreats(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { } // the Smogon list stays
+        }
+    }
 
     fun onTab(tab: TeamTab) {
         _jumpedFrom.value = null // a tab picked by hand: Back leaves the page again

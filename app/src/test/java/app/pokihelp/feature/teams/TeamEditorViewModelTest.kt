@@ -153,6 +153,25 @@ class TeamEditorViewModelTest {
         withTimeout(5_000) { vm.analysis.mapNotNull { it?.let(read) }.first() }
     }
 
+    @Test fun theTopListAsksForLiveSetsOncePerFormat() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val vm = TeamEditorViewModel(
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { asked += it },
+            work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+        )
+        assertTrue(asked.isEmpty()) // nothing is asked until a tab shows the analysis
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        TeamTab.entries.forEach { vm.onTab(it) } // switching tabs asks nothing more
+        vm.onFoes(Foes.Team("Rival", teamOf(snorlaxSlot).slots))
+        vm.onFoes(null)
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.input.foes is Foes.Top } }
+        assertEquals(listOf(false), asked.toList())
+        saved(store, vm)
+    }
+
     @Test fun theAnalysisFollowsEditsTheFormatAndTheFoes() = runBlocking<Unit> {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
