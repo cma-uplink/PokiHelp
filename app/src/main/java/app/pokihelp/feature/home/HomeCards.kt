@@ -119,6 +119,7 @@ import app.pokihelp.feature.meta.UsageRowPlan
 import app.pokihelp.feature.meta.usageRowStyle
 import app.pokihelp.feature.pro.HonestyNote
 import app.pokihelp.feature.pro.SourceLine
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
 import app.pokihelp.feature.ranked.headerText
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.GradeView
@@ -312,7 +313,11 @@ private fun YourTeamCard(team: HomeTeam, glance: TeamGlance?, spoken: String, pa
             else -> glance.attention.forEach { a -> LinkLine(a.text, PixelIcons.warn) { onOpen(a.route) } }
         }
         // Where the threats it checked come from, as the team page's top list says it.
-        glance?.source?.let { Text(it, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // Live threats: the full credit with its link to their site.
+        glance?.source?.let { s ->
+            if (glance.sourceUrl != null) SourceLine(BATTLE_DATA_NAME, s, glance.sourceUrl)
+            else Text(s, style = MaterialTheme.pokiType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     },
 ) {
     PixelButton("Open team", { onOpen(Routes.team(team.id)) }, Modifier.weight(1f), shorter = listOf("Open"), spokenText = "Open ${team.item.name}")

@@ -63,6 +63,10 @@ import app.pokihelp.core.data.TeamsState
 import app.pokihelp.feature.meta.loadWhenRanked
 import app.pokihelp.feature.meta.bestSourceText
 import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.liveSpreadPaired
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
 import app.pokihelp.core.data.meta.BestUsagePair
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
@@ -115,7 +119,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -163,6 +171,9 @@ fun editBuild(data: GameData, choice: CounterChoice, format: UsageFormat?, edit:
     return choice.copy(builds = choice.builds + (id to edit(base)))
 }
 
+/** The Smogon file's top set, under the threat. */
+const val MOST_USED_SET = "Most used set"
+
 data class CounterUiState(
     val threat: Species?,                    // the build's battle form
     val build: TeamSlot?,
@@ -171,6 +182,7 @@ data class CounterUiState(
     val threatMoves: Int,                    // supported damaging moves in the build
     val edited: Boolean,                     // the user changed the prefilled build
     val fromUsage: Boolean,                  // the prefilled build is the top real set
+    val setNote: String,                     // where the prefilled set comes from: Smogon's most used, or the ladder's choices (a typical nature and SP when guessed)
     val sourceLabel: String?, val sourceText: String?, val sourceUrl: String?,
     val items: List<Pair<Item, Double>>,     // the threat's most used items, with share
     val abilityShares: Map<String, Double>,
@@ -212,6 +224,11 @@ fun buildCounterState(
     return CounterUiState(
         threat = battle, build = build, threatSide = threat?.side, threatSideB = threatB?.side, threatMoves = threat?.moves?.size ?: 0,
         edited = choice.threat != null && choice.threat in choice.builds, fromUsage = prefill?.second == true,
+        setNote = when {
+            usage?.live != true -> MOST_USED_SET
+            mon != null && liveSpreadPaired(mon, data) -> LIVE_SET_NOTE
+            else -> LIVE_GUESS_NOTE
+        },
         sourceLabel = usage?.label?.takeIf { format != null }, sourceText = usage?.let(::bestSourceText), sourceUrl = usage?.url?.takeIf { format != null },
         items = items, abilityShares = mon?.abilities.orEmpty().associate { it.id to it.p },
         teams = all, team = team, rows = rows, rowsB = rowsB, compare = choice.compare, itemB = itemB,
@@ -311,7 +328,7 @@ private val quickTeam = MutableStateFlow(emptyList<String>())
 /** Many damage calcs per change, so the state is built on a background thread; a newer choice replaces an older result. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CounterViewModel(
-    private val data: GameData, teams: Flow<TeamsState>, format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
+    private val data: GameData, teams: Flow<TeamsState>, private val format: Flow<BattleFormat>, usage: Flow<BestUsagePair?>, threat: String?, team: String?,
     /** Asks for the live top list's sets and the picked threat's own, when live ranks are shown (MetaRepository); never in the background. */
     private val loadSets: suspend (doubles: Boolean, threat: String?) -> Unit = { _, _ -> },
 ) : ViewModel(), CounterActions {
@@ -322,7 +339,6 @@ class CounterViewModel(
     private val asked = java.util.concurrent.ConcurrentHashMap.newKeySet<Pair<Boolean, String?>>()
     val state: StateFlow<CounterUiState?> = combine(choice, teams, format.catch { emit(BattleFormat.DOUBLES) }, usage, quickTeam) { c, t, f, u, q ->
         val doubles = f == BattleFormat.DOUBLES
-        if (asked.add(doubles to c.threat)) viewModelScope.launch { try { loadSets(doubles, c.threat) } catch (e: CancellationException) { throw e } catch (e: Exception) { } }
         val best = u?.of(doubles)
         usageFormat = best?.format
         Inputs(c.copy(quick = q), t.teams, doubles, best)
@@ -330,6 +346,20 @@ class CounterViewModel(
         // ensureActive in the finder: a newer choice (a slider drag) really stops the stale run.
         .mapLatest { i -> withContext(Dispatchers.Default) { buildCounterState(data, i.choice, i.teams, i.doubles, roster, i.usage) { ensureActive() } } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Asks for sets once per format and threat, for as long as the caller runs: the screen calls this from an effect, so a
+     * Counter kept on a saved tab stack asks nothing when the format is switched elsewhere, and a wait for live ranks ends when
+     * the screen goes. Only the load itself moves to the app's scope (see counterSetLoader). An ask cut off while still
+     * waiting is asked again when the screen comes back.
+     */
+    suspend fun askSets(): Unit = coroutineScope {
+        combine(choice.map { it.threat }, format.catch { emit(BattleFormat.DOUBLES) }) { t, f -> (f == BattleFormat.DOUBLES) to t }.distinctUntilChanged().collect { k ->
+            if (asked.add(k)) launch {
+                try { loadSets(k.first, k.second) } catch (e: CancellationException) { asked.remove(k); throw e } catch (e: Exception) { }
+            }
+        }
+    }
 
     /** New route arguments on the same screen: the threat and team change, edits and the quick team stay. */
     fun onArgs(threat: String?, team: String?) = choice.update { it.copy(threat = threat ?: it.threat, team = team ?: it.team) }
@@ -353,6 +383,13 @@ class CounterViewModel(
     }
 }
 
+/**
+ * The counter finder's set loader: waits for live ranks in the caller's (the view model's) scope, then asks for the top list's
+ * sets and the threat's own in [appScope], so a half-done load survives leaving but a wait never outlives the screen.
+ */
+fun counterSetLoader(meta: MetaRepository, appScope: CoroutineScope, data: GameData): suspend (Boolean, String?) -> Unit =
+    { d, id -> loadWhenRanked(meta, appScope, data, d, TOP_THREATS, listOfNotNull(id)) }
+
 @Composable
 fun CounterScreen(
     data: GameData, threat: String?, team: String?, modifier: Modifier = Modifier, onOpenTeams: () -> Unit = {}, onOpenCalc: (CalcInputs) -> Unit = {},
@@ -364,13 +401,12 @@ fun CounterScreen(
         factory = viewModelFactory {
             initializer {
                 // Live sets when usable (the same list Home's "No answer to" judged), else the Smogon file.
-                CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.bestUsageFlow(data), threat, team) { d, id ->
-                    container.appScope.launch { loadWhenRanked(container.meta, container.appScope, data, d, TOP_THREATS, listOfNotNull(id)) }
-                }
+                CounterViewModel(data, container.teams.teams, container.preferences.format, container.meta.bestUsageFlow(data), threat, team, counterSetLoader(container.meta, container.appScope, data))
             }
         },
     )
     LaunchedEffect(vm, threat, team) { vm.onArgs(threat, team) }
+    LaunchedEffect(vm) { vm.askSets() } // only while Counter is shown
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state
     if (s == null) SkeletonBlock(modifier.fillMaxWidth().padding(screenPadding()).height(240.dp))
@@ -544,7 +580,7 @@ private fun ColumnScope.BuildSource(state: CounterUiState) {
     when {
         state.edited -> Text("Your build. The verdicts below use it.", style = MaterialTheme.pokiType.body, color = muted)
         state.fromUsage -> {
-            Text("Most used set", style = MaterialTheme.pokiType.body, color = muted)
+            Text(state.setNote, style = MaterialTheme.pokiType.body, color = muted)
         }
         else -> Text(DEFAULT_BUILD_NOTE, style = MaterialTheme.pokiType.body, color = muted)
     }

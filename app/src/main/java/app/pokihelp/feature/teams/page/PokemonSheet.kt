@@ -36,6 +36,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.pokihelp.core.data.GameData
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
+import app.pokihelp.feature.pro.SourceLine
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.designsystem.forLabel
@@ -156,7 +159,9 @@ internal fun PokemonSheetContent(
                 "Autofill", { actions.onApplySlot(index, filled) }, Modifier.fillMaxWidth(), icon = PixelIcons.sparkle, enabled = filled != slot,
                 disabledReason = "Nothing left to fill", spokenText = "Fill the empty parts from most used",
             )
-            Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Live numbers: their credit in full, with the link to their site.
+            if (used.first.live) SourceLine(BATTLE_DATA_NAME, used.second, BATTLE_DATA_SITE)
+            else Text("Most used: ${used.second}", style = t.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     PixelCard(Modifier.bringIntoViewRequester(abilityCard)) {
@@ -173,7 +178,8 @@ internal fun PokemonSheetContent(
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
-        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = true)
+        // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
+        MostUsedChips("natures", used?.first?.natures?.take(most)?.map { (n, p) -> Option(n.displayName, p, slot.nature == n) { actions.onNature(index, n) } }, atLeast = used?.first?.live != true)
     }
     PixelCard {
         PixelText("Moves")

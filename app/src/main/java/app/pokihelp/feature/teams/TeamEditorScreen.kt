@@ -30,6 +30,7 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.meta.bestShortSource
+import app.pokihelp.feature.meta.liveHeaderText
 import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.sprites.Missing
@@ -167,15 +168,17 @@ internal const val TEAM_FULL = "Your team is full now, so it was not put back. R
 internal fun mostUsedFor(slot: TeamSlot, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? = mostUsedFor(slot, null, usage, doubles, data)
 
 /**
- * [mostUsedFor] from [best] (MetaRepository.bestUsage) when it is live and holds this Pokémon's sets, under the live source;
- * else from the Smogon [usage] under its own label. Each slot names the source of its own numbers.
+ * [mostUsedFor] from [best] (MetaRepository.bestUsage) when it is live and holds this Pokémon's sets, under the live credit in
+ * full ([liveHeaderText]; the sheet links it to their site); else from the Smogon [usage] under its own label. Each slot names
+ * the source of its own numbers.
  */
 internal fun mostUsedFor(slot: TeamSlot, best: BestUsage?, usage: UsageFile?, doubles: Boolean, data: GameData): Pair<MostUsed, String>? {
     val species = slot.speciesId?.let(data.speciesById::get) ?: return null
     fun from(b: BestUsage): Pair<MostUsed, String>? {
         val format = b.format ?: return null
         val mon = battleSpecies(data, slot)?.let { usageMon(format, it.id) } ?: usageMon(format, species.id) ?: return null
-        return mostUsed(mon, data, species) to (bestShortSource(b) ?: return null)
+        val source = if (b.live) liveHeaderText(b.updated!!) else bestShortSource(b) ?: return null
+        return mostUsed(mon, data, species, live = b.live) to source
     }
     return best?.takeIf { it.live }?.let(::from) ?: from(usage.asBest(doubles))
 }

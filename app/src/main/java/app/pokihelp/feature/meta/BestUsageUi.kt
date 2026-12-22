@@ -59,11 +59,12 @@ suspend fun loadWhenRanked(meta: MetaRepository, scope: CoroutineScope, data: Ga
 }
 
 /**
- * [MetaRepository.bestUsage] for [doubles] (null until the format is read), kept current. [fetch]: the screen was opened by the
- * user, so it asks for the live top [n]'s sets; false reads cached sets only, for passive surfaces.
+ * [MetaRepository.bestUsage] for [doubles] (null until the format is read), kept current. [fetch] true: the screen was opened
+ * by the user, so it asks for the live top [n]'s sets. The default reads cached sets only, so a passive surface never fetches
+ * by leaving it out.
  */
 @Composable
-fun rememberBestUsage(data: GameData, doubles: Boolean?, n: Int = TOP_THREATS, fetch: Boolean = true): BestUsage? {
+fun rememberBestUsage(data: GameData, doubles: Boolean?, n: Int = TOP_THREATS, fetch: Boolean = false): BestUsage? {
     val container = LocalAppContainer.current
     val meta = container.meta
     val pair by remember(meta, data, n) { meta.bestUsageFlow(data, n) }.collectAsStateWithLifecycle(null)

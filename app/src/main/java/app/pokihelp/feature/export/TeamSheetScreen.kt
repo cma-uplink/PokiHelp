@@ -138,7 +138,7 @@ fun TeamSheetScreen(data: GameData, teamId: String) {
     val pending by container.teamSaver.pending.collectAsStateWithLifecycle()
     val format by container.preferences.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     // Live sets once the top 20 are held, else the Smogon file; opening the sheet asks for them.
-    val usage = rememberBestUsage(data, format == BattleFormat.DOUBLES, SPEED_THREATS)
+    val usage = rememberBestUsage(data, format == BattleFormat.DOUBLES, SPEED_THREATS, fetch = true)
     var full by rememberSaveable { mutableStateOf(false) }
     var cheat by rememberSaveable { mutableStateOf(true) }
     var player by rememberSaveable { mutableStateOf("") } // printed only, never saved

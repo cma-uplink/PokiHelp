@@ -192,12 +192,21 @@ class HomeViewModel(
         }
     }.catch { }
 
+    /** The last live movers read, by format and live day: [shown] emits on every set merge, and the snapshot file only changes with the day. */
+    @Volatile private var moversRead: Pair<Pair<Boolean, String?>, LiveMovers?>? = null
+
     private val meta: Flow<MetaNow?> = combine(usage, from.tournaments, shown) { u, t, ds -> Triple(u, t, ds) }
         .mapLatest { (u, t, ds) ->
             val (d, sh) = ds
-            val movers = if (sh?.live == true) try { from.liveMovers(d) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } else null
+            val movers = if (sh?.live == true) liveMoversOf(d, sh.updated) else null
             metaNow(data, u, t, d, sh, movers)
         }.catch { emit(null) }
+
+    private suspend fun liveMoversOf(doubles: Boolean, updated: String?): LiveMovers? {
+        val key = doubles to updated
+        moversRead?.takeIf { it.first == key }?.let { return it.second }
+        return try { from.liveMovers(doubles).also { moversRead = key to it } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+    }
 
     /** The phone's day and time zone, read again on each [onResume]. */
     private val clock = MutableStateFlow(today() to zone())

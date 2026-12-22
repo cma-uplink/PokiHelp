@@ -23,6 +23,7 @@ import app.pokihelp.feature.meta.UsageRow
 import app.pokihelp.feature.meta.buildMetaState
 import app.pokihelp.feature.meta.liveMoverSections
 import app.pokihelp.feature.meta.dateText
+import app.pokihelp.feature.meta.liveHeaderText
 import app.pokihelp.feature.meta.shownTeams
 import app.pokihelp.feature.meta.usageRows
 import app.pokihelp.feature.pro.usageSourceText
@@ -78,7 +79,8 @@ data class Attention(val text: String, val route: String)
 
 /** What a team's card adds once it is worked out. [grade] null: the team brain is unavailable. [fine]: the one line shown when [attention] is empty. */
 /** [source]: where the threats it checked come from ("Top 6 · Smogon, Nov 2026"); null when there were none to check. */
-data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null)
+/** [sourceUrl]: set when the threats are live ladder data, so [source] carries their credit and links to their site. */
+data class TeamGlance(val grade: GradeView?, val attention: List<Attention>, val fine: String = FINE, val source: String? = null, val sourceUrl: String? = null)
 
 const val FINE = "No open weakness, answers all top threats"
 const val FINE_UNCHECKED = "No open weakness" // no list of top threats to check against
@@ -116,8 +118,12 @@ fun teamGlance(
     val unanswered = if (filled == 0 || threats.isEmpty()) emptyList()
         else threatsPart(AnalysisInput(data, emptySet(), team.slots, doubles, brain, Foes.Top(threats, null, usage))) { checkCancel() }.rows.filter { it.level == ThreatLevel.DANGER }.map { it.species }
     val score = try { brain.score(team.slots) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-    val source = threats.takeIf { it.isNotEmpty() }?.let { foesLabel(Foes.Top(it, label, usage, updated = updated)) }
-    return TeamGlance(score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source)
+    // Live threats carry their credit in full ("Top 6 · Battle data provided by ... · updated 22 Dec 2026"), with the link.
+    val source = threats.takeIf { it.isNotEmpty() }?.let { if (updated != null) "Top ${it.size} · ${liveHeaderText(updated)}" else foesLabel(Foes.Top(it, label, usage, updated = null)) }
+    return TeamGlance(
+        score?.let(::gradeView), attentionLines(team.id, filled, teamDefense(data.typeChart, teamDefenders(data, team.slots)), unanswered), if (threats.isEmpty()) FINE_UNCHECKED else FINE, source,
+        sourceUrl = BATTLE_DATA_SITE.takeIf { updated != null && source != null },
+    )
 }
 
 enum class PickUpKind { BATTLE, CALC, POKEMON }

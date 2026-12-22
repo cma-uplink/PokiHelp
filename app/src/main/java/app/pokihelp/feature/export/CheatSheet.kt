@@ -4,6 +4,7 @@ import app.pokihelp.core.domain.displayName
 import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.SAMPLE_LABEL
 import app.pokihelp.core.data.meta.ThreatSet
 import app.pokihelp.feature.meta.bestSourceText
@@ -50,9 +51,17 @@ const val CALC_THREATS = 8
 /** True while PT3's real mass calc has not replaced the stand-in. */
 fun isStubCalc(calc: MassCalc): Boolean = calc === StubMassCalc
 
-fun calcNote(calc: MassCalc): String =
-    if (isStubCalc(calc)) "Key calcs are quick estimates for now: the full mass calc is still being built. They use each threat's most used set."
-    else "Key calcs use each threat's most used set and spread, at level 50."
+/** [live]: the threats' sets are the ladder's most common choices, whose nature and SP are paired as a guess. */
+fun calcNote(calc: MassCalc, live: Boolean = false): String = when {
+    isStubCalc(calc) -> "Key calcs are quick estimates for now: the full mass calc is still being built. They use each threat's ${if (live) LIVE_CALC_SETS else "most used set"}."
+    live -> "Key calcs use each threat's $LIVE_CALC_SETS, at level 50."
+    else -> "Key calcs use each threat's most used set and spread, at level 50."
+}
+
+private const val LIVE_CALC_SETS = "most common choices on the ladder, with a typical nature and SP"
+
+/** The printed usage line: [bestSourceText], with their site's address after the live credit (paper cannot link). */
+fun printedSourceText(usage: BestUsage): String? = bestSourceText(usage)?.let { if (usage.live) "$it · $BATTLE_DATA_SITE" else it }
 
 /** "2 HP / 32 Atk / 32 Spe", as the Showdown export writes SP; "None" when no SP are spent. */
 fun spText(sp: Stats): String = Stat.entries.filter { sp[it] > 0 }.joinToString(" / ") { "${sp[it]} ${it.short}" }.ifEmpty { "None" }
@@ -118,8 +127,8 @@ fun sheetContent(
         CheatPage(
             tiers = speedTiers(team, data, threats),
             calcs = keyCalcs(team, data, threats, calc, doubles),
-            source = usage?.let(::bestSourceText),
-            calcNote = calcNote(calc),
+            source = usage?.let(::printedSourceText),
+            calcNote = calcNote(calc, usage?.live == true),
         )
     }
     return SheetContent(

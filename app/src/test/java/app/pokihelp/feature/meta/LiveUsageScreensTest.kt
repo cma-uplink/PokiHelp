@@ -7,6 +7,13 @@ import app.pokihelp.core.data.GameJson
 import app.pokihelp.core.data.TeamsState
 import app.pokihelp.core.data.UpdateResult
 import app.pokihelp.core.data.meta.sourceLabel
+import app.pokihelp.core.data.Team
+import app.pokihelp.core.data.TeamSlot
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BestUsage
+import app.pokihelp.core.data.meta.Share
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
@@ -198,6 +205,15 @@ class LiveUsageScreensTest {
             assertFalse("$path reads the Smogon file for maths", Regex("""meta\.usage\b|meta\.usageFor\(|rememberUsage\(""").containsMatchIn(text))
             assertFalse("$path shows ranks where it needs sets", "shownUsage" in text)
         }
+        // Screens that keep one Smogon read for another reason (the Watchlist's file version and Usage tab, the team page's
+        // per-slot fallback, Home's glance fallback) still take their sets from bestUsage.
+        val looser = mapOf(
+            "feature/meta/MetaScreen.kt" to "bestUsageFlow",
+            "feature/teams/TeamEditorScreen.kt" to "rememberBestUsage", "feature/home/HomeScreen.kt" to "cachedLiveThreats", "feature/home/HomeViewModel.kt" to "liveThreats",
+        )
+        for ((path, read) in looser) assertTrue("$path must read bestUsage ($read)", read in src(path))
+        // The Watchlist's usage is bestUsage, handed to the view model where the screen builds it.
+        assertTrue(Regex("""watchUsage\s*=\s*\{[^}]*meta\.bestUsageFlow\(""").containsMatchIn(src("feature/meta/MetaScreen.kt")))
         val r = repo()
         r.refreshLive(true)
         assertTrue(r.shownUsage(true).first().live)
@@ -294,6 +310,41 @@ class LiveUsageScreensTest {
         assertEquals(listOf(listOf("garchomp")), asked.toList())
         assertEquals(1, hanging.count { "/battle/" in it })
         assertEquals("Smogon", vm.state.value.usage!!.label) // the Smogon sets show while live ones load
+    }
+
+    /**
+     * Review I4: each cold start shows Smogon, then live. "New on list" compares live with the last live list and Smogon with
+     * the last Smogon one, never across sources.
+     */
+    @Test fun newOnListNeverComparesSmogonWithLive() = runBlocking {
+        fun set(id: String, rank: Int, usage: Double, vararg moves: String) = mon(id, rank, usage, null, moves = moves.map { Share(it, 0.9) }, items = listOf(Share("sitrusberry", 0.5)))
+        val smogonBest = BestUsage(format(set("incineroar", 1, 0.4, "fakeout", "flareblitz"), set("garchomp", 2, 0.3, "earthquake", "dragonclaw")), "Smogon")
+        fun liveBest(day: String, vararg extra: String) = BestUsage(
+            format(set("rillaboom", 1, 0.0, "fakeout", "woodhammer"), set("sneasler", 2, 0.0, "closecombat", "direclaw"), *extra.mapIndexed { i, id -> set(id, 3 + i, 0.0, "suckerpunch") }.toTypedArray()).copy(rankOnly = true),
+            BATTLE_DATA_NAME, day, BATTLE_DATA_SITE,
+        )
+        val store = HashMap<String, app.pokihelp.feature.meta.WatchSeen>()
+        val team = Team("t", "Mine", listOf(TeamSlot("pelipper"))) // one member: every threat is a row
+        /** One visit (a cold start): the Watchlist shows each of [steps] in turn; the last list shown. */
+        suspend fun visit(vararg steps: BestUsage): WatchUi.Ready {
+            val best = MutableStateFlow(steps.first())
+            val vm = MetaViewModel(
+                data, flowOf(smogon.copy(version = 202612181L)), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(listOf(team))), flowOf(emptyMap()), emptyFlow(),
+                { UpdateResult.UP_TO_DATE }, { true }, { }, { store[it] }, { k, v -> store[k] = v }, { "id" }, work = Dispatchers.Unconfined,
+                watchUsage = { best },
+            )
+            var last: WatchUi.Ready? = null
+            val job = launch(Dispatchers.Unconfined) { vm.watch.collect { if (it is WatchUi.Ready) last = it } }
+            for (s in steps) { best.value = s; withTimeout(5_000) { while (last?.best != s) delay(10) } }
+            job.cancel()
+            return last!!
+        }
+        val first = visit(smogonBest, liveBest("2026-12-22"))
+        assertEquals(setOf("rillaboom", "sneasler"), first.rows.map { it.candidate.id }.toSet())
+        assertEquals(emptySet<String>(), first.newIds) // differs from Smogon's list, but the ladder gained nothing
+        assertEquals(emptySet<String>(), visit(smogonBest, liveBest("2026-12-22")).newIds) // the next cold start, same day
+        // A newer live list that really gained a Pokémon marks only that one.
+        assertEquals(setOf("kingambit"), visit(smogonBest, liveBest("2026-12-23", "kingambit")).newIds)
     }
 
     @Test fun detailShowsSmogonUntilLiveSetsArrive() {

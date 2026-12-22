@@ -30,16 +30,32 @@ import app.pokihelp.feature.meta.watchCandidates
 import app.pokihelp.feature.teams.CounterChoice
 import app.pokihelp.feature.teams.buildCounterState
 import app.pokihelp.releaseMain
+import androidx.lifecycle.ViewModelStore
+import app.pokihelp.core.data.BattleFormat
+import app.pokihelp.core.data.TeamsState
+import app.pokihelp.feature.export.calcNote
+import app.pokihelp.feature.teams.CounterViewModel
+import app.pokihelp.feature.teams.MOST_USED_SET
+import app.pokihelp.feature.teams.counterSetLoader
+import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
+import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.core.domain.pro.prep.StubMassCalc
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -162,9 +178,13 @@ class LiveEverywhereTest {
     }
 
     @Test fun itemUsersFromLiveSets() = runBlocking {
-        val best = liveRepo(n = 20).bestUsage(true, data)
+        val r = liveRepo(n = 20)
+        r.loadLiveSetsOf(true, listOf(ladder[25])) // a species outside the top 20 opened earlier (a Counter or Pokémon page)
+        val best = r.bestUsage(true, data)
+        assertTrue(best.format!!.pokemon.any { it.id == ladder[25] && hasSets(it) })
         val users = itemUsers(best.format!!, "lifeorb", data)
-        // Every loaded species holds Life Orb at the same share, so rank decides the order; bare ranks are no users.
+        // Every loaded species holds Life Orb at the same share, so rank decides the order; bare ranks are no users, and what was
+        // browsed before never adds one: only the top 20, whose sets bestUsage holds.
         assertEquals(ladder.take(20), users.map { it.species.id })
         assertEquals(0.286, users.first().share, 0.001) // garchomp's recorded Life Orb share
         // Smogon weighs usage by share.
@@ -180,8 +200,55 @@ class LiveEverywhereTest {
         assertEquals(BATTLE_DATA_NAME, s.sourceLabel)
         assertEquals(credit, s.sourceText)
         assertEquals(BATTLE_DATA_SITE, s.sourceUrl)
+        assertEquals(LIVE_SET_NOTE, s.setNote) // the ladder's choices, never "Most used set"
         val outside = buildCounterState(data, CounterChoice(ladder.last(), null), emptyList(), true, emptyList(), best)
         assertFalse(outside.fromUsage) // a rank alone: the default build
+        // Ladder rows with no natures: the nature and SP are a typical build, and the note says so.
+        val bare = best.format!!.pokemon.first { it.id == "garchomp" }.copy(natures = emptyList())
+        val guessed = best.copy(format = best.format!!.copy(pokemon = listOf(liveSetMon(bare, null, data))))
+        assertEquals(LIVE_GUESS_NOTE, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), guessed).setNote)
+        assertEquals(MOST_USED_SET, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), smogon.asBest(true)).setNote)
+    }
+
+    /** Review I1: a Counter left before live ranks arrive never fetches once they do; the wait ends with the screen. */
+    @Test fun counterLeftBeforeRanksNeverFetches() = runBlocking {
+        val r = repo() // no live ranks yet: offline, stale, or a cold start before the rankings answer
+        val app = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        fun counter() = CounterViewModel(data, flowOf(TeamsState(emptyList())), flowOf(BattleFormat.DOUBLES), r.bestUsageFlow(data), "garchomp", null, counterSetLoader(r, app, data))
+        val page = ViewModelStore()
+        val vm = counter()
+        page.put("counter", vm)
+        val shown = launch(Dispatchers.Unconfined) { vm.askSets() } // the screen's effect while it is shown
+        shown.cancel()
+        page.clear() // the user leaves Counter
+        r.refreshLive(true) // hours later, the next foreground brings the ranks
+        delay(500)
+        assertEquals(0, battleRequests())
+        // An open Counter does ask, so the check above could see a request.
+        val open = counter()
+        val asking = launch(Dispatchers.Unconfined) { open.askSets() }
+        withTimeout(5_000) { while (battleRequests() == 0) delay(10) }
+        asking.cancel()
+        app.cancel()
+    }
+
+    /** Re-review N1: a Counter kept on a saved tab stack never fetches when the format is switched on another screen. */
+    @Test fun hiddenCounterIgnoresFormatSwitches() = runBlocking {
+        val r = repo()
+        r.refreshLive(true) // Doubles ranks shown; Singles has none
+        val app = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val format = MutableStateFlow(BattleFormat.SINGLES)
+        val vm = CounterViewModel(data, flowOf(TeamsState(emptyList())), format, r.bestUsageFlow(data), "garchomp", null, counterSetLoader(r, app, data))
+        val shown = launch(Dispatchers.Unconfined) { vm.askSets() } // opened on Singles: it waits for Singles ranks
+        shown.cancel() // the user switches tab; the view model stays on the saved stack
+        format.value = BattleFormat.DOUBLES // the top bar's toggle on Home; nothing collects the Counter's state
+        delay(500)
+        assertEquals(0, battleRequests())
+        // Back on Counter: the ask runs again for the current format.
+        val back = launch(Dispatchers.Unconfined) { vm.askSets() }
+        withTimeout(5_000) { while (battleRequests() == 0) delay(10) }
+        back.cancel()
+        app.cancel()
     }
 
     @Test fun drillsAndCheatSheetUseBestUsage() = runBlocking {
@@ -193,7 +260,9 @@ class LiveEverywhereTest {
         assertTrue(drills.isNotEmpty() && drills.all { d -> d.sprites.all { it in top40 } })
         val team = Team("t", "Mine", listOf(TeamSlot("garchomp", moves = listOf("earthquake", null, null, null))))
         val sheet = sheetContent(team, data, true, r.bestUsage(true, data), MassCalcs.create(), full = false, cheat = true, player = "", date = "")
-        assertEquals(credit, sheet.cheat!!.source)
+        assertEquals("$credit · https://championsbattledata.com/", sheet.cheat!!.source) // paper cannot link: the address is printed
+        assertEquals(calcNote(MassCalcs.create(), live = true), sheet.cheat.calcNote)
+        assertTrue("typical nature and SP" in calcNote(MassCalcs.create(), live = true) && "typical nature and SP" in calcNote(StubMassCalc, live = true))
         assertTrue(sheet.cheat.tiers.any { !it.mine })
         assertEquals(credit, bestSourceText(best))
     }
@@ -209,13 +278,44 @@ class LiveEverywhereTest {
         assertEquals(listOf("2026-11-01"), snaps.days(true))
         for (i in 1..40L) snaps.record(true, day(start.plusDays(i)))
         val days = snaps.days(true)
-        assertEquals(31, days.size) // the newest day and 30 before it
-        assertEquals(start.plusDays(10).toString(), days.first())
+        assertEquals(30, days.size) // at most 30 days: the newest and the 29 before it
+        assertEquals(start.plusDays(11).toString(), days.first())
         assertEquals(start.plusDays(40).toString(), days.last())
         assertTrue(snaps.days(false).isEmpty()) // per format
         // Ids and ranks only, inside the given (no-backup) folder.
         assertTrue(dir.walk().filter { it.isFile }.all { it.readText().none { c -> c == '%' } })
         assertEquals(mapOf("garchomp" to 1, "incineroar" to 2), snaps.all(true).last().ranks)
+    }
+
+    /** Review M2: a garbled line or file is skipped (never "every species is new"), and the next day's record repairs the file. */
+    @Test fun corruptSnapshotsAreSkipped() = runBlocking {
+        val dir = tmp.newFolder("corrupt")
+        val file = File(dir, "ranks-doubles.txt")
+        val good = (1..20).joinToString(",") { "mon$it:$it" }
+        val half = (1..10).joinToString(",") { "mon$it:$it" } + "," + (11..20).joinToString(",") { "mon$it" }
+        file.writeText("2026-12-10 $good\n2026-12-11 \n2026-12-12 $half\n2026-12-13 ,:,x:y\nnot a day $good\n\u0000\u0001junk\n")
+        val snaps = RankSnapshots(dir)
+        assertEquals(listOf("2026-12-10"), snaps.days(true))
+        assertEquals(20, snaps.all(true).single().ranks.size)
+        snaps.record(true, LiveRankings(format(mon("garchomp", 1, 0.0, null)).copy(rankOnly = true), "2026-12-14", 0L))
+        assertEquals(listOf("2026-12-10", "2026-12-14"), snaps.days(true))
+        assertEquals(2, file.readLines().size) // the bad lines are gone from the file
+        // A wholly broken file: no snapshots, so the surfaces keep the Smogon movers.
+        File(dir, "ranks-singles.txt").writeBytes(ByteArray(64) { (it * 37).toByte() })
+        assertTrue(snaps.all(false).isEmpty())
+        assertNull(liveMovers(liveRanks("garchomp", "pelipper"), snaps.all(false)))
+    }
+
+    /** Review M3: species the app learns about in a data update are not read as everyone below them falling. */
+    @Test fun liveMoversIgnoreNewlyKnownSpecies() {
+        val base = RankSnapshot("2026-12-15", mapOf("garchomp" to 1, "pelipper" to 2, "rillaboom" to 3, "incineroar" to 4, "sneasler" to 5))
+        // Three species the app did not know then now rank above them; Sneasler really climbed past the other four.
+        val now = liveRanks("kingambit", "amoonguss", "dragonite", "sneasler", "garchomp", "pelipper", "rillaboom", "incineroar")
+        val m = liveMovers(now, listOf(base))!!
+        assertTrue(m.rows.none { it.kind == Mover.FALLING })
+        assertEquals(listOf("sneasler"), m.rows.filter { it.kind == Mover.RISING }.map { it.mon.id })
+        assertEquals(4.0, m.rows.first { it.mon.id == "sneasler" }.delta, 0.0)
+        assertEquals(setOf("kingambit", "amoonguss", "dragonite"), m.rows.filter { it.kind == Mover.NEW }.map { it.mon.id }.toSet())
     }
 
     private fun liveRanks(vararg ids: String, day: String = "2026-12-22") =
@@ -267,8 +367,10 @@ class LiveEverywhereTest {
     }
 
     @Test fun passiveSurfacesDoNotFetch() = runBlocking {
-        val r = repo(snapshots = RankSnapshots(tmp.newFolder("snaps")))
+        val snaps = RankSnapshots(tmp.newFolder("snaps"))
+        val r = repo(snapshots = snaps)
         r.refreshLive(true)
+        assertEquals(listOf("2026-12-22"), snaps.days(true)) // refreshLive keeps the day's ranks
         fetched.clear()
         r.bestUsage(true, data, 50)
         r.cachedBestUsage(true, data, 50)
@@ -276,16 +378,37 @@ class LiveEverywhereTest {
         r.liveMovers(true)
         assertEquals(0, fetched.size)
         // Home and the search filters never ask for sets; only screens the user opens do.
-        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt"))
-            assertFalse(path, "loadLiveSets" in File("src/main/java/app/pokihelp/$path").readText())
+        fun src(path: String) = File("src/main/java/app/pokihelp/$path").readText()
+        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt", "feature/teams/page/PokemonPicker.kt"))
+            assertFalse(path, Regex("""loadLiveSets|loadWhenRanked""").containsMatchIn(src(path)))
+        // rememberBestUsage fetches only when asked, so a passive surface that leaves fetch out never fetches.
+        assertTrue(Regex("""fun rememberBestUsage\([^)]*fetch: Boolean = false\)""").containsMatchIn(src("feature/meta/BestUsageUi.kt")))
+        val fetches = Regex("""\bfetch\s*=(?!\s*false\b)""")
+        for (path in listOf("feature/home/HomeScreen.kt", "feature/home/HomeViewModel.kt", "feature/dex/SearchUi.kt", "feature/teams/TeamEditorScreen.kt", "feature/teams/page/PokemonPicker.kt")) {
+            // The whole call, however many lines: a passive caller leaves fetch out or passes the literal false.
+            assertTrue("$path fetches through rememberBestUsage", callsOf(src(path), "rememberBestUsage").none { fetches.containsMatchIn(it) })
+        }
+        // The guard itself: it sees a call across lines, and any fetch argument but the literal false.
+        assertEquals(listOf("rememberBestUsage(a,\n b, fetch = flag)"), callsOf("x rememberBestUsage(a,\n b, fetch = flag) y", "rememberBestUsage"))
+        assertTrue(fetches.containsMatchIn("rememberBestUsage(a, b,\n fetch = flag)") && !fetches.containsMatchIn("rememberBestUsage(a, fetch = false)"))
+        // A wait for live ranks never runs in the app's scope (review I1): it must end when its screen goes.
+        val waitsInApp = Regex("""appScope\.launch\s*\{\s*loadWhenRanked""")
+        File("src/main/java/app/pokihelp").walk().filter { it.extension == "kt" }.forEach { f -> assertFalse(f.path, waitsInApp.containsMatchIn(f.readText())) }
     }
+
+    /** Each call of [name] in [text], from its name to the matching closing parenthesis. */
+    private fun callsOf(text: String, name: String): List<String> = Regex(Regex.escape(name) + """\(""").findAll(text).map { m ->
+        var depth = 0
+        var end = m.range.last
+        while (end < text.length) { if (text[end] == '(') depth++ else if (text[end] == ')' && --depth == 0) break; end++ }
+        text.substring(m.range.first, (end + 1).coerceAtMost(text.length))
+    }.toList()
 
     @Test fun top50LoadsAtMostOncePerSpeciesPerDay() = runBlocking {
         val r = repo()
         r.refreshLive(true)
         val vm = CalcViewModel(data, flowOf(app.pokihelp.core.data.BattleFormat.DOUBLES), usage = r.bestUsageFlow(data, 50), loadSets = { d -> r.loadLiveSets(d, data, 50) }, work = Dispatchers.Unconfined)
-        val until = System.currentTimeMillis() + 5_000
-        while (vm.state.value?.usage?.live != true) { assertTrue("timed out", System.currentTimeMillis() < until); Thread.sleep(10) }
+        withTimeout(5_000) { vm.state.first { it?.usage?.live == true } }
         repeat(3) { r.loadLiveSets(true, data, 50) } // the calc and the Speed tool opened again
         r.loadLiveSets(true, data) // a team page: its 20 are already held
         assertEquals(50, battleRequests())
@@ -325,6 +448,6 @@ class LiveEverywhereTest {
             assertEquals(Nature.ADAMANT, buildCounterState(data, CounterChoice("garchomp", null), emptyList(), true, emptyList(), best).build!!.nature)
             assertTrue(metaNow(data, smogon, null, true, null, movers = r.liveMovers(true))?.movers.orEmpty().none { it.mover!!.places })
         }
-        assertNotNull(stale.liveNow(true) ?: Unit)
+        assertNull(stale.liveNow(true)) // over 7 days old: not shown
     }
 }

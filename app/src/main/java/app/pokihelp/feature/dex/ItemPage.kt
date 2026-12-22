@@ -34,6 +34,8 @@ import app.pokihelp.core.data.meta.UsageFile
 import app.pokihelp.feature.meta.rememberBestUsage
 import app.pokihelp.feature.meta.BestSourceLine
 import app.pokihelp.core.data.meta.usageWeight
+import app.pokihelp.core.data.meta.TOP_THREATS
+import app.pokihelp.core.data.meta.liveThreatIds
 import app.pokihelp.core.data.meta.asBest
 import app.pokihelp.core.data.meta.BestUsage
 import app.pokihelp.core.data.meta.UsageFormat
@@ -63,13 +65,16 @@ fun realUsage(best: BestUsage?): UsageFormat? = best?.takeIf { it.label != SAMPL
 
 /**
  * Pokémon in [f] that run [itemId], the most teams first (usage × share; live data, which has no shares, weighs by rank);
- * species missing from [data] are skipped.
+ * species missing from [data] are skipped. Live data counts only the top [top] by rank, whose sets bestUsage always holds,
+ * so the list never changes with what was browsed earlier.
  */
-fun itemUsers(f: UsageFormat, itemId: String, data: GameData): List<ItemUser> =
-    f.pokemon.mapNotNull { m ->
+fun itemUsers(f: UsageFormat, itemId: String, data: GameData, top: Int = TOP_THREATS): List<ItemUser> {
+    val ids = if (f.rankOnly) liveThreatIds(f, data, top).toHashSet() else null
+    return f.pokemon.filter { ids == null || it.id in ids }.mapNotNull { m ->
         val p = m.items.firstOrNull { it.id == itemId }?.p?.takeIf { it > 0 } ?: return@mapNotNull null
         data.speciesById[m.id]?.let { Triple(ItemUser(it, p), usageWeight(m, f) * p, m.rank) }
     }.sortedWith(compareByDescending<Triple<ItemUser, Double, Int>> { it.second }.thenBy { it.third }).map { it.first }
+}
 
 /** "42%", or "<1%" so a rare user never reads as zero. */
 fun shareText(p: Double): String = if (p < 0.005) "<1%" else "${(p * 100).roundToInt()}%"
@@ -78,7 +83,7 @@ private val ITEM_USAGE_HELP = HelpTopic(
     "Top users",
     listOf(
         "Pokémon on the ladder that hold this item, the ones it matters most for first.",
-        "The % is how many of that Pokémon's sets hold the item. It comes from each Pokémon's top 8 items, so one that rarely holds it may be missing.",
+        "The % is how many of that Pokémon's sets hold the item. It comes from each Pokémon's most used items, so one that rarely holds it may be missing.",
         "It follows your default format (Doubles or Singles) and the source shown.",
     ),
     "Garchomp 31%: about 3 in 10 Garchomp on the ladder hold it.",
@@ -91,7 +96,7 @@ fun ItemPage(data: GameData, itemId: String, onOpenPokemon: (String) -> Unit, mo
     // Null until read: a Singles player must never see a frame of Doubles numbers.
     val format by container.preferences.format.collectAsStateWithLifecycle(null)
     // Live sets once the top 20 are held, else the Smogon file; opening the page asks for them.
-    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES })
+    val best = rememberBestUsage(data, format?.let { it == BattleFormat.DOUBLES }, fetch = true)
     ItemContent(data, itemId, best?.takeIf { realUsage(it) != null }, onOpenPokemon, modifier)
 }
 

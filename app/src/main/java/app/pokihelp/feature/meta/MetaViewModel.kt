@@ -126,14 +126,17 @@ suspend fun copyTournamentTeam(save: suspend ((List<Team>) -> List<Team>) -> Boo
 }
 
 /**
- * The "New on list" version: the Smogon file's own (yyyyMMddN), or the live site's build day in the same shape, so a newer
- * source of either kind counts as newer.
+ * The "New on list" version: the Smogon file's own (yyyyMMddN), or the live site's build day in the same shape. Each source
+ * keeps its own record ([seenKey]), so a live version is only ever compared with an older live one.
  */
 fun watchVersion(best: BestUsage, fileVersion: Long?): Long =
     if (best.live) best.updated.orEmpty().filter(Char::isDigit).take(8).toLongOrNull()?.times(10) ?: 0L else fileVersion ?: 0L
 
-/** The "New on list" store key: per team and per format, so Singles and Doubles never overwrite each other. */
-fun seenKey(teamId: String, doubles: Boolean): String = (if (doubles) "doubles_" else "singles_") + teamId
+/**
+ * The "New on list" store key: per team, per format and per source, so Singles and Doubles never overwrite each other, and a
+ * cold start's Smogon list then the live one never marks their differences as new. The Smogon key keeps its old shape.
+ */
+fun seenKey(teamId: String, doubles: Boolean, live: Boolean = false): String = (if (doubles) "doubles_" else "singles_") + (if (live) "live_" else "") + teamId
 
 /** Spec 6.11 step 5 for one team and format: the rows a newer file added since the last look, then this look is stored. */
 suspend fun newMarksFor(
@@ -256,8 +259,8 @@ class MetaViewModel(
             return WatchUi.Problem("Watchlist unavailable", "Something in the data couldn't be worked out. Try another team.")
         }
         val version = watchVersion(best, i.fileVersion)
-        val key = "${team.id}@$version@${i.doubles}"
-        val marks = newMarks.getOrPut(key) { newMarksFor(rows, version, seenKey(team.id, i.doubles), seen, markSeen) }
+        val key = "${team.id}@$version@${i.doubles}@${best.live}"
+        val marks = newMarks.getOrPut(key) { newMarksFor(rows, version, seenKey(team.id, i.doubles, best.live), seen, markSeen) }
         return WatchUi.Ready(team, rows, marks.intersect(rows.mapTo(HashSet()) { it.candidate.id }), best, movers.orEmpty())
     }
 
