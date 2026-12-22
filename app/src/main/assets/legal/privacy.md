@@ -1,0 +1,47 @@
+# Privacy
+
+Effective 21 December 2026
+
+This is a plain-language description of what Bitto does with your data. It is a draft, not legal advice.
+
+## The short version
+
+- No accounts, no analytics, no ads and no tracking.
+- Your teams, notes, owned Pokémon, settings and battle logs stay on your device.
+- Backups are files you save yourself. The app never uploads them.
+
+## Network requests
+
+Bitto talks to the hosts below and to no others. It sends no personal data, no account and no device identifier. Each host sees your phone's IP address, as any web request does.
+
+- github.com, raw.githubusercontent.com and api.github.com: the app's data and update host, for game data and update checks.
+- play.pokemonshowdown.com: sprites.
+- replay.pokemonshowdown.com: replays you paste into the app.
+- championsbattledata.com (Pokémon Champions Battle Data): ladder usage. The app fetches it and keeps a copy on your device.
+- play.limitlesstcg.com (Limitless): tournament data reaches the app only through our own data files, never straight from your phone. The app opens a Limitless page only when you tap a link to it.
+- www.smogon.com (Smogon): usage statistics also reach the app through our data files. The app opens a Smogon page only when you tap a link to it.
+- pokepast.es: only when you open a paste link.
+
+## Camera and QR codes
+
+The QR scanner uses Google Play services' on-device code scanner. Bitto needs no camera permission. Google Play services may download the scanner the first time you use it.
+
+## Notifications
+
+Bitto can show season reminders. They are scheduled on your device and use no server.
+
+## Public tournament data
+
+Tournament pages show player display names as published by tournament organizers. To ask for a correction or removal, use the contact below.
+
+## Children
+
+Bitto is not directed at children under 13. It collects nothing from anyone.
+
+## Changes
+
+We date every change to this policy. The effective date is at the top of this page and on the screen.
+
+## Contact
+
+Questions and removal requests: https://github.com/cma-uplink/PokiHelp/issues/new

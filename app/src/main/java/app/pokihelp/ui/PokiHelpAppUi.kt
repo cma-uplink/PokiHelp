@@ -160,6 +160,8 @@ import app.pokihelp.feature.teams.slotToCalcSide
 import app.pokihelp.feature.home.HomeScreen
 import app.pokihelp.feature.placeholder.ComingSoonScreen
 import app.pokihelp.feature.regulation.RegulationScreen
+import app.pokihelp.feature.settings.LegalPage
+import app.pokihelp.feature.settings.LegalScreen
 import app.pokihelp.feature.settings.SettingsScreen
 import app.pokihelp.feature.speed.SpeedScreen
 import app.pokihelp.feature.typechart.TypeChartScreen
@@ -214,6 +216,8 @@ object Routes {
     const val META = "meta"
     const val SETTINGS = "settings"
     const val REGULATION = "regulation"
+    const val TERMS = "terms"
+    const val PRIVACY = "privacy"
     const val SPEED = "speed"
     const val TYPE_CHART = "typechart"
     const val POKEMON = "pokemon/{id}"
@@ -443,6 +447,8 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                     ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
+                            Routes.TERMS -> "Terms"
+                            Routes.PRIVACY -> "Privacy"
                             Routes.SPEED -> "Stat tiers"
                             Routes.COUNTERS -> "Counters"
                             Routes.TYPE_CHART -> "Type chart"
@@ -582,7 +588,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                                     onOpenTeam = { id -> open(entry, Routes.team(id)) }, onOpenCounters = { threat, team -> open(entry, Routes.counters(threat, team)) },
                                 ) else ComingSoonScreen("Meta stats arrive soon", "Usage trends, common sets and top teammates for the current regulation.")
                             } }
-                            composable(Routes.SETTINGS) { Dissolving { SettingsScreen(settingsVm, data) } }
+                            composable(Routes.SETTINGS) { entry -> Dissolving { SettingsScreen(settingsVm, data, onOpenTerms = { open(entry, Routes.TERMS) }, onOpenPrivacy = { open(entry, Routes.PRIVACY) }) } }
+                            composable(Routes.TERMS) { Dissolving { LegalScreen(LegalPage.Terms) } }
+                            composable(Routes.PRIVACY) { Dissolving { LegalScreen(LegalPage.Privacy) } }
                             composable(Routes.SPEED) { entry -> Dissolving { data?.let { SpeedScreen(it, onOpenTeams = { goTop(Routes.TEAMS) }, onProGo = { r -> goTool(entry, r) }, onOpenPokemon = { id -> open(entry, Routes.pokemon(id)) }) } ?: LoadingSkeleton() } }
                             composable(
                                 Routes.COUNTERS,

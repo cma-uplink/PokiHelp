@@ -75,7 +75,7 @@ import app.pokihelp.core.designsystem.toggleFeedback
 private val themeLabels = listOf("System", "Light", "Dark")
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier) {
+fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = Modifier, onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {}) {
     val theme by vm.prefs.themeMode.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
     val format by vm.prefs.format.collectAsStateWithLifecycle(BattleFormat.DOUBLES)
     val reducedMotion by vm.prefs.reducedMotion.collectAsStateWithLifecycle(false)
@@ -99,6 +99,7 @@ fun SettingsScreen(vm: SettingsViewModel, data: GameData?, modifier: Modifier = 
         pictures = offlineStatus(pictures), onDownloadPictures = vm::downloadPicturesNow,
         proMode = proMode, onProMode = vm::setProMode, showdownName = showdownName, onShowdownName = vm::setShowdownName,
         onMessage = vm::say, damage = damage, onStartFresh = vm.prefs::startFresh,
+        onOpenTerms = onOpenTerms, onOpenPrivacy = onOpenPrivacy,
     )
 }
 
@@ -116,6 +117,7 @@ fun SettingsContent(
     showdownName: String? = null, onShowdownName: (String) -> Unit = {}, // null until loaded
     onMessage: (String) -> Unit = {},
     damage: SettingsDamage = SettingsDamage.NONE, onStartFresh: suspend () -> Boolean = { false },
+    onOpenTerms: () -> Unit = {}, onOpenPrivacy: () -> Unit = {},
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = Spacing.xl)) {
         settingsFreshRemoves(damage)?.let { removes -> item {
@@ -166,6 +168,8 @@ fun SettingsContent(
         section("About", AppIcons[IconMeaning.App])
         item { AppUpdateRow(versionName, updaterEnabled, update, onCheckApp) }
         item { ReportProblemRow(versionName, onMessage) }
+        item { LegalRow("Terms", "Plain-language terms of use", onOpenTerms) }
+        item { LegalRow("Privacy", "What the app sends, and to whom", onOpenPrivacy) }
         item { HorizontalDivider(Modifier.padding(vertical = Spacing.sm)) }
 
         section("Alerts, backup", AppIcons[IconMeaning.Backup])
