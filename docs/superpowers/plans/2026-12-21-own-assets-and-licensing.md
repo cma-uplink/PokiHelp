@@ -11,7 +11,7 @@
 
 **Tech Stack:** Kotlin 2.5, Jetpack Compose, AGP 9.5.3, JUnit4 with JVM tests only (no Robolectric). kotlinx.serialization is already in the app.
 
-**Spec:** `docs/superpowers/specs/2026-12-21-own-assets-and-licensing-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-21-own-assets-and-licensing-design.md`, plus `docs/superpowers/specs/2026-12-21-battle-data-and-legal-pages-design.md` for Tasks 8–10
 
 **Starts after:** the `foundations` branch is finished. Branch `own-assets` from it.
 
@@ -20,7 +20,9 @@
 - No new runtime library. Test-only font files under `app/src/test/resources/fonts/` are allowed: they never ship and are only used for measuring.
 - No bundled third-party font in the APK. `app/src/main/res/font/` contains only our own pixel font.
 - Every label that fits today still fits. All existing `*FitTest`, `*LayoutTest` and `TopBarFitTest` pass, each measuring the font its style actually uses.
-- Disclaimer copy, verbatim: `"{APP_NAME} is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company. Pokémon and its names are trademarks of their respective owners."`
+- Disclaimer copy, verbatim: `"{APP_NAME} is an unofficial fan app. Not affiliated with, endorsed or sponsored by Nintendo, Game Freak, Creatures or The Pokémon Company, or by Pokémon Showdown, Smogon, Limitless, Pokémon Champions Battle Data or any tournament organizer. Pokémon and its names are trademarks of their respective owners."`
+- Battle data attribution, verbatim: `"Battle data provided by Pokémon Champions Battle Data"`, linking to `https://championsbattledata.com/`.
+- Contact for questions and removal requests: `https://github.com/cma-uplink/PokiHelp/issues/new`. No personal email anywhere.
 - Sprite credit, verbatim: `"Pokémon sprites are loaded from Pokémon Showdown."`
 - No Poké Ball, official logo or the word "Pokémon" in the app name, the launcher icon or the splash.
 - Formats that stay readable forever:
@@ -228,3 +230,86 @@
   - the new mascot on the splash and in empty states.
 - [ ] **Step 3: Run the full gate** `testDebugUnitTest assembleDebug lintDebug`. Expected: PASS, with lint at 0 errors and no new warnings.
 - [ ] **Step 4:** Write `redesign/shots-own-assets/compare.md` with before and after pairs, and commit any fixes it needed.
+
+
+### Task 8: Live ladder data from Pokémon Champions Battle Data
+
+**Files:**
+- Create: `app/src/main/java/app/pokihelp/core/data/meta/BattleData.kt` (client, mapping and load limits)
+- Create: `app/src/test/resources/battledata/` (real responses recorded from `/api/rankings` and `/api/battle/Doubles/garchomp`, plus one Singles response)
+- Modify: `app/src/main/java/app/pokihelp/core/data/meta/MetaRepository.kt` (`usageFor(doubles)` prefers live data, falling back to the Smogon file)
+- Modify: `app/src/main/java/app/pokihelp/AppContainer.kt` (wiring)
+- Test: `app/src/test/java/app/pokihelp/core/data/meta/BattleDataTest.kt`
+
+**Interfaces:**
+- Consumes: `UsageFormat`, `UsageMon`, `Share`, `SpreadShare` (MetaFiles.kt), the existing `Fetcher`, and the atomic-write cache pattern in `MetaRepository`.
+- Produces:
+  - `class BattleDataSource(fetcher: Fetcher, store: File, clock: () -> Long)` with `suspend fun rankings(doubles: Boolean): UsageFormat?` and `suspend fun details(doubles: Boolean, speciesId: String): UsageMon?`;
+  - `fun mapRankings(json: String, data: GameData): UsageFormat?`, which returns null when validation fails;
+  - `const val BATTLE_DATA_BASE = "https://championsbattledata.com/api"`.
+
+- [ ] **Step 1: Record fixtures.**
+  - Read https://championsbattledata.com/api_guide.
+  - Save one real response per endpoint into the fixtures folder.
+  - Write the field mapping as a comment at the top of `BattleData.kt`.
+- [ ] **Step 2: Write the failing tests** in `BattleDataTest`:
+  - `rankingsMapToTheAppsUsageShape`: the fixture maps to a `UsageFormat`. `regulation` is "Reg M-D", species ids resolve through `GameData`, ranks run 1..n, and every share is within 0..1.
+  - `badResponseFallsBackToSmogon`: malformed JSON, an empty list, or unknown species above 20% gives null, and `usageFor` returns the Smogon file's format.
+  - `staleLiveDataFallsBack`: a cache older than 7 days is not used.
+  - `rankingsFetchedAtMostOncePerDay`: two calls within 24h on a fake clock make one fetch.
+  - `detailsCachedForADay`: same rule, per species.
+  - `noMoreThanFourAtOnce`: 10 parallel `details` calls on a fetcher that counts concurrency never go above 4.
+  - `backsOffAfterFailure`: after a failure, another call within an hour makes no fetch.
+- [ ] **Step 3: Run them.** They fail.
+- [ ] **Step 4: Implement.**
+  - Use a `Semaphore(4)` for concurrency.
+  - Persist cache timestamps beside the cached JSON.
+  - Fetch only when a screen asks; never on app start beyond rankings for the selected format.
+  - Fields the API lacks stay empty or null.
+- [ ] **Step 5: Run the full suite plus `assembleDebug`.** Expected PASS.
+- [ ] **Step 6: Commit.** `Meta: live ladder data from Pokémon Champions Battle Data, Smogon as fallback`
+
+### Task 9: Attribution and the wider disclaimer
+
+**Files:**
+- Modify: `DataSourceLine` callers on the meta screens (Meta usage, Home Meta Now, Pokémon usage tab, threat lists)
+- Modify: `feature/settings/Notices.kt` (`disclaimer(...)` copy) and the Credits section
+- Test: extend `NoticesTest`, and add `app/src/test/java/app/pokihelp/core/data/meta/SourceAttributionTest.kt`
+
+**Interfaces:**
+- Consumes: `BattleDataSource` (Task 8) and `disclaimer`/`SPRITE_CREDIT` (Task 3).
+- Produces: `const val BATTLE_DATA_CREDIT = "Battle data provided by Pokémon Champions Battle Data"`, plus `fun sourceLabel(live: Boolean, updated: String): String`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `liveDataNamesItsSource`: `sourceLabel(live = true, updated = "Dec 21")` contains `BATTLE_DATA_CREDIT` and "Dec 21".
+  - `fallbackNamesSmogon`: `sourceLabel(live = false, …)` names Smogon.
+  - `disclaimerNamesCommunitySites`: `disclaimer("X")` contains "Pokémon Showdown", "Smogon", "Limitless" and "Pokémon Champions Battle Data".
+  - `creditsListBattleData`: the Credits source contains `BATTLE_DATA_CREDIT` and `https://championsbattledata.com/`.
+- [ ] **Step 2: Run them.** They fail.
+- [ ] **Step 3: Implement.** Live data shows "Battle data provided by Pokémon Champions Battle Data · updated <date>", with its link on the source line.
+- [ ] **Step 4: Run the full suite.** Expected PASS.
+- [ ] **Step 5: Commit.** `Credits: live data names its source; the disclaimer names the community sites too`
+
+### Task 10: Terms and Privacy pages
+
+**Files:**
+- Create: `docs/legal/TERMS.md`, `docs/legal/PRIVACY.md`. Their content is exactly what the battle-data spec's "must say" lists require, in plain language, with an "Effective" date.
+- Create: `app/src/main/assets/legal/terms.md` and `app/src/main/assets/legal/privacy.md`. These are copies; a test keeps them identical to `docs/legal/`.
+- Create: `app/src/main/java/app/pokihelp/feature/settings/LegalScreen.kt` (renders the headings, paragraphs and bullets of these files with existing text styles)
+- Modify: Settings → About gets two rows, "Terms" and "Privacy", plus the navigation routes.
+- Test: `app/src/test/java/app/pokihelp/feature/settings/LegalPagesTest.kt`
+
+**Interfaces:**
+- Produces: `fun parseLegal(md: String): List<LegalBlock>`, where `sealed interface LegalBlock { Heading, Paragraph, Bullet }`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `assetsMatchDocs`: the bytes of `assets/legal/*.md` match `docs/legal/*.md`, ignoring line endings.
+  - `privacyNamesEveryHostTheAppCalls`: collect every `https://<host>` string literal in `src/main/java` (excluding comments). Each host appears in `PRIVACY.md`, apart from links the user only opens in a browser, which go on an allowlist in the test with the reason.
+  - `pagesCarryAnEffectiveDate` and `pagesNameTheContact`: both files contain "Effective" and the issues URL, and neither contains "@".
+  - `parseLegalHandlesHeadingsAndBullets`.
+- [ ] **Step 2: Run them.** They fail.
+- [ ] **Step 3: Implement.** Write the two documents from the spec's lists, then build the screen and the routes.
+- [ ] **Step 4: Run the full suite plus `assembleDebug lintDebug`.** Expected PASS.
+- [ ] **Step 5: Commit.** `Settings: Terms and Privacy pages`
+
+Task 7 (the emulator check) runs last, after Tasks 8–10: add the Meta screen with live data and both legal pages to its shot list.
