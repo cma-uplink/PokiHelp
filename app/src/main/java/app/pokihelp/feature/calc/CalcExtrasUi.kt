@@ -89,8 +89,8 @@ val REVERSE_HELP = HelpTopic(
     "Reverse calc",
     listOf(
         "Turns the calc around: it finds the fewest Stat Points that meet a goal.",
-        "Pick a question. The answer lists a nature and the SP for each stat, with the final stats.",
-        "Tap Use to put that build into the calc. If no build works, it says how close you can get.",
+        "Pick Survive or KO, then 1 hit or 2 hits. The card on top asks the full question and lists a nature and the SP for each stat, with the final stats.",
+        "Tap Use to put that build into the calc. A second build with a nature that boosts the stat can follow it. If no build works, it says how close you can get.",
     ),
     "Pick \"survive 2 hits of Earthquake\": the table shows a nature and the fewest HP and Def SP that do it.",
 )

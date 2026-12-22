@@ -44,6 +44,22 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
+import app.pokihelp.core.designsystem.KoBand
+import app.pokihelp.core.designsystem.scales
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
+import app.pokihelp.core.designsystem.components.CardKind
+import app.pokihelp.core.designsystem.components.PixelButtonSize
+import app.pokihelp.core.designsystem.components.PixelCard
+import app.pokihelp.core.designsystem.components.SegmentedControl
+import app.pokihelp.core.designsystem.components.StatusBadge
+import app.pokihelp.core.designsystem.components.StatusTone
+import app.pokihelp.core.designsystem.mascot.MascotRow
+import app.pokihelp.core.designsystem.mascot.MascotScreen
+import app.pokihelp.core.designsystem.mascot.calcCue
+import app.pokihelp.core.designsystem.mascot.rememberMascotState
 
 /** The four plain questions the reverse calc answers: (goal, hits). */
 val REVERSE_QUESTIONS = listOf(ReverseGoal.SURVIVE to 1, ReverseGoal.SURVIVE to 2, ReverseGoal.KO to 1, ReverseGoal.KO to 2)
@@ -54,6 +70,28 @@ fun reverseQuestion(goal: ReverseGoal, hits: Int, attacker: String, move: String
     // "2 hits of Close Combat": move names don't all take a plural "s" ("Psychics", "Knock Offs").
     val what = if (hits == 1) "1 hit of $move" else "$hits hits of $move"
     return "How much bulk does $defender need to survive $what?"
+}
+
+/** The answer's verdict word and tone (frame 24): what the badge says, so the card never leans on colour alone. */
+internal enum class ReverseBadge(val text: String, val tone: StatusTone) {
+    SURVIVES("Survives", StatusTone.GOOD), KOS("KOs", StatusTone.GOOD), NOT_YET("Not yet", StatusTone.NEUTRAL), NOT_POSSIBLE("Not possible", StatusTone.BAD),
+}
+
+internal fun reverseBadge(r: ReverseResult): ReverseBadge = when {
+    r.immune -> if (r.goal == ReverseGoal.SURVIVE) ReverseBadge.SURVIVES else ReverseBadge.NOT_POSSIBLE
+    r.stat == null -> ReverseBadge.NOT_POSSIBLE
+    r.alreadyMet -> if (r.goal == ReverseGoal.SURVIVE) ReverseBadge.SURVIVES else ReverseBadge.KOS
+    r.plans.isEmpty() -> ReverseBadge.NOT_POSSIBLE
+    else -> ReverseBadge.NOT_YET
+}
+
+/** Only the first build gets the gold main action (colour meaning). */
+internal fun planUseStyle(index: Int): PixelButtonStyle = if (index == 0) PixelButtonStyle.Primary else PixelButtonStyle.Secondary
+
+private fun ReverseBadge.glyph(): ImageVector = when (this) {
+    ReverseBadge.SURVIVES, ReverseBadge.KOS -> PixelIcons.check
+    ReverseBadge.NOT_YET -> PixelIcons.info
+    ReverseBadge.NOT_POSSIBLE -> PixelIcons.warn
 }
 
 /**
@@ -69,24 +107,19 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
         value = actions.reverse(state.inputs, goal, hits)
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        SectionCard("Reverse calc") {
-            Column(Modifier.selectableGroup()) {
-                REVERSE_QUESTIONS.forEach { (g, h) ->
-                    val q = reverseQuestion(g, h, displayName(state.attacker.species), state.move.name, displayName(state.defender.species))
-                    val on = g == goal && h == hits
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { goal = g; hits = h },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        // The chosen question carries a check and medium weight; the others keep the check's room, so text lines up.
-                        if (on) PixelIcon(PixelIcons.check, null) else Spacer(Modifier.size(Dense.glyph))
-                        Text(q, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
-                    }
-                }
-            }
-        }
+        // The answer first (frame 24), then the two choices that ask it.
         val r = result
         if (r == null) SkeletonBlock(Modifier.fillMaxWidth().height(140.dp)) else ReverseAnswer(r, state, actions)
+        SectionCard("Reverse calc") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Goal", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SegmentedControl(listOf("Survive", "KO"), goal.ordinal, { goal = ReverseGoal.entries[it] }, Modifier.fillMaxWidth(), allowStack = false)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("In how many hits", style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SegmentedControl(listOf("1 hit", "2 hits"), hits - 1, { hits = it + 1 }, Modifier.fillMaxWidth(), allowStack = false)
+            }
+        }
         onOpenOptimizer?.let { PixelButton("Open optimizer", it, style = PixelButtonStyle.Secondary, icon = appIconVector(IconMeaning.Optimizer), spokenText = "Open Spread optimizer") }
     }
 }
@@ -95,18 +128,34 @@ internal fun ReverseTab(state: CalcUiState, actions: CalcActions, modifier: Modi
 private fun ReverseAnswer(r: ReverseResult, state: CalcUiState, actions: CalcActions) {
     val side = if (r.goal == ReverseGoal.SURVIVE) CalcSide.DEFENDER else CalcSide.ATTACKER
     val species = if (side == CalcSide.DEFENDER) state.defender.species else state.attacker.species
-    SectionCard(title = null) {
-        // Icon + words: met, impossible (or SP can't change it), or the answer.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PixelIcon(if (r.alreadyMet) PixelIcons.check else if (r.plans.isEmpty()) PixelIcons.warn else PixelIcons.info, null)
-            Text(reverseStatus(r, state.move.name, state.maxSpPerStat, state.maxSpTotal), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    val badge = reverseBadge(r)
+    val c = MaterialTheme.colorScheme
+    val band = when (badge.tone) {
+        StatusTone.GOOD -> MaterialTheme.scales.ko.getValue(KoBand.SURVIVES).band
+        StatusTone.BAD -> c.error
+        else -> c.outline
+    }
+    val mascot = rememberMascotState(MascotScreen.CALC, autoLines = false)
+    PixelCard(kind = CardKind.Hero, band = band) {
+        MascotRow(calcCue(if (badge.tone == StatusTone.GOOD) KoBand.SURVIVES else KoBand.TWO_HKO, null, false), mascot) {
+            Text(
+                reverseQuestion(r.goal, r.hits, displayName(state.attacker.species), state.move.name, displayName(state.defender.species)),
+                Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.cardTitle,
+            )
         }
-        r.closest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        val stat = r.stat ?: return@SectionCard
-        r.plans.forEach { plan ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusBadge(badge.text, badge.glyph(), badge.tone)
+            Text(reverseStatus(r, state.move.name, state.maxSpPerStat, state.maxSpTotal), Modifier.weight(1f), style = MaterialTheme.pokiType.body)
+        }
+        r.closest?.let { Text(it, style = MaterialTheme.pokiType.body) }
+        val stat = r.stat ?: return@PixelCard
+        r.plans.forEachIndexed { index, plan ->
             PixelDivider()
             PlanTable(plan, species.baseStats, state.maxSpPerStat, changed = if (r.goal == ReverseGoal.SURVIVE) setOf(Stat.HP, stat) else setOf(stat)) {
-                PixelButton("Use", { actions.onApplyBuild(side, plan) }, style = PixelButtonStyle.Secondary, spokenText = "Use: ${planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat)}")
+                PixelButton(
+                    "Use", { actions.onApplyBuild(side, plan) }, Modifier.widthIn(min = 88.dp), style = planUseStyle(index),
+                    spokenText = "Use: ${planLine(plan, stat, r.goal, species.baseStats, state.maxSpPerStat)}",
+                )
             }
         }
     }
@@ -119,22 +168,22 @@ private fun PlanTable(plan: SpPlan, base: Stats, maxSpPerStat: Int, changed: Set
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(plan.nature.displayName, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(plan.nature.displayName, Modifier.weight(1f), style = MaterialTheme.pokiType.title)
             use()
         }
         // Seven columns need about 28dp each per unit of font scale; when they don't fit (320dp at 1.5) the table turns on its side.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wide = maxWidth >= (7 * 28).dp * LocalDensity.current.fontScale
             val cell = MaterialTheme.pokiType.numberDense
-            @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.Medium else FontWeight.Normal
+            @Composable fun weightOf(st: Stat) = if (st in changed) FontWeight.SemiBold else FontWeight.Normal
             if (wide) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified) = Row(Modifier.fillMaxWidth()) {
-                    Text(label, Modifier.weight(1.3f), style = cell, color = muted, softWrap = false)
+                @Composable fun line(label: String, value: (Stat) -> String, color: Color = Color.Unspecified, labelColor: Color = muted) = Row(Modifier.fillMaxWidth()) {
+                    Text(label, Modifier.weight(1.3f), style = cell, color = labelColor, softWrap = false)
                     Stat.entries.forEach { st -> Text(value(st), Modifier.weight(1f), style = cell, color = color, softWrap = false, textAlign = TextAlign.End, fontWeight = weightOf(st)) }
                 }
                 line("", { it.short }, muted)
-                line("SP", { "${plan.sp[it]}" })
-                line("Stat", { "${stats[it]}" })
+                line("SP", { "${plan.sp[it]}" }, labelColor = muted)
+                line("Stat", { "${stats[it]}" }, labelColor = muted)
             } else Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Stat.entries.forEach { st ->
                     Row(Modifier.fillMaxWidth()) {
