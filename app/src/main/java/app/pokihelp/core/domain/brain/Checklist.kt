@@ -50,10 +50,10 @@ class Checklist(private val brain: DefaultTeamBrain) {
     private fun learns(m: Member, id: String) = id in m.species.learnset && id in data.movesById
     private fun moveName(id: String) = data.movesById[id]?.name ?: id
 
-    /** A Teach fix, or null when the slot has no place for it (every place is a role move): never a fix with nowhere to go. */
+    /** A Teach fix, or null when the slot has no place for it (every place is a role move or kept): never a fix with nowhere to go. */
     private fun addMove(ctx: Ctx, s: Slot, moveId: String, text: String): Fix.AddMove? {
         val others = ctx.ms.filter { it !== s.m }
-        val where = brain.builds.replaceIndices(s.m.slot, listOf(moveId), emptySet(), brain.builds.needs(others))
+        val where = brain.builds.replaceIndices(s.m.slot, listOf(moveId), emptySet(), brain.builds.needs(others), locked = s.m.slot.keep)
         val place = where[moveId] ?: return null
         return Fix.AddMove(s.index, moveId, place, Reason("fix:move:$moveId:${s.m.id}", text, 0.0, Tone.GOOD))
     }

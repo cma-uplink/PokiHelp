@@ -67,7 +67,7 @@ class EditorBrainViewModel(
         Load.Failed
     }
 
-    fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index) }
+    fun tips(index: Int): Flow<Load<BuildAdvice>> = results { b, s -> b.buildFor(s, index, s[index].keep) }
 
     /** Where the brain's threats come from, for the tips footer. */
     fun threats(): Flow<BrainThreats> = inputs.map { (brain, _) -> brain.context.threatSource() }.distinctUntilChanged()

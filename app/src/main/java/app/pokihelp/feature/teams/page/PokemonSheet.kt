@@ -196,7 +196,14 @@ internal fun PokemonSheetContent(
     PixelCard {
         PixelText("Moves")
         view.moves.forEachIndexed { i, m ->
-            if (m != null) MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, onClick = { moveIndex = i; picker = Picker.MOVE })
+            if (m != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                MoveRow(m.name, m.type, m.category, m.power, m.accuracy, m.pp, Modifier.weight(1f), onClick = { moveIndex = i; picker = Picker.MOVE })
+                // Only the chip's own target, so the row still fits at 360 dp and 1.3x text. Foes have no locks.
+                if (own) {
+                    val kept = i in slot.keep
+                    PixelFilterChip("Keep", kept, { actions.onKeep(index, i, !kept) }, Modifier.semantics { contentDescription = "Keep ${m.name}: tips won't change it" }, role = Role.Checkbox)
+                }
+            }
             else PickerField("Move ${i + 1}", "Add a move", { moveIndex = i; picker = Picker.MOVE })
         }
         // The Summary's own check, so a move it can't learn is flagged here too, where it gets changed.
