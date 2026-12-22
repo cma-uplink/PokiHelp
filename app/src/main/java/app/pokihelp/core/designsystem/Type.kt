@@ -18,7 +18,7 @@ import app.pokihelp.R
 
 /** Body and numbers use the phone's own fonts (nothing third-party is bundled); only the pixel face is ours. */
 object AppFont {
-    val DepartureMono = FontFamily(Font(R.font.departure_mono, FontWeight.Normal))
+    val Pixel = FontFamily(Font(R.font.app_pixel, FontWeight.Normal))
     val Numbers: FontFamily = FontFamily.Monospace
     val Body: FontFamily = FontFamily.Default
 }
@@ -27,7 +27,7 @@ object AppFont {
 private const val Tnum = "tnum"
 
 private fun departure(size: Int, lineHeight: Int = size) = TextStyle(
-    fontFamily = AppFont.DepartureMono, fontSize = size.sp, lineHeight = lineHeight.sp,
+    fontFamily = AppFont.Pixel, fontSize = size.sp, lineHeight = lineHeight.sp,
     fontFeatureSettings = Tnum, fontSynthesis = FontSynthesis.None,
 )
 

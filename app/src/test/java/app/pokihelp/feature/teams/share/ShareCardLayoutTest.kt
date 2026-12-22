@@ -122,7 +122,7 @@ class ShareCardLayoutTest {
 
     /** A rough AWT drawing of the real layout, item art and font for the controller's eyes: build/art-preview/share-card.png. */
     @Test fun writesAPreview() {
-        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/departure_mono.otf"))
+        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/app_pixel.ttf"))
         val img0 = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
         val g0 = img0.createGraphics()
         val measure: CardMeasure = { t, style -> g0.getFontMetrics(font.deriveFont(style.px.toFloat())).stringWidth(t).toFloat() }

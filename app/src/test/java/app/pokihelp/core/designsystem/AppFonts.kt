@@ -11,14 +11,14 @@ object AppFonts {
     /** Test-only copies of what a stock Android phone draws: Roboto for the body, Droid Sans Mono for numbers. */
     private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
     private val roboto by lazy { test("Roboto-Regular.ttf") }
-    private val departure by lazy { load("departure_mono.otf") }
+    private val pixel by lazy { load("app_pixel.ttf") }
     private val mono by lazy { test("DroidSansMono.ttf") }
     private fun Font.dp(text: String, sp: Float, scale: Float) = deriveFont(sp * scale).getStringBounds(text, frc).width.toFloat()
 
     /** Regular weight is measured; SemiBold is up to 4% wider (Roboto has no static SemiBold), so that is added. */
     fun roboto(text: String, sp: Float, scale: Float) = roboto.dp(text, sp, scale) * 1.04f
-    fun departure(text: String, sp: Float, scale: Float) = departure.dp(text, sp, scale)
-    /** The `label` role as it ships: Departure at [LabelSp] with its 0.01em tracking per character. */
-    fun label(text: String, scale: Float) = departure(text, LabelSp, scale) + text.length * LabelSp * 0.01f * scale
+    fun pixel(text: String, sp: Float, scale: Float) = pixel.dp(text, sp, scale)
+    /** The `label` role as it ships: the pixel face at [LabelSp] with its 0.01em tracking per character. */
+    fun label(text: String, scale: Float) = pixel(text, LabelSp, scale) + text.length * LabelSp * 0.01f * scale
     fun mono(text: String, sp: Float, scale: Float) = mono.dp(text, sp, scale)
 }

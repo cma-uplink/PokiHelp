@@ -34,7 +34,7 @@ class TypographyTest {
             val size = s.fontSize.value
             val lh = s.lineHeight.value
             when (s.fontFamily) {
-                AppFont.DepartureMono -> when (size) {
+                AppFont.Pixel -> when (size) {
                     12f, 14f -> assertEquals("$name lh", 16f, lh)
                     else -> fail("$name: Departure Mono at ${size}sp")
                 }
@@ -49,7 +49,7 @@ class TypographyTest {
 
     @Test fun labelIsDepartureMono14WithSlightTracking() {
         val s = poki.label
-        assertEquals(AppFont.DepartureMono, s.fontFamily)
+        assertEquals(AppFont.Pixel, s.fontFamily)
         assertEquals(LabelSp, s.fontSize.value)
         assertEquals(14f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
         assertTrue(s.letterSpacing.isEm); assertEquals(0.01f, s.letterSpacing.value, 1e-6f)
@@ -57,7 +57,7 @@ class TypographyTest {
 
     @Test fun eyebrowIsDepartureMono12WithWideTracking() {
         val s = poki.eyebrow
-        assertEquals(AppFont.DepartureMono, s.fontFamily)
+        assertEquals(AppFont.Pixel, s.fontFamily)
         assertEquals(12f, s.fontSize.value); assertEquals(16f, s.lineHeight.value)
         assertTrue(s.letterSpacing.isEm); assertEquals(0.06f, s.letterSpacing.value, 1e-6f)
     }

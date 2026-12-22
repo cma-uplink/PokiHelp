@@ -106,7 +106,7 @@ class TypeIconsTest {
 
     /** Every chip in both sizes with its real font, border and padding, at [d] px per dp: what [TypeChip] lays out with room. */
     private fun chipSheet(file: String, d: Float, bg: Int) {
-        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/departure_mono.otf"))
+        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, java.io.File("src/main/res/font/app_pixel.ttf"))
         val cells = listOf(ChipSize.Full).flatMap { s ->
             ALL_TYPES.map { t ->
                 val c = pokiTypeColors(bg == dark)[t]

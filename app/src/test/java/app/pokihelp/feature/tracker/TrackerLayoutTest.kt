@@ -35,7 +35,7 @@ class TrackerLayoutTest {
         private fun test(file: String) = Font.createFont(Font.TRUETYPE_FONT, File("src/test/resources/fonts/$file"))
         val inter = test("Roboto-Regular.ttf")
         val mono = test("DroidSansMono.ttf")
-        val pixel = load("departure_mono.otf")
+        val pixel = load("app_pixel.ttf")
         /** [sp]-sized text at [scale], in dp, rounded up as Compose rounds up to whole pixels. */
         fun width(f: Font, text: String, sp: Float, scale: Float) = ceil(f.deriveFont(sp * 10f).getStringBounds(text, ctx).width.toFloat() / 10f * scale * 2.625f) / 2.625f
     }

@@ -64,7 +64,7 @@ suspend fun renderTeamCard(context: Context, team: Team, data: GameData): Bitmap
         coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId) } } }.awaitAll() }
     }
     return withContext(Dispatchers.Default) {
-        val font = context.resources.getFont(R.font.departure_mono)
+        val font = context.resources.getFont(R.font.app_pixel)
         val text = Paint().apply { typeface = font; isAntiAlias = false; color = INK }
         val layout = cardLayout(team.name, members) { t, style -> text.textSize = style.px.toFloat(); text.measureText(t) }
         val bmp = try {

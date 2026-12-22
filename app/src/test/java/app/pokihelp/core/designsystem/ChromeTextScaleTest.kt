@@ -67,7 +67,7 @@ class ChromeTextScaleTest {
 
     @Test fun eyebrowSwitchesFaceAboveChromeCap() {
         val e = PokiTypography.Default.eyebrow
-        assertEquals(AppFont.DepartureMono, eyebrowStyle(1.15f, e).fontFamily)
+        assertEquals(AppFont.Pixel, eyebrowStyle(1.15f, e).fontFamily)
         assertEquals(AppFont.Body, eyebrowStyle(1.2f, e).fontFamily)
         assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, eyebrowStyle(1.2f, e).fontWeight)
     }
