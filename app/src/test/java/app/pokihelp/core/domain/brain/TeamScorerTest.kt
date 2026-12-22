@@ -183,5 +183,16 @@ class TeamScorerTest {
         val part = b.scorer.score(ms).parts.first { it.part == Part.THREATS }
         val expected = part.max * b.threats.indices.sumOf { k -> answerLevel(ms.sumOf { it.cellsIn(true)[k] }) } / b.threats.size
         assertEquals(expected, part.points, 1e-9)
+        // Pin the behaviour: the reversed cells differ for a slow member, and only in its favour (Torkoal is the slowest of the three).
+        assertTrue(b.threats.indices.any { torkoal.cellsTr[it] != torkoal.cells[it] })
+        assertTrue(b.threats.indices.all { torkoal.cellsTr[it] >= torkoal.cells[it] })
+        assertTrue(b.threats.indices.any { torkoal.cellsTr[it] == 1.0 && torkoal.cells[it] < 1.0 })
+        // No setter on the team: the normal cells are read, whatever the slow member's reversed cells say.
+        val noSetter = listOf(torkoal, chomp)
+        val plain = b.scorer.score(noSetter).parts.first { it.part == Part.THREATS }
+        val plainExpected = plain.max * b.threats.indices.sumOf { k -> answerLevel(noSetter.sumOf { it.cells[k] }) } / b.threats.size
+        assertEquals(plainExpected, plain.points, 1e-9)
+        val reversed = plain.max * b.threats.indices.sumOf { k -> answerLevel(torkoal.cellsTr[k] + chomp.cells[k]) } / b.threats.size
+        assertTrue(plain.points != reversed)
     }
 }
