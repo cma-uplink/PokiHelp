@@ -59,6 +59,7 @@ import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSurface
+import app.pokihelp.core.designsystem.components.SelectedEdge
 import app.pokihelp.core.designsystem.components.PixelText
 import app.pokihelp.core.designsystem.components.SectionHeader
 import app.pokihelp.core.designsystem.components.realName
@@ -206,7 +207,7 @@ internal fun NatureSheet(current: Nature, onPick: (Nature) -> Unit, onDismiss: (
     }
 
 /**
- * One pick-sheet row, at least 56dp. Selected: the gold selected surface (night glow) and a check, like a selected chip;
+ * One pick-sheet row, at least 56dp. Selected: the gold selected surface (night glow) and the 2dp selected edge, like a selected chip;
  * [content] gets the secondary text colour that reads on the row.
  */
 @Composable
@@ -230,7 +231,7 @@ private fun PickRow(
     if (!enabled) {
         Box(m.semantics { disabled() }) { body() }
     } else if (selected) {
-        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { body() }
+        PixelSurface(m, shape = PixelShapes.c4, color = c.primaryContainer, contentColor = c.onPrimaryContainer, shadow = 2.dp, onClick = onClick, role = Role.Button, glow = true) { SelectedEdge(PixelShapes.c4); body() }
     } else {
         Box(m.clickable(role = Role.Button, onClick = onClick)) { body() }
     }

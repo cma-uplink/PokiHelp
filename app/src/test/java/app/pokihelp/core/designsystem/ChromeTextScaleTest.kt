@@ -45,6 +45,26 @@ class ChromeTextScaleTest {
         assertEquals(e.fontSize, eyebrowStyle(1.0f, e).fontSize)
     }
 
+    /** Spec F3: tab labels follow the scale to 1.3x; at or below 1.15x the pixel face as written, above it Inter 600 caps. */
+    @Test fun tabLabelsSwitchToInterCapsAboveTheChromeCap() {
+        val l = PokiTypography.Default.label
+        for (fs in listOf(1.0f, 1.15f)) {
+            val (text, style) = tabLabel(fs, l, "Stats")
+            assertEquals("Stats", text)
+            assertEquals(PokiFonts.DepartureMono, style.fontFamily)
+            assertEquals(l.fontSize, style.fontSize)
+        }
+        val (caps, inter) = tabLabel(1.2f, l, "Stats")
+        assertEquals("STATS", caps)
+        assertEquals(PokiFonts.Inter, inter.fontFamily)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, inter.fontWeight)
+        // Rendered size = sp x fontScale: follows the scale to 1.3x, then stops.
+        assertEquals(l.fontSize.value * 1.3f, tabLabel(1.3f, l, "Stats").second.fontSize.value * 1.3f, 0.01f)
+        assertEquals(l.fontSize.value * 1.3f, tabLabel(2.0f, l, "Stats").second.fontSize.value * 2.0f, 0.01f)
+        // A label too long for the pixel face is Inter at every scale.
+        assertEquals(PokiFonts.Inter, tabLabel(1.0f, l, "Most used moves").second.fontFamily)
+    }
+
     @Test fun eyebrowSwitchesFaceAboveChromeCap() {
         val e = PokiTypography.Default.eyebrow
         assertEquals(PokiFonts.DepartureMono, eyebrowStyle(1.15f, e).fontFamily)

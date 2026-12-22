@@ -514,8 +514,8 @@ private fun TierRow(e: SpeedEntry.Tier, rank: Int, table: Table, boosted: Boolea
                     Text(displayName(s), Modifier.weight(1f, fill = false).realName(displayName(s)), style = nameStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.MiddleEllipsis)
                     if (boosted) BoostMark()
                 }
-                // Always one line: the table keeps the widest chip pair's width for names. In the last-resort narrow layout a pair
-                // that still overflows is clipped at the edge; the row never grows (types are also read by TalkBack).
+                // The 16dp type symbols on one line; the name block is sized to hold the widest pair, so the row never grows
+                // (types are also read by TalkBack).
                 Row(
                     Modifier.fillMaxWidth().clipToBounds().wrapContentWidth(Alignment.Start, unbounded = true),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),

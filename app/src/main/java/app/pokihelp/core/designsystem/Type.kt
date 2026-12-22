@@ -102,6 +102,14 @@ fun eyebrowStyle(fontScale: Float, base: TextStyle): TextStyle {
     else scaled.copy(fontFamily = PokiFonts.Inter, fontWeight = FontWeight.SemiBold)
 }
 
+/**
+ * A tab's text and style at [fontScale] from [base], the unscaled label (spec F3): tabs follow the scale to 1.3x like the
+ * eyebrow. At or below 1.15x it is the pixel face as written; above, the pixel face is too rough, so Inter 600 caps.
+ */
+fun tabLabel(fontScale: Float, base: TextStyle, text: String): Pair<String, TextStyle> =
+    if (fontScale <= ChromeMaxFontScale) text to eyebrowStyle(fontScale, base.forLabel(text))
+    else text.uppercase() to eyebrowStyle(fontScale, base).copy(letterSpacing = TextUnit.Unspecified)
+
 /** The eyebrow for the current font scale. */
 val PokiTypography.eyebrowNow: TextStyle @Composable get() = eyebrowStyle(LocalDensity.current.fontScale, eyebrow)
 

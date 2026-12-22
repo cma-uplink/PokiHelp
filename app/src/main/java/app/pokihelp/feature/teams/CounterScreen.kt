@@ -543,7 +543,7 @@ internal fun abilitiesByUse(ids: List<String>, shares: Map<String, Double>): Lis
 private fun ThreatAbility(data: GameData, state: CounterUiState, build: TeamSlot, onPick: (String) -> Unit) {
     val battle = state.threat ?: return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PixelText("Ability", color = muted)
+    PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
     if (battle.isMega) {
         val a = battle.abilities.slot0
         Text("${data.abilitiesById[a]?.name ?: a} (Mega)", style = MaterialTheme.pokiType.body)

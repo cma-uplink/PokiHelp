@@ -113,7 +113,7 @@ private fun BuildEditor(data: GameData, state: OwnedBuildState.Ready, saveFailed
             }
             PixelTextBox(state.build.label, vm::onLabel, "Build name", "e.g. Scarf set")
             Text("Shown as \"${buildName(state.build, state.index)}\". Up to $BUILD_LABEL_MAX characters.", style = t.body, color = muted)
-            PixelText("Ability", color = muted)
+            PixelText("Ability", style = MaterialTheme.pokiType.body, color = muted) // form label: Inter (F3)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 abilities.forEach { a -> PixelFilterChip(a.name, slot.ability == a.id, { vm.onAbility(a.id) }) }
             }
