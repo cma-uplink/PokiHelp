@@ -160,8 +160,8 @@ class TeamEditorViewModel(
     edits: Flow<Team> = emptyFlow(), // TeamEditBus.edits: changes made on other screens
     private val topFoes: (doubles: Boolean) -> Foes.Top = { Foes.Top(emptyList()) }, // real usage order per format, else the samples
     foesRefresh: Flow<Any?> = flowOf(Unit), // each emission (a new usage file, live sets arriving) re-reads topFoes
-    /** MetaRepository.loadLiveSets: the live top list's sets, asked once per format while the page shows the top list. */
-    private val loadThreats: suspend (doubles: Boolean) -> Unit = {},
+    /** MetaRepository.loadLiveSets: the live top list's sets, asked once per format while the page shows the top list; false: no live ranks yet. */
+    private val loadThreats: suspend (doubles: Boolean) -> Boolean = { true },
     brains: Flow<TeamBrain?> = flowOf(null),
     runner: AnalysisRunner = AnalysisRunner(),
     private val tabs: TeamTabMemory = NoTabMemory,
@@ -211,7 +211,9 @@ class TeamEditorViewModel(
     private fun askThreats(doubles: Boolean) {
         if (!threatsAsked.add(doubles)) return
         (appScope ?: viewModelScope).launch {
-            try { loadThreats(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { } // the Smogon list stays
+            // No live ranks yet (app start, offline): asked again on the next refresh, which the ranks' arrival sends.
+            val had = try { loadThreats(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { true } // the Smogon list stays
+            if (!had) threatsAsked.remove(doubles)
         }
     }
 

@@ -206,10 +206,13 @@ class MetaRepository(
     /**
      * Asks for the sets of the live top [n] that have none yet, when live ranks are shown. A screen calls this when the user
      * opens it, never in the background; BattleDataSource's daily cache, 4-at-once limit and back-off decide whether each
-     * request goes out, and sets already held are not asked for again in this process.
+     * request goes out, and sets already held are not asked for again in this process. True when live ranks were shown, so
+     * the ask could be made; false means nothing was asked, and a later call (once ranks arrive) should try again.
      */
-    suspend fun loadLiveSets(doubles: Boolean, data: GameData, n: Int = TOP_THREATS) {
+    suspend fun loadLiveSets(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): Boolean {
+        if (liveNow(doubles) == null) return false
         setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
+        return true
     }
 
     /** [bestUsage] after taking live sets from the cache alone: never a request (Home's grade at app start). */

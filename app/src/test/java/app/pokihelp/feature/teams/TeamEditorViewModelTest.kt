@@ -159,7 +159,7 @@ class TeamEditorViewModelTest {
         val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
         val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
         val vm = TeamEditorViewModel(
-            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { asked += it },
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") }, loadThreats = { asked += it; true },
             work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
         )
         assertTrue(asked.isEmpty()) // nothing is asked until a tab shows the analysis
@@ -169,6 +169,29 @@ class TeamEditorViewModelTest {
         vm.onFoes(null)
         part(vm) { a -> a.takeIf { it.pending.isEmpty() && it.input.foes is Foes.Top } }
         assertEquals(listOf(false), asked.toList())
+        saved(store, vm)
+    }
+
+    @Test fun aFormatWithoutLiveRanksIsAskedAgainOnTheNextRefresh() = runBlocking<Unit> {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(teamOf(weavileSlot).copy(id = "a")) }
+        val saver = TeamSaver(store, CoroutineScope(Dispatchers.Default)) { 10L }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val refresh = kotlinx.coroutines.flow.MutableStateFlow(0)
+        var ranks = false // no live ranks yet: the first ask finds nothing to ask for
+        val vm = TeamEditorViewModel(
+            data, store, saver, "a", format = flowOf(BattleFormat.SINGLES), topFoes = { Foes.Top(listOf("garchomp"), "Smogon") },
+            foesRefresh = refresh, loadThreats = { asked += it; ranks },
+            work = Dispatchers.Unconfined, runner = AnalysisRunner(Dispatchers.Unconfined),
+        )
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertEquals(listOf(false), asked.toList())
+        ranks = true
+        refresh.value = 1 // the ranks arrive
+        withTimeout(5_000) { while (asked.size < 2) kotlinx.coroutines.delay(10) }
+        refresh.value = 2 // later refreshes ask nothing more
+        part(vm) { a -> a.takeIf { it.pending.isEmpty() } }
+        assertEquals(listOf(false, false), asked.toList())
         saved(store, vm)
     }
 

@@ -275,4 +275,14 @@ class LiveThreatsTest {
         assertEquals(LIVE_SET_NOTE, foeNote(data, pairedTop, topFoe(data, pairedTop, "garchomp")!!))
         assertEquals(" Foes use the most common choices on the ladder.", speedFoesNote(data, pairedTop))
     }
+
+    @Test fun loadLiveSetsSaysWhetherLiveRanksWereThere() = runBlocking {
+        val r = repo()
+        assertFalse(r.loadLiveSets(true, data)) // no ranks yet: nothing could be asked
+        assertEquals(0, battleRequests())
+        r.refreshLive(true)
+        assertTrue(r.loadLiveSets(true, data))
+        assertTrue(r.loadLiveSets(true, data)) // all held: true, and nothing more is asked
+        assertEquals(TOP_THREATS, battleRequests())
+    }
 }
