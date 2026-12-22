@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Wardeko</string>
     <string name="shortcut_search_short">Search</string>
-    <string name="shortcut_search_long">Search the Dex</string>
+    <string name="shortcut_search_long">Search Pokémon and tools</string>
     <string name="shortcut_calc_short">Calc</string>
     <string name="shortcut_calc_long">Damage Calc</string>
     <string name="shortcut_teams_short">Teams</string>

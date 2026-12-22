@@ -10,7 +10,7 @@ import org.junit.Test
 class ShortcutsTest {
     @Test fun actionsMapToTheirTabs() {
         assertEquals(Shortcut.SEARCH, Shortcut.from("app.pokihelp.action.SEARCH"))
-        assertEquals(Routes.DEX, Shortcut.SEARCH.route)
+        assertEquals(Routes.SEARCH, Shortcut.SEARCH.route)
         assertEquals(Routes.CALC, Shortcut.from("app.pokihelp.action.CALC")?.route)
         assertEquals(Routes.TEAMS, Shortcut.from("app.pokihelp.action.TEAMS")?.route)
     }

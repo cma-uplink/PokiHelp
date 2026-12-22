@@ -1,4 +1,4 @@
-package app.pokihelp.feature.home
+package app.pokihelp.feature.search
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
