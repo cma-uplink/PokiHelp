@@ -173,7 +173,8 @@ private fun pairSpoken(data: GameData, live: LiveState, mu: LiveMatchup, stale: 
 /** Both sprites, mine first, as they look now. */
 @Composable
 private fun PairSprites(data: GameData, live: LiveState, mu: LiveMatchup) = Row(horizontalArrangement = Arrangement.spacedBy(PAIR_GAP)) {
-    pairForms(data, live, mu).toList().forEach { sp -> SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", PAIR_SPRITE, contentDescription = null) }
+    val mineShiny = live.view.mine.getOrNull(mu.mine)?.slot?.shiny == true // MyMon carries my own slot; theirs never
+    pairForms(data, live, mu).toList().forEachIndexed { i, sp -> SpriteSlot(sp?.spriteId, sp?.types?.first() ?: "normal", PAIR_SPRITE, shiny = i == 0 && mineShiny, contentDescription = null) }
 }
 
 /** Width of [Outcome], in dp. */

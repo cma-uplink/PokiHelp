@@ -18,6 +18,33 @@ class CollectionLogicTest {
     private val chomp = TeamSlot("garchomp", "roughskin", "choicescarf", Nature.JOLLY, Stats(2, 32, 0, 0, 0, 32), listOf("earthquake", null, null, null))
     private fun ids() = generateSequence(1) { it + 1 }.map { "n$it" }.iterator().let { i -> { i.next() } }
 
+    @Test fun shinyIsToggledOnTheEntry() {
+        val e = listOf(OwnedEntry("garchomp"))
+        assertTrue(setOwnedShiny(e, "garchomp", true).single().shiny)
+        assertEquals(e, setOwnedShiny(e, "golurk", true))
+    }
+
+    @Test fun savingAShinySlotMarksTheEntryShinyAndDropsLocks() {
+        val out = upsertBuild(emptyList(), "garchomp", OwnedBuild("b", slot = TeamSlot("garchomp", item = "lifeorb", shiny = true, keep = setOf(0))), 1L)
+        assertTrue(out.single().shiny)
+        assertTrue(out.single().builds.single().slot.shiny)
+        assertEquals(emptySet<Int>(), out.single().builds.single().slot.keep)
+        assertTrue(hasBuild(out, "garchomp", TeamSlot("garchomp", item = "lifeorb", shiny = true, keep = setOf(2))))
+    }
+
+    @Test fun addFromTeamsCarriesShiny() {
+        val slot = chomp.copy(shiny = true)
+        val r = addFromTeams(emptyList(), listOf(Team("t", "T", listOf(slot) + List(5) { TeamSlot() })), data, 1L, ids())
+        assertTrue(r.entries.single().shiny)
+        assertTrue(r.entries.single().builds.single().slot.shiny)
+    }
+
+    @Test fun restoreNeverDropsAShinyFlag() {
+        val out = mergeOwned(listOf(OwnedEntry("garchomp")), listOf(OwnedEntry("garchomp", shiny = true)), ids()).entries.single()
+        assertTrue(out.shiny)
+        assertTrue(mergeOwned(listOf(OwnedEntry("garchomp", shiny = true)), listOf(OwnedEntry("garchomp")), ids()).entries.single().shiny)
+    }
+
     @Test fun orderIsOldestFirstThenId() {
         val e = listOf(OwnedEntry("b", addedAt = 2), OwnedEntry("c", addedAt = 1), OwnedEntry("a", addedAt = 2))
         assertEquals(listOf("c", "a", "b"), sortedEntries(e).map { it.speciesId })

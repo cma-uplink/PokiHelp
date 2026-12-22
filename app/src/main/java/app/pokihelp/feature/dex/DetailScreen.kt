@@ -9,7 +9,9 @@ import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.Dense
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.AppIcon
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.screenPadding
 import app.pokihelp.core.designsystem.PixelShapes
@@ -138,6 +140,7 @@ fun DetailScreen(
                     data, speciesId, meta, container.preferences.favoriteSpecies, container.preferences::setFavorite,
                     container.preferences::addRecent, initialTab = DetailTabRequest.take(speciesId) ?: DetailTab.STATS,
                     liveDetails = container.meta::liveDetails,
+                    shinySpecies = container.preferences.shinySpecies, setShiny = container.preferences::setShinySpecies,
                 )
             }
         },
@@ -293,7 +296,7 @@ private fun Hero(state: DetailUiState, actions: DetailActions, onBack: () -> Uni
                         contentDescription = "View larger: ${state.name}" + if (state.inputs.shiny) ", shiny" else "",
                         bobUp = { bob.value },
                     )
-                    if (state.inputs.shiny) PixelIcon(PixelIcons.sparkle, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton, tint = c.accent)
+                    if (state.inputs.shiny) AppIcon(IconMeaning.Shiny, null, Modifier.align(Alignment.TopEnd), size = Dense.glyphButton)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(dexNumber(s.num), style = MaterialTheme.pokiType.numberDense, color = c.onTint.copy(alpha = 0.8f))
@@ -335,7 +338,7 @@ private fun HeroName(name: String, style: TextStyle, modifier: Modifier, color: 
 @Composable
 private fun ShinyToggle(state: DetailUiState, actions: DetailActions, c: TypeColor) = PixelFilterChip(
     "Shiny", state.inputs.shiny, { actions.onShiny(!state.inputs.shiny) },
-    leading = if (state.inputs.shiny) null else ({ PixelIcon(PixelIcons.sparkle, null) }),
+    leading = if (state.inputs.shiny) null else ({ AppIcon(IconMeaning.Shiny, null, size = Dense.glyph) }),
 )
 
 // The standard selection (gold fill and ink edge), not the type colour: type colours never mean "selected" (F2).

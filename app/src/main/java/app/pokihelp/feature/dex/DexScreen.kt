@@ -142,11 +142,13 @@ fun DexScreen(
     val container = LocalAppContainer.current
     val owned by remember(container) { container.collection.state.map { it.ids } }.collectAsStateWithLifecycle(emptySet())
     val favourites by container.preferences.favoriteSpecies.collectAsStateWithLifecycle(emptySet())
+    val shinySpecies by container.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
     DexContent(
         data, f, vm::onTab, vm::onQuery, vm::onSort, vm::onTypes, vm::onCategory, vm::clearFilters, onOpenPokemon, modifier,
         recentSearches = recents.list, onSearchUsed = recents.add, onClearRecentSearches = recents.clear, focusRequests = focusRequests,
         owned = owned, onOwnedOnly = vm::onOwnedOnly, onOpenCollection = onOpenCollection, onOpenMatchFinder = onOpenMatchFinder,
         onOpenAbility = onOpenAbility, onOpenItem = onOpenItem, favourites = favourites, onFavouritesOnly = vm::onFavouritesOnly,
+        shinySpecies = shinySpecies,
     )
 }
 
@@ -174,6 +176,7 @@ fun DexContent(
     onOpenItem: (String) -> Unit = {},
     favourites: Set<String> = emptySet(), // starred ids: the Favourites chip
     onFavouritesOnly: () -> Unit = {},
+    shinySpecies: Set<String> = emptySet(), // Dex rows the user keeps shiny: the row sprite shows it
 ) {
     var moveId by rememberSaveable { mutableStateOf<String?>(null) }
     val pokemonTab = f.tab == DexTab.POKEMON
@@ -305,7 +308,7 @@ fun DexContent(
                             s.num, displayName(s), s.types, s.spriteId, onClick = { openFromList(s.id) },
                             trailingValue = (if (f.sort == DexSort.SPEED) s.baseStats.spe else s.baseStats.total).toString(),
                             trailingLabel = if (f.sort == DexSort.SPEED) "SPE" else "BST",
-                            owned = ownedKey(s) in owned,
+                            owned = ownedKey(s) in owned, shiny = s.id in shinySpecies,
                         )
                         PixelDivider()
                     }
@@ -352,7 +355,7 @@ fun DexContent(
         null -> Unit
     }
     data.movesById[moveId]?.let { m ->
-        DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpenPokemon) }
+        DexSheet(onDismiss = { moveId = null }) { MoveSheet(m, legalLearners(data, m.id), onOpenPokemon, shinySpecies) }
     }
 }
 
@@ -427,7 +430,7 @@ private fun DexSheet(onDismiss: () -> Unit, content: @Composable androidx.compos
 
 /** One scrolling list: header, then the Pokémon, so a long description or a big font never hides the learners. */
 @Composable
-private fun SheetList(title: String, listTitle: String, list: List<Species>, onOpen: (String) -> Unit, header: @Composable () -> Unit) =
+private fun SheetList(title: String, listTitle: String, list: List<Species>, onOpen: (String) -> Unit, shiny: Set<String>, header: @Composable () -> Unit) =
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
         item(key = "header") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -438,14 +441,14 @@ private fun SheetList(title: String, listTitle: String, list: List<Species>, onO
             }
         }
         items(list, key = { it.id }) { s ->
-            PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) })
+            PokemonListRow(s.num, displayName(s), s.types, s.spriteId, onClick = { onOpen(s.id) }, shiny = s.id in shiny)
             PixelDivider()
         }
     }
 
 @Composable
-internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit) =
-    SheetList(m.name, "Learned by ${learners.size}", learners, onOpen) {
+internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Unit, shiny: Set<String> = emptySet()) =
+    SheetList(m.name, "Learned by ${learners.size}", learners, onOpen, shiny) {
         TypeChipFlow(gap = 8.dp) {
             TypeChip(m.type, size = ChipSize.Full); MoveCategoryTile(m.category)
             Text(
@@ -461,7 +464,8 @@ internal fun MoveSheet(m: Move, learners: List<Species>, onOpen: (String) -> Uni
 @Composable
 fun MovePage(data: GameData, moveId: String, onOpenPokemon: (String) -> Unit) {
     val m = data.movesById[moveId] ?: return EmptyState(BittoPose.NoResults, "Move not found", "It may have left the game data.")
-    MoveSheet(m, remember(data, moveId) { legalLearners(data, moveId) }, onOpenPokemon)
+    val shiny by LocalAppContainer.current.preferences.shinySpecies.collectAsStateWithLifecycle(emptySet())
+    MoveSheet(m, remember(data, moveId) { legalLearners(data, moveId) }, onOpenPokemon, shiny)
 }
 
 /** Cross icon and words: this ability is in Gen 9 but not in Champions yet (the damage calc can still try it). */
@@ -483,5 +487,5 @@ private fun PreviewDex(dark: Boolean, f: DexFilters) = PokiHelpTheme(darkTheme =
 @Preview(showBackground = true) @Composable private fun DexAbilitiesLight() = PreviewDex(false, DexFilters(tab = DexTab.ABILITIES))
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun DexItemsDark() = PreviewDex(true, DexFilters(tab = DexTab.ITEMS, query = "zzz"))
 @Preview(showBackground = true) @Composable private fun MoveSheetLight() = PokiHelpTheme(darkTheme = false) {
-    Surface { MoveSheet(previewDetailData.movesById.getValue("earthquake"), legalLearners(previewDetailData, "earthquake")) {} }
+    Surface { MoveSheet(previewDetailData.movesById.getValue("earthquake"), legalLearners(previewDetailData, "earthquake"), onOpen = {}) }
 }

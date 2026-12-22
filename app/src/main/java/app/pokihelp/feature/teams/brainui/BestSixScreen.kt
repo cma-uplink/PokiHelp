@@ -174,7 +174,7 @@ private fun MemberCard(pick: MemberPick, team: BestTeam, data: GameData, modifie
     val t = MaterialTheme.pokiType
     PixelCard(modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, contentDescription = null)
+            SpriteSlot(species.spriteId, species.types.first(), Sprites.row, shiny = slot.shiny, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(breakAfterHyphen(displayName(species)), Modifier.realName(displayName(species)), style = t.cardTitle)

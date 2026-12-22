@@ -52,6 +52,7 @@ import app.pokihelp.core.data.OwnedEntry
 import app.pokihelp.core.data.Species
 import app.pokihelp.core.designsystem.Spacing
 import app.pokihelp.core.designsystem.art.BittoPose
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.PixelDivider
@@ -60,6 +61,7 @@ import app.pokihelp.core.designsystem.components.PixelBottomSheet
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIcon
+import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.PixelProgressBar
 import app.pokihelp.core.designsystem.components.PixelSearchBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
@@ -69,6 +71,7 @@ import app.pokihelp.core.designsystem.components.SectionCard
 import app.pokihelp.core.designsystem.components.SkeletonBlock
 import app.pokihelp.core.designsystem.components.SpriteSlot
 import app.pokihelp.core.designsystem.components.TypeChip
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.breakAfterHyphen
 import app.pokihelp.core.designsystem.pokiType
 import app.pokihelp.core.designsystem.screenPadding
@@ -158,6 +161,7 @@ private fun CollectionContent(
                     PokemonListRow(
                         s.num, displayName(s), s.types, s.spriteId, onClick = { open = s.id }, owned = true,
                         trailingValue = if (n == 0) "No build" else "$n", trailingLabel = if (n == 0) null else if (n == 1) "build" else "builds",
+                        shiny = e.shiny,
                     )
                     PixelDivider()
                 }
@@ -172,6 +176,7 @@ private fun CollectionContent(
         onDelete = { b -> open = null; vm.deleteBuild(species.id, b) }, // closed, so the Undo snackbar is in reach
         onOpenPage = { open = null; onOpenPokemon(species.id) },
         onRemove = { open = null; vm.remove(species.id) },
+        onShiny = { vm.setShiny(species.id, it) },
     )
 }
 
@@ -183,15 +188,16 @@ private fun buildsCount(n: Int) = if (n == 1) "1 build" else "$n builds"
 @Composable
 private fun EntrySheet(
     data: GameData, species: Species, entry: OwnedEntry, onDismiss: () -> Unit, onEdit: (String?) -> Unit,
-    onDelete: (OwnedBuild) -> Unit, onOpenPage: () -> Unit, onRemove: () -> Unit,
+    onDelete: (OwnedBuild) -> Unit, onOpenPage: () -> Unit, onRemove: () -> Unit, onShiny: (Boolean) -> Unit,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     PixelBottomSheet(onDismiss) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             item(key = "title") {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, contentDescription = null)
-                    Text(breakAfterHyphen(displayName(species)), Modifier.semantics { heading() }, style = MaterialTheme.pokiType.title)
+                    SpriteSlot(species.spriteId, species.types.first(), Sprites.hero, shiny = entry.shiny, contentDescription = null)
+                    Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.pokiType.title)
+                    PixelIconButton(appIconVector(IconMeaning.Shiny), "Shiny", { onShiny(!entry.shiny) }, selected = entry.shiny)
                 }
                 if (entry.builds.isEmpty()) Text("No build yet. A build is a saved set: moves, item, nature and Stat Points.", Modifier.padding(top = Spacing.sm), style = MaterialTheme.pokiType.body)
             }
@@ -263,7 +269,7 @@ private fun LazyListScope.progressItems(data: GameData, p: CollectionProgress?, 
             if (p.megas.isEmpty()) Text("None yet. Pokémon with a Mega Evolution show here once you add them.", style = MaterialTheme.pokiType.body)
             p.megas.forEach { m ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), Sprites.row, contentDescription = null)
+                    SpriteSlot(m.mega.spriteId, m.mega.types.first(), Sprites.row, shiny = m.shiny, contentDescription = null)
                     Text(m.text, Modifier.weight(1f), style = MaterialTheme.pokiType.body)
                 }
             }

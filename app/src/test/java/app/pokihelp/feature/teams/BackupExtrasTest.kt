@@ -103,6 +103,14 @@ class BackupExtrasTest {
         history.merge(mapOf("a" to listOf(version)))
     }
 
+    @Test fun shinySpeciesRoundTrip() {
+        val e = BackupExtras(shinySpecies = setOf("garchomp", "golurk"))
+        assertEquals(e.shinySpecies, decodeExtras(kotlinx.serialization.json.JsonObject(encodeExtras(e))).extras.shinySpecies)
+    }
+
+    @Test fun backupsWithoutShinySpeciesStillRestore() =
+        assertEquals(emptySet<String>(), decodeExtras(kotlinx.serialization.json.JsonObject(encodeExtras(BackupExtras(favorites = setOf("x"))))).extras.shinySpecies)
+
     @Test fun everythingTheUserSavesComesBackOnANewPhone() = runBlocking<Unit> {
         val b = full().vm.backupJson()
         assertEquals(emptyList<String>(), b.missing)

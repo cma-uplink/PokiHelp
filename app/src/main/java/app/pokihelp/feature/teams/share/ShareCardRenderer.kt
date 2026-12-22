@@ -61,7 +61,7 @@ private const val SPRITE_TIMEOUT_MS = 4_000L
 suspend fun renderTeamCard(context: Context, team: Team, data: GameData): Bitmap {
     val members = cardMembers(team, data)
     val sprites = withContext(Dispatchers.IO) {
-        coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId) } } }.awaitAll() }
+        coroutineScope { members.map { async { withTimeoutOrNull(SPRITE_TIMEOUT_MS) { loadSprite(context, it.spriteId, it.shiny) } } }.awaitAll() }
     }
     return withContext(Dispatchers.Default) {
         val font = context.resources.getFont(R.font.app_pixel)
@@ -109,7 +109,15 @@ private fun steppedBox(c: Canvas, p: Paint, r: CardRect, fill: Int, ink: Int, bo
     cross(r.x + border, r.y + border, r.w - 2 * border, r.h - 2 * border, border, fill)
 }
 
-private suspend fun loadSprite(context: Context, spriteId: String): Sprite? {
+/** The files a card asks for, in order: gen5, then HOME when there is one (the shiny folders for a shiny slot). */
+internal fun shareSpriteUrls(spriteId: String, shiny: Boolean): List<String> =
+    listOf(Sprites.gen5(spriteId, shiny)) + if (Sprites.hasHome(spriteId)) listOf(Sprites.home(spriteId, shiny)) else emptyList()
+
+/** Shiny files first; when they fail (offline, 404) the plain ones, so the card never falls back to the silhouette for a shiny slot. */
+internal fun shareSpriteTries(spriteId: String, shiny: Boolean): List<String> =
+    shareSpriteUrls(spriteId, shiny) + if (shiny) shareSpriteUrls(spriteId, false) else emptyList()
+
+private suspend fun loadSprite(context: Context, spriteId: String, shiny: Boolean): Sprite? {
     suspend fun get(url: String): Bitmap? = try {
         val request = ImageRequest.Builder(context).data(url).size(Size.ORIGINAL).allowHardware(false).build()
         (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()
@@ -118,9 +126,12 @@ private suspend fun loadSprite(context: Context, spriteId: String): Sprite? {
     } catch (e: Exception) {
         null
     }
-    val gen5 = Sprites.gen5(spriteId, shiny = false)
-    if (!Sprites.isGen5Missing(gen5)) get(gen5)?.let { return Sprite(it, pixel = true) }
-    return if (Sprites.hasHome(spriteId)) get(Sprites.home(spriteId, shiny = false))?.let { Sprite(it, pixel = false) } else null
+    for ((i, url) in shareSpriteTries(spriteId, shiny).withIndex()) {
+        val pixel = "/gen5" in url
+        if (pixel && Sprites.isGen5Missing(url)) continue
+        get(url)?.let { return Sprite(it, pixel) }
+    }
+    return null
 }
 
 /** Pixel sprites at the largest whole-number scale, unfiltered; HOME renders scaled to fit, smoothly; nothing -> the silhouette. */

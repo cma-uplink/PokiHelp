@@ -196,7 +196,7 @@ private fun SubHeading(text: String) = Text(text, Modifier.semantics { heading()
 private fun MemberRow(data: GameData, slot: TeamSlot, reasons: List<Reason>) {
     val sp = slot.speciesId?.let(data.speciesById::get) ?: return
     Row(Modifier.fillMaxWidth().heightIn(min = Dense.spriteRowMin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, contentDescription = null)
+        SpriteSlot(sp.spriteId, sp.types.first(), Dense.listSprite, shiny = slot.shiny, contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(breakAfterHyphen(displayName(sp)), Modifier.realName(displayName(sp)), style = MaterialTheme.typography.titleMedium)
             ReasonList(reasons, max = 2)
