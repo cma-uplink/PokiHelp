@@ -45,12 +45,14 @@ private fun bodyFace(w: Int, size: Int, lh: Int) = TextStyle(
  * HD type roles (spec H1 §1): [label] for buttons, chips, tabs, segmented, nav and badges; [eyebrow] for section headers
  * (callers show it in caps); [title] for top bar, sheet and screen headings; [headline] and [display].
  * Density pass: headings are the body face 600 (not 700) and one size step smaller. Numbers are one face, monospace tnum:
- * [numberDense] 14sp and [numberHero] 24sp. Body stays 14sp.
+ * [numberDense] 14sp, [numberMid] 20sp and [numberHero] 28sp. Body stays 14sp.
  */
 @Immutable
 data class PokiTypography(
     val label: TextStyle, val eyebrow: TextStyle, val title: TextStyle, val headline: TextStyle, val display: TextStyle,
-    val numberDense: TextStyle, val numberHero: TextStyle,
+    val numberDense: TextStyle, val numberHero: TextStyle, val numberMid: TextStyle,
+    /** Long-text pages (Terms, Privacy, notices): body 16/24 and heading 18/24. */
+    val textBody: TextStyle, val textHeading: TextStyle,
     val cardTitle: TextStyle, val bodyLarge: TextStyle, val body: TextStyle, val caption: TextStyle,
 ) {
     companion object {
@@ -58,7 +60,8 @@ data class PokiTypography(
             label = departure(LabelSp.toInt(), lineHeight = 16).copy(letterSpacing = 0.01.em),
             eyebrow = departure(12, lineHeight = 16).copy(letterSpacing = 0.06.em),
             title = bodyFace(600, TitleSp.toInt(), 24), headline = bodyFace(600, 23, 28), display = bodyFace(600, 30, 36),
-            numberDense = mono(500, 14, 20), numberHero = mono(600, 24, 28),
+            numberDense = mono(500, 14, 20), numberHero = mono(600, 28, 32).copy(letterSpacing = (-0.03).em), numberMid = mono(600, 20, 24).copy(letterSpacing = (-0.03).em),
+            textBody = bodyFace(400, 16, 24), textHeading = bodyFace(600, 18, 24),
             cardTitle = bodyFace(600, 15, 20), bodyLarge = bodyFace(400, 15, 22), body = bodyFace(400, 14, 20),
             caption = bodyFace(500, 12, 16),
         )

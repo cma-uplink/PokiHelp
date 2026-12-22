@@ -96,7 +96,7 @@ internal fun countUp(target: Double): Double {
     val reduced = rememberReducedMotion()
     if (LocalInspectionMode.current || reduced) return target
     val anim = remember { Animatable(0f) }
-    LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.countUpMs, easing = Motion.emphasizedDecelerate)) }
+    LaunchedEffect(target) { anim.animateTo(target.toFloat(), tween(Motion.glideMs, easing = Motion.emphasizedDecelerate)) }
     // Once settled, show the exact Double so the text matches the screen-reader label.
     return if (anim.value == target.toFloat()) target else anim.value.toDouble()
 }

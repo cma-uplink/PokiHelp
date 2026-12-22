@@ -54,8 +54,8 @@ val PokiLightExtended = PokiExtendedColors(
     onSuccessContainer = Color(0xFF08300F),
     warning = Color(0xFF7A5300),
     onWarning = Color(0xFFFFF9EC),
-    warningContainer = Color(0xFFFFE07D),
-    onWarningContainer = Color(0xFF3A2900),
+    warningContainer = Color(0xFFFFD2A1),
+    onWarningContainer = Color(0xFF3A2000),
     shadow = Color(0x382A1F35), // HD: the ink at 22%
     cardShadow = Color(0x382A1F35),
     bevelHi = Color(0x8CFFFFFF),
@@ -66,6 +66,7 @@ val PokiLightExtended = PokiExtendedColors(
     navLabel = Color(0xFFC9A878), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF140C06), navBorder = Color(0xFF04051A),
     cardEdge = Color.Unspecified, selectedGlow = Color.Unspecified,
     cardFill = Color(0xFFFFFDF7), raisedFill = Color(0xFFFFFDF7), tileFill = Color(0xFFFFFDF7),
+    value = Color(0xFF00617F), track = Color(0xFFD8CAA9),
 )
 
 val PokiDarkColors = darkColorScheme(
@@ -93,7 +94,7 @@ val PokiDarkColors = darkColorScheme(
     surfaceTint = Color(0xFF0C0D26),
     onSurfaceVariant = Color(0xFFCACDEB),
     outline = Color(0xFF7479AE), // 4.6:1 on the page; the old #04051A vanished into it
-    outlineVariant = Color(0xFF3E4580),
+    outlineVariant = Color(0xFF4A5190), // was #3E4580; the design's night card line
     scrim = Color(0xFF04051A),
     inverseSurface = Color(0xFFF6EEDA),
     inverseOnSurface = Color(0xFF0C0D26),
@@ -110,10 +111,10 @@ val PokiDarkExtended = PokiExtendedColors(
     onSuccess = Color(0xFF062B10),
     successContainer = Color(0xFF17502A),
     onSuccessContainer = Color(0xFFCFF7D7),
-    warning = Color(0xFFFFD447),
-    onWarning = Color(0xFF2A1F00),
-    warningContainer = Color(0xFF57440B),
-    onWarningContainer = Color(0xFFFFEFB5),
+    warning = Color(0xFFFFB870),
+    onWarning = Color(0xFF2E1700),
+    warningContainer = Color(0xFF5E3810),
+    onWarningContainer = Color(0xFFFFE4C4),
     shadow = Color(0x73000000), // HD: black at 45%
     cardShadow = Color(0x73000000),
     bevelHi = Color(0x24FFFFFF),
@@ -124,6 +125,7 @@ val PokiDarkExtended = PokiExtendedColors(
     navLabel = Color(0xFFB9B0E8), navLabelActive = Color(0xFFFFE38A), navPedestal = Color(0xFF1A1440), navBorder = Color(0xFF04051A),
     cardEdge = Color(0xFF5C64C0), selectedGlow = Color(0xFFFFE38A),
     cardFill = Color(0xFF1A1D40), raisedFill = Color(0xFF282D58), tileFill = Color(0xFF323866),
+    value = Color(0xFF6EDAFF), track = Color(0xFF3B4178),
 )
 
 /** Roles Material 3 lacks: verdict greens/ambers, hard shadows and bevels. */
@@ -140,6 +142,8 @@ data class PokiExtendedColors(
     val cardEdge: Color, val selectedGlow: Color,
     /** Fills that step lighter with height in night: cards, then inputs/secondary buttons/switch tracks, then item and icon tiles. */
     val cardFill: Color, val raisedFill: Color, val tileFill: Color,
+    /** A set value (teal); [track] is the empty groove under a bar or slider. */
+    val value: Color, val track: Color,
 )
 
 val LocalPokiExtendedColors = staticCompositionLocalOf { PokiLightExtended }
