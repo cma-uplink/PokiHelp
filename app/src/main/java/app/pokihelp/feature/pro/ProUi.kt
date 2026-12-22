@@ -35,31 +35,35 @@ import app.pokihelp.core.designsystem.components.DataSourceLine
 import app.pokihelp.core.designsystem.components.DeltaText
 import app.pokihelp.core.designsystem.components.PixelIcon
 import app.pokihelp.core.designsystem.pokiType
+import app.pokihelp.core.designsystem.pokiColors
 import app.pokihelp.core.domain.pro.Risk
 import app.pokihelp.feature.teams.StatusTag
 import app.pokihelp.feature.teams.StatusTone
 import app.pokihelp.feature.teams.brainui.SampleTag
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToLong
 
 /** "49.4%" with one decimal; under 0.1% reads "<0.1%". [p] is a share, 0..1. */
 fun percentText(p: Double): String = if (p < 0.001) "<0.1%" else String.format(Locale.ROOT, "%.1f%%", p * 100)
 
-/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1). */
-fun trendText(kind: Mover, delta: Double): String = when (kind) {
-    Mover.RISING -> "Up ${points(delta)}"
-    Mover.FALLING -> "Down ${points(delta)}"
+/** "Up 3.1", "Down 1.2" or "New"; [delta] in share points (0.031 = 3.1), or ladder places when [places] ("Up 4"). */
+fun trendText(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
+    Mover.RISING -> "Up ${if (places) placesText(delta) else points(delta)}"
+    Mover.FALLING -> "Down ${if (places) placesText(delta) else points(delta)}"
     Mover.NEW -> "New"
 }
 
-/** What TalkBack hears for [trendText]: "up 3.1 points". */
-fun trendSpoken(kind: Mover, delta: Double): String = when (kind) {
-    Mover.RISING -> "up ${points(delta)} points"
-    Mover.FALLING -> "down ${points(delta)} points"
+/** What TalkBack hears for [trendText]: "up 3.1 points", or "up 4 places" for ladder places. */
+fun trendSpoken(kind: Mover, delta: Double, places: Boolean = false): String = when (kind) {
+    Mover.RISING -> if (places) "up ${placesText(delta)} ${placesWord(delta)}" else "up ${points(delta)} points"
+    Mover.FALLING -> if (places) "down ${placesText(delta)} ${placesWord(delta)}" else "down ${points(delta)} points"
     Mover.NEW -> "new"
 }
 
 private fun points(delta: Double) = String.format(Locale.ROOT, "%.1f", kotlin.math.abs(delta) * 100)
+private fun placesText(delta: Double) = kotlin.math.abs(delta).roundToLong().toString()
+private fun placesWord(delta: Double) = if (kotlin.math.abs(delta).roundToLong() == 1L) "place" else "places"
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
@@ -123,9 +127,18 @@ fun HonestyNote(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A usage move as "▲ +3.1", "▼ −1.2" or the new mark and "New"; TalkBack hears "up 3.1 points". */
+/** A usage move as "▲ +3.1", "▼ −1.2" or the new mark and "New"; TalkBack hears "up 3.1 points". [places]: a live ladder move, "Up 4". */
 @Composable
-fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier) {
+fun TrendWord(kind: Mover, delta: Double, modifier: Modifier = Modifier, places: Boolean = false) {
+    if (places && kind != Mover.NEW) {
+        // Ladder places, not share points: the word says so, in the same colours as a share move.
+        Text(
+            trendText(kind, delta, places = true), modifier.clearAndSetSemantics { contentDescription = trendSpoken(kind, delta, places = true) },
+            style = MaterialTheme.pokiType.numberDense, color = if (kind == Mover.RISING) MaterialTheme.pokiColors.success else MaterialTheme.colorScheme.error,
+            maxLines = 1, softWrap = false,
+        )
+        return
+    }
     if (kind != Mover.NEW) { DeltaText(delta * 100, modifier); return } // share points, as the arrow and its colour say them
     Row(
         modifier.clearAndSetSemantics { contentDescription = trendSpoken(kind, delta) },

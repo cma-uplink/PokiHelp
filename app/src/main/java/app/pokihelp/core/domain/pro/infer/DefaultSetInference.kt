@@ -4,6 +4,8 @@ import app.pokihelp.core.data.GameData
 import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.previewGroup
+import app.pokihelp.core.data.meta.usageWeight
+import app.pokihelp.core.data.meta.hasSets
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.damage.MODELLED_ABILITIES
 import app.pokihelp.core.domain.damage.MULTI_HIT
@@ -81,14 +83,15 @@ class DefaultSetInference(private val data: GameData, private val usage: UsageFo
 
     /** The battle forms a team species can be, by form id: its usage entries (base first), or wide options with no usage. */
     fun forms(speciesId: String): Map<String, FormOptions> = groups.getOrPut(speciesId) {
-        val group = usage?.let { previewGroup(it, speciesId) }.orEmpty().filter { it.id in data.speciesById }
-        val total = group.sumOf { it.usage }
-        val forms = group.mapNotNull { m -> formOptions(data, m, if (total > 0) m.usage / total else 1.0 / group.size, stones) }
+        // A live (rank-only) entry weighs by its rank (rankWeight), a Smogon one by its share; a live rank without sets is no option.
+        val group = usage?.let { u -> previewGroup(u, speciesId).filter { it.id in data.speciesById && (!u.rankOnly || hasSets(it)) } }.orEmpty()
+        val total = group.sumOf { usageWeight(it, usage) }
+        val forms = group.mapNotNull { m -> formOptions(data, m, if (total > 0) usageWeight(m, usage) / total else 1.0 / group.size, stones) }
         val out = if (forms.isNotEmpty()) forms else listOfNotNull(data.speciesById[speciesId]?.let { wideOptions(data, it) })
         out.associateBy { it.formId }
     }
 
-    private fun hasUsage(speciesId: String) = usage?.let { u -> previewGroup(u, speciesId).any { it.id in data.speciesById } } == true
+    private fun hasUsage(speciesId: String) = usage?.let { u -> previewGroup(u, speciesId).any { it.id in data.speciesById && (!u.rankOnly || hasSets(it)) } } == true
 
     override fun prior(speciesId: String): Belief = prior(speciesId) {}
 

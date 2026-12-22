@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -41,6 +42,7 @@ class MetaRepository(
     private val baseUrl: String,               // DATA_URL without "/champions.json"
     private val now: () -> Long = System::currentTimeMillis,
     private val live: BattleDataSource? = null, // Pokémon Champions Battle Data; null = the Smogon file only
+    private val snapshots: RankSnapshots? = null, // the phone's own daily live ranks, for live movers; null = Smogon movers only
 ) {
     /** One meta file: how to parse it, when it is usable, and its version. */
     private inner class Slot<T : Any>(val name: String, val parse: (String) -> T, val problems: (T) -> List<String>, val optional: Boolean = false, val version: (T) -> Long) {
@@ -138,9 +140,9 @@ class MetaRepository(
 
     /**
      * Live ladder data for [doubles] when usable, else the Smogon file's format; the source line reads [ShownUsage.live] and
-     * [ShownUsage.updated]. Only for showing: the Meta usage list, Home's Meta now and the Pokémon page's Usage tab. Maths
-     * stays on the Smogon file ([usage] / [usageFor]): Calc, Drills, TeamSheet, set inference, MetaSpeed weighting and
-     * itemUsers need usage shares and full sets, which live data lacks. The team page's threat list reads [topThreats].
+     * [ShownUsage.updated]. Ranks for showing, sets or not: the Meta usage list, Home's Meta now and the Pokémon page's Usage
+     * tab. Every feature that needs sets (Calc, Drills, TeamSheet, set inference, MetaSpeed, itemUsers, threats) reads
+     * [bestUsage], which is live only once the sets it needs are held.
      */
     fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, all ->
         val l = all?.takeIf { it.usableAt(now()) } // held data can pass 7 days inside one long-lived process
@@ -148,8 +150,8 @@ class MetaRepository(
     }
 
     /**
-     * The Smogon file's format for the app toggle, for set inference (Replay): it needs sets and usage shares, which live ladder
-     * data lacks until a screen fetches details. Screens show [shownUsage]. Null when the file has none.
+     * The Smogon file's format for the app toggle, whatever live data says. Features read [bestUsage]; this is for the few
+     * places that must name the monthly file itself. Null when the file has none.
      */
     fun usageFor(doubles: Boolean): Flow<UsageFormat?> = usage.map { f -> if (doubles) f?.doubles else f?.singles }
 
@@ -160,6 +162,7 @@ class MetaRepository(
     suspend fun refreshLive(doubles: Boolean): Boolean {
         val source = live ?: return false
         val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
+        fresh?.let { snapshots?.record(doubles, it) } // today's ranks, kept on the phone for the movers
         liveRankings.getValue(doubles).update { old ->
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
             fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
@@ -182,6 +185,15 @@ class MetaRepository(
     /** Live rankings for [doubles] while still fit to show (built under 7 days ago), with the sets merged so far; null otherwise. */
     fun liveNow(doubles: Boolean): LiveRankings? = liveRankings.getValue(doubles).value?.takeIf { it.usableAt(now()) }
 
+    /**
+     * Live movers for [doubles]: rank changes over the last 7 days from the phone's own snapshots, while live ranks are shown;
+     * null until a snapshot 7 days old exists, so the movers stay on Smogon. Reads local files only, never a request.
+     */
+    suspend fun liveMovers(doubles: Boolean): LiveMovers? {
+        val l = liveNow(doubles) ?: return null
+        return app.pokihelp.core.data.meta.liveMovers(l, snapshots?.all(doubles) ?: return null)
+    }
+
     /** Emits when live rankings or their sets change, in either format: threat lists read [topThreats] again. */
     val liveChanges: Flow<Any?> = combine(liveRankings.getValue(true), liveRankings.getValue(false)) { d, s -> d to s }
 
@@ -193,8 +205,18 @@ class MetaRepository(
     fun bestUsage(doubles: Boolean, data: GameData, n: Int = TOP_THREATS): BestUsage {
         val file = usage.value
         val format = if (doubles) file?.doubles else file?.singles
-        return liveUsage(liveNow(doubles), format, data, n) ?: BestUsage(format, file?.label)
+        return liveUsage(liveNow(doubles), format, data, n) ?: file.asBest(doubles)
     }
+
+    /** [bestUsage] for both formats. */
+    fun bestUsagePair(data: GameData, n: Int = TOP_THREATS): BestUsagePair = BestUsagePair(bestUsage(true, data, n), bestUsage(false, data, n))
+
+    /**
+     * [bestUsagePair], read again whenever the usage file, live ranks or live sets change. Never a request: a screen that wants
+     * live sets also calls [loadLiveSets] when it opens.
+     */
+    fun bestUsageFlow(data: GameData, n: Int = TOP_THREATS): Flow<BestUsagePair> =
+        combine(usage, liveChanges) { _, _ -> bestUsagePair(data, n) }.distinctUntilChanged()
 
     /** The live top [n] whose sets are not held yet; empty when live ranks are not shown. */
     private fun setsMissing(doubles: Boolean, data: GameData, n: Int): List<String> {
@@ -213,6 +235,16 @@ class MetaRepository(
         if (liveNow(doubles) == null) return false
         setsMissing(doubles, data, n).takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
         return true
+    }
+
+    /**
+     * Asks for [ids]' sets when live ranks are shown and they have none yet: a screen that judges particular Pokémon (a replay's
+     * teams, the counter finder's threat) calls this when the user opens it. The same limits as [loadLiveSets] apply.
+     */
+    suspend fun loadLiveSetsOf(doubles: Boolean, ids: Collection<String>) {
+        val f = liveNow(doubles)?.format ?: return
+        val byId = f.pokemon.associateBy { it.id }
+        ids.filter { id -> byId[id]?.let { !hasSets(it) } == true }.takeIf { it.isNotEmpty() }?.let { liveDetails(doubles, it) }
     }
 
     /** [bestUsage] after taking live sets from the cache alone: never a request (Home's grade at app start). */

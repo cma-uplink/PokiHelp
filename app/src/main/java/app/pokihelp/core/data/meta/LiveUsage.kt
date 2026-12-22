@@ -9,11 +9,32 @@ import app.pokihelp.feature.teams.threatSide
  * The usage data maths should read for one format, and its source: the live ladder's ranks with their most common sets
  * ([liveUsage]; [updated] is the day the site built them, "2026-12-22"), else the Smogon file's format ([updated] null).
  * [label] names the source: [BATTLE_DATA_NAME], or the usage file's own label ("Smogon", or "Sample" for the sample file).
- * [format] is null when there is no usage for the format at all. Read it through MetaRepository.bestUsage.
+ * [format] is null when there is no usage for the format at all. [url] is the source's link: their site when live, else the
+ * usage file's. Read it through MetaRepository.bestUsage.
  */
-data class BestUsage(val format: UsageFormat?, val label: String?, val updated: String? = null) {
+data class BestUsage(val format: UsageFormat?, val label: String?, val updated: String? = null, val url: String? = null) {
     val live: Boolean get() = updated != null
 }
+
+/** [BestUsage] for both formats, for a screen whose own state picks the format (the calc's field, the tracker's session). */
+data class BestUsagePair(val doubles: BestUsage, val singles: BestUsage) {
+    fun of(doubles: Boolean): BestUsage = if (doubles) this.doubles else singles
+}
+
+/** The Smogon file's format for [doubles] as a [BestUsage], under the file's own label: what bestUsage falls back to. */
+fun UsageFile?.asBest(doubles: Boolean): BestUsage = BestUsage(this?.let { if (doubles) it.doubles else it.singles }, this?.label, url = this?.sourceUrl)
+
+/** [asBest] for both formats. */
+fun UsageFile?.asBestPair(): BestUsagePair = BestUsagePair(asBest(true), asBest(false))
+
+/**
+ * The weight a rank-only (live) entry stands for where maths needs a usage share: 1 / (rank + 1). It falls as the rank grows
+ * and is never 0, so a group of live entries can never sum to 0. It is a prior, not a share: it is never shown.
+ */
+fun rankWeight(rank: Int): Double = 1.0 / (rank.coerceAtLeast(0) + 1)
+
+/** [m]'s weight in maths: its usage share, or [rankWeight] when [format] is rank-only (live data has no shares). */
+fun usageWeight(m: UsageMon, format: UsageFormat?): Double = if (format?.rankOnly == true) rankWeight(m.rank) else m.usage
 
 /**
  * The threat list, built on [BestUsage], and where it comes from: [ids] most used first, their sets in [format]. [label] names the source
@@ -42,7 +63,7 @@ fun liveUsage(live: LiveRankings?, smogon: UsageFormat?, data: GameData, n: Int 
     if (ids.any { byId[it]?.let(::hasSets) != true }) return null
     val smogonById = smogon?.pokemon.orEmpty().associateBy { it.id }
     val format = l.format.copy(pokemon = l.format.pokemon.filter(::hasSets).map { m -> liveSetMon(m, smogonById[m.id], data) })
-    return BestUsage(format, BATTLE_DATA_NAME, l.updated)
+    return BestUsage(format, BATTLE_DATA_NAME, l.updated, BATTLE_DATA_SITE)
 }
 
 /**

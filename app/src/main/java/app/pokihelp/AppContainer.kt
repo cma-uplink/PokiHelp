@@ -11,6 +11,7 @@ import app.pokihelp.core.data.TeamEditBus
 import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
 import app.pokihelp.core.data.meta.BattleDataSource
+import app.pokihelp.core.data.meta.RankSnapshots
 import app.pokihelp.core.data.meta.MetaRepository
 import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
@@ -105,6 +106,8 @@ class AppContainer(context: Context) {
             clock = System::currentTimeMillis,
             gameData = { withTimeoutOrNull(60.seconds) { repository.data.filterNotNull().first() } },
         ),
+        // The phone's own daily live ranks, for live movers: no-backup files, so they never leave the device.
+        snapshots = RankSnapshots(File(context.noBackupFilesDir, "rank-snapshots")),
     )
     val matches = MatchLogStore(context.matchesDataStore, StoreFile(context, "matches"))
     val seasons = SeasonStore(context.seasonsDataStore, StoreFile(context, "seasons"))

@@ -6,6 +6,9 @@ import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.data.meta.UsageFormat
 import app.pokihelp.core.data.meta.parseSpread
 import app.pokihelp.core.data.meta.previewGroup
+import app.pokihelp.core.data.meta.UsageMon
+import app.pokihelp.core.data.meta.usageWeight
+import app.pokihelp.core.data.meta.hasSets
 import app.pokihelp.core.domain.Nature
 import app.pokihelp.core.domain.brain.Reason
 import app.pokihelp.core.domain.statsAt50
@@ -31,16 +34,20 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
     override val inference: SetInference get() = this
 
     override fun prior(speciesId: String): Belief {
-        val group = usage?.let { previewGroup(it, speciesId) }.orEmpty()
+        // A live rank without sets is no usage; live entries weigh by rank (rankWeight), Smogon ones by share.
+        val group = usage?.let { u -> previewGroup(u, speciesId).filter { !u.rankOnly || hasSets(it) } }.orEmpty()
         if (group.isEmpty()) {
             val species = data.speciesById[speciesId]
             val set = SetGuess(speciesId, null, species?.abilities?.slot0.orEmpty(), Nature.HARDY, Stats.ZERO, synthetic = true)
             val move = species?.let { defaultMoveId(data, it) }
             return Belief(speciesId, listOf(Weighted(set, 1.0)), listOfNotNull(move).map { MoveGuess(it, 1.0, false) }, emptyList(), noUsage = true)
         }
-        val total = group.sumOf { it.usage }.takeIf { it > 0 } ?: 1.0
+        val weights = group.associate { it.id to usageWeight(it, usage) }
+        val sum = weights.values.sum()
+        // No shares at all (a file of zeros): every form weighs the same, so nothing is zeroed out.
+        fun w(f: UsageMon) = if (sum > 0) weights.getValue(f.id) / sum else 1.0 / group.size
         val sets = group.flatMap { f ->
-            val w = f.usage / total
+            val w = w(f)
             val items = f.items.sortedByDescending { it.p }.take(3).map { (it.id.ifEmpty { null }) to it.p }.ifEmpty { listOf(null to 1.0) }
             val ability = f.abilities.maxByOrNull { it.p }?.let { it.id to it.p } ?: ((data.speciesById[f.id]?.abilities?.slot0.orEmpty()) to 1.0)
             val spreads = f.spreads.sortedByDescending { it.p }.mapNotNull { s -> parseSpread(s.spread, data.rules)?.let { it to s.p } }.take(3)
@@ -49,7 +56,7 @@ class StubBattleEngine(private val data: GameData, private val usage: UsageForma
                 spreads.map { (ns, ps) -> Weighted(SetGuess(f.id, item, ability.first, ns.first, ns.second, synthetic = false), w * pi * ability.second * ps) }
             }
         }
-        val moves = group.flatMap { f -> f.moves.map { it.id to it.p * f.usage / total } }.filter { it.first.isNotEmpty() }
+        val moves = group.flatMap { f -> f.moves.map { it.id to it.p * w(f) } }.filter { it.first.isNotEmpty() }
             .groupBy({ it.first }, { it.second }).map { (id, ps) -> MoveGuess(id, ps.sum().coerceAtMost(1.0), false) }
             .sortedWith(compareBy({ -it.p }, { it.moveId }))
         return Belief(speciesId, normalised(sets), moves, emptyList(), noUsage = false)

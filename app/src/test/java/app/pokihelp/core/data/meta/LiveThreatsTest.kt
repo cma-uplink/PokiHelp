@@ -199,11 +199,11 @@ class LiveThreatsTest {
 
     @Test fun bestUsageIsLiveWithItsSetsElseSmogon() = runBlocking {
         val r = repo()
-        assertEquals(BestUsage(smogonFormat, "Smogon"), r.bestUsage(true, data)) // no live ranks yet
+        assertEquals(BestUsage(smogonFormat, "Smogon", url = smogon.sourceUrl), r.bestUsage(true, data)) // no live ranks yet
         r.refreshLive(true)
-        assertEquals(BestUsage(smogonFormat, "Smogon"), r.bestUsage(true, data)) // ranks, but no sets yet: never mixed
+        assertEquals(BestUsage(smogonFormat, "Smogon", url = smogon.sourceUrl), r.bestUsage(true, data)) // ranks, but no sets yet: never mixed
         fetched.clear()
-        assertEquals(BestUsage(smogonFormat, "Smogon"), r.cachedBestUsage(true, data)) // nothing cached, and no request
+        assertEquals(BestUsage(smogonFormat, "Smogon", url = smogon.sourceUrl), r.cachedBestUsage(true, data)) // nothing cached, and no request
         assertEquals(0, fetched.size)
         r.loadLiveSets(true, data)
         val best = r.bestUsage(true, data)
@@ -221,7 +221,7 @@ class LiveThreatsTest {
             bundled = { n -> if (n == "usage.json") GameJson.encodeToString(UsageFile.serializer(), MetaFixtures.usageFile(label = SAMPLE_LABEL, doubles = smogonFormat)) else throw FileNotFoundException(n) },
             dir = tmp.root.resolve("meta-sample"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock },
         ).apply { load() }
-        assertEquals(BestUsage(smogonFormat, SAMPLE_LABEL), sample.bestUsage(true, data))
+        assertEquals(BestUsage(smogonFormat, SAMPLE_LABEL, url = smogon.sourceUrl), sample.bestUsage(true, data))
         assertNull(sample.topThreats(true, data, samples).label) // the threat list still reads the sample file as "no real usage"
     }
 
