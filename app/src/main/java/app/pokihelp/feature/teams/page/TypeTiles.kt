@@ -139,11 +139,11 @@ internal fun TypeSheet(type: String, title: String, onDismiss: () -> Unit, conte
 
 /** A member in an opened tile: sprite, name with a [note] under it, and one value at the right. */
 @Composable
-internal fun MemberRow(form: Species, note: String?, value: String, icon: ImageVector, tone: StatusTone, spoken: String) = Row(
+internal fun MemberRow(form: Species, note: String?, value: String, icon: ImageVector, tone: StatusTone, spoken: String, shiny: Boolean = false) = Row(
     Modifier.fillMaxWidth().heightIn(min = Dense.rowMin).clearAndSetSemantics { contentDescription = spoken },
     horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
 ) {
-    SpriteSlot(form.spriteId, form.types.first(), Dense.listSprite, contentDescription = null)
+    SpriteSlot(form.spriteId, form.types.first(), Dense.listSprite, shiny = shiny, contentDescription = null)
     Column(Modifier.weight(1f)) {
         Text(breakAfterHyphen(displayName(form)), style = MaterialTheme.pokiType.cardTitle)
         if (note != null) Text(note, style = MaterialTheme.pokiType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)

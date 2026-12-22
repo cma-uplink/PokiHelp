@@ -13,8 +13,14 @@ class WardekoIconsTest {
         assertTrue(n, rows.joinToString("").all { it in ".ondgyckp" })
     }
 
-    @Test fun twentyEightDesignGridsPlusRegulation() {
-        assertEquals(29, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids)
+    @Test fun designGridsRegulationAndShiny() {
+        assertEquals(30, WardekoIcons.grids.size); assertTrue("tool-regulation" in WardekoIcons.grids); assertTrue("mark-shiny" in WardekoIcons.grids)
+    }
+
+    @Test fun shinyMarkUsesTheDesignPaletteAndOutline() {
+        val r = WardekoIcons.grids.getValue("mark-shiny")
+        assertTrue(setOf('o', 'g', 'y').containsAll(r.joinToString("").toSet() - '.'))
+        assertEquals(emptyList<String>(), openOutline(r))
     }
 
     @Test fun regulationUsesTheDesignPaletteAndOutline() {
@@ -56,7 +62,7 @@ class WardekoIconsTest {
         assertEquals(Color(0xFF8A8FC4), WardekoIcons.palette(IconColouring.Unlit).getValue('c'))
     }
 
-    @Test fun everyGridIsDistinct() = assertEquals(29, WardekoIcons.grids.values.toSet().size)
+    @Test fun everyGridIsDistinct() = assertEquals(30, WardekoIcons.grids.values.toSet().size)
 
     @Test fun navIconsHaveThreeColouringsAndToolsTwo() {
         val navs = listOf(IconMeaning.Home, IconMeaning.Dex, IconMeaning.Calc, IconMeaning.Teams, IconMeaning.Meta)
@@ -65,8 +71,8 @@ class WardekoIconsTest {
             assertTrue(WardekoIcons.nav(m, true).name.endsWith("-dark")); assertTrue(WardekoIcons.nav(m, false).name.endsWith("-unlit"))
             assertTrue(WardekoIcons.vector(gridFor(m)!!, IconColouring.Light).name.endsWith("-light"))
         }
-        // 29 grids x light and dark, plus the 5 nav icons unlit
-        assertEquals(29 * 2 + 5, WardekoIcons.all.size)
+        // 30 grids x light and dark, plus the 5 nav icons unlit
+        assertEquals(30 * 2 + 5, WardekoIcons.all.size)
         assertEquals(WardekoIcons.all.size, WardekoIcons.all.map { it.name }.toSet().size)
     }
 
@@ -74,6 +80,6 @@ class WardekoIconsTest {
 
     @Test fun everyMeaningButTheThreeActionsHasAGrid() {
         assertEquals(setOf(IconMeaning.Add, IconMeaning.Update, IconMeaning.Restore), IconMeaning.entries.filter { gridFor(it) == null }.toSet())
-        assertEquals(29, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
+        assertEquals(30, IconMeaning.entries.mapNotNull { gridFor(it) }.toSet().size)
     }
 }

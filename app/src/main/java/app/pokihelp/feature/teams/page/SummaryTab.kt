@@ -50,7 +50,11 @@ import app.pokihelp.core.designsystem.components.StatusBadge
 import app.pokihelp.core.designsystem.components.StatusTone
 import app.pokihelp.feature.teams.TeamEditorActions
 import app.pokihelp.feature.teams.TeamEditorUiState
+import app.pokihelp.core.domain.brain.Reason
+import app.pokihelp.core.domain.brain.Tone
 import app.pokihelp.feature.teams.brainui.BrainMessage
+import app.pokihelp.feature.teams.brainui.ReasonLine
+import app.pokihelp.feature.teams.megaInfo
 import app.pokihelp.feature.teams.brainui.EDITOR_BRAIN_READY
 import app.pokihelp.feature.teams.brainui.Fixes
 import app.pokihelp.feature.teams.brainui.GradeCard
@@ -83,6 +87,8 @@ internal fun SummaryTab(
         threats = part.threats,
     )
     if (part.jobs.isNotEmpty()) JobsCard(part.jobs, analysis, data, state, actions, nav)
+    // Its own row, never in Left to do: two Megas are legal and cost no grade.
+    data?.let { megaInfo(it, state.team.slots) }?.let { PixelCard { ReasonLine(Reason("mega:info", it, 0.0, Tone.INFO)) } }
     TodoCard(part.todo, data, state, actions, nav, onEdit)
 }
 
@@ -183,7 +189,7 @@ private fun TodoCard(todo: List<Todo>, data: GameData?, state: TeamEditorUiState
         val species = state.slots.getOrNull(slot)?.species
         if (species != null) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             val look = slotLook(state.slots[slot])
-            SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, contentDescription = null)
+            SpriteSlot(look?.spriteId ?: species.spriteId, (look?.types ?: species.types).first(), Sprites.inline, shiny = look?.shiny == true, contentDescription = null)
             Text(breakAfterHyphen(displayName(species)), Modifier.weight(1f).realName(displayName(species)), style = MaterialTheme.pokiType.cardTitle)
         }
         Column { rows.forEach { t -> TodoRow(t, species?.let(::displayName)) { onEdit(slot, t.field) } } }

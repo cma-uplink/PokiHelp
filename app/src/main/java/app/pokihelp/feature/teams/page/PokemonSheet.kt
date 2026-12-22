@@ -46,7 +46,9 @@ import app.pokihelp.core.designsystem.Sprites
 import app.pokihelp.core.designsystem.LocalNarrowWindow
 import app.pokihelp.core.designsystem.Rhythm
 import app.pokihelp.core.designsystem.Spacing
+import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.PixelIcons
+import app.pokihelp.core.designsystem.components.appIconVector
 import app.pokihelp.core.designsystem.components.ChipSize
 import app.pokihelp.core.designsystem.components.MoveRow
 import app.pokihelp.core.designsystem.components.PixelBottomSheet
@@ -76,6 +78,7 @@ import app.pokihelp.feature.teams.NatureField
 import app.pokihelp.feature.teams.NatureSheet
 import app.pokihelp.feature.teams.NotInChampionsNote
 import app.pokihelp.feature.teams.NoteRow
+import app.pokihelp.feature.teams.itemsForSlot
 import app.pokihelp.feature.teams.PickerField
 import app.pokihelp.core.designsystem.components.SheetAction
 import app.pokihelp.feature.teams.TeamEditorActions
@@ -140,11 +143,12 @@ internal fun PokemonSheetContent(
 
     PixelCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, contentDescription = null)
+            SpriteSlot(look.spriteId, look.types.first(), Sprites.hero, shiny = look.shiny, contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(breakAfterHyphen(look.name), Modifier.realName(look.name), style = t.cardTitle)
                 TypeChipFlow { look.types.forEach { TypeChip(it, size = ChipSize.Full) } }
             }
+            if (own) PixelIconButton(appIconVector(IconMeaning.Shiny), "Shiny", { actions.onShiny(index, !slot.shiny) }, selected = slot.shiny)
             if (own) PixelIconButton(ShareIcons.more, "More for ${displayName(species)}", { picker = Picker.MORE })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -182,6 +186,7 @@ internal fun PokemonSheetContent(
         // Upcoming Pokémon can carry an ability Champions lacks: it stays pickable, marked.
         view.abilities.firstOrNull { it.id == slot.ability && !it.champions }?.let { NotInChampionsNote(text = "${it.name}: not in Champions yet") }
         ItemField(slot.item, view.itemName ?: "No item", slot.item?.let(state.megaTypes::get), { picker = Picker.ITEM })
+        view.stoneNote?.let { NoteRow(it) }
         MostUsedChips("items", used?.first?.items?.take(most)?.map { (item, p) -> Option(item.name, p, slot.item == item.id) { actions.onItem(index, item.id) } })
         NatureField(slot.nature, { picker = Picker.NATURE })
         // Live shares are the ladder's own; Smogon's are summed from the top spreads, so at least that much.
@@ -232,7 +237,7 @@ internal fun PokemonSheetContent(
     val close = { picker = null }
     when (picker) {
         Picker.ITEM -> ItemSheet(
-            state.items, slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
+            itemsForSlot(state.items, state.megaTypes.keys, view.stones, slot.item), slot.item, state.megaTypes, { actions.onItem(index, it); close() }, close, state.notInChampionsItems,
             suggested = { if (EDITOR_BRAIN_READY && data != null) SuggestedItems(data, state, index) { actions.onItem(index, it); close() } },
         )
         Picker.NATURE -> NatureSheet(slot.nature, { actions.onNature(index, it); close() }, close)

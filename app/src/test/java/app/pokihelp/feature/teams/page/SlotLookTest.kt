@@ -9,6 +9,8 @@ import app.pokihelp.core.domain.statsAt50
 import app.pokihelp.feature.teams.buildEditorState
 import app.pokihelp.feature.teams.slotStats
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -16,6 +18,12 @@ class SlotLookTest {
     private val data = RealData.data
     private fun view(slot: TeamSlot) = buildEditorState(Team("t", "T", listOf(slot) + List(5) { TeamSlot() }), data).slots[0]
     private val golurk = TeamSlot("golurk", "ironfist", "golurkite", Nature.ADAMANT, Stats(32, 32, 0, 0, 2, 0), listOf("highhorsepower", "poltergeist", "drainpunch", "protect"))
+
+    @Test fun aShinySlotLooksShinyOnlyWhenItIsOurs() {
+        val v = view(golurk.copy(shiny = true))
+        assertTrue(slotLook(v)!!.shiny); assertFalse(slotLook(v, own = false)!!.shiny)
+        assertEquals("golurk-mega", slotLook(v)!!.spriteId)
+    }
 
     @Test fun golurkHoldingGolurkiteShowsMegaGolurk() {
         val v = view(golurk)

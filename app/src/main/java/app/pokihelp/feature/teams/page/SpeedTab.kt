@@ -88,7 +88,7 @@ internal fun SpeedTab(
     part.members.forEach { m ->
         PixelCard(onClick = { onEdit(m.slot) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, contentDescription = null)
+                SpriteSlot(m.species.spriteId, m.species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(m.slot), contentDescription = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(breakAfterHyphen(displayName(m.species)), Modifier.realName(displayName(m.species)), style = MaterialTheme.pokiType.cardTitle)
                     Text("${m.sp.total} of $maxSp Stat Points", style = MaterialTheme.pokiType.body, color = muted)
@@ -183,7 +183,7 @@ private fun SpeedRowView(r: SpeedRow, onEdit: (Int) -> Unit) {
             .heightIn(min = Dense.spriteRowMin).padding(horizontal = Spacing.xs, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
     ) {
-        SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, contentDescription = null)
+        SpriteSlot(species.spriteId, species.types.first(), Dense.listSprite, shiny = LocalSlotShiny.current(slot), contentDescription = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(breakAfterHyphen(displayName(species)), style = t.cardTitle, color = fg)
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {

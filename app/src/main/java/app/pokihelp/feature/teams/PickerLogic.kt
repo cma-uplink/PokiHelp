@@ -10,6 +10,10 @@ import app.pokihelp.core.domain.Stat
 internal fun megaTypesByItem(species: List<Species>): Map<String, List<String>> =
     species.filter { it.megaItem != null }.associate { it.megaItem!! to it.types }
 
+/** What a slot's item list offers: every item that is not a Mega Stone, the [own] stones, and the [held] item whatever it is. */
+internal fun itemsForSlot(items: List<Item>, stones: Set<String>, own: Set<String>, held: String?): List<Item> =
+    items.filter { it.id !in stones || it.id in own || it.id == held }
+
 private val BOOST_SUFFIXES = listOf("orb", "gem", "seed", "herb", "rock")
 
 private val POPULAR_EXTRAS = mapOf("choicespecs" to "lifeorb", "leftovers" to "sitrusberry")

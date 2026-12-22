@@ -8,7 +8,7 @@ enum class IconColouring(val suffix: String) { Light("light"), Dark("dark"), Unl
 
 /**
  * The redesign's 16x16 icons: one character is one pixel, '.' is transparent (transcribed from the design's ICON-GRIDS).
- * `tool-regulation` is our own drawing; the design has none.
+ * `tool-regulation` and `mark-shiny` are our own drawings; the design has none.
  */
 object WardekoIcons {
     val grids: Map<String, List<String>> = mapOf(
@@ -534,6 +534,24 @@ object WardekoIcons {
             "ogoddddddddddogo",
             ".oooooooooooooo.",
         ),
+        "mark-shiny" to listOf(
+            "............o...",
+            "...........ogo..",
+            "..........ooyoo.",
+            ".....o...oggyggo",
+            "....ogo...oogoo.",
+            "....oyo....ogo..",
+            "....oyo.....o...",
+            "...ogygo........",
+            ".oogyyggoo......",
+            "oggggyggggo.....",
+            ".oogggggoo......",
+            "...ogggo........",
+            "....ogo.........",
+            "....ogo.........",
+            "....ogo.........",
+            ".....o..........",
+        ),
     )
 
     private val light = mapOf(
@@ -584,6 +602,7 @@ fun gridFor(m: IconMeaning): String? = when (m) {
     IconMeaning.Meta -> "nav-meta"
     IconMeaning.Settings -> "tool-settings"
     IconMeaning.Regulation -> "tool-regulation"
+    IconMeaning.Shiny -> "mark-shiny"
     IconMeaning.AllTools -> "tool-all-tools"
     IconMeaning.StatTiers -> "tool-stat-tiers"
     IconMeaning.TypeChart -> "tool-type-chart"

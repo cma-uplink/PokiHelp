@@ -16,9 +16,6 @@ fun partMax(part: Part, doubles: Boolean, hasThreats: Boolean): Double {
     return raw(part) * 100.0 / (100.0 - raw(Part.THREATS))
 }
 
-/** Points lost per Mega Stone holder beyond the first. */
-const val MEGA_PENALTY = 4.0
-
 /** Threat answer level: 0 answers 0, under 2 answers 0.6, 2 or more 1.0 (5.4, also bring sets in 5.12). */
 fun answerLevel(answers: Double): Double = when {
     answers <= 0.0 -> 0.0

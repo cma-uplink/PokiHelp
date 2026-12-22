@@ -78,7 +78,7 @@ internal fun OffenseTab(part: OffensePart, updating: Boolean, fixes: (@Composabl
             tile.hits.forEach { r ->
                 val (value, icon, tone) = reachTag(r)
                 val move = if (r.guess) "No moves yet: guess from its types" else listOfNotNull(r.move?.name, r.note).joinToString(", ").ifEmpty { "No attacking move" }
-                MemberRow(r.form, move, value, icon, tone, "${displayName(r.form)}, $move, $value")
+                MemberRow(r.form, move, value, icon, tone, "${displayName(r.form)}, $move, $value", LocalSlotShiny.current(r.slot))
             }
         }
     }

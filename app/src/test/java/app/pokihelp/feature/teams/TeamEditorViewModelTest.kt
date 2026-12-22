@@ -536,6 +536,24 @@ class TeamEditorViewModelTest {
         saved(store, vm)
     }
 
+    @Test fun shinyToggleIsSavedAndUndone() = runBlocking {
+        val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
+        store.update { listOf(Team("a", "A")) }
+        val vm = vm(store)
+        ready(vm)
+        vm.onSpecies(0, "garchomp")
+        vm.onShiny(0, true)
+        assertTrue(ready(vm).team.slots[0].shiny); assertTrue(ready(vm).slots[0].slot.shiny)
+        saved(store, vm)
+        assertTrue(store.teams.first().teams.single().slots[0].shiny)
+        vm.onUndo()
+        assertFalse(ready(vm).team.slots[0].shiny); assertFalse(ready(vm).slots[0].slot.shiny)
+        assertEquals("garchomp", ready(vm).team.slots[0].speciesId)
+        vm.onShiny(1, true) // an empty slot has nothing to be shiny
+        assertFalse(ready(vm).team.slots[1].shiny)
+        saved(store, vm)
+    }
+
     @Test fun undoAndRedoGoThroughTheEditPath() = runBlocking {
         val store = TeamsStore(MemoryPrefsStore(), io = Dispatchers.Unconfined)
         store.update { listOf(Team("a", "A")) }

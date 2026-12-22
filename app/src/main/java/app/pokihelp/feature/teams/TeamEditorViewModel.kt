@@ -66,6 +66,8 @@ data class SlotView(
     val learnable: List<Move> = emptyList(),
     val form: Species? = null, // what it battles as: the Mega its stone makes, else the species
     val megaAbility: Ability? = null, // the Mega's own ability while [form] is a Mega
+    val stones: Set<String> = emptySet(), // the Mega Stones its species can use: the only ones its item list offers
+    val stoneNote: String? = null, // why the held stone does nothing, when it belongs to another Pokémon
 )
 
 data class TeamEditorUiState(
@@ -102,6 +104,8 @@ fun buildEditorState(
             learnable = species?.let { learnableMoves(data, it) }.orEmpty(),
             form = form,
             megaAbility = form?.takeIf { it.isMega }?.abilities?.slot0?.let { data.abilitiesById[it] ?: Ability(it, it, "") },
+            stones = species?.let { ownStones(data, it) }.orEmpty(),
+            stoneNote = unusableStoneNote(data, s),
         )
     }
     return TeamEditorUiState(
@@ -122,6 +126,8 @@ interface TeamEditorActions {
     fun onClearSlot(slot: Int) {}
     fun onAbility(slot: Int, id: String) {}
     fun onItem(slot: Int, id: String?) {}
+    /** The user's own Pokémon is shiny or not; an empty slot stays as it is. */
+    fun onShiny(slot: Int, on: Boolean) {}
     fun onNature(slot: Int, nature: Nature) {}
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
@@ -403,6 +409,8 @@ class TeamEditorViewModel(
         if (id != null && id !in data.itemsById) return
         editSlot(slot) { it.copy(item = id) }
     }
+
+    override fun onShiny(slot: Int, on: Boolean) = editSlot(slot) { if (it.speciesId == null) it else it.copy(shiny = on) }
 
     override fun onNature(slot: Int, nature: Nature) = editSlot(slot) { it.copy(nature = nature) }
 

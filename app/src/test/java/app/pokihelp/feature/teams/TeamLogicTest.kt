@@ -5,7 +5,9 @@ import app.pokihelp.core.data.Stats
 import app.pokihelp.core.data.Team
 import app.pokihelp.core.data.TeamSlot
 import app.pokihelp.core.domain.Nature
+import app.pokihelp.feature.calc.megaStones
 import app.pokihelp.feature.teams.page.SheetField
+import app.pokihelp.feature.teams.page.leftToDo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,11 +50,12 @@ class TeamLogicTest {
     }
 
     @Test fun validTeamOfSixHasNoWarnings() {
+        val plain = data.items.filter { it.id !in megaStones(data) } // a stone on the wrong Pokémon is a warning now
         val six = listOf("garchomp", "incineroar", "rotomwash", "gardevoir", "kingambit", "pelipper")
             .filter { it in data.speciesById }
             .mapIndexed { i, id ->
                 val sp = data.speciesById.getValue(id)
-                TeamSlot(id, sp.abilities.slot0, data.items[i].id, moves = listOf(sp.learnset.first(), null, null, null))
+                TeamSlot(id, sp.abilities.slot0, plain[i].id, moves = listOf(sp.learnset.first(), null, null, null))
             }
         assertEquals(6, six.size)
         assertEquals(emptyList<TeamWarning>(), validateTeam(Team("t", "T", six), data))
@@ -127,5 +130,22 @@ class TeamLogicTest {
         assertEquals("lifeorb", s.item)
         assertFalse(s.shiny)
         assertEquals(emptySet<Int>(), s.keep)
+    }
+
+    @Test fun aStoneTheNewPokemonCantUseIsWarned() {
+        val s = TeamSlot("garchomp", "roughskin", "golurkite")
+        assertEquals("Garchomp can't use Golurkite: it is Golurk's Mega Stone.", unusableStoneNote(data, s))
+        assertTrue(validateTeam(Team("t", "T", listOf(s)), data).any { it.field == SheetField.ITEM && it.text == unusableStoneNote(data, s) })
+        assertNull(unusableStoneNote(data, s.copy(item = "garchompite"))); assertNull(unusableStoneNote(data, s.copy(item = "lifeorb")))
+    }
+
+    @Test fun twoMegasAreNeverAProblem() {
+        val slots = listOf(
+            TeamSlot("golurk", "ironfist", "golurkite", moves = listOf("highhorsepower", null, null, null)),
+            TeamSlot("garchomp", "roughskin", "garchompite", moves = listOf("earthquake", null, null, null)),
+        ) + List(4) { TeamSlot() }
+        assertTrue(validateTeam(Team("t", "T", slots), data).none { "Mega" in it.text })
+        assertTrue(leftToDo(data, teamRoster(data).mapTo(HashSet()) { it.id }, slots).none { "Mega" in it.label })
+        assertEquals(MEGA_INFO, megaInfo(data, slots)); assertNull(megaInfo(data, slots.take(1)))
     }
 }

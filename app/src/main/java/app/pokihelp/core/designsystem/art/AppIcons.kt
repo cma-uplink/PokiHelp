@@ -21,6 +21,8 @@ enum class IconMeaning {
     Settings,
     /** The regulation: its rules and schedule. */
     Regulation,
+    /** Mark: the user's own Pokémon is shiny. */
+    Shiny,
     /** All tools, the hub that lists every tool. */
     AllTools,
     /** Stat tiers: who outspeeds whom. */
