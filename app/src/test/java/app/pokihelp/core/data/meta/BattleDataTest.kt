@@ -10,8 +10,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,6 +186,42 @@ class BattleDataTest {
         clock += 6 * DAY_MS
         r.refreshLive(true)
         assertEquals(smogon.doubles, r.usageFor(true).first())
+    }
+
+    @Test fun everyForegroundRefreshesWithinTheDailyLimit() = runBlocking {
+        served[rankingsUrl] = rankings
+        val r = repo()
+        val open = MutableStateFlow(false)
+        val format = MutableStateFlow(true)
+        val done = Channel<Boolean>(Channel.UNLIMITED)
+        val watching = launch(Dispatchers.Unconfined) { refreshOnForeground(open, format) { d -> r.refreshLive(d); done.send(d) } }
+        fun foreground() { open.value = false; open.value = true }
+        foreground()
+        assertTrue(withTimeout(5_000) { done.receive() })
+        assertEquals(1, fetched.size)
+        clock += 2 * HOUR_MS
+        foreground() // a second foreground the same day: the 24h cache answers
+        withTimeout(5_000) { done.receive() }
+        assertEquals(1, fetched.size)
+        clock += 23 * HOUR_MS
+        foreground() // a day later: one new request
+        withTimeout(5_000) { done.receive() }
+        assertEquals(2, fetched.size)
+        open.value = false
+        format.value = false // no refresh while the app is in the background
+        assertTrue(done.tryReceive().isFailure)
+        watching.cancel()
+    }
+
+    @Test fun inMemoryLiveDataOlderThanAWeekShowsSmogon() = runTest {
+        served[rankingsUrl] = rankings
+        val r = repo()
+        r.refreshLive(true)
+        assertTrue(r.shownUsage(true).first().live)
+        clock = builtAt + 7 * DAY_MS + HOUR_MS // the process lived on with no refresh since
+        assertEquals(ShownUsage(smogon.doubles, live = false, updated = null), r.shownUsage(true).first())
+        clock = builtAt - 2 * HOUR_MS // the phone clock went back: built "in the future"
+        assertFalse(r.shownUsage(true).first().live)
     }
 
     @Test fun rankingsFetchedAtMostOncePerDay() = runTest {

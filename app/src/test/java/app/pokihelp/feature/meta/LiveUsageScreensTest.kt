@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import java.awt.Font
 import java.awt.font.FontRenderContext
 import app.pokihelp.core.data.meta.BATTLE_DATA_BASE
@@ -141,7 +142,7 @@ class LiveUsageScreensTest {
         val vm = MetaViewModel(
             data, flowOf(smogon), flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
             { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
-            shown = { flowOf(live) }, refreshLive = { refreshed += it },
+            shown = { flowOf(live) }, refreshLive = { refreshed += it; true },
         )
         val collecting = launch(Dispatchers.Unconfined) { vm.state.collect { } }
         val message = async(Dispatchers.Unconfined) { vm.messages.first() }
@@ -229,6 +230,33 @@ class LiveUsageScreensTest {
         // The second page finds the sets in memory and never asks; the ask is made at once on the main thread, so no wait is needed.
         assertEquals(listOf(listOf("garchomp")), asked.toList())
         assertEquals(1, fetched.count { "/battle/" in it })
+    }
+
+    @Test fun checkNowRecoversLiveRanksAfterAnOfflineFirstLaunch() = runBlocking {
+        var clock = builtAt + 3_600_000L
+        var online = false
+        val asked = CopyOnWriteArrayList<String>()
+        val src = BattleDataSource(Fetcher { url -> asked += url; if (online) served[url] else null }, tmp.newFolder("offline"), { clock }, { data })
+        val r = MetaRepository(
+            bundled = { n -> if (n == "usage.json") GameJson.encodeToString(UsageFile.serializer(), smogon) else throw FileNotFoundException(n) },
+            dir = tmp.root.resolve("meta3"), fetcher = { null }, baseUrl = "https://example.test/data", now = { clock }, live = src,
+        ).apply { load() }
+        assertFalse(r.refreshLive(true)) // offline first launch: Smogon shows, and the 1h back-off starts
+        val vm = MetaViewModel(
+            data, r.usage, flowOf(null), flowOf(BattleFormat.DOUBLES), flowOf(TeamsState(emptyList())), flowOf(emptyMap()), emptyFlow(),
+            { UpdateResult.UP_TO_DATE }, { true }, { }, { null }, { _, _ -> }, { "id" }, work = Dispatchers.Unconfined,
+            shown = r::shownUsage, refreshLive = r::refreshLive,
+        )
+        val collecting = launch(Dispatchers.Unconfined) { vm.state.collect { } }
+        assertNull(vm.state.value!!.live)
+        online = true
+        clock += 2 * 3_600_000L // past the back-off
+        val message = async(Dispatchers.Unconfined) { vm.messages.first() }
+        vm.onCheck() // no live ranks shown, yet Check now asks for them
+        assertEquals(checkMessage(UpdateResult.UP_TO_DATE, live = true), withTimeout(5_000) { message.await() }.text)
+        assertEquals(2, asked.count { "/rankings" in it })
+        assertTrue(r.shownUsage(true).first().live)
+        collecting.cancel()
     }
 
     @Test fun switchingTabsWhileSetsLoadAsksOnce() = runBlocking {

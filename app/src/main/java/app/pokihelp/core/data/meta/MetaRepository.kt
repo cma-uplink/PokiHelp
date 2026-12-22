@@ -135,7 +135,8 @@ class MetaRepository(
      * stays on the Smogon file ([usage] / [usageFor]): Calc, Drills, TeamSheet, set inference, MetaSpeed weighting,
      * itemUsers and the threat lists need usage shares and full sets, which live data lacks.
      */
-    fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, l ->
+    fun shownUsage(doubles: Boolean): Flow<ShownUsage> = combine(usage, liveRankings.getValue(doubles)) { f, all ->
+        val l = all?.takeIf { it.usableAt(now()) } // held data can pass 7 days inside one long-lived process
         if (l != null) ShownUsage(l.format, live = true, updated = l.updated) else ShownUsage(if (doubles) f?.doubles else f?.singles, live = false, updated = null)
     }
 
@@ -147,15 +148,16 @@ class MetaRepository(
 
     /**
      * Live rankings for one format (BattleDataSource's cache and load limits apply); null live data shows the Smogon file again.
-     * Sets already merged by [liveDetails] stay. Never throws (but cancellation).
+     * Sets already merged by [liveDetails] stay. Never throws (but cancellation). True when live data is shown afterwards.
      */
-    suspend fun refreshLive(doubles: Boolean) {
-        val source = live ?: return
+    suspend fun refreshLive(doubles: Boolean): Boolean {
+        val source = live ?: return false
         val fresh = withContext(Dispatchers.IO) { source.liveRankings(doubles) }
         liveRankings.getValue(doubles).update { old ->
             val sets = old?.format?.pokemon.orEmpty().associateBy { it.id }
             fresh?.let { l -> l.copy(format = l.format.copy(pokemon = l.format.pokemon.map { m -> sets[m.id]?.copy(rank = m.rank) ?: m })) }
         }
+        return fresh != null
     }
 
     /** Fetches [ids]' sets into the live format: only when a screen needs them (cached a day, at most 4 requests at once). The Pokémon page's Usage tab asks. */
@@ -182,4 +184,12 @@ class MetaRepository(
         val sample = runCatching { samples.metaSample() }.getOrNull() // read once per collector; a broken file means no sample teams
         emitAll(tournaments.map { brainMetaTeams(it, sample).first })
     }
+}
+
+/**
+ * Calls [refresh] with the selected format each time the app comes on screen ([open] turns true) and when the format
+ * changes while it is open. BattleDataSource's daily cache and back-off decide whether a request goes out.
+ */
+suspend fun refreshOnForeground(open: Flow<Boolean>, doubles: Flow<Boolean>, refresh: suspend (Boolean) -> Unit) {
+    combine(open, doubles) { o, d -> if (o) d else null }.collect { d -> if (d != null) refresh(d) }
 }

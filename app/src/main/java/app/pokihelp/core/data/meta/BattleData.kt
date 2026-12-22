@@ -119,8 +119,11 @@ private fun mapBattle(json: String, data: GameData, doubles: Boolean, speciesId:
     return mon.takeIf { all.all { it in 0.0..1.0 } && (mon.moves.isNotEmpty() || mon.items.isNotEmpty() || mon.abilities.isNotEmpty()) }
 }
 
-/** Live rankings and the day the site built them ("2026-12-22"). */
-data class LiveRankings(val format: UsageFormat, val updated: String)
+/** Live rankings and the day the site built them ("2026-12-22"); [builtAt] is that moment in ms. */
+data class LiveRankings(val format: UsageFormat, val updated: String, val builtAt: Long)
+
+/** Still fit to show at [now]: built under 7 days ago and not over an hour ahead. Checked again on showing, since a process can outlive the week. */
+fun LiveRankings.usableAt(now: Long): Boolean = now - builtAt in -FUTURE_SLACK_MS until USABLE_MS
 
 /**
  * The championsbattledata.com client with its load limits: a cache under a day old answers without a request, at most
@@ -156,7 +159,7 @@ class BattleDataSource(
         val built = builtAt(text) ?: return null
         if (clock() - built !in -FUTURE_SLACK_MS until USABLE_MS) return null
         val f = mapRankings(text, data)?.takeIf { it.format.endsWith(format.lowercase()) } ?: return null
-        return LiveRankings(f, Instant.ofEpochMilli(built).atOffset(ZoneOffset.UTC).toLocalDate().toString())
+        return LiveRankings(f, Instant.ofEpochMilli(built).atOffset(ZoneOffset.UTC).toLocalDate().toString(), built)
     }
 
     /** [speciesId]'s sets; only species on the cached ladder are asked for, so a made-up id never makes a request. */

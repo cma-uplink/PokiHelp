@@ -178,7 +178,7 @@ class MetaViewModel(
     /** MetaRepository.shownUsage: what the Usage tab lists (live ladder ranks when usable). */
     private val shown: (doubles: Boolean) -> Flow<ShownUsage?> = { flowOf(null) },
     /** MetaRepository.refreshLive: Check now asks for live ranks again too (BattleDataSource's once-a-day limit still applies). */
-    private val refreshLive: suspend (doubles: Boolean) -> Unit = {},
+    private val refreshLive: suspend (doubles: Boolean) -> Boolean = { false },
 ) : ViewModel() {
     // False for the first moments of a cold start: no file yet then means "still loading", not "couldn't load".
     private val settled = flow { emit(false); delay(loadGraceMs); emit(true) }
@@ -235,17 +235,17 @@ class MetaViewModel(
     private val _checking = MutableStateFlow(false)
     val checking: StateFlow<Boolean> = _checking.asStateFlow()
 
-    /** Check now: both files, ignoring the 6 h wait, and the live ranks when they are shown; one tap at a time. */
+    /** Check now: both files, ignoring the 6 h wait, and the live ranks (even when not shown, so a failed first try can recover); one tap at a time. */
     fun onCheck() {
         if (_checking.value) return
         _checking.value = true
         val live = state.value?.live != null
-        val doubles = state.value?.doubles
+        val shownDoubles = state.value?.doubles
         viewModelScope.launch {
             val r = try { check(true) } catch (e: CancellationException) { throw e } catch (e: Exception) { UpdateResult.FAILED }
-            if (live && doubles != null) try { refreshLive(doubles) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            val gotLive = try { refreshLive(shownDoubles ?: doubles.first()) } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
             _checking.value = false
-            _messages.tryEmit(MetaMessage(checkMessage(r, live)))
+            _messages.tryEmit(MetaMessage(checkMessage(r, live || gotLive)))
         }
     }
 

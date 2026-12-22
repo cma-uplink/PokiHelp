@@ -12,6 +12,7 @@ import app.pokihelp.core.data.TeamHistoryRecorder
 import app.pokihelp.core.data.collectionDataStore
 import app.pokihelp.core.data.meta.BattleDataSource
 import app.pokihelp.core.data.meta.MetaRepository
+import app.pokihelp.core.data.meta.refreshOnForeground
 import app.pokihelp.core.data.pro.MatchLogStore
 import app.pokihelp.core.data.pro.matchesDataStore
 import app.pokihelp.core.domain.brain.BrainHub
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -110,11 +112,11 @@ class AppContainer(context: Context) {
     val backupStores = BackupStores(preferences, matches, seasons, DrillScoreStore(context.drillsDataStore), teamHistory)
     init {
         appScope.launch(Dispatchers.IO) { meta.load(); meta.checkForUpdate() }
-        // Live rankings for the selected format only, once the app is on screen and when the toggle changes (a day apart at most).
+        // Live rankings for the selected format only, each time the app comes on screen and when the toggle changes (a day apart at most).
         val liveQuiet = CoroutineExceptionHandler { _, e -> Log.w("Meta", "Live ladder data stopped until the next start", e) }
         appScope.launch(Dispatchers.IO + liveQuiet) {
-            appOpen.first { it }
-            preferences.format.catch { }.distinctUntilChanged().collect { meta.refreshLive(it == BattleFormat.DOUBLES) }
+            val doubles = preferences.format.catch { }.map { it == BattleFormat.DOUBLES }.distinctUntilChanged()
+            refreshOnForeground(appOpen, doubles) { meta.refreshLive(it) }
         }
         // Season reminders: a force stop clears alarms, so each start sets the weekly one again when a reminder is on.
         appScope.launch(Dispatchers.IO) { app.pokihelp.feature.ranked.SeasonReminders.syncStored(context) }
