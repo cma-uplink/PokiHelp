@@ -40,6 +40,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_CREDIT
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.TopThreats
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -192,14 +194,17 @@ class HomeViewModelTest {
         val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, liveThreats = { TopThreats(listOf("kingambit"), null, BATTLE_DATA_NAME, "2026-12-22") })
         page(vm)
         assertEquals("No answer to Kingambit", vm.page.value!!.glances.values.single().attention.first().text)
-        // The glance names where its threats come from.
-        assertEquals("Top 1 · Pokémon Champions Battle Data, updated 22 Dec 2026", vm.page.value!!.glances.values.single().source)
+        // The glance names where its threats come from: live, their credit in full with the link to their site.
+        val glance = vm.page.value!!.glances.values.single()
+        assertEquals("Top 1 · $BATTLE_DATA_CREDIT · updated 22 Dec 2026", glance.source)
+        assertEquals(BATTLE_DATA_SITE, glance.sourceUrl)
     }
 
     @Test fun theSmogonGlanceNamesItsSourceToo() = runTest(dispatcher) {
         val vm = vm(flowOf(TeamsState(listOf(team("a", "garchomp")))), threats = { listOf("incineroar") }, usage = flowOf(MetaFixtures.usageFile()))
         page(vm)
         assertEquals("Top 1 · Smogon, Nov 2026", vm.page.value!!.glances.values.single().source)
+        assertNull(vm.page.value!!.glances.values.single().sourceUrl)
     }
 
     @Test fun liveThreatsAreReadOnceAfterTheDebounce() = runTest(dispatcher) {

@@ -33,11 +33,13 @@ import app.pokihelp.releaseMain
 import androidx.lifecycle.ViewModelStore
 import app.pokihelp.core.data.BattleFormat
 import app.pokihelp.core.data.TeamsState
+import app.pokihelp.feature.export.calcNote
 import app.pokihelp.feature.teams.CounterViewModel
 import app.pokihelp.feature.teams.MOST_USED_SET
 import app.pokihelp.feature.teams.counterSetLoader
 import app.pokihelp.feature.teams.page.LIVE_GUESS_NOTE
 import app.pokihelp.feature.teams.page.LIVE_SET_NOTE
+import app.pokihelp.core.domain.pro.prep.StubMassCalc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -230,7 +232,9 @@ class LiveEverywhereTest {
         assertTrue(drills.isNotEmpty() && drills.all { d -> d.sprites.all { it in top40 } })
         val team = Team("t", "Mine", listOf(TeamSlot("garchomp", moves = listOf("earthquake", null, null, null))))
         val sheet = sheetContent(team, data, true, r.bestUsage(true, data), MassCalcs.create(), full = false, cheat = true, player = "", date = "")
-        assertEquals(credit, sheet.cheat!!.source)
+        assertEquals("$credit · https://championsbattledata.com/", sheet.cheat!!.source) // paper cannot link: the address is printed
+        assertEquals(calcNote(MassCalcs.create(), live = true), sheet.cheat.calcNote)
+        assertTrue("typical nature and SP" in calcNote(MassCalcs.create(), live = true) && "typical nature and SP" in calcNote(StubMassCalc, live = true))
         assertTrue(sheet.cheat.tiers.any { !it.mine })
         assertEquals(credit, bestSourceText(best))
     }
