@@ -11,7 +11,10 @@ import app.pokihelp.core.data.meta.MetaFixtures.tournamentFile
 import app.pokihelp.core.data.meta.MetaFixtures.usageFile
 import app.pokihelp.core.data.meta.LegalIds
 import app.pokihelp.core.data.meta.MetaFixtures
+import app.pokihelp.core.data.meta.BATTLE_DATA_NAME
+import app.pokihelp.core.data.meta.BATTLE_DATA_SITE
 import app.pokihelp.core.data.meta.Share
+import app.pokihelp.core.data.meta.ShownUsage
 import app.pokihelp.core.data.meta.topSet
 import app.pokihelp.core.data.meta.SpreadShare
 import app.pokihelp.core.data.meta.TourTeam
@@ -166,6 +169,22 @@ class DetailLogicTest {
         assertNull(u.entry) // the page shows "No usage data yet"
         assertNull(usageView(DetailMeta(false, usage, null), sp("garchomp"), data)) // no Singles numbers in this file
         assertNull(usageView(DetailMeta(true, null, null), sp("garchomp"), data))
+    }
+
+    @Test fun theDetailPageHasFourTabs() =
+        assertEquals(listOf("Stats", "Usage", "Matchups", "Moves"), DetailTab.entries.map { it.label })
+
+    @Test fun unrankedWhileLiveSaysSoUnderTheLiveCredit() {
+        val liveFormat = format(mon("rillaboom", 1, 0.0, null), mon("sneasler", 2, 0.0, null)).copy(rankOnly = true)
+        val meta = DetailMeta(true, usage, null, null, ShownUsage(liveFormat, live = true, updated = "2026-12-22"))
+        val v = usageView(meta, sp("gardevoir"), data)!! // the live fixture does not list it
+        assertEquals(BATTLE_DATA_NAME, v.label); assertEquals(BATTLE_DATA_SITE, v.url)
+        assertNull(v.entry); assertTrue(v.notInLiveList)
+    }
+
+    @Test fun smogonStillShowsWhenNothingIsLive() {
+        val v = usageView(DetailMeta(true, usage, null, null, null), sp("garchomp"), data)!!
+        assertFalse(v.notInLiveList); assertEquals("Smogon", v.label)
     }
 
     @Test fun spreadWords() {

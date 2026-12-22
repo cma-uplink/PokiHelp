@@ -128,6 +128,9 @@ fun PixelCard(
     kind: CardKind = if (onClick != null) CardKind.Tappable else CardKind.Flat,
     band: Color = Color.Unspecified,
     chevron: Boolean = false,
+    /** Null pads Dense.cardPad (narrow windows cardPadNarrow) on every side; a card with its own rhythm passes its padding. */
+    contentPadding: PaddingValues? = null,
+    contentGap: Dp = LocalDenseTokens.current.cardGap,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val look = cardLook(kind)
@@ -152,8 +155,8 @@ fun PixelCard(
             }
         } else Modifier
         val pad = narrowPad(Dense.cardPad, Dense.cardPadNarrow)
-        val inset = if (banded) PaddingValues(start = HERO_CONTENT_START, top = pad, end = pad, bottom = pad) else PaddingValues(pad)
-        val gap = Arrangement.spacedBy(LocalDenseTokens.current.cardGap)
+        val inset = contentPadding ?: if (banded) PaddingValues(start = HERO_CONTENT_START, top = pad, end = pad, bottom = pad) else PaddingValues(pad)
+        val gap = Arrangement.spacedBy(contentGap)
         if (chevron && onClick != null) {
             Row(Modifier.fillMaxWidth().then(bandMod).padding(inset), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = gap, content = content)

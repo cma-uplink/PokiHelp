@@ -1,0 +1,44 @@
+package app.pokihelp.feature.dex
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class PokemonPagePlacedTest {
+    private val shinyMerged = "shinySpecies" in File("src/main/java/app/pokihelp/core/data/Preferences.kt").readText()
+
+    // Declarations, imports and comments are not placements: strip them so a piece must be drawn or called.
+    private val sources: List<String> = (File("src/main/java/app/pokihelp/feature/dex").listFiles { f -> f.name.startsWith("Detail") && f.extension == "kt" }!!.toList() +
+        File("src/main/java/app/pokihelp/feature/dex/MoveSheetContent.kt")).map { f ->
+        f.readText().lines().filterNot { l ->
+            val t = l.trim()
+            t.startsWith("import ") || t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || Regex("""^(internal |private |public )?(@Composable )?fun """).containsMatchIn(t)
+        }.joinToString("\n")
+    }
+
+    @Test fun everyPieceOfTheOldTabsIsStillPlaced() {
+        val pieces = listOf(
+            "Level 50 · Champions", "Base stat total", "Stat Points", "Natures never change HP.", "SpSlider(", "spInfo", "spCaption",
+            "\"−10%\"", "Neutral", "+10%", "megaNotes", "Hidden", "onOpenAbility",
+            "No usage stats yet", "No usage data yet", "isn't in the", " ladder", "usageSummary(", "TrendWord(",
+            "SourceLine(", "LADDER_NOTE", "LIVE_SHARES_NOTE", "TournamentUse(", "No tournament numbers here", "UsageTrend(",
+            "Other items", "Other spreads", "Teammates", "\"Ladder\"", "\"Tournament\"",
+            "Damage taken by", "Neutral (×1) from the other", "ABILITY_RULE_NOTE", "Who beats", "Find counters", "Open counter finder",
+            "Moves not announced yet", "No moves in the data", "No moves match", "Clear a filter to see more moves.", "MoveListHeader(",
+            "No description in the game data yet.", "spreadNote(", "calcSupportNote(", "Learned by", "Hidden for ", "NotInChampionsTag(",
+        )
+        assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
+    }
+
+    @Test fun everyPieceOfTheOldHeaderIsStillPlaced() {
+        val pieces = listOf(
+            "OwnedToggleButton(", "toggleFeedback", "can't be used in the Damage Calc yet", "sharedPokemon(\"sprite-", "sharedPokemon(\"name-",
+            "SpriteViewer(", "dexNumber(", "NotInChampionsNote(", "Upcoming", "Champions legal", "onShiny(", "\"Shiny\"", "formLabel(",
+            "onCompare", "onOpenInCalc", "windowInsetsTopHeight(WindowInsets.safeDrawing)",
+        ) + (if (shinyMerged) listOf("IconMeaning.Shiny") else emptyList())
+        assertEquals(emptyList<String>(), pieces.filter { piece -> sources.none { piece in it } })
+    }
+
+    @Test fun theHeaderIsAFlatTint() = assertFalse(sources.any { "heroBands(" in it })
+}
