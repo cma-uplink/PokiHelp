@@ -34,6 +34,9 @@ fun slotWithSpecies(slot: TeamSlot, species: Species): TeamSlot =
 fun slotWithMove(slot: TeamSlot, index: Int, moveId: String?): TeamSlot =
     slot.copy(moves = List(MOVES_PER_SLOT) { i -> if (i == index) moveId else slot.moves.getOrNull(i) })
 
+/** The Keep locks after move place [place] gets [moveId]: clearing it drops its lock; a hand-picked move keeps it. */
+fun keepAfterMove(keep: Set<Int>, place: Int, moveId: String?): Set<Int> = if (moveId == null) keep - place else keep
+
 /** Level-50 stats of [species] (default: the slot's own) with the slot's build, or null for an empty slot or a species missing from the data. */
 fun slotStats(data: GameData, slot: TeamSlot, species: Species? = slot.speciesId?.let(data.speciesById::get)): Stats? {
     species ?: return null

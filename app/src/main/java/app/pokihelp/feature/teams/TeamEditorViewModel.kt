@@ -131,6 +131,8 @@ interface TeamEditorActions {
     fun onNature(slot: Int, nature: Nature) {}
     fun onSp(slot: Int, stat: Stat, value: Int) {}
     fun onMove(slot: Int, index: Int, id: String?) {}
+    /** Locks move place [place] (0-3) so tips and "Use all" leave it; only a filled place can be kept. */
+    fun onKeep(slot: Int, place: Int, on: Boolean) {}
     fun onNote(text: String) {}
     /** Replaces slot [slot] whole, e.g. with an owned build or a suggestion; nothing of the old slot is kept. */
     fun onApplySlot(slot: Int, value: TeamSlot) {}
@@ -418,6 +420,14 @@ class TeamEditorViewModel(
         editSlot(slot, "sp:$slot:${stat.name}") { it.copy(sp = withSp(it.sp, stat, value, data.rules.maxSpPerStat, data.rules.maxSpTotal)) }
 
     override fun onMove(slot: Int, index: Int, id: String?) = editSlot(slot) { s ->
-        if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id) else s
+        if (id == null || species(s)?.learnset?.contains(id) == true) slotWithMove(s, index, id).copy(keep = keepAfterMove(s.keep, index, id)) else s
+    }
+
+    override fun onKeep(slot: Int, place: Int, on: Boolean) = editSlot(slot) { s ->
+        when {
+            !on -> s.copy(keep = s.keep - place)
+            s.moves.getOrNull(place) != null -> s.copy(keep = s.keep + place)
+            else -> s // an empty place has nothing to keep
+        }
     }
 }
