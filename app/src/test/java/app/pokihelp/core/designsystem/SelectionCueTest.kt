@@ -1,7 +1,6 @@
 package app.pokihelp.core.designsystem
 
 import java.io.File
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,8 +9,18 @@ class SelectionCueTest {
     private val src = File("src/main/java/app/pokihelp")
     private fun read(path: String) = File(src, path).also { assertTrue("wrong working directory: $it", it.isFile) }.readText()
 
-    @Test fun quizOptionsHaveInkEdges() {
-        assertFalse(Regex("""\boutlineVariant\b""").containsMatchIn(read("feature/home/HomeCards.kt")))
+    /**
+     * Home's controls (cards, tiles, rows, chips) have ink edges, never the faint outlineVariant. The two decorative uses are
+     * allowed: the no-grade band in HomeBand.kt and the mascot bubble's tail, neither of which can be selected.
+     */
+    @Test fun homeControlsHaveInkEdges() {
+        val home = File(src, "feature/home").listFiles { f -> f.extension == "kt" }!!.sortedBy { it.name }
+        assertTrue("wrong working directory", home.isNotEmpty())
+        val faint = home.filter { it.name != "HomeBand.kt" }.flatMap { f ->
+            f.readLines().filter { Regex("""\boutlineVariant\b""").containsMatchIn(it) && it.trim() != "Tail(c.outlineVariant)" }.map { "${f.name}: ${it.trim()}" }
+        }
+        assertTrue("faint edges on Home controls: $faint", faint.isEmpty())
+        assertTrue(Regex("""\boutlineVariant\b""").containsMatchIn(read("feature/home/HomeBand.kt"))) // the allowed band is still the one place
     }
 
     @Test fun selectedSegmentHasATwoDpEdge() {

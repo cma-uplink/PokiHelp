@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +48,9 @@ class SearchSources(
     val recent: Flow<List<String>> = flowOf(emptyList()),
 )
 
+internal const val TEAMS_RETRY_MS = 2_000L
+private const val TEAMS_RETRIES = 4L
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class SearchViewModel(
     private val data: GameData, from: SearchSources, private val work: CoroutineDispatcher = Dispatchers.Default,
@@ -59,7 +64,10 @@ class SearchViewModel(
     /** The teams to match come from the store itself, with unsaved editor copies laid over them; a broken store gives none. */
     private val teams: StateFlow<List<TeamListItem>> = combine(from.teams, from.pending.catch { emit(emptyMap()) }) { s, pending ->
         if (s.error) emptyList() else teamListItems(s.teams.map { pending[it.id]?.copy(folder = it.folder) ?: it }, data)
-    }.catch { if (it is CancellationException) throw it else emit(emptyList()) }
+    }.retryWhen { cause, attempt ->
+        // A failed read gives no teams for now, then the store is read again (a few times, a little later each): one throw must not leave the session without teams.
+        if (cause is CancellationException || attempt >= TEAMS_RETRIES) false else { emit(emptyList()); delay(TEAMS_RETRY_MS * (attempt + 1)); true }
+    }.catch { if (it is CancellationException) throw it else emit(emptyList()) } // out of retries: no teams, never a crash
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {

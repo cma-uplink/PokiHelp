@@ -99,4 +99,13 @@ class SearchViewModelTest {
             assertEquals(emptyList<TeamListItem>(), vm.state.value.foundTeams)
         }
     }
+
+    @Test fun aTeamsStoreThatFailsOnceIsReadAgain() = runTest(dispatcher) {
+        var reads = 0
+        val teams = flow { if (reads++ == 0) throw IllegalStateException("boom"); emit(TeamsState(listOf(Team("a", "Rain Balance")))) }
+        val vm = vm(teams = teams)
+        advanceTimeBy(TEAMS_RETRY_MS + 100); dispatcher.scheduler.runCurrent()
+        vm.onQuery("rain"); settle(vm)
+        assertEquals(listOf("a"), vm.state.value.foundTeams.map { it.id })
+    }
 }

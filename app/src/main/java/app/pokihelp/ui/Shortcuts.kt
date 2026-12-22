@@ -4,7 +4,7 @@ import android.content.Intent
 
 /** Launcher icon shortcuts (res/xml/shortcuts.xml). [action] is the intent action each one sends to MainActivity. */
 enum class Shortcut(val action: String, val route: String) {
-    SEARCH("app.pokihelp.action.SEARCH", Routes.DEX),
+    SEARCH("app.pokihelp.action.SEARCH", Routes.SEARCH),
     CALC("app.pokihelp.action.CALC", Routes.CALC),
     TEAMS("app.pokihelp.action.TEAMS", Routes.TEAMS);
 
