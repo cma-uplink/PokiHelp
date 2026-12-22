@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import app.pokihelp.core.designsystem.forLabel
 import app.pokihelp.core.designsystem.pokiType
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -147,7 +149,16 @@ fun PixelIconButton(
     enabled: Boolean = true,
     pressed: Boolean = false,
     container: Color = MaterialTheme.pokiColors.tileFill,
+    boxed: Boolean = true,
 ) {
+    if (!boxed) { // the design's "Icon, bar": no tile, the glyph centred in the 48dp target
+        Box(
+            modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .semantics { this.contentDescription = contentDescription },
+            contentAlignment = Alignment.Center,
+        ) { PixelIcon(icon, null, size = Dense.glyphButton, tint = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant) }
+        return
+    }
     val c = MaterialTheme.colorScheme
     PixelSurface(
         modifier.semantics { this.contentDescription = contentDescription; this.selected = selected },

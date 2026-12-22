@@ -60,6 +60,8 @@ import app.pokihelp.core.designsystem.art.IconMeaning
 import app.pokihelp.core.designsystem.art.BittoPose
 import app.pokihelp.core.designsystem.art.PixelIcons
 import app.pokihelp.core.designsystem.components.EmptyState
+import app.pokihelp.core.designsystem.components.MoreAction
+import app.pokihelp.core.designsystem.components.MoreInTopBar
 import app.pokihelp.core.designsystem.components.PixelButton
 import app.pokihelp.core.designsystem.components.PixelButtonStyle
 import app.pokihelp.core.designsystem.components.PixelIconButton
@@ -206,10 +208,10 @@ fun TeamsContent(
                 if (none) PixelButton("Paste", onImport, style = PixelButtonStyle.Secondary, icon = PixelIcons.copy, spokenText = "Paste team")
                 else PixelButton("Best 6", best, style = PixelButtonStyle.Secondary, icon = PixelIcons.sparkle)
             }
-            PixelIconButton(ShareIcons.more, "More: " + menu.joinToString { it.label }, { more = true })
         }
     }
     // Sheets are hosted here, outside the list, so an open one adds nothing to the grid.
+    MoreInTopBar(MoreAction("More: " + menu.joinToString { it.label }) { more = true }) // the header's More; the same sheet opens
     if (more) ActionSheet("More", menu) { more = false }
     teamOptions?.let { id -> items.firstOrNull { it.id == id } }?.let { t ->
         ActionSheet(t.name, listOf(

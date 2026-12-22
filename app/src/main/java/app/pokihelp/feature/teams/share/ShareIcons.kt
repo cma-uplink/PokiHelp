@@ -31,7 +31,7 @@ object ShareIcons {
     }
 
     /** Three dots in a row: "more options". */
-    val more: ImageVector by lazy { PixelArt.icon("more", PixelIcons.bold(shape(12, 2) { x, _ -> x % 5 < 2 })) }
+    val more: ImageVector get() = PixelIcons.more
 
     /** A folder with a tab. */
     val folder: ImageVector by lazy {

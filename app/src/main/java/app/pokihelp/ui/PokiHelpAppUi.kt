@@ -147,6 +147,9 @@ import app.pokihelp.core.designsystem.components.PixelIconButton
 import app.pokihelp.core.designsystem.components.HelpTopic
 import app.pokihelp.core.designsystem.components.LocalTopBarHelp
 import app.pokihelp.core.designsystem.components.TopBarHelp
+import app.pokihelp.core.designsystem.components.LocalTopBarMore
+import app.pokihelp.core.designsystem.components.MoreAction
+import app.pokihelp.core.designsystem.components.TopBarMore
 import app.pokihelp.core.designsystem.components.PixelNavItem
 import app.pokihelp.core.designsystem.components.PixelNavigationBar
 import app.pokihelp.core.designsystem.components.PixelSnackbarHost
@@ -408,8 +411,9 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
     }
 
     val topBarHelp = remember { TopBarHelp() }
+    val topBarMore = remember { TopBarMore() }
     CompositionLocalProvider(
-        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp,
+        LocalAppContainer provides container, LocalProMode provides proMode, LocalTopBarHelp provides topBarHelp, LocalTopBarMore provides topBarMore,
         LocalDenseTokens provides if (proMode) ProDense else StandardDense, LocalMetaSource provides metaSource,
         LocalMascotSetting provides mascotPref, LocalFormatName provides FORMAT_TOGGLE[format.ordinal].second,
     ) {
@@ -445,11 +449,11 @@ fun PokiHelpAppUi(container: AppContainer, shortcuts: Flow<Shortcut> = emptyFlow
                     if (tab != null) MainTopBar(
                         title = tab.title, format = format, regulation = data?.regulation?.removePrefix("Reg "),
                         onSearch = { searchRequests.trySend(Unit); goTop(Routes.HOME) },
-                        showSearch = tab.route != Routes.HOME,
+                        barTab = BarTab.entries[tabs.indexOf(tab)],
                         onFormat = { f -> scope.launch { prefs.setFormat(f) } },
                         onRegulation = { nav.navigate(Routes.REGULATION) { launchSingleTop = true } },
                         onSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
-                        foldTitles = tabs.map { it.title }, help = topBarHelp.current,
+                        foldTitles = tabs.map { it.title }, help = topBarHelp.current, more = topBarMore.current,
                     ) else if (route != Routes.POKEMON && route != Routes.TEAM) { // these two draw their own bar
                         val subTitle = when (route) {
                             Routes.SETTINGS -> "Settings"
@@ -803,8 +807,8 @@ private fun LoadingSkeleton(modifier: Modifier = Modifier) {
 /** The tab top bar's widths in dp, from the pieces it draws. [MainTopBar] picks the pill's text with these and the tests check them. */
 internal object TopBarGeometry {
     const val TARGET = 48f
-    /** The 28dp gear glyph sits centred in its 48dp target. */
-    const val GLYPH_INSET = 10f
+    /** Every action is unboxed: its 24dp glyph sits centred in the 48dp target. */
+    const val BAR_INSET = 12f
     /** M3's own padding at the end of the actions row. */
     const val M3_END = 4f
     /** M3 lays the title out 16dp in (a narrow window only draws it further left). */
@@ -816,12 +820,11 @@ internal object TopBarGeometry {
 
     /** The format pill: 4dp, the label, 4dp, the 16dp chevron (dropped when even the short label is tight), 4dp; at least a 48dp target. */
     fun pill(labelDp: Float, chevron: Boolean = true) = maxOf(TARGET, 4f + labelDp + 4f + (if (chevron) 16f + 4f else 0f))
-    /** Space after the last action so its edge lines up with the content: the search tile has 6dp of its own, the gear glyph 10. */
-    fun spacer(pad: Float, inset: Float = TILE_INSET) = maxOf(0f, pad - inset - M3_END)
-    const val TILE_INSET = 6f
+    /** Space after the last action so its glyph edge lines up with the content: the glyph has [BAR_INSET] of its own. */
+    fun spacer(pad: Float, inset: Float = BAR_INSET) = maxOf(0f, pad - inset - M3_END)
     /** The title row puts 8dp between the title and the pill. */
     const val Spacing_SM = 8f
-    /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: Home has the gear, other tabs search and "?" at most. */
+    /** The title, the pill (in the title slot, not an action) and [actions] 48dp targets: two at most (search with Settings, "?" or More). */
     fun width(pad: Float, titleDp: Float, pillLabelDp: Float, actions: Int, chevron: Boolean = true) =
         TITLE_START + titleDp + Spacing_SM + pill(pillLabelDp, chevron) + TITLE_SPARE + actions * TARGET + spacer(pad) + M3_END
 }
@@ -829,13 +832,19 @@ internal object TopBarGeometry {
 /** One top-level tab's bar: its title's width and how many actions it can show (see [barActions]). */
 internal class TopBarSpec(val titleDp: Float, val actions: Int)
 
-/** What a tab's bar shows as actions: Home only the gear, any other tab search and (when its screen has help) "?"; never more than two. */
-internal fun barActions(home: Boolean, help: Boolean = true): List<String> =
-    if (home) listOf("settings") else listOfNotNull("help".takeIf { help }, "search")
+/** The five top-level tabs, in the order of the bar. */
+internal enum class BarTab { Home, Dex, Calc, Teams, Meta }
+
+/** What a tab's bar shows as actions: Home search and Settings, Teams search and More, any other tab search and (when its screen has help) "?"; never more than two besides More. */
+internal fun barActions(tab: BarTab, help: Boolean = true): List<String> = when (tab) {
+    BarTab.Home -> listOf("search", "settings")
+    BarTab.Teams -> listOf("search", "more")
+    else -> listOfNotNull("help".takeIf { help }, "search")
+}
 
 /** The bars of all top-level tabs (Home first), with the actions each can show; [MainTopBar] and its test both build the list here. */
 internal fun topBarSpecs(tabTitles: List<String>, titleDp: (String) -> Float): List<TopBarSpec> =
-    tabTitles.mapIndexed { i, t -> TopBarSpec(titleDp(t), barActions(home = i == 0).size) }
+    tabTitles.mapIndexed { i, t -> TopBarSpec(titleDp(t), barActions(BarTab.entries[i]).size) }
 
 /** The pill's text and whether it keeps its chevron, chosen once from the tightest bar so every tab reads alike. */
 internal fun pillFor(format: BattleFormat, regulation: String?, pad: Float, availableDp: Float, bars: List<TopBarSpec>, labelDp: (String) -> Float): Pair<String, Boolean> {
@@ -861,9 +870,10 @@ internal fun fitPillText(format: BattleFormat, regulation: String?, fits: (Strin
 @Composable
 private fun MainTopBar(
     title: String, format: BattleFormat, regulation: String?,
-    onSearch: () -> Unit, showSearch: Boolean, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
+    onSearch: () -> Unit, barTab: BarTab, onFormat: (BattleFormat) -> Unit, onRegulation: () -> Unit, onSettings: () -> Unit,
     foldTitles: List<String>, // every tab's title, Home first: the pill is chosen from the tightest bar
     help: HelpTopic? = null,
+    more: MoreAction? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.pokiType
@@ -876,7 +886,7 @@ private fun MainTopBar(
         // One answer for all tabs, from the tightest bar: the narrow window shortens the pill, then drops its chevron.
         val bars = topBarSpecs(foldTitles) { textWidth(it, type.title).value }
         val (pillText, chevron) = pillFor(format, regulation, pad.value, maxWidth.value, bars) { textWidth(it, type.label).value }
-        val drawn = barActions(home = !showSearch, help = help != null) // what this bar draws: the one list the width model counts
+        val drawn = barActions(barTab, help = help != null) // what this bar draws: the one list the width model counts
         PixelTopAppBar(
             title = title, help = help.takeIf { "help" in drawn },
             titleEnd = {
@@ -898,20 +908,13 @@ private fun MainTopBar(
                 }
             },
             actions = {
-                if ("search" in drawn) {
-                    PixelIconButton(PixelIcons.search, "Search", onSearch)
-                    Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
-                }
-                if ("settings" in drawn) {
-                    // Home only: the gear opens Settings; Bitto stays for state art.
-                    Box(
-                        Modifier.size(TopBarGeometry.TARGET.dp).clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings)
-                            .semantics { contentDescription = "Settings" },
-                        contentAlignment = Alignment.Center,
-                    ) { PixelIcon(PixelIcons.settings, null, size = Dense.glyphButton) }
-                    // The glyph's edge lines up with the content below (M3 adds 4dp of its own).
-                    Spacer(Modifier.width(TopBarGeometry.spacer(pad.value, TopBarGeometry.GLYPH_INSET).dp))
-                }
+                if ("search" in drawn) PixelIconButton(PixelIcons.search, "Search", onSearch, boxed = false)
+                // Home only: Settings (the sliders glyph) opens Settings.
+                if ("settings" in drawn) PixelIconButton(PixelIcons.settings, "Settings", onSettings, boxed = false)
+                // Teams only, once the screen has said what its menu holds.
+                if ("more" in drawn && more != null) PixelIconButton(PixelIcons.more, more.spoken, more.onOpen, boxed = false)
+                // The last glyph's edge lines up with the content below (M3 adds 4dp of its own).
+                Spacer(Modifier.width(TopBarGeometry.spacer(pad.value).dp))
             },
         )
     }
@@ -992,15 +995,15 @@ internal fun titleIconFor(route: String?): IconMeaning? = when (route) {
 
 @Composable
 private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBack: () -> Unit) {
-    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = screenPadding() - 10.dp)) })
+    PixelTopAppBar(title, titleIcon = icon, help = help, navigationIcon = { PixelIconButton(PixelIcons.back, "Back", onBack, Modifier.padding(start = (screenPadding() - (TopBarGeometry.BAR_INSET + TopBarGeometry.M3_END).dp).coerceAtLeast(0.dp)), boxed = false) })
 }
 
 @Preview(showBackground = true) @Composable private fun TopBarLight() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, BarTab.Home, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun TopBarDark() =
-    PokiHelpTheme(darkTheme = true) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, true, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
+    PokiHelpTheme(darkTheme = true) { Surface { MainTopBar("Teams", BattleFormat.SINGLES, "M-D", {}, BarTab.Teams, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
 @Preview(showBackground = true, widthDp = 360) @Composable private fun TopBarNarrow() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, BarTab.Home, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
 @Preview(showBackground = true) @Composable private fun NavBarLight() =
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 0, {}) } }
 @Preview(showBackground = true, backgroundColor = 0xFF121430) @Composable private fun NavBarDark() =
@@ -1008,9 +1011,9 @@ private fun SubTopBar(title: String, icon: IconMeaning?, help: HelpTopic?, onBac
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun NavBarNarrowLargeText() =
     PokiHelpTheme(darkTheme = false) { Surface { PixelNavigationBar(navItems, 3, {}) } }
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun TopBarNarrowLargeText() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, false, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Home", BattleFormat.DOUBLES, "M-D", {}, BarTab.Home, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
 @Preview(showBackground = true, widthDp = 411) @Composable private fun TopBarRegular() =
-    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Teams", BattleFormat.DOUBLES, "M-D", {}, true, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
+    PokiHelpTheme(darkTheme = false) { Surface { MainTopBar("Teams", BattleFormat.DOUBLES, "M-D", {}, BarTab.Teams, {}, {}, {}, listOf("Home", "Dex", "Calc", "Teams", "Meta")) } }
 @Preview(showBackground = true, widthDp = 320, fontScale = 1.3f) @Composable private fun BattleSetupNarrow() =
     PokiHelpTheme(darkTheme = false) { Surface { BattleSetup(BattleFormat.DOUBLES, "M-D", {}, {}) } }
 @Preview(showBackground = true, heightDp = 480) @Composable private fun NavRailLight() =
