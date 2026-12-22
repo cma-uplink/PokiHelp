@@ -12,6 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -398,53 +401,53 @@ fun PickUpRow(pick: PickUp, onOpen: (String) -> Unit, modifier: Modifier = Modif
     }
 }
 
-/** One Tools tile; [short] is the label where the full one is too wide for its tile. */
-class HomeTool(val label: String, val short: String, val spoken: String, val icon: IconMeaning, val route: String)
+/** One Tools tile; [label] is short and whole, [spoken] is what TalkBack reads. */
+class HomeTool(val label: String, val spoken: String, val icon: IconMeaning, val route: String)
 
-/** Two rows of three. All tools is the hub that lists everything. */
+/** Six tiles, in three columns where every label fits one line, else two. All tools is the hub that lists everything. */
 val HOME_TOOLS: List<HomeTool> = listOf(
-    HomeTool("Calc", "Calc", "Damage calc", IconMeaning.Calc, Routes.CALC),
-    HomeTool("Stat tiers", "Tiers", "Stat tiers", IconMeaning.StatTiers, Routes.SPEED),
-    HomeTool("Type chart", "Types", "Type chart", IconMeaning.TypeChart, Routes.TYPE_CHART),
-    HomeTool("Battle tracker", "Tracker", "Battle tracker", IconMeaning.Tracker, Routes.tracker()),
-    HomeTool("Counters", "Counters", "Counters", IconMeaning.Counters, Routes.counters()),
-    HomeTool("All tools", "All tools", "All tools", IconMeaning.AllTools, Routes.PRO),
+    HomeTool("Calc", "Damage calc", IconMeaning.Calc, Routes.CALC),
+    HomeTool("Stat tiers", "Stat tiers", IconMeaning.StatTiers, Routes.SPEED),
+    HomeTool("Type chart", "Type chart", IconMeaning.TypeChart, Routes.TYPE_CHART),
+    HomeTool("Tracker", "Battle tracker", IconMeaning.Tracker, Routes.tracker()),
+    HomeTool("Counters", "Counters", IconMeaning.Counters, Routes.counters()),
+    HomeTool("All tools", "All tools", IconMeaning.AllTools, Routes.PRO),
 )
-private const val TOOLS_PER_ROW = 3
-/** Tile chrome on each side of the label: 1dp border and 4dp padding, plus 1dp spare. */
-private val TOOL_SIDE = 6.dp
-/** More room a full label must leave on each side. */
-private val TOOL_AIR = 4.dp
+/** Gap between tiles, both ways. */
+internal const val TOOL_GAP_DP = 8f
+/** What a tile spends besides its label: 1dp border and 8dp padding on each side, the 24dp icon, a 6dp gap. */
+internal const val TOOL_CHROME_DP = 48f
 
-/** The tiles, all one size: a full label where it fits its tile with air around it, else the short one; all a step smaller if one must be. */
+/** Three columns when the widest label fits one line in a third of [rowDp], else two. */
+internal fun homeToolColumns(rowDp: Float, widestLabelDp: Float): Int =
+    if (widestLabelDp <= (rowDp - 2 * TOOL_GAP_DP) / 3 - TOOL_CHROME_DP) 3 else 2
+
+/** The tiles: a whole label on one line each, rows sharing their tallest tile's height. */
 @Composable
 fun HomeTools(onOpen: (String) -> Unit, modifier: Modifier = Modifier, tools: List<HomeTool> = HOME_TOOLS) {
-    val t = MaterialTheme.pokiType
+    val label = MaterialTheme.pokiType.body.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.01).em)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val roomPx = with(density) { (constraints.maxWidth - Rhythm.item.roundToPx() * (TOOLS_PER_ROW - 1)) / TOOLS_PER_ROW - (TOOL_SIDE * 2).roundToPx() }
-        val (labels, style) = remember(tools, t, roomPx, density, measurer) {
-            fun width(text: String, st: TextStyle) = measurer.measure(text, st, softWrap = false, maxLines = 1).size.width
-            val airy = roomPx - with(density) { (TOOL_AIR * 2).roundToPx() }
-            val labels = tools.map { if (width(it.label, t.label) <= airy) it.label else it.short }
-            val steps = listOf(t.label, t.label.scaledBy(12 / LabelSp), t.label.scaledBy(11 / LabelSp))
-            labels to (steps.firstOrNull { st -> labels.all { width(it, st) <= roomPx } } ?: steps.last())
+        val columns = remember(tools, label, density, measurer, maxWidth) {
+            val widest = tools.maxOf { measurer.measure(it.label, label, softWrap = false, maxLines = 1).size.width } / density.density
+            homeToolColumns(maxWidth.value, widest)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-            tools.zip(labels).chunked(TOOLS_PER_ROW).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Rhythm.item)) {
-                    row.forEach { (tool, label) ->
+        Column(verticalArrangement = Arrangement.spacedBy(TOOL_GAP_DP.dp)) {
+            tools.chunked(columns).forEach { row ->
+                // The row is measured to its tallest tile, so each tile can fill it; a heightIn-only row could not.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(TOOL_GAP_DP.dp)) {
+                    row.forEach { tool ->
                         PixelSurface(
-                            Modifier.weight(1f).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4, color = MaterialTheme.pokiColors.raisedFill,
-                            contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onOpen(tool.route) },
+                            Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).semantics { contentDescription = tool.spoken }, shape = PixelShapes.c4,
+                            color = MaterialTheme.pokiColors.raisedFill, contentColor = MaterialTheme.colorScheme.onSurface, shadow = 2.dp, onClick = { onOpen(tool.route) },
                         ) {
-                            Column(
-                                Modifier.align(Alignment.Center).padding(horizontal = TOOL_SIDE - 1.dp, vertical = Spacing.sm),
-                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            Row(
+                                Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp, vertical = Spacing.xs),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 AppIcon(tool.icon, null, size = AppIconSize.tile)
-                                Text(label, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1, softWrap = false)
+                                Text(tool.label, Modifier.clearAndSetSemantics {}, style = label)
                             }
                         }
                     }
